@@ -15,6 +15,7 @@ async function load(source: Record<string, string> = files) {
   const api = testPublishedBackend(source);
   holder.api = api;
   const index = await import("./pageIndex");
+  const names = await import("./names");
   const { setJournalFormats } = await import("./journal");
   const loaded = await api.loadGraph("");
   if (loaded.kind !== "loaded") throw new Error("Publication did not open");
@@ -22,11 +23,11 @@ async function load(source: Record<string, string> = files) {
   index.installPageIndex();
   await vi.waitFor(() => expect(index.allPageNames()).toContain("Public"));
   const open = (name: string) => {
-    const link = index.linkTarget(name);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
+    const link = names.writtenDestination(name);
+    const route = link.kind === "page" ? names.canonicalLink(link.name) : link;
     return api.getPage(route.name, route.kind);
   };
-  return { api, open, ...index };
+  return { api, open, ...index, linkTarget: names.writtenDestination };
 }
 
 beforeEach(() => {

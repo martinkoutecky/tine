@@ -1,7 +1,8 @@
 import { useEditorKind } from "./tests/editorKind";
 import { openConfiguredHomePage, openHomeBackground } from "./homePage";
 import { closePane, focusPane } from "./navigation";
-import { openBlockInSidebar, openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
+import { fromRow } from "./names";
+import { openBlockInSidebar, openSidebarTarget, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
 import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches } from "./inpageFind";
 
 import { setActiveLocale } from "./i18n";
@@ -698,11 +699,11 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     const { row } = await mountRequest("Foo");
     background(row);
     await settle();
-    const { reusableTab } = await import("./navigation/router");
-    expect(reusableTab(current().tabs(), { notesPage: "Foo" })).toBeUndefined();
+    const { findReusableTab } = await import("./navigation/router");
+    expect(findReusableTab(current().tabs(), { notesPage: "Foo" })).toBeUndefined();
     current().setActiveTab(current().tabs().at(-1)!.id);
     await settle();
-    expect(reusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
+    expect(findReusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
   });
 
   it("retries the active failed request on another plain click without adding history", async () => {
@@ -852,7 +853,7 @@ it("plain open with reuse off uses the display destination once", async () => {
   await settle();
   const router = current();
   const initial = router.activeId();
-  const target = vi.spyOn(await import("./pageIndex"), "linkTarget");
+  const target = vi.spyOn(await import("./names/inventory"), "describeWritten");
   setNavReuseTabs(false);
   try {
     vi.mocked(api.getPage).mockClear();
@@ -1313,7 +1314,7 @@ it.each(["selected", "written", "moved", "drag-pending", "expand-all", "restore"
     await settle();
     expect(api.getPage).toHaveBeenCalledWith("Al");
     if (kind === "written") openWrittenSidebar("Owner");
-    else openPageInSidebar("Owner", "page", "pages/Owner.md");
+    else openSidebarTarget(fromRow({ name: "Owner", pageKind: "page", path: "pages/Owner.md" }));
     await settle();
     expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
     expect(rightSidebar()[1]).toMatchObject({ name: "Al", written: true });

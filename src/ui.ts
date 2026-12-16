@@ -15,11 +15,11 @@ import { backend } from "./backend";
 import { setFocusFullscreen } from "./actions/focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
-import { resolvePageTarget } from "./pageTargetResolution";
+import { fromRow } from "./names";
 import { scheduleSessionSave } from "./sessionPersistence";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { file, pageTarget, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
+import { file, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
 import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
@@ -914,15 +914,8 @@ export function openWrittenSidebar(name: string) {
   focusOpenedSidebarItem();
 }
 
-export function openPageInSidebar(target: PageTarget): void;
-export function openPageInSidebar(name: string, pageKind?: PageKind, path?: string): void;
-export function openPageInSidebar(
-  targetOrName: PageTarget | string,
-  pageKind: PageKind = "page",
-  path?: string,
-) {
-  const target = resolvePageTarget(typeof targetOrName !== "string" ? targetOrName
-    : path ? file(path, targetOrName, pageKind) : pageTarget({ name: targetOrName, pageKind, path }));
+/** Place an already-resolved branded target in the right sidebar (W11: raw name/path resolution stays in `src/names`). */
+export function openSidebarTarget(target: PageTarget): void {
   setRightSidebarOpen(true);
   placeSidebarPage({ kind: "page", ...target });
   focusOpenedSidebarItem();
@@ -1170,7 +1163,7 @@ export function openPageContextMenu(
   focusOwner?: HTMLElement,
 ) {
   const target: PageTarget = typeof targetOrName === "string"
-    ? pageTarget({ name: targetOrName, pageKind: pageKindOrFileActions as PageKind })
+    ? fromRow({ name: targetOrName, pageKind: pageKindOrFileActions as PageKind })
     : targetOrName;
   const fileActions = typeof targetOrName === "string"
     ? (typeof fileActionsOrFocus === "boolean" ? fileActionsOrFocus : false)

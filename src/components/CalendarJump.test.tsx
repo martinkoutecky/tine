@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -136,7 +136,7 @@ it("opens the selected file without a save and writes November 9 only after typi
 
 describe("CalendarJump transient ownership", () => {
   it.each(["day", "today", "trigger"])("GH #740: Shift-click %s opens the journal in the sidebar and leaves the route alone", async (target) => {
-    mainPaneRouter.openPageTarget(pageTarget({ name: "Calendar host", pageKind: "page" }));
+    mainPaneRouter.openPageTarget(fromRow({ name: "Calendar host", pageKind: "page" }));
     const before = current().route();
     const { root, dispose } = mountCalendar();
     try {

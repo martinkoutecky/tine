@@ -6,21 +6,22 @@ import { Rich } from "../i18n/Rich";
 import {
   AncestorCrumb, Block, BlockList, ExternalChangeBar, JournalFeedDays, OutlineScopeContext,
   PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
-  createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal,
+  createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal,
 } from "../render";
+import { adoptsPathRead, fromNamedPage, matches, missingTargetDisposition } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
+import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
-  resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
-  type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
+  resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute,
+  type PaneRouter, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
   readJournalTarget,
 } from "../navigation";
-import { file, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
+import { file, loadedDayDestination, stored, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
@@ -529,7 +530,7 @@ export function PageView(): JSX.Element {
           return;
         } else if (r.day !== undefined) {
           const held = r.path ? loadedPageByPath(r.path) : undefined;
-          if (!pageTargetMatchesLoaded(r, held)) {
+          if (!matches(held, r)) {
             const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [dto.name] : [], dto => {
               if (!dto) throw new Error(t("journal-selection-unavailable"));
               const refusal = loadRoutedPage(dto);
@@ -540,7 +541,7 @@ export function PageView(): JSX.Element {
             });
             if (result.kind === "stale") return;
           }
-        } else if (!router.admitting(r) || !untrack(() => pageTargetMatchesLoaded(stored(r), loadedPage(r.name)))) {
+        } else if (!router.admitting(r) || !untrack(() => matches(loadedPage(r.name), stored(r)))) {
           if (isGuidePageName(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
@@ -558,7 +559,7 @@ export function PageView(): JSX.Element {
             // volume, and a route can guess the wrong kind (GH #863: whether a file
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
-            if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
+            if (r.path && dto?.id && adoptsPathRead(r, dto)) {
               const from = file(r.path, r.name, r.pageKind);
               const to = file(dto.id, dto.name, dto.kind);
               renamePageInNavigation(from, to);
@@ -600,7 +601,17 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            const page = dto ?? pageForMissingTarget(stored(r));
+            let page: Parameters<typeof loadRoutedPage>[0] | null = dto;
+            if (!page) {
+              const disp = missingTargetDisposition(stored(r));
+              if (disp.kind === "empty") page = emptyPage(disp.name, disp.pageKind);
+              else if (disp.kind === "retire") {
+                batch(() => {
+                  removePageTargetAcrossPanes(disp.target);
+                  removeDeletedFileFromNavigation(disp.target, { pathlessOnly: true });
+                });
+              }
+            }
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -612,7 +623,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(stored(r), loadedPage(r.name))) return;
+          if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), stored(r))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -779,7 +790,7 @@ export function PageView(): JSX.Element {
     if (r.kind !== "page") return [];
     const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
     const target = pageTargetFromRoute(r);
-    return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
+    return p && target && matches(p, target) ? [p] : [];
   };
   const zoomValid = () => resolveRouteBlock(router.route());
   // A restored zoom is saved by position (navigation never writes an `id::`); settle it
@@ -1102,7 +1113,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open(routePageTarget({ name: next, pageKind: "page" }), "here", { router });
+        if (stillOnRenameTab()) open(fromNamedPage(next), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {

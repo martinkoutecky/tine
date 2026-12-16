@@ -1,17 +1,10 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
+import type {
+  BrandedPageTarget, FileTarget, IntentBrand, NamedPageLocation, NonEmptyPath,
+} from "./names";
 
-declare const pageTargetBrand: unique symbol;
 declare const selectedDay: unique symbol;
-type PageTargetBrand = { readonly [pageTargetBrand]: true };
-
-interface NamedPageLocation {
-  name: string;
-  pageKind: PageKind;
-  path?: string;
-  day?: never;
-  proposed?: never;
-}
 
 /** A journal route holds the owner's exact file or creation proposal. */
 export type DayDestination = {
@@ -26,29 +19,34 @@ export type DayDestination = {
 export type PageLocation = NamedPageLocation | DayDestination;
 
 /** The page address supplied to a route, including any file or day the caller holds. */
-export type PageTarget = (NamedPageLocation & PageTargetBrand) | DayDestination;
+export type PageTarget = BrandedPageTarget;
 
-/** Carry the caller's address as given, with no lookup or copy. */
-export function pageTarget<T extends PageLocation & { kind?: "page"; block?: string; blockPos?: number[] }>(location: T): T & PageTargetBrand {
-  return location as T & PageTargetBrand;
-}
-
-export function file<P extends string>(path: P extends "" ? never : P, name: string, pageKind: PageKind, block?: string) {
+export function file<P extends string>(path: NonEmptyPath<P>, name: string, pageKind: PageKind, block?: string): FileTarget & { block?: string } {
+  const trimmed = typeof path === "string" ? path.trim() : "";
+  if (!trimmed) throw new Error("names.fromFile: file path cannot be blank");
   const location = { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) };
-  return location as typeof location & PageTargetBrand;
+  return location as FileTarget & { block?: string };
 }
 
-export function stored<T extends Extract<Route, { kind: "page" }>>(route: T): T & PageTargetBrand {
-  return route as T & PageTargetBrand;
+export function stored<T extends Extract<Route, { kind: "page" }>>(route: T): T & IntentBrand {
+  return route as T & IntentBrand;
 }
 
-export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: string }, block?: string) {
-  return ref.path ? file(ref.path, ref.page, ref.pageKind, block) : pageTarget({ name: ref.page, pageKind: ref.pageKind, ...(block === undefined ? {} : { block }) });
+export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: string }, block?: string): BrandedPageTarget & { block?: string } {
+  const path = ref.path?.trim() ? ref.path : undefined;
+  return {
+    name: ref.page,
+    pageKind: ref.pageKind,
+    ...(path !== undefined ? { path } : {}),
+    ...(block !== undefined ? { block } : {}),
+  } as BrandedPageTarget & { block?: string };
 }
 
 /** The served claims, after a miss. Ordinary drafts remain pathless. */
 export function writtenProposal([name, path, day]: NonNullable<import("./ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
-  return day === null ? pageTarget({ name, pageKind: "page" }) : dayDestination(name, "journal", path, day, true);
+  return day === null
+    ? ({ name, pageKind: "page" } as BrandedPageTarget)
+    : dayDestination(name, "journal", path, day, true);
 }
 
 function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {

@@ -10,6 +10,7 @@ import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { bumpPageInventoryRev } from "../graphSession";
+import { externalReloadPath } from "../names";
 import { readLoadedPublicationPages, loadedPageByPath, loadedPage } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
@@ -175,7 +176,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // nothing that already asked or deferred.
   if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
   if (loadedPage(currentName) || ui?.pageOpen(c.name)) {
-    const exact = c.path && loadedName && (loaded?.day !== undefined || own || loadedName !== c.name) ? c.path : null;
+    const exact = externalReloadPath(c, loadedName, loaded, own);
     let disappeared = false;
     const result = await admitRead(owner, () => exact ? backend().getPageByPath(exact) : backend().getPage(c.name, c.kind), dto => [currentName, ...(dto ? [dto.name] : [])], dto => {
       if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }

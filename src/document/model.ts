@@ -5,7 +5,7 @@ import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
-import { ownerPath, resolvedTarget } from "../pageIndex";
+import { ownerFilePath } from "../names";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
 import { sheetConfigFromRaw } from "../sheet/config";
 import { beginResultsChange } from "../queryResultsEpoch";
@@ -574,7 +574,7 @@ export function sourceFormatForPage(name: string | undefined, kind?: PageKind, p
   if (name) {
     const p = pageByName(name);
     if (p?.format && (!kind || p.kind === kind)) return p.format;
-    const owner = ownerPath(kind ? resolvedTarget(name, kind) : resolvedTarget(name) ?? resolvedTarget(name, "journal"));
+    const owner = ownerFilePath(name, kind);
     if (owner) return page_file_format(owner) as Format;
   }
 }

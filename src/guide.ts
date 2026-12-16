@@ -2,13 +2,14 @@ import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { pageTarget, open } from "./navigation";
+import { open } from "./navigation";
+import { GUIDE_DISPLAY_PREFIX, fromGuide, fromNamedPage, guideNameFor, guideTitleFrom, isGuide, registerGuideTitles } from "./names";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
 import type { GuidePage } from "./ipc.gen";
 
-export const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
+export { GUIDE_DISPLAY_PREFIX };
 export const GUIDE_COPY_PREFIX = "tine-guide/";
 export const GUIDE_INDEX_TITLE = "Tine Guide";
 
@@ -27,21 +28,15 @@ function key(name: string): string {
 }
 
 export function guidePageName(title: string): string {
-  return `${GUIDE_DISPLAY_PREFIX}${title}`;
+  return guideNameFor(title);
 }
 
 export function isGuidePageName(name: string | undefined | null): boolean {
-  return !!name && name.startsWith(GUIDE_DISPLAY_PREFIX);
+  return isGuide(name);
 }
 
 export function guideTitleFromName(name: string): string {
-  return isGuidePageName(name) ? name.slice(GUIDE_DISPLAY_PREFIX.length) : name;
-}
-
-export function guideTargetForLink(target: string, sourcePage?: string): string {
-  if (!isGuidePageName(sourcePage)) return target;
-  const title = guideTitles.get(key(target));
-  return title ? guidePageName(title) : target;
+  return guideTitleFrom(name);
 }
 
 /** Load bundled Guide templates into the read-only working set and return
@@ -72,6 +67,7 @@ export async function ensureGuidePagesLoaded(force = false): Promise<GuidePage[]
           };
         })
       );
+      registerGuideTitles(guideTitles);
       return pages;
     });
   guideLoad = pending;
@@ -88,7 +84,7 @@ export async function openGuide(title = GUIDE_INDEX_TITLE, block?: string): Prom
   try {
     await ensureGuidePagesLoaded(true);
     if (!owner()) return;
-    open(pageTarget({ name: guidePageName(title), pageKind: "page", block }), "tab");
+    open(fromGuide(title, block), "tab");
   } catch (e) {
     if (graphWhenAsked()) pushToast(msg("guide-couldn-t-open-the-guide", { error: String(e) }), "error");
   }
@@ -114,7 +110,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
       msg("guide-copy-result", { created: result.created ? 1 : 0 }),
       "success"
     );
-    if (surface()) open(pageTarget({ name: result.name, pageKind: "page" }));
+    if (surface()) open(fromNamedPage(result.name));
   } catch (e) {
     pushToast(msg("guide-couldn-t-copy-the-guide-into-your-graph", { error: String(e) }), "error");
   }

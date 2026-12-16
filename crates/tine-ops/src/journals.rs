@@ -7,9 +7,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
 use tine_names::{Day, FileId, PageId};
-use tine_store::io_error::{
-    commit_retry, retry_on_conflict, store_error, tx_error, why_error, ConfigUnreadable,
-};
+use tine_store::host_write::{self, Attempt};
+use tine_store::io_error::{store_error, tx_error, why_error, ConfigUnreadable};
 use tine_store::WriteEngine;
 use tine_store::{Area, FileEntry, Input, PageHost, Store, StoreError, WholeGraph, Why};
 
@@ -327,7 +326,7 @@ fn migrate_hosted(
         tx.move_file(entry, rev, to, None);
         tx.plan().map(Some).map_err(migration_plan_error)
     };
-    tine_store::host_write::operation(
+    host_write::operation(
         host,
         Input::Flush,
         &[from.clone(), page.clone()],
@@ -376,25 +375,6 @@ pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<Strin
     String::from_utf8(bytes).map_err(|_| tine_store::not_utf8())
 }
 
-pub(crate) fn trash_current(
-    store: &Store,
-    id: &FileId,
-    max_bytes: Option<u64>,
-    missing: &'static str,
-) -> io::Result<Option<()>> {
-    let rev = match store.read(id, max_bytes) {
-        Ok((_, rev)) => rev,
-        Err(StoreError::NotFound(_)) => {
-            return Err(io::Error::new(io::ErrorKind::NotFound, missing))
-        }
-        Err(error) => return Err(store_error(error)),
-    };
-    // Only called for a file that is not a page (`Store::as_page`); a page
-    // is trashed through a host operation.
-    let tx = store.transaction(None);
-    Ok(commit_retry(tx.trash(id, rev, tine_store::TrashIf::Any).commit())?.then_some(()))
-}
-
 /// Trash one top-level journal with a revision guard, retrying an external
 /// conflict four times. Cost O(file bytes) per attempt.
 /// One host operation deletes the page (DESIGN §3.1); the host
@@ -404,33 +384,33 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
     journal_name(name)?;
     let id = store.file_id(Area::Journals, name).map_err(store_error)?;
     let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
+    let read = || match store.read(&id, max) {
+        Ok((_, rev)) => Ok(rev),
+        Err(StoreError::NotFound(_)) => Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "no such journal file",
+        )),
+        Err(error) => Err(store_error(error)),
+    };
     let Some(page) = store.as_page(&id) else {
-        // Not a page (Store::as_page): the guarded trash, no host fence.
-        return retry_on_conflict("journal changed repeatedly during trash", || {
-            trash_current(store, &id, max, "no such journal file")
+        return Attempt::run(Attempt::JOURNAL_TRASH, |attempt| {
+            let rev = read()?;
+            let tx = store.transaction(None);
+            attempt.commit(tx.trash(&id, rev, tine_store::TrashIf::Any))
         });
     };
     let plan = || {
-        let rev = match store.read(&id, max) {
-            Ok((_, rev)) => rev,
-            Err(StoreError::NotFound(_)) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "no such journal file",
-                ))
-            }
-            Err(error) => return Err(store_error(error)),
-        };
+        let rev = read()?;
         let mut tx = store.page_plan(Some(tine_store::EditKind::DeletePage));
         tx.trash(&id, rev, tine_store::TrashIf::Any);
-        tine_store::host_write::plan(tx).map(Some)
+        host_write::plan(tx).map(Some)
     };
-    tine_store::host_write::operation(
+    host_write::operation(
         host,
         Input::Flush,
         std::slice::from_ref(&page),
         "moving the journal to trash at logseq/.tine-trash/pages",
-        "journal changed repeatedly during trash",
+        Attempt::JOURNAL_TRASH,
         plan,
     )
 }

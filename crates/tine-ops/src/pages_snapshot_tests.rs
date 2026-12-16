@@ -463,9 +463,19 @@ fn general_rename_includes_a_held_referrer_missing_from_the_plan() {
             Ok(first)
         };
         let first = plan(store.whole_graph().unwrap()).unwrap();
-        let report = multi_rename(&store, host, "Old", first, &plan, &[], &[])
-            .unwrap()
-            .unwrap();
+        let mut first = Some(first);
+        let report = Attempt::run(Attempt::RENAME, |a| {
+            multi_rename(
+                a,
+                &store,
+                host,
+                "Old",
+                first.take().unwrap(),
+                &plan,
+                (&[], &[]),
+            )
+        })
+        .unwrap();
         assert!(report.touched.iter().any(|page| page.path == "pages/r.md"));
         assert_eq!(text_at(&root, "pages/r.md"), "- [[New]]\n");
     });
@@ -492,16 +502,18 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
         )
         .unwrap();
         assert!(first.single_target(&store).unwrap().is_none());
-        multi_rename(
-            &store,
-            host,
-            "Old",
-            first,
-            &|_| unreachable!("unchanged flush must reuse selection"),
-            &[],
-            &[],
-        )
-        .unwrap()
+        let mut first = Some(first);
+        Attempt::run(Attempt::RENAME, |a| {
+            multi_rename(
+                a,
+                &store,
+                host,
+                "Old",
+                first.take().unwrap(),
+                &|_| unreachable!("unchanged flush must reuse selection"),
+                (&[], &[]),
+            )
+        })
         .unwrap();
         assert_eq!(text_at(&root, "pages/r.md"), "- [[New]]\n");
     });
@@ -1506,16 +1518,18 @@ fn assert_arrival_refused(
     let first = plan(store.whole_graph().unwrap()).unwrap();
     let key = arrive();
     assert_unsaved(root, path, || {
-        multi_rename(
-            store,
-            host,
-            "T",
-            first,
-            &plan,
-            &[],
-            std::slice::from_ref(&key),
-        )
-        .map(|report| report.unwrap())
+        let mut first = Some(first);
+        Attempt::run(Attempt::RENAME, |a| {
+            multi_rename(
+                a,
+                store,
+                host,
+                "T",
+                first.take().unwrap(),
+                &plan,
+                (&[], std::slice::from_ref(&key)),
+            )
+        })
     });
     key
 }
@@ -1716,4 +1730,164 @@ fn namespace_checks_all_destination_drafts_before_the_first_entry_move() {
             assert_eq!(text_at(&root, &format!("pages/M{suffix}.md")), body);
         }
     });
+}
+
+#[test]
+fn after_flush_namespace_child_arrival_restarts_discovery_and_moves_both() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/Start.md", "- Start here\n"),
+        ("pages/Other.md", "- Other\n"),
+        ("pages/R.md", "- see [[Start]]\n"),
+    ]);
+    hosted(&store, |host| {
+        let child = root.join("pages/Start%2FKid.md");
+        host_write::AFTER_FLUSH.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
+                disk::write(child, "- child\n").unwrap();
+            }));
+        });
+        ATTEMPTS.with(|n| n.set(0));
+        let report = rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        assert_eq!(report.outcome, RenameOutcome::Renamed);
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 5);
+        assert!(!root.join("pages/Start.md").exists());
+        assert!(!root.join("pages/Start%2FKid.md").exists());
+        assert_eq!(text_at(&root, "pages/Begin.md"), "- Start here\n");
+        assert_eq!(text_at(&root, "pages/Begin%2FKid.md"), "- child\n");
+        assert_eq!(text_at(&root, "pages/R.md"), "- see [[Begin]]\n");
+    });
+}
+
+#[test]
+fn org_referrer_edit_and_child_arrival_after_flush_preserve_text() {
+    // Org referrer changed after flush preserves outside text, non-ASCII and CRLF.
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/Start.org", "* Start here\n"),
+        ("pages/R.org", "* see [[Start]]\n"),
+    ]);
+    hosted(&store, |host| {
+        let referrer = root.join("pages/R.org");
+        host_write::AFTER_FLUSH.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
+                disk::write(referrer, "* café [[Start]]\r\n** outside\r\n").unwrap();
+            }));
+        });
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        assert!(!root.join("pages/Start.org").exists());
+        assert_eq!(text_at(&root, "pages/Begin.org"), "* Start here\n");
+        assert_eq!(
+            text_at(&root, "pages/R.org"),
+            "* café [[Begin]]\r\n** outside\r\n"
+        );
+    });
+
+    // Org child arriving after flush restarts discovery and moves both files in 5 attempts.
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/Start.org", "* Start here\n"),
+        ("pages/R.org", "* see [[Start]]\n"),
+    ]);
+    hosted(&store, |host| {
+        let child = root.join("pages/Start%2FKid.org");
+        host_write::AFTER_FLUSH.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
+                disk::write(child, "* child\n").unwrap();
+            }));
+        });
+        ATTEMPTS.with(|n| n.set(0));
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 5);
+        assert!(!root.join("pages/Start.org").exists());
+        assert!(!root.join("pages/Start%2FKid.org").exists());
+        assert_eq!(text_at(&root, "pages/Begin.org"), "* Start here\n");
+        assert_eq!(text_at(&root, "pages/Begin%2FKid.org"), "* child\n");
+        assert_eq!(text_at(&root, "pages/R.org"), "* see [[Begin]]\n");
+    });
+}
+
+#[test]
+fn reference_only_source_renames_referrers_using_proposed_md_leaf() {
+    let (_temp, root, store) = b2_graph(&[("pages/M.md", "- [[Missing]]\n")]);
+    let plan = plan_rename(
+        &store,
+        store.whole_graph().unwrap(),
+        "Missing",
+        "Begin",
+        None,
+        RenameChoice::Rename,
+        &|| {},
+    )
+    .unwrap();
+    // Exercises the reference-only single-page proposal path in RenamePlan::single_target.
+    assert_eq!(
+        plan.single_target(&store).unwrap(),
+        Some(PageId::from("pages/Missing.md"))
+    );
+    hosted(&store, |host| {
+        let report =
+            rename_or_merge_page(&store, host, "Missing", "Begin", None, None, &[]).unwrap();
+        assert_eq!(report.outcome, RenameOutcome::Renamed);
+        assert_eq!(text_at(&root, "pages/M.md"), "- [[Begin]]\n");
+        assert!(!root.join("pages/Missing.md").exists());
+        assert!(!root.join("pages/Begin.md").exists());
+    });
+}
+
+#[test]
+fn held_referrer_input_refuses_rename_in_one_attempt_without_writes() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/Start.md", "- Start here\n"),
+        ("pages/R.md", "- see [[Start]]\n"),
+    ]);
+    tine_store::host_faults::fail(
+        tine_store::host_faults::Phase::PageTemp,
+        io::ErrorKind::Other,
+        1000,
+    );
+    hosted(&store, |host| {
+        hold_rename_input(host, &store, &PageId::from("pages/R.md"), "edit [[Start]]");
+        ATTEMPTS.with(|n| n.set(0));
+        let error =
+            rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            host_write::rewrite_refusal(&error),
+            Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": "R"}))
+        );
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+        assert_eq!(text_at(&root, "pages/Start.md"), "- Start here\n");
+        assert_eq!(text_at(&root, "pages/R.md"), "- see [[Start]]\n");
+        assert!(!root.join("pages/Begin.md").exists());
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn post_step_settings_failure_reports_incomplete_rename_without_replaying_pages() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_temp, root, store) = b2_graph(&[
+        (
+            "logseq/config.edn",
+            "{:default-home {:page \"Start\"} :favorites [\"Start\"]}\n",
+        ),
+        ("pages/Start.md", "- Start here\n"),
+        ("pages/R.md", "- see [[Start]]\n"),
+    ]);
+    disk::create_dir_all(root.join("logseq/.tine-trash/pages")).unwrap();
+    let logseq = root.join("logseq");
+    disk::set_permissions(&logseq, disk::Permissions::from_mode(0o555)).unwrap();
+    let writable = disk::write(logseq.join("probe"), "x").is_ok();
+    ATTEMPTS.with(|n| n.set(0));
+    let result = hosted(&store, |host| {
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+    });
+    disk::set_permissions(&logseq, disk::Permissions::from_mode(0o755)).unwrap();
+    assert!(!writable, "the injected failure needs a non-root user");
+    let error = result.unwrap_err();
+    let applied = RenameReport::applied_before_error(&error)
+        .expect("settings failure must keep IncompleteRename without replaying pages");
+    assert_eq!(applied.outcome, RenameOutcome::Renamed);
+    assert_eq!(ATTEMPTS.with(|n| n.get()), 3);
+    assert!(!root.join("pages/Start.md").exists());
+    assert_eq!(text_at(&root, "pages/Begin.md"), "- Start here\n");
+    assert_eq!(text_at(&root, "pages/R.md"), "- see [[Begin]]\n");
 }

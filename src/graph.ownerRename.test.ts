@@ -1,4 +1,4 @@
-import { pageTarget } from "./routeTypes";
+import { fromRow } from "./names";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -104,8 +104,8 @@ it("renames Foo to Foo/bar once from the app's rename dialog, which reopens the 
   openFoo();
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce(fooReport);
   // As the page title's dialog does (Page.tsx): reopen the new name in its pane.
-  expect(await renamePageOnDisk("Foo", "Foo/bar", pageTarget({ name: "Foo", pageKind: "page", path: "pages/Foo.md" }), undefined,
-    () => paneRouter("main").openPageTarget(pageTarget({ name: "Foo/bar", pageKind: "page" })))).toBe("renamed");
+  expect(await renamePageOnDisk("Foo", "Foo/bar", fromRow({ name: "Foo", pageKind: "page", path: "pages/Foo.md" }), undefined,
+    () => paneRouter("main").openPageTarget(fromRow({ name: "Foo/bar", pageKind: "page" })))).toBe("renamed");
   expectFooOnceMoved();
 });
 
@@ -165,7 +165,7 @@ it("moves a pane, a split pane, the sidebar and Recent from a namespace child to
 it("moves them the same way when the app's own rename dialog renames the parent", async () => {
   openChildren();
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce(nsReport);
-  expect(await renamePageOnDisk("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
+  expect(await renamePageOnDisk("Old", "New", fromRow({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
   expectChildrenFollowed();
 });
 
@@ -225,7 +225,7 @@ it.each(["CLI", "dialog"].flatMap((entry) => ["conflict", "targets"].map((scenar
   if (entry === "CLI") await cliRename("Old", "New", "pages/Old.md", report);
   else {
     vi.spyOn(backend(), "renamePage").mockResolvedValueOnce(report);
-    expect(await renamePageOnDisk("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
+    expect(await renamePageOnDisk("Old", "New", fromRow({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
   }
   expect(main.tabs().map((tab) => tab.history[0]).map((route) => route.kind === "page" ? route.name : null)).toEqual(expected.slice(1));
   expect(paneRouter("side").route()).toMatchObject({ name: expected[0] });

@@ -15,7 +15,8 @@ import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForT
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./navigation/panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
-import { openPageInSidebar, openBlockInSidebar, closeAllRightSidebarItems, sidebarSurface, rightSidebar, setRightSidebarItemCollapsed, toggleRightSidebar } from "./ui";
+import { fromRow } from "./names";
+import { openSidebarTarget, openBlockInSidebar, closeAllRightSidebarItems, sidebarSurface, rightSidebar, setRightSidebarItemCollapsed, toggleRightSidebar } from "./ui";
 import type { PaneSnapshot } from "./navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
@@ -114,7 +115,7 @@ describe("in-page find DOM scoping", () => {
     restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
       { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" } ] },
       new Map([["main", pageSnapshot("Main")], ["pane-2", pageSnapshot("Split")]]), "pane-2");
-    openPageInSidebar("Side", "page");
+    openSidebarTarget(fromRow({ name: "Side", pageKind: "page" }));
     const sidebar = sidebarSurface(rightSidebar()[0]);
     document.body.innerHTML = `<div data-pane-id="main"><div class="ls-block" data-block-id="Main"><div class="block-content">needle</div></div></div>
       <div data-pane-id="pane-2"><div class="ls-block" data-block-id="Split"><div class="block-content">needle</div></div></div>

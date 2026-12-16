@@ -3,11 +3,12 @@ import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext, obsoleteJournalName, pageForMissingTarget } from "../render";
+import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
+import { isObsoletePlaceholder, matches as matchesSlot, missingTargetDisposition } from "../names";
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
+import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -17,12 +18,12 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLay
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";
-import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
+import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, removePageTargetAcrossPanes, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
-import { admitRead, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
 import { blockPageTarget, stored, type PageTarget } from "../routeTypes";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { PageTypingTarget } from "./Page";
@@ -240,14 +241,12 @@ function useEnsurePage(
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof loadedPage>>) =>
-    !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
     if ("written" in selection && selection.written) return;
     const loaded = loadedPage(selection.name);
-    if (!loaded || obsoletePlaceholder(selection, loaded)) return;
-    if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
+    if (!loaded || isObsoletePlaceholder(selection, loaded)) return;
+    if (followInventory) return matchesSlot(loaded, selection) ? loaded : undefined;
     if (selection.path && loaded.id !== selection.path) return;
     if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
     return loaded;
@@ -262,9 +261,9 @@ function useEnsurePage(
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedPage(n));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    const slotMatches = () => matchesSlot(loaded, selection) && loaded && !isObsoletePlaceholder(selection, loaded);
     const pending = "written" in selection && selection.written;
-    if (n && (pending || !(followInventory && !p ? matches() : untrack(matches)))) {
+    if (n && (pending || !(followInventory && !p ? slotMatches() : untrack(slotMatches)))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -291,7 +290,17 @@ function useEnsurePage(
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
           if (!dto && selection.day !== undefined) throw new Error(t("journal-selection-unavailable"));
-          const pageDto = dto ?? pageForMissingTarget(selection);
+          let pageDto = dto;
+          if (!pageDto) {
+            const disp = missingTargetDisposition(selection);
+            if (disp.kind === "empty") pageDto = emptyPage(disp.name, disp.pageKind);
+            else if (disp.kind === "retire") {
+              batch(() => {
+                removePageTargetAcrossPanes(disp.target);
+                removeDeletedFileFromNavigation(disp.target, { pathlessOnly: true });
+              });
+            }
+          }
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's

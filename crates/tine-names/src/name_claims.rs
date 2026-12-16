@@ -1,7 +1,7 @@
 use crate::claims::{claim_lookup, ClaimLookup};
 use crate::identity::{compare_page_claimants, Day, FileId, PageEntry, PageId, PageKind};
 use crate::{AliasClaims, RealPageNames, RealPageOwners};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::key_fold::{page_key, PageKey};
@@ -16,7 +16,7 @@ pub(crate) type ClaimantByPath = Map<PathBuf, (PageKind, String)>;
 /// path under [`compare_page_claimants`].
 #[derive(Clone, Default)]
 pub struct DayIndex {
-    days: Map<Day, PageEntry>,
+    days: Arc<Vec<(Day, PageEntry)>>,
     outside: Option<(String, HashSet<String>)>,
 }
 
@@ -26,7 +26,7 @@ impl DayIndex {
         journals_dir: &str,
         entries: impl IntoIterator<Item = &'a PageEntry>,
     ) -> Self {
-        let mut winners: BTreeMap<Day, &PageEntry> = BTreeMap::new();
+        let mut items: Vec<(Day, PageEntry)> = Vec::new();
         for entry in entries {
             if entry.kind != PageKind::Journal || entry.rel_path.is_none() {
                 continue;
@@ -34,21 +34,17 @@ impl DayIndex {
             let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) else {
                 continue;
             };
-            winners
-                .entry(day)
-                .and_modify(|held| {
-                    if compare_page_claimants(journals_dir, entry, held).is_lt() {
-                        *held = entry;
+            match items.binary_search_by_key(&day, |(d, _)| *d) {
+                Ok(i) => {
+                    if compare_page_claimants(journals_dir, entry, &items[i].1).is_lt() {
+                        items[i].1 = entry.clone();
                     }
-                })
-                .or_insert(entry);
+                }
+                Err(i) => items.insert(i, (day, entry.clone())),
+            }
         }
-        let sorted: Vec<(Day, PageEntry)> = winners
-            .into_iter()
-            .map(|(day, entry)| (day, entry.clone()))
-            .collect();
         Self {
-            days: Map::from_sorted_unique(sorted),
+            days: Arc::new(items),
             outside: None,
         }
     }
@@ -58,8 +54,8 @@ impl DayIndex {
         let mut index = Self::from_entries(journals_dir, entries.iter());
         let paths = index
             .days
-            .values()
-            .filter_map(|entry| entry.rel_path.as_ref())
+            .iter()
+            .filter_map(|(_, entry)| entry.rel_path.as_ref())
             .filter(|id| !tine_config::layout::contains(journals_dir, id.as_str()))
             .map(|id| id.as_str().to_owned())
             .collect();
@@ -92,12 +88,13 @@ impl DayIndex {
 
     /// The physical winning file for `day`, O(log J) with no alternate allocation.
     pub fn winner(&self, day: Day) -> Option<&PageId> {
-        self.days.get(&day)?.rel_path.as_ref()
+        self.winner_entry(day)?.rel_path.as_ref()
     }
 
     /// The winning physical entry for `day`.
     pub fn winner_entry(&self, day: Day) -> Option<&PageEntry> {
-        self.days.get(&day)
+        let idx = self.days.binary_search_by_key(&day, |(d, _)| *d).ok()?;
+        Some(&self.days[idx].1)
     }
 
     /// All indexed days in ascending order.
@@ -129,7 +126,7 @@ impl DayIndex {
                 return paths.contains(id.as_str());
             }
         }
-        self.days.values().any(|entry| {
+        self.days.iter().any(|(_, entry)| {
             on_probe();
             entry.rel_path_str() == id.as_str()
         })
@@ -143,13 +140,17 @@ impl DayIndex {
     /// Patch the winning entry for one day. Clears pre-Ready out-of-directory memo.
     pub fn set_day(&mut self, day: Day, entry: Option<PageEntry>) {
         self.outside = None;
-        match entry {
-            Some(entry) if entry.rel_path.is_some() => {
-                self.days.insert(day, entry);
+        let days = Arc::make_mut(&mut self.days);
+        match (
+            days.binary_search_by_key(&day, |(d, _)| *d),
+            entry.filter(|e| e.rel_path.is_some()),
+        ) {
+            (Ok(i), Some(entry)) => days[i].1 = entry,
+            (Err(i), Some(entry)) => days.insert(i, (day, entry)),
+            (Ok(i), None) => {
+                days.remove(i);
             }
-            _ => {
-                self.days.remove(&day);
-            }
+            (Err(_), None) => {}
         }
     }
 
@@ -190,26 +191,63 @@ impl PhysicalClaims {
 
     /// Build ordered physical claim buckets, path map and day index in one pass.
     pub fn build(journals_dir: &str, entries: &[PageEntry]) -> Self {
-        let mut by_bucket: BTreeMap<(bool, String), Vec<PageEntry>> = BTreeMap::new();
-        let mut paths: BTreeMap<PathBuf, (PageKind, String)> = BTreeMap::new();
+        let mut built = Self::build_buckets_only(journals_dir, entries, false)
+            .expect("non-unique build always succeeds");
+        built.days = DayIndex::from_entries(journals_dir, entries.iter());
+        built
+    }
+
+    pub(crate) fn build_unique_buckets(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
+        Self::build_buckets_only(journals_dir, entries, true)
+    }
+
+    fn build_buckets_only(
+        journals_dir: &str,
+        entries: &[PageEntry],
+        reject_dups: bool,
+    ) -> Option<Self> {
+        let mut built = Self::default();
         for entry in entries {
-            paths.insert(entry.path.clone(), (entry.kind, entry.name.clone()));
-            by_bucket
-                .entry((
-                    entry.kind == PageKind::Journal,
-                    page_key(&entry.name).into_string(),
-                ))
-                .or_default()
-                .push(entry.clone());
+            if reject_dups
+                && (entry.path.as_os_str().is_empty() || built.paths.get(&entry.path).is_some())
+            {
+                return None;
+            }
+            built.patch_buckets(journals_dir, true, entry);
         }
-        for bucket in by_bucket.values_mut() {
-            bucket.sort_by(|a, b| compare_page_claimants(journals_dir, a, b));
+        Some(built)
+    }
+
+    /// Patch buckets and path map for `changes` without updating `days`.
+    pub(crate) fn patch_buckets(&mut self, journals_dir: &str, present: bool, entry: &PageEntry) {
+        let path = &entry.path;
+        if let Some((old_kind, old_name)) = self.paths.get(path).cloned() {
+            let old_key = (
+                old_kind == PageKind::Journal,
+                page_key(&old_name).into_string(),
+            );
+            if let Some(bucket) = self.buckets.get_mut(&old_key) {
+                bucket.retain(|candidate| candidate.path != *path);
+                if bucket.is_empty() {
+                    self.buckets.remove(&old_key);
+                }
+            }
         }
-        let days = DayIndex::from_entries(journals_dir, entries.iter());
-        Self {
-            buckets: Map::from_sorted_unique(by_bucket.into_iter().collect()),
-            paths: Map::from_sorted_unique(paths.into_iter().collect()),
-            days,
+        self.paths.remove(path);
+
+        if present {
+            self.paths
+                .insert(path.clone(), (entry.kind, entry.name.clone()));
+            let key = (
+                entry.kind == PageKind::Journal,
+                page_key(&entry.name).into_string(),
+            );
+            let mut bucket = self.buckets.get(&key).cloned().unwrap_or_default();
+            let pos = bucket.partition_point(|other| {
+                compare_page_claimants(journals_dir, other, entry).is_lt()
+            });
+            bucket.insert(pos, entry.clone());
+            self.buckets.insert(key, bucket);
         }
     }
 
@@ -230,34 +268,7 @@ impl PhysicalClaims {
                 .filter(|&d| !*present || entry.date_key != Some(d.ordinal()))
                 .map(|d| (d, old_entry.as_ref().unwrap().name.clone()));
 
-            if let Some((old_kind, old_name)) = next.paths.get(path).cloned() {
-                let old_key = (
-                    old_kind == PageKind::Journal,
-                    page_key(&old_name).into_string(),
-                );
-                if let Some(bucket) = next.buckets.get_mut(&old_key) {
-                    bucket.retain(|candidate| candidate.path != *path);
-                    if bucket.is_empty() {
-                        next.buckets.remove(&old_key);
-                    }
-                }
-            }
-            next.paths.remove(path);
-
-            if *present {
-                next.paths
-                    .insert(path.clone(), (entry.kind, entry.name.clone()));
-                let key = (
-                    entry.kind == PageKind::Journal,
-                    page_key(&entry.name).into_string(),
-                );
-                let mut bucket = next.buckets.get(&key).cloned().unwrap_or_default();
-                let pos = bucket.partition_point(|other| {
-                    compare_page_claimants(journals_dir, other, entry).is_lt()
-                });
-                bucket.insert(pos, entry.clone());
-                next.buckets.insert(key, bucket);
-            }
+            next.patch_buckets(journals_dir, *present, entry);
 
             if let Some((day, old_name)) = old_day {
                 let winner = next.day_winner_in_bucket(&old_name, day).cloned();

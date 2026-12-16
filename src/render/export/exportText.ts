@@ -82,7 +82,7 @@ function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
       mathAsUnicode: opts.mathAsUnicode ?? false,
       resolveBlockRef: opts.resolveBlockRef,
       resolveMacro: opts.resolveMacro,
-    }).split("\n");
+    }, "lines");
     if (n.comment) lines[0] = `[${exportCommentLabel(n)}] ${lines[0]}`;
     return lines;
   }

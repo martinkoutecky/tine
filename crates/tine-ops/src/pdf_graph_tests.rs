@@ -760,3 +760,85 @@ fn a_deleted_area_highlights_unremovable_image_is_reported_and_a_missing_one_is_
     drop(store);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn malformed_sidecar_refuses_immediately_without_replacing_file() {
+    use tine_store::io_error::ATTEMPTS;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for area in ["pages", "assets", "logseq"] {
+        std::fs::create_dir(root.join(area)).unwrap();
+    }
+    std::fs::write(root.join("assets/paper.edn"), "{bad").unwrap();
+    let store = std::sync::Arc::new(Store::open(root, Default::default()).unwrap().0);
+    store.whole_graph().unwrap();
+    let host = crate::test_host(&store);
+    let hl = vec![c3u_highlight(A, "saved")];
+    ATTEMPTS.with(|n| n.set(0));
+    let err = write_highlights(&store, &host, "paper.pdf", "Paper", &hl, &[]).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::InvalidData, "{err}");
+    // 1 initial flush + 1 outer attempt that fails immediately on malformed EDN.
+    assert_eq!(ATTEMPTS.with(|n| n.get()), 2);
+    assert_eq!(
+        std::fs::read_to_string(root.join("assets/paper.edn")).unwrap(),
+        "{bad"
+    );
+    drop(host);
+    store.close();
+}
+
+#[test]
+fn sidecar_changing_before_annotation_read_remerges_without_false_partial_error() {
+    use tine_store::io_error::ATTEMPTS;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for area in ["pages", "assets", "logseq"] {
+        std::fs::create_dir(root.join(area)).unwrap();
+    }
+    let loaded = vec![c3u_highlight(A, "text of a")];
+    std::fs::write(
+        root.join("assets/paper.edn"),
+        pdf::write_highlights(&loaded, ""),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("pages/hls__paper.md"),
+        c3u_page(&[(A, "text of a")]),
+    )
+    .unwrap();
+    let store = std::sync::Arc::new(Store::open(root, Default::default()).unwrap().0);
+    store.whole_graph().unwrap();
+    let host = crate::test_host(&store);
+
+    // Replace the primary sidecar right before annotation read: attempt.check
+    // must propagate Rediscover past after_partial so the outer Attempt::SIDECAR
+    // remerges cleanly instead of returning a partial-save error.
+    let sidecar_path = root.join("assets/paper.edn");
+    let external = vec![c3u_highlight(A, "text of a"), c3u_highlight(B, "from peer")];
+    BEFORE_ANNOTATION_READ.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            std::fs::write(&sidecar_path, pdf::write_highlights(&external, "")).unwrap();
+        }));
+    });
+    let mut next = loaded.clone();
+    next.push(c3u_highlight(C, "from us"));
+    ATTEMPTS.with(|n| n.set(0));
+    let merged = write_highlights(&store, &host, "paper.pdf", "Paper", &next, &loaded)
+        .expect("changed sidecar must remerge without issuing a partial error");
+    // 1 initial flush + (1 outer + 1 inner check mismatch) + (1 outer + 1 inner apply) = 5.
+    assert_eq!(ATTEMPTS.with(|n| n.get()), 5);
+    let ids: Vec<&str> = merged.iter().map(|h| h.id.as_str()).collect();
+    assert!(
+        ids.contains(&A) && ids.contains(&B) && ids.contains(&C),
+        "{ids:?}"
+    );
+    let page = std::fs::read_to_string(root.join("pages/hls__paper.md")).unwrap();
+    assert!(
+        page.contains("from peer") && page.contains("from us"),
+        "{page}"
+    );
+    drop(host);
+    store.close();
+}

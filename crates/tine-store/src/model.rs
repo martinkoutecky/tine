@@ -2701,15 +2701,14 @@ impl Graph {
             .unwrap_or_else(|| self.journal_format.clone())
     }
 
-    pub(crate) fn reload_config(&self, config: Config) -> io::Result<()> {
+    pub(crate) fn reload_config(&self, config: Config) -> io::Result<bool> {
         self.require_configured_layout(&config)?;
-        self.install_config(config);
-        Ok(())
+        Ok(self.install_config(config))
     }
 
     /// Install `config` as the live config; a change to what the page build
     /// and indexes read invalidates the page cache.
-    pub(crate) fn install_config(&self, config: Config) {
+    pub(crate) fn install_config(&self, config: Config) -> bool {
         // The checkpoint key covers exactly the settings the page build and
         // indexes read. Other settings still install and publish live state,
         // but cannot make the cached pages or their disk observations stale.
@@ -2720,6 +2719,7 @@ impl Graph {
         if rebuild {
             self.invalidate_cache();
         }
+        rebuild
     }
 
     pub(crate) fn install_live_config(&self) {

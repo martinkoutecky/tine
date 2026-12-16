@@ -205,26 +205,11 @@ fn is_conflict(outcome: &TxOutcome) -> bool {
     } if rollback.undo_failed.is_empty() && publication_errors.is_empty())
 }
 
-// `retry_on_conflict` attempts on this thread: the bound a test counts.
+// Host write attempts on this thread: the bound a test counts.
 #[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Number of retry attempts made on this thread.
     pub static ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// Try up to four times, retrying whenever the attempt returns `None`.
-pub fn retry_on_conflict<T>(
-    exhausted: &'static str,
-    mut attempt: impl FnMut() -> io::Result<Option<T>>,
-) -> io::Result<T> {
-    for _ in 0..4 {
-        #[cfg(any(test, feature = "test-faults"))]
-        ATTEMPTS.with(|n| n.set(n.get() + 1));
-        if let Some(value) = attempt()? {
-            return Ok(value);
-        }
-    }
-    Err(io::Error::new(io::ErrorKind::WouldBlock, exhausted))
 }
 
 /// Interpret a commit as success, retryable conflict, or an I/O error.

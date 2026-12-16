@@ -2,7 +2,8 @@ import { t } from "../i18n";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { createKeyedGroupCollapse } from "../references";
 import { backend } from "../backend";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { fromRow } from "../names";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "../references";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
@@ -70,8 +71,8 @@ export function BlockReferences(props: { id: string }): JSX.Element {
               <div
                 class="reference-page"
                 onMouseDown={linkMouseDown}
-                onClick={(e) => open(pageTarget({ name: g.page, pageKind: g.kind }), whereOf(e))}
-                onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget({ name: g.page, pageKind: g.kind }), "background"))}
+                onClick={(e) => open(fromRow({ name: g.page, pageKind: g.kind }), whereOf(e))}
+                onAuxClick={(e) => linkAuxClick(e, () => open(fromRow({ name: g.page, pageKind: g.kind }), "background"))}
                 onContextMenu={(e) => {
                   if (!shouldOpenTextContextMenu(e.target)) return;
                   e.preventDefault();

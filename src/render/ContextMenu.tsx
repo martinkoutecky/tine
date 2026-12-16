@@ -19,8 +19,9 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
-import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { blockPageTarget, file, loadedDayDestination, pageTarget, type PageTarget } from "../routeTypes";
+import { fromRow, matches } from "../names";
+import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
+import { blockPageTarget, file, loadedDayDestination, type PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -788,7 +789,7 @@ function PageMenu(props: {
   const openedInstance = pageInstanceGeneration(props.name);
   const openedPath = openedPage?.id;
   const path = props.path;
-  const target = (): PageTarget => path ? file(path, props.name, props.pageKind) : pageTarget({ name: props.name, pageKind: props.pageKind });
+  const target = (): PageTarget => path ? file(path, props.name, props.pageKind) : fromRow({ name: props.name, pageKind: props.pageKind });
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -804,7 +805,7 @@ function PageMenu(props: {
   const fav = () => isFavorite(props.name, props.pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
-  const readOnly = () => !pageTargetMatchesLoaded(target(), loadedPage(props.name)) || !pageEditable(props.name);
+  const readOnly = () => !matches(loadedPage(props.name), target()) || !pageEditable(props.name);
   const canMutate = () => {
     if (path) return !readOnly();
     const page = loadedPage(props.name);
@@ -821,7 +822,7 @@ function PageMenu(props: {
     const kind = props.pageKind;
     const captured = target();
     const page = loadedPage(name);
-    if (!pageTargetMatchesLoaded(captured, page) || page!.guide) {
+    if (!matches(page, captured) || page!.guide) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -837,7 +838,7 @@ function PageMenu(props: {
     if (!owner()) return;
     conflicted = conflicted || isConflicted(name);
     try {
-      if (!pageTargetMatchesLoaded(captured, loadedPage(name))) {
+      if (!matches(loadedPage(name), captured)) {
         pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
         return;
       }
@@ -921,7 +922,7 @@ function PageMenu(props: {
       label: msg("context-menu-ui-copy-export-as"),
       run: () => {
         const page = loadedPage(props.name);
-        if (!pageTargetMatchesLoaded(target(), page)) {
+        if (!matches(page, target())) {
           pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
           return;
         }
@@ -1095,7 +1096,7 @@ function RenamePage(props: {
     if (!next) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
-      open(pageTarget({ name: next, pageKind: kind }));
+      open(fromRow({ name: next, pageKind: kind }));
       pushToast(msg("context-menu-rename-success", { outcome: merged ? "merged" : "renamed", next }), "success");
     };
     try {

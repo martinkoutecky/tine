@@ -66,4 +66,5 @@ pub use target::{
     Presentation, Proposal, ProposalOp, Provisional, PublishedSet, PublishedTitle, Refusal, Row,
     Subject, Target, Vacancy,
 };
-pub use tine_base::key_fold::{page_key, PageKey};
+pub use tine_base::key_fold::page_key;
+pub use tine_base::key_fold::PageKey;

@@ -5,7 +5,8 @@ import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "./index";
 import { open, whereOf } from "../navigation";
-import { file, pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
+import { file } from "../routeTypes";
 import { fieldLabel, isFieldId } from "../sheet";
 import { openPagePropertiesFromRow } from "./queryPageProps";
 
@@ -25,7 +26,7 @@ export type QueryView = ViewKind;
 
 /** A reference-only page row has no file. */
 export function queryPageTarget(row: Pick<PageRow, "path" | "name" | "kind">, emptyPath?: "") {
-  return row.path ? file(row.path, row.name, row.kind) : pageTarget({ name: row.name, pageKind: row.kind, path: emptyPath });
+  return row.path ? file(row.path, row.name, row.kind) : fromRow({ name: row.name, pageKind: row.kind, path: emptyPath });
 }
 
 /** A page-anchored answer (K16): pages, not degenerate empty block groups.

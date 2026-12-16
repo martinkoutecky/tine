@@ -13,9 +13,8 @@ use tine_names::{FileId, PageId, PageKind};
 use tine_store::WriteEngine;
 use tine_store::{Area, Content, FileRev, Input, PageHost, SaveBase, Store, StoreError};
 
-use tine_store::io_error::{
-    after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
-};
+use tine_store::host_write::{self, Attempt};
+use tine_store::io_error::{after_partial, commit_retry, load_error, store_error};
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
     store.file_id(Area::Assets, rel).map_err(store_error)
@@ -259,7 +258,7 @@ pub fn write_pdf_area_image(
     bytes: &[u8],
 ) -> io::Result<String> {
     let (file, rel) = area_image_target(store, pdf_name, page, id, stamp)?;
-    retry_on_conflict("PDF area image changed repeatedly during save", || {
+    Attempt::run(Attempt::CROP, |attempt| {
         let baseline = match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
             Ok((_, rev)) => Some(rev),
             Err(StoreError::NotFound(_)) => None,
@@ -270,8 +269,9 @@ pub fn write_pdf_area_image(
             Some(rev) => tx.replace(&file, rev, bytes.to_vec()),
             None => tx.create(&file, Content::Bytes(bytes.to_vec())),
         };
-        Ok(commit_retry(tx.commit())?.then_some(rel.clone()))
-    })
+        attempt.commit(tx)
+    })?;
+    Ok(rel)
 }
 
 const LEGACY_SIDECAR_LEFT: &str =
@@ -311,7 +311,7 @@ fn rollback_pdf_area_file(
     id: &str,
     stamp: i64,
 ) -> io::Result<()> {
-    retry_on_conflict("PDF area image changed repeatedly during rollback", || {
+    Attempt::run(Attempt::ROLLBACK, |attempt| {
         let sidecar_id = asset(store, &format!("{}.edn", pdf::asset_key(pdf_name)))?;
         let (raw, sidecar_rev) = optional(store, &sidecar_id)?.ok_or_else(|| {
             io::Error::new(
@@ -352,7 +352,7 @@ fn rollback_pdf_area_file(
         let mut tx = store.transaction(None);
         tx.expect(&sidecar_id, sidecar_rev);
         let tx = tx.trash(file, crop_rev, tine_store::TrashIf::Any);
-        Ok(commit_retry(tx.commit())?.then_some(()))
+        attempt.commit(tx)
     })
 }
 
@@ -542,19 +542,6 @@ fn sidecar_steps<'a>(
     }
 }
 
-/// The sidecar's own guarded transaction, before the
-/// annotation page's host operation (DESIGN §3.4 pre). Assets only.
-fn save_sidecar(
-    store: &Store,
-    primary: &FileId,
-    current: Option<&(String, FileRev)>,
-    next: &str,
-    legacy: Option<(&FileId, &(String, FileRev))>,
-) -> io::Result<bool> {
-    let tx = sidecar_steps(store.transaction(None), primary, current, next, legacy);
-    commit_retry(tx.commit())
-}
-
 /// After a save, best effort (`report_cleanup`): the legacy sidecar `old`
 /// the save superseded goes to the trash, and so does each crop of a
 /// highlight it deleted whose stamp no merged highlight uses. Assets only.
@@ -609,8 +596,6 @@ fn retire(
         }
     }
 }
-
-const SIDECAR_CHANGED: &str = "highlight sidecar changed repeatedly during update";
 
 #[cfg(test)]
 thread_local! {
@@ -700,7 +685,7 @@ pub fn write_highlights(
         .flat_map(|name| ["md", "org"].map(|ext| format!("{name}.{ext}")))
         .filter_map(|rel| store.file_id(Area::Pages, &rel).ok())
         .collect();
-    let pages = tine_store::host_write::pages(store, &files);
+    let pages = host_write::pages(store, &files);
     let migrate = legacy_id.is_some();
     let read = || {
         let (current, old) = sidecars(store, &primary, legacy_id.as_ref())?;
@@ -715,33 +700,20 @@ pub fn write_highlights(
     // The writer's Flush contract before anything is written: an operation
     // with nothing to write saves the pages' unsaved input.
     let flush = || Ok(None);
-    tine_store::host_write::operation(
-        host,
-        Input::Flush,
-        &pages,
-        PAGE_UPDATE,
-        PAGE_CHANGED,
-        flush,
-    )?;
-    let (merged, old) = retry_on_conflict(SIDECAR_CHANGED, || {
+    host_write::operation(host, Input::Flush, &pages, PAGE_UPDATE, PAGE_CHANGED, flush)?;
+    let (merged, old) = Attempt::run(Attempt::SIDECAR, |attempt| {
         let (current, old, merged, next) = read()?;
         // Validate the page before writing the highlight data.
         let initial = annotation(store, &name, &old_name, migrate)?;
         let doc = annotation_dto(&initial, &name, pdf_name, label, &merged);
         let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
         annotation_steps(&mut tx, &initial, &doc, true);
-        match tx.plan() {
-            Err(tine_store::Why::Conflict { .. }) => return Ok(None),
-            result => {
-                result.map_err(why_error)?;
-            }
-        }
+        host_write::plan(tx)?;
         let guard = legacy_id.as_ref().zip(old.as_ref());
-        if !save_sidecar(store, &primary, current.as_ref(), &next, guard)? {
-            return Ok(None);
-        }
+        let tx = store.transaction(None);
+        attempt.commit(sidecar_steps(tx, &primary, current.as_ref(), &next, guard))?;
         let saved_rev = FileRev::from_bytes(next.as_bytes());
-        let mut remerge = false;
+        let mut sidecar = Ok(());
         let plan = || {
             #[cfg(test)]
             BEFORE_ANNOTATION_READ.with(|hook| {
@@ -753,14 +725,15 @@ pub fn write_highlights(
             // Read the page before confirming the sidecar. A saver that has
             // already replaced both is detected here; a subsequent page save
             // invalidates the staged page base at planning or admission.
-            if optional(store, &primary)?.as_ref().map(|(_, rev)| rev) != Some(&saved_rev) {
-                remerge = true;
+            let latest = optional(store, &primary)?.map(|(_, rev)| rev);
+            sidecar = attempt.check(Some(&saved_rev), latest.as_ref());
+            if sidecar.is_err() {
                 return Ok(None);
             }
             let doc = annotation_dto(&annotation, &name, pdf_name, label, &merged);
             let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
             annotation_steps(&mut tx, &annotation, &doc, true);
-            let mut op = tine_store::host_write::plan(tx)?;
+            let mut op = host_write::plan(tx)?;
             if let Some((source, ..)) = &annotation.legacy {
                 op.moves.push((annotation.page.clone(), source.clone()));
             }
@@ -770,21 +743,15 @@ pub fn write_highlights(
             });
             Ok((!unchanged).then_some(op))
         };
-        tine_store::host_write::operation(
-            host,
-            Input::Flush,
-            &pages,
-            PAGE_UPDATE,
-            PAGE_CHANGED,
-            plan,
-        )
-        .inspect_err(|_| {
-            if old.is_some() {
-                tine_base::diag_line::diagnostic_line(LEGACY_SIDECAR_LEFT);
-            }
-        })
-        .map_err(|error| after_partial("The highlights were saved", error))?;
-        Ok((!remerge).then_some((merged, old)))
+        host_write::operation(host, Input::Flush, &pages, PAGE_UPDATE, PAGE_CHANGED, plan)
+            .inspect_err(|_| {
+                if old.is_some() {
+                    tine_base::diag_line::diagnostic_line(LEGACY_SIDECAR_LEFT);
+                }
+            })
+            .map_err(|error| after_partial("The highlights were saved", error))?;
+        sidecar?;
+        Ok((merged, old))
     })?;
     let source_key = if old.is_some() { &legacy } else { &key };
     retire(

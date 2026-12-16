@@ -149,6 +149,13 @@ module.exports = {
       })),
     ]),
     {
+      name: "names-index-only",
+      comment: "src/names is entered through src/names/index.ts only (tests, test setup and mocks excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/names/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/names/", pathNot: "^src/names/index\\.ts$" },
+    },
+    {
       name: "text-index-only",
       comment: "src/text is entered through src/text/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",

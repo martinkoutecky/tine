@@ -113,7 +113,11 @@ impl BrowserGraph {
     pub fn create_written_page_json(&mut self, text: &str) -> Result<String, JsValue> {
         let (id, proposal) = tine_ops::pages::written_create_target(&self.view, text);
         let change = if let Some(proposal) = proposal {
-            if !self.view.vacant_page_path(&id) {
+            let answer = self.view.resolve_written(text);
+            let vacant = answer
+                .proposal()
+                .is_some_and(|p| self.view.names().vacancy(p).is_vacant());
+            if !vacant {
                 return Err(js_error("the proposed file is occupied"));
             }
             let (_, change) = self

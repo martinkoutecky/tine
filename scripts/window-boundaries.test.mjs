@@ -360,3 +360,26 @@ test("src/text and src/render/export are entered through their index only, and s
     "text-index-only: src/deep-type.ts -> src/text/properties.ts",
   ]);
 });
+
+test("src/names is entered through its index only, by every import form", () => {
+  const names = {
+    "src/names/index.ts": 'export { fromRow } from "./selection";\nexport { PageRefCue } from "./cue";\n',
+    "src/names/selection.ts": "export const fromRow = 1;\nexport type Intent = number;\n",
+    "src/names/cue.tsx": "export const PageRefCue = 2;\n",
+    "src/names/inside.ts": 'import { fromRow } from "./selection";\nexport const y = fromRow;\n',
+    "src/consumer.ts": 'import { fromRow, PageRefCue } from "./names";\nexport const z = [fromRow, PageRefCue];\n',
+    "src/names/names.test.ts": 'import { fromRow } from "./selection";\nexport const t = fromRow;\n',
+    "src/mock.ts": 'export { fromRow } from "./names/selection";\n',
+  };
+  assert.deepEqual(violations(names), []);
+  assert.deepEqual(violations({
+    ...names,
+    "src/deep-type.ts": 'import type { Intent } from "./names/selection";\nexport const c: Intent = 1;\n',
+    "src/deep-cue.ts": 'import { PageRefCue } from "./names/cue";\nexport const q = PageRefCue;\n',
+    "src/deep-dynamic.ts": 'export const lazy = () => import("./names/inside");\n',
+  }), [
+    "names-index-only: src/deep-cue.ts -> src/names/cue.tsx",
+    "names-index-only: src/deep-dynamic.ts -> src/names/inside.ts",
+    "names-index-only: src/deep-type.ts -> src/names/selection.ts",
+  ]);
+});

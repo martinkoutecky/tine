@@ -4,7 +4,8 @@ import { App } from "./App";
 import { setLeftSidebarOpen } from "./ui";
 import { closeShareDialog, shareTarget } from "./shareState";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "./navigation/router";
-import { pageTarget, type Route } from "./routeTypes";
+import { type Route } from "./routeTypes";
+import { fromRow } from "./names";
 import { applySidebarSession, rightSidebar } from "./ui";
 import { journalClock, journalTitle } from "./journal";
 import { saveToolbarChoice } from "./toolbarChoice";
@@ -28,7 +29,7 @@ describe("topbar workspace placement", () => {
   it.each(["button", "overflow"])("GH #740: Shift-click Journals in the %s opens today beside the current page", async (surface) => {
     const host = document.body.appendChild(document.createElement("div"));
     if (surface === "overflow") saveToolbarChoice({ bar: ["settings"], menu: ["journals", "calendar", "share", "theme", "right-sidebar", "workspaces"] });
-    mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
+    mainPaneRouter.openPageTarget(fromRow({ name: "Project", pageKind: "page" }), { inPlace: true });
     const before = mainPaneRouter.route();
     dispose = render(() => <App />, host);
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
@@ -93,7 +94,7 @@ describe("topbar workspace placement", () => {
   it.each(["button", "overflow"])("GH #1050: Shift+Alt-click Journals in the %s still opens today beside the page", async (surface) => {
     const host = document.body.appendChild(document.createElement("div"));
     if (surface === "overflow") saveToolbarChoice({ bar: ["settings"], menu: ["journals", "calendar", "share", "theme", "right-sidebar", "workspaces"] });
-    mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
+    mainPaneRouter.openPageTarget(fromRow({ name: "Project", pageKind: "page" }), { inPlace: true });
     const before = mainPaneRouter.route();
     dispose = render(() => <App />, host);
     if (surface === "overflow") host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
@@ -159,7 +160,7 @@ describe("topbar workspace placement", () => {
       });
       expect(button.disabled, "the journals feed is not a page").toBe(true);
 
-      mainPaneRouter.openPageTarget(pageTarget({ name: "Project", pageKind: "page" }), { inPlace: true });
+      mainPaneRouter.openPageTarget(fromRow({ name: "Project", pageKind: "page" }), { inPlace: true });
       await vi.waitFor(() => expect(button.disabled).toBe(false));
       button.click();
       expect(shareTarget()).toEqual({ page: "Project" });

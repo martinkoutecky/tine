@@ -14,7 +14,8 @@ import { node as docNode, pageByName } from "./document";
 import { editingId } from "./editorController";
 import type { Format } from "./render/ast";
 import { open } from "./navigation";
-import { blockPageTarget, pageTarget } from "./routeTypes";
+import { fromNamedPage } from "./names";
+import { blockPageTarget } from "./routeTypes";
 import { pushToast } from "./toasts";
 import { openOutboundLink } from "./render/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
@@ -101,7 +102,7 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  const target = pageTarget({ name: link.value, pageKind: "page" });
+  const target = fromNamedPage(link.value);
   if (link.file) open(target, where);
   else open(target, where, { written: link.value });
   return true;

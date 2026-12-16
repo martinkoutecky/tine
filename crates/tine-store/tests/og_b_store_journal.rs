@@ -27,7 +27,11 @@ fn absent_journal_proposals_share_the_path_rule() {
     }
     // The path rule is defined once, in the names owner, which both
     // `Store::day_file_or_proposal` (store.rs) and `resolve` (store/name_owners.rs) ask.
-    let names = include_str!("../../tine-names/src/target.rs");
+    let names = concat!(
+        include_str!("../../tine-names/src/target.rs"),
+        "\n",
+        include_str!("../../tine-names/src/target_inventory.rs"),
+    );
     let (store_src, resolve) = (
         include_str!("../src/store.rs"),
         include_str!("../src/store/name_owners.rs"),

@@ -17,7 +17,8 @@ import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setColl
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, pageTarget as routePageTarget } from "../routeTypes";
+import { fromRow } from "../names";
+import { blockPageTarget } from "../routeTypes";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
@@ -210,7 +211,7 @@ function RefBlock(props: {
   // pane opens it by name (no path); here and the sidebar keep the path.
   const openRefRoute = (where: "background" | "pane"): void => {
     const t = refTarget();
-    open(routePageTarget({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }), where);
+    open(fromRow({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }), where);
   };
   const pageTarget = (): OpenTarget => {
     const t = refTarget();

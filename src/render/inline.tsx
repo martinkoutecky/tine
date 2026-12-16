@@ -16,7 +16,7 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { isPdfTarget, mediaKind } from "../media";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
@@ -32,11 +32,11 @@ import { parseBlock, parserReady } from "./parse";
 import { localTarget, mediaSource, type MediaSource } from "../localTarget";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
-import { timestampText } from "./renderedText";
+import { type Paint, shownInline, timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../pageIndex";
+import { PageRefCue, describeWritten, fromRow, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -71,7 +71,7 @@ import { QueryMacro } from "../query/QueryMacro";
 import { EmbedMacro } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { NamespaceMacro } from "../references";
-import { guideTargetForLink, isGuidePageName } from "../guide";
+import { isGuidePageName } from "../guide";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
 import { annotationInfoForBlock } from "../editor/annotation";
 import { openAnnotationPdf } from "../pdf";
@@ -151,6 +151,61 @@ function isBareSearchTarget(v: string): boolean {
   return !!v.trim() && v[0] !== "#" && (v[0] !== "*" || v.endsWith("*")) && !v.includes(".");
 }
 
+const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpansion: boolean; format: Format | undefined }> = {
+  plain({ blockId, spanMode }, s) {
+    const quoted = spanMode && blockId ? useContext(QuoteHighlightContext) : null;
+    // Reactive only under a parent that may hold comments: a comment added,
+    // edited or removed re-marks this run without re-rendering the block.
+    if (quoted && quoted.blockId === blockId) {
+      return <>{renderQuotedPlain(s, quoted.ranges(), quoted.drew) ?? renderPlain(s.text, s.span, s.span_map, spanMode)}</>;
+    }
+    return renderPlain(s.text, s.span, s.span_map, spanMode);
+  },
+  literal: ({ spanMode }, s) => (
+      <span class="inline-copy-wrap">
+        <code class="inline-code" {...((spanMode ? literalSpanAttrs(s.text, s.span) : undefined) ?? {})}>{s.text}</code>
+        <CopyButton text={s.text} title={t("render-copy-code")} class="copy-inline" />
+      </span>
+    ),
+  br: ({ spanMode }, s) => <br {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})} />,
+  group({ blockId, spanMode, macroExpansion, format }, s, tag) {
+    const inner = renderInlines(s.children, blockId, spanMode, macroExpansion, format);
+    const attrs = (spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {};
+    switch (tag) {
+      case "strong": return <strong {...attrs}>{inner}</strong>;
+      case "em": return <em {...attrs}>{inner}</em>;
+      case "del": return <del {...attrs}>{inner}</del>;
+      case "mark": return <mark {...attrs}>{inner}</mark>;
+      case "u": return <u {...attrs}>{inner}</u>;
+      case "sub": return <sub {...attrs}>{inner}</sub>;
+      case "sup": return <sup {...attrs}>{inner}</sup>;
+    }
+    return inner;
+  },
+  link: ({ blockId, spanMode, macroExpansion, format }, s) => drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format),
+  nested_link: ({ blockId, spanMode }, s) => <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  target: ({ spanMode }, s) => <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>,
+  tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  macro: ({ blockId, spanMode, macroExpansion }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
+      hostSpan(s, spanMode, macroExpansion), s.span?.[0]),
+  latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  timestamp: (_, s) => renderTimestamp(s),
+  fnref: ({ spanMode }, s) => <sup class="footnote-ref" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.name}</sup>,
+  inline_html: ({ spanMode }, s) => renderRawHtml(s.text, spanMode ? coarseSpanAttrs(s.span) : undefined),
+  email: ({ spanMode }, s) => renderEmail(s.text, spanMode ? coarseSpanAttrs(s.span) : undefined),
+  entity: ({ spanMode }, s) => spanMode && s.span ? <span {...(coarseSpanAttrs(s.span) ?? {})}>{s.unicode}</span> : <>{s.unicode}</>,
+  hiccup({ spanMode }, s) {
+    // OG 6e7afa8eb inserts direct inline Hiccup only after safe-read,
+    // serialization, and sanitization
+    // (src/main/frontend/components/block.cljs:1554-1562 and
+    // src/main/frontend/components/block.cljs:1617-1621). Tine's bounded
+    // transcriber is the safe-read equivalent.
+    const html = hiccupToHtml(s.v);
+    if (html !== null) return renderSanitizedHtml(html, spanMode ? coarseSpanAttrs(s.span) : undefined);
+    return spanMode && s.span ? <span {...(coarseSpanAttrs(s.span) ?? {})}>{s.v}</span> : <>{s.v}</>;
+  },
+};
+
 /** Render a parsed inline run (lsdoc `Inline[]`) to interactive DOM. */
 export function renderInlines(
   inlines: Inline[],
@@ -160,89 +215,15 @@ export function renderInlines(
   format?: Format,
   sourceRaw?: string,
 ): JSX.Element {
+  const context = { blockId, spanMode, macroExpansion, format };
+  const draw = (s: Inline) => shownInline(s, null, paint, context);
   if (inlines.some((s) => s.k === "macro" && isQueryMacroName(s.name))) {
     const raw = sourceRaw ?? (blockId ? docNode(blockId)?.raw : undefined);
     if (raw !== undefined) return <For each={queryItems(raw, format)(inlines)}>{({ inline, extent }) => extent
       ? renderMacroBody(`${extent.name} ${extent.argument}`, blockId, undefined, extent)
-      : renderInline(inline, blockId, spanMode, macroExpansion, format)}</For>;
+      : draw(inline)}</For>;
   }
-  return <For each={inlines}>{(s) => renderInline(s, blockId, spanMode, macroExpansion, format)}</For>;
-}
-
-function renderInline(s: Inline, blockId?: string, spanMode = true, macroExpansion = false, format?: Format): JSX.Element {
-  switch (s.k) {
-    case "plain": {
-      const quoted = spanMode && blockId ? useContext(QuoteHighlightContext) : null;
-      // Reactive only under a parent that may hold comments: a comment added,
-      // edited or removed re-marks this run without re-rendering the block.
-      if (quoted && quoted.blockId === blockId) {
-        return <>{renderQuotedPlain(s, quoted.ranges(), quoted.drew) ?? renderPlain(s.text, s.span, s.span_map, spanMode)}</>;
-      }
-      return renderPlain(s.text, s.span, s.span_map, spanMode);
-    }
-    case "code":
-    case "verbatim":
-      return (
-        <span class="inline-copy-wrap">
-          <code class="inline-code" {...((spanMode ? literalSpanAttrs(s.text, s.span) : undefined) ?? {})}>{s.text}</code>
-          <CopyButton text={s.text} title={t("render-copy-code")} class="copy-inline" />
-        </span>
-      );
-    case "break":
-    case "hardbreak":
-      // Both render as <br>: today body.tsx joins every in-block line with <br>,
-      // and a soft `break` is exactly such an in-block newline — match that look.
-      return <br {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})} />;
-    case "emphasis": {
-      const inner = renderInlines(s.children, blockId, spanMode, macroExpansion, format);
-      const attrs = (spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {};
-      switch (s.emph) {
-        case "Bold": return <strong {...attrs}>{inner}</strong>;
-        case "Italic": return <em {...attrs}>{inner}</em>;
-        case "Strike_through": return <del {...attrs}>{inner}</del>;
-        case "Highlight": return <mark {...attrs}>{inner}</mark>;
-        case "Underline": return <u {...attrs}>{inner}</u>;
-      }
-      return inner;
-    }
-    case "subscript":
-      return <sub {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{renderInlines(s.children, blockId, spanMode, macroExpansion, format)}</sub>;
-    case "superscript":
-      return <sup {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{renderInlines(s.children, blockId, spanMode, macroExpansion, format)}</sup>;
-    case "link":
-      return drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format);
-    case "nested_link":
-      // Logseq `[[a [[b]] c]]` — best-effort: route the whole inner as a page ref.
-      return <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
-    case "target":
-      return <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>;
-    case "tag":
-      return <PageRef origin="written" name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
-    case "macro":
-      return renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
-        hostSpan(s, spanMode, macroExpansion), s.span?.[0]);
-    case "latex":
-      return <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
-    case "timestamp":
-      return renderTimestamp(s);
-    case "fnref":
-      return <sup class="footnote-ref" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.name}</sup>;
-    case "inline_html":
-      return renderRawHtml(s.text, spanMode ? coarseSpanAttrs(s.span) : undefined);
-    case "email":
-      return renderEmail(s.text, spanMode ? coarseSpanAttrs(s.span) : undefined);
-    case "entity":
-      return spanMode && s.span ? <span {...(coarseSpanAttrs(s.span) ?? {})}>{s.unicode}</span> : <>{s.unicode}</>;
-    case "hiccup":
-      // OG 6e7afa8eb inserts direct inline Hiccup only after safe-read,
-      // serialization, and sanitization
-      // (src/main/frontend/components/block.cljs:1554-1562 and
-      // src/main/frontend/components/block.cljs:1617-1621). Tine's bounded
-      // transcriber is the safe-read equivalent.
-      const html = hiccupToHtml(s.v);
-      if (html !== null) return renderSanitizedHtml(html, spanMode ? coarseSpanAttrs(s.span) : undefined);
-      return spanMode && s.span ? <span {...(coarseSpanAttrs(s.span) ?? {})}>{s.v}</span> : <>{s.v}</>;
-  }
+  return <For each={inlines}>{draw}</For>;
 }
 
 /** The token's source span in its host block's raw (GH #417 occurrence actions):
@@ -280,28 +261,21 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
   const sourcePage = () => (props.blockId ? docNode(props.blockId)?.page : undefined);
-  const targetName = () => guideTargetForLink(props.name, sourcePage());
+  const targetName = () => resolveGuideLinkName(props.name, sourcePage());
   // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
   // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // The display uses linkTarget. A written gesture keeps the spelling until the host answers.
-  const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
+  // The display uses `names.describeWritten`. A written gesture keeps the spelling until the host answers.
+  const description = () => describeWritten(props.name, {
+    file: props.file, day: props.day, tag: props.tag, sourcePage: sourcePage(),
+  });
   const target = () => {
-    const { name, kind } = link();
-    const path = props.file ? ownerPath(resolvedTarget(name, "page")) : undefined;
-    return pageTarget({ name, pageKind: kind, ...(path ? { path } : {}) });
+    const info = description();
+    return fromRow({ name: info.name, pageKind: info.kind, ...(props.file && info.path ? { path: info.path } : {}) });
   };
-  // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
-  // link signals a blank destination. Tags are exempt: a tag whose page has no
-  // file is ordinary Logseq usage, and dimming them would mark most tags in a
-  // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => {
-    if (props.day !== undefined || props.tag || isGuidePageName(targetName())) return false;
-    const { name, kind } = link();
-    return resolvedTarget(name, kind)?.kind === "absent";
-  };
+  const missing = () => description().missing;
   const followTo = (where: ReturnType<typeof whereOf>) => {
     if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where, { source: pane?.paneId, written: props.origin === "written" ? targetName() : undefined });
@@ -342,7 +316,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
         return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
-      const { name, kind } = link();
+      const { name, kind } = description();
       const result = await readOwned(graphOwner(), props.origin === "written"
         ? backend().getPage(targetName()) : backend().getPage(name, kind));
       if (result.kind === "stale") return null;
@@ -357,11 +331,11 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
 
   return (
     <>
-      <a
+      <PageRefCue
         ref={anchorEl}
         class={props.tag ? "tag" : "page-ref"}
         data-ref={pageIdentityKey(props.name)}
-        data-missing-page={missing() ? "" : undefined}
+        missing={missing()}
         {...(props.spanAttrs ?? {})}
         // Suppress the browser defaults the destinations replace: shift-range
         // selection (GH #42) and middle-button autoscroll / PRIMARY paste (GH #207).
@@ -398,7 +372,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         }>
           #{props.name}
         </Show>
-      </a>
+      </PageRefCue>
       <Show when={peek.open() && preview()}>
         <PeekPopup
           anchor={() => anchorEl}

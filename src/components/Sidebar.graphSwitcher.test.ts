@@ -1,7 +1,6 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow, resolveForPlacement } from "../names";
 import { describe, expect, it, vi } from "vitest";
 import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
-import { resolvePageTarget } from "../navigation";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";
@@ -45,7 +44,7 @@ describe("known graph open gesture", () => {
 describe("favorite alias navigation", () => {
   // Favourites open through the door (navigation/index.ts), whose page opens apply resolvePageTarget once;
   // the highlight and the context menu read the same function.
-  const resolved = (name: string) => resolvePageTarget(pageTarget({ name, pageKind: "page" }));
+  const resolved = (name: string) => resolveForPlacement(fromRow({ name, pageKind: "page" }));
 
   it("resolves an alias to its canonical page", async () => {
     await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);

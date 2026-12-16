@@ -12,7 +12,8 @@ import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, whereOf,
   type Where,
 } from "../../navigation";
-import { blockPageTarget, file, pageTarget } from "../../routeTypes";
+import { fromRow } from "../../names";
+import { blockPageTarget, file } from "../../routeTypes";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -361,7 +362,7 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   const pageHitTarget = (it: Extract<Item, { t: "page" }>, emptyPath?: string) =>
-    it.path ? file(it.path, it.name, it.pageKind) : pageTarget({ name: it.name, pageKind: it.pageKind, path: emptyPath });
+    it.path ? file(it.path, it.name, it.pageKind) : fromRow({ name: it.name, pageKind: it.pageKind, path: emptyPath });
   const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
     ? pageHitTarget(it, it.path) : blockPageTarget(it, it.pageHeader ? undefined : it.blockId);
 

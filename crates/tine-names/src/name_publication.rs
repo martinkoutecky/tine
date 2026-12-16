@@ -1,18 +1,14 @@
-use crate::claims::{Claims, DayIndex, PhysicalClaims};
-use crate::identity::{
-    compare_page_claimants, persisted_journal, persisted_page, written, Day, FileId, PageEntry,
-    PageId, PageKind,
-};
+use crate::claims::{claim_lookup, written_lookup, Claims, PhysicalClaims};
+use crate::identity::{Day, FileId, PageEntry, PageId, PageKind};
 use crate::name_claims::OrdinaryClaims;
 use crate::target::Inventory;
 use crate::AliasClaims;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::key_fold::page_key;
-use tine_base::persistent::Map;
 use tine_config::{Config, FileNameFormat};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -142,12 +138,10 @@ impl Claims {
 
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
-        let addr = if journal {
-            persisted_journal(name)
-        } else {
-            persisted_page(name)
-        };
-        Inventory::new(self).resolve(&addr).to_wire_in(self)
+        let lookup = claim_lookup(self.format(), name, PageKind::from_journal(journal));
+        Inventory::new(self)
+            .resolve_lookup(&lookup, name, journal)
+            .to_wire_in(self)
     }
 }
 
@@ -155,36 +149,12 @@ impl NameSnapshot {
     fn into_claims(self) -> Option<Claims> {
         let config = self.settings.into_config();
         let format = Arc::new(config.journal_format());
-        let mut by_bucket: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        let mut paths = BTreeMap::new();
-        let mut all_entries = Vec::with_capacity(self.claims.len());
-        for claim in self.claims {
-            let entry = claim.into_entry();
-            if entry.path.as_os_str().is_empty()
-                || paths
-                    .insert(entry.path.clone(), (entry.kind, entry.name.clone()))
-                    .is_some()
-            {
-                return None;
-            }
-            all_entries.push(entry.clone());
-            by_bucket
-                .entry((
-                    entry.kind == PageKind::Journal,
-                    page_key(&entry.name).into_string(),
-                ))
-                .or_default()
-                .push(entry);
-        }
-        for bucket in by_bucket.values_mut() {
-            bucket.sort_by(|a, b| compare_page_claimants(&config.journals_dir, a, b));
-        }
-        let days = DayIndex::from_entries(&config.journals_dir, all_entries.iter());
-        let physical = Arc::new(PhysicalClaims {
-            buckets: Map::from_sorted_unique(by_bucket.into_iter().collect()),
-            paths: Map::from_sorted_unique(paths.into_iter().collect()),
-            days,
-        });
+        let all_entries: Vec<PageEntry> =
+            self.claims.into_iter().map(ClaimWire::into_entry).collect();
+        let physical = Arc::new(PhysicalClaims::build_unique_buckets(
+            &config.journals_dir,
+            &all_entries,
+        )?);
         let mut aliases = AliasClaims::default();
         for (key, path, count) in self.owners {
             aliases.set_owner(key, path, count);
@@ -316,19 +286,19 @@ impl NameEdits {
     }
 
     fn apply(self, claims: &mut Claims) {
-        let mut changes = Vec::with_capacity(self.remove.len() + self.set.len());
-        for id in self.remove {
-            let path = PathBuf::from(id.as_str());
-            if let Some(existing) = claims.claimant_at(&path).cloned() {
-                changes.push((false, existing));
+        if !self.remove.is_empty() || !self.set.is_empty() {
+            let physical = Arc::make_mut(&mut claims.physical);
+            let journals_dir = &claims.config.journals_dir;
+            for id in self.remove {
+                let path = PathBuf::from(id.as_str());
+                if let Some(existing) = physical.claimant_at(&path).cloned() {
+                    physical.patch_buckets(journals_dir, false, &existing);
+                }
             }
-        }
-        for claim in self.set {
-            changes.push((true, claim.into_entry()));
-        }
-        if !changes.is_empty() {
-            let next = claims.physical.patch(&claims.config.journals_dir, &changes);
-            claims.physical = Arc::new(next);
+            for claim in self.set {
+                let entry = claim.into_entry();
+                physical.patch_buckets(journals_dir, true, &entry);
+            }
         }
         let OrdinaryClaims::Mask(mask) = &mut claims.ordinary else {
             unreachable!()
@@ -443,8 +413,13 @@ pub struct WrittenTarget {
 }
 
 fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
-    let target = Inventory::new(claims).resolve(&written(text));
-    let pres = Inventory::new(claims).presentation(&target);
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::written_name_request();
+    let lookup = written_lookup(claims.format(), text);
+    let asks_journal = lookup.day.is_some();
+    let inv = Inventory::new(claims);
+    let target = inv.resolve_lookup(&lookup, text, asks_journal);
+    let pres = inv.presentation(&target);
     let title = if pres.title().is_empty() {
         text.trim().to_owned()
     } else {

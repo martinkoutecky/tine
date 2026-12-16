@@ -11,8 +11,11 @@ import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { pageRefFilter, taskFilter } from "./queryBuilder";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { Filter, QueryResult } from "./queryIr";
-import { PREVIEW_DEBOUNCE_MS } from "./QueryLivePreview";
+import { QueryLivePreview, PREVIEW_DEBOUNCE_MS, PREVIEW_ROWS } from "./QueryLivePreview";
 import { journalClock, localDayKey, setCurrentDayKeyForTest } from "../journal";
+import * as doc from "../document";
+import * as renderBlock from "../render/block";
+import type { RefGroup } from "../types";
 
 function session(filter: Filter): BuilderSession {
   return { query: { anchor: "block", filter, source: { kind: "builder" } }, view: {} };
@@ -233,5 +236,151 @@ describe("live results across a date change", () => {
       await settled();
       expect(run.mock.calls.length).toBe(quiet);
     } finally { view.dispose(); }
+  });
+});
+
+describe("preview projection counts, identity and edge cases", () => {
+  function countGets<T extends object>(target: T, counts: Record<string, number>): T {
+    return new Proxy(Object.freeze(target), {
+      get(obj, prop, receiver) {
+        if (typeof prop === "string") counts[prop] = (counts[prop] ?? 0) + 1;
+        return Reflect.get(obj, prop, receiver);
+      },
+    });
+  }
+
+  function rawBlockResult(groups: readonly unknown[], total = 0): QueryResult {
+    return {
+      anchor: "block",
+      groups: Object.freeze([...groups]),
+      diagnostics: [],
+      report: { ran: [], ignored: [], supported: true },
+      total,
+      matched_total: total,
+      exceeded: false,
+    } as unknown as QueryResult;
+  }
+
+  function mountPreview(opts: { hostBlockId?: string; both?: boolean; anchor?: "block" | "page" } = {}) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const query = () => ({ anchor: opts.anchor ?? "block", filter: NARROW, source: { kind: "builder" as const } });
+    const view = () => ({});
+    const dispose = render(
+      () => <QueryLivePreview query={query} view={view} hostBlockId={opts.hostBlockId} both={opts.both ? () => true : undefined} />,
+      host,
+    );
+    return { host, dispose };
+  }
+
+  it.each([
+    ["host-only Markdown group with format", { page: "A", kind: "page" as const, format: "md" as const }, [{ id: "h", raw: "host", collapsed: false, children: [] }]],
+    ["host-only group with omitted format and path", { page: "A", kind: "page" as const }, [{ id: "h", raw: "host", collapsed: false, children: [] }]],
+    ["repeated host IDs", { page: "A", kind: "page" as const, format: "md" as const }, [{ id: "h", raw: "one", collapsed: false, children: [] }, { id: "h", raw: "two", collapsed: false, children: [] }]],
+    ["empty group with truthy host", { page: "A", kind: "page" as const }, []],
+  ])("rejected group reads only blocks once and skips resolution (%s)", async (_label, groupFields, rawBlocks) => {
+    const groupReads: Record<string, number> = {};
+    const group = countGets({ ...groupFields, blocks: Object.freeze(rawBlocks.map((b) => Object.freeze(b))) }, groupReads);
+    const formatSpy = vi.spyOn(doc, "sourceFormatForPage");
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([group], rawBlocks.length) });
+    const mounted = mountPreview({ hostBlockId: "h" });
+    try {
+      await vi.waitFor(() => expect(mounted.host.querySelector(".qs-live-empty")).not.toBeNull());
+      expect(groupReads).toEqual({ blocks: 1 });
+      expect(formatSpy).not.toHaveBeenCalled();
+    } finally { mounted.dispose(); }
+  });
+
+  it("preserves no-host empty group format resolution", async () => {
+    const groupReads: Record<string, number> = {};
+    const group = countGets({ page: "EmptyPage", kind: "page", format: "md", blocks: Object.freeze([]) }, groupReads);
+    const formatSpy = vi.spyOn(doc, "sourceFormatForPage");
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([group], 0) });
+    const mounted = mountPreview();
+    try {
+      await vi.waitFor(() => expect(mounted.host.querySelector(".qs-live-empty")).not.toBeNull());
+      expect(groupReads).toEqual({ blocks: 1, page: 1, kind: 1, path: 1, format: 1 });
+      expect(formatSpy).toHaveBeenCalledTimes(1);
+    } finally { mounted.dispose(); }
+  });
+
+  it("excludes duplicate top-level hosts, never traverses children, and keeps frozen getter counts bounded", async () => {
+    const groupReads: Record<string, number> = {};
+    const hostReads: Record<string, number> = {};
+    const keptReads: Record<string, number> = {};
+    const unknownReads: Record<string, number> = {};
+    const crumb = Object.freeze(["Parent"]);
+    const hostBlock = countGets({ id: "h", raw: "TODO host", marker: "TODO", collapsed: false, children: Object.freeze([]) }, hostReads);
+    const keptBlock = countGets({
+      id: "b1", raw: "TODO [#A] keep me\nowner:: team", marker: "TODO", breadcrumb: crumb as string[],
+      collapsed: false, children: Object.freeze([hostBlock]),
+    }, keptReads);
+    const unknownBlock = countGets({
+      id: "b2", raw: "TODO untouched\nowner:: kept", marker: "TODO",
+      collapsed: false, children: Object.freeze([]),
+    }, unknownReads);
+    const mdGroup = countGets({
+      page: "Alpha", kind: "page", format: "md",
+      blocks: Object.freeze([hostBlock, keptBlock, hostBlock]),
+    }, groupReads);
+    const unknownGroup = Object.freeze({
+      page: "Unknown", kind: "page" as const,
+      blocks: Object.freeze([unknownBlock]),
+    });
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([mdGroup, unknownGroup], 4) });
+    const mounted = mountPreview({ hostBlockId: "h" });
+    try {
+      await vi.waitFor(() => expect(mounted.host.querySelectorAll(".search-result-excerpt")).toHaveLength(2));
+      const excerpts = [...mounted.host.querySelectorAll(".search-result-excerpt")].map((el) => el.textContent);
+      expect(excerpts).toEqual(["TODO keep me", "TODO untouched\nowner:: kept"]);
+      expect(groupReads).toEqual({ blocks: 1, page: 1, kind: 1, path: 1, format: 1 });
+      expect(hostReads).toEqual({ id: 2 });
+      expect(keptReads).toEqual({ id: 1, breadcrumb: 1, marker: 1, raw: 1 });
+      expect(unknownReads).toEqual({ id: 1, breadcrumb: 1, raw: 1 });
+      expect(mounted.host.textContent).toContain("Parent");
+    } finally { mounted.dispose(); }
+  });
+
+  it("makes zero format or excerpt calls on the page branch", async () => {
+    const formatSpy = vi.spyOn(doc, "sourceFormatForPage");
+    const previewSpy = vi.spyOn(renderBlock, "authoredPreviewExcerpt");
+    const excerptSpy = vi.spyOn(renderBlock, "authoredBlockExcerpt");
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+      rev: "0",
+      answer: {
+        anchor: "page",
+        pages: [{ path: "pages/OnlyPage.md", name: "OnlyPage", kind: "page", properties: [] }],
+        diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 1, matched_total: 1, exceeded: false,
+      },
+    });
+    const mounted = mountPreview({ anchor: "page" });
+    try {
+      await vi.waitFor(() => expect(mounted.host.textContent).toContain("OnlyPage"));
+      expect(formatSpy).not.toHaveBeenCalled();
+      expect(previewSpy).not.toHaveBeenCalled();
+      expect(excerptSpy).not.toHaveBeenCalled();
+    } finally { mounted.dispose(); }
+  });
+
+  it("respects explicit format over path, path-only format, and the 25-row display cap", async () => {
+    const orgPayload = "TODO write\n:PROPERTIES:\n:ID: 1\n:END:\nbody";
+    const groups: RefGroup[] = [
+      { page: "Conflict", kind: "page", path: "pages/Conflict.md", format: "org", blocks: [{ id: "c1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }] },
+      { page: "PathOnly", kind: "page", path: "pages/PathOnly.org", blocks: [{ id: "p1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }] },
+      {
+        page: "Many", kind: "page", format: "md",
+        blocks: Array.from({ length: PREVIEW_ROWS }, (_, i) => ({ id: `m-${i}`, raw: `item ${i}`, collapsed: false, children: [] })),
+      },
+    ];
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
+    const mounted = mountPreview();
+    try {
+      await vi.waitFor(() => expect(mounted.host.querySelectorAll(".search-result-excerpt")).toHaveLength(PREVIEW_ROWS));
+      const excerpts = [...mounted.host.querySelectorAll(".search-result-excerpt")].map((el) => el.textContent);
+      expect(excerpts[0]).toBe("TODO write body");
+      expect(excerpts[1]).toBe("TODO write body");
+      expect(mounted.host.querySelector(".qs-live-count")?.textContent).toContain("27");
+      expect(mounted.host.querySelector(".qs-live-count")?.textContent).toContain(String(PREVIEW_ROWS));
+    } finally { mounted.dispose(); }
   });
 });

@@ -423,3 +423,241 @@ fn a_write_while_config_is_unreadable_is_the_typed_config_refusal() {
     drop(store);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn invalid_first_layout_then_removal_keeps_defaults_quietly() {
+    let _integration_guard = crate::integration_lock();
+    let root = scratch("invalid-first-then-remove");
+    std::fs::write(root.join("blocker"), b"file").unwrap();
+    let (store, subscription) = open(&root, WatchMode::Poll);
+    assert!(store.config().favorites.is_empty());
+
+    deliver(
+        &root,
+        "logseq/config.edn",
+        "{:pages-directory \"blocker/child\" :favorites [\"Bad\"]}\n",
+    );
+    assert!(store.refresh(Depth::Stamps).is_err());
+    assert!(store.config().favorites.is_empty());
+    assert_eq!(store.config().pages_dir, "pages");
+
+    std::fs::remove_file(root.join("logseq/config.edn")).unwrap();
+    store.refresh(Depth::Stamps).unwrap();
+    assert!(store.config().favorites.is_empty());
+    assert!(
+        subscription.try_recv().unwrap().is_none(),
+        "removing a never-accepted first config file must not publish a change"
+    );
+    store.close();
+    drop(store);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn restore_config_changes_and_identical_repeats_follow_restore_evidence() {
+    let _integration_guard = crate::integration_lock();
+    let root = scratch("restore-config");
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(root.join("pages/A.md"), "- A\n").unwrap();
+    std::fs::write(root.join("logseq/config.edn"), "{:favorites [\"A\"]}\n").unwrap();
+    let (store, subscription) = open(&root, WatchMode::Poll);
+    assert_eq!(store.config().favorites, ["A"]);
+
+    let changed = || {
+        vec![
+            RestoreFile {
+                area: Area::Pages,
+                rel: "A.md".into(),
+                bytes: b"- A\n".to_vec(),
+            },
+            RestoreFile {
+                area: Area::Meta,
+                rel: "config.edn".into(),
+                bytes: b"{:favorites [\"B\"]}\n".to_vec(),
+            },
+        ]
+    };
+    store
+        .restore(EditKind::ReplacePage, changed(), None)
+        .unwrap();
+    assert_eq!(store.config().favorites, ["B"]);
+    let change = subscription.recv().unwrap();
+    assert_eq!(change.origin, Origin::Own);
+    assert!(change
+        .files
+        .iter()
+        .any(|(id, kind, _)| id.as_str() == "logseq/config.edn" && *kind == ChangeKind::Modified));
+
+    // Identical restore publishes no new event, and a subsequent refresh is quiet.
+    store
+        .restore(EditKind::ReplacePage, changed(), None)
+        .unwrap();
+    store.refresh(Depth::Bytes).unwrap();
+    assert!(subscription.try_recv().unwrap().is_none());
+
+    store.close();
+    drop(store);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn contains_ident(text: &str, ident: &str) -> bool {
+    let bytes = text.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut start = 0;
+    while let Some(pos) = text[start..].find(ident) {
+        let abs = start + pos;
+        let left_ok = abs == 0 || !is_word(bytes[abs - 1]);
+        let right = abs + ident.len();
+        let right_ok = right == bytes.len() || !is_word(bytes[right]);
+        if left_ok && right_ok {
+            return true;
+        }
+        start = abs + 1;
+    }
+    false
+}
+
+fn check_watch_config_boundary(
+    sources: &std::collections::BTreeMap<String, String>,
+) -> Vec<&'static str> {
+    let mut issues = std::collections::BTreeSet::new();
+    for (name, src) in sources {
+        let flat: String = src.chars().filter(|c| !c.is_whitespace()).collect();
+        if contains_ident(src, "config_stamp") || contains_ident(src, "config_from_file") {
+            issues.insert("old fields");
+        }
+        if flat.contains("build_key(") {
+            issues.insert("key twin");
+        }
+        if name != "config.rs"
+            && (flat.contains("read_config_at(")
+                || flat.contains("reload_config(")
+                || flat.contains("observation.lock("))
+        {
+            issues.insert("outside reader");
+        }
+        if (name == "reconcile.rs" || name == "restore.rs")
+            && (src.contains("CONFIG_FILE") || src.contains("logseq/config.edn"))
+        {
+            issues.insert("caller path");
+        }
+        if name == "config.rs" {
+            if flat.matches("read_config_at(").count() != 1
+                || flat.matches(".reload_config(").count() != 1
+            {
+                issues.insert("duplicate read");
+            }
+            if !flat.contains("self.commit_config(path,||stamp(path))")
+                || flat.matches("state.install(").count() != 2
+            {
+                issues.insert("commit split");
+            }
+            if flat.matches("checked_stamp(").count() != 1
+                || flat.matches("byte_change(").count() != 1
+            {
+                issues.insert("config bytes");
+            }
+        }
+        if name == "restore.rs"
+            && (!flat.contains("byte_change(")
+                || !flat.contains("restore_config(&path)")
+                || flat.contains("old.and_then("))
+        {
+            issues.insert("restore");
+        }
+        if name == "custom_css.rs"
+            && (contains_ident(src, "stamp")
+                || flat.matches("checked_stamp(").count() != 1
+                || flat.matches("byte_change(").count() != 1
+                || flat.contains("ChangeKind::")
+                || flat.contains(".and_then(Stamp::rev)"))
+        {
+            issues.insert("css");
+        }
+        if name == "watch.rs" && !flat.contains("commit_config(&path,||current)") {
+            issues.insert("own");
+        }
+    }
+    issues.into_iter().collect()
+}
+
+/// Production-source boundary guard: live config observation, retry and byte
+/// change classification stay in their one owner without duplicating build-key
+/// or stylesheet decisions.
+#[test]
+fn live_config_observation_stays_behind_watch_config() {
+    let _integration_guard = crate::integration_lock();
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![src_dir.join("watch.rs")];
+    for entry in std::fs::read_dir(src_dir.join("watch")).unwrap().flatten() {
+        let path = entry.path();
+        let name = path.file_name().unwrap().to_string_lossy();
+        if name.ends_with(".rs") && !name.contains("test") {
+            files.push(path);
+        }
+    }
+    let mut sources = std::collections::BTreeMap::new();
+    for path in files {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let prod: String = crate::c3y_derived_names_guard::production_lines(&text)
+            .into_iter()
+            .map(|(_, line)| line.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        sources.insert(name, prod);
+    }
+    assert!(
+        sources.contains_key("config.rs")
+            && sources.contains_key("watch.rs")
+            && sources.contains_key("reconcile.rs")
+            && sources.contains_key("restore.rs")
+            && sources.contains_key("custom_css.rs"),
+        "expected watch production files to be scanned"
+    );
+    assert_eq!(
+        check_watch_config_boundary(&sources),
+        Vec::<&str>::new(),
+        "live config boundary violated"
+    );
+
+    // Self-check against all eight planted violations.
+    let append_mutations = [
+        ("watch.rs", "self.observation.lock()"),
+        ("config.rs", "config.build_key()"),
+        ("restore.rs", "let _ = stamp(CONFIG_FILE);"),
+        ("custom_css.rs", "stamp(&path)"),
+        ("reconcile.rs", "self.reload_config(config)"),
+    ];
+    for (file, snippet) in append_mutations {
+        let mut mutated = sources.clone();
+        mutated.get_mut(file).unwrap().push('\n');
+        mutated.get_mut(file).unwrap().push_str(snippet);
+        assert!(
+            !check_watch_config_boundary(&mutated).is_empty(),
+            "guard missed planted mutation in {file}: {snippet}"
+        );
+    }
+    let replace_mutations = [
+        (
+            "config.rs",
+            "self.commit_config(path, || stamp(path))",
+            "state.install(self, path)",
+        ),
+        ("config.rs", "byte_change(", "local_delta("),
+        ("watch.rs", "|| current", "|| stamp(&path)"),
+    ];
+    for (file, old, new) in replace_mutations {
+        let mut mutated = sources.clone();
+        let body = mutated.get_mut(file).unwrap();
+        assert!(
+            body.contains(old),
+            "mutation anchor missing in {file}: {old}"
+        );
+        *body = body.replace(old, new);
+        assert!(
+            !check_watch_config_boundary(&mutated).is_empty(),
+            "guard missed planted replacement in {file}: {old} -> {new}"
+        );
+    }
+}

@@ -12,9 +12,8 @@ use tine_core::model::{AssetInfo, TrashStats};
 use tine_store::WriteEngine;
 use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
 
-use tine_store::io_error::{
-    commit_retry, load_error, retry_on_conflict, store_error, tx_error, AssetReferenced,
-};
+use tine_store::host_write::Attempt;
+use tine_store::io_error::{load_error, store_error, tx_error, AssetReferenced};
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];
 const MIB: usize = 1024 * 1024;
@@ -290,7 +289,7 @@ pub fn orphan_assets(store: &Store) -> io::Result<Vec<AssetInfo>> {
 pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
     validate_name(name)?;
     let id = store.file_id(Area::Assets, name).map_err(store_error)?;
-    let moved = retry_on_conflict("asset changed repeatedly during trash", || {
+    let moved = Attempt::run(Attempt::ASSET, |attempt| {
         let rev = match store.read(&id, None) {
             Ok((_, rev)) => rev,
             Err(StoreError::NotFound(_)) => {
@@ -301,7 +300,7 @@ pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
         let plan = store.plan_view().map_err(load_error)?;
         let tx = store.transaction(None);
         let tx = tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
-        Ok(commit_retry(tx.commit())?.then_some(()))
+        attempt.commit(tx)
     });
     match moved {
         Ok(()) => Ok(TrashOutcome::Trashed),

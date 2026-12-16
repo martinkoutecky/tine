@@ -283,58 +283,13 @@ impl Core {
                 reason: "graph root is unavailable".into(),
             });
         }
-        let mut config_changed = false;
-        // Whether the reload moved the settings that decide which files are
-        // graph text and how they are named (`Config::build_key`).
-        let mut build_changed = false;
-        let mut config_file = None;
-        if include_config {
-            let path = self.graph.root.join("logseq/config.edn");
-            let mut current = stamp(&path);
-            let mut previous = self.config_stamp.lock().unwrap();
-            // A stamp without a hash means the file vanished (or failed to
-            // read) between its metadata and its bytes: a sync delivery or
-            // external editor removing it mid-cycle. Look again so a removal
-            // reads as one; otherwise it passed as a hashless "modification"
-            // and the later real removal compared hashless to absent, unseen.
-            if (current.is_none() && previous.is_some())
-                || current.as_ref().is_some_and(|value| value.rev.is_none())
-            {
-                current = stamp(&path);
-            }
-            // Byte-identity gate: only a changed revision needs a reload
-            // and publication (build-key changes also discard parsed pages).
-            let moved = previous.as_ref().and_then(|value| value.rev.as_ref())
-                != current.as_ref().and_then(|value| value.rev.as_ref());
-            let key = || self.graph.current_config().build_key();
-            let before = moved.then(key);
-            match moved.then(|| self.read_config(&path)) {
-                None => *previous = current,
-                Some(Ok(())) => {
-                    config_changed = true;
-                    build_changed = before != Some(key());
-                    let kind = match (previous.as_ref(), current.as_ref()) {
-                        (None, Some(_)) => ChangeKind::Created,
-                        (Some(_), None) => ChangeKind::Removed,
-                        _ => ChangeKind::Modified,
-                    };
-                    config_file = Some((
-                        FileId::from("logseq/config.edn".to_owned()),
-                        kind,
-                        current.as_ref().and_then(|value| value.rev.clone()),
-                    ));
-                    *previous = current;
-                }
-                Some(Err(error)) if scan_semantics => return Err(error),
-                // Refusal (sync delivery / external-editor race): the delivered
-                // config names a page or journal directory that escapes the
-                // graph. A watcher cycle keeps serving the last good config,
-                // keeps the old stamp so a later cycle re-checks, and still
-                // observes page files: a bad config must not blind the
-                // watcher. Contract `docs/contracts/config-live-reload.md` §5.
-                Some(Err(_)) => {}
-            }
-        }
+        let change = if include_config {
+            self.check_config(scan_semantics)?
+        } else {
+            None
+        };
+        let config_changed = change.is_some();
+        let build_changed = change.as_ref().is_some_and(|c| c.build_changed);
         // A changed build key can change which files are graph text
         // (`:hidden`, page and journal directories), so it takes a full scan.
         let paths = if build_changed { None } else { paths };
@@ -428,9 +383,7 @@ impl Core {
         let mut names: Vec<_> = names.into_iter().collect();
         names.sort();
         let mut files = Vec::new();
-        if let Some(config_file) = config_file {
-            files.push(config_file);
-        }
+        files.extend(change.map(|c| c.file));
         // A recovery hold can retire a row without changing the file. Its
         // owner's first publication is owed even on an unchanged disk stamp.
         let mut forwarded = if paths.is_none() {

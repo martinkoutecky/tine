@@ -18,7 +18,8 @@ use tine_config::edit::{self, check_root};
 use tine_names::FileId;
 use tine_store::{Area, Content, FileRev, Store};
 
-use tine_store::io_error::{commit_retry, config_unreadable, retry_on_conflict, store_error};
+use tine_store::host_write::Attempt;
+use tine_store::io_error::{config_unreadable, store_error};
 
 fn config_id(store: &Store) -> io::Result<FileId> {
     store.file_id(Area::Meta, "config.edn").map_err(store_error)
@@ -37,12 +38,12 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
         return Err(config_unreadable(problem));
     }
     let id = config_id(store)?;
-    retry_on_conflict("config changed repeatedly during update", || {
+    Attempt::run(Attempt::CONFIG, |attempt| {
         let current = read_config(store, &id).map_err(|error| config_unreadable(error.into()))?;
         let text = current.as_ref().map_or("{}\n", |(text, _)| text);
         let next = edit(text)?;
         if next == text {
-            return Ok(Some(()));
+            return Ok(());
         }
         check_root(&next)?;
         let tx = store.transaction(None);
@@ -50,7 +51,7 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
             Some((_, rev)) => tx.replace(&id, rev, next.into_bytes()),
             None => tx.create(&id, Content::Bytes(next.into_bytes())),
         };
-        Ok(commit_retry(tx.commit())?.then_some(()))
+        attempt.commit(tx)
     })
 }
 

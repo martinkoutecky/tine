@@ -56,8 +56,9 @@ the oracle for behaviour; the mechanism here is develop's.
 ## 2. Taking in an outside edit
 
 The store watcher (`crates/tine-store/src/watch.rs`) marks a batch that names
-`logseq/config.edn` (case-insensitively) and reconciles it with configuration
-included; poll mode (every 3 s) always includes it. The file is re-read only
+`logseq/config.edn` (case-insensitively) and reconciles it through its one live
+config observation (`crates/tine-store/src/watch/config.rs`); poll mode
+(every 3 s) always includes it. The file is re-read only
 when its bytes differ from the ones served (a `FileRev` byte-identity gate), so
 Logseq rewriting identical bytes, or Syncthing redelivering them, costs one
 read and publishes nothing. A config seen
@@ -223,6 +224,11 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/og_perf_publish.rs::an_outside_favourite_edit_rescans_nothing_but_a_hidden_edit_does
 - crates/tine-store/tests/config_live_reload.rs::an_unsafe_delivered_config_keeps_the_served_one_and_pages_stay_observed
 - crates/tine-store/tests/config_live_reload.rs::a_removed_config_keeps_its_settings_until_it_returns
+- crates/tine-store/tests/config_live_reload.rs::invalid_first_layout_then_removal_keeps_defaults_quietly
+- crates/tine-store/tests/config_live_reload.rs::restore_config_changes_and_identical_repeats_follow_restore_evidence
+- crates/tine-store/tests/config_live_reload.rs::live_config_observation_stays_behind_watch_config
+- crates/tine-store/src/watch/config.rs::byte_change_and_checked_stamp_rules
+- crates/tine-store/src/watch/config.rs::commit_config_reuses_own_stamp_and_restore_stamps_after_install
 - src/components/RestoredJournalTitle.test.tsx
 - crates/tine-store/tests/cm_day_files.rs::a_short_year_link_reopens_the_page_it_created
 - crates/tine-store/tests/config_live_reload.rs::an_undownloaded_icloud_config_opens_the_graph_read_only

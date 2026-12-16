@@ -8,7 +8,8 @@ use tine_store::WriteEngine;
 use tine_names::FileId;
 use tine_store::{Area, Content, FileRev, Store, StoreError};
 
-use tine_store::io_error::{commit_retry, retry_on_conflict, store_error};
+use tine_store::host_write::Attempt;
+use tine_store::io_error::store_error;
 
 /// What a newly created `logseq/custom.css` holds: comments only, so Logseq and
 /// Tine both read it as an empty stylesheet.
@@ -64,11 +65,11 @@ pub fn save_graph_stylesheet(
 pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
     let id = stylesheet_id(store)?;
     let path = store.path_for_os_handoff(&id, false).map_err(store_error)?;
-    retry_on_conflict("custom.css changed repeatedly during creation", || {
+    Attempt::run(Attempt::CSS, |attempt| {
         // A zero-byte limit reads nothing: an empty file is `Ok`, a larger one
         // is `TooLarge` (still a regular file), a directory is `InvalidTarget`.
         match store.read(&id, Some(0)) {
-            Ok(_) | Err(StoreError::TooLarge { .. }) => return Ok(Some(())),
+            Ok(_) | Err(StoreError::TooLarge { .. }) => return Ok(()),
             Err(StoreError::NotFound(_)) => {}
             Err(StoreError::InvalidTarget(_)) => {
                 return Err(io::Error::new(
@@ -81,7 +82,7 @@ pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
         }
         let tx = store.transaction(None);
         let tx = tx.create(&id, Content::Bytes(CUSTOM_CSS_STARTER.as_bytes().to_vec()));
-        Ok(commit_retry(tx.commit())?.then_some(()))
+        attempt.commit(tx)
     })?;
     Ok(path)
 }

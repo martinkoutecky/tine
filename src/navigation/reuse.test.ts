@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { setNavReuseTabs } from "../navSettings";
 import { flushSession, restoreSession, scheduleSessionSave } from "./session";
-import { pageTarget, type Route } from "../routeTypes";
+import { type Route } from "../routeTypes";
+import { fromRow } from "../names";
 import { current, focusedPaneId, open, paneRouter, resetPaneLayoutToSingle, splitPane } from ".";
 import { installSessionPersistence } from "../sessionPersistence";
 import { tabRoute } from "./router";
@@ -25,7 +26,7 @@ it.each(["tab", "background", "pane"] as const)("opens a fresh tab for a %s open
   if (where !== "pane") router.openInNewTab(target);
   const sourceId = router.activeId();
 
-  open(pageTarget(target), where);
+  open(fromRow(target), where);
 
   expect(router.tabs().map(tabRoute)).toEqual([source, target, target]);
   expect(router.activeId()).toBe(where === "background" ? sourceId : router.tabs()[2].id);
@@ -39,7 +40,7 @@ it("opening a matching page in a background tab schedules one session write with
   const schedule = vi.fn();
   installSessionPersistence({ schedule, flush: flushSession, restore: restoreSession });
   try {
-    open(pageTarget(target), "background");
+    open(fromRow(target), "background");
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(router.activeId()).toBe(id);
     expect(router.tabs().map(tabRoute)).toEqual([source, target, target]);

@@ -3,13 +3,14 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
-import { goHome, openHomeBackground, isHomeRouteName, journalsReplacementHome } from "../homePage";
+import { configuredHomePage, goHome, openHomeBackground, isHomeRouteName } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick } from "../navigation";
-import { file, pageTarget, type PageTarget } from "../routeTypes";
+import { fromRow, replacementHome, resolveForPlacement } from "../names";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick } from "../navigation";
+import { file, type PageTarget } from "../routeTypes";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
-import { graphMeta } from "../graphSession";
+import { graphConfig, graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
@@ -41,7 +42,7 @@ export const graphNavigationActions: GraphNavigationActions = {
   createNew: createNewGraph,
 };
 
-const favoriteTarget = (name: string, pageKind: PageTarget["pageKind"]) => pageTarget({ name, pageKind });
+const favoriteTarget = (name: string, pageKind: PageTarget["pageKind"]) => fromRow({ name, pageKind });
 
 export function Sidebar(props: {
   onActiveNavigationComplete?: () => void;
@@ -89,7 +90,7 @@ export function Sidebar(props: {
 
       <div class="nav-contents">
         <Show
-          when={journalsReplacementHome()}
+          when={replacementHome(graphConfig().enable_journals, configuredHomePage())}
           fallback={
             <div
               class="nav-item nav-first-level"
@@ -139,10 +140,10 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name, kind) => resolvePageTarget(favoriteTarget(name, kind)).name}
+                targetName={(name, kind) => resolveForPlacement(favoriteTarget(name, kind)).name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const target = resolvePageTarget(favoriteTarget(name, kind));
+                    const target = resolveForPlacement(favoriteTarget(name, kind));
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
@@ -171,7 +172,7 @@ export function Sidebar(props: {
               <div id="sidebar-recent-list">
                 <For each={recentPages()}>
                   {(r) => {
-                    const target = (): PageTarget => r.path ? file(r.path, r.name, r.kind) : pageTarget({ name: r.name, pageKind: r.kind });
+                    const target = (): PageTarget => r.path ? file(r.path, r.name, r.kind) : fromRow({ name: r.name, pageKind: r.kind });
                     return (
                       <div
                         class="nav-page"

@@ -1,9 +1,9 @@
 import { backend } from "../backend";
 import { admitRead, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport } from "../document";
 import { t } from "../i18n";
-import { pageTargetMatchesLoaded } from "./router";
+import { matches, pageOwnerPath } from "../names";
 import { graphOwner, readOwned, type Owner } from "../owned";
-import { ownerPath, refreshPageIndex, resolvedTarget } from "../pageIndex";
+import { refreshPageIndex } from "../pageIndex";
 import { file, writtenProposal, type Route } from "../routeTypes";
 
 /** Resolve the spelling at admission. One host read, plus
@@ -13,7 +13,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
   retry: (page: string, message: string) => void,
   claim?: (route: Extract<Route, { kind: "page" }>) => boolean) {
   const owner = graphOwner(live);
-  const claimed = () => ownerPath(resolvedTarget(name));
+  const claimed = () => pageOwnerPath(name);
   await admitRead(owner, async () => {
     const read = await readOwned(owner, backend().getPage(name));
     if (read.kind === "stale") return { page: null };
@@ -45,7 +45,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
         retry(refusal.page, message);
         throw new Error(message);
       }
-      if (!pageTargetMatchesLoaded(selected, loadedPage(page.name))) throw new Error(t("written-open-unavailable"));
+      if (!matches(loadedPage(page.name), selected)) throw new Error(t("written-open-unavailable"));
       if (owner()) promote(route, true);
     } finally { release(); }
   });

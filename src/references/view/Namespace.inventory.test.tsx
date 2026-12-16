@@ -38,7 +38,8 @@ vi.mock("../../backend", () => ({ backend: () => backendMock }));
 import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, buildNamespaceTree, type NsNode } from "./Namespace";
 import { createSignal } from "solid-js";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import { allPageNames, namespaceRow, patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
+import { namespaceEntryRow } from "../../names";
+import { allPageNames, patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { current } from "../../navigation";
 import { setJournalFormats } from "../../journal";
 import { setGraphMeta } from "../../graphSession";
@@ -225,7 +226,7 @@ describe("slash days in the namespace tree", () => {
     // store accepts neither ISO prefix (equal depth): no candidate.
     const root: Pick<Entry, "namespace_day"> = { namespace_day: true };
     const names = await hold([journal("2026-02-11/0", 20261102, root), journal("2026-11-02/0", 20260211, root)]);
-    expect(namespaceRow("2026-02-11/0", "journal")?.parent).toBeUndefined();
+    expect(namespaceEntryRow("2026-02-11/0", "journal")?.parent).toBeUndefined();
     expect(shape(names)).toEqual([["2026-02-11/0", "journal", []], ["2026-11-02/0", "journal", []]]);
     expect(shape(await hold([journal("2026-11-02/0", 20261102, root)]))).toEqual([["2026-11-02/0", "journal", []]]);
   });

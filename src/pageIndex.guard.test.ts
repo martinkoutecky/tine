@@ -11,7 +11,7 @@ const RULE = "I-12/I-25: one name answerer: the store; the frontend caches `page
 const INVENTORY_OWNER = "src/pageIndex.ts";
 // The one reader of an alias's first owner: the pure row readers `pageIndex.ts`
 // applies to its held inventory (and the published site to a snapshot's rows).
-const OWNER_READER = "src/inventoryRows.ts";
+const OWNER_READER = "src/names/inventory.ts";
 // `resolvePage` answers ONE name for a save that has no file id yet (B15b): the
 // journal seed/template, QuickSwitcher Create, query materialize and the day
 // move's check that its destination is the confirmed file (renameHelpers.ts).
@@ -173,16 +173,18 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
     ].join("\n");
     expect(nameAnswererViolations("src/navigation/router.ts", planted)).toHaveLength(3);
     // The one reader moved with the pure row readers (CM Q13): only it may index.
-    expect(nameAnswererViolations("src/inventoryRows.ts", 'return target.owners[0];')).toEqual([]);
+    expect(nameAnswererViolations("src/names/inventory.ts", 'return target.owners[0];')).toEqual([]);
     expect(nameAnswererViolations("src/pageIndex.ts", 'return target.owners[0];')).toHaveLength(1);
   });
 });
 
-it("I-12/I-25: link existence reuses resolvedTarget (exemplar src/render/inline.tsx), never a second batch/cache", () => {
+it("I-12/I-25: link existence reuses resolvedTarget (exemplar src/render/inline.tsx -> src/names/inventory.ts), never a second batch/cache", () => {
   const inline = readFileSync("src/render/inline.tsx", "utf8");
-  const missing = inline.slice(inline.indexOf("const missing = () => {"), inline.indexOf("const followTo ="));
-  expect(missing).toContain(`const { name, kind } = link();
-    return resolvedTarget(name, kind)?.kind === "absent";`);
-  expect(missing.match(/\blink\(\)/g)).toHaveLength(1);
+  const missing = inline.slice(inline.indexOf("const missing ="), inline.indexOf("const followTo ="));
+  expect(missing).toContain("description().missing");
+  const inventory = readFileSync("src/names/inventory.ts", "utf8");
+  const describe = inventory.slice(inventory.indexOf("export function describeWritten("), inventory.indexOf("export function canonicalDisplay("));
+  expect(describe).toContain("resolvedTarget(dest.name, dest.kind)");
+  expect(describe).toContain('resolved?.kind === "absent"');
   expect(nameAnswererViolations("src/render/inline.tsx", "backend().pageExistsBatch(names); backend().pageInventory();")).toHaveLength(2);
 });

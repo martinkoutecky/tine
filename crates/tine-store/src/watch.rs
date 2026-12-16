@@ -12,6 +12,7 @@ use tine_base::clock::Instant;
 
 use notify::Watcher;
 
+mod config;
 mod custom_css;
 #[cfg(test)]
 mod generation_tests;
@@ -122,6 +123,27 @@ fn stamp(path: &Path) -> Option<Stamp> {
     STAMP_HASHES.with(|count| count.set(count.get() + 1));
     value.rev = FileRev::from_file(path).ok();
     Some(value)
+}
+
+// A removal between metadata and hashing can look like a hashless file.
+// Retry once before comparing byte revisions.
+fn checked_stamp(path: &Path, old: Option<&Stamp>) -> Option<Stamp> {
+    match stamp(path) {
+        None if old.is_some() => stamp(path),
+        Some(Stamp { rev: None, .. }) => stamp(path),
+        other => other,
+    }
+}
+
+fn byte_change(old: Option<&Stamp>, new: Option<&Stamp>) -> Option<(ChangeKind, Option<FileRev>)> {
+    let rev = new.and_then(Stamp::rev);
+    let kind = match (old, new) {
+        _ if old.and_then(Stamp::rev) == rev => return None,
+        (None, _) => ChangeKind::Created,
+        (_, None) => ChangeKind::Removed,
+        _ => ChangeKind::Modified,
+    };
+    Some((kind, rev.cloned()))
 }
 
 /// Where a reconcile sends the keys of held paths that changed on disk, and
@@ -588,11 +610,7 @@ pub(crate) struct Core {
     /// When a launch diff left racy paths, the one follow-up full diff due
     /// about 2 s later (§5.4; `Core::launch_diff`).
     pub(crate) follow_up: Mutex<Option<Instant>>,
-    config_stamp: Mutex<Option<Stamp>>,
-    /// Whether the effective config was read from a `logseq/config.edn` file.
-    /// While it was, a config.edn that disappears keeps that config (see
-    /// `read_config`).
-    config_from_file: AtomicBool,
+    observation: Mutex<config::Observation>,
     /// Last observed `logseq/custom.css` (`custom_css.rs`).
     custom_css_stamp: Mutex<Option<Stamp>>,
     #[cfg(test)]
@@ -782,30 +800,6 @@ impl Core {
         }
     }
 
-    /// Reload the config (`read_config_at`), keeping the one in effect when
-    /// a config read from the file has disappeared. A file read sets
-    /// `config_from_file`, before the layout is validated.
-    fn read_config(&self, path: &Path) -> Result<(), LoadError> {
-        let from_file = self.config_from_file.load(Ordering::SeqCst);
-        let Some((config, problem, source)) =
-            crate::model::read_config_at(&crate::model::FileSource::Disk, path, from_file)
-        else {
-            return Ok(());
-        };
-        if source.is_some() {
-            self.config_from_file.store(true, Ordering::SeqCst);
-        }
-        self.graph
-            .reload_config(config.clone())
-            .map_err(|error| LoadError::Failed {
-                reason: error.to_string(),
-            })?;
-        let mut state = ConfigState::of(&self.graph, Arc::new(config), problem);
-        state.source = source;
-        *self.config.write().unwrap() = state;
-        Ok(())
-    }
-
     fn note_own(
         &self,
         files: &[(FileId, Option<FileRev>)],
@@ -880,18 +874,14 @@ impl Core {
                 continue;
             }
             self.graph.note_unsettled_read(&path, None);
-            if tracked {
-                if let Some(value) = current.clone() {
-                    snapshot.insert(path.clone(), value);
-                } else {
-                    snapshot.remove(&path);
-                }
+            // Only a present, tracked file belongs in the page snapshot.
+            if let (true, Some(value)) = (tracked, &current) {
+                snapshot.insert(path.clone(), value.clone());
             } else {
                 snapshot.remove(&path);
             }
-            if id.as_str() == "logseq/config.edn" {
-                let _ = self.read_config(&path);
-                *self.config_stamp.lock().unwrap() = current;
+            if id.as_str() == crate::model::file_source::CONFIG_FILE {
+                self.commit_config(&path, || current);
             } else if id.as_str() == "logseq/custom.css" {
                 *self.custom_css_stamp.lock().unwrap() = current;
             }
@@ -971,7 +961,6 @@ impl WatchHandle {
             }
             Baseline::FromLoad => HashMap::new(),
         };
-        let config_stamp = stamp(&graph.root.join("logseq/config.edn"));
         let graph_root = graph.root.clone();
         let core = Arc::new(Core {
             graph,
@@ -985,8 +974,7 @@ impl WatchHandle {
             forward: Mutex::new(None),
             racy: Mutex::new(HashSet::new()),
             follow_up: Mutex::new(None),
-            config_from_file: AtomicBool::new(config_stamp.is_some()),
-            config_stamp: Mutex::new(config_stamp),
+            observation: config::Observation::start(&graph_root),
             custom_css_stamp: Mutex::new(stamp(&graph_root.join("logseq/custom.css"))),
             #[cfg(test)]
             full_walk_locked_files: std::sync::atomic::AtomicUsize::new(0),

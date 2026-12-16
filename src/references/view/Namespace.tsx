@@ -5,9 +5,10 @@ import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../../pageIdentity";
 import { pageIcon } from "../../pageIconBatch";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { fromEntityRow, namespaceEntryRow, namespaceEntryTarget, rowOpening, writtenDestination } from "../../names";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { allPageNames, comparePageListNames } from "../../pages";
-import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../../pageIndex";
+import { allPageNameKeys, isNamespaceName, isNamespacePage } from "../../pageIndex";
 import { isPublishedExport } from "../../publishedBackend";
 import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
@@ -26,7 +27,7 @@ import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
 export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => { const target = entityOpening(name, kind); return pageTarget({ name: target.name, pageKind: target.kind }); };
+  const opening = () => fromEntityRow(name, kind);
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,
@@ -49,7 +50,7 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
         <For each={parts().slice(0, -1)}>
           {(_, i) => {
             const prefix = () => parts().slice(0, i() + 1).join("/");
-            const target = () => isPublishedExport() ? { name: prefix(), kind: "page" as const } : linkTarget(prefix());
+            const target = () => isPublishedExport() ? { name: prefix(), kind: "page" as const } : writtenDestination(prefix());
             return (
               <>
                 <span class="ns-crumb-item" {...nsLink(target().name, undefined, false, target().kind)}>
@@ -78,7 +79,7 @@ export interface NsNode {
  *  absent day by its safe opening spelling (`entityOpening`). Every
  *  namespace view's row menu, favorite and opening read it. */
 export function nsNodeTarget(node: NsNode): { name: string; kind: PageKind } {
-  return entityOpening(node.full, node.kind ?? "page");
+  return rowOpening(node.full, node.kind ?? "page");
 }
 
 /** The namespace tree of the inventory's names (CM step 2 batch 10, model rule 1):
@@ -98,7 +99,7 @@ export function buildNamespaceTree(names: readonly string[]): NsNode[] {
   // Published answers v1 is frozen (ANSWERS-V2): keep its former namespace
   // interpretation until the publication format can carry the live answers.
   const legacy = isPublishedExport();
-  const identity = (name: string) => legacy ? { name, kind: "page" as const } : namespaceTarget(name)!;
+  const identity = (name: string) => legacy ? { name, kind: "page" as const } : namespaceEntryTarget(name)!;
   const typedKey = (name: string, kind: PageKind = "page") => `${kind}:${pageIdentityKey(name)}`;
   // Every namespace name is a node. A name without `/` can only be a first
   // segment, so only first-segment keys are wanted from plain names.
@@ -114,7 +115,7 @@ export function buildNamespaceTree(names: readonly string[]): NsNode[] {
     const node: NsNode = { seg: name, full: name, children: [], ...(target.kind === "journal" ? { kind: target.kind } : {}) };
     nodes.set(key, node);
     const segs = name.split("/");
-    const row = legacy ? undefined : namespaceRow(name);
+    const row = legacy ? undefined : namespaceEntryRow(name);
     slashed.push([node, segs, row]);
     const parent = legacy ? { name: segs[0], kind: "page" as const } : row?.parent;
     if (parent) wanted.add(typedKey(parent.name, parent.kind));
@@ -126,7 +127,7 @@ export function buildNamespaceTree(names: readonly string[]): NsNode[] {
     if (name.includes("/")) return;
     const rawKey = known?.[at] ?? pageIdentityKey(name);
     if (!wanted.has(`page:${rawKey}`) && !wanted.has(`journal:${rawKey}`)) return;
-    const targets = legacy ? [identity(name)] : [namespaceTarget(name, "page"), namespaceTarget(name, "journal")];
+    const targets = legacy ? [identity(name)] : [namespaceEntryTarget(name, "page"), namespaceEntryTarget(name, "journal")];
     for (const target of targets) {
       if (!target) continue;
       const key = typedKey(target.name, target.kind);
@@ -294,7 +295,7 @@ function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
  *  see `buildNamespaceTree`), or null when the list does not hold `root` or
  *  nothing lies below it. Cost O(names x depth). */
 export function namespaceNode(names: readonly string[], root: string): NsNode | null {
-  const target = isPublishedExport() ? { name: root, kind: "page" } : namespaceTarget(root);
+  const target = isPublishedExport() ? { name: root, kind: "page" } : namespaceEntryTarget(root);
   const key = pageIdentityKey(target?.name ?? root);
   const kind = target?.kind ?? "page";
   const pending = [...namespaceTreeFor(names)];
@@ -371,7 +372,7 @@ export function namespaceHierarchyRows(allNames: readonly string[], name: string
     return below.length ? breadcrumbs(below) : isNamespaceName(name) ? [name.split("/").slice(0, -1)] : [];
   }
   if (!isNamespacePage(name)) return [];
-  const target = namespaceTarget(name);
+  const target = namespaceEntryTarget(name);
   const key = pageIdentityKey(target?.name ?? name);
   const pending = namespaceTreeFor(allNames).map((node) => ({ node, parent: null as NsNode | null }));
   while (pending.length) {
@@ -423,9 +424,9 @@ export function NamespaceHierarchy(props: { name: string }): JSX.Element {
                       // the row's own page (the page's tree parent, else itself).
                       const target = () => {
                         if (isPublishedExport()) return { name: full(), kind: "page" as const };
-                        if (i() < segs.length - 1) return linkTarget(full());
-                        const parent = namespaceRow(props.name)?.parent;
-                        return parent?.name === full() ? parent : namespaceTarget(full())!;
+                        if (i() < segs.length - 1) return writtenDestination(full());
+                        const parent = namespaceEntryRow(props.name)?.parent;
+                        return parent?.name === full() ? parent : namespaceEntryTarget(full())!;
                       };
                       return (
                         <>
