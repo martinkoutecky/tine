@@ -1,7 +1,11 @@
-import { expect, it, vi } from "vitest";
-import { BUILTIN_HIDE } from "../text/properties";
+import { beforeAll, expect, it, vi } from "vitest";
+import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text/properties";
+import { setGraphMeta } from "../graphSession";
+import { initParser } from "./parse";
 import { ShownText } from "./shown";
-import { editorOffsetFromRenderedRange, encodeSpanMap, exactEditorOffsetFromRenderedRange, renderedPointFromEditorOffset } from "./spans";
+import { editorProjection, encodeSpanMap } from "./spans";
+
+beforeAll(() => initParser());
 
 it("restores the first inclusive Text slot and leaves image and break holes", () => {
   const root = document.createElement("span");
@@ -50,14 +54,17 @@ it.each([
     leaf.append(node);
   }
   const owned = kind === "owned";
+  const encode = vi.spyOn(TextEncoder.prototype, "encode");
   const point = { startContainer: leaf.firstChild!, startOffset: 1 };
-  expect(exactEditorOffsetFromRenderedRange(root, point, "ab", BUILTIN_HIDE)).toBe(owned ? 1 : null);
+  expect(editorProjection(root, "ab", BUILTIN_HIDE).at(point, "start")).toBe(owned ? 1 : null);
   expect(reads).toBe(owned ? 2 : 0);
   reads = 0;
-  const back = renderedPointFromEditorOffset(root, "ab", BUILTIN_HIDE, "md", 1, "start");
+  const back = editorProjection(root, "ab", BUILTIN_HIDE).point(1, "start");
   expect(back?.node ?? null).toBe(owned ? leaf.firstChild : null);
   // One candidate read for both incident segments, plus independent verification.
   expect(reads).toBe(owned ? 4 : 0);
+  if (!owned) expect(encode).not.toHaveBeenCalled();
+  encode.mockRestore();
 });
 
 it.each([
@@ -75,9 +82,9 @@ it.each([
   const leaf = root.firstElementChild as HTMLElement;
   leaf.dataset.sm = sm;
   const point = { startContainer: leaf.firstChild!, startOffset: 1 };
-  expect(editorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE)).toBe(click);
-  expect(exactEditorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE)).toBe(start);
-  expect(exactEditorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE, "md", "end")).toBe(end);
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "click")).toBe(click);
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "start")).toBe(start);
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "end")).toBe(end);
 });
 
 it("checks an implicit click against the span end after addition", () => {
@@ -85,10 +92,10 @@ it("checks an implicit click against the span end after addition", () => {
   root.innerHTML = '<span data-so="0" data-se="0">aaa</span>';
   const leaf = root.firstElementChild as HTMLElement;
   const point = { startContainer: leaf.firstChild!, startOffset: 1 };
-  expect(editorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE)).toBeNull();
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "click")).toBeNull();
   leaf.dataset.so = leaf.dataset.se = "9007199254740992";
-  expect(editorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE)).toBe(5);
-  expect(exactEditorOffsetFromRenderedRange(root, point, "aaaaa", BUILTIN_HIDE)).toBeNull();
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "click")).toBe(5);
+  expect(editorProjection(root, "aaaaa", BUILTIN_HIDE).at(point, "start")).toBeNull();
 });
 
 it("allocates inverse slots only on an incident read and rechecks the chosen point independently", () => {
@@ -97,19 +104,92 @@ it("allocates inverse slots only on an incident read and rechecks the chosen poi
   const read = vi.spyOn(ShownText, "read");
   const encode = vi.spyOn(TextEncoder.prototype, "encode");
   try {
-    expect(renderedPointFromEditorOffset(root, "abcd", BUILTIN_HIDE, "md", 3, "start")).toBeNull();
+    expect(editorProjection(root, "abcd", BUILTIN_HIDE).point(3, "start")).toBeNull();
     expect(read).not.toHaveBeenCalled();
-    const point = renderedPointFromEditorOffset(root, "abcd", BUILTIN_HIDE, "md", 1, "start");
+    expect(encode.mock.calls.filter(([value]) => value === "abcd")).toHaveLength(0);
+    const point = editorProjection(root, "abcd", BUILTIN_HIDE).point(1, "start");
     expect(point?.node).toBe(root.firstChild!.firstChild);
     expect(read.mock.calls.map(([, request]) => request === "inverse")).toEqual([true, false]);
-    // The candidate's byte-to-UTF16 conversion encodes the text once more
-    // between the inverse read and the independent forward check.
+    // Local prefix decoding reuses candidate bytes. Verification reads the leaf afresh.
+    expect(encode.mock.calls.filter(([value]) => value === "abcd")).toHaveLength(1);
     const [inverse, verification] = read.mock.invocationCallOrder;
     const full = encode.mock.invocationCallOrder.filter((_, i) => encode.mock.calls[i][0] === "ab");
     expect(full.map(order => order < inverse ? "miss" : order < verification ? "inverse" : "verification"))
-      .toEqual(["inverse", "inverse", "verification"]);
+      .toEqual(["inverse", "verification"]);
   } finally {
     read.mockRestore();
     encode.mockRestore();
+  }
+});
+
+function scalarLeaves(raw: string) {
+  const root = document.createElement("div");
+  let byte = 0;
+  const nodes = [...raw].map(char => {
+    const leaf = document.createElement("span");
+    leaf.dataset.so = String(byte);
+    byte += new TextEncoder().encode(char).length;
+    leaf.dataset.se = String(byte);
+    leaf.append(char);
+    root.append(leaf);
+    return leaf.firstChild!;
+  });
+  return { root, nodes };
+}
+
+it("restores either side of the visible line end before a hidden property", () => {
+  const raw = "alpha\nid:: 123\nbeta";
+  const { root, nodes } = scalarLeaves(raw);
+  const view = editorProjection(root, raw, BUILTIN_HIDE);
+  expect(view.buffer()).toBe("alpha\nbeta");
+  expect(view.toVisible(10)).toBe(5);
+  expect(view.toVisible(15)).toBe(6);
+  expect(view.point(5, "start")).toEqual({ node: nodes[5], offset: 0 });
+  expect(view.point(5, "end")).toEqual({ node: nodes[4], offset: 1 });
+});
+
+it("keeps the decoded BOM prefix and rejects an inverse which cannot round-trip", () => {
+  const raw = "\uFEFFaab";
+  const { root, nodes } = scalarLeaves(raw);
+  const view = editorProjection(root, raw, BUILTIN_HIDE);
+  expect(view.at({ startContainer: nodes[0], startOffset: 1 }, "end")).toBe(0);
+  expect(view.point(1, "start")).toBeNull();
+  expect(view.point(1, "end")).toBeNull();
+});
+
+it("checks each candidate again and continues after a stale first copy", () => {
+  const root = document.createElement("div");
+  root.innerHTML = '<span data-so="0" data-se="2">ab</span>'.repeat(2);
+  let reads = 0;
+  Object.defineProperty(root.firstChild!.firstChild!, "textContent", { get: () => ++reads === 1 ? "ab" : "ax" });
+  expect(editorProjection(root, "ab", BUILTIN_HIDE).point(1, "start")?.node).toBe(root.lastChild!.firstChild);
+  expect(reads).toBe(2);
+});
+
+it("binds hidden keys again on the next action", () => {
+  const raw = "same\nsecret:: x\nsame";
+  const { root, nodes } = scalarLeaves(raw);
+  const start = () => editorProjection(root, raw, BUILTIN_HIDE).at({ startContainer: nodes[16], startOffset: 0 }, "start");
+  expect(start()).toBe(16);
+  try {
+    setGraphMeta({ block_hidden_properties: ["secret"] } as Parameters<typeof setGraphMeta>[0]);
+    expect(start()).toBe(5);
+  } finally { setGraphMeta(null); }
+});
+
+it("keeps the sheet and block hide policies distinct at every emoji boundary", () => {
+  const raw = "abc\nid:: 123\ntine.view:: grid\n😀abc";
+  const root = document.createElement("div");
+  const leaf = document.createElement("span");
+  const end = new TextEncoder().encode(raw).length;
+  Object.assign(leaf.dataset, { so: String(end - 7), se: String(end) });
+  leaf.append("😀abc");
+  root.append(leaf);
+  for (const [policy, offsets] of [
+    [BUILTIN_HIDE, [21, 21, 23, 24, 25, 26]],
+    [SHEET_CELL_HIDE, [4, 4, 6, 7, 8, 9]],
+  ] as const) {
+    const view = editorProjection(root, raw, policy);
+    expect(offsets.map((_, startOffset) => view.at({ startContainer: leaf.firstChild!, startOffset }, "click"))).toEqual(offsets);
   }
 });

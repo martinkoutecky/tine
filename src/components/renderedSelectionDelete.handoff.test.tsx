@@ -13,7 +13,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import { editingId, endEdit, registerEditEntryGuard, registerEditExitGuard, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { BUILTIN_HIDE } from "../text/properties";
-import { editorOffsetFromRenderedRange } from "../render/spans";
+import { editorProjection } from "../render/spans";
 import { editorIn, maybeEditorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { setTypographyMode } from "../ui";
@@ -89,7 +89,8 @@ function select(start: Point, end: Point, backward = false): Selection {
 /** What a click at `start` and shift-click at `end` give the editor: p24 of each end. */
 function clickPair(id: string, start: Point, end: Point, format: "md" | "org" = "md"): [number, number] {
   const raw = doc.byId[id].raw;
-  const at = (p: Point) => editorOffsetFromRenderedRange(wrapperOf(id), { startContainer: p[0], startOffset: p[1] }, raw, BUILTIN_HIDE, format)!;
+  const view = editorProjection(wrapperOf(id), raw, BUILTIN_HIDE, format);
+  const at = (p: Point) => view.at({ startContainer: p[0], startOffset: p[1] }, "click")!;
   return [at(start), at(end)];
 }
 
