@@ -51,6 +51,11 @@ impl RenamePlan {
             Input::Refuse
         }
     }
+    fn scope(&self, store: &Store) -> io::Result<(bool, Input)> {
+        let single = self.single(store)?.is_some();
+        let input = if single { Input::Refuse } else { self.input() };
+        Ok((single, input))
+    }
 }
 use tine_store::{
     Area, FileRev, Input, LoadError, PageHost, RenameMap, Store, StoreError, TitleRebind,
@@ -101,9 +106,8 @@ pub fn source_path_for_os_handoff(
 }
 
 use tine_store::feature_refusal::{busy, rename_refusal};
-use tine_store::io_error::{
-    commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
-};
+use tine_store::host_write::{self, Attempt};
+use tine_store::io_error::{load_error, store_error, tx_error, MergeRefused};
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
     io::Error::new(kind, message)
@@ -529,7 +533,7 @@ fn rename_page_after_inventory(
             &after_inventory,
         )
     };
-    retry_on_conflict("page changed repeatedly during rename", || {
+    Attempt::run(Attempt::RENAME, |attempt| {
         // Planned from the published view; the attempt's walk runs in
         // `multi_rename`, after the flush. A refusal (or nothing to do) is
         // never decided on an unwalked view: walk and plan again (`unchanged` needs none).
@@ -541,13 +545,14 @@ fn rename_page_after_inventory(
             }
         };
         if first.map.0.is_empty() {
-            return Ok(Some(RenameReport::unchanged(first.source_name)));
+            return Ok(RenameReport::unchanged(first.source_name));
         }
         // One host operation of every page the plan writes (host-only-writer
         // S2, DESIGN §3.1, §3.5), planned again until the host applies it:
         // flush first, except an interrupted title completion, which refuses
         // unsaved input as today. `config.edn`'s home page is a post step.
-        multi_rename(store, host, old, first, &plan, unsaved_paths, unsaved_keys)
+        let drafts = (unsaved_paths, unsaved_keys);
+        multi_rename(attempt, store, host, old, first, &plan, drafts)
     })
 }
 
@@ -555,18 +560,17 @@ fn rename_page_after_inventory(
 /// as one host operation, then the home page in `config.edn` as its
 /// own transaction once the operation applied (DESIGN §3.4: skipped when it
 /// is uncertain). A plan that changed its unsaved-input policy or selection
-/// shape replans (`Ok(None)`).
+/// shape restarts discovery.
 fn multi_rename(
+    admission: &Attempt,
     store: &Store,
     host: &PageHost,
     old: &str,
     mut first: RenamePlan,
     plan: &dyn Fn(tine_store::WholeGraph) -> io::Result<RenamePlan>,
-    unsaved_paths: &[String],
-    unsaved_keys: &[String],
-) -> io::Result<Option<RenameReport>> {
-    let single = first.single(store)?.is_some();
-    let input = if single { Input::Refuse } else { first.input() };
+    (unsaved_paths, unsaved_keys): (&[String], &[String]),
+) -> io::Result<RenameReport> {
+    let (single, input) = first.scope(store)?;
     let before_flush = host.inputs().map_err(|_| busy(Some("rename")))?;
     let mut inputs = single.then(|| before_flush.clone());
     if let Some(inputs) = &inputs {
@@ -576,16 +580,15 @@ fn multi_rename(
     let graph = first.graph.clone();
     let mut initial = Some(first);
     let mut walked: Option<tine_store::PlanView> = None;
-    let built = std::cell::RefCell::new(None);
-    let replan = std::cell::Cell::new(false);
-    tine_store::host_write::operation(
+    let mut built = None;
+    host_write::operation(
         host,
         input,
         &expected,
         "the rename",
-        "page changed repeatedly during rename",
+        Attempt::RENAME,
         || {
-            built.replace(None);
+            built = None;
             // Reuse only while view/config and held input still match. The
             // first call takes the attempt's one walk (`Store::plan_view`),
             // after the flush and as near the host's admission as planning
@@ -596,11 +599,9 @@ fn multi_rename(
             let attempt = walked.take().map_or_else(|| store.plan_view(), Ok);
             let attempt = attempt.map_err(load_error)?;
             walked = Some(attempt.clone());
-            let retained = initial.take().filter(|first| {
-                attempt.rev() == first.graph.rev()
-                    && std::sync::Arc::ptr_eq(&store.config().config, &first.config.config)
-                    && host.inputs().is_ok_and(|now| now == before_flush)
-            });
+            let retained = initial
+                .take()
+                .filter(|p| before_flush.reusable(host, store, &attempt, &p.graph, &p.config));
             let reused = retained.is_some();
             let (planned, mut plan) = match retained {
                 Some(first) => (attempt, first),
@@ -609,16 +610,7 @@ fn multi_rename(
                     (latest.clone(), plan((*latest).clone())?)
                 }
             };
-            let now_single = plan.single(store)?.is_some();
-            let now_input = if now_single {
-                Input::Refuse
-            } else {
-                plan.input()
-            };
-            if now_single != single || now_input != input {
-                replan.set(true);
-                return Ok(None);
-            }
+            admission.check((single, input), plan.scope(store)?)?;
             // The commit decides on the bytes `pages` read.
             if !reused {
                 inputs = if single {
@@ -633,14 +625,10 @@ fn multi_rename(
             }
             match rename_transaction(store, old, plan, &planned, unsaved_paths)? {
                 RenameTransaction::Unchanged { report, home } => {
-                    if inputs
-                        .as_ref()
-                        .is_some_and(|before| !host.inputs().is_ok_and(|now| now == *before))
-                    {
-                        replan.set(true);
-                        return Ok(None);
+                    if let Some(before) = &inputs {
+                        admission.check(Some(before), host.inputs().ok().as_ref())?;
                     }
-                    built.replace(Some((report, home)));
+                    built = Some((report, home));
                     Ok(None)
                 }
                 RenameTransaction::Writes {
@@ -649,7 +637,7 @@ fn multi_rename(
                     merge,
                     home,
                 } => {
-                    let mut op = tine_store::host_write::plan(tx)?;
+                    let mut op = host_write::plan(tx)?;
                     op.separate_case_entries = single;
                     op.inputs = inputs.clone();
                     op.unsent = unsaved_keys.iter().cloned().collect();
@@ -658,20 +646,16 @@ fn multi_rename(
                     if let Some((src, dst)) = merge {
                         op.moves.push((dst, src));
                     }
-                    built.replace(Some((report, home)));
+                    built = Some((report, home));
                     Ok(Some(op))
                 }
             }
         },
     )
     .map_err(|error| rename_refusal(error, |page| unsaved_error(&graph, page)))?;
-    if replan.get() {
-        return Ok(None);
-    }
-    let (mut report, (lookup, merged_old, days)) =
-        built.into_inner().expect("planned before the operation");
+    let (mut report, (lookup, merged_old, days)) = built.expect("planned before the operation");
     commit_config_after(store, &mut report, &lookup, merged_old.as_ref(), &days)?;
-    Ok(Some(report))
+    Ok(report)
 }
 
 /// What the settings step needs (O8): the rename's lookup, the merged
@@ -1067,14 +1051,15 @@ fn commit_config(
             .then(|| renamed(home))
             .flatten()
     };
-    retry_on_conflict("config.edn changed repeatedly during rename", || {
+    Attempt::run(Attempt::SETTINGS, |attempt| {
         let mut step =
             crate::config::config_after_rename(store, &home_renamed, renamed, merged_days);
         let Some((id, rev, bytes)) = step.write.take() else {
-            return Ok(Some(step));
+            return Ok(step);
         };
         let tx = store.transaction(None).replace(&id, rev, bytes);
-        Ok(commit_retry(tx.commit())?.then_some(step))
+        attempt.commit(tx)?;
+        Ok(step)
     })
 }
 
@@ -1171,15 +1156,15 @@ pub fn rename_file_to_page(
             // C2: destination through the host, source retained until Applied.
             cleanup_rev = Some(rev.clone());
         }
-        tine_store::host_write::plan(transaction(rev)).map(Some)
+        host_write::plan(transaction(rev)).map(Some)
     };
-    let touched = tine_store::host_write::pages(store, [&src, &to]);
-    tine_store::host_write::operation(
+    let touched = host_write::pages(store, [&src, &to]);
+    host_write::operation(
         host,
         Input::Flush,
         &touched,
         "renaming the file",
-        "page changed repeatedly during rescue",
+        Attempt::RESCUE,
         plan,
     )?;
     if let Some(rev) = cleanup_rev {
@@ -1269,16 +1254,16 @@ fn merge_pages_checked(
     let plan = || {
         check()?;
         let survivor = merged_survivor(store, &src_id, &dst_id, None)?;
-        let mut op = tine_store::host_write::plan(transaction(&survivor))?;
+        let mut op = host_write::plan(transaction(&survivor))?;
         op.moves.push((dst_id.clone(), src_id.clone()));
         Ok(Some(op))
     };
-    tine_store::host_write::operation(
+    host_write::operation(
         host,
         Input::Flush,
         &[dst_id.clone(), src_id.clone()],
         "the merge",
-        "pages changed repeatedly during merge",
+        Attempt::MERGE,
         plan,
     )
 }

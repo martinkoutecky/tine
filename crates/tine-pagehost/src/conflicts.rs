@@ -10,9 +10,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io;
-use tine_store::io_error::{
-    after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
-};
+use tine_store::host_write::Attempt;
+use tine_store::io_error::{after_partial, commit_retry, load_error, store_error, why_error};
 
 use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
@@ -958,14 +957,15 @@ pub fn trash_sync_conflict(
     if !stem.is_some_and(|stem| sync_conflict_base(stem).is_some()) {
         return Err(invalid_path());
     }
-    retry_on_conflict("conflict copy changed repeatedly during trash", || {
+    Attempt::run(Attempt::COPY, |attempt| {
         let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
         let rev = match store.read(&conf, max) {
             Ok((_, rev)) => rev,
             Err(tine_store::StoreError::NotFound(_)) => return Err(copy_gone()),
             Err(error) => return Err(store_error(error)),
         };
-        trash_copy(store, &conf, rev)
+        let tx = store.transaction(None);
+        attempt.commit(tx.trash(&conf, rev, tine_store::TrashIf::Any))
     })
 }
 

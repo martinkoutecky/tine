@@ -1341,9 +1341,17 @@ impl Store {
     /// A planner's view, the graph revision and config it read, is still
     /// current (none is): nothing published and no config delivered since.
     pub(crate) fn view_current(&self, view: &Option<(GraphRev, Arc<tine_config::Config>)>) -> bool {
-        view.as_ref().is_none_or(|(rev, config)| {
-            self.changes.rev() == *rev && Arc::ptr_eq(config, &self.config().config)
-        })
+        view.as_ref()
+            .is_none_or(|(rev, config)| self.matches_view(self.changes.rev(), *rev, config))
+    }
+
+    pub(crate) fn matches_view(
+        &self,
+        observed: GraphRev,
+        expected: GraphRev,
+        config: &Arc<tine_config::Config>,
+    ) -> bool {
+        observed == expected && Arc::ptr_eq(config, &self.config().config)
     }
 
     /// Test oracle: whether graph-wide answers are ready, without waiting

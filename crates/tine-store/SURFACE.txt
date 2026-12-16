@@ -305,7 +305,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 76)
+## Transaction steps (ceiling: 75)
 # The three existing write verbs share one trait so the engine names no host
 # above it. The trait adds no operation.
 trait transaction::WriteEngine
@@ -408,7 +408,6 @@ fn io_error::config_unreadable
 fn io_error::tx_error
 fn io_error::why_error
 fn io_error::after_partial
-fn io_error::retry_on_conflict
 fn io_error::commit_retry
 enum io_error::IncompleteTransaction
 enum io_error::RealizationError
@@ -687,7 +686,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 79)
+## Page host (ceiling: 96)
 # Open admits a physical file that appeared after the caller's read. A journal
 # proposal requires the selected ordinal and vacancy under the writer and
 # must refuse that arrival before taking custody.
@@ -832,6 +831,25 @@ enum page_host::HostReadError
 # (`retained`), unchanged: one host operation with flush, plan, replan and refusal wording for
 # every feature writer. No page-host item answers it with a parameter: it is the writers' side
 # of `apply`, and both tine-graph-features and tine-ops call it.
+# Ops 9a. The old retry callback let any feature turn a refusal into a retry.
+# Attempt checks the observations passed by each caller and classifies guarded commits.
+struct host_write::Attempt
+fn host_write::Attempt::run
+fn host_write::Attempt::check
+fn host_write::Attempt::commit
+fn host_write::HostInputs::reusable
+const host_write::Attempt::RENAME
+const host_write::Attempt::RESCUE
+const host_write::Attempt::MERGE
+const host_write::Attempt::JOURNAL_TRASH
+const host_write::Attempt::CONFIG
+const host_write::Attempt::SETTINGS
+const host_write::Attempt::CSS
+const host_write::Attempt::ASSET
+const host_write::Attempt::CROP
+const host_write::Attempt::ROLLBACK
+const host_write::Attempt::SIDECAR
+const host_write::Attempt::COPY
 fn host_write::operation
 fn host_write::plan
 fn host_write::pages

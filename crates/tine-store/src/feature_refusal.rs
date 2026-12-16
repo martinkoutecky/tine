@@ -30,6 +30,7 @@ pub fn rename_unsaved(name: String) -> io::Error {
 #[derive(Debug)]
 pub(crate) enum FeatureRefusal {
     Replan,
+    Rediscover,
     Busy(Option<&'static str>),
     PlanningBusy(String),
     Unsaved {
@@ -43,7 +44,7 @@ pub(crate) enum FeatureRefusal {
 impl std::fmt::Display for FeatureRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Replan => f.write_str("concurrent graph write"),
+            Self::Replan | Self::Rediscover => f.write_str("concurrent graph write"),
             Self::Busy(operation) => messages::busy(f, *operation),
             Self::PlanningBusy(message) => f.write_str(message),
             Self::Unsaved { spelling, .. } => messages::unsaved(f, spelling.as_str(), false),

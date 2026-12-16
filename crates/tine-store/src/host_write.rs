@@ -4,11 +4,106 @@
 //! `tine-store::host_write`.
 
 use crate::feature_refusal::{busy, capitalized, feature_refusal, FeatureRefusal};
-use crate::io_error::{retry_on_conflict, why_error, CheckRefused, MergeRefused, RealizationError};
+use crate::io_error::{why_error, CheckRefused, MergeRefused, RealizationError};
 use crate::{ApplyRefusal, HostOp, Input, PageHost};
 use std::borrow::Cow;
 use std::io;
 use tine_names::PageId;
+
+/// A complete attempt, including rediscovery of participants before any flush.
+/// Only the outer budget consumes a change of scope. An inner host retry keeps
+/// the original input policy and saved set.
+pub struct Attempt(());
+
+impl Attempt {
+    /// Exhaustion of rename.
+    pub const RENAME: &'static str = "page changed repeatedly during rename";
+    /// Exhaustion of rescue.
+    pub const RESCUE: &'static str = "page changed repeatedly during rescue";
+    /// Exhaustion of merge.
+    pub const MERGE: &'static str = "pages changed repeatedly during merge";
+    /// Exhaustion of journal trash.
+    pub const JOURNAL_TRASH: &'static str = "journal changed repeatedly during trash";
+    /// Exhaustion of config.
+    pub const CONFIG: &'static str = "config changed repeatedly during update";
+    /// Exhaustion of settings.
+    pub const SETTINGS: &'static str = "config.edn changed repeatedly during rename";
+    /// Exhaustion of css.
+    pub const CSS: &'static str = "custom.css changed repeatedly during creation";
+    /// Exhaustion of asset.
+    pub const ASSET: &'static str = "asset changed repeatedly during trash";
+    /// Exhaustion of crop.
+    pub const CROP: &'static str = "PDF area image changed repeatedly during save";
+    /// Exhaustion of rollback.
+    pub const ROLLBACK: &'static str = "PDF area image changed repeatedly during rollback";
+    /// Exhaustion of sidecar.
+    pub const SIDECAR: &'static str = "highlight sidecar changed repeatedly during update";
+    /// Exhaustion of copy.
+    pub const COPY: &'static str = "conflict copy changed repeatedly during trash";
+
+    /// Retry a full read and write only on our own stale evidence.
+    pub fn run<T>(
+        exhausted: &'static str,
+        mut f: impl FnMut(&Self) -> io::Result<T>,
+    ) -> io::Result<T> {
+        retry(exhausted, true, || f(&Self(())).map(Some))
+    }
+
+    /// A mismatch at a scope boundary restarts discovery, not the inner host plan.
+    pub fn check<T: PartialEq>(&self, before: T, now: T) -> io::Result<()> {
+        if before == now {
+            Ok(())
+        } else {
+            Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                FeatureRefusal::Rediscover,
+            ))
+        }
+    }
+
+    /// Commit exactly one non-page change. Only a clean conflict can retry.
+    pub fn commit(&self, tx: crate::OneChange<'_>) -> io::Result<()> {
+        self.check(true, crate::io_error::commit_retry(tx.commit())?)
+    }
+}
+
+impl crate::HostInputs {
+    /// Compare to the post-walk revision, with live config and inputs checked lazily.
+    pub fn reusable(
+        &self,
+        host: &PageHost,
+        store: &crate::Store,
+        walked: &crate::PlanView,
+        graph: &crate::WholeGraph,
+        config: &crate::ConfigState,
+    ) -> bool {
+        store.matches_view(walked.rev(), graph.rev(), &config.config)
+            && host.inputs().is_ok_and(|now| now == *self)
+    }
+}
+
+// Outer attempts rebuild their scope. A host operation can only replan within it.
+fn retry<T>(
+    exhausted: &'static str,
+    outer: bool,
+    mut next: impl FnMut() -> io::Result<Option<T>>,
+) -> io::Result<T> {
+    use FeatureRefusal::{Rediscover, Replan};
+    for _ in 0..4 {
+        #[cfg(any(test, feature = "test-faults"))]
+        crate::io_error::ATTEMPTS.with(|n| n.set(n.get() + 1));
+        match next() {
+            Ok(Some(value)) => return Ok(value),
+            Ok(None) => continue,
+            Err(e) => match feature_refusal(&e) {
+                Some(Replan) => continue,
+                Some(Rediscover) if outer => continue,
+                _ => return Err(e),
+            },
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::WouldBlock, exhausted))
+}
 
 /// The pages among `files`, for a writer whose key set is its arguments.
 pub fn pages<'a>(
@@ -74,14 +169,8 @@ pub fn operation(
     if let Some(run) = AFTER_FLUSH.with(|hook| hook.borrow_mut().take()) {
         run();
     }
-    retry_on_conflict(exhausted, || {
-        let planned = match plan() {
-            Err(error) if matches!(feature_refusal(&error), Some(FeatureRefusal::Replan)) => {
-                return Ok(None)
-            }
-            result => result?,
-        };
-        let Some(mut op) = planned else {
+    retry(exhausted, false, || {
+        let Some(mut op) = plan()? else {
             return Ok(Some(()));
         };
         op.policy = input;
@@ -272,5 +361,190 @@ mod tests {
             error.to_string(),
             "“pages/alias/Plan.md” has changes Tine could not save. Save or discard them, then try again."
         );
+    }
+
+    #[test]
+    fn attempt_and_operation_do_not_retry_ordinary_would_block_or_planning_busy() {
+        use crate::io_error::ATTEMPTS;
+        use std::sync::Arc;
+
+        // Plain WouldBlock must never be retried by Attempt::run.
+        ATTEMPTS.with(|n| n.set(0));
+        let err = Attempt::run(Attempt::CONFIG, |_| -> io::Result<()> {
+            Err(io::Error::new(io::ErrorKind::WouldBlock, "ordinary busy"))
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(err.to_string(), "ordinary busy");
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+
+        // Typed Busy and PlanningBusy must not retry either.
+        ATTEMPTS.with(|n| n.set(0));
+        let err = Attempt::run(Attempt::RENAME, |_| -> io::Result<()> {
+            Err(busy(Some("rename")))
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+
+        ATTEMPTS.with(|n| n.set(0));
+        let err = Attempt::run(Attempt::SIDECAR, |_| -> io::Result<()> {
+            Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                FeatureRefusal::PlanningBusy("planning busy".into()),
+            ))
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(err.to_string(), "planning busy");
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+
+        // Inside host_write::operation, neither plain WouldBlock nor Rediscover retries.
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("graph");
+        std::fs::create_dir_all(root.join("pages")).unwrap();
+        let store = Arc::new(crate::Store::open(&root, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
+        let app = tempfile::tempdir().unwrap();
+        let host = PageHost::start_for_tests(&store, app.path()).unwrap();
+
+        ATTEMPTS.with(|n| n.set(0));
+        let err = operation(
+            &host,
+            Input::Refuse,
+            &[],
+            "the test",
+            Attempt::RENAME,
+            || Err(io::Error::new(io::ErrorKind::WouldBlock, "ordinary busy")),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(err.to_string(), "ordinary busy");
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+
+        ATTEMPTS.with(|n| n.set(0));
+        let err = operation(
+            &host,
+            Input::Refuse,
+            &[],
+            "the test",
+            Attempt::RENAME,
+            || {
+                Attempt(()).check(1, 2)?;
+                Ok(None)
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            feature_refusal(&err),
+            Some(FeatureRefusal::Rediscover)
+        ));
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
+
+        drop(host);
+        store.close();
+    }
+
+    #[test]
+    fn attempt_commit_retries_staged_non_page_conflict_and_exhausts_cleanly() {
+        use crate::io_error::ATTEMPTS;
+        use crate::WriteEngine;
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("graph");
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("assets/note.txt"), b"v0").unwrap();
+        let store = crate::Store::open(&root, Default::default()).unwrap().0;
+        let id = store.file_id(crate::Area::Assets, "note.txt").unwrap();
+
+        // Single staged non-page conflict: retries once and commits on try 2.
+        let mut raced = false;
+        ATTEMPTS.with(|n| n.set(0));
+        Attempt::run(Attempt::ASSET, |attempt| {
+            let (_, rev) = store.read(&id, None).unwrap();
+            let tx = store.transaction(None).replace(&id, rev, b"ours".to_vec());
+            if !raced {
+                raced = true;
+                std::fs::write(root.join("assets/note.txt"), b"external").unwrap();
+            }
+            attempt.commit(tx)
+        })
+        .unwrap();
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 2);
+        assert_eq!(
+            std::fs::read(root.join("assets/note.txt")).unwrap(),
+            b"ours"
+        );
+
+        // Four consecutive clean conflicts exhaust with WouldBlock and exact text.
+        let mut step = 0usize;
+        ATTEMPTS.with(|n| n.set(0));
+        let err = Attempt::run(Attempt::ASSET, |attempt| {
+            let (_, rev) = store.read(&id, None).unwrap();
+            let tx = store.transaction(None).replace(&id, rev, b"never".to_vec());
+            step += 1;
+            std::fs::write(root.join("assets/note.txt"), format!("ext{step}")).unwrap();
+            attempt.commit(tx)
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(err.to_string(), Attempt::ASSET);
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 4);
+        assert_eq!(
+            std::fs::read(root.join("assets/note.txt")).unwrap(),
+            b"ext4"
+        );
+        store.close();
+    }
+
+    #[test]
+    fn inner_operation_exhaustion_does_not_restart_outer_attempt() {
+        use crate::io_error::ATTEMPTS;
+        use crate::WriteEngine;
+        use std::sync::Arc;
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("graph");
+        std::fs::create_dir_all(root.join("pages")).unwrap();
+        std::fs::write(root.join("pages/a.md"), "- body\n").unwrap();
+        let store = Arc::new(crate::Store::open(&root, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
+        let app = tempfile::tempdir().unwrap();
+        let host = PageHost::start_for_tests(&store, app.path()).unwrap();
+        let id = store.file_id(crate::Area::Pages, "a.md").unwrap();
+        let stale = crate::FileRev::from_bytes(b"- stale\n");
+
+        let mut outer_runs = 0usize;
+        let mut inner_plans = 0usize;
+        ATTEMPTS.with(|n| n.set(0));
+        let err = Attempt::run(Attempt::RENAME, |_attempt| {
+            outer_runs += 1;
+            operation(
+                &host,
+                Input::Refuse,
+                &[],
+                "the rename",
+                Attempt::RENAME,
+                || {
+                    inner_plans += 1;
+                    let mut tx = store.page_plan(Some(crate::EditKind::DeletePage));
+                    tx.trash(&id, stale.clone(), crate::TrashIf::Any);
+                    plan(tx).map(Some)
+                },
+            )
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(err.to_string(), Attempt::RENAME);
+        assert_eq!(outer_runs, 1, "inner exhaustion must not restart outer");
+        assert_eq!(inner_plans, 4, "inner operation tries four times");
+        assert_eq!(ATTEMPTS.with(|n| n.get()), 1 + 4);
+        assert_eq!(
+            std::fs::read_to_string(root.join("pages/a.md")).unwrap(),
+            "- body\n"
+        );
+
+        drop(host);
+        store.close();
     }
 }
