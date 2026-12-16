@@ -331,7 +331,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       return (prefix + shownInline(b.inline, o)).split("\n");
     case "src":
     case "example":
-      return o ? b.code.replace(/\n$/, "").split("\n") : p!.fence(context!, b, b.kind === "src" ? b.lang : "");
+      return o ? b.code.replace(/\n$/, "").split("\n") : p!.fence(context!, b, "lang" in b ? b.lang : "");
     case "quote": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.quote(context!, b);
     case "custom": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.custom(context!, b);
     case "list": return o ? b.items.flatMap((item, i) => listItemLines(item, 0, o, i)) : p!.list(context!, b);
@@ -383,6 +383,7 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   const lines: string[] = [];
   for (const b of blocks) {
     const ls = shownBlock(b, o);
+    if (!ls.length) continue;
     if (isInlineFlow(b)) {
       if (ls.every(l => !l.trim())) continue;
       if (blocks.length === 1 && ls.length === 1) return output ? ls : ls[0];
