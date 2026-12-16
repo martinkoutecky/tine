@@ -124,13 +124,17 @@ function press(key: string): KeyboardEvent {
   return e;
 }
 
-/** A click on `t` at `offset`, as `renderedClickOffset` reads it. */
-function clickAt(t: Text, offset: number): number | null {
+function hitTestAt(t: Text, offset: number) {
   const range = document.createRange();
   range.setStart(t, offset);
   range.collapse(true);
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => range;
   cleanup.push(() => { delete (document as unknown as { caretRangeFromPoint?: unknown }).caretRangeFromPoint; });
+}
+
+/** A click on `t` at `offset`, as `renderedClickOffset` reads it. */
+function clickAt(t: Text, offset: number): number | null {
+  hitTestAt(t, offset);
   const e = new MouseEvent("click", { clientX: 1, clientY: 1 });
   Object.defineProperty(e, "target", { value: t.parentElement });
   return renderedClickOffset(content() as HTMLElement, doc.byId.host.raw, "md", e);
@@ -138,6 +142,34 @@ function clickAt(t: Text, offset: number): number | null {
 
 describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
   useEditorKind(kind);
+
+  describe.each(["block-content", "cm6-preview", "BLOCK-CONTENT", "Cm6-Preview"])("custom %s", name => {
+    it.each(["click", "Delete", "Backspace"])("%s edits only the nested code body", action => {
+      const format = name === name.toLowerCase() ? "md" : "org";
+      const fence = format === "md" ? "```js\nabcdef\n```" : "#+BEGIN_SRC js\nabcdef\n#+END_SRC";
+      const raw = `#+BEGIN_${name}\n${fence}\n#+END_${name}`;
+      loadFeed([{ ...page("Host", [leaf("host", raw)]), format }]);
+      const root = document.createElement("div");
+      document.body.append(root);
+      cleanup.push(render(() => <Block id="host" />, root), installKeybindings());
+      const text = authoredText("abcdef")!;
+      if (action === "click") {
+        hitTestAt(text, 1);
+        text.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      } else {
+        selectIn(text, 1, 3);
+        expect(press(action).defaultPrevented).toBe(true);
+      }
+      const editor = editorIn(hostRow());
+      expect(editor.value()).toBe("abcdef");
+      expect(editor.selection()).toEqual([1, action === "click" ? 1 : 3]);
+      if (action !== "click") editor.keyup({ key: action });
+      editor.type("Z");
+      endEdit("blur");
+      expect(doc.byId.host.raw).toBe(raw.replace("abcdef", action === "click" ? "aZbcdef" : "aZdef"));
+    });
+  });
 
   it("counts a cloned predecessor for both click and the edit following a backward handoff", async () => {
     const raw = `{{code}}\n${TWO}\n${ONE}`;

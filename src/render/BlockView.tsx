@@ -1675,7 +1675,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
   return (
     <div class="editor-wrap" dir={blockDirAttr(docNode(props.id)?.raw ?? "", pageFmt())} classList={{ "calc-wrap": isCalc(), "code-wrapping": codeEditing() && codeWrapping() }}>
-      <Show when={mixedCodeContext()?.before}>{before => <div class="block-content mixed-code-before" onMouseDown={event => editMixedContext(event, "before")}><BlockRenderBoundary raw={before()}><AstBody raw={before()} format={pageFmt()} headingLevel={effectiveHeadingLevel(propertySession.facets(node().raw, pageFmt()), depthOf(props.id))} codeEditAction={() => !blockWritable(props.id) ? undefined : byte => { const caret = codeSourceCaret(before(), pageFmt(), byte); if (caret !== null) revealCodeLanguage(caret); }} /></BlockRenderBoundary></div>}</Show>
+      <Show when={mixedCodeContext()?.before}>{before => <div data-code-fragment="" class="block-content mixed-code-before" onMouseDown={event => editMixedContext(event, "before")}><BlockRenderBoundary raw={before()}><AstBody raw={before()} format={pageFmt()} headingLevel={effectiveHeadingLevel(propertySession.facets(node().raw, pageFmt()), depthOf(props.id))} codeEditAction={() => !blockWritable(props.id) ? undefined : byte => { const caret = codeSourceCaret(before(), pageFmt(), byte); if (caret !== null) revealCodeLanguage(caret); }} /></BlockRenderBoundary></div>}</Show>
       <div class="code-editor-region" style={codeGutterStyle(codeLines().length)} dir={codeEditing() || isCalc() ? "ltr" : undefined} classList={{ "mixed-code-region": !!mixedCodeContext() }}>
       <Show when={codeEditing()}>
         <CodeLanguage lang={codeShown()?.lang ?? ""} onEdit={!blockWritable(props.id) ? undefined : () => revealCodeLanguage(codeLanguageCaret(editorValue(), pageFmt(), codeShown()?.open.length))} />
@@ -1715,7 +1715,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         rows={1}
       />
       </div>
-      <Show when={mixedCodeContext()?.after}>{after => <div class="block-content mixed-code-after" onMouseDown={event => editMixedContext(event, "after")}><BlockRenderBoundary raw={after()}><AstBody raw={after()} format={pageFmt()} codeEditAction={() => !blockWritable(props.id) ? undefined : byte => { const caret = codeSourceCaret(after(), pageFmt(), byte); if (caret !== null) revealCodeLanguage(editorValue().length - after().length + caret); }} /></BlockRenderBoundary></div>}</Show>
+      <Show when={mixedCodeContext()?.after}>{after => <div data-code-fragment="" class="block-content mixed-code-after" onMouseDown={event => editMixedContext(event, "after")}><BlockRenderBoundary raw={after()}><AstBody raw={after()} format={pageFmt()} codeEditAction={() => !blockWritable(props.id) ? undefined : byte => { const caret = codeSourceCaret(after(), pageFmt(), byte); if (caret !== null) revealCodeLanguage(editorValue().length - after().length + caret); }} /></BlockRenderBoundary></div>}</Show>
       <Show when={isCalc()}>
         <div class="calc-results">
           <For each={calcRows()}>

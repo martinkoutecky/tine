@@ -11,24 +11,31 @@ function copiesCardBinding(source: string, path: string) {
     const owner = source.slice(source.indexOf("function shownCard("), source.indexOf("export type SpanDomData"));
     const walk = owner.match(/let current = root\.firstElementChild;\s*while \(current && current !== card\) \{[\s\S]*?\n  \}/)?.[0];
     if (!walk || /querySelector|createTreeWalker|for\s*\(/.test(walk)) return true;
+    if (source.match(/\bslots\.set\s*\(/g)?.length !== 1) return true;
     source = source.replace(walk, "").replace("function bindCard(", "");
   }
-  if (/\bbindCard\b|\.code-text\b|(?:getElementsByClassName|querySelector)\([^)]*code-text/.test(source)) return true;
+  if (/\bbindCard\b|\.code-text\b|(?:getElementsByClassName|querySelector)(?:<[^>]+>)?\([^)]*code-text/.test(source)) return true;
+  if (/querySelector[^)]*hljs[^)]*\)\??\.textContent\??\.length/.test(source)) return true;
   if (/renderedSelection\.ts$/.test(path) && /\b(?:codeFences|codeBodyProjection|codeBodyEnd|openEnd|closeStart)\b/.test(source)) return true;
   if (path === "print.ts") source = source.replace('parsed.querySelectorAll<HTMLElement>("pre.code-block > code")', "");
   return source.split(/^(?:export )?(?:function|class|const) /m).some(body =>
-    /code-block/.test(body) && /firstElementChild|(?:next|previous)(?:Element)?Sibling|createTreeWalker|querySelectorAll/.test(body));
+    /code-block/.test(body) && /\.children\b|firstElementChild|(?:next|previous)(?:Element)?Sibling|createTreeWalker|querySelectorAll/.test(body));
 }
 
 it("rejects a second card walk, body lookup or ref registration", () => {
   for (const copy of [
     'function renamed(root) { for (let c = root.firstElementChild; c; c = c.nextElementSibling) if (c.classList.contains("code-block")) n++ }',
     'root.querySelectorAll("pre.code-block").length',
+    'Array.from(root.children).filter(el => el.matches("pre.code-block")).length',
+    'card.querySelector("code.hljs").textContent.length',
+    'card.querySelector<HTMLElement>("[class~=code-text]")',
     'const w = document.createTreeWalker(host); if (w.nextNode().matches("pre.code-block")) n++',
     'text.querySelector(".code-text").textContent.length',
     'import { bindCard as register } from "./shown"',
     'import { codeFences as solve } from "../text"',
   ]) expect(copiesCardBinding(copy, "render/renderedSelection.ts")).toBe(true);
+  const owner = readFileSync("src/render/shown.ts", "utf8");
+  expect(copiesCardBinding(owner + "\nfunction copy() { slots.set(other, {...slots.get(card)!, root}) }", "render/shown.ts")).toBe(true);
 });
 
 function bypassesBinding(source: string, path = "") {

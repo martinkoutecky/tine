@@ -14,7 +14,7 @@ beforeAll(async () => {
 function mountedBody(raw: string): { root: HTMLElement; dispose: () => void } {
   const host = document.createElement("div");
   const dispose = render(() => (
-    <div class="block-content">
+    <div class="block-content" data-rendered-block="host">
       <AstBody raw={raw} />
     </div>
   ), host);

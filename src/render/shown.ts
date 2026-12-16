@@ -76,7 +76,8 @@ export function bindCard(text: HTMLElement) {
   if (!useContext(BodySourceContext) || !code || !card || code.tagName !== "CODE" || card.tagName !== "PRE") return;
   onMount(() => {
     if (slots.has(card)) return;
-    const root = card.closest(".block-content, .cm6-preview, [data-foreign-source]") ?? card.getRootNode();
+    // Custom blocks can carry any authored class, including the host's.
+    const root = card.closest("[data-rendered-block], [data-code-fragment], [data-cm6-construct], [data-foreign-source]") ?? card.getRootNode();
     slots.set(card, { root, code, text });
     onCleanup(() => slots.delete(card));
   });
