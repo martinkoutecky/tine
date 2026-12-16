@@ -1,3 +1,4 @@
+import { previewItems } from "../render";
 // Experimental editor. lsdoc owns structural spans; highlight.js supplies code tokens.
 import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
@@ -19,7 +20,7 @@ import { editorWindowFocus } from "./windowFocus";
 import { captureEditorScrollAnchor } from "./scrollAnchor";
 import { annotationInfo } from "./annotation";
 import { glyphsShown, inPageFindPreservesEditorBlur } from "../inpageFind";
-import { concealedSpans, glyphDecorations, glyphRevealChanges, previewGlyphs, previewSpans, type PreviewSpan } from "./cm6Preview";
+import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { registerFocusedEditorCommandBridge } from "../editorCommandBridge";
 import { cm6Formatting } from "./cm6Formatting";
@@ -277,7 +278,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     if (!parserReady() || literal()) return NO_PREVIEW;
     const same = prev?.concealed ? prev : undefined;
     const raw = same ? same.raw : state.doc.toString();
-    const spans = same ? same.spans : previewSpans(raw, format);
+    const { spans, glyphs } = same ?? previewItems(raw, format);
     // Explicit source mode keeps every construct of a fenced block raw, wherever the caret is. Plain runs keep their
     // glyphs, as the view draws them per run (render/plainText.tsx).
     const sourceMode = spans.some(span => span.kind === "src" || span.kind === "example");
@@ -287,7 +288,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     const level = sourceMode ? null : headingLevel();
     const headerEnd = state.doc.line(1).to;
     if (level !== null && headerEnd > 0) ranges.push(Decoration.mark({ class: `heading-text h${level}` }).range(0, headerEnd));
-    return { decorations: Decoration.set(ranges, true), raw, spans, glyphs: same ? same.glyphs : previewGlyphs(raw, format), concealed };
+    return { decorations: Decoration.set(ranges, true), raw, spans, glyphs, concealed };
   };
   const refreshes = (tr: Transaction) => tr.effects.some(effect => effect.is(refreshPreview));
   const decorations = StateField.define<Preview>({

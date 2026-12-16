@@ -1,9 +1,10 @@
+import { typographicSegments } from "./typography";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text/properties";
 import {
   beyondFinalGlyph,
   literalSpanAttrs,
-  typographicPlainSpanAttrs,
+  glyphCopyAttrs, plainSpanAttrs,
   utf16ToUtf8ByteOffset,
   utf8ByteLength,
   utf8ByteToUtf16Offset,
@@ -84,7 +85,7 @@ describe("span offset helpers", () => {
   it("typographic plains keep exact mapping: unchanged runs map, glyphs are gaps", () => {
     // AST text "a -> b" (6 bytes) at source span [2, 8); rendered "a → b".
     // Unchanged runs: "a " (2 bytes) and " b" (2 bytes); "→" is 3 rendered bytes.
-    const attrs = typographicPlainSpanAttrs("a -> b", [2, 8], undefined)!;
+    const attrs = glyphCopyAttrs("a -> b", [2, 8], undefined, typographicSegments("a -> b"))!;
     expect(attrs["data-so"]).toBe("2");
     expect(attrs["data-se"]).toBe("8");
     const sm = decodeSm(attrs);
@@ -104,7 +105,7 @@ describe("span offset helpers", () => {
     // AST text "a*b--c" from escaped source "a\\*b--c" at span [2, 9):
     // inner map: "a" [0→2], "*b--c" [1→4..9). Rendered: "a*b–c".
     const inner: [number, number, number][] = [[0, 2, 1], [1, 4, 5]];
-    const attrs = typographicPlainSpanAttrs("a*b--c", [2, 9], inner)!;
+    const attrs = glyphCopyAttrs("a*b--c", [2, 9], inner, typographicSegments("a*b--c"))!;
     const sm = decodeSm(attrs);
     // Unchanged runs "a*b" and "c" compose: [0,2,1] stays split from [1,4,2]
     // (inner boundary), "c" (rendered byte 6: after 3-byte en dash) → source 8.
@@ -112,7 +113,7 @@ describe("span offset helpers", () => {
   });
 
   it("typographic plain that is ONLY a glyph degrades to coarse attrs", () => {
-    const attrs = typographicPlainSpanAttrs("->", [4, 6], undefined)!;
+    const attrs = glyphCopyAttrs("->", [4, 6], undefined, typographicSegments("->"))!;
     expect(attrs["data-so"]).toBe("4");
     expect(attrs["data-se"]).toBeUndefined();
     expect(attrs["data-sm"]).toBeUndefined();
@@ -184,4 +185,26 @@ describe("beyondFinalGlyph (GH #465)", () => {
   it("says nothing about a block that rendered no line boxes", () => {
     expect(beyondFinalGlyph([], 100, 100)).toBe(false);
   });
+});
+
+it("leaves a zero-hit plain alone", () => {
+  const maps: (import("./ast").SpanMap | undefined)[] = [undefined, [], [[0, 5, 3]]];
+  for (const inner of maps) {
+    expect(glyphCopyAttrs("abc", [0, 3], inner, [])).toEqual(plainSpanAttrs([0, 3], inner));
+  }
+});
+
+it("visits ordered source segments linearly and preserves unordered intersection order", () => {
+  const raw = "a->".repeat(256);
+  let visits = 0;
+  const map = Array.from(raw, (_, i): [number, number, number] => [i, i, 1]);
+  const counted = new Proxy(map, { get(target, key, receiver) {
+    if (typeof key === "string" && /^\d+$/.test(key)) visits++;
+    return Reflect.get(target, key, receiver);
+  } });
+  const attrs = glyphCopyAttrs(raw, [0, raw.length], counted, typographicSegments(raw))!;
+  expect(decodeSm(attrs)).toEqual(Array.from({ length: 256 }, (_, i) => [4 * i, 3 * i, 1]));
+  expect(visits).toBeLessThan(8 * raw.length);
+  const reverse = glyphCopyAttrs("ab->c", [0, 5], [[1, 1, 4], [0, 0, 1]], typographicSegments("ab->c"))!;
+  expect(decodeSm(reverse)).toEqual([[1, 1, 1], [0, 0, 1], [5, 4, 1]]);
 });

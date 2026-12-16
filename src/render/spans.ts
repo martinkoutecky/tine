@@ -1,4 +1,4 @@
-import { typographicSegments } from "./typography";
+import type { TypoSeg } from "./typography";
 import type { Span, SpanMap } from "./ast";
 import { mountedEditor, type SpanDomData } from "./shown";
 
@@ -98,64 +98,6 @@ export function literalSpanAttrs(text: string, span: Span | undefined): SpanDomA
   if (extra < 2 || extra % 2 !== 0) return coarseSpanAttrs(span);
   const delimiter = extra / 2;
   return plainSpanAttrs([span[0] + delimiter, span[1] - delimiter]);
-}
-
-/** Span attrs for a plain whose RENDERED text differs from the AST text by the
- *  typographic substitution (`->`→`→`, `--`→`–`, …). The emitted `data-sm` maps
- *  RENDERED text bytes → block-source bytes: the unchanged runs between glyph
- *  replacements map byte-equal, composed through the plain's own `span_map` when
- *  present; the glyph bytes stay uncovered, so a click on a glyph snaps to the
- *  next mapped run (same rule as CRLF joiners). Falls back to coarse attrs when
- *  nothing maps (e.g. the whole plain is a single trigger). */
-export function typographicPlainSpanAttrs(
-  sourceText: string,
-  span: Span | undefined,
-  spanMap: SpanMap | undefined,
-): SpanDomAttrs | undefined {
-  if (!span) return undefined;
-  const typo = typographicSegments(sourceText);
-  if (typo.length === 0) return plainSpanAttrs(span, spanMap);
-
-  // Outer map: rendered-byte → AST-text-byte, over the unchanged runs.
-  const outer: SpanMap = [];
-  let renderedByte = 0;
-  let textUtf16 = 0;
-  let textByte = 0;
-  const advance = (to: number) => {
-    const runBytes = utf8ByteLength(sourceText.slice(textUtf16, to));
-    if (runBytes > 0) outer.push([renderedByte, textByte, runBytes]);
-    renderedByte += runBytes;
-    textByte += runBytes;
-    textUtf16 = to;
-  };
-  for (const seg of typo) {
-    advance(seg.start);
-    // The trigger's bytes are consumed from the text side, the glyph's from the
-    // rendered side; neither is covered by a mapping segment.
-    renderedByte += utf8ByteLength(seg.glyph);
-    textByte += utf8ByteLength(sourceText.slice(seg.start, seg.end));
-    textUtf16 = seg.end;
-  }
-  advance(sourceText.length);
-
-  // Compose with the plain's own text-byte → block-source-byte mapping.
-  const composed: SpanMap = [];
-  const inner: SpanMap = spanMap && spanMap.length > 0
-    ? spanMap
-    : [[0, span[0], utf8ByteLength(sourceText)]];
-  for (const [rOff, tOff, len] of outer) {
-    for (const [tiOff, siOff, ilen] of inner) {
-      const a = Math.max(tOff, tiOff);
-      const b = Math.min(tOff + len, tiOff + ilen);
-      if (b > a) composed.push([rOff + (a - tOff), siOff + (a - tiOff), b - a]);
-    }
-  }
-  if (composed.length === 0) return coarseSpanAttrs(span);
-  return {
-    "data-so": String(span[0]),
-    "data-se": String(span[1]),
-    "data-sm": encodeSpanMap(composed),
-  };
 }
 
 function byteAttr(el: Element, name: string): number | null {
@@ -306,4 +248,36 @@ function collectInFlowRects(node: Node, view: Window | null, range: Range, out: 
   range.selectNode(node);
   const rects = range.getClientRects();
   for (let i = 0; i < rects.length; i++) out.push(rects[i]);
+}
+
+/** Trigger bytes are ASCII. All current replacement glyphs have three UTF-8 bytes. */
+export function glyphCopyAttrs(text: string, span: Span, inner: SpanMap | undefined, hits: readonly TypoSeg[]) {
+  if (!hits.length) return plainSpanAttrs(span, inner);
+  const copies: SpanMap = [];
+  let at = 0, byte = 0, shift = 0, i = 0;
+  const ordered = !inner || inner.every(([t], j) => !j || t >= inner[j-1][0]);
+  function copy(to: number) {
+    if (at === to) return;
+    const run = text.slice(at, to);
+    const end = byte + utf8ByteLength(run);
+    if (!inner?.length) copies.push([byte + shift, span[0] + byte, end - byte]);
+    else {
+      while (i < inner.length && inner[i][0] + inner[i][2] <= byte) i++;
+      for (let j = i; j < inner.length; j++) {
+        const [t, s, len] = inner[j];
+        if (ordered && t >= end) break;
+        const a = Math.max(byte, t), b = Math.min(end, t + len);
+        if (a < b) copies.push([a + shift, s + (a - t), b - a]);
+      }
+    }
+    byte = end;
+  }
+  for (const {start, end} of hits) {
+    copy(start);
+    byte += end - start;
+    shift += 3 - (end - start);
+    at = end;
+  }
+  copy(text.length);
+  return copies.length ? plainSpanAttrs(span, copies) : coarseSpanAttrs(span);
 }

@@ -1,5 +1,63 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import type { BlockKind, InlineKind } from "./ast";
+
+// Adding an AST arm requires deciding which of its fields preview visits.
+it("accounts for every preview container and leaf", () => {
+  const blocks = {
+    paragraph: "inline", heading: "inline", bullet: "inline", footnote_def: "inline",
+    quote: "children", custom: "children", list: "items", table: "cells",
+    src: null, raw_html: null, displayed_math: null, drawer: null, directive: null,
+    comment: null, example: null, latex_env: null, properties: null, hr: null, hiccup: null,
+  } satisfies Record<BlockKind, string | null>;
+  const inlines = {
+    emphasis: "children", subscript: "children", superscript: "children", tag: "children", link: "label",
+    plain: null, code: null, verbatim: null, break: null, hardbreak: null, nested_link: null, target: null,
+    macro: null, latex: null, timestamp: null, fnref: null, inline_html: null, email: null, entity: null, hiccup: null,
+  } satisfies Record<InlineKind, string | null>;
+  const ast = readFileSync("src/render/ast.ts", "utf8");
+  for (const [key, arms] of [["kind", blocks], ["k", inlines]] as const) {
+    expect([...ast.matchAll(new RegExp("^  " + key + ': "(\\w+)";', "gm"))].map(m => m[1]).sort())
+      .toEqual(Object.keys(arms).sort());
+  }
+});
+
+function copiesPreview(source: string, file: string) {
+  if (file !== "render/typography.ts" && /<-->/.test(source) && /<->/.test(source) && /-->/.test(source)) return true;
+  if (file !== "render/previewItems.ts") {
+    if (/\\\[!|calloutParts/.test(source) && /findIndex\([^)]*["']break["']/.test(source)) return true;
+    if (file.startsWith("editor/") && (/\btypographicSegments\b/.test(source)
+      || /\bparseBlock\b/.test(source) && /revealFrom|Object\.values\(|\.span_start/.test(source))) return true;
+  }
+  return source.split(/^(?:export )?function /m).some(body =>
+    /Math\.max\(/.test(body) && /Math\.min\(/.test(body) && /\.push\(\[/.test(body)
+    && /utf8ByteLength|typographicSegments/.test(body) && !body.startsWith("glyphCopyAttrs("));
+}
+
+function unsafeDraw(source: string) {
+  const draw = source.split("function renderPlain(")[1]?.split("// A passage")[0] ?? source;
+  return /\btypographicSegments\s*\(/.test(draw.replace(/span && glyphCopyAttrs\([^\n]+, typographicSegments\(sourceText\)\)/, ""))
+    || /\bglyphsShown\(\)/.test(draw.split("if (glyphs === sourceText) return")[0]);
+}
+
+it("rejects copied glyph, callout and preview decisions even under renamed imports", () => {
+  for (const copy of [
+    'const other = /<-->|<->|-->/g',
+    'import { calloutParts as parts } from "./previewItems"; parts(b); xs.findIndex(x => x.k === "break")',
+    'import { parseBlock as parse } from "./parse"; Object.values(parse(raw)).forEach(visit)',
+    'import { typographicSegments as runs } from "./typography"; runs(raw)',
+    'import { utf8ByteLength as bytes } from "./spans"; out.push([Math.max(t,u),s,Math.min(v,t+n)])',
+  ]) expect(copiesPreview(copy, "editor/other.ts")).toBe(true);
+  const plain = readFileSync("src/render/plainText.tsx", "utf8");
+  expect(unsafeDraw(plain)).toBe(false);
+  expect(unsafeDraw(plain.replace("span &&", ""))).toBe(true);
+  expect(unsafeDraw(plain.replace("const glyphs =", "const hits = typographicSegments(sourceText); const glyphs ="))).toBe(true);
+  expect(unsafeDraw(plain.replace("const draw =", "const use = glyphsShown(); const draw ="))).toBe(true);
+  const zero = (s: string) => /if \(!hits\.length\) return plainSpanAttrs\(span, inner\)/.test(s);
+  const spans = readFileSync("src/render/spans.ts", "utf8");
+  expect(zero(spans)).toBe(true);
+  expect(zero(spans.replace("span, inner)", "span, [[0, 0, text.length]])"))).toBe(false);
+});
 
 function copiesCardBinding(source: string, path: string) {
   if (path === "render/body.tsx") {
@@ -103,7 +161,7 @@ it("keeps the logical text walk and plain segment decisions in shown.ts", () => 
     if (!/\.tsx?$/.test(path) || /\.test\.|_bytes\.ts$/.test(path)) return false;
     const file = path.replaceAll("\\", "/");
     const source = readFileSync(`src/${path}`, "utf8");
-    if (copiesCardBinding(source, file)) return true;
+    if (copiesCardBinding(source, file) || copiesPreview(source, file)) return true;
     if (file === "render/shown.ts") return false;
     if (bypassesBinding(source, path.replaceAll("\\\\", "/"))) return true;
     return /\b(?:childNodes|firstChild|createTreeWalker)\b/.test(source)

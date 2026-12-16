@@ -6,20 +6,19 @@ import type { JSX } from "solid-js";
 import type { Inline, Span } from "./ast";
 import type { QuotedRange } from "./quoteHighlight";
 import { EmojiText } from "./emoji";
-import { typographic } from "./typography";
+import { typographic, typographicSegments } from "./typography";
 import { glyphsShown } from "../inpageFind";
-import { plainSpanAttrs, typographicPlainSpanAttrs, utf8ByteLength, utf8ByteToUtf16Offset } from "./spans";
+import { plainSpanAttrs, glyphCopyAttrs, utf8ByteLength, utf8ByteToUtf16Offset } from "./spans";
 
 /** A plain run as text with its source span attributes. */
 export function renderPlain(sourceText: string, span: Span | undefined, spanMap: Extract<Inline, { k: "plain" }>["span_map"], spanMode: boolean): JSX.Element {
-  // Render-time typographic replacement (`->`→`→`, `--`→`–`, …) is a Tine
-  // opinion applied ONLY to plain text — code/links/math/tags are other node
-  // kinds, so they're excluded for free. Source keeps the ASCII.
+  // Keep both strings for Find and settings changes. Only mapped glyph draws
+  // need the temporary trigger positions, including inside rich labels.
   const draw = (text: string) => {
     const attrs = spanMode
       ? text === sourceText
         ? plainSpanAttrs(span, spanMap)
-        : typographicPlainSpanAttrs(sourceText, span, spanMap)
+        : span && glyphCopyAttrs(sourceText, span, spanMap, typographicSegments(sourceText))
       : undefined;
     return attrs ? <span {...attrs}><EmojiText text={text} /></span> : <EmojiText text={text} />;
   };
