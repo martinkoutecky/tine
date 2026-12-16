@@ -1315,6 +1315,28 @@ function __tine_raw_query_macro_is_tql(name) {
 }
 
 /**
+ * Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {number} base
+ * @returns {string}
+ */
+function __tine_raw_query_suffix_json(raw, is_org, base) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.query_suffix_json(ptr0, len0, is_org, base);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * The raw UTF-8 byte offset (the kernel verbs' unit) of editor offset `editor_utf16`.
  * @param {string} raw
  * @param {boolean} is_org
@@ -2124,6 +2146,7 @@ export const property_line_json = __tineGuard("property_line_json", __tine_raw_p
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);
 export const query_macro_is_tql = __tineGuard("query_macro_is_tql", __tine_raw_query_macro_is_tql);
+export const query_suffix_json = __tineGuard("query_suffix_json", __tine_raw_query_suffix_json);
 export const raw_byte_of_editor = __tineGuard("raw_byte_of_editor", __tine_raw_raw_byte_of_editor);
 export const reference_target_name = __tineGuard("reference_target_name", __tine_raw_reference_target_name);
 export const removal_refs_json = __tineGuard("removal_refs_json", __tine_raw_removal_refs_json);

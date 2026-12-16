@@ -87,7 +87,7 @@ import { ExternalPdfLink } from "./ExternalPdfLink";
 import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";
 import { galleryFor } from "../imageGallery";
-import { queryMacroRenderRun } from "./queryMacroRender";
+import { queryItems } from "./queryItems";
 import { QueryLocationContext, queryBlockLocation } from "./queryLocation";
 import { windowOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
@@ -159,7 +159,7 @@ export function renderInlines(
 ): JSX.Element {
   if (inlines.some((s) => s.k === "macro" && isQueryMacroName(s.name))) {
     const raw = sourceRaw ?? (blockId ? docNode(blockId)?.raw : undefined);
-    if (raw !== undefined) return <For each={queryMacroRenderRun(inlines, raw, format)}>{({ inline, extent }) => extent
+    if (raw !== undefined) return <For each={queryItems(raw, format)(inlines)}>{({ inline, extent }) => extent
       ? renderMacroBody(`${extent.name} ${extent.argument}`, blockId, undefined, extent)
       : renderInline(inline, blockId, spanMode, macroExpansion, format)}</For>;
   }

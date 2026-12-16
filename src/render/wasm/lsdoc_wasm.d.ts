@@ -354,6 +354,11 @@ export function query_macro_extents_json(raw: string): string;
 export function query_macro_is_tql(name: string): boolean;
 
 /**
+ * Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
+ */
+export function query_suffix_json(raw: string, is_org: boolean, base: number): string;
+
+/**
  * The raw UTF-8 byte offset (the kernel verbs' unit) of editor offset `editor_utf16`.
  */
 export function raw_byte_of_editor(raw: string, is_org: boolean, regions: any, policy: string, editor_utf16: number): number;
@@ -511,6 +516,7 @@ export interface InitOutput {
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];
     readonly query_macro_is_tql: (a: number, b: number) => number;
+    readonly query_suffix_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly raw_byte_of_editor: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly reference_target_name: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly removal_refs_json: (a: number, b: number, c: number) => [number, number, number, number];

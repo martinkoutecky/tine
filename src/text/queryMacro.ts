@@ -44,7 +44,9 @@ export function queryMacroExtent(raw: string): MacroExtent | null {
 
 /** Every query macro in source order. The native reader owns recognition;
  * this boundary converts byte coordinates in one forward pass, O(raw bytes). */
-export function queryMacroExtents(raw: string): MacroExtent[] {
+export function queryMacroExtents(raw: string): MacroExtent[];
+export function queryMacroExtents<T>(raw: string, project: (extent: MacroExtent, start: number, end: number) => T): T[];
+export function queryMacroExtents<T>(raw: string, project?: (extent: MacroExtent, start: number, end: number) => T) {
   if (raw.length === 0) return [];
   const found = JSON.parse(query_macro_extents_json(raw)) as MacroExtent[];
   let byte = 0, unit = 0;
@@ -56,7 +58,10 @@ export function queryMacroExtents(raw: string): MacroExtent[] {
     }
     return unit;
   };
-  return found.map((extent) => ({ ...extent, start: toUnits(extent.start), end: toUnits(extent.end) }));
+  return found.map(({ start, end, name, argument }) => {
+    const extent = { start: toUnits(start), end: toUnits(end), name, argument };
+    return project ? project(extent, start, end) : extent;
+  });
 }
 
 const UTF8_ENCODER = new TextEncoder();
