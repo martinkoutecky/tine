@@ -32,7 +32,7 @@ function windowSources(dir = "src"): [string, string][] {
   return readdirSync(dir).flatMap((name): [string, string][] => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return windowSources(path);
-    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [[path.slice(4), readFileSync(path, "utf8")]] : [];
+    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [[path.slice(4).replace(/\\/g, "/"), readFileSync(path, "utf8")]] : [];
   });
 }
 
