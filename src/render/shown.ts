@@ -1,7 +1,19 @@
+import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd } from "../editor/codeBodyEnd";
 import { codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
-import type { Span, SpanMap } from "./ast";
+import type { Format, Span, SpanMap } from "./ast";
+
+const renderedTextOptions: RenderedTextOptions = {
+  typographicGlyphs: false,
+  stripLinks: false,
+  removeTags: false,
+  removeProperties: false,
+};
+
+export function findBlockText(raw: string, format: Format) {
+  return renderedBlockText(raw, format, renderedTextOptions);
+}
 
 type Slot = { node: Text; start: number; end: number };
 

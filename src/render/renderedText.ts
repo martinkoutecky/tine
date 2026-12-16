@@ -1,5 +1,5 @@
 import { urlDest } from "./urlDest";
-export { findParts } from "./shown";
+import type { JSX } from "solid-js";
 // Rendered-text flattening of a block body — what the block LOOKS like as plain
 // text (typographic glyphs, entity unicode, no markup markers), for the
 // Copy/Export modal's "Rendered" mode. Driven by the ONE lsdoc parse (never a
@@ -191,70 +191,102 @@ function latexInlineText(s: Extract<Inline, { k: "latex" }>, o: RenderedTextOpti
   return s.mode === "Displayed" ? `$$${s.body}$$` : `$${s.body}$`;
 }
 
-function inlineText(nodes: Inline[], o: RenderedTextOptions): string {
+type Style = "strong" | "em" | "del" | "mark" | "u" | "sub" | "sup";
+const style: Record<import("./ast").EmphKind, Style> = { Bold: "strong", Italic: "em", Strike_through: "del", Highlight: "mark", Underline: "u" };
+type Group = "emphasis" | "subscript" | "superscript";
+export type Paint<C> = { [K in Exclude<Inline["k"], Group | "verbatim" | "hardbreak" | "code" | "break">]: (context: C, item: Extract<Inline, { k: K }>) => JSX.Element } & {
+  literal(context: C, item: Extract<Inline, { k: "code" | "verbatim" }>): JSX.Element;
+  br(context: C, item: Extract<Inline, { k: "break" | "hardbreak" }>): JSX.Element;
+  group(context: C, item: Pick<Extract<Inline, { k: Group }>, "children" | "span">, tag: Style): JSX.Element;
+};
+
+export function shownInline(nodes: Inline[], o: RenderedTextOptions): string;
+export function shownInline<C>(nodes: Inline, o: null, p: Paint<C>, context: C): JSX.Element;
+export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions | null, p?: Paint<C>, context?: C): JSX.Element {
   let out = "";
-  for (const s of nodes) {
+  const xs = nodes as Inline[];
+  const literal = o && !o.typographicGlyphs;
+  let i = 0, next = o ? xs[i++] : nodes as Inline;
+  while (next) {
+    const s = next;
     switch (s.k) {
       case "plain":
-        out += o.typographicGlyphs ? typographic(s.text) : s.text;
+        if (literal) out += s.text;
+        else if (o) out += typographic(s.text);
+        else return p!.plain(context!, s);
         break;
       case "code":
-      case "verbatim":
-      case "target":
-      case "inline_html":
-        out += s.text as string;
-        break;
+      case "verbatim": if (!o) return p!.literal(context!, s); out += s.text; break;
+      case "inline_html": if (!o) return p!.inline_html(context!, s); out += s.text; break;
+      case "target": if (!o) return p!.target(context!, s); out += s.text; break;
       case "break":
       case "hardbreak":
+        if (!o) return p!.br(context!, s);
         out += "\n";
         break;
-      case "emphasis":
-      case "subscript":
-      case "superscript":
-        out += inlineText(s.children, o);
-        break;
       case "tag":
-        if (!o.removeTags) out += `#${inlineText(s.children, o)}`;
-        break;
-      case "link": {
-        const label = s.label && s.label.length ? inlineText(s.label, o) : "";
-        if (s.url.type === "page_ref") {
-          const name = label || s.url.v;
-          // Export text keeps `[[name]]` for a bare page ref and the label alone
-          // when labeled (the screen brackets both with Show brackets on, GH #966).
-          out += !label && !o.stripLinks ? `[[${name}]]` : name;
-        } else if (s.url.type === "block_ref") {
-          out += label || resolvedBlockRefText(s.url.v, o);
-        } else {
-          out += label || urlDest(s.url);
+        if (!o) return p!.tag(context!, s);
+        if (o.removeTags) break;
+        out += "#";
+        // fall through to the same child read
+      // A tag reaches the group arms only in text mode: the screen returned above.
+      case "emphasis": if (!o) return p!.group(context!, s, style[(s as Extract<Inline, { k: "emphasis" }>).emph]);
+      // fall through
+      case "subscript": if (!o) return p!.group(context!, s, "sub");
+      // fall through
+      case "superscript": {
+        if (!o) return p!.group(context!, s, "sup");
+        const children = s.children;
+        if (children.length === 1) {
+          next = children[0];
+          continue;
         }
+        out += shownInline(children, o);
+        break;
+      }
+      case "link": {
+        if (!o) return p!.link(context!, s);
+        const label = s.label?.length ? shownInline(s.label, o) : "";
+        if (label) out += label;
+        else if (s.url.type === "page_ref") out += o.stripLinks ? s.url.v : `[[${s.url.v}]]`;
+        else out += s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : urlDest(s.url);
         break;
       }
       case "nested_link":
+        if (!o) return p!.nested_link(context!, s);
         out += o.stripLinks ? s.content : `[[${s.content}]]`;
         break;
       case "macro":
+        if (!o) return p!.macro(context!, s);
         out += resolvedMacroText(s.name, s.args, o);
         break;
       case "latex":
+        if (!o) return p!.latex(context!, s);
         out += latexInlineText(s, o);
         break;
       case "timestamp":
+        if (!o) return p!.timestamp(context!, s);
         out += timestampText(s).text;
         break;
       case "fnref":
+        if (!o) return p!.fnref(context!, s);
         out += `[${s.name}]`;
         break;
       case "email":
-        out += typeof s.text === "string" ? s.text : inlineText([], o) + emailText(s.text);
+        if (!o) return p!.email(context!, s);
+        out += typeof s.text === "string" ? s.text : emailText(s.text);
         break;
       case "entity":
+        if (!o) return p!.entity(context!, s);
         out += s.unicode;
         break;
       case "hiccup":
+        if (!o) return p!.hiccup(context!, s);
         out += s.v;
         break;
+      default: if (!o) return undefined;
     }
+    next = xs[i++];
   }
   return out;
 }
@@ -267,18 +299,11 @@ function emailText(v: unknown): string {
   return "";
 }
 
-function headerPrefix(b: Block): string {
-  let out = "";
-  if ((b.kind === "bullet" || b.kind === "heading") && b.marker) out += `${b.marker} `;
-  if ((b.kind === "bullet" || b.kind === "heading") && b.priority) out += `[#${b.priority}] `;
-  return out;
-}
-
 function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, index: number): string[] {
   const pad = "  ".repeat(depth);
   const bullet = item.ordered ? `${item.number ?? index + 1}. ` : "- ";
-  const head = item.name && item.name.length ? `${inlineText(item.name, o)}: ` : "";
-  const body = item.content.flatMap((b) => blockLines(b, o)).join("\n");
+  const head = item.name && item.name.length ? `${shownInline(item.name, o)}: ` : "";
+  const body = item.content.flatMap((b) => shownBlock(b, o)).join("\n");
   const bodyLines = (head + body).split("\n");
   const lines = [`${pad}${bullet}${bodyLines[0] ?? ""}`];
   for (const l of bodyLines.slice(1)) lines.push(`${pad}  ${l}`);
@@ -286,50 +311,57 @@ function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, in
   return lines;
 }
 
-function blockLines(b: Block, o: RenderedTextOptions): string[] {
+type Flow = "paragraph" | "heading" | "bullet";
+export type Blocks<C> = { [K in Exclude<Block["kind"], Flow | "src" | "example" | "drawer" | "directive" | "comment">]: (context: C, item: Extract<Block, { kind: K }>) => JSX.Element } & {
+  flow(context: C, item: Extract<Block, { kind: Flow }>, size?: number | null): JSX.Element;
+  fence(context: C, item: Extract<Block, { kind: "src" | "example" }>, lang: string): JSX.Element;
+};
+
+export function shownBlock(b: Block, o: RenderedTextOptions): string[];
+export function shownBlock<C>(b: Block, o: null, p: Blocks<C>, context: C): JSX.Element;
+export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Blocks<C>, context?: C): JSX.Element {
   switch (b.kind) {
+    case "heading": if (!o) return p!.flow(context!, b, b.size);
+    // fall through
     case "paragraph":
-    case "heading":
     case "bullet":
-      return (headerPrefix(b) + inlineText(b.inline, o)).split("\n");
+      if (!o) return p!.flow(context!, b);
+      const prefix = b.kind === "paragraph" ? "" :
+        (b.marker ? b.marker + " " : "") + (b.priority ? `[#${b.priority}] ` : "");
+      return (prefix + shownInline(b.inline, o)).split("\n");
     case "src":
     case "example":
-      return b.code.replace(/\n$/, "").split("\n");
-    case "quote":
-    case "custom":
-      return b.children.flatMap((c) => blockLines(c, o));
-    case "list":
-      return b.items.flatMap((item, i) => listItemLines(item, 0, o, i));
+      return o ? b.code.replace(/\n$/, "").split("\n") : p!.fence(context!, b, "lang" in b ? b.lang : "");
+    case "quote": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.quote(context!, b);
+    case "custom": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.custom(context!, b);
+    case "list": return o ? b.items.flatMap((item, i) => listItemLines(item, 0, o, i)) : p!.list(context!, b);
     case "table": {
-      const row = (cells: Inline[][]) => cells.map((c) => inlineText(c, o)).join(" | ");
+      if (!o) return p!.table(context!, b);
+      const row = (cells: Inline[][]) => cells.map(c => shownInline(c, o)).join(" | ");
       const lines: string[] = [];
       if (b.header) lines.push(row(b.header));
       for (const r of b.rows) lines.push(row(r));
       return lines;
     }
     case "properties":
-      if (o.removeProperties) return [];
-      return b.props.filter(([k]) => !isRenderHiddenProp(k)).map(([k, v]) => `${k}:: ${v}`);
-    case "hr":
-      return ["---"];
-    case "displayed_math":
-      return ["$$", ...b.text.split("\n"), "$$"];
-    case "raw_html":
-      return b.text.split("\n");
-    case "latex_env":
-      return [`\\begin{${b.name}}`, ...b.content.replace(/\n$/, "").split("\n"), `\\end{${b.name}}`];
-    case "footnote_def":
-      return [`[${b.name}] ${inlineText(b.inline, o)}`];
-    case "hiccup":
-      return [b.v];
+      if (!o) return p!.properties(context!, b);
+      return o.removeProperties ? [] : b.props.filter(([k]) => !isRenderHiddenProp(k)).map(([k, v]) => `${k}:: ${v}`);
+    case "hr": return o ? ["---"] : p!.hr(context!, b);
+    case "displayed_math": return o ? ["$$", ...b.text.split("\n"), "$$"] : p!.displayed_math(context!, b);
+    case "raw_html": return o ? b.text.split("\n") : p!.raw_html(context!, b);
+    case "latex_env": return o ? [`\\begin{${b.name}}`, ...b.content.replace(/\n$/, "").split("\n"), `\\end{${b.name}}`] : p!.latex_env(context!, b);
+    case "footnote_def": return o ? [`[${b.name}] ${shownInline(b.inline, o)}`] : p!.footnote_def(context!, b);
+    case "hiccup": return o ? [b.v] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
-    case "comment":
-      return []; // not rendered as body text
+    case "comment": return o ? [] : null;
   }
 }
 
-const INLINE_FLOW = new Set(["paragraph", "heading", "bullet"]);
+export function isInlineFlow(b: Block): b is Extract<Block, { kind: Flow }> {
+  const k = b.kind;
+  return k === "paragraph" || k === "bullet" || k === "heading";
+}
 
 let renderedBlockTextCallCount = 0;
 
@@ -343,19 +375,22 @@ export function renderedBlockTextCallCountForTests(): number {
 
 /** The visible plain text of one block body (multi-line). Mirrors the renderer:
  *  consecutive inline-flow blocks are newline-joined; structural blocks stack. */
-export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions): string {
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions): string;
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "lines"): string[];
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines"): string | string[] {
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
   const lines: string[] = [];
   for (const b of blocks) {
-    const ls = blockLines(b, o);
-    if (ls.length === 0) continue;
-    // Mirror the renderer's isEmptyInlineFlow: a whitespace-only header/paragraph
-    // (e.g. the empty bullet a re-bulleted `|table|` body produces) renders as
-    // nothing, not a blank line.
-    if (INLINE_FLOW.has(b.kind) && ls.every((l) => l.trim() === "")) continue;
+    const ls = shownBlock(b, o);
+    if (!ls.length) continue;
+    if (isInlineFlow(b)) {
+      if (ls.every(l => !l.trim())) continue;
+      if (blocks.length === 1 && ls.length === 1) return output ? ls : ls[0];
+    }
     lines.push(...ls);
   }
-  while (lines.length > 1 && lines[lines.length - 1].trim() === "") lines.pop();
-  return lines.join("\n");
+  while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
+  const text = lines.join("\n");
+  return output ? text.split("\n") : text;
 }
