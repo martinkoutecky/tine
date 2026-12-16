@@ -272,8 +272,7 @@ const toBlocks = (nodes: FavNode[]): BlockDto[] =>
  *  written, over `base`; a page that changed since is re-read and the change
  *  rolls back. */
 function persistArrangement(next: FavLayout, base: string): Promise<void> {
-  // An unreserved flat list has only top-level targets. Config needs no derived kinds.
-  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : backend().setFavorites(next.map(node => node.target!).filter(Boolean), arrangementPage);
+  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : backend().setFavorites(layoutMembers(next).map((f) => f.name), arrangementPage);
   return saveList(!!arrangementPage) ?? writeArrangementPage(next, base, saveList);
 }
 async function writeArrangementPage(next: FavLayout, base: string, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
