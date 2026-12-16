@@ -1,5 +1,5 @@
 // The "query" right-sidebar item kind (DESIGN §12), split out of ui.ts (size ratchet): its
-// shape, identity key, equality and restore validation. Pure; no signals, no storage.
+// shape, payload equality and restore validation. Pure; no signals, no storage.
 
 /** The open-comment-threads review: an unsaved query the sidebar runs without a block, scoped
  * to one page or the whole graph. It stores only the scope and the author filter; the query text
@@ -16,9 +16,6 @@ export interface SidebarQuery {
   author?: string;
   collapsed?: boolean;
 }
-
-export const sidebarQueryKey = (item: SidebarQuery): string =>
-  item.scope === "graph" ? "query:graph" : `query:${item.pageKind}:${item.page}`;
 
 export const sameSidebarQuery = (a: SidebarQuery, b: SidebarQuery): boolean =>
   a.scope === b.scope && a.page === b.page && a.pageKind === b.pageKind && a.path === b.path && a.author === b.author;

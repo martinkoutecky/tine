@@ -6,7 +6,7 @@
 // its results are the ordinary live, editable result blocks. No comment index of its own,
 // no graph write, no persisted record beyond the sidebar item.
 
-import { rightSidebar, setRightSidebar, setRightSidebarOpen, sidebarItemKey, setRightSidebarFocusRequest, type SidebarQuery } from "../ui";
+import { rightSidebar, setRightSidebar, setRightSidebarOpen, sidebarItemKey, focusOpenedSidebarItem, type SidebarQuery } from "../ui";
 import { pageTargetFromRoute, current as currentRouter } from "../navigation";
 import type { PageKind } from "../types";
 
@@ -43,7 +43,7 @@ export function openCommentReviewInSidebar(
   const existing = rightSidebar().find((i): i is SidebarQuery => i.kind === "query" && sidebarItemKey(i) === key);
   const opened: SidebarQuery = existing ? { ...existing, collapsed: false } : item;
   setRightSidebar([opened, ...rightSidebar().filter((i) => i !== existing)]);
-  setRightSidebarFocusRequest({ key });
+  focusOpenedSidebarItem();
 }
 
 /** The focused pane's page, if it shows one. */

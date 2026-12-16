@@ -30,7 +30,7 @@ export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePre
 export type { ThemePreference } from "./themePreference";
 import { theme, setAppearancePreference } from "./themePreference";
 import { isHTMLElementNode } from "./windowRealm";
-import { sameSidebarQuery, sidebarQueryKey, validSidebarQuery, type SidebarQuery } from "./query";
+import { sameSidebarQuery, validSidebarQuery, type SidebarQuery } from "./query";
 export type { SidebarQuery };
 
 export { workflow, setWorkflow, applyTaskWorkflow, changeWorkflow } from "./taskWorkflow";
@@ -739,14 +739,20 @@ export interface HistorySidebarContext {
   items: SidebarItem[];
 }
 
-/** Stable presentation identity for one sidebar collection item. Unlike an
- * array index, it survives closing a neighbor and page renames are re-keyed by
- * renamePageInNavigation. */
+/** Mounted address for editing, focus and Find. Keep the spelling even if collection keys collide. */
+export function sidebarSurface(item: SidebarItem): `sidebar:${string}` {
+  if (item.kind === "block") return `sidebar:block:${item.uuid}`;
+  if (item.kind === "query") return item.scope === "graph"
+    ? "sidebar:query:graph" : `sidebar:query:${item.pageKind}:${item.page}`;
+  return item.written ? `sidebar:written:${item.name}` : `sidebar:page:${item.pageKind}:${item.name}`;
+}
+
+/** Pages and their reviews keep separate slots for each selected spelling. */
 export function sidebarItemKey(item: SidebarItem): string {
-  if (item.kind === "query") return sidebarQueryKey(item);
-  return item.kind === "page"
-    ? item.written ? `written:${item.name}` : `page:${item.pageKind}:${item.name}`
-    : `block:${item.uuid}`;
+  if (item.kind === "block") return `block:${item.uuid}`;
+  if (item.kind === "query" && item.scope === "graph") return "query:graph";
+  if (item.kind === "page" && item.written) return `written:${item.name}`;
+  return `${item.kind}:${item.pageKind}:${item.kind === "page" ? item.name : item.page}`;
 }
 
 function sameBlockPos(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
@@ -800,11 +806,11 @@ function copyCard(item: SidebarItem, copy: SidebarItem = { ...item }) {
   return copy;
 }
 const [rightSidebar, setRightSidebarRaw] = createSignal(rankCards(pref("rightSidebarItems").filter(validSidebarItem)));
-export { rightSidebar };
-export const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ key: string }>();
-function focusOpenedSidebarItem() {
+const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ surface: ReturnType<typeof sidebarSurface> }>();
+export { rightSidebar, rightSidebarFocusRequest };
+export function focusOpenedSidebarItem() {
   const item = rightSidebar()[0];
-  if (item) setRightSidebarFocusRequest({ key: sidebarItemKey(item) });
+  if (item) setRightSidebarFocusRequest({ surface: sidebarSurface(item) });
 }
 
 // The right sidebar has its own open/closed state (persisted), independent of
@@ -904,7 +910,7 @@ export function restoreHistorySidebarContext(context: HistorySidebarContext) {
 export function openWrittenSidebar(name: string) {
   setRightSidebarOpen(true);
   const card: SidebarPage = { kind: "page", name, pageKind: "page", written: true };
-  setRightSidebar([card, ...rightSidebar().filter(i => sidebarItemKey(i) !== sidebarItemKey(card))]);
+  setRightSidebar([card, ...rightSidebar().filter(i => i.kind !== "page" || !i.written || sidebarItemKey(i) !== sidebarItemKey(card))]);
   focusOpenedSidebarItem();
 }
 
