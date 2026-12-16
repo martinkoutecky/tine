@@ -124,6 +124,14 @@ export function authoredBlockExcerpt(raw: string, format: Format | null | undefi
   return format ? visibleBody(raw, format).join(" ") : raw;
 }
 
+/** Preview uses the supplied task marker only when the body has a known format. */
+export function authoredPreviewExcerpt(block: { raw: string; marker?: string }, format?: Format): string {
+  if (!format) return block.raw;
+  const { marker, raw } = block;
+  const body = authoredBlockExcerpt(raw, format);
+  return marker ? (body ? marker + " " + body : marker) : body;
+}
+
 /** The line that labels a block as an ancestor in a breadcrumb: its first
  * visible body line, with inline markup kept, or `…` when that line is blank.
  * Formats one block body. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { crumbLineLabel, firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
+import { authoredBlockExcerpt, authoredPreviewExcerpt, crumbLineLabel, firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
 import { HIDE_ALL } from "../text";
 import { page_alias_spellings } from "./wasm/lsdoc_wasm.js";
 import * as wasm from "./wasm/lsdoc_wasm.js";
@@ -184,5 +184,58 @@ describe("isRenderHiddenProp is the Rust render_facets answer (I-12)", () => {
   it("applies the graph's :block-hidden-properties after the shared key fold", () => {
     expect(isRenderHiddenProp("mine", ["Mine"])).toBe(true);
     expect(isRenderHiddenProp("other", ["Mine"])).toBe(false);
+  });
+});
+
+describe("authoredPreviewExcerpt", () => {
+  it("returns raw verbatim on unknown format without reading marker or parsing", () => {
+    const parse = vi.spyOn(wasm, "parse_block_bundle_json");
+    const body = vi.spyOn(wasm, "authored_body_json");
+    const reads: Record<string, number> = {};
+    const raw = "TODO [#A] **keep**\nowner:: hidden\n\nnext\r\n";
+    const block = new Proxy(Object.freeze({ raw, marker: "TODO" }), {
+      get(target, prop, receiver) {
+        if (typeof prop === "string") reads[prop] = (reads[prop] ?? 0) + 1;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    try {
+      expect(authoredPreviewExcerpt(block, undefined)).toBe(raw);
+      expect(reads).toEqual({ raw: 1 });
+      expect(parse).not.toHaveBeenCalled();
+      expect(body).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+      body.mockRestore();
+    }
+  });
+
+  it("reads raw and marker once each on known format and joins truthy marker with body", () => {
+    const reads: Record<string, number> = {};
+    const block = new Proxy(Object.freeze({ raw: "TODO [#A] **Ship** [[Release]]\nowner:: team\nnext", marker: "TODO" }), {
+      get(target, prop, receiver) {
+        if (typeof prop === "string") reads[prop] = (reads[prop] ?? 0) + 1;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    expect(authoredPreviewExcerpt(block, "md")).toBe("TODO **Ship** [[Release]] next");
+    expect(reads).toEqual({ marker: 1, raw: 1 });
+  });
+
+  it.each<[string, { raw: string; marker?: string }, Format, string]>([
+    ["marker with empty body returns marker alone", { raw: "TODO ", marker: "TODO" }, "md", "TODO"],
+    ["marker with property-only body returns marker alone", { raw: "status:: open", marker: "DOING" }, "md", "DOING"],
+    ["truthy whitespace marker counts without trimming", { raw: "hello", marker: " " }, "md", "  hello"],
+    ["truthy whitespace marker with empty body stays verbatim", { raw: "status:: open", marker: " " }, "md", " "],
+    ["empty marker returns body without leading space", { raw: "TODO [#A] work", marker: "" }, "md", "work"],
+    ["absent marker does not reparse marker into output", { raw: "TODO [#A] work" }, "md", "work"],
+    ["empty body without marker stays empty without blank fallback", { raw: "status:: open" }, "md", ""],
+    ["preserves internal spaces, Unicode, BOM and continuation", { raw: "\uFEFFa   b 😀\n\nمرحبا" }, "md", "\uFEFFa   b 😀  مرحبا"],
+    ["strips Org drawer and planning while keeping marker", { raw: "DONE [#B] write\n:PROPERTIES:\n:ID: x\n:END:\nSCHEDULED: <2026-01-01 Thu>\nmore", marker: "DONE" }, "org", "DONE write more"],
+    ["strips heading prefix and properties when marker is absent", { raw: "## Heading\nkey:: val\n[link](https://example.org)" }, "md", "Heading [link](https://example.org)"],
+  ])("%s", (_label, block, format, expected) => {
+    const frozen = Object.freeze(block);
+    expect(authoredPreviewExcerpt(frozen, format)).toBe(expected);
+    if (!block.marker) expect(authoredPreviewExcerpt(frozen, format)).toBe(authoredBlockExcerpt(block.raw, format));
   });
 });

@@ -17,11 +17,11 @@ import { graphOwner, latestOwner, readOwned } from "../owned";
 import { sharedQueryResult } from "./queryResultCache";
 import { readLatestOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { authoredBlockExcerpt } from "../render/block";
+import { authoredPreviewExcerpt } from "../render/block";
 import { sourceFormatForPage } from "../document";
 import { bothFamilies } from "./queryTwin";
 import { SearchResultRow } from "../references";
-import type { ExecutionContext, PageRow, Query, ViewSettings } from "./index";
+import type { BothFamilies, ExecutionContext, PageRow, Query, ViewSettings } from "./index";
 import type { RefGroup } from "../types";
 import { captureResultsTicket, resultsEpoch, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { createGraphResource } from "../graphResource";
@@ -42,14 +42,9 @@ interface PreviewRequest {
   question: string;
 }
 /** GH #619 item 9: what "Pages and blocks" adds to an answer — the per-family totals and cut-off flags. */
-interface PreviewFamilies {
-  pageTotal: number;
+type PreviewFamilies = Pick<BothFamilies, "pageTotal" | "pageMore" | "blockMore" | "pageNote" | "blockNote"> & {
   blockTotal: number;
-  pageMore: boolean;
-  blockMore: boolean;
-  pageNote: string | null;
-  blockNote: string | null;
-}
+};
 interface PreviewAnswer {
   key: string;
   anchor: "block" | "page";
@@ -62,21 +57,18 @@ interface PreviewAnswer {
   asOfDay: number | null;
 }
 
-type PreviewBlock = PreviewAnswer["blocks"][number];
-const previewBlocks = (groups: RefGroup[]): PreviewBlock[] => groups.flatMap((group) => {
-  const format = sourceFormatForPage(group.page, group.kind, group.path, group.format);
-  return group.blocks.map((block) => ({
-    page: group.page,
-    breadcrumb: block.breadcrumb ?? [],
-    text: format ? [block.marker, authoredBlockExcerpt(block.raw, format)].filter(Boolean).join(" ") : block.raw,
-  }));
-});
-
-function without(groups: RefGroup[], hostBlockId: string | undefined): RefGroup[] {
-  if (!hostBlockId) return groups;
-  return groups
-    .map((group) => ({ ...group, blocks: group.blocks.filter((block) => block.id !== hostBlockId) }))
-    .filter((group) => group.blocks.length > 0);
+function previewRows(groups: RefGroup[], host?: string): PreviewAnswer["blocks"] {
+  const rows: PreviewAnswer["blocks"] = [];
+  groups.forEach((group) => {
+    const kept = host ? group.blocks.filter(block => block.id !== host) : group.blocks;
+    if (host && !kept.length) return;
+    const { page, kind, path, format } = group;
+    const source = sourceFormatForPage(page, kind, path, format);
+    kept.forEach(block => rows.push({
+      page, breadcrumb: block.breadcrumb ?? [], text: authoredPreviewExcerpt(block, source),
+    }));
+  });
+  return rows;
 }
 
 /** Unexpected render/resource failures stay within this preview; Retry remounts it. */
@@ -141,7 +133,7 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
         context: req.context, own: landed.value, hostBlockId: props.hostBlockId,
       });
       if (!twin || !resultsTicketCurrent(ticket)) return undefined;
-      const blocks = previewBlocks(twin.blockGroups);
+      const blocks = previewRows(twin.blockGroups);
       return {
         key: req.key, anchor: result.anchor, blocks, pages: twin.both.pages,
         total: twin.both.pageTotal + blocks.length, diagnostics,
@@ -156,7 +148,7 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
     if (result.anchor === "page") {
       return { key: req.key, anchor: "page", blocks: [], pages: result.pages, total: result.matched_total ?? result.pages.length, diagnostics, families: null, asOfDay };
     }
-    const blocks = previewBlocks(without(result.groups, props.hostBlockId));
+    const blocks = previewRows(result.groups, props.hostBlockId);
     return { key: req.key, anchor: "block", blocks, pages: [], total: blocks.length, diagnostics, families: null, asOfDay };
   });
 
