@@ -272,26 +272,27 @@ const toBlocks = (nodes: FavNode[]): BlockDto[] =>
  *  written, over `base`; a page that changed since is re-read and the change
  *  rolls back. */
 function persistArrangement(next: FavLayout, base: string): Promise<void> {
-  const names = layoutMembers(next).map((f) => f.name);
-  const toConfig = () => backend().setFavorites(names, arrangementPage);
-  return !arrangementPage && !carriesArrangement(next) ? toConfig() : writeArrangementPage(next, base, names, toConfig);
+  // An unreserved flat list has only top-level targets. Config needs no derived kinds.
+  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : backend().setFavorites(next.map(node => node.target!).filter(Boolean), arrangementPage);
+  return saveList(!!arrangementPage) ?? writeArrangementPage(next, base, saveList);
 }
-async function writeArrangementPage(next: FavLayout, base: string, names: string[], toConfig: () => Promise<void>): Promise<void> {
+async function writeArrangementPage(next: FavLayout, base: string, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
   const owner = bindingOwner();
   const { createPage, favoritesArrangementPage } = pageDoor();
   for (let n = 1; ; n += 1) {
     const name = arrangementPage ?? (n === 1 ? DEFAULT_FAVORITES_PAGE : `${DEFAULT_FAVORITES_PAGE} ${n}`);
     const read = await readOwned(owner, backend().getPage(name, "page"));
     if (read.kind === "stale") throw new Error("graph changed before the Favorites page write");
-    const disk = read.value;
-    if (disk && !arrangementPage) continue;
-    if (!disk && !onPage && !carriesArrangement(next)) return toConfig();
-    if (disk ? layoutToMarkdown(diskLayout(disk)) !== base : onPage) {
+    if (read.value && !arrangementPage) continue;
+    const list = saveList(!!read.value || onPage);
+    if (list) return list;
+    if (read.value ? layoutToMarkdown(diskLayout(read.value)) !== base : onPage) {
       pageText = null;
       void readArrangement();
       throw new Error(`the Favorites page "${name}" changed on disk; reloaded it`);
     }
-    if (disk && layoutToMarkdown(next) === base) return;
+    if (read.value && layoutToMarkdown(next) === base) return;
+    const names = layoutMembers(next).map((f) => f.name);
     if (!arrangementPage) {
       await writeOwned(owner, backend().setFavorites(names, name));
       if (!owner()) throw new Error("graph changed before the Favorites page write");
@@ -300,9 +301,9 @@ async function writeArrangementPage(next: FavLayout, base: string, names: string
     }
     // An existing page keeps its format; a new one takes the graph's preferred
     // format, which is where the store puts it (pages/<name>.org in an Org graph).
-    const format: Format = disk?.format ?? graphConfig().preferred_format;
+    const format: Format = read.value?.format ?? graphConfig().preferred_format;
     ownWrites += 1;
-    await createPage(name, favoritesArrangementPage(name, disk?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: disk?.rev ?? null });
+    await createPage(name, favoritesArrangementPage(name, read.value?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: read.value?.rev ?? null });
     if (!owner()) throw new Error("graph changed during the Favorites page write");
     if (!onPage) configNames = names;
     onPage = true;
