@@ -23,6 +23,7 @@ import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "../render/BlockView";
+import { AstBody } from "../render/body";
 import { renderedClickOffset } from "../render";
 
 class AllNearObserver implements IntersectionObserver {
@@ -138,6 +139,25 @@ function clickAt(t: Text, offset: number): number | null {
 describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
   useEditorKind(kind);
 
+  it("counts a cloned predecessor for both click and the edit following a backward handoff", async () => {
+    const raw = `{{code}}\n${TWO}\n${ONE}`;
+    await mountHost(raw, ".macro-blocks");
+    const second = authoredText("uvwxyz")!;
+    const first = authoredText("abcdef")!.parentElement!.closest("pre")!;
+    first.before(first.cloneNode(true));
+    expect(clickAt(second, 1)).toBe(raw.lastIndexOf("abcdef") + 1);
+    selectIn(second, 3, 1);
+    expect(press("Delete").defaultPrevented).toBe(true);
+    const editor = editorIn(hostRow());
+    expect(editor.value()).toBe("abcdef");
+    expect(editor.selection()).toEqual([1, 3]);
+    expect(doc.byId.host.raw).toBe(raw);
+    editor.keyup({ key: "Delete" });
+    editor.type("Z");
+    endEdit("blur");
+    expect(doc.byId.host.raw).toBe(`{{code}}\n${TWO}\n${ONE.replace("abcdef", "aZdef")}`);
+  });
+
   describe.each(sources)("after $name", source => {
     it.each([["one", ONE], ["two", TWO]])("Delete in the authored card opens that fence on the selected text (%s authored fences)", async (_n, fences) => {
       const raw = `${source.lead}\n${fences}`;
@@ -212,8 +232,8 @@ describe("the card lookup inspects only the host's own cards", () => {
     embed.setAttribute(FOREIGN_SOURCE_ATTR, "embed");
     for (let i = 0; i < foreign; i++) embed.append(card("zzzzzz"));
     root.append(embed);
-    const own = card("abcdef");
-    root.append(own);
+    cleanup.push(render(() => <AstBody raw={ONE} />, root));
+    const own = root.lastElementChild!;
     document.body.append(root);
     return { root, body: own.querySelector(".code-text")!.firstChild as Text };
   }

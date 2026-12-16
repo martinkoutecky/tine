@@ -1,6 +1,6 @@
 import { typographicSegments } from "./typography";
 import type { Span, SpanMap } from "./ast";
-import { ShownText, type Boundary, mountedEditor, type SpanDomData } from "./shown";
+import { mountedEditor, type SpanDomData } from "./shown";
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
@@ -204,32 +204,6 @@ export function hasForeignSourceWithin(root: Element, node: Node, includeRoot = 
 export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean): boolean {
   return !hasForeignSourceWithin(root, node, true)
     && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
-}
-
-/** The offset inside a whole-block CODE CARD's own text for a click that landed
- *  in it, or null when the click was not inside one.
- *
- *  A code card is highlight.js `innerHTML`, so it carries no lsdoc span data:
- *  the span mapper declines and every click inside one
- *  used to fall through to "the end of the block". In a three-line fence nobody
- *  noticed. In a thousand-line one the caret lands hundreds of lines from the
- *  click, and when a long line sits at the end the no-wrap code editor scrolls
- *  to that line's far right — so the block shows blank space and is hard to
- *  scroll back (GH #489).
- *
- *  The card's text is exactly what the editor will hold for such a block (the
- *  editor shows the fenced body, not the wrapper), so the offset is simply
- *  counted. The caller owns the "is this block one code card" question and
- *  clamps the result to the body it is about to edit. */
-export function codeCardOffsetFromRange(
-  root: Element,
-  range: Boundary,
-): number | null {
-  const code = root.querySelector("pre.code-block > code > .code-text");
-  if (!code) return null;
-  const container = range.startContainer;
-  if (code !== container && !code.contains(container)) return null;
-  return ShownText.read(code, range).caret;
 }
 
 /** Rectangles of one rendered block's content, one per visual line box.

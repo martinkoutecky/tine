@@ -1,3 +1,4 @@
+import { codeBodyEnd } from "./codeBodyEnd";
 import { codeFences, type LiteralContainer } from "../text";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 
@@ -84,13 +85,7 @@ export function codeBodyProjection(text: string, format: "md" | "org", caret?: n
   // closer other than blank lines is mixed.
   if (!fence || !fence.closed || (caret === undefined && text.slice(fence.end).trim() !== "")) return null;
   const open = text.slice(0, fence.openEnd);
-  // The final newline before the closer is wrapper structure, not editable
-  // payload. Keeping it in `body` made every one-character live commit project
-  // a new trailing newline back into the controlled textarea, so the next
-  // character landed on a fresh line. Preserve that exact byte in `close`
-  // instead; explicit payload newlines remain in `body`.
-  const separatorSize = text.slice(fence.closeStart - 2, fence.closeStart) === "\r\n" ? 2 : 1;
-  const structuralSeparator = Math.max(open.length, fence.closeStart - separatorSize);
+  const structuralSeparator = codeBodyEnd(text, fence);
   return {
     open,
     body: text.slice(open.length, structuralSeparator),

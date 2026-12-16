@@ -1,6 +1,36 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
+function copiesCardBinding(source: string, path: string) {
+  if (path === "render/body.tsx") {
+    const block = source.slice(source.indexOf("function CodeBlock("), source.indexOf("function CalcBlock("));
+    if (!/class="code-text" ref=\{text => \{\s*bindCard\(text\)/.test(block)) return true;
+    source = source.replace("import { bindCard,", "").replace("bindCard(text)", "");
+  }
+  if (path === "render/shown.ts") {
+    const owner = source.slice(source.indexOf("function shownCard("), source.indexOf("export type SpanDomData"));
+    const walk = owner.match(/let current = root\.firstElementChild;\s*while \(current && current !== card\) \{[\s\S]*?\n  \}/)?.[0];
+    if (!walk || /querySelector|createTreeWalker|for\s*\(/.test(walk)) return true;
+    source = source.replace(walk, "").replace("function bindCard(", "");
+  }
+  if (/\bbindCard\b|\.code-text\b|(?:getElementsByClassName|querySelector)\([^)]*code-text/.test(source)) return true;
+  if (/renderedSelection\.ts$/.test(path) && /\b(?:codeFences|codeBodyProjection|codeBodyEnd|openEnd|closeStart)\b/.test(source)) return true;
+  if (path === "print.ts") source = source.replace('parsed.querySelectorAll<HTMLElement>("pre.code-block > code")', "");
+  return source.split(/^(?:export )?(?:function|class|const) /m).some(body =>
+    /code-block/.test(body) && /firstElementChild|(?:next|previous)(?:Element)?Sibling|createTreeWalker|querySelectorAll/.test(body));
+}
+
+it("rejects a second card walk, body lookup or ref registration", () => {
+  for (const copy of [
+    'function renamed(root) { for (let c = root.firstElementChild; c; c = c.nextElementSibling) if (c.classList.contains("code-block")) n++ }',
+    'root.querySelectorAll("pre.code-block").length',
+    'const w = document.createTreeWalker(host); if (w.nextNode().matches("pre.code-block")) n++',
+    'text.querySelector(".code-text").textContent.length',
+    'import { bindCard as register } from "./shown"',
+    'import { codeFences as solve } from "../text"',
+  ]) expect(copiesCardBinding(copy, "render/renderedSelection.ts")).toBe(true);
+});
+
 function bypassesBinding(source: string, path = "") {
   const reader = /^(?:render\/renderedSelection|editor\/renderedSelection|comments\/view\/resolvedCommentAnchor|sheet\/interactions)\.ts$/.test(path);
   const conversion = /\b(?:rawOffsetToVisibleOffset|visibleOffsetToRawByte|editorOffsetOfRaw|rawByteOfEditor)\b/.test(source);
@@ -39,8 +69,10 @@ it("rejects a second mounted projection while allowing unrelated text conversion
 it("keeps the logical text walk and plain segment decisions in shown.ts", () => {
   const others = readdirSync("src", { recursive: true, encoding: "utf8" }).filter(path => {
     if (!/\.tsx?$/.test(path) || /\.test\.|_bytes\.ts$/.test(path)) return false;
-    if (path.replaceAll("\\", "/") === "render/shown.ts") return false;
+    const file = path.replaceAll("\\", "/");
     const source = readFileSync(`src/${path}`, "utf8");
+    if (copiesCardBinding(source, file)) return true;
+    if (file === "render/shown.ts") return false;
     if (bypassesBinding(source, path.replaceAll("\\\\", "/"))) return true;
     return /\b(?:childNodes|firstChild|createTreeWalker)\b/.test(source)
       && /\b(?:TEXT_NODE|textContent|nodeValue)\b/.test(source)
