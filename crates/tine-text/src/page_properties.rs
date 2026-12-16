@@ -189,14 +189,96 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
 /// parse of the pre-block.
 pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Range<usize>>) {
     let regions = crate::block_regions::parse_document(pre, is_org);
+    let raw = raw_from_regions(pre, is_org, &regions);
+    (raw, preamble_range_in(pre, is_org, &regions))
+}
+
+fn raw_from_regions(
+    pre: &str,
+    is_org: bool,
+    regions: &crate::block_regions::BlockRegions,
+) -> String {
     let mut raw = raw_from_lines(
-        &crate::page_header::page_property_lines_in(&regions, is_org),
+        &crate::page_header::page_property_lines_in(regions, is_org),
         is_org,
     );
     if raw.is_empty() && is_org && regions.find_org_preamble_property_region(pre).is_some() {
         raw = ":PROPERTIES:\n:END:".into();
     }
-    (raw, preamble_range_in(pre, is_org, &regions))
+    raw
+}
+
+/// Single-parse projection of a pre-block's page properties, coordinate map back
+/// into `pre` for each synthesized key/value slice, and trailing prose range.
+/// Used by rename property rewriting so the pre-block is parsed once rather than
+/// reparsed to align synthesized offsets with authored bytes.
+pub struct PreBlockHeader {
+    /// Synthesized page-property block (empty when no page properties exist).
+    pub raw: String,
+    /// `(synthesized_start, synthesized_end, pre_start)` coordinate pieces.
+    pub pieces: Vec<(usize, usize, usize)>,
+    /// Whether every synthesized property aligned with the expected layout.
+    pub layout_valid: bool,
+    /// Byte range of preamble prose in `pre`, if any.
+    pub prose: Option<std::ops::Range<usize>>,
+}
+
+/// Parse `pre` once and project its synthesized page-property block, source
+/// coordinate pieces, and preamble prose range together.
+pub fn read_pre_block_header(pre: &str, is_org: bool) -> PreBlockHeader {
+    let regions = crate::block_regions::parse_document(pre, is_org);
+    let raw = raw_from_regions(pre, is_org, &regions);
+    let prose = preamble_range_in(pre, is_org, &regions);
+    if raw.is_empty() {
+        return PreBlockHeader {
+            raw,
+            pieces: Vec::new(),
+            layout_valid: true,
+            prose,
+        };
+    }
+    let mut pieces = Vec::new();
+    let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
+    for property in regions.page_properties() {
+        let key = if is_org {
+            property.key.to_ascii_lowercase()
+        } else {
+            property.key.clone()
+        };
+        let (key_at, value_at) = if is_org {
+            (line_start + 1, line_start + key.len() + 3)
+        } else {
+            (line_start, line_start + key.len() + 3)
+        };
+        line_start = value_at + property.value.len() + 1;
+        if raw.get(key_at..key_at + key.len()) != Some(key.as_str())
+            || raw.get(value_at..value_at + property.value.len()) != Some(property.value.as_str())
+        {
+            return PreBlockHeader {
+                raw,
+                pieces: Vec::new(),
+                layout_valid: false,
+                prose,
+            };
+        }
+        if property.key_range.slice(pre).len() == key.len() {
+            pieces.push((key_at, key_at + key.len(), property.key_range.0));
+        }
+        let authored = property.value_range.slice(pre);
+        if let Some(offset) = authored.find(property.value.as_str()) {
+            pieces.push((
+                value_at,
+                value_at + property.value.len(),
+                property.value_range.0 + offset,
+            ));
+        }
+    }
+    PreBlockHeader {
+        raw,
+        pieces,
+        layout_valid: true,
+        prose,
+    }
 }
 
 /// [`preamble_content_range`] using the caller's parsed regions. O(pre-block

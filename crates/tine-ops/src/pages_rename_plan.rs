@@ -665,7 +665,7 @@ pub(super) fn report_rewritten_names(
             let destination = if prefix == from {
                 to.clone()
             } else {
-                let Some(destination) = refs::renamed_page_name(prefix, lookup) else {
+                let Some(destination) = tine_names::rename::map_page_name(prefix, lookup) else {
                     continue;
                 };
                 destination.into_owned()
@@ -798,7 +798,20 @@ fn plan_request(
         }
         .error());
     }
-    let source = rewrite_target(resolved, expected_path)?;
+    let source = tine_names::rename::select_source(
+        &graph.names(),
+        old,
+        expected_path,
+        tine_names::rename::BlankPathPolicy::Unchecked,
+    )
+    .map_err(|refusal| match refusal {
+        tine_names::rename::SourceRefusal::DuplicateFiles(files) => {
+            RewriteBlocked::DuplicateFiles { files }.error()
+        }
+        tine_names::rename::SourceRefusal::StaleSource(file) => {
+            RewriteBlocked::StaleSource { file }.error()
+        }
+    })?;
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {

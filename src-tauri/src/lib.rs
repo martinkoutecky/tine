@@ -717,7 +717,7 @@ tine_interface::commands! {
         seen::forget_seen_state => _,
         commands::rename_offer => _,
         commands::rename_page,
-        rename_would_change::rename_would_change => _,
+        rename_would_change::rename_affects_texts => renameWouldChange,
         identity_follow::follow_page_identity => _,
         commands::merge_pages,
         commands::merge_duplicate_journal_day,

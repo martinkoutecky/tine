@@ -180,12 +180,6 @@ pub fn named_rewrite_target(
     }
 }
 
-fn rewrite_target(target: Target<'_>, expected_path: Option<&str>) -> io::Result<Option<PageId>> {
-    let ids = existing(target);
-    validate_target(&ids, expected_path)?;
-    Ok(ids.into_iter().next())
-}
-
 /// Every page with a block the rename rewrites although no reference names
 /// the page (so no referrers row selects it): a `{{query}}` page-name argument
 /// (D-20261031-CMQ), a `[[link]]` in another macro's argument (cloze,
@@ -257,7 +251,7 @@ fn rewrite_target_pages(
 }
 
 /// One text an unsaved page holds, as the window asks about it
-/// ([`rename_would_change`]): its pre-block, or one block's raw body.
+/// ([`rename_affects_texts`]): its pre-block, or one block's raw body.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -268,14 +262,12 @@ pub struct RenameProbeText {
     pub pre_block: bool,
 }
 
-/// Per text, whether renaming `old` to `new` would rewrite it, by the
-/// rename's name map (`old` and every namespace descendant a file owns, as
-/// [`plan_rename`] pairs them, with `new` as the destination) and its own
-/// rewrite: the window's check before a rename that must leave a stuck page
-/// alone (GH #535). Read-only: one [`Store::plan_view`] (a stat walk of
-/// graph text), one inventory of `old`'s namespace, then O(text bytes) per
-/// text.
-pub fn rename_would_change(
+/// Per text, whether renaming `old` to `new` would rewrite it, using
+/// `tine_names::rename::Substitution::for_namespace` and the single rewrite
+/// owner: the window's check before a rename that must leave a stuck page
+/// alone (GH #535). Read-only: one [`Store::plan_view`], one inventory of
+/// `old`'s namespace, then O(text bytes) per text.
+pub fn rename_affects_texts(
     store: &Store,
     old: &str,
     new: &str,
@@ -284,26 +276,27 @@ pub fn rename_would_change(
     let graph = store.plan_view().map_err(load_error)?;
     let old_key = refs::normalize(old);
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
-    let mut renames: HashMap<String, String> = owned
-        .0
-        .iter()
-        .filter(|entry| !entry.is_journal)
-        .map(|entry| {
-            let to = format!("{new}{}", namespace_suffix(&entry.name, &old_key));
-            (refs::normalize(&entry.name), to)
-        })
-        .collect();
-    renames.insert(old_key, new.to_owned());
     let config = store.config();
     let days = config.config.journal_format();
+    let substitution = tine_names::rename::Substitution::for_namespace(
+        old,
+        new,
+        owned
+            .0
+            .iter()
+            .filter(|entry| !entry.is_journal)
+            .map(|entry| entry.name.as_str()),
+        config.file_name_format,
+        Some(&days),
+    );
     let format = refs::RenameFormat::new(config.file_name_format, &days);
     Ok(texts
         .iter()
         .map(|text| {
             let after = if text.pre_block {
-                refs::rename_pre_block(&text.raw, text.org, &renames, format, None)
+                refs::rename_pre_block(&text.raw, text.org, substitution.pages(), format, None)
             } else {
-                refs::rename_block_raw(&text.raw, text.org, &renames, format, None)
+                refs::rename_block_raw(&text.raw, text.org, substitution.pages(), format, None)
             };
             after != text.raw
         })
@@ -1092,12 +1085,7 @@ fn unwritable(_store: &Store, page: &PageId) -> io::Error {
 /// parent's character count (REG-OG-C5-L03-S1: an NFD parent with an NFC child
 /// renamed `Newx` instead of `New/x`). O(name).
 fn namespace_suffix<'a>(name: &'a str, parent_key: &str) -> &'a str {
-    let trimmed = name.trim();
-    let body = trimmed.strip_prefix('/').unwrap_or(trimmed);
-    let depth = parent_key.matches('/').count();
-    body.match_indices('/')
-        .nth(depth)
-        .map_or("", |(at, _)| &body[at..])
+    tine_names::rename::namespace_suffix(name, parent_key)
 }
 
 /// Rescue a stray page or journal file into a uniquely named normal page.

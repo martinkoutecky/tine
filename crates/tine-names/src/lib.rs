@@ -53,6 +53,17 @@
 //!     }
 //! }
 //! ```
+//!
+//! ```compile_fail,E0451
+//! fn fabricate_substitution() -> tine_names::rename::Substitution<'static> {
+//!     tine_names::rename::Substitution {
+//!         pages: Default::default(),
+//!         keys: Default::default(),
+//!         file_name_format: tine_config::FileNameFormat::TripleLowbar,
+//!         days: None,
+//!     }
+//! }
+//! ```
 mod alias_claims;
 pub mod claims;
 pub mod identity;
@@ -61,6 +72,7 @@ pub mod link;
 mod name_claims;
 mod name_publication;
 mod real_page_names;
+pub mod rename;
 pub mod target;
 
 pub use alias_claims::AliasClaims;

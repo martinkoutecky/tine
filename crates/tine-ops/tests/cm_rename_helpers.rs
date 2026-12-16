@@ -31,8 +31,8 @@ fn named_delete_and_rename_offers_use_the_shared_rewrite_target() {
         "named delete must get its file from Inventory::deletion"
     );
     assert!(
-        page_offers.contains("rewrite_target(") && !page_offers.contains("existing("),
-        "ordinary rename offers must get their file from rewrite_target"
+        page_offers.contains("select_source(") && !page_offers.contains("existing("),
+        "ordinary rename offers must get their file from tine_names::rename::select_source"
     );
 }
 
@@ -1376,4 +1376,64 @@ fn each_cases_rows_are_the_executed_resolution_diff() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// N1 K33: compare merge offer, tag-union helper bytes, and final merged files
+/// for NFC `Café` vs NFD `Cafe + U+0301` and bracketed slash tags in both
+/// Markdown and Org.
+#[test]
+fn k33_tag_union_and_merge_handle_nfc_nfd_and_bracketed_slashes_in_md_and_org() {
+    let _guard = crate::integration_lock();
+    for (label, ext, kept_header, gone_header, united_line) in [
+        (
+            "md",
+            "md",
+            "tags:: Café, [[a/b]]\n\n- kept body\n",
+            "tags:: Cafe\u{0301}, [[A/B]], [[c/d]]\n\n- gone body\n",
+            "tags:: Café, [[a/b]], [[c/d]]\n",
+        ),
+        (
+            "org",
+            "org",
+            "#+tags: Café, [[a/b]]\n* kept body\n",
+            "#+tags: Cafe\u{0301}, [[A/B]], [[c/d]]\n* gone body\n",
+            "#+tags: Café, [[a/b]], [[c/d]]\n",
+        ),
+    ] {
+        let kept_rel = format!("pages/Target.{ext}");
+        let gone_rel = format!("pages/Source.{ext}");
+        let (root, store) = fixture(
+            &format!("k33-nfc-{label}"),
+            &[(&kept_rel, kept_header), (&gone_rel, gone_header)],
+        );
+        let RenameOffer::Merge {
+            into,
+            tags: Some(union),
+            ..
+        } = rename_offer(&store, "Source", "Target", None).unwrap()
+        else {
+            panic!("{label}: expected merge offer with tag union");
+        };
+        assert_eq!(into, kept_rel);
+        assert_eq!(union.survivor, "Café, [[a/b]]");
+        assert_eq!(union.source, "Cafe\u{0301}, [[A/B]], [[c/d]]");
+        assert_eq!(union.united, "Café, [[a/b]], [[c/d]]");
+
+        // Apply helper bytes: replace survivor's tags line with united, drop source's tags line.
+        let kept_after_helper = kept_header.replacen(&union.survivor, &union.united, 1);
+        let gone_after_helper = gone_header
+            .split_once('\n')
+            .map(|(_, rest)| rest.to_owned())
+            .unwrap();
+        fs::write(root.join(&kept_rel), &kept_after_helper).unwrap();
+        fs::write(root.join(&gone_rel), &gone_after_helper).unwrap();
+        assert_eq!(
+            rename(&store, "Source", "Target", RenameChoice::MergeInto(&into)),
+            RenameOutcome::Merged
+        );
+        assert!(!root.join(&gone_rel).exists());
+        let merged = fs::read_to_string(root.join(&kept_rel)).unwrap();
+        assert!(merged.starts_with(united_line), "{label}: {merged:?}");
+        assert!(merged.contains("kept body") && merged.contains("gone body"));
+    }
 }

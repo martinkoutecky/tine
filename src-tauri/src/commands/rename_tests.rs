@@ -93,7 +93,7 @@ fn names_rewrite_replies_keep_their_serde_shapes() {
         serde_json::from_value(json!([{"raw": "[[Old]]", "org": false, "preBlock": false}]))
             .unwrap();
     assert_eq!(
-        to_value(pages::rename_would_change(&store, "Old", "New", &texts).unwrap()).unwrap(),
+        to_value(pages::rename_affects_texts(&store, "Old", "New", &texts).unwrap()).unwrap(),
         json!([true])
     );
     assert_eq!(

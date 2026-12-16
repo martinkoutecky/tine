@@ -8,7 +8,7 @@ use crate::state::{slot_for_context, GraphContext};
 /// the rename's own answer, asked before a rename that must leave a stuck
 /// page alone (GH #535). Read-only; O(texts + `old`'s namespace).
 #[tine_interface::command]
-pub(crate) async fn rename_would_change(
+pub(crate) async fn rename_affects_texts(
     old: String,
     new: String,
     texts: Vec<tine_ops::pages::RenameProbeText>,
@@ -16,7 +16,7 @@ pub(crate) async fn rename_would_change(
 ) -> Result<Vec<bool>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_ops::pages::rename_would_change(&slot.store, &old, &new, &texts)
+        tine_ops::pages::rename_affects_texts(&slot.store, &old, &new, &texts)
             .map_err(|e| e.to_string())
     })
     .await
@@ -32,7 +32,7 @@ mod tests {
     fn rename_would_change_crosses_the_blocking_pool() {
         let source = include_str!("rename_would_change.rs");
         let start = source
-            .find("pub(crate) async fn rename_would_change(")
+            .find("pub(crate) async fn rename_affects_texts(")
             .expect("command stays async");
         let body = &source[start..source.find("#[cfg(test)]").unwrap()];
         assert!(

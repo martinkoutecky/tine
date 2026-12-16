@@ -88,7 +88,7 @@ fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
     // The case-only rename maps the child to `foo/Kid`, so a stuck page
     // holding `[[foo/kid]]` would be rewritten: the window refuses at once.
     assert_eq!(
-        pages::rename_would_change(&graph.store, "Foo", "foo", &[text]).unwrap(),
+        pages::rename_affects_texts(&graph.store, "Foo", "foo", &[text]).unwrap(),
         vec![true]
     );
 }

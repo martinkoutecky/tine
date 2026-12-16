@@ -45,15 +45,15 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use tine_base::format::Format;
 
-use tine_config::FileNameFormat;
-use tine_names::page_key;
+use tine_names::rename::{
+    propose, propose_query_macro, retained_inner, tag_for, FileLabel, SiteKind as OwnerSiteKind,
+    SiteRefusal, SiteSpec, Substitution,
+};
 use tine_query::macro_text::check_macro_argument;
 use tine_query::print::respell_page_operand;
 use tine_query::query_macro_extents;
-use tine_text::block_regions::is_linkable_property_separator;
 use tine_text::block_text::text_format;
 use tine_text::doc::DocBlock;
-use tine_text::property_keys::fold_property_key;
 use tine_text::reference_evidence::RewriteTarget;
 use tine_text::text_trace::{TextTrace, TraceError};
 
@@ -246,15 +246,9 @@ fn common_suffix_len(a: &str, b: &str) -> usize {
         .sum()
 }
 
-/// One rename, prepared once per text: old page key to new display name, and
-/// the property-key fold of each old name (a property key references the page
-/// whose name folds to it, `reference_occurrences::visit_reference_targets`).
+/// One rename, prepared once per text via [`Substitution`].
 pub(crate) struct Renames<'a> {
-    pages: &'a HashMap<String, String>,
-    keys: HashMap<String, &'a str>,
-    file_name_format: FileNameFormat,
-    /// The graph's journal format: a site spelled as a day stays (O2).
-    days: Option<&'a tine_config::date::JournalFormat>,
+    substitution: Substitution<'a>,
     record: bool,
     unrealized: std::cell::RefCell<Vec<Site>>,
 }
@@ -281,32 +275,20 @@ impl<'a> Renames<'a> {
         format: crate::refs::RenameFormat<'a>,
         record: bool,
     ) -> Self {
-        let keys = pages
-            .iter()
-            .map(|(old, to)| (fold_property_key(old), to.as_str()))
-            .collect();
         Self {
-            pages,
-            keys,
-            file_name_format: format.names,
-            days: format.days,
+            substitution: Substitution::from_keyed(pages.clone(), format.names, format.days),
             record,
             unrealized: Default::default(),
         }
     }
 
-    fn page(&self, name: &str) -> Option<Cow<'a, str>> {
-        crate::refs::renamed_site_name(name, self.pages, self.days)
+    fn page(&self, name: &str) -> Option<Cow<'_, str>> {
+        self.substitution.map_site(name)
     }
 
-    /// The new name of a property key: the page it names is the one whose
-    /// name folds to it, so the one O1 answer (`renamed_page_name`, prefix
-    /// substitution included: a key under the source follows like a link)
-    /// runs over the folded map, through the day pin (model r6 O1, O7).
+    /// The new name of a property key via [`Substitution::map_property_key`].
     fn key(&self, name: &str) -> Option<Cow<'_, str>> {
-        crate::refs::pinned_site(name, self.days, || {
-            crate::refs::renamed_page_name(&fold_property_key(page_key(name).as_str()), &self.keys)
-        })
+        self.substitution.map_property_key(name)
     }
 
     fn edit(&self, range: Range<usize>, name: &str, to: &str, spelling: String) -> Edit {
@@ -337,7 +319,7 @@ pub(crate) fn rewrite_page(
     renames: &Renames<'_>,
     rewritten: Option<&mut HashSet<(String, String)>>,
 ) -> String {
-    if renames.pages.is_empty() {
+    if renames.substitution.is_empty() {
         return text.to_owned();
     }
     // The page parse reads LF text (`doc::normalize_line_endings`): find the
@@ -384,9 +366,11 @@ pub(crate) fn described_proposal(
             map.expect("mapped read"),
         )
     })?;
-    if let Some(mapped) = native.title.as_ref().and_then(|title| {
-        crate::refs::renamed_page_name(title, renames.pages).map(|n| n.into_owned())
-    }) {
+    if let Some(mapped) = native
+        .title
+        .as_ref()
+        .and_then(|title| renames.substitution.map_name(title).map(|n| n.into_owned()))
+    {
         if let Some(range) = &native.title_range {
             proposal.rebind_title_at(range.clone(), &mapped)?;
         }
@@ -483,9 +467,13 @@ fn proposal_read<T>(
         map,
     } = tine_text::doc::read_native_page(text, is_org, mapped);
     let format = if is_org { Format::Org } else { Format::Md };
-    let observed =
-        crate::cm_check::observe_with_readings(&doc, format, renames.file_name_format, &readings);
-    let edits = if renames.pages.is_empty() {
+    let observed = crate::cm_check::observe_with_readings(
+        &doc,
+        format,
+        renames.substitution.file_name_format(),
+        &readings,
+    );
+    let edits = if renames.substitution.is_empty() {
         Vec::new()
     } else {
         page_edits(&lf, is_org, renames, &readings, Some((&headers, &doc)))
@@ -718,14 +706,16 @@ fn page_edits(
 
 /// The edits of a pre-block, in its own offsets: its page properties' and its
 /// prose's (the two blocks the store reads there, batch 8), unsettled.
+/// Parses `pre` once through `tine_text::page_properties::read_pre_block_header`.
 fn pre_block_edits(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
     readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
-    let mut edits = property_edits(pre, is_org, renames, readings);
-    if let Some(range) = tine_text::page_properties::preamble_content_range(pre, is_org) {
+    let header = tine_text::page_properties::read_pre_block_header(pre, is_org);
+    let mut edits = property_edits(pre, is_org, &header, renames, readings);
+    if let Some(range) = header.prose {
         let raw = &pre[range.clone()];
         let mut block = DocBlock::new(raw);
         block.set_org(is_org);
@@ -742,57 +732,23 @@ fn pre_block_edits(
     edits
 }
 
-/// The edits of a pre-block's page properties, in its own offsets. The store
-/// reads them as a synthesized block (`page_properties::page_property_raw`);
-/// its sites map back to each property's key and value in `pre`.
+/// The edits of a pre-block's page properties, in its own offsets, using the
+/// single-parse header projection (`PreBlockHeader`).
 fn property_edits(
     pre: &str,
     is_org: bool,
+    header: &tine_text::page_properties::PreBlockHeader,
     renames: &Renames<'_>,
     readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
-    let raw = tine_text::page_properties::page_property_raw(pre, is_org);
-    if raw.is_empty() {
+    if header.raw.is_empty() || !header.layout_valid {
         return Vec::new();
     }
-    let regions = tine_text::block_regions::parse_document(pre, is_org);
-    // (synthesized start, synthesized end, pre start) for each key and value.
-    let mut pieces: Vec<(usize, usize, usize)> = Vec::new();
-    let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
-    for property in regions.page_properties() {
-        let key = if is_org {
-            property.key.to_ascii_lowercase()
-        } else {
-            property.key.clone()
-        };
-        let (key_at, value_at) = if is_org {
-            (line_start + 1, line_start + key.len() + 3)
-        } else {
-            (line_start, line_start + key.len() + 3)
-        };
-        line_start = value_at + property.value.len() + 1;
-        if raw.get(key_at..key_at + key.len()) != Some(key.as_str())
-            || raw.get(value_at..value_at + property.value.len()) != Some(property.value.as_str())
-        {
-            // Not the synthesized layout this mapping assumes: no edits at all
-            // rather than an edit in the wrong place.
-            return Vec::new();
-        }
-        if property.key_range.slice(pre).len() == key.len() {
-            pieces.push((key_at, key_at + key.len(), property.key_range.0));
-        }
-        let authored = property.value_range.slice(pre);
-        if let Some(offset) = authored.find(property.value.as_str()) {
-            pieces.push((
-                value_at,
-                value_at + property.value.len(),
-                property.value_range.0 + offset,
-            ));
-        }
-    }
-    let block = tine_text::page_properties::property_projection(&raw, is_org);
+    let raw = &header.raw;
+    let pieces = &header.pieces;
+    let block = tine_text::page_properties::property_projection(raw, is_org);
     let misses = renames.unrealized.borrow().len();
-    let edits = block_edits(&raw, is_org, &block, renames, readings);
+    let edits = block_edits(raw, is_org, &block, renames, readings);
     for site in &mut renames.unrealized.borrow_mut()[misses..] {
         if let Some((start, _, at)) = pieces
             .iter()
@@ -811,7 +767,7 @@ fn property_edits(
                 .iter()
                 .find(|(start, end, _)| *start <= range.start && range.end <= *end)
             else {
-                let kind = site_kind_at(&raw, &block, &range);
+                let kind = site_kind_at(raw, &block, &range);
                 renames.miss(0..pre.len(), Unrealized::CrossPiece, kind);
                 return None;
             };
@@ -820,7 +776,19 @@ fn property_edits(
         .collect()
 }
 
+fn unrealized_for(refusal: SiteRefusal) -> Unrealized {
+    match refusal {
+        SiteRefusal::HeadlineTag => Unrealized::HeadlineTag,
+        SiteRefusal::PropertyKey => Unrealized::PropertyKey,
+        SiteRefusal::MacroLink => Unrealized::MacroLink,
+        SiteRefusal::LinkLabel => Unrealized::LinkLabel,
+        SiteRefusal::NativeSpelling => Unrealized::NativeSpelling,
+    }
+}
+
 /// The edits of one block, in its raw offsets (unsettled).
+/// Every site spelling and read-back decision delegates to
+/// `tine_names::rename::propose` and `tine_names::rename::propose_query_macro`.
 fn block_edits(
     raw: &str,
     is_org: bool,
@@ -832,6 +800,7 @@ fn block_edits(
     BLOCK_WALKS.with(|walks| walks.set(walks.get() + 1));
     let source = readings.read(block);
     let projection = block.projection();
+    let file_name_format = renames.substitution.file_name_format();
     let mut edits = Vec::new();
     for (index, reference) in source.explicit.iter().enumerate() {
         // A property member in a macro is rewritten as its macro argument.
@@ -855,32 +824,66 @@ fn block_edits(
         match reference.rule {
             // Permanent exceptions (D-20261019-M2(4)).
             "explicit_task_marker" | "explicit_priority" => {}
-            // OG `replace-property-ref!`: the new name lower-cased, whitespace
-            // runs hyphenated (D-20261019-M2(4), manager ruling Q1).
             "explicit_property_key" => {
-                // The key names its page by page identity (`Über::` is page
-                // "über"); `keys` is keyed by the old name's key spelling.
                 if let Some(to) = renames.key(&reference.name) {
-                    if let Some(key) = property_key_spelling(&to) {
-                        if key != *to {
-                            renames.miss(
-                                range.clone(),
-                                Unrealized::KeySpelling,
-                                SiteKind::PropertyKey,
-                            );
+                    let spec = SiteSpec {
+                        kind: OwnerSiteKind::PropertyKey,
+                        native: node,
+                        slot: 0..node.len(),
+                        org: is_org,
+                        nested: false,
+                        split_line: false,
+                        rule: reference.rule,
+                        label: None,
+                        file_link: None,
+                        inner: &[],
+                    };
+                    match propose(&spec, &to, file_name_format) {
+                        Ok(proposed) => {
+                            if proposed.key_spelling_differs {
+                                renames.miss(
+                                    range.clone(),
+                                    Unrealized::KeySpelling,
+                                    SiteKind::PropertyKey,
+                                );
+                            }
+                            edits.push(renames.edit(
+                                range,
+                                &reference.name,
+                                &to,
+                                proposed.replacement,
+                            ));
                         }
-                        edits.push(renames.edit(range, &reference.name, &to, key));
-                    } else {
-                        renames.miss(range, Unrealized::PropertyKey, SiteKind::PropertyKey);
+                        Err(refusal) => {
+                            renames.miss(range, unrealized_for(refusal), SiteKind::PropertyKey)
+                        }
                     }
                 }
             }
             "implicit_linkable_property" => {
                 if let Some(to) = renames.page(&reference.name) {
-                    if let Some(spelling) = member_spelling(&to, is_org) {
-                        edits.push(renames.edit(range, &reference.name, &to, spelling));
-                    } else {
-                        renames.miss(range, Unrealized::NativeSpelling, SiteKind::PropertyValue);
+                    let spec = SiteSpec {
+                        kind: OwnerSiteKind::PropertyValue,
+                        native: node,
+                        slot: 0..node.len(),
+                        org: is_org,
+                        nested: false,
+                        split_line: false,
+                        rule: reference.rule,
+                        label: None,
+                        file_link: None,
+                        inner: &[],
+                    };
+                    match propose(&spec, &to, file_name_format) {
+                        Ok(proposed) => edits.push(renames.edit(
+                            range,
+                            &reference.name,
+                            &to,
+                            proposed.replacement,
+                        )),
+                        Err(refusal) => {
+                            renames.miss(range, unrealized_for(refusal), SiteKind::PropertyValue)
+                        }
                     }
                 }
             }
@@ -888,115 +891,178 @@ fn block_edits(
                 let Some(to) = renames.page(&reference.name) else {
                     continue;
                 };
-                if node.starts_with('#') {
-                    let bracketed = node.starts_with("#[[") && node.ends_with("]]");
-                    let Some(spelling) = tag_spelling(&to, bracketed, is_org) else {
-                        renames.miss(range, Unrealized::NativeSpelling, SiteKind::Tag);
-                        continue;
-                    };
-                    // The reader supplied the old name extent. Strip only
-                    // the printer's new wrappers that the input already
-                    // carries; a bare tag's new brackets remain an insertion.
-                    let spelling = if reference.slot.extent.start == range.start + 3 {
-                        spelling[3..spelling.len() - 2].to_owned()
-                    } else {
-                        spelling[1..].to_owned()
-                    };
-                    edits.push(renames.edit(
-                        reference.slot.extent.clone(),
-                        &reference.name,
-                        &to,
-                        spelling,
-                    ));
-                } else if headline_tag_ok(&to) {
-                    // An Org headline tag `:name:`: the range is the name.
-                    edits.push(renames.edit(range, &reference.name, &to, to.to_string()));
+                let slot = if node.starts_with('#') {
+                    reference.slot.extent.start - range.start
+                        ..reference.slot.extent.end - range.start
                 } else {
-                    renames.miss(range, Unrealized::HeadlineTag, SiteKind::Tag);
+                    0..node.len()
+                };
+                let spec = SiteSpec {
+                    kind: OwnerSiteKind::Tag,
+                    native: node,
+                    slot,
+                    org: is_org,
+                    nested: false,
+                    split_line: false,
+                    rule: reference.rule,
+                    label: None,
+                    file_link: None,
+                    inner: &[],
+                };
+                match propose(&spec, &to, file_name_format) {
+                    Ok(proposed) => {
+                        let edit_range =
+                            range.start + proposed.range.start..range.start + proposed.range.end;
+                        edits.push(renames.edit(
+                            edit_range,
+                            &reference.name,
+                            &to,
+                            proposed.replacement,
+                        ));
+                    }
+                    Err(refusal) => renames.miss(range, unrealized_for(refusal), SiteKind::Tag),
                 }
             }
-            "explicit_link" | "explicit_nested_link" => link_edits(
+            "explicit_link" | "explicit_nested_link" => propose_link_site(
                 raw,
                 reference,
                 source.explicit[index + 1..].iter(),
                 is_org,
+                OwnerSiteKind::Link,
+                SiteKind::Link,
                 renames,
                 &mut edits,
             ),
             "explicit_embed" => {
-                if let Some(slot) = reference.slot.run() {
-                    if let Some(to) = renames.page(&reference.name) {
-                        edits.push(renames.edit(
-                            slot.clone(),
-                            &reference.name,
-                            &to,
-                            to.to_string(),
-                        ));
+                if let Some(to) = renames.page(&reference.name) {
+                    let slot = reference
+                        .slot
+                        .run()
+                        .map(|r| r.start - range.start..r.end - range.start)
+                        .unwrap_or(0..0);
+                    let spec = SiteSpec {
+                        kind: OwnerSiteKind::Embed,
+                        native: node,
+                        slot,
+                        org: is_org,
+                        nested: false,
+                        split_line: false,
+                        rule: reference.rule,
+                        label: None,
+                        file_link: None,
+                        inner: &[],
+                    };
+                    match propose(&spec, &to, file_name_format) {
+                        Ok(proposed) => {
+                            let edit_range = range.start + proposed.range.start
+                                ..range.start + proposed.range.end;
+                            edits.push(renames.edit(
+                                edit_range,
+                                &reference.name,
+                                &to,
+                                proposed.replacement,
+                            ));
+                        }
+                        Err(refusal) => {
+                            renames.miss(range, unrealized_for(refusal), SiteKind::Embed)
+                        }
                     }
-                } else if renames.page(&reference.name).is_some() {
-                    renames.miss(range, Unrealized::NativeSpelling, SiteKind::Embed);
                 }
             }
             _ => {}
         }
     }
-    edits.extend(query_edits(raw, &projection.regions, is_org, renames));
+    for query in crate::query::page_names::macro_page_names(raw, &projection.regions, is_org) {
+        let family = query.family;
+        match propose_query_macro(
+            raw,
+            &query.argument,
+            query.argument_start,
+            &query.names,
+            &renames.substitution,
+            |token, to| respell_page_operand(family, token, to, tag_for),
+            |candidate| check_macro_argument(candidate, family).is_ok(),
+        ) {
+            Ok(query_edits) => {
+                for edit in query_edits {
+                    edits.push(renames.edit(edit.range, &edit.from, &edit.to, edit.replacement));
+                }
+            }
+            Err(failed_ranges) => {
+                for range in failed_ranges {
+                    renames.miss(range, Unrealized::StoredQuery, SiteKind::Query);
+                }
+            }
+        }
+    }
     for (index, target) in source.targets.iter().cloned().enumerate() {
         match target {
             RewriteTarget::FileLink(range) => {
-                if let Some(fref) = raw.get(range.clone()).and_then(|slice| {
-                    tine_names::link::file_reference(slice, renames.file_name_format)
-                }) {
+                if let Some(fref) = raw
+                    .get(range.clone())
+                    .and_then(|slice| tine_names::link::file_reference(slice, file_name_format))
+                {
                     let stem_range = fref.stem_range();
                     let stem = range.start + stem_range.start..range.start + stem_range.end;
                     if let Some(to) = renames.page(fref.page_name()) {
-                        if let Some(spelling) = crate::refs::label::file_stem_spelling(
-                            &raw[range],
-                            &to,
-                            renames.file_name_format,
-                        ) {
-                            edits.push(renames.edit(stem, fref.page_name(), &to, spelling));
-                        } else {
-                            renames.miss(stem, Unrealized::NativeSpelling, SiteKind::Link);
+                        let spec = SiteSpec {
+                            kind: OwnerSiteKind::OrgFile,
+                            native: &raw[stem.clone()],
+                            slot: 0..stem.len(),
+                            org: true,
+                            nested: false,
+                            split_line: false,
+                            rule: "file_link",
+                            label: None,
+                            file_link: Some(&raw[range]),
+                            inner: &[],
+                        };
+                        match propose(&spec, &to, file_name_format) {
+                            Ok(proposed) => edits.push(renames.edit(
+                                stem,
+                                fref.page_name(),
+                                &to,
+                                proposed.replacement,
+                            )),
+                            Err(refusal) => {
+                                renames.miss(stem, unrealized_for(refusal), SiteKind::Link)
+                            }
                         }
                     }
                 }
             }
             // A `}` would end the macro early: retain its old bytes.
             RewriteTarget::MacroLink(reference) => {
-                let misses = renames.unrealized.borrow().len();
-                let mut local = Vec::new();
                 let inner = source.targets[index + 1..]
                     .iter()
                     .filter_map(|target| match target {
                         RewriteTarget::MacroLink(r) => Some(r),
                         _ => None,
                     });
-                link_edits(raw, &reference, inner, is_org, renames, &mut local);
-                for site in &mut renames.unrealized.borrow_mut()[misses..] {
-                    site.kind = SiteKind::MacroArg;
-                }
-                for edit in local {
-                    if edit.1.contains('}') {
-                        renames.miss(edit.0, Unrealized::MacroLink, SiteKind::MacroArg);
-                    } else {
-                        edits.push(edit);
-                    }
-                }
+                propose_link_site(
+                    raw,
+                    &reference,
+                    inner,
+                    is_org,
+                    OwnerSiteKind::MacroArg,
+                    SiteKind::MacroArg,
+                    renames,
+                    &mut edits,
+                );
             }
         }
     }
     edits
 }
 
-/// A link node `[[x]]`, Org `[[x][label]]`, Markdown `[label]([[x]])`, or a
-/// file link named by its label (Org `[[file:…][label]]`, Markdown
-/// `[label](file:…)` or `[label](../pages/x.md)`): respell the name.
-fn link_edits<'a>(
+#[allow(clippy::too_many_arguments)]
+fn propose_link_site<'a>(
     raw: &str,
     reference: &tine_text::reference_evidence::SlottedPageRef,
     following: impl Iterator<Item = &'a tine_text::reference_evidence::SlottedPageRef>,
     is_org: bool,
+    owner_kind: OwnerSiteKind,
+    report_kind: SiteKind,
     renames: &Renames<'_>,
     edits: &mut Vec<Edit>,
 ) {
@@ -1009,26 +1075,47 @@ fn link_edits<'a>(
         renames.miss(
             reference.slot.extent.clone(),
             Unrealized::NativeSpelling,
-            SiteKind::Link,
+            report_kind,
         );
         return;
     }
     let node = &raw[range.clone()];
-    if let Some(label) = crate::refs::FileLabel::read(raw, reference, is_org) {
-        match label.spelling(&to) {
-            Some(spelling) => {
-                let run = label.run.expect("a spelling has a name run");
+    let file_name_format = renames.substitution.file_name_format();
+    if let Some(label) = FileLabel::read(raw, reference, is_org) {
+        let slot = label.run.clone().unwrap_or(0..0);
+        let spec = SiteSpec {
+            kind: owner_kind,
+            native: node,
+            slot,
+            org: is_org,
+            nested: false,
+            split_line: false,
+            rule: reference.rule,
+            label: Some(&label),
+            file_link: None,
+            inner: &[],
+        };
+        match propose(&spec, &to, file_name_format) {
+            Ok(proposed) => {
                 edits.push(renames.edit(
-                    range.start + run.start..range.start + run.end,
+                    range.start + proposed.range.start..range.start + proposed.range.end,
                     name,
                     &to,
-                    spelling,
+                    proposed.replacement,
                 ));
             }
-            None => renames.miss(
+            Err(SiteRefusal::MacroLink) => {
+                let run = label.run.as_ref().unwrap_or(&label.label);
+                renames.miss(
+                    range.start + run.start..range.start + run.end,
+                    Unrealized::MacroLink,
+                    report_kind,
+                );
+            }
+            Err(refusal) => renames.miss(
                 range.start + label.label.start..range.start + label.label.end,
-                Unrealized::LinkLabel,
-                SiteKind::Link,
+                unrealized_for(refusal),
+                report_kind,
             ),
         }
         return;
@@ -1040,33 +1127,35 @@ fn link_edits<'a>(
             .filter(|r| !r.slot.encoding && r.range.end <= range.end)
             .peekable();
         let prefix = if following.peek().is_some() {
-            crate::refs::renamed_site_prefix(name, renames.pages, renames.days)
+            renames.substitution.map_prefix(name)
         } else {
             0
         };
-        let expected_inner: Vec<_> = crate::refs::label::retained_inner(
-            at.clone(),
-            prefix,
-            following.map(|r| (r.range.clone(), r)),
-        )
-        .map(|(_, r)| (r.name.as_str(), &raw[r.range.clone()]))
-        .collect();
-        match crate::refs::label::reference_spelling(
-            node,
-            inner,
-            &to,
-            is_org,
-            reference.rule,
-            &expected_inner,
-        ) {
-            Some(spelling) => edits.push(renames.edit(at.clone(), name, &to, spelling)),
-            None => renames.miss(at.clone(), Unrealized::NativeSpelling, SiteKind::Link),
+        let expected_inner: Vec<_> =
+            retained_inner(at.clone(), prefix, following.map(|r| (r.range.clone(), r)))
+                .map(|(_, r)| (r.name.as_str(), &raw[r.range.clone()]))
+                .collect();
+        let spec = SiteSpec {
+            kind: owner_kind,
+            native: node,
+            slot: inner,
+            org: is_org,
+            nested: false,
+            split_line: false,
+            rule: reference.rule,
+            label: None,
+            file_link: None,
+            inner: &expected_inner,
+        };
+        match propose(&spec, &to, file_name_format) {
+            Ok(proposed) => edits.push(renames.edit(at.clone(), name, &to, proposed.replacement)),
+            Err(refusal) => renames.miss(at.clone(), unrealized_for(refusal), report_kind),
         }
     } else {
         renames.miss(
             reference.slot.extent.clone(),
             Unrealized::NativeSpelling,
-            SiteKind::Link,
+            report_kind,
         );
     }
 }
@@ -1074,145 +1163,6 @@ fn link_edits<'a>(
 #[cfg(test)]
 thread_local! {
     static BLOCK_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// The page-name arguments of each query macro in `raw` (D-20261031-CMQ):
-/// what the OG DSL parse reads as a page name, and each TQL page-name literal.
-/// A macro whose rewritten argument would not read back as the same macro (a
-/// new name with a `}`) keeps its old bytes, and one inside parser-owned
-/// literal text (code, in the text or in a property's value) is no macro.
-fn query_edits(
-    raw: &str,
-    regions: &tine_text::block_regions::BlockRegions,
-    is_org: bool,
-    renames: &Renames<'_>,
-) -> Vec<Edit> {
-    let mut edits = Vec::new();
-    for query in crate::query::page_names::macro_page_names(raw, regions, is_org) {
-        let (family, argument_start) = (query.family, query.argument_start);
-        let mut local: Vec<Edit> = Vec::new();
-        for (range, name) in query.names {
-            let Some(to) = renames.page(&name) else {
-                continue;
-            };
-            let token = &raw[range.clone()];
-            let spelled = respell_page_operand(family, token, &to, tag_for);
-            let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
-            {
-                let prefix = &token[..at];
-                let suffix = &token[at + name.len()..];
-                if spelled == format!("{prefix}{to}{suffix}") {
-                    (
-                        range.start + at..range.start + at + name.len(),
-                        to.to_string(),
-                    )
-                } else {
-                    (range, spelled)
-                }
-            } else {
-                (range, spelled)
-            };
-            local.push(renames.edit(range, &name, &to, spelled));
-        }
-        if local.is_empty() {
-            continue;
-        }
-        let mut argument = query.argument;
-        for (range, to, _) in local.iter().rev() {
-            argument.replace_range(range.start - argument_start..range.end - argument_start, to);
-        }
-        if check_macro_argument(&argument, family).is_ok() {
-            edits.extend(local);
-        } else {
-            for (range, _, _) in local {
-                renames.miss(range, Unrealized::StoredQuery, SiteKind::Query);
-            }
-        }
-    }
-    edits
-}
-
-/// `#to` if `to` is a bare-tag-safe name, else `#[[to]]`.
-pub(crate) fn tag_for(to: &str) -> String {
-    let bare = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');
-    if !to.is_empty() && to.chars().all(bare) {
-        format!("#{to}")
-    } else {
-        format!("#[[{to}]]")
-    }
-}
-
-/// A linkable property member: bare when it stays one member, else `[[to]]`.
-pub(crate) fn member_spelling(to: &str, org: bool) -> Option<String> {
-    let candidate = if to.contains(is_linkable_property_separator)
-        || to.starts_with(['#', '"'])
-        || to.contains("[[")
-        || to.contains("]]")
-    {
-        format!("[[{}]]", crate::refs::label::bracket_name(to, org)?)
-    } else {
-        to.to_owned()
-    };
-    let reads = |value: &str| {
-        // Alias members use the same separated-member reader as linkable
-        // properties; this probe is parsed in memory, never written.
-        let node = if org {
-            format!("h\n:PROPERTIES:\n:alias: {value}\n:END:")
-        } else {
-            format!("alias:: {value}")
-        };
-        crate::refs::label::reads_reference(&node, org, "implicit_linkable_property", to, None)
-            || crate::refs::label::reads_reference(&node, org, "explicit_link", to, None)
-    };
-    if reads(&candidate) {
-        Some(candidate)
-    } else {
-        let wrapped = format!("[[{}]]", crate::refs::label::bracket_name(to, org)?);
-        reads(&wrapped).then_some(wrapped)
-    }
-}
-
-/// OG `replace-property-ref!`'s key: lower-cased, whitespace runs hyphenated.
-/// `None` when that is no property key (empty, or holding a `:`).
-pub(crate) fn property_key_spelling(to: &str) -> Option<String> {
-    let key = to
-        .to_lowercase()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join("-");
-    (!key.is_empty() && !key.contains(':')).then_some(key)
-}
-
-/// Whether the parser reads one Org headline tag; otherwise O7 leaves and reports it.
-pub(crate) fn headline_tag_ok(to: &str) -> bool {
-    !to.is_empty()
-        && !to.contains(['\n', '\r'])
-        && crate::refs::label::reads_reference(
-            &format!("h :{to}:"),
-            true,
-            "explicit_tag",
-            to,
-            Some(3..3 + to.len()),
-        )
-}
-
-/// Keep a bracketed tag's form; otherwise try the existing bare/wrapped
-/// convention. The parser confirms the whole tag and its actual name.
-pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<String> {
-    if !bracketed {
-        let candidate = tag_for(to);
-        if crate::refs::label::reads_reference(
-            &candidate,
-            org,
-            "explicit_tag",
-            to,
-            Some(0..candidate.len()),
-        ) {
-            return Some(candidate);
-        }
-    }
-    crate::refs::label::reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
-        .map(|name| format!("#[[{name}]]"))
 }
 
 #[cfg(test)]

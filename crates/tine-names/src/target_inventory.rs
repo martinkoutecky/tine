@@ -26,6 +26,10 @@ impl<'g> Inventory<'g> {
         }
     }
 
+    pub(crate) fn claims(&self) -> &'g Claims {
+        self.claims
+    }
+
     /// Resolve any [`Address`] to a sealed [`Target`].
     #[inline(never)]
     pub fn resolve(&self, address: &Address<'_>) -> Target<'g> {

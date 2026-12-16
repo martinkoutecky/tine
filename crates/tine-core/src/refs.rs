@@ -6,9 +6,7 @@ use tine_config::FileNameFormat;
 
 use tine_names::page_key;
 
-#[path = "refs_label.rs"]
-pub(crate) mod label;
-pub use label::{markdown_page_link, FileLabel};
+pub use tine_names::rename::{markdown_page_link, FileLabel};
 
 /// Comparison form for page identity. NFC composition requires allocation; this
 /// deliberately delegates to the canonical key so cache scans cannot drift.
@@ -70,71 +68,26 @@ impl From<FileNameFormat> for RenameFormat<'_> {
     }
 }
 
-/// [`renamed_page_name`] for one name site a rename writes, through
-/// [`pinned_site`]. The rewriter's page sites and the store's title check
-/// share it.
+/// Map one name site a rename writes through [`pinned_site`].
+/// The rewriter's page sites and the store's title check share this single
+/// `tine_names::rename` owner.
 pub fn renamed_site_name<'a>(
     name: &str,
     pages: &'a std::collections::HashMap<String, String>,
     days: Option<&tine_config::date::JournalFormat>,
 ) -> Option<std::borrow::Cow<'a, str>> {
-    pinned_site(name, days, || renamed_page_name(name, pages))
+    tine_names::rename::pinned_site(name, days, || {
+        tine_names::rename::map_page_name(name, pages)
+    })
 }
 
-/// The day pin, the one answer for every site a rename writes (a page name, a
-/// property key, a query argument): `rename` answers a site's new spelling,
-/// and a site spelled as a day (the graph's one date answer,
-/// `JournalFormat::parse`, accepts the whole site name) keeps its spelling (O2
-/// "days are never respelled"; O4 "a day under the source ... stays, and the
-/// rename proceeds"). The day test runs only for a site the rename would
-/// otherwise respell.
+/// The day pin, delegated to [`tine_names::rename::pinned_site`].
 pub fn pinned_site<T>(
     name: &str,
     days: Option<&tine_config::date::JournalFormat>,
     rename: impl FnOnce() -> Option<T>,
 ) -> Option<T> {
-    rename().filter(|_| days.is_none_or(|days| days.parse_stem(name).is_none()))
-}
-
-/// The renamed spelling of a page name, including unclaimed namespace
-/// members. `pages` maps old page keys to new display names. O(namespace
-/// depth). A rename's sites use [`renamed_site_name`]; a property key uses it
-/// over the property-key fold of the same map (`refs_rename::Renames::key`).
-pub fn renamed_page_name<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, V>,
-) -> Option<std::borrow::Cow<'a, str>> {
-    renamed_page_destination(name, pages).map(|(to, prefix)| {
-        if prefix == name.len() {
-            std::borrow::Cow::Borrowed(to)
-        } else {
-            std::borrow::Cow::Owned(format!("{to}{}", &name[prefix..]))
-        }
-    })
-}
-
-/// O1's substituted prefix, shared by title parts and retained inner sites.
-pub(crate) fn renamed_site_prefix(
-    name: &str,
-    pages: &std::collections::HashMap<String, String>,
-    days: Option<&tine_config::date::JournalFormat>,
-) -> usize {
-    pinned_site(name, days, || renamed_page_destination(name, pages))
-        .map_or(0, |(_, prefix)| prefix)
-}
-
-fn renamed_page_destination<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, V>,
-) -> Option<(&'a str, usize)> {
-    if let Some(to) = pages.get(page_key(name).as_str()) {
-        return Some((to.as_ref(), name.len()));
-    }
-    namespace_refs(name)
-        .filter(|prefix| prefix.len() < name.len())
-        .filter_map(|prefix| pages.get(page_key(prefix).as_str()).map(|to| (prefix, to)))
-        .last()
-        .map(|(prefix, to)| (to.as_ref(), prefix.len()))
+    tine_names::rename::pinned_site(name, days, rename)
 }
 
 // NOTE: the OG-faithful page/block ref EXTRACTORS live in lsdoc (see

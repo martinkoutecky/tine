@@ -6,12 +6,13 @@
 use std::io;
 use tine_store::io_error::load_error;
 
+use tine_names::rename::{select_source, BlankPathPolicy, SourceRefusal};
 use tine_names::PageId;
-use tine_store::{PageHost, Store, WholeGraph};
+use tine_store::{PageHost, Store};
 
 use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, rename_page_after_inventory, rewrite_target, RenameReport};
+use super::{error, existing, rename_page_after_inventory, RenameReport, RewriteBlocked};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].
@@ -62,7 +63,14 @@ pub fn rename_offer(
     Ok(match blocked {
         RenameBlocked::Taken { into } => {
             let (name, journal) = entry(&into).unwrap_or_else(|| (new.to_owned(), false));
-            let tags = match offer_source(&graph, old, expected_path)? {
+            let tags = match select_source(
+                &graph.names(),
+                old,
+                expected_path,
+                BlankPathPolicy::Fileless,
+            )
+            .map_err(source_refusal_io)?
+            {
                 Some(source) => {
                     rename_helpers::tag_union(store, &PageId::from(into.clone()), &source)?
                 }
@@ -87,10 +95,10 @@ pub fn rename_offer(
     })
 }
 
-fn offer_source(graph: &WholeGraph, old: &str, path: Option<&str>) -> io::Result<Option<PageId>> {
-    match path {
-        Some(path) if path.trim().is_empty() => Ok(None),
-        _ => rewrite_target(graph.resolve(&tine_names::persisted_page(old)), path),
+fn source_refusal_io(refusal: SourceRefusal) -> io::Error {
+    match refusal {
+        SourceRefusal::DuplicateFiles(files) => RewriteBlocked::DuplicateFiles { files }.error(),
+        SourceRefusal::StaleSource(file) => RewriteBlocked::StaleSource { file }.error(),
     }
 }
 
@@ -298,7 +306,13 @@ fn alias_dialog(
         .resolve(&tine_names::persisted_page(new))
         .alias_owners()
         .to_vec();
-    let source_id = offer_source(graph, old, expected_path)?;
+    let source_id = select_source(
+        &graph.names(),
+        old,
+        expected_path,
+        BlankPathPolicy::Fileless,
+    )
+    .map_err(source_refusal_io)?;
     let source = match &source_id {
         Some(id) => dialog_page(graph, id),
         None => DialogPage {
@@ -353,8 +367,7 @@ fn alias_dialog(
                     }
                     None => None,
                 };
-                let retargeted = rename_helpers::retargets(store, &plan, &target.name, &[])?;
-                let effect = rename_helpers::effect(&plan, retargeted);
+                let effect = rename_helpers::plan_effect(store, &plan, &target.name, &[])?;
                 merges.push(MergeChoice {
                     into,
                     name: target.name.clone(),
@@ -398,8 +411,7 @@ fn alias_dialog(
                     .iter()
                     .map(|edit| PageId::from(edit.path.as_str()))
                     .collect();
-                let retargeted = rename_helpers::retargets(store, &plan, new, &released)?;
-                let mut effect = rename_helpers::effect(&plan, retargeted);
+                let mut effect = rename_helpers::plan_effect(store, &plan, new, &released)?;
                 for edit in &edits {
                     if !effect.pages.contains(&edit.page) {
                         effect.page_count += 1;
@@ -502,7 +514,7 @@ fn day_move(
                     Some(edit) => release = Some(edit),
                     None => return Ok(refused(reason)),
                 }
-                retargeted = rename_helpers::released_retarget(graph, new, &day_id);
+                retargeted = rename_helpers::day_released_retarget(graph, new, &day_id);
                 None
             }
             Some(first) => Some(dialog_page(graph, first)),
