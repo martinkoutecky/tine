@@ -18,7 +18,7 @@ const otherControlQuestions = new Set([
   // Focus navigation.
   "components/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "query/QueryBuilderView.tsx",
   // Whether a press hit an interactive control.
-  "comments/view/CommentEntry.tsx", "inpageFind.ts",
+  "comments/view/CommentEntry.tsx",
 ]);
 
 function literal(node: ts.Node | undefined): string {
@@ -57,8 +57,9 @@ for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }
     if (file !== "actions/keys.ts" && !otherControlQuestions.has(file)) {
       const value = literal(node);
       const pointerControl = file === "actions/press.ts" && /\bbutton\b/.test(value);
+      const findControl = file === "render/shown.ts" && value === "button,input,textarea,select";
       if (value === "isContentEditable" || (ts.isIdentifier(node) && node.text === "isContentEditable")
-          || (!pointerControl && /\btextarea\b/i.test(value) && /\binput\b/i.test(value) && /\b(contenteditable|select)\b/i.test(value))) {
+          || (!pointerControl && !findControl && /\btextarea\b/i.test(value) && /\binput\b/i.test(value) && /\b(contenteditable|select)\b/i.test(value))) {
         fieldClassifiers.push(file);
       }
     }

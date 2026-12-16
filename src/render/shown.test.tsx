@@ -2,10 +2,106 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text/properties";
 import { setGraphMeta } from "../graphSession";
 import { initParser } from "./parse";
-import { ShownText } from "./shown";
+import { findParts, ShownText } from "./shown";
+import { createRangeIn } from "../windowRealm";
 import { editorProjection, encodeSpanMap } from "./spans";
 
 beforeAll(() => initParser());
+
+it("reads only admitted Find payloads, and every logical Text including empty slots", () => {
+  const root = document.createElement("section");
+  root.innerHTML = '<i hidden>a</i><b aria-hidden="true">b</b><button>c</button><em></em>';
+  root.lastChild!.appendChild(new Text(""));
+  const nodes = [...root.children].map(c => c.firstChild as Text);
+  const reads = nodes.map(() => ({ payload: 0, length: 0 }));
+  nodes.forEach((node, i) => Object.defineProperties(node, {
+    textContent: { get() { reads[i].payload++; return node.data; } },
+    length: { get() { reads[i].length++; return node.data.length; } },
+  }));
+  expect(findParts(root).text).toBe("a");
+  expect(reads.map(r => [r.payload, r.length])).toEqual([[1, 1], [0, 1], [0, 1], [0, 1]]);
+  const inverse = ShownText.read(root, "inverse");
+  expect(inverse.text).toBe("abc");
+  expect(inverse).toHaveProperty("slots.length", 4);
+  const forward = ShownText.read(root, { startContainer: nodes[0], startOffset: 1 });
+  expect(forward.caret).toBe(1);
+  expect(Reflect.get(forward, "slots")).toBeUndefined();
+  expect(reads.map(r => [r.payload, r.length])).toEqual([[3, 1], [2, 1], [2, 1], [2, 1]]);
+});
+
+it("rejects a detached leaf before probing its length or payload", () => {
+  const root = document.createElement("div");
+  const text = root.appendChild(new Text("detaching"));
+  const probe = vi.fn();
+  Object.defineProperties(text, {
+    parentElement: { get() { text.remove(); return null; } },
+    length: { get: probe },
+    textContent: { get: probe },
+  });
+  expect(findParts(root).parts).toEqual([]);
+  expect(probe).not.toHaveBeenCalled();
+});
+
+it("uses the nearest control even when another control or the root opts in", () => {
+  const root = document.createElement("button");
+  const inner = root.appendChild(document.createElement("button"));
+  inner.innerHTML = '<i data-inpage-find-text>leaf</i>';
+  expect(findParts(root).text).toBe("");
+  inner.setAttribute("data-inpage-find-text", "");
+  expect(findParts(root).text).toBe("leaf");
+});
+
+it("binds Find joins to their own realm and skips hidden content across a hit", () => {
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  try {
+    const doc = frame.contentDocument!;
+    const outer = doc.createElement("div");
+    outer.setAttribute("aria-hidden", "true");
+    const root = outer.appendChild(doc.createElement("button"));
+    root.innerHTML = '😀<b>nee</b><br><span aria-hidden="true">gap</span><img alt="alt"><i>dle</i>';
+    const left = root.querySelector("b")!.firstChild!, right = root.lastChild!.firstChild!;
+    const read = findParts(root);
+    expect(read.text).toBe("😀needle");
+    const [emoji, hit] = read.pieces([{ start: 0, end: 2 }, { start: 2, end: 8 }], bound => {
+      expect(bound).toBe(root);
+      return createRangeIn(bound);
+    });
+    expect(hit).toBeInstanceOf(doc.defaultView!.Range);
+    expect(emoji.endContainer).toBe(root.firstChild);
+    expect(emoji.endOffset).toBe(2);
+    expect(hit.startContainer).toBe(left);
+    expect(hit.endContainer).toBe(right);
+    expect([hit.startOffset, hit.endOffset, hit.toString()]).toEqual([0, 3, "neegapdle"]);
+    expect(findParts(root.querySelector("b")!).text).toBe("");
+    root.setAttribute("data-inpage-find-text", "");
+    left.textContent = "new";
+    expect(findParts(root.querySelector("b")!).text).toBe("new");
+    root.setAttribute("aria-hidden", "true");
+    expect(findParts(root).text).toBe("");
+  } finally {
+    frame.remove();
+  }
+});
+
+it("bounds both endpoint scans by two passes plus two probes per hit", () => {
+  const root = document.createElement("div");
+  root.append(...Array.from({ length: 256 }, () => new Text("a")));
+  const { parts, pieces } = findParts(root);
+  let probes = 0;
+  const hits = parts.map(({ start, end }) => ({ start, end }));
+  for (const part of parts) {
+    const { end } = part;
+    Object.defineProperty(part, "end", { get() { probes++; return end; } });
+  }
+  const ranges = pieces(hits, createRangeIn);
+  expect(probes).toBeLessThanOrEqual(2 * (parts.length - 1 + hits.length));
+  expect(ranges).toHaveLength(parts.length);
+  ranges.forEach((range, i) => {
+    expect(range.startContainer).toBe(parts[i].node);
+    expect(range.endContainer).toBe(parts[i].node);
+  });
+  expect(pieces([{ start: -1, end: 1 }, { start: 255, end: 257 }], createRangeIn)).toEqual([]);
+});
 
 it("restores the first inclusive Text slot and leaves image and break holes", () => {
   const root = document.createElement("span");

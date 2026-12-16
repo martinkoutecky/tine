@@ -1,4 +1,5 @@
 import { urlDest } from "./urlDest";
+export { findParts } from "./shown";
 // Rendered-text flattening of a block body — what the block LOOKS like as plain
 // text (typographic glyphs, entity unicode, no markup markers), for the
 // Copy/Export modal's "Rendered" mode. Driven by the ONE lsdoc parse (never a

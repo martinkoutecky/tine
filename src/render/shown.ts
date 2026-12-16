@@ -4,6 +4,47 @@ import { codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByt
 import type { Span, SpanMap } from "./ast";
 
 type Slot = { node: Text; start: number; end: number };
+
+function appendText(text: string, node: Text, slots: Slot[] | undefined, start: number) {
+  text += node.textContent ?? "";
+  slots?.push({ node, start, end: text.length });
+  return text;
+}
+
+/** One mounted Find read. Only actual Text contributes, including badges. */
+export function findParts(root: HTMLElement) {
+  const parts: Slot[] = [];
+  let text = "";
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const parent = node.parentElement;
+    if (!parent || !node.length) continue;
+    const hidden = parent.closest('[aria-hidden="true"]');
+    if (hidden && root.contains(hidden)) continue;
+    const control = parent.closest("button,input,textarea,select");
+    if (control && control !== root && !control.hasAttribute("data-inpage-find-text")) continue;
+    text = appendText(text, node, parts, text.length);
+  }
+
+  /** Ordered UTF-16 hits start on the right of a join and end on the left. */
+  function pieces(hits: { start: number; end: number }[], createRangeIn: (root: HTMLElement) => Range) {
+    const ranges: Range[] = [];
+    let left = 0, right = 0;
+    for (const { start, end } of hits) {
+      while (left < parts.length && parts[left].end <= start) left++;
+      while (right < parts.length && parts[right].end < end) right++;
+      const a = parts[left], b = parts[right];
+      if (!a || !b || start < a.start || end <= b.start) continue;
+      const range = createRangeIn(root);
+      range.setStart(a.node, start - a.start);
+      range.setEnd(b.node, end - b.start);
+      ranges.push(range);
+    }
+    return ranges;
+  }
+  return { text, parts, pieces };
+}
+
 type PlainClaim = { kind: "plain"; span: Span; spanMap?: SpanMap };
 export type Boundary = Pick<Range, "startContainer" | "startOffset">;
 
@@ -26,9 +67,8 @@ export class ShownText {
       const offset = node === container && request !== "inverse" ? request.startOffset : null;
       const start = text.length;
       if (node.nodeType === TEXT_NODE) {
-        text += node.textContent ?? "";
+        text = appendText(text, node as Text, slots, start);
         if (offset != null) caret = Math.min(text.length, start + Math.max(0, offset));
-        slots?.push({ node: node as Text, start, end: text.length });
       } else if (node.nodeType === ELEMENT_NODE) {
         const el = node as Element;
         const tag = el.tagName;
