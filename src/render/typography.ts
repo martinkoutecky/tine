@@ -29,34 +29,22 @@ const TYPO_MAP: Record<string, string> = {
   "---": "—", // U+2014 em dash
   "--": "–", // U+2013 en dash
 };
-const TYPO_RE = /<-->|<->|<--|-->|<-|->|=>|---|--/g;
+const TYPO_RE = new RegExp(Object.keys(TYPO_MAP).join("|"), "g");
 
-/** Replace ASCII arrow/dash sequences with their glyphs. Pure and idempotent-ish
- *  (the outputs contain none of the input triggers, so a second pass is a no-op). */
-export function typographic(text: string): string {
-  if (!text) return text;
-  return text.replace(TYPO_RE, (m) => TYPO_MAP[m] ?? m);
-}
+export interface TypoSeg { start: number; end: number; glyph: string }
 
-/** One replaced trigger: `[start, end)` UTF-16 indices into the SOURCE text and
- *  the glyph it becomes. Drives the click→caret span composition (render/spans.ts)
- *  so substituted plains stay exactly mappable instead of falling back. */
-export interface TypoSeg {
-  start: number;
-  end: number;
-  glyph: string;
-}
-
-/** The trigger matches `typographic()` replaces, in order. Empty ⇒ no change. */
+/** One trigger stream. Preview needs only positions, copy needs only text. */
 export function typographicSegments(text: string): TypoSeg[] {
-  if (!text) return [];
   const out: TypoSeg[] = [];
-  TYPO_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = TYPO_RE.exec(text))) {
-    out.push({ start: m.index, end: m.index + m[0].length, glyph: TYPO_MAP[m[0]] ?? m[0] });
+    out.push({ start: m.index, end: TYPO_RE.lastIndex, glyph: TYPO_MAP[m[0]] });
   }
   return out;
+}
+
+export function typographic(text: string): string {
+  return text.replace(TYPO_RE, m => TYPO_MAP[m]);
 }
 
 // --- "On type" mode: rewrite the SOURCE as you type (typographyMode === "type").

@@ -120,6 +120,7 @@ const READER_FILES: &[&str] = &[
     "src/render/quoteHighlight.ts",
     "src/render/queryItems.ts",
     "src/editor/cm6Preview.ts",
+    "src/render/previewItems.ts",
     "src/render/export/exportMarkup.ts",
     "src/text/queryMacro.ts",
     "src/editor/nearestLink.ts",

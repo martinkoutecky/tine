@@ -32,13 +32,13 @@ RENDERED_BLOCK_ATTR  # why: the toolbar restores its selection on a rerendered i
 RefBlocks
 Rendered
 SurfaceContext
-calloutLead
 captureReadingViewport  # why: hold reading position during page and code reflow; batch-crate-wrender-R1b
 createPinnedPathRecovery  # why: retry pinned page reads; batch-crate-wrender-R1b
 detectMacro
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 obsoleteJournalName  # why: retire obsolete journals in the sidebar; batch-crate-wrender-R1b
 pageForMissingTarget  # why: recover missing targets in page and sidebar views; batch-crate-wrender-R1b
+previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
 readingScrollerSelector  # why: find reading panes for code reflow; batch-crate-wrender-R1b
 refusedPageOpen  # why: check page open refusals; batch-crate-wrender-R1b
 renderBlocks

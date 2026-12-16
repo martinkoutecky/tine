@@ -1,6 +1,7 @@
+import { previewItems } from "../render/previewItems";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Decoration, EditorView } from "@codemirror/view";
-import { glyphDecorations, glyphWork, previewGlyphs } from "../editor/cm6Preview";
+import { glyphDecorations, glyphWork } from "../editor/cm6Preview";
 import { GlyphWidget, PreviewWidget } from "../editor/cm6PreviewWidget";
 import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
@@ -47,6 +48,22 @@ it("is on by default and shows the view's glyph while the caret is elsewhere, th
   expect(shown(), "a selection over a glyph shows what it copies").toBe("a -- b -> c");
   expect(editor.value()).toBe(raw);
   expect(node("typo").raw).toBe(raw);
+});
+
+it.each([
+  ["[**a -> b**](https://b.com)", "link", "a → b"],
+  ["a \\*b--c -> 😀", "plain", "a *b–c →"],
+])("draws glyphs inside the %s widget without independent decorations", (raw, kind, drawn) => {
+  const { spans, glyphs } = previewItems(raw, "md");
+  expect(spans[0].kind).toBe(kind);
+  expect(glyphs).toEqual([]);
+  const { view } = mount(raw);
+  const widget = new PreviewWidget(spans[0], raw, "md", null, "typo");
+  const el = widget.toDOM(view());
+  try {
+    expect(el.textContent).toContain(drawn);
+    if (kind === "link") expect(el.querySelector("strong")?.textContent).toBe(drawn);
+  } finally { widget.destroy(el); }
 });
 
 it("keeps code spans raw, as the view does", () => {
@@ -165,7 +182,7 @@ describe("glyph work per caret move", () => {
 
   it("(b) entering and leaving a trigger rebuilds only the glyphs in view", () => {
     const { editor, view } = mount(big, 0);
-    const inView = previewGlyphs(big, "md").filter(g => view().visibleRanges.some(r => g.from <= r.to && g.to >= r.from)).length;
+    const inView = previewItems(big, "md").glyphs.filter(g => view().visibleRanges.some(r => g.from <= r.to && g.to >= r.from)).length;
     expect(inView, "jsdom draws part of the block, not all of it").toBeLessThan(LINES);
     editor.select(at(5, 1));
     count();
@@ -187,7 +204,7 @@ describe("glyph work per caret move", () => {
 
   // No construct here, so a selection change is decided by the glyph check alone, not by a construct's reveal.
   const prose = Array.from({ length: LINES }, (_, i) => `line ${i} -- end`).join("\n");
-  const visibleGlyphs = (view: EditorView) => previewGlyphs(prose, "md").filter(g => view.visibleRanges.some(r => g.from <= r.to && g.to >= r.from)).length;
+  const visibleGlyphs = (view: EditorView) => previewItems(prose, "md").glyphs.filter(g => view.visibleRanges.some(r => g.from <= r.to && g.to >= r.from)).length;
 
   it("(e) select-all then collapse examines only the glyphs in view", () => {
     const { editor, view } = mount(prose, 0);
@@ -221,7 +238,7 @@ describe("glyph work per caret move", () => {
   });
 
   it("(d) a viewport examines only the glyphs inside it", () => {
-    const glyphs = previewGlyphs(big, "md");
+    const glyphs = previewItems(big, "md").glyphs;
     glyphWork.examined = 0;
     const from = at(1000, 0), to = at(1010, 0);
     const drawn = glyphDecorations(glyphs, [{ from, to }], [], [{ from: 0, to: 0 }], g => g);

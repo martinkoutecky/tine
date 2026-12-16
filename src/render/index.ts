@@ -3,7 +3,7 @@
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
 export { BodySourceContext } from "./shown";
-export { AstBody, calloutLead, renderBlocks } from "./body";
+export { AstBody, renderBlocks } from "./body";
 export { AncestorCrumb } from "./AncestorCrumb";
 export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";
@@ -21,3 +21,4 @@ export { ConflictFileRow } from "./JournalConflictFileRow";
 export { JournalFeedDays } from "./JournalFeedDays";
 export { PageLoadError, createPinnedPathRecovery, obsoleteJournalName, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
 export { captureReadingViewport, readingScrollerSelector } from "./readingViewportAnchor";
+export { previewItems } from "./previewItems";

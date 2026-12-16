@@ -1,7 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { typographic, typoTypeReplace } from "./typography";
+import { typographic, typographicSegments, typoTypeReplace } from "./typography";
 
 describe("typographic replacements", () => {
+  it("uses the same adjacent ASCII triggers and three-byte replacements on every pass", () => {
+    const triggers = ["<-->", "<->", "<--", "-->", "<-", "=>", "->", "---", "--"];
+    expect(typographicSegments("<-" + "->")).toEqual([{ start: 0, end: 4, glyph: "⟺" }]);
+    const raw = triggers.join("");
+    for (let pass = 0; pass < 2; pass++) {
+      const hits = typographicSegments(raw);
+      expect(hits.map(h => raw.slice(h.start, h.end))).toEqual(triggers);
+      expect(hits.map(h => h.glyph).join("")).toBe("⟺⟷⟵⟶←⇒→—–");
+      expect(typographic(raw)).toBe("⟺⟷⟵⟶←⇒→—–");
+      for (const hit of hits) expect(new TextEncoder().encode(hit.glyph)).toHaveLength(3);
+    }
+  });
   it("maps the core arrows and dashes", () => {
     expect(typographic("a -> b")).toBe("a → b");
     expect(typographic("a <- b")).toBe("a ← b");

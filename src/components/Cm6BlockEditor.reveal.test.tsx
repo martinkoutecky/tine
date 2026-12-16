@@ -1,3 +1,4 @@
+import { previewItems } from "../render/previewItems";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
@@ -8,7 +9,7 @@ import { loadSingle } from "../document/workingSet";
 import { startEditing, endEdit } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
 import { cm6PreviewCases } from "../tests/cm6PreviewCases";
-import { previewSpans } from "../editor/cm6Preview";
+
 
 let dispose: (() => void) | undefined;
 beforeAll(() => {
@@ -40,7 +41,7 @@ it("plain typing preserves editor configuration while publishing the draft", () 
 it.each(cm6PreviewCases)("$name renders outside, reveals inside/spanning, and preserves boundary bytes", async fixture => {
   const raw = fixture.raw ?? `before ${fixture.source} after`;
   const { root, editor } = mount(raw, fixture.format);
-  const span = previewSpans(raw, fixture.format).find(s => s.kind === fixture.kind);
+  const span = previewItems(raw, fixture.format).spans.find(s => s.kind === fixture.kind);
   expect(span, "lsdoc owns this construct").toBeDefined();
   const { from, to } = span!;
   const widget = () => root.querySelector(`[data-cm6-construct="${fixture.kind}"]`);
