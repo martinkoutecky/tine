@@ -109,18 +109,10 @@ pub(super) fn visit_blocks(
                     let r = whole_line(raw, r);
                     let index = out.property_regions.len();
                     out.property_regions.push(r);
-                    // lsdoc answers which lines are drawer delimiters, folded
-                    // ones (`:END: tail`) included (the frame check below).
-                    let mut delimiters = Vec::new();
-                    for d in drawers {
-                        for span in [d.open, d.close] {
-                            if let Some(line) = raw_range(raw, &Some(span), coords) {
-                                delimiters.push(whole_line(raw, line).0);
-                            }
-                        }
-                    }
-                    let lines = line_ranges(raw, r);
-                    if org && !drawers.is_empty() && !is_one_frame(raw, &lines, &delimiters) {
+                    if org
+                        && !drawers.is_empty()
+                        && !super::property_drawers::single_frame(raw, r, coords, drawers)
+                    {
                         out.opaque_regions.push(index);
                     }
                     // Each key keeps the spelling of its first accepted entry.
@@ -232,22 +224,6 @@ fn row_line(raw: &str, entry: Range) -> Option<Range> {
     let blank = |s: &str| s.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
     (blank(&raw[line.0..entry.0]) && blank(&raw[entry.1..line.1])).then_some(line)
 }
-/// Whether an Org property region is exactly one drawer whose opener is its
-/// first line and whose closer is its last, so the editor may drop that frame.
-/// `lines` are the region's LF lines; `delimiters` the line starts of its
-/// drawers' open and close spans.
-fn is_one_frame(raw: &str, lines: &[Range], delimiters: &[usize]) -> bool {
-    let (Some(first), Some(last), [open, close]) = (lines.first(), lines.last(), delimiters) else {
-        return false;
-    };
-    let marker = |line: &Range, opening| {
-        let text = line.slice(raw);
-        let text = text.strip_suffix('\n').unwrap_or(text);
-        super::is_property_drawer_marker(text.strip_suffix('\r').unwrap_or(text), opening)
-    };
-    *open == first.0 && *close == last.0 && marker(first, true) && marker(last, false)
-}
-
 fn visit_items(
     raw: &str,
     org: bool,

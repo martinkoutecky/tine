@@ -193,14 +193,10 @@ fn classify_in_context(
         }
     }
     if is_org {
-        for (index, range) in regions.property_regions.iter().enumerate() {
-            let mut entries = own().filter(|p| p.region == index).peekable();
-            if entries.peek().is_none() || !entries.all(|p| hide.hides_for_comment(&p.key, comment))
-            {
-                continue;
+        if let Some(frame) = regions.hidden_frame(|p| hide.hides_for_comment(&p.key, comment)) {
+            for at in frame {
+                class[line_at(at)] = Line::Dropped;
             }
-            class[line_at(range.0)] = Line::Dropped;
-            class[line_at(range.0.max(range.1.saturating_sub(1)))] = Line::Dropped;
         }
     }
     Classified { lines, class }

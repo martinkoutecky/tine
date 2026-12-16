@@ -323,7 +323,6 @@ pub fn tine_text::block_regions::from_blocks_with_planning(&str, bool, &tine_tex
 pub fn tine_text::block_regions::header_tokens(&str, bool) -> tine_text::block_regions::Header
 pub fn tine_text::block_regions::is_collapsed(&str, bool) -> bool
 pub fn tine_text::block_regions::is_linkable_property_separator(char) -> bool
-pub fn tine_text::block_regions::is_property_drawer_marker(&str, bool) -> bool
 pub fn tine_text::block_regions::local_asset_target(&str) -> bool
 pub fn tine_text::block_regions::may_have_logbook(&str) -> bool
 pub fn tine_text::block_regions::nested_reference_names(&str) -> alloc::vec::Vec<alloc::string::String>
