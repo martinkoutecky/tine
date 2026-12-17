@@ -16,16 +16,9 @@ function brandTarget<T extends NamedPageLocation>(location: T): T & IntentBrand 
 }
 
 /** Branded exact physical file target. Rejects blank widened paths at runtime. */
-export function fromFile<P extends string>(
-  path: NonEmptyPath<P>,
-  name: string,
-  pageKind: PageKind,
-  block?: string,
-): FileTarget & { block?: string } {
-  const trimmed = typeof path === "string" ? path.trim() : "";
-  if (!trimmed) throw new Error("names.fromFile: file path cannot be blank");
-  const location = { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) };
-  return location as FileTarget & { block?: string };
+export function fromFile<P extends string>(path: NonEmptyPath<P>, name: string, pageKind: PageKind, block?: string): FileTarget & { block?: string } {
+  if (typeof path !== "string" || !path.trim()) throw new Error("names.fromFile: file path cannot be blank");
+  return { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) } as FileTarget & { block?: string };
 }
 
 /** Branded target from a typed row (inventory, switcher, query, Recent, namespace, reference).
@@ -57,27 +50,17 @@ export function fromGuide(titleOrName: string, block?: string): BrandedPageTarge
 }
 
 /** Branded target for an ordinary named page (rename result, Welcome, PDF notes, etc.). */
-export function fromNamedPage(
-  name: string,
-  opts?: { readonly block?: string; readonly blockPos?: number[] },
-): BrandedPageTarget & { block?: string; blockPos?: number[] } {
+export function fromNamedPage(name: string, opts?: { readonly block?: string; readonly blockPos?: number[] }): BrandedPageTarget & { block?: string; blockPos?: number[] } {
   return fromRow({ name, pageKind: "page", ...opts });
 }
 
 /** Branded target for a journal day addressed by its formatted title. */
-export function fromJournalTitle(
-  name: string,
-  opts?: { readonly block?: string; readonly blockPos?: number[] },
-): BrandedPageTarget & { block?: string; blockPos?: number[] } {
+export function fromJournalTitle(name: string, opts?: { readonly block?: string; readonly blockPos?: number[] }): BrandedPageTarget & { block?: string; blockPos?: number[] } {
   return fromRow({ name, pageKind: "journal", ...opts });
 }
 
 /** Branded target for a block reference on a page or exact file. */
-export function fromBlockRef(
-  ref: { readonly page: string; readonly pageKind: PageKind; readonly path?: string },
-  block?: string,
-  blockPos?: number[],
-): BrandedPageTarget & { block?: string; blockPos?: number[] } {
+export function fromBlockRef(ref: { readonly page: string; readonly pageKind: PageKind; readonly path?: string }, block?: string, blockPos?: number[]): BrandedPageTarget & { block?: string; blockPos?: number[] } {
   return fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block, blockPos });
 }
 
@@ -131,10 +114,7 @@ export function open<TResult>(intent: NameIntent, where: PlacementWhere, port: P
 }
 
 /** Adopt a host read reply against a held target and produce a sealed `AdmittedSlot` or refusal. */
-export function adopt(
-  target: BrandedPageTarget,
-  reply: PageRead | null,
-): AdmittedSlot | NameRefusal {
+export function adopt(target: BrandedPageTarget, reply: PageRead | null): AdmittedSlot | NameRefusal {
   if (!reply) return { kind: "refused", reason: "missing" };
   if (target.day !== undefined && (reply.day !== target.day || (reply.id !== target.path && !target.proposed))) {
     return { kind: "refused", reason: "day-mismatch" };
@@ -143,9 +123,7 @@ export function adopt(
     return { kind: "refused", reason: "path-mismatch" };
   }
   return {
-    name: reply.name,
-    kind: reply.kind,
-    path: reply.id || null,
+    name: reply.name, kind: reply.kind, path: reply.id || null,
     ...(reply.day !== undefined ? { day: reply.day } : {}),
     ...(reply.proposed ? { proposed: true } : {}),
   } as AdmittedSlot;
@@ -153,10 +131,7 @@ export function adopt(
 
 /** Whether a loaded working-set page slot holds `target` (exact day/proposal, pinned path,
  *  or inventory owner for a pathless target). O(1). */
-export function matches(
-  held: LoadedSlotLike | null | undefined,
-  target: BrandedPageTarget,
-): boolean {
+export function matches(held: LoadedSlotLike | null | undefined, target: BrandedPageTarget): boolean {
   if (target.day !== undefined) {
     return !!held && held.day === target.day && (held.id === target.path ||
       (target.proposed === true && held.proposalPath === target.path && held.day === target.day));
@@ -168,11 +143,7 @@ export function matches(
 
 /** Whether two routes reach the same destination for tab reuse (exact history equality
  *  remains separate). Never equates a same-name stray with its canonical owner. */
-export function sameDestination(
-  a: Route,
-  b: Route,
-  exactEqual: (left: Route, right: Route) => boolean,
-): boolean {
+export function sameDestination(a: Route, b: Route, exactEqual: (left: Route, right: Route) => boolean): boolean {
   if (exactEqual(a, b)) return true;
   if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
   if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
@@ -207,11 +178,7 @@ export function missingTargetDisposition(target: BrandedPageTarget): MissingTarg
 
 /** Dispatch a missing-target read through `missingTargetDisposition`, creating an
  *  empty placeholder or retiring an obsolete journal target via caller hooks. */
-export function resolveMissingTarget<T>(
-  target: BrandedPageTarget,
-  createEmpty: (name: string, pageKind: PageKind) => T,
-  retire: (target: BrandedPageTarget) => void,
-): T | null {
+export function resolveMissingTarget<T>(target: BrandedPageTarget, createEmpty: (name: string, pageKind: PageKind) => T, retire: (target: BrandedPageTarget) => void): T | null {
   const disp = missingTargetDisposition(target);
   if (disp.kind === "empty") return createEmpty(disp.name, disp.pageKind);
   if (disp.kind === "retire") retire(disp.target);
@@ -226,15 +193,8 @@ export function adoptsPathRead(r: PageRouteLike, dto: PageRead | null): boolean 
 }
 
 /** Whether an external reload reads by exact path or by typed name. */
-export function externalReloadPath(
-  change: { readonly name: string; readonly path?: string },
-  loadedName: string | undefined,
-  loaded: { readonly day?: number } | undefined,
-  own: boolean,
-): string | null {
-  return change.path && loadedName && (loaded?.day !== undefined || own || loadedName !== change.name)
-    ? change.path
-    : null;
+export function externalReloadPath(change: { readonly name: string; readonly path?: string }, loadedName: string | undefined, loaded: { readonly day?: number } | undefined, own: boolean): string | null {
+  return change.path && loadedName && (loaded?.day !== undefined || own || loadedName !== change.name) ? change.path : null;
 }
 
 /** Branded page route when duplicating a Journals feed pane into a split. */

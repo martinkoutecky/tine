@@ -90,6 +90,10 @@ pub fn summarize_names(shown: impl Iterator<Item = String>) -> (Vec<String>, usi
     (listed, count)
 }
 
+fn name_or_id(facts: &dyn RenameGraphFacts, id: &PageId) -> String {
+    facts.name_of(id).unwrap_or_else(|| id.as_str().to_owned())
+}
+
 /// Compute the complete [`Effect`] of a planned rename or merge: the changed
 /// pages and every link retarget produced by overlaying dropped, moved,
 /// respelled and released claims onto the same [`Inventory`] resolver (T13).
@@ -104,16 +108,13 @@ pub fn plan_effects(
     let mut ids: Vec<&PageId> = plan
         .moves
         .keys()
-        .chain(plan.candidates.iter())
-        .chain(plan.moved_titles_to_rebind.iter())
-        .chain(plan.merge.iter().flat_map(|(a, b)| [*a, *b]))
+        .chain(plan.candidates)
+        .chain(plan.moved_titles_to_rebind)
+        .chain(plan.merge.into_iter().flat_map(|(a, b)| [a, b]))
         .collect();
     ids.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
     ids.dedup();
-    let shown = ids
-        .into_iter()
-        .map(|id| facts.name_of(id).unwrap_or_else(|| id.as_str().to_owned()));
-    let (pages, page_count) = summarize_names(shown);
+    let (pages, page_count) = summarize_names(ids.into_iter().map(|id| name_or_id(facts, id)));
     Ok(Effect {
         pages,
         page_count,
@@ -129,24 +130,20 @@ fn compute_retargets(
     facts: &mut impl RenameGraphFacts,
 ) -> io::Result<Vec<Retarget>> {
     let claims = inventory.claims();
-    let (source, survivor) = match plan.merge {
-        Some((source, survivor)) => (Some(source), Some(survivor)),
-        None => (None, None),
-    };
+    let (source, survivor) = plan.merge.unzip();
     let moved = |id: &PageId| plan.moves.get(id).map(|to| PageId::from(to.as_str()));
     let lands = |id: &PageId| match survivor.filter(|_| Some(id) == source) {
         Some(survivor) => survivor.clone(),
         None => moved(id).unwrap_or_else(|| id.clone()),
     };
     let shown = |id: &PageId, facts: &dyn RenameGraphFacts| {
-        let renamed = plan.renamed.iter().find(|page| {
-            page.path
-                .is_some_and(|path| moved(&PageId::from(path)).as_ref() == Some(id))
-        });
-        renamed.map_or_else(
-            || facts.name_of(id).unwrap_or_else(|| id.as_str().to_owned()),
-            |page| page.to.to_owned(),
-        )
+        plan.renamed
+            .iter()
+            .find(|p| {
+                p.path
+                    .is_some_and(|path| moved(&PageId::from(path)).as_ref() == Some(id))
+            })
+            .map_or_else(|| name_or_id(facts, id), |page| page.to.to_owned())
     };
     let gained: Vec<(&str, PageId)> = plan
         .renamed
@@ -165,11 +162,7 @@ fn compute_retargets(
         .chain(plan.renamed.iter().map(|page| page.to.to_owned()))
         .chain((!released.is_empty()).then(|| typed.to_owned()))
         .collect();
-    let (mut seen, mut rows, mut site_cache): (
-        HashSet<String>,
-        Vec<Retarget>,
-        HashMap<PageId, FileSiteSummary>,
-    ) = (HashSet::new(), Vec::new(), HashMap::new());
+    let (mut seen, mut rows, mut site_cache) = (HashSet::new(), Vec::new(), HashMap::new());
     for name in affected {
         if map_page_name(&name, plan.lookup).is_some() {
             continue;
@@ -192,10 +185,8 @@ fn compute_retargets(
         let dropped = name_key == page_key(typed);
         let mut respelled = Vec::new();
         for from in given.get(&name_key).into_iter().flatten() {
-            let from_owners = claims.simulate_owners(from);
-            for id in from_owners.declarers() {
-                let summary = cached_sites(&mut site_cache, facts, id)?;
-                if !summary.skipped {
+            for id in claims.simulate_owners(from).declarers() {
+                if !cached_sites(&mut site_cache, facts, id)?.skipped {
                     respelled.push(id.clone());
                 }
             }
@@ -218,10 +209,7 @@ fn compute_retargets(
             let declares = before.declarers().contains(&id) || Some(&id) == source;
             if !declares || {
                 let summary = cached_sites(&mut site_cache, facts, &id)?;
-                before
-                    .spellings()
-                    .iter()
-                    .any(|key| summary.keys.contains(key))
+                before.spellings().iter().any(|k| summary.keys.contains(k))
             } {
                 pages.insert(lands(&id));
             }
@@ -229,9 +217,7 @@ fn compute_retargets(
         let (listed, page_count) = summarize_names(pages.iter().map(|id| shown(id, facts)));
         if page_count > 0 {
             rows.push(Retarget {
-                before: facts
-                    .name_of(was)
-                    .unwrap_or_else(|| was.as_str().to_owned()),
+                before: name_or_id(facts, was),
                 after: will.map_or_else(|| name.clone(), |id| shown(id, facts)),
                 name,
                 pages: listed,
@@ -268,16 +254,10 @@ pub fn released_alias_retarget(
     }
     let mut referrers = facts.explicit_referrers(before.spellings());
     referrers.retain(|id| id != day);
-    let (pages, page_count) = summarize_names(
-        referrers
-            .iter()
-            .map(|id| facts.name_of(id).unwrap_or_else(|| id.as_str().to_owned())),
-    );
+    let (pages, page_count) = summarize_names(referrers.iter().map(|id| name_or_id(facts, id)));
     (page_count > 0).then(|| Retarget {
         name: name.to_owned(),
-        before: facts
-            .name_of(day)
-            .unwrap_or_else(|| day.as_str().to_owned()),
+        before: name_or_id(facts, day),
         after: name.to_owned(),
         pages,
         page_count,

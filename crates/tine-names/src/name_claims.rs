@@ -3,14 +3,117 @@ use crate::identity::{compare_page_claimants, Day, FileId, PageEntry, PageId, Pa
 use crate::{AliasClaims, RealPageOwners};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use tine_base::key_fold::page_key;
+use std::sync::{Arc, OnceLock};
+use tine_base::key_fold::{key_boundary, page_key, PageKey};
 use tine_base::persistent::Map;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 
 pub(crate) type ClaimantBuckets = Map<(bool, String), Vec<PageEntry>>;
 pub(crate) type ClaimantByPath = Map<PathBuf, (PageKind, String)>;
+
+/// In-place O(N log N) introsort (median-of-3 quicksort with heapsort fallback)
+/// keeping `wasm-core` within its byte ceiling without sacrificing sort speed.
+fn introsort<T, F: Fn(&T, &T) -> std::cmp::Ordering>(a: &mut [T], cmp: &F) {
+    fn sift<T, F: Fn(&T, &T) -> std::cmp::Ordering>(a: &mut [T], mut root: usize, cmp: &F) {
+        while 2 * root + 1 < a.len() {
+            let mut child = 2 * root + 1;
+            if child + 1 < a.len() && cmp(&a[child], &a[child + 1]).is_lt() {
+                child += 1;
+            }
+            if cmp(&a[root], &a[child]).is_lt() {
+                a.swap(root, child);
+                root = child;
+            } else {
+                break;
+            }
+        }
+    }
+    fn sort<T, F: Fn(&T, &T) -> std::cmp::Ordering>(mut a: &mut [T], mut depth: u32, cmp: &F) {
+        while a.len() > 16 {
+            if depth == 0 {
+                for start in (0..a.len() / 2).rev() {
+                    sift(a, start, cmp);
+                }
+                for end in (1..a.len()).rev() {
+                    a.swap(0, end);
+                    sift(&mut a[..end], 0, cmp);
+                }
+                return;
+            }
+            depth -= 1;
+            let (mid, last) = (a.len() / 2, a.len() - 1);
+            if cmp(&a[mid], &a[0]).is_lt() {
+                a.swap(0, mid);
+            }
+            if cmp(&a[last], &a[0]).is_lt() {
+                a.swap(0, last);
+            }
+            if cmp(&a[last], &a[mid]).is_lt() {
+                a.swap(mid, last);
+            }
+            a.swap(mid, last);
+            let mut store = 0;
+            for i in 0..last {
+                if cmp(&a[i], &a[last]).is_lt() {
+                    a.swap(i, store);
+                    store += 1;
+                }
+            }
+            a.swap(store, last);
+            let (left, right) = a.split_at_mut(store);
+            let right = &mut right[1..];
+            if left.len() < right.len() {
+                sort(left, depth, cmp);
+                a = right;
+            } else {
+                sort(right, depth, cmp);
+                a = left;
+            }
+        }
+        for i in 1..a.len() {
+            let mut j = i;
+            while j > 0 && cmp(&a[j], &a[j - 1]).is_lt() {
+                a.swap(j, j - 1);
+                j -= 1;
+            }
+        }
+    }
+    let depth = 2 * (usize::BITS - a.len().leading_zeros());
+    sort(a, depth, cmp);
+}
+
+/// Folded page key without heap allocation for ASCII inputs up to 128 bytes.
+pub(crate) enum FoldedKey {
+    Inline([u8; 128], u8),
+    Heap(PageKey),
+}
+
+impl FoldedKey {
+    #[inline(never)]
+    pub(crate) fn fold(name: &str) -> Self {
+        let trimmed = key_boundary(name);
+        if trimmed.is_ascii() && trimmed.len() <= 128 {
+            let mut buf = [0u8; 128];
+            for (dst, &src) in buf.iter_mut().zip(trimmed.as_bytes()) {
+                *dst = src.to_ascii_lowercase();
+            }
+            Self::Inline(buf, trimmed.len() as u8)
+        } else {
+            Self::Heap(page_key(name))
+        }
+    }
+
+    #[inline]
+    pub(crate) fn as_str(&self) -> &str {
+        match self {
+            Self::Inline(buf, len) => {
+                std::str::from_utf8(&buf[..usize::from(*len)]).unwrap_or_default()
+            }
+            Self::Heap(key) => key.as_str(),
+        }
+    }
+}
 
 /// Indexed physical winner per journal day, maintained in bulk and per changed
 /// path under [`compare_page_claimants`].
@@ -26,25 +129,28 @@ impl DayIndex {
         journals_dir: &str,
         entries: impl IntoIterator<Item = &'a PageEntry>,
     ) -> Self {
-        let mut items: Vec<(Day, PageEntry)> = Vec::new();
-        for entry in entries {
-            if entry.kind != PageKind::Journal || entry.rel_path.is_none() {
-                continue;
-            }
-            let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) else {
-                continue;
-            };
-            match items.binary_search_by_key(&day, |(d, _)| *d) {
-                Ok(i) => {
-                    if compare_page_claimants(journals_dir, entry, &items[i].1).is_lt() {
-                        items[i].1 = entry.clone();
-                    }
-                }
-                Err(i) => items.insert(i, (day, entry.clone())),
+        let items: Vec<(Day, &'a PageEntry)> = entries
+            .into_iter()
+            .filter(|e| e.kind == PageKind::Journal && e.rel_path.is_some())
+            .filter_map(|e| Some((Day::from_ordinal(e.date_key?).ok()?, e)))
+            .collect();
+        Self::finalize_days(journals_dir, items)
+    }
+
+    #[inline(never)]
+    fn finalize_days(journals_dir: &str, mut items: Vec<(Day, &PageEntry)>) -> Self {
+        introsort(&mut items, &|(da, a), (db, b)| {
+            da.cmp(db)
+                .then_with(|| compare_page_claimants(journals_dir, a, b))
+        });
+        let mut days: Vec<(Day, PageEntry)> = Vec::with_capacity(items.len());
+        for (d, e) in items {
+            if days.last().is_none_or(|(last, _)| *last != d) {
+                days.push((d, e.clone()));
             }
         }
         Self {
-            days: Arc::new(items),
+            days: Arc::new(days),
             outside: None,
         }
     }
@@ -156,55 +262,45 @@ impl DayIndex {
         }
         self.outside = None;
         for path in paths {
-            let days = [
+            for entry in [
                 current.physical.claimant_at(path),
                 old.physical.claimant_at(path),
             ]
             .into_iter()
             .flatten()
-            .filter(|entry| entry.kind == PageKind::Journal)
-            .filter_map(|entry| entry.date_key.and_then(|d| Day::from_ordinal(d).ok()));
-            for day in days {
-                let winner = current
-                    .physical
-                    .day_winner_in_bucket(&current.format.title(day.date()), day)
-                    .cloned();
-                self.set_day(day, winner);
+            .filter(|e| e.kind == PageKind::Journal)
+            {
+                if let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) {
+                    let winner = current
+                        .physical
+                        .day_winner_in_bucket(&current.format.title(day.date()), day)
+                        .cloned();
+                    self.set_day(day, winner);
+                }
             }
         }
     }
 }
 
-/// Persistent physical claim buckets and path index owned by `tine-names`.
+/// Persistent physical claim buckets and lazy path index owned by `tine-names`.
 ///
 /// Fields stay private so callers cannot forge buckets or bypass claimant ranking.
 #[derive(Clone, Default)]
 pub struct PhysicalClaims {
     pub(crate) buckets: ClaimantBuckets,
-    pub(crate) paths: ClaimantByPath,
+    pub(crate) paths: Arc<OnceLock<ClaimantByPath>>,
 }
 
 impl PhysicalClaims {
-    /// Build ordered physical claim buckets and path map in one pass.
+    /// Build ordered physical claim buckets in one pass; path index builds lazily on first path read.
     pub fn build(journals_dir: &str, entries: &[PageEntry]) -> Self {
-        Self::build_buckets_only(journals_dir, entries, false)
-            .expect("non-unique build always succeeds")
+        Self::build_from_iter(journals_dir, &mut entries.iter(), entries.len())
     }
 
     pub(crate) fn build_unique_buckets(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
-        Self::build_buckets_only(journals_dir, entries, true)
-    }
-
-    fn build_buckets_only(
-        journals_dir: &str,
-        entries: &[PageEntry],
-        reject_dups: bool,
-    ) -> Option<Self> {
         let mut built = Self::default();
         for entry in entries {
-            if reject_dups
-                && (entry.path.as_os_str().is_empty() || built.paths.get(&entry.path).is_some())
-            {
+            if entry.path.as_os_str().is_empty() || built.contains_path(&entry.path) {
                 return None;
             }
             built.patch_buckets(journals_dir, true, entry);
@@ -212,10 +308,69 @@ impl PhysicalClaims {
         Some(built)
     }
 
-    /// Patch buckets and path map for `changes` without updating `days`.
+    #[inline(never)]
+    fn build_from_iter<'a>(
+        journals_dir: &str,
+        entries: &mut dyn Iterator<Item = &'a PageEntry>,
+        hint: usize,
+    ) -> Self {
+        let mut keyed: Vec<(bool, String, &'a PageEntry)> = Vec::with_capacity(hint);
+        for entry in entries {
+            keyed.push((
+                entry.kind == PageKind::Journal,
+                page_key(&entry.name).into_string(),
+                entry,
+            ));
+        }
+        introsort(&mut keyed, &|a, b| {
+            (a.0, a.1.as_str())
+                .cmp(&(b.0, b.1.as_str()))
+                .then_with(|| compare_page_claimants(journals_dir, a.2, b.2))
+        });
+        let mut rows: Vec<((bool, String), Vec<PageEntry>)> = Vec::with_capacity(keyed.len());
+        for (j, k, entry) in keyed {
+            if let Some(last) = rows.last_mut().filter(|((lj, lk), _)| *lj == j && *lk == k) {
+                last.1.push(entry.clone());
+            } else {
+                rows.push(((j, k), vec![entry.clone()]));
+            }
+        }
+        Self {
+            buckets: Map::from_sorted_unique(rows),
+            paths: Arc::new(OnceLock::new()),
+        }
+    }
+
+    #[inline(never)]
+    fn paths_map(&self) -> &ClaimantByPath {
+        self.paths.get_or_init(|| {
+            let mut map = Map::new();
+            for e in self.all_entries() {
+                map.insert(e.path.clone(), (e.kind, e.name.clone()));
+            }
+            map
+        })
+    }
+
+    #[inline(never)]
+    fn paths_mut(&mut self) -> &mut ClaimantByPath {
+        if Arc::get_mut(&mut self.paths)
+            .and_then(OnceLock::get_mut)
+            .is_none()
+        {
+            let map = self.paths_map().clone();
+            self.paths = Arc::new(OnceLock::from(map));
+        }
+        Arc::get_mut(&mut self.paths)
+            .and_then(OnceLock::get_mut)
+            .unwrap()
+    }
+
     pub(crate) fn patch_buckets(&mut self, journals_dir: &str, present: bool, entry: &PageEntry) {
         let path = &entry.path;
-        if let Some((old_kind, old_name)) = self.paths.get(path).cloned() {
+        let old = self.paths_mut().get(path).cloned();
+        self.paths_mut().remove(path);
+        if let Some((old_kind, old_name)) = old {
             let old_key = (
                 old_kind == PageKind::Journal,
                 page_key(&old_name).into_string(),
@@ -227,10 +382,8 @@ impl PhysicalClaims {
                 }
             }
         }
-        self.paths.remove(path);
-
         if present {
-            self.paths
+            self.paths_mut()
                 .insert(path.clone(), (entry.kind, entry.name.clone()));
             let key = (
                 entry.kind == PageKind::Journal,
@@ -267,68 +420,54 @@ impl PhysicalClaims {
         entries: &[PageEntry],
         replace: impl Fn(&PageEntry) -> bool,
     ) -> Self {
-        let journal = kind == PageKind::Journal;
-        let replace = &replace;
-        let fresh_paths: HashSet<&Path> = entries.iter().map(|e| e.path.as_path()).collect();
-        let mut kept: Vec<PageEntry> = self
-            .buckets
-            .iter()
-            .flat_map(|((is_j, _), rows)| {
-                let is_j = *is_j;
-                let fresh = &fresh_paths;
-                rows.iter()
-                    .filter(move |row| {
-                        !fresh.contains(row.path.as_path()) && (is_j != journal || !replace(row))
-                    })
-                    .cloned()
-            })
-            .collect();
-        kept.extend(entries.iter().cloned());
-        Self::build(journals_dir, &kept)
+        let fresh: HashSet<&Path> = entries.iter().map(|e| e.path.as_path()).collect();
+        let kept = self.buckets.values().flatten().filter(|row| {
+            !fresh.contains(row.path.as_path()) && (row.kind != kind || !replace(row))
+        });
+        Self::build_from_iter(
+            journals_dir,
+            &mut kept.chain(entries),
+            entries.len() + self.buckets.len(),
+        )
     }
 
     /// The winning physical journal claimant for `day` inside `title`'s bucket.
     pub fn day_winner_in_bucket(&self, title: &str, day: Day) -> Option<&PageEntry> {
-        self.buckets
-            .get(&(true, page_key(title).into_string()))
-            .and_then(|bucket| {
-                bucket
-                    .iter()
-                    .find(|e| e.date_key == Some(day.ordinal()) && e.rel_path.is_some())
-            })
+        self.bucket_raw(title, PageKind::Journal)
+            .iter()
+            .find(|e| e.date_key == Some(day.ordinal()) && e.rel_path.is_some())
     }
 
     /// Look up the physical entry indexed at filesystem `path`.
     pub fn claimant_at(&self, path: &Path) -> Option<&PageEntry> {
-        let (kind, name) = self.paths.get(path)?;
-        self.buckets
-            .get(&(*kind == PageKind::Journal, page_key(name).into_string()))?
+        let (kind, name) = self.paths_map().get(path)?;
+        self.bucket_raw(name, *kind)
             .iter()
             .find(|entry| entry.path == path)
     }
 
     /// Whether `path` is present in the physical claim index.
     pub fn contains_path(&self, path: &Path) -> bool {
-        self.paths.contains_key(path)
+        self.paths_map().contains_key(path)
     }
 
     /// The recorded `(kind, effective_name)` for `path`, if present.
     pub fn name_of_path(&self, path: &Path) -> Option<(PageKind, &str)> {
-        self.paths
+        self.paths_map()
             .get(path)
             .map(|(kind, name)| (*kind, name.as_str()))
     }
 
     /// Iterate over all indexed physical page paths in this generation.
     pub fn all_paths(&self) -> impl Iterator<Item = &PathBuf> {
-        self.paths.iter().map(|(path, _)| path)
+        self.paths_map().iter().map(|(path, _)| path)
     }
 
     /// Journal buckets with more than one claimant (for full snapshot reconciliation).
     pub fn contested_journal_buckets(&self) -> Vec<Vec<PageEntry>> {
         self.buckets
             .iter()
-            .filter(|((journal, _), entries)| *journal && entries.len() > 1)
+            .filter(|((is_journal, _), entries)| *is_journal && entries.len() > 1)
             .map(|(_, entries)| entries.clone())
             .collect()
     }
@@ -341,17 +480,18 @@ impl PhysicalClaims {
     ) -> Vec<Vec<PageEntry>> {
         let mut keys = HashSet::new();
         for path in paths {
-            for found in [self.paths.get(path), old.and_then(|o| o.paths.get(path))]
-                .into_iter()
-                .flatten()
-            {
-                if found.0 == PageKind::Journal {
-                    keys.insert((true, page_key(&found.1).into_string()));
+            let entries = [
+                self.paths_map().get(path),
+                old.and_then(|o| o.paths_map().get(path)),
+            ];
+            for (kind, name) in entries.into_iter().flatten() {
+                if *kind == PageKind::Journal {
+                    keys.insert((true, page_key(name).into_string()));
                 }
             }
         }
         keys.into_iter()
-            .filter_map(|key| self.buckets.get(&key).cloned())
+            .filter_map(|k| self.buckets.get(&k).cloned())
             .collect()
     }
 
@@ -380,19 +520,19 @@ impl PhysicalClaims {
 
     /// Whether a cold-discovery cache already holds a bucket for `(name, kind)`.
     pub fn has_discovered_bucket(&self, name: &str, kind: PageKind) -> bool {
-        self.buckets
-            .contains_key(&(kind == PageKind::Journal, page_key(name).into_string()))
+        let key = FoldedKey::fold(name);
+        self.get_bucket(key.as_str(), kind).is_some()
     }
 
     /// Persistent map clones for launch-checkpoint serialization (FORMAT 47).
-    /// O(1) structural clone; carries no construction authority.
+    /// Carries no construction authority.
     pub fn checkpoint_maps(
         &self,
     ) -> (
         Map<(bool, String), Vec<PageEntry>>,
         Map<PathBuf, (PageKind, String)>,
     ) {
-        (self.buckets.clone(), self.paths.clone())
+        (self.buckets.clone(), self.paths_map().clone())
     }
 
     /// Reconstruct physical claims from a verified launch checkpoint (FORMAT 47),
@@ -402,43 +542,49 @@ impl PhysicalClaims {
         buckets: &Map<(bool, String), Vec<PageEntry>>,
         paths: &Map<PathBuf, (PageKind, String)>,
     ) -> Self {
-        let restored_buckets: Map<(bool, String), Vec<PageEntry>> = buckets
+        let rows = buckets
             .iter()
-            .map(|(key, entries)| {
-                let entries: Vec<PageEntry> = entries
+            .map(|(k, entries)| {
+                let restored = entries
                     .iter()
                     .cloned()
-                    .map(|mut entry| {
-                        if entry.rel_path.is_some() {
-                            entry.path = root.join(entry.rel_path_str());
+                    .map(|mut e| {
+                        if e.rel_path.is_some() {
+                            e.path = root.join(e.rel_path_str());
                         }
-                        entry
+                        e
                     })
                     .collect();
-                (key.clone(), entries)
+                (k.clone(), restored)
             })
             .collect();
         Self {
-            buckets: restored_buckets,
-            paths: paths.clone(),
+            buckets: Map::from_sorted_unique(rows),
+            paths: Arc::new(OnceLock::from(paths.clone())),
         }
     }
 
+    fn get_bucket(&self, key: &str, kind: PageKind) -> Option<&[PageEntry]> {
+        let j = kind == PageKind::Journal;
+        self.buckets
+            .get_by(|(bj, bk)| (j, key).cmp(&(*bj, bk.as_str())))
+            .map(Vec::as_slice)
+    }
+
     pub(crate) fn bucket_raw(&self, name: &str, kind: PageKind) -> &[PageEntry] {
-        self.bucket_by_key(page_key(name).as_str(), kind)
+        let key = FoldedKey::fold(name);
+        self.bucket_by_key(key.as_str(), kind)
     }
 
     pub(crate) fn bucket_by_key(&self, key: &str, kind: PageKind) -> &[PageEntry] {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::name_index_read();
-        self.buckets
-            .get(&(kind == PageKind::Journal, key.to_owned()))
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+        self.get_bucket(key, kind).unwrap_or_default()
     }
 
     pub(crate) fn both_buckets(&self, journals_dir: &str, name: &str) -> Vec<PageEntry> {
-        self.both_buckets_by_key(journals_dir, page_key(name).as_str())
+        let key = FoldedKey::fold(name);
+        self.both_buckets_by_key(journals_dir, key.as_str())
     }
 
     pub(crate) fn both_buckets_by_key(&self, journals_dir: &str, key: &str) -> Vec<PageEntry> {
@@ -600,14 +746,13 @@ impl Claims {
         let day = lookup.day.map(JournalDate::from_ordinal);
         let spellings = match day {
             Some(day) => {
-                let mut keys: Vec<String> = std::iter::once(lookup.name.as_ref().to_owned())
-                    .chain(self.format.spellings(day))
-                    .map(|spelling| page_key(&spelling).into_string())
-                    .collect();
-                keys.push(page_key(name).into_string());
                 let mut seen = HashSet::new();
-                keys.retain(|key| seen.insert(key.clone()));
-                keys
+                std::iter::once(lookup.name.as_ref().to_owned())
+                    .chain(self.format.spellings(day))
+                    .chain(std::iter::once(name.to_owned()))
+                    .map(|s| page_key(&s).into_string())
+                    .filter(|k| seen.insert(k.clone()))
+                    .collect()
             }
             None => vec![page_key(name).into_string()],
         };
@@ -620,18 +765,17 @@ impl Claims {
     }
 
     pub(crate) fn select_physical(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+        let both = || {
+            self.physical
+                .both_buckets(&self.config.journals_dir, &lookup.name)
+        };
         select_claimants_from(
             lookup,
             || match lookup.kind {
                 Some(kind) => self.physical.bucket_raw(&lookup.name, kind).to_vec(),
-                None => self
-                    .physical
-                    .both_buckets(&self.config.journals_dir, &lookup.name),
+                None => both(),
             },
-            || {
-                self.physical
-                    .both_buckets(&self.config.journals_dir, &lookup.name)
-            },
+            both,
         )
     }
 
@@ -656,13 +800,10 @@ impl Claims {
     pub(crate) fn opening_real_entry(&self, key: &str) -> Option<&PageEntry> {
         match &self.ordinary {
             OrdinaryClaims::Parsed(owners) => owners.opening_entry(key),
-            OrdinaryClaims::Mask(_) => {
-                let both = self
-                    .physical
-                    .both_buckets_by_key(&self.config.journals_dir, key);
-                let first = both.first()?;
-                self.physical.claimant_at(&first.path)
-            }
+            OrdinaryClaims::Mask(_) => [PageKind::Page, PageKind::Journal]
+                .into_iter()
+                .filter_map(|kind| self.physical.bucket_by_key(key, kind).first())
+                .min_by(|a, b| compare_page_claimants(&self.config.journals_dir, a, b)),
         }
     }
 

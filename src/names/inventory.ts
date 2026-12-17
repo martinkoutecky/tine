@@ -46,15 +46,19 @@ export function ownerFileOf(target: ResolvedWire | null | undefined): string | u
   return undefined;
 }
 
+function ownerRowForKey(index: ReturnType<typeof readInventoryKey>, key: string): PageInventoryEntryWire | undefined {
+  const pageRow = index?.pages.get(key);
+  const journalRow = index?.journals.get(key);
+  return pageRow?.link?.kind === "journal" && journalRow ? journalRow : (pageRow ?? journalRow);
+}
+
 function readRowForWritten(name: string, key: string): PageInventoryEntryWire | undefined {
-  const index = readInventoryKey(key);
-  const literal = index?.pages.get(key) ?? index?.journals.get(key);
+  const literal = ownerRowForKey(readInventoryKey(key), key);
   if (literal) return literal;
   const day = parseJournalTitle(name);
   if (!day) return undefined;
   const canonical = pageIdentityKey(journalTitle(day));
-  const dayIndex = readInventoryKey(canonical);
-  return dayIndex?.journals.get(canonical);
+  return readInventoryKey(canonical)?.journals.get(canonical);
 }
 
 /** Where a written link `[[name]]` opens over the held inventory (store's `link`
@@ -94,7 +98,7 @@ export function canonicalDisplay(name: string): string {
   if (!hasPageInventory()) return name;
   const key = pageIdentityKey(name);
   const answer = readInventoryKey(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
+  const entry = ownerRowForKey(answer, key);
   if (!entry) return writtenDestination(name).name;
   const target = entry.target;
   if (!target || target.kind === "absent") return name;
@@ -108,7 +112,7 @@ export function canonicalLink(name: string): { readonly name: string; readonly k
   if (!hasPageInventory()) return { name, kind: "page" };
   const key = pageIdentityKey(name);
   const answer = readInventoryKey(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
+  const entry = ownerRowForKey(answer, key);
   if (entry?.target.kind === "existing") {
     const id = ownerFileOf(entry.target);
     return {

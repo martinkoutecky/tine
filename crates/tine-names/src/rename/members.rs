@@ -58,8 +58,7 @@ fn read_editable_members(
     let same_key = header
         .lines
         .iter()
-        .filter(|other| other.property.is_some())
-        .filter(|other| text[other.key.clone()].eq_ignore_ascii_case(&key))
+        .filter(|o| o.property.is_some() && text[o.key.clone()].eq_ignore_ascii_case(&key))
         .count();
     if same_key != 1 {
         return None;
@@ -152,7 +151,7 @@ pub fn release_alias_line(text: &str, org: bool, alias: &str) -> Option<AliasLin
     let kept: Vec<&(PageKey, String)> = line.members.iter().filter(|(k, _)| *k != key).collect();
     let after = (!kept.is_empty()).then(|| {
         kept.iter()
-            .map(|(_, token)| token.as_str())
+            .map(|(_, t)| t.as_str())
             .collect::<Vec<_>>()
             .join(", ")
     });

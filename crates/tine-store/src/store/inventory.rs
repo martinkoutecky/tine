@@ -29,6 +29,25 @@ pub struct InventoryEntry {
     pub empty_alias: bool,
 }
 
+fn plain_entry(
+    name: String,
+    target: Target<'static>,
+    is_journal: bool,
+    day: Option<Day>,
+) -> InventoryEntry {
+    InventoryEntry {
+        name,
+        target,
+        is_journal,
+        day,
+        link: None,
+        namespace_parent: false,
+        parent: None,
+        namespace_day: false,
+        empty_alias: false,
+    }
+}
+
 fn row_entry(row: tine_names::Row<'_>) -> InventoryEntry {
     let owned = row.into_owned();
     InventoryEntry {
@@ -117,13 +136,14 @@ impl WholeGraph {
                 self.list
                     .journal_days_before(before)
                     .filter_map(|page| {
-                        let day = page.date_key.and_then(|d| Day::from_ordinal(d).ok());
-                        self.claimed_entries(page, false)
-                            .into_iter()
-                            .next()
-                            .filter(|entry| entry.day == day)
+                        let day = page.date_key.and_then(|d| Day::from_ordinal(d).ok())?;
+                        self._snapshot
+                            .names
+                            .journal_feed_active(day)
+                            .then(|| self.claimed_entries(page, false).into_iter().next())
+                            .flatten()
+                            .filter(|entry| entry.is_journal && entry.day == Some(day))
                     })
-                    .filter(|entry| entry.is_journal)
                     .take(limit)
                     .collect(),
             )),
@@ -148,16 +168,13 @@ impl WholeGraph {
             InventoryScope::File(id) => Arc::new(Inventory(
                 inv.resolve(&tine_names::file(id))
                     .entry()
-                    .map(|entry| InventoryEntry {
-                        name: entry.name.clone(),
-                        target: inv.resolve(&tine_names::subject(entry)).into_owned(),
-                        is_journal: entry.kind == PageKind::Journal,
-                        day: entry.date_key.and_then(|d| Day::from_ordinal(d).ok()),
-                        link: None,
-                        namespace_parent: false,
-                        parent: None,
-                        namespace_day: false,
-                        empty_alias: false,
+                    .map(|entry| {
+                        plain_entry(
+                            entry.name.clone(),
+                            inv.resolve(&tine_names::subject(entry)).into_owned(),
+                            entry.kind == PageKind::Journal,
+                            entry.date_key.and_then(|d| Day::from_ordinal(d).ok()),
+                        )
                     })
                     .into_iter()
                     .collect(),
@@ -207,6 +224,11 @@ impl WholeGraph {
                 let mut entries: Vec<_> = self
                     .list
                     .journal_days()
+                    .filter(|page| {
+                        page.date_key
+                            .and_then(|d| Day::from_ordinal(d).ok())
+                            .is_some_and(|day| self._snapshot.names.journal_feed_active(day))
+                    })
                     .filter_map(|page| self.claimed_entries(page, false).into_iter().next())
                     .collect();
                 sort_inventory(&mut entries);
@@ -234,7 +256,7 @@ impl WholeGraph {
     fn full_inventory(&self) -> Arc<Inventory> {
         let inv = self.names();
         let mut entries = Vec::new();
-        let mut visited = HashSet::new();
+        let mut visited: HashSet<String> = HashSet::new();
         let mut page_claimed_names = HashSet::new();
         let aliases: Vec<_> = self
             .graph
@@ -243,14 +265,9 @@ impl WholeGraph {
             .map(|(alias, _, owner)| (tine_names::page_key(&alias).into_string(), alias, owner))
             .collect();
         for page in self.list.iter() {
-            let key = tine_names::page_key(&page.name).into_string();
-            if !visited.insert(key) {
-                continue;
-            }
-            for entry in self.claimed_entries(page, true) {
-                let key = tine_names::page_key(&entry.name).into_string();
+            for entry in self.claimed_entries_if_new(&mut visited, page, true) {
                 if !entry.is_journal {
-                    page_claimed_names.insert(key);
+                    page_claimed_names.insert(tine_names::page_key(&entry.name).into_string());
                 }
                 entries.push(entry);
             }
@@ -274,11 +291,8 @@ impl WholeGraph {
                         .flatten()
                         .map(Day::from_date)
                 });
-            let display_name = match day {
-                Some(d) => self.journal_format.title(d.date()),
-                None => alias,
-            };
-            let canonical_key = tine_names::page_key(&display_name).into_string();
+            let display = day.map_or(alias, |d| self.journal_format.title(d.date()));
+            let canonical_key = tine_names::page_key(&display).into_string();
             if day.is_some()
                 && self
                     .graph
@@ -289,13 +303,11 @@ impl WholeGraph {
                 continue;
             }
             let spelling = if day.is_some() {
-                display_name
+                display
             } else {
                 references
                     .get(&canonical_key)
-                    .map_or(display_name.as_str(), |referrers| {
-                        referrers.spelling.as_str()
-                    })
+                    .map_or(display.as_str(), |r| r.spelling.as_str())
                     .to_owned()
             };
             alias_entries
@@ -328,19 +340,31 @@ impl WholeGraph {
     fn page_files_at_or_under(&self, key: &str) -> Vec<InventoryEntry> {
         let prefix = format!("{key}/");
         let mut entries = Vec::new();
-        let mut visited = HashSet::new();
+        let mut visited: HashSet<String> = HashSet::new();
         for page in self.list.iter() {
             let page_key = tine_names::page_key(&page.name).into_string();
-            if (page_key != key
-                && !(page_key.starts_with(&prefix) && tine_names::is_namespace_name(&page.name)))
-                || !visited.insert(page_key)
+            if page_key == key
+                || (page_key.starts_with(&prefix) && tine_names::is_namespace_name(&page.name))
             {
-                continue;
+                entries.extend(self.claimed_entries_if_new(&mut visited, page, false));
             }
-            entries.extend(self.claimed_entries(page, false));
         }
         sort_inventory(&mut entries);
         entries
+    }
+
+    fn claimed_entries_if_new(
+        &self,
+        visited: &mut HashSet<String>,
+        page: &PageEntry,
+        full: bool,
+    ) -> Vec<InventoryEntry> {
+        match self.names().resolve(&tine_names::subject(page)).claimant() {
+            Some(winner_id) if visited.insert(winner_id.as_str().to_owned()) => {
+                self.claimed_entries(page, full)
+            }
+            _ => Vec::new(),
+        }
     }
 
     fn alias_group(&self, name: &str) -> Vec<InventoryEntry> {
@@ -372,17 +396,12 @@ impl WholeGraph {
         } else {
             tine_names::persisted_page(name)
         };
-        InventoryEntry {
-            name: name.to_owned(),
-            target: inv.resolve(&addr).into_owned(),
-            is_journal: day.is_some(),
+        plain_entry(
+            name.to_owned(),
+            inv.resolve(&addr).into_owned(),
+            day.is_some(),
             day,
-            link: None,
-            namespace_parent: false,
-            parent: None,
-            namespace_day: false,
-            empty_alias: false,
-        }
+        )
     }
 
     fn fileless_under(&self, key: &str) -> Vec<InventoryEntry> {

@@ -248,3 +248,89 @@ fn a_written_alias_read_while_loading_opens_the_owner_once_ready() {
     fs::remove_file(pause).unwrap();
     assert_eq!(read.join().unwrap().as_deref(), Some("pages/Owner.md"));
 }
+
+#[test]
+fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory_rows() {
+    use tine_names::PageId;
+    let (_dir, store) = graph(
+        "{}",
+        &[
+            ("journals/2026_11_09.md", "- November ninth\n"),
+            ("journals/2026_11_09.org", "* November ninth duplicate\n"),
+            (
+                "pages/Collision.md",
+                "title:: Nov 9th, 2026/\n\n- Ordinary collision\n",
+            ),
+            ("pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"),
+        ],
+    );
+    let view = store.whole_graph_reconciled().unwrap();
+    for spelling in [
+        "Nov 9th, 2026",
+        "Nov 9th, 2026/",
+        "nov 9th, 2026",
+        "2026-11-09",
+    ] {
+        assert_eq!(
+            reads(&store, &tine_names::written(spelling)).as_deref(),
+            Some("journals/2026_11_09.md"),
+            "{spelling}"
+        );
+        assert_eq!(
+            view.resolve(&tine_names::written(spelling))
+                .file()
+                .map(PageId::as_str),
+            Some("journals/2026_11_09.md"),
+            "{spelling}"
+        );
+        let link = view.link_target(spelling);
+        assert_eq!(link.name, "Nov 9th, 2026", "{spelling}");
+        assert!(link.is_journal, "{spelling}");
+    }
+
+    let all = view.inventory(tine_store::InventoryScope::All);
+    let journal = all
+        .0
+        .iter()
+        .find(|row| row.name == "Nov 9th, 2026")
+        .expect("journal row present");
+    assert!(journal.is_journal);
+    assert_eq!(
+        journal.target.claimant().map(PageId::as_str),
+        Some("journals/2026_11_09.md")
+    );
+    assert_eq!(
+        journal
+            .target
+            .alternates()
+            .iter()
+            .map(PageId::as_str)
+            .collect::<Vec<_>>(),
+        ["journals/2026_11_09.org"]
+    );
+    assert!(journal.link.is_none());
+
+    let ordinary = all
+        .0
+        .iter()
+        .find(|row| row.name == "Nov 9th, 2026/")
+        .expect("colliding ordinary page row present");
+    assert!(!ordinary.is_journal);
+    assert_eq!(
+        ordinary.target.claimant().map(PageId::as_str),
+        Some("pages/Collision.md")
+    );
+    assert!(ordinary.target.alternates().is_empty());
+    let redirect = ordinary.link.as_ref().expect("written link redirects");
+    assert_eq!(redirect.name, "Nov 9th, 2026");
+    assert!(redirect.is_journal);
+
+    let child = all
+        .0
+        .iter()
+        .find(|row| row.name == "Nov 9th, 2026/Child")
+        .expect("namespace child row present");
+    let parent = child.parent.as_ref().expect("child parent");
+    assert_eq!(parent.name, "Nov 9th, 2026");
+    assert!(parent.is_journal);
+}

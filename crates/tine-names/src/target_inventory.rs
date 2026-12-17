@@ -30,6 +30,10 @@ impl<'g> Inventory<'g> {
         self.claims
     }
 
+    fn target(&self, choice: Choice<'g>, day: Option<Day>, asks_journal: bool) -> Target<'g> {
+        Target::from_claims_choice(self.claims, choice, day, asks_journal)
+    }
+
     /// Resolve any [`Address`] to a sealed [`Target`].
     #[inline(never)]
     pub fn resolve(&self, address: &Address<'_>) -> Target<'g> {
@@ -49,28 +53,11 @@ impl<'g> Inventory<'g> {
                         .day_winner_in_bucket(&self.claims.format.title(day.date()), day),
                 };
                 match entry {
-                    Some(entry) => {
-                        let id = entry.rel_path.clone().expect("day entry has path");
-                        let others = self.day_alternates(day, &id);
-                        Target::from_claims_choice(
-                            self.claims,
-                            Choice::Existing {
-                                id,
-                                others,
-                                entry: Some(entry),
-                            },
-                            Some(day),
-                            true,
-                        )
+                    Some(entry) => self.resolve_day_hit(day, entry),
+                    None => {
+                        let proposal = propose_day(self.claims.config(), self.claims.format(), day);
+                        self.target(Choice::Absent { proposal }, Some(day), true)
                     }
-                    None => Target::from_claims_choice(
-                        self.claims,
-                        Choice::Absent {
-                            proposal: propose_day(self.claims.config(), self.claims.format(), day),
-                        },
-                        Some(day),
-                        true,
-                    ),
                 }
             }
             Origin::File(id) => {
@@ -83,24 +70,15 @@ impl<'g> Inventory<'g> {
                 match entry {
                     Some(entry) => {
                         let day = entry.date_key.and_then(|d| Day::from_ordinal(d).ok());
-                        Target::from_claims_choice(
-                            self.claims,
-                            Choice::Existing {
-                                id: entry.rel_path.clone().unwrap_or_else(|| id.clone()),
-                                others: Vec::new(),
-                                entry: Some(entry),
-                            },
-                            day,
-                            entry.kind == PageKind::Journal,
-                        )
+                        let choice = Choice::Existing {
+                            id: entry.rel_path.is_none().then(|| id.clone()),
+                            others: Vec::new(),
+                            entry: Some(entry),
+                        };
+                        self.target(choice, day, entry.kind == PageKind::Journal)
                     }
                     None => {
-                        let mut target = Target::from_claims_choice(
-                            self.claims,
-                            Choice::Unavailable,
-                            None,
-                            false,
-                        );
+                        let mut target = self.target(Choice::Unavailable, None, false);
                         target.diagnostic = self
                             .claims
                             .unreadable_reason(id.as_str())
@@ -109,36 +87,58 @@ impl<'g> Inventory<'g> {
                     }
                 }
             }
-            _ => {
-                let Some((lookup, name, asks_journal)) =
-                    named_lookup(self.claims.format(), address)
-                else {
-                    return Target::from_claims_choice(
-                        self.claims,
-                        Choice::Unavailable,
-                        None,
-                        false,
-                    );
+            Origin::Written(text) | Origin::CliHandle(text) => {
+                if let Some(date) = self.claims.format().parse_written(key_boundary(text)) {
+                    let day = Day::from_date(date);
+                    if let Some(entry) = self
+                        .indexed
+                        .and_then(|rows| rows.by_day(day))
+                        .filter(|row| row.rel_path.is_some())
+                    {
+                        return self.resolve_day_hit(day, entry);
+                    }
+                    let lookup = day_lookup(self.claims.format(), Some(date)).unwrap();
+                    return self.resolve_lookup(&lookup, text, true);
+                }
+                let lookup = ClaimLookup {
+                    name: text.trim().into(),
+                    kind: None,
+                    day: None,
                 };
-                self.resolve_lookup(&lookup, name, asks_journal)
+                self.resolve_lookup(&lookup, text, false)
             }
+            _ => match named_lookup(self.claims.format(), address) {
+                Some((lookup, name, asks_journal)) => {
+                    self.resolve_lookup(&lookup, name, asks_journal)
+                }
+                None => self.target(Choice::Unavailable, None, false),
+            },
         }
     }
 
-    fn day_alternates(&self, day: Day, winner: &PageId) -> Vec<PageId> {
-        let title = self.claims.format().title(day.date());
-        self.claims
+    fn resolve_day_hit(&self, day: Day, entry: &'g PageEntry) -> Target<'g> {
+        let id = entry.rel_path.as_ref().expect("day entry has path");
+        let bucket = self
+            .claims
             .physical
-            .bucket_raw(&title, PageKind::Journal)
-            .iter()
-            .filter(|e| e.date_key == Some(day.ordinal()))
-            .filter_map(|e| e.rel_path.as_ref())
-            .filter(|id| *id != winner)
-            .cloned()
-            .collect()
+            .bucket_raw(&entry.name, PageKind::Journal);
+        let others = if bucket.len() <= 1 {
+            Vec::new()
+        } else {
+            bucket
+                .iter()
+                .filter(|e| e.date_key == Some(day.ordinal()))
+                .filter_map(|e| e.rel_path.as_ref().filter(|o| *o != id).cloned())
+                .collect()
+        };
+        let choice = Choice::Existing {
+            id: None,
+            others,
+            entry: Some(entry),
+        };
+        self.target(choice, Some(day), true)
     }
 
-    #[inline(never)]
     pub(crate) fn resolve_lookup(
         &self,
         lookup: &ClaimLookup<'_>,
@@ -146,47 +146,81 @@ impl<'g> Inventory<'g> {
         asks_journal: bool,
     ) -> Target<'g> {
         let day = lookup.day.and_then(|ord| Day::from_ordinal(ord).ok());
-        let claimants = self.claims.select_physical(lookup);
-        if let Some(choice) = self.claimed_choice(&claimants) {
-            return Target::from_claims_choice(self.claims, choice, day, asks_journal);
+        if let Some(choice) = self.resolve_physical_choice(lookup) {
+            return self.target(choice, day, asks_journal);
         }
         if lookup.kind != Some(PageKind::Journal) || lookup.day.is_some() {
+            let key = FoldedKey::fold(name);
             let owners = self
                 .claims
-                .alias_declarers_raw(page_key(name).as_str(), day.map(Day::date));
+                .alias_declarers_raw(key.as_str(), day.map(Day::date));
             if !owners.is_empty() {
-                return Target::from_claims_choice(
-                    self.claims,
-                    Choice::Alias { owners },
-                    day,
-                    asks_journal,
-                );
+                return self.target(Choice::Alias { owners }, day, asks_journal);
             }
         }
         let proposal = propose_for_lookup(self.claims.config(), self.claims.format(), lookup);
-        Target::from_claims_choice(self.claims, Choice::Absent { proposal }, day, asks_journal)
+        self.target(Choice::Absent { proposal }, day, asks_journal)
     }
 
-    fn claimed_choice(&self, entries: &[PageEntry]) -> Option<Choice<'g>> {
-        let id = rank_owner(&self.claims.config.journals_dir, entries, &[])?.clone();
-        let others = entries
-            .iter()
-            .filter_map(|entry| entry.rel_path.clone())
-            .filter(|other| *other != id)
-            .collect();
-        let entry = self.claims.claimant_by_id(&id);
-        Some(Choice::Existing { id, others, entry })
+    fn resolve_physical_choice(&self, lookup: &ClaimLookup<'_>) -> Option<Choice<'g>> {
+        let folded = FoldedKey::fold(&lookup.name);
+        let key = folded.as_str();
+        let dir = &self.claims.config.journals_dir;
+        let phys = &self.claims.physical;
+        let (first, second): (&'g [PageEntry], &'g [PageEntry]) = match lookup.kind {
+            Some(kind) => {
+                let typed = phys.bucket_by_key(key, kind);
+                if !typed.iter().any(|e| lookup.holds(e)) {
+                    return None;
+                }
+                let opp = PageKind::from_journal(kind != PageKind::Journal);
+                let other = if lookup.day.is_none() {
+                    phys.bucket_by_key(key, opp)
+                } else {
+                    &[]
+                };
+                (typed, other)
+            }
+            None => (
+                phys.bucket_by_key(key, PageKind::Page),
+                phys.bucket_by_key(key, PageKind::Journal),
+            ),
+        };
+        let winner = [first, second]
+            .into_iter()
+            .filter_map(|b| b.iter().find(|e| lookup.holds(e)))
+            .min_by(|a, b| compare_page_claimants(dir, a, b))?;
+        let winner_id = winner.rel_path.as_ref()?;
+        let others = if first.len() + second.len() <= 1 {
+            Vec::new()
+        } else {
+            let mut rest: Vec<&PageEntry> = Vec::new();
+            for e in first.iter().chain(second) {
+                if lookup.holds(e) && e.rel_path.as_ref().is_some_and(|id| id != winner_id) {
+                    let mut pos = rest.len();
+                    while pos > 0 && compare_page_claimants(dir, e, rest[pos - 1]).is_lt() {
+                        pos -= 1;
+                    }
+                    rest.insert(pos, e);
+                }
+            }
+            rest.into_iter()
+                .filter_map(|e| e.rel_path.clone())
+                .collect()
+        };
+        Some(Choice::Existing {
+            id: None,
+            others,
+            entry: Some(winner),
+        })
     }
 
     /// Check whether `proposal` is vacant in the captured graph (neither a
     /// parsed/claimed page nor an unreadable file occupies its exact path).
     pub fn is_vacant(&self, proposal: &Proposal) -> bool {
         let path = proposal.path();
-        let occupied = match self.indexed {
-            Some(rows) => rows.by_file(path).is_some(),
-            None => self.claims.claimant_by_id(path).is_some(),
-        };
-        !occupied && self.claims.unreadable_reason(path.as_str()).is_none()
+        self.entry_for_owner(path).is_none()
+            && self.claims.unreadable_reason(path.as_str()).is_none()
     }
 
     /// Proposed path for `day` if the day has no claimant and (for lossy
@@ -254,74 +288,37 @@ impl<'g> Inventory<'g> {
             .flatten()
     }
 
-    /// What a `[[name]]` link opens in this captured view.
+    /// What a `[[name]]` link opens in this captured view: derived from the
+    /// single owner resolve (`resolve(&written(name))`), preserving a safe
+    /// opening spelling when an absent day's title is masked by another file.
     pub fn link_destination(&self, name: &str) -> LinkDestination {
-        let key = page_key(name);
-        if let Some(entry) = self.claims.opening_real_entry(key.as_str()) {
+        let target = self.resolve(&crate::identity::written(name));
+        let entry = target.entry().or_else(|| {
+            target
+                .is_alias()
+                .then(|| target.file().and_then(|id| self.entry_for_owner(id)))
+                .flatten()
+        });
+        if let Some(entry) = entry {
             return LinkDestination {
                 name: entry.name.clone(),
                 is_journal: entry.kind == PageKind::Journal,
             };
         }
-        if let Some(day) = self.parse_date_spelling(name) {
-            let title = self.claims.format().title(day);
-            let title_key = page_key(&title);
-            let journals = self
+        if let Some(p) = target.proposal().filter(|p| p.kind() == PageKind::Journal) {
+            let masked = self
                 .claims
-                .physical
-                .bucket_by_key(title_key.as_str(), PageKind::Journal);
-            if !journals.is_empty()
-                && self
-                    .claims
-                    .opening_real_entry(title_key.as_str())
-                    .is_some_and(|e| e.kind == PageKind::Journal)
-            {
-                return LinkDestination {
-                    name: journals[0].name.clone(),
-                    is_journal: true,
-                };
-            }
-            if let Some(owner) = self.alias_link_destination(key.as_str(), Some(day)) {
-                return owner;
-            }
-            let masked = self.claims.opening_real_entry(title_key.as_str()).is_some();
+                .opening_real_entry(page_key(p.name()).as_str())
+                .is_some();
             return LinkDestination {
-                name: if masked { name.to_owned() } else { title },
+                name: if masked { name } else { p.name() }.to_owned(),
                 is_journal: true,
             };
         }
-        let pages = self
-            .claims
-            .physical
-            .bucket_by_key(key.as_str(), PageKind::Page);
-        if !pages.is_empty() {
-            return LinkDestination {
-                name: pages[0].name.clone(),
-                is_journal: false,
-            };
+        LinkDestination {
+            name: name.to_owned(),
+            is_journal: false,
         }
-        self.alias_link_destination(key.as_str(), None)
-            .unwrap_or_else(|| LinkDestination {
-                name: name.to_owned(),
-                is_journal: false,
-            })
-    }
-
-    fn alias_link_destination(
-        &self,
-        key: &str,
-        day: Option<JournalDate>,
-    ) -> Option<LinkDestination> {
-        let owner_id = self
-            .claims
-            .alias_declarers_raw(key, day)
-            .into_iter()
-            .next()?;
-        let entry = self.entry_for_owner(&owner_id)?;
-        Some(LinkDestination {
-            name: entry.name.clone(),
-            is_journal: entry.kind == PageKind::Journal,
-        })
     }
 
     fn entry_for_owner(&self, id: &PageId) -> Option<&'g PageEntry> {
@@ -345,40 +342,31 @@ impl<'g> Inventory<'g> {
     fn build_row(&self, subject: Subject<'g>, enrich: bool) -> Row<'g> {
         let mut row = match subject {
             Subject::Physical(entry) => {
-                let choice = self
-                    .claimed_choice(std::slice::from_ref(entry))
-                    .unwrap_or(Choice::Unavailable);
+                let choice = if entry.rel_path.is_some() {
+                    Choice::Existing {
+                        id: None,
+                        others: Vec::new(),
+                        entry: Some(entry),
+                    }
+                } else {
+                    Choice::Unavailable
+                };
                 let day = entry.date_key.and_then(|d| Day::from_ordinal(d).ok());
-                let target = Target::from_claims_choice(
-                    self.claims,
-                    choice,
-                    day,
-                    entry.kind == PageKind::Journal,
-                );
-                ListingRow::new(
-                    entry.name.clone(),
-                    target,
-                    entry.kind == PageKind::Journal,
-                    day,
-                )
+                let j = entry.kind == PageKind::Journal;
+                Row::new(entry.name.clone(), self.target(choice, day, j), j, day)
             }
             Subject::ClaimedSpelling { spelling, entry } => {
-                let mut claimants = self
-                    .claims
-                    .physical
-                    .both_buckets(&self.claims.config.journals_dir, &entry.name);
-                let owner = claimants.first().unwrap_or(entry);
-                let is_journal = owner.kind == PageKind::Journal;
-                let day = owner.date_key.and_then(|d| Day::from_ordinal(d).ok());
-                claimants.retain(|c| c.rel_path.is_some());
-                let choice = self
-                    .claimed_choice(&claimants)
-                    .unwrap_or(Choice::Unavailable);
-                let target = Target::from_claims_choice(self.claims, choice, day, is_journal);
-                ListingRow::new(spelling.to_owned(), target, is_journal, day)
+                let target = self.resolve(&crate::identity::subject(entry));
+                let is_journal = target
+                    .opened_kind()
+                    .map_or(entry.kind == PageKind::Journal, |k| k == PageKind::Journal);
+                let day = target
+                    .opened_day()
+                    .or_else(|| entry.date_key.and_then(|d| Day::from_ordinal(d).ok()));
+                Row::new(spelling.to_owned(), target, is_journal, day)
             }
             Subject::DeclaredAlias { spelling, day } => {
-                let key = page_key(spelling);
+                let key = FoldedKey::fold(spelling);
                 let owners = self
                     .claims
                     .alias_declarers_raw(key.as_str(), day.map(Day::date));
@@ -387,8 +375,8 @@ impl<'g> Inventory<'g> {
                 } else {
                     Choice::Alias { owners }
                 };
-                let target = Target::from_claims_choice(self.claims, choice, day, day.is_some());
-                ListingRow::new(spelling.to_owned(), target, day.is_some(), day)
+                let target = self.target(choice, day, day.is_some());
+                Row::new(spelling.to_owned(), target, day.is_some(), day)
             }
             Subject::Fileless {
                 spelling,
@@ -414,44 +402,45 @@ impl<'g> Inventory<'g> {
                     crate::identity::persisted_page(resolve_name)
                 };
                 let target = self.resolve(&addr);
-                let mut row =
-                    ListingRow::new(display_name, target, parsed_day.is_some(), parsed_day);
-                row.link = opening_name.map(|name| LinkDestination {
+                let mut row = Row::new(display_name, target, parsed_day.is_some(), parsed_day);
+                row.0.link = opening_name.map(|name| LinkDestination {
                     name,
                     is_journal: true,
                 });
-                row.namespace_parent = namespace_parent;
+                row.0.namespace_parent = namespace_parent;
                 row
             }
             Subject::ReferencedDay(day) => {
                 let name = self.claims.format().title(day.date());
                 let target = self.resolve(&crate::identity::persisted_journal(&name));
-                ListingRow::new(name, target, true, Some(day))
+                Row::new(name, target, true, Some(day))
             }
         };
 
         if enrich {
-            self.apply_link(&mut row);
-            self.apply_tree_place(&mut row);
+            self.apply_link(&mut row.0);
+            self.apply_tree_place(&mut row.0);
         }
-        Row(row)
+        row
     }
 
     fn apply_link(&self, row: &mut ListingRow<'g>) {
-        if row.target.is_existing() && !row.name.bytes().any(|byte| byte.is_ascii_digit()) {
+        if row.target.is_existing() && !row.name.bytes().any(|b| b.is_ascii_digit()) {
             return;
         }
-        let alias = if row.target.is_alias() {
-            row.target
-                .file()
-                .and_then(|id| self.entry_for_owner(id))
-                .map(|entry| LinkDestination {
-                    name: entry.name.clone(),
-                    is_journal: entry.kind == PageKind::Journal,
-                })
-        } else {
-            None
-        };
+        let alias = row
+            .target
+            .is_alias()
+            .then(|| {
+                row.target
+                    .file()
+                    .and_then(|id| self.entry_for_owner(id))
+                    .map(|e| LinkDestination {
+                        name: e.name.clone(),
+                        is_journal: e.kind == PageKind::Journal,
+                    })
+            })
+            .flatten();
         let link = row
             .link
             .take()
@@ -472,13 +461,14 @@ impl<'g> Inventory<'g> {
         row.parent = prefixes
             .filter(|(_, k)| *k != own)
             .last()
-            .and_then(|(prefix, key)| {
-                let target = self
-                    .claims
-                    .opening_real_entry(key.as_str())
-                    .map(|parent| LinkDestination {
-                        name: parent.name.clone(),
-                        is_journal: parent.kind == PageKind::Journal,
+            .and_then(|(prefix, _)| {
+                let resolved = self.resolve(&crate::identity::written(prefix));
+                let target = resolved
+                    .entry()
+                    .filter(|_| resolved.is_existing())
+                    .map(|p| LinkDestination {
+                        name: p.name.clone(),
+                        is_journal: p.kind == PageKind::Journal,
                     })
                     .unwrap_or_else(|| {
                         let day = self.parse_date_spelling(prefix);
@@ -491,10 +481,19 @@ impl<'g> Inventory<'g> {
                         }
                     });
                 let tkey = page_key(&target.name);
-                let parts = |k: &str| k.split('/').count();
                 let itself = target.is_journal == row.is_journal && tkey == own;
-                (!itself && parts(tkey.as_str()) < parts(own.as_str())).then_some(target)
+                (!itself && tkey.as_str().split('/').count() < own.as_str().split('/').count())
+                    .then_some(target)
             });
+    }
+
+    fn resolve_page_or_journal(&self, name: &str) -> Target<'g> {
+        let target = self.resolve(&crate::identity::persisted_page(name));
+        if target.is_absent() {
+            self.resolve(&crate::identity::persisted_journal(name))
+        } else {
+            target
+        }
     }
 
     /// Resolve a typed write/read operation to a sealed [`Destination`] or
@@ -503,23 +502,24 @@ impl<'g> Inventory<'g> {
         match *op {
             Operation::GeneratedGuide { title } => {
                 let target = self.resolve(&crate::identity::generated_guide(title));
-                if target.is_existing() {
-                    Ok(self.target_to_destination(target))
+                Ok(if target.is_existing() {
+                    self.target_to_destination(target)
                 } else {
-                    Ok(Destination(Selection::Proposed(propose(
+                    Destination(Selection::Proposed(propose(
                         self.claims.config(),
                         self.claims.format(),
                         ProposalOp::Guide(title),
-                    ))))
-                }
+                    )))
+                })
             }
             Operation::GeneratedPdf { name } => {
-                let target = self.resolve(&crate::identity::generated_pdf(name));
-                Ok(self.target_to_destination(target))
+                Ok(self.target_to_destination(self.resolve(&crate::identity::generated_pdf(name))))
             }
             Operation::Rescue { name, format } => {
-                let target = self.resolve(&crate::identity::persisted_page(name));
-                if let Some(id) = target.claimant() {
+                if let Some(id) = self
+                    .resolve(&crate::identity::persisted_page(name))
+                    .claimant()
+                {
                     return Err(Refusal::AlreadyExists(id.clone()));
                 }
                 Ok(Destination(Selection::Proposed(propose(
@@ -532,97 +532,70 @@ impl<'g> Inventory<'g> {
                 name,
                 expected_path,
             } => {
-                let mut target = self.resolve(&crate::identity::persisted_page(name));
-                if target.is_absent() {
-                    target = self.resolve(&crate::identity::persisted_journal(name));
-                }
-                let ids = target.all_claimants();
+                let ids = self.resolve_page_or_journal(name).all_claimants();
                 validate_rewrite_claimants(&ids, expected_path)?;
-                match ids.into_iter().next() {
-                    Some(id) => Ok(Destination(Selection::Existing { id })),
-                    None => Ok(Destination(Selection::AbsentNoop)),
-                }
+                Ok(Destination(match ids.into_iter().next() {
+                    Some(id) => Selection::Existing { id },
+                    None => Selection::AbsentNoop,
+                }))
             }
             Operation::CliWrite { name } => {
-                let mut target = self.resolve(&crate::identity::persisted_page(name));
-                if target.is_absent() {
-                    target = self.resolve(&crate::identity::persisted_journal(name));
-                }
+                let target = self.resolve_page_or_journal(name);
                 if target.is_absent() {
                     return Err(Refusal::NotFound);
                 }
                 self.single_owner_destination(target)
             }
             Operation::CliRead { name } => {
-                let target = self.resolve(&crate::identity::persisted_page(name));
+                let target = self.resolve_page_or_journal(name);
                 if target.is_existing() {
-                    return Ok(self.target_to_destination(target));
-                }
-                if target.is_alias() {
+                    Ok(self.target_to_destination(target))
+                } else if target.is_alias() {
                     let owners = target.alias_owners();
                     if owners.len() > 1 {
                         return Err(Refusal::AmbiguousAliases(owners.to_vec()));
                     }
-                    return Ok(self.target_to_destination(target));
+                    Ok(self.target_to_destination(target))
+                } else {
+                    Err(Refusal::NotFound)
                 }
-                let jtarget = self.resolve(&crate::identity::persisted_journal(name));
-                if jtarget.is_existing() {
-                    return Ok(self.target_to_destination(jtarget));
-                }
-                Err(Refusal::NotFound)
             }
             Operation::CliJournalWrite { day } => {
-                let target = self.resolve(&crate::identity::day(day));
-                if target.is_existing() && !target.alternates().is_empty() {
-                    return Err(Refusal::AmbiguousClaimants(target.all_claimants()));
-                }
-                Ok(self.target_to_destination(target))
+                self.single_owner_destination(self.resolve(&crate::identity::day(day)))
             }
-            Operation::PersistedPage { name } => {
-                let target = self.resolve(&crate::identity::persisted_page(name));
-                Ok(self.target_to_destination(target))
-            }
+            Operation::PersistedPage { name } => Ok(
+                self.target_to_destination(self.resolve(&crate::identity::persisted_page(name)))
+            ),
             Operation::PersistedJournal { name } => {
-                let target = self.resolve(&crate::identity::persisted_journal(name));
-                Ok(self.target_to_destination(target))
+                Ok(self
+                    .target_to_destination(self.resolve(&crate::identity::persisted_journal(name))))
             }
         }
     }
 
     /// Confirmed named deletion decision.
     pub fn deletion(&self, op: &Deletion<'_>) -> Result<Destination, Refusal> {
-        match *op {
+        let (address, expected_path) = match *op {
             Deletion::ConfirmedPage {
                 name,
                 expected_path,
-            } => self.confirmed_deletion(&crate::identity::persisted_page(name), expected_path),
+            } => (crate::identity::persisted_page(name), expected_path),
             Deletion::ConfirmedJournal {
                 name,
                 expected_path,
-            } => self.confirmed_deletion(&crate::identity::persisted_journal(name), expected_path),
-        }
-    }
-
-    fn confirmed_deletion(
-        &self,
-        address: &Address<'_>,
-        expected_path: Option<&str>,
-    ) -> Result<Destination, Refusal> {
-        let target = self.resolve(address);
+            } => (crate::identity::persisted_journal(name), expected_path),
+        };
+        let target = self.resolve(&address);
         let expected_path = expected_path.filter(|path| !path.trim().is_empty());
         let existing_path = expected_path.filter(|_| target.is_existing());
         let ids = target.all_claimants();
         validate_rewrite_claimants(&ids, existing_path)?;
         match ids.into_iter().next() {
-            Some(id) => {
-                if expected_path.is_none() {
-                    return Err(Refusal::StaleExpectedPath {
-                        expected: None,
-                        actual: Some(id),
-                    });
-                }
-                Ok(Destination(Selection::Existing { id }))
-            }
+            Some(id) if expected_path.is_none() => Err(Refusal::StaleExpectedPath {
+                expected: None,
+                actual: Some(id),
+            }),
+            Some(id) => Ok(Destination(Selection::Existing { id })),
             None => Ok(Destination(Selection::AbsentNoop)),
         }
     }
@@ -639,7 +612,11 @@ impl<'g> Inventory<'g> {
 
     fn target_to_destination(&self, target: Target<'g>) -> Destination {
         match target.choice {
-            Choice::Existing { id, .. } => Destination(Selection::Existing { id }),
+            Choice::Existing { id, entry, .. } => Destination(Selection::Existing {
+                id: id
+                    .or_else(|| entry.and_then(|e| e.rel_path.clone()))
+                    .expect("existing id"),
+            }),
             Choice::Alias { owners } => Destination(Selection::Alias { owners }),
             Choice::Absent { proposal } => Destination(Selection::Proposed(proposal)),
             Choice::Unavailable => Destination(Selection::AbsentNoop),
@@ -734,7 +711,7 @@ impl<'g> Listing<'g> {
                         file: None,
                         asks_journal: false,
                         inconclusive: true,
-                    };
+                    }
                 }
             },
         };
@@ -743,17 +720,14 @@ impl<'g> Listing<'g> {
             let both = || {
                 let mut entries = (self.discover)(&lookup.name, PageKind::Page);
                 entries.extend((self.discover)(&lookup.name, PageKind::Journal));
-                entries.sort_by(|a, b| {
-                    crate::identity::compare_page_claimants(&before.journals_dir, a, b)
-                });
+                entries.sort_by(|a, b| compare_page_claimants(&before.journals_dir, a, b));
                 entries
             };
             let entries = match (lookup.day, lookup.kind) {
-                (Some(_), _) => select_claimants_from(&lookup, both, Vec::new),
                 (None, Some(kind)) => {
                     select_claimants_from(&lookup, || (self.discover)(&lookup.name, kind), both)
                 }
-                (None, None) => select_claimants_from(&lookup, both, Vec::new),
+                _ => select_claimants_from(&lookup, both, Vec::new),
             };
             let after = (self.config)();
             if before.journals_dir != after.journals_dir

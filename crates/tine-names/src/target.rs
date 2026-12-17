@@ -6,14 +6,15 @@
 //! [`Destination`], and [`Provisional`].
 use crate::claims::{day_lookup, named_lookup, ClaimLookup, Claims};
 use crate::identity::{
-    ancestors, encode_page_name, Address, Day, Invalid, Origin, PageEntry, PageId, PageKind,
+    ancestors, compare_page_claimants, encode_page_name, Address, Day, Invalid, Origin, PageEntry,
+    PageId, PageKind,
 };
-use crate::name_claims::{rank_owner, select_claimants_from};
+use crate::name_claims::{rank_owner, select_claimants_from, FoldedKey};
 use crate::name_publication::{NameDestination, ResolvedWire};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_base::key_fold::{page_key, PageKey};
+use tine_base::key_fold::{key_boundary, page_key, PageKey};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 
@@ -40,16 +41,6 @@ struct ProposedPath {
 }
 
 impl Proposal {
-    fn new(path: PageId, leaf: String, name: String, kind: PageKind, day: Option<Day>) -> Self {
-        Self(ProposedPath {
-            path,
-            leaf,
-            name,
-            kind,
-            day,
-        })
-    }
-
     /// Graph-relative proposed path (e.g. `pages/Foo.md` or `journals/2026_11_02.md`).
     pub fn path(&self) -> &PageId {
         &self.0.path
@@ -120,17 +111,14 @@ pub fn propose(config: &Config, format: &JournalFormat, op: ProposalOp<'_>) -> P
             format: fmt,
         } => {
             let leaf = encode_leaf(config, name, fmt);
-            let rel = match parent {
-                Some(dir) => format!("{dir}/{leaf}"),
-                None => leaf.clone(),
-            };
-            Proposal::new(
-                PageId::from(rel),
+            let rel = parent.map_or_else(|| leaf.clone(), |dir| format!("{dir}/{leaf}"));
+            Proposal(ProposedPath {
+                path: PageId::from(rel),
                 leaf,
-                name.to_owned(),
-                PageKind::Page,
-                None,
-            )
+                name: name.to_owned(),
+                kind: PageKind::Page,
+                day: None,
+            })
         }
         ProposalOp::UndatedJournal(name) => propose_undated_journal(config, name),
     }
@@ -147,7 +135,13 @@ fn encode_leaf(config: &Config, name: &str, format: Format) -> String {
 fn propose_page(config: &Config, name: &str, format: Format) -> Proposal {
     let leaf = encode_leaf(config, name, format);
     let path = PageId::from(format!("{}/{leaf}", config.pages_dir));
-    Proposal::new(path, leaf, name.to_owned(), PageKind::Page, None)
+    Proposal(ProposedPath {
+        path,
+        leaf,
+        name: name.to_owned(),
+        kind: PageKind::Page,
+        day: None,
+    })
 }
 
 fn propose_day(config: &Config, format: &JournalFormat, day: Day) -> Proposal {
@@ -161,7 +155,13 @@ fn propose_day(config: &Config, format: &JournalFormat, day: Day) -> Proposal {
 fn propose_undated_journal(config: &Config, stem: &str) -> Proposal {
     let leaf = format!("{stem}.{}", config.preferred_format.ext());
     let path = PageId::from(format!("{}/{leaf}", config.journals_dir));
-    Proposal::new(path, leaf, stem.to_owned(), PageKind::Journal, None)
+    Proposal(ProposedPath {
+        path,
+        leaf,
+        name: stem.to_owned(),
+        kind: PageKind::Journal,
+        day: None,
+    })
 }
 
 fn propose_for_lookup(
@@ -194,7 +194,7 @@ pub struct Target<'g> {
 #[derive(Clone, Debug)]
 enum Choice<'g> {
     Existing {
-        id: PageId,
+        id: Option<PageId>,
         others: Vec<PageId>,
         entry: Option<&'g PageEntry>,
     },
@@ -207,20 +207,27 @@ enum Choice<'g> {
     Unavailable,
 }
 
+impl Choice<'_> {
+    fn existing_id(&self) -> Option<&PageId> {
+        match self {
+            Self::Existing { id, entry, .. } => id
+                .as_ref()
+                .or_else(|| entry.and_then(|e| e.rel_path.as_ref())),
+            _ => None,
+        }
+    }
+}
+
 impl PartialEq for Choice<'_> {
     fn eq(&self, other: &Self) -> bool {
+        use Choice::*;
         match (self, other) {
-            (
-                Self::Existing {
-                    id: a, others: ao, ..
-                },
-                Self::Existing {
-                    id: b, others: bo, ..
-                },
-            ) => a == b && ao == bo,
-            (Self::Alias { owners: a }, Self::Alias { owners: b }) => a == b,
-            (Self::Absent { proposal: a }, Self::Absent { proposal: b }) => a == b,
-            (Self::Unavailable, Self::Unavailable) => true,
+            (Existing { others: ao, .. }, Existing { others: bo, .. }) => {
+                self.existing_id() == other.existing_id() && ao == bo
+            }
+            (Alias { owners: a }, Alias { owners: b }) => a == b,
+            (Absent { proposal: a }, Absent { proposal: b }) => a == b,
+            (Unavailable, Unavailable) => true,
             _ => false,
         }
     }
@@ -235,20 +242,20 @@ impl<'g> Target<'g> {
         day: Option<Day>,
         asks_journal: bool,
     ) -> Self {
-        let owner_id = match &choice {
-            Choice::Existing { id, .. } => Some(id),
-            Choice::Alias { owners } => owners.first(),
-            Choice::Absent { .. } | Choice::Unavailable => None,
-        };
-        let entry = match &choice {
+        let (entry, owned_title) = match &choice {
             Choice::Existing {
                 entry: Some(entry), ..
-            } => Some(*entry),
-            _ => owner_id.and_then(|id| claims.claimant_by_id(id)),
+            } => (Some(*entry), false),
+            Choice::Existing { id: Some(id), .. } => (claims.claimant_by_id(id), true),
+            Choice::Alias { owners } => (
+                owners.first().and_then(|id| claims.claimant_by_id(id)),
+                true,
+            ),
+            _ => (None, false),
         };
         let (opened_title, opened_kind, opened_day) = match entry {
             Some(e) => (
-                Some(e.name.clone()),
+                owned_title.then(|| e.name.clone()),
                 Some(e.kind),
                 e.date_key.and_then(|d| Day::from_ordinal(d).ok()),
             ),
@@ -269,7 +276,7 @@ impl<'g> Target<'g> {
     /// else `None` when absent or unavailable. O(1).
     pub fn file(&self) -> Option<&PageId> {
         match &self.choice {
-            Choice::Existing { id, .. } => Some(id),
+            Choice::Existing { .. } => self.choice.existing_id(),
             Choice::Alias { owners } => owners.first(),
             Choice::Absent { .. } | Choice::Unavailable => None,
         }
@@ -277,10 +284,7 @@ impl<'g> Target<'g> {
 
     /// Winning physical claimant only (`None` for aliases and absences).
     pub fn claimant(&self) -> Option<&PageId> {
-        match &self.choice {
-            Choice::Existing { id, .. } => Some(id),
-            _ => None,
-        }
+        self.choice.existing_id()
     }
 
     /// Losing physical claimants (`others`), empty unless existing with twins.
@@ -294,9 +298,11 @@ impl<'g> Target<'g> {
     /// All physical claimants (winner first, then alternates). Empty unless existing.
     pub fn all_claimants(&self) -> Vec<PageId> {
         match &self.choice {
-            Choice::Existing { id, others, .. } => {
+            Choice::Existing { others, .. } => {
                 let mut out = Vec::with_capacity(1 + others.len());
-                out.push(id.clone());
+                if let Some(id) = self.choice.existing_id() {
+                    out.push(id.clone());
+                }
                 out.extend(others.iter().cloned());
                 out
             }
@@ -347,7 +353,9 @@ impl<'g> Target<'g> {
 
     /// Display title of the opened file, if resolved to a known physical entry.
     pub fn opened_title(&self) -> Option<&str> {
-        self.opened_title.as_deref()
+        self.opened_title
+            .as_deref()
+            .or_else(|| self.entry().map(|e| e.name.as_str()))
     }
 
     /// Kind of the opened file, if resolved to a known physical entry.
@@ -391,9 +399,10 @@ impl<'g> Target<'g> {
     /// Detach the `'g` lifetime for storage in owned inventory rows while
     /// keeping the sealed `Target` type.
     pub fn into_owned(self) -> Target<'static> {
+        let opened_title = self.opened_title().map(str::to_owned);
         let choice = match self.choice {
-            Choice::Existing { id, others, .. } => Choice::Existing {
-                id,
+            Choice::Existing { id, others, entry } => Choice::Existing {
+                id: id.or_else(|| entry.and_then(|e| e.rel_path.clone())),
                 others,
                 entry: None,
             },
@@ -403,36 +412,27 @@ impl<'g> Target<'g> {
         };
         Target {
             choice,
-            day: self.day,
-            asks_journal: self.asks_journal,
-            opened_title: self.opened_title,
-            opened_kind: self.opened_kind,
-            opened_day: self.opened_day,
-            diagnostic: self.diagnostic,
+            opened_title,
+            ..self
         }
     }
 
     pub(crate) fn to_wire_in(&self, claims: &Claims) -> ResolvedWire {
-        let extra_diagnostic = self
-            .file()
-            .and_then(|id| claims.unreadable_reason(id.as_str()))
-            .map(str::to_owned);
         let destination = || {
-            let path = self.file()?.clone();
-            let title = self.opened_title.clone()?;
-            let kind = self.opened_kind?;
-            Some(NameDestination::new(
-                path,
-                title,
-                kind,
-                self.opened_day.map(Day::ordinal),
-                self.diagnostic.clone().or(extra_diagnostic),
-            ))
+            let path = self.file()?;
+            let extra = claims.unreadable_reason(path.as_str()).map(str::to_owned);
+            Some(NameDestination {
+                path: path.clone(),
+                title: self.opened_title()?.to_owned(),
+                kind: self.opened_kind?,
+                day: self.opened_day.map(Day::ordinal),
+                diagnostic: self.diagnostic.clone().or(extra),
+            })
         };
         let day = self.day.map(Day::ordinal);
         match &self.choice {
-            Choice::Existing { id, others, .. } => ResolvedWire::Existing {
-                id: id.clone(),
+            Choice::Existing { others, .. } => ResolvedWire::Existing {
+                id: self.choice.existing_id().cloned().expect("existing id"),
                 others: others.clone(),
                 destination: destination(),
                 day,
@@ -496,9 +496,9 @@ struct ListingRow<'g> {
     namespace_day: bool,
 }
 
-impl<'g> ListingRow<'g> {
+impl<'g> Row<'g> {
     fn new(name: String, target: Target<'g>, is_journal: bool, day: Option<Day>) -> Self {
-        Self {
+        Self(ListingRow {
             name,
             target,
             is_journal,
@@ -507,11 +507,9 @@ impl<'g> ListingRow<'g> {
             namespace_parent: false,
             parent: None,
             namespace_day: false,
-        }
+        })
     }
-}
 
-impl<'g> Row<'g> {
     pub fn name(&self) -> &str {
         &self.0.name
     }
@@ -545,16 +543,9 @@ impl<'g> Row<'g> {
     }
 
     pub fn into_owned(self) -> Row<'static> {
-        let r = self.0;
         Row(ListingRow {
-            name: r.name,
-            target: r.target.into_owned(),
-            is_journal: r.is_journal,
-            day: r.day,
-            link: r.link,
-            namespace_parent: r.namespace_parent,
-            parent: r.parent,
-            namespace_day: r.namespace_day,
+            target: self.0.target.into_owned(),
+            ..self.0
         })
     }
 }
@@ -612,11 +603,9 @@ pub struct PublishedSet {
 impl PublishedSet {
     /// Build a restricted publication lookup from `(page_key, path, slug)` pairs.
     pub fn from_allowed(entries: impl IntoIterator<Item = (PageKey, PageId, String)>) -> Self {
-        let mut by_key = HashMap::new();
-        for (key, path, slug) in entries {
-            by_key.insert(key, (path, slug));
+        Self {
+            by_key: entries.into_iter().map(|(k, p, s)| (k, (p, s))).collect(),
         }
-        Self { by_key }
     }
 
     /// Whether `name` is present in this restricted publication.
@@ -761,25 +750,19 @@ pub enum Refusal {
 
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let join = |ids: &[PageId]| {
+            ids.iter()
+                .map(PageId::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         match self {
-            Self::AmbiguousClaimants(files) => write!(
-                f,
-                "multiple files claim this name ({})",
-                files
-                    .iter()
-                    .map(|id| id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Self::AmbiguousAliases(owners) => write!(
-                f,
-                "multiple pages declare this alias ({})",
-                owners
-                    .iter()
-                    .map(|id| id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+            Self::AmbiguousClaimants(files) => {
+                write!(f, "multiple files claim this name ({})", join(files))
+            }
+            Self::AmbiguousAliases(owners) => {
+                write!(f, "multiple pages declare this alias ({})", join(owners))
+            }
             Self::StaleExpectedPath { .. } => f.write_str("page destination changed"),
             Self::NotFound => f.write_str("page not found"),
             Self::AlreadyExists(id) => write!(f, "page already exists at {}", id.as_str()),

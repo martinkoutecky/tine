@@ -95,43 +95,41 @@ pub struct NameSnapshot {
 impl Claims {
     /// O(files + alias memberships + day edges), for bind and reset only.
     pub fn snapshot(&self, binding: u64, sequence: u64) -> NameSnapshot {
+        let claims = self
+            .physical
+            .all_entries()
+            .filter_map(ClaimWire::of)
+            .collect();
+        let ordinary = match &self.ordinary {
+            OrdinaryClaims::Parsed(owners) => owners.ordinary_keys().cloned().collect(),
+            OrdinaryClaims::Mask(mask) => mask.iter().map(|(k, ())| k.clone()).collect(),
+        };
+        let owners = self
+            .aliases
+            .owner_rows()
+            .flat_map(|(k, o)| o.values().map(move |(p, c)| (k.clone(), p.clone(), *c)))
+            .collect();
+        let days = self
+            .aliases
+            .by_day
+            .iter()
+            .flat_map(|(d, ks)| ks.iter().map(move |(k, c)| (*d, k.clone(), *c)))
+            .collect();
+        let dates = self
+            .aliases
+            .dates
+            .iter()
+            .map(|(k, (d, c))| (k.clone(), *d, *c))
+            .collect();
         NameSnapshot {
             binding,
             sequence,
             settings: Settings::of(&self.config),
-            claims: self
-                .physical
-                .all_entries()
-                .filter_map(ClaimWire::of)
-                .collect(),
-            ordinary: match &self.ordinary {
-                OrdinaryClaims::Parsed(owners) => owners.ordinary_keys().cloned().collect(),
-                OrdinaryClaims::Mask(mask) => mask.iter().map(|(key, ())| key.clone()).collect(),
-            },
-            owners: self
-                .aliases
-                .owner_rows()
-                .flat_map(|(key, owners)| {
-                    owners
-                        .values()
-                        .map(move |(path, count)| (key.clone(), path.clone(), *count))
-                })
-                .collect(),
-            days: self
-                .aliases
-                .by_day
-                .iter()
-                .flat_map(|(day, keys)| {
-                    keys.iter()
-                        .map(move |(key, count)| (*day, key.clone(), *count))
-                })
-                .collect(),
-            dates: self
-                .aliases
-                .dates
-                .iter()
-                .map(|(key, (day, count))| (key.clone(), *day, *count))
-                .collect(),
+            claims,
+            ordinary,
+            owners,
+            days,
+            dates,
             unreadable: self.unreadable.as_ref().clone(),
         }
     }
@@ -230,13 +228,12 @@ impl NameEdits {
         path: &Path,
         rel: &str,
     ) {
-        let count = |claims: &Claims| {
-            claims
-                .aliases
+        let count = |c: &Claims| {
+            c.aliases
                 .owners
                 .get(&key)
-                .and_then(|owners| owners.get(path))
-                .map_or(0, |(_, count)| *count)
+                .and_then(|o| o.get(path))
+                .map_or(0, |(_, n)| *n)
         };
         let now = count(after);
         if count(before) != now {
@@ -245,12 +242,11 @@ impl NameEdits {
     }
 
     pub fn alias_day(&mut self, before: &Claims, after: &Claims, day: i64, key: String) {
-        let count = |claims: &Claims| {
-            claims
-                .aliases
+        let count = |c: &Claims| {
+            c.aliases
                 .by_day
                 .get(&day)
-                .and_then(|keys| keys.get(&key))
+                .and_then(|ks| ks.get(&key))
                 .copied()
                 .unwrap_or_default()
         };
@@ -352,30 +348,12 @@ impl NameDelta {
 /// Exact-path presentation is independent of the written name's requested day.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct NameDestination {
-    path: PageId,
-    title: String,
-    kind: PageKind,
-    day: Option<i64>,
+    pub(crate) path: PageId,
+    pub(crate) title: String,
+    pub(crate) kind: PageKind,
+    pub(crate) day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    diagnostic: Option<String>,
-}
-
-impl NameDestination {
-    pub(crate) fn new(
-        path: PageId,
-        title: String,
-        kind: PageKind,
-        day: Option<i64>,
-        diagnostic: Option<String>,
-    ) -> Self {
-        Self {
-            path,
-            title,
-            kind,
-            day,
-            diagnostic,
-        }
-    }
+    pub(crate) diagnostic: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -416,32 +394,29 @@ fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::written_name_request();
     let lookup = written_lookup(claims.format(), text);
-    let asks_journal = lookup.day.is_some();
     let inv = Inventory::new(claims);
-    let target = inv.resolve_lookup(&lookup, text, asks_journal);
+    let target = inv.resolve_lookup(&lookup, text, lookup.day.is_some());
     let pres = inv.presentation(&target);
     let title = if pres.title().is_empty() {
-        text.trim().to_owned()
+        text.trim()
     } else {
-        pres.title().to_owned()
-    };
+        pres.title()
+    }
+    .to_owned();
     let day = pres.day().map(Day::ordinal);
-    let kind = pres.kind();
     let identity = day.map_or_else(
         || format!("page:{}", page_key(&title)),
-        |day| format!("day:{day}"),
+        |d| format!("day:{d}"),
     );
-    let existing = pres.existing();
-    let path = target
-        .file_or_proposed_path()
-        .cloned()
-        .expect("written target always has a file or proposal");
     WrittenTarget {
         identity,
-        existing,
-        path,
+        existing: pres.existing(),
+        path: target
+            .file_or_proposed_path()
+            .cloned()
+            .expect("written target always has a file or proposal"),
         title,
-        kind,
+        kind: pres.kind(),
         day,
     }
 }

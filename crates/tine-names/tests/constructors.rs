@@ -325,3 +325,91 @@ fn day_validation_and_sealed_helpers_enforce_invariants() {
     assert!(published.allows_file("Alpha", "pages/Alpha.md"));
     assert!(!published.allows_file("Alpha", "pages/Beta.md"));
 }
+
+#[test]
+fn ordinary_trailing_slash_collision_keeps_one_resolve_answer_for_journal_and_rows() {
+    let day_ord = 20261109;
+    let journal_md = entry(
+        "Nov 9th, 2026",
+        Some("journals/2026_11_09.md"),
+        Some(day_ord),
+    );
+    let journal_org = entry(
+        "Nov 9th, 2026",
+        Some("journals/2026_11_09.org"),
+        Some(day_ord),
+    );
+    let collision = entry("Nov 9th, 2026/", Some("pages/Collision.md"), None);
+    let child = entry(
+        "Nov 9th, 2026/Child",
+        Some("pages/Nov 9th, 2026%2FChild.md"),
+        None,
+    );
+    let entries = [
+        journal_md.clone(),
+        journal_org.clone(),
+        collision.clone(),
+        child.clone(),
+    ];
+    let claims = claims_for(Config::default(), &entries, AliasClaims::default());
+    let inv = Inventory::new(&claims);
+
+    for spelling in [
+        "Nov 9th, 2026",
+        "Nov 9th, 2026/",
+        "nov 9th, 2026",
+        "2026-11-09",
+    ] {
+        let target = inv.resolve(&written(spelling));
+        assert_eq!(
+            target.claimant().map(PageId::as_str),
+            Some("journals/2026_11_09.md"),
+            "{spelling}"
+        );
+        let dest = inv.link_destination(spelling);
+        assert_eq!(dest.name, "Nov 9th, 2026", "{spelling}");
+        assert!(dest.is_journal, "{spelling}");
+    }
+
+    let journal_row = inv.full_row(tine_names::Subject::ClaimedSpelling {
+        spelling: "Nov 9th, 2026",
+        entry: &journal_md,
+    });
+    assert!(journal_row.is_journal());
+    assert_eq!(
+        journal_row.target().claimant().map(PageId::as_str),
+        Some("journals/2026_11_09.md")
+    );
+    assert_eq!(
+        journal_row
+            .target()
+            .alternates()
+            .iter()
+            .map(PageId::as_str)
+            .collect::<Vec<_>>(),
+        ["journals/2026_11_09.org"]
+    );
+    assert!(journal_row.link().is_none());
+
+    let collision_row = inv.full_row(tine_names::Subject::ClaimedSpelling {
+        spelling: "Nov 9th, 2026/",
+        entry: &collision,
+    });
+    assert!(!collision_row.is_journal());
+    assert_eq!(
+        collision_row.target().claimant().map(PageId::as_str),
+        Some("pages/Collision.md")
+    );
+    assert!(collision_row.target().alternates().is_empty());
+    let redirect = collision_row.link().expect("written link redirects to day");
+    assert_eq!(redirect.name, "Nov 9th, 2026");
+    assert!(redirect.is_journal);
+
+    let child_row = inv.full_row(tine_names::Subject::ClaimedSpelling {
+        spelling: "Nov 9th, 2026/Child",
+        entry: &child,
+    });
+    let parent = child_row.parent().expect("child attaches under journal");
+    assert_eq!(parent.name, "Nov 9th, 2026");
+    assert!(parent.is_journal);
+}

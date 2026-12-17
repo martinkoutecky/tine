@@ -278,6 +278,7 @@ pub fn tine_base::persistent::Map<K, V>::contains_key<Q: core::cmp::Ord + ?core:
 pub fn tine_base::persistent::Map<K, V>::first(&self) -> core::option::Option<(&K, &V)>
 pub fn tine_base::persistent::Map<K, V>::from_sorted_unique(alloc::vec::Vec<(K, V)>) -> Self
 pub fn tine_base::persistent::Map<K, V>::get<Q: core::cmp::Ord + ?core::marker::Sized>(&self, &Q) -> core::option::Option<&V> where K: core::borrow::Borrow<Q>
+pub fn tine_base::persistent::Map<K, V>::get_by(&self, impl core::ops::function::FnMut(&K) -> core::cmp::Ordering) -> core::option::Option<&V>
 pub fn tine_base::persistent::Map<K, V>::get_mut<Q: core::cmp::Ord + ?core::marker::Sized>(&mut self, &Q) -> core::option::Option<&mut V> where K: core::borrow::Borrow<Q> + core::clone::Clone, V: core::clone::Clone
 pub fn tine_base::persistent::Map<K, V>::insert(&mut self, K, V)
 pub fn tine_base::persistent::Map<K, V>::is_empty(&self) -> bool

@@ -407,7 +407,12 @@ impl Graph {
             let Some((g, index)) = cache.as_mut() else {
                 return;
             };
-            let known = index.entries.contains_path(&entry.path);
+            let known = index.entries.has_discovered_bucket(&entry.name, entry.kind)
+                && index
+                    .entries
+                    .discovered_claimants(&entry.name, entry.kind)
+                    .iter()
+                    .any(|candidate| candidate.path == entry.path);
             if *g != gen
                 || known
                 || !fs::symlink_metadata(&entry.path).is_ok_and(|meta| meta.is_file())

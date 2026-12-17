@@ -260,7 +260,6 @@ const LEGACY_COLLECTIONS = new Set([
   "src/editorController.ts#pending" + "FocusSurface",
   "src/editorController.ts#historyEditorTargets",
   "src/graphPreferences.ts#readers",
-  "src/guide.ts#guideTitles",
   "src/guide.ts#announcementShownForRoot",
   "src/inpageFind.ts#renderedTextCache",
   "src/mediaEditorSettings.ts#commandKeys",
@@ -286,7 +285,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/transientLayers.ts#layers",
   "src/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
 ]);
-const LEGACY_COLLECTION_COUNT = 36;
+const LEGACY_COLLECTION_COUNT = 35;
 function unownedCollections(sources: Sources): string[] {
   return moduleCollections(sources).filter((c) => !c.scoped && !c.fixed && !BOUNDED_COLLECTIONS[c.key]).map((c) => c.key);
 }

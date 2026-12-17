@@ -182,6 +182,7 @@ it("I-12/I-25: link existence reuses resolvedTarget (exemplar src/render/inline.
   const inline = readFileSync("src/render/inline.tsx", "utf8");
   const missing = inline.slice(inline.indexOf("const missing ="), inline.indexOf("const followTo ="));
   expect(missing).toContain("description().missing");
+  expect(missing.match(/\bdescription\(\)/g)).toHaveLength(1);
   const inventory = readFileSync("src/names/inventory.ts", "utf8");
   const describe = inventory.slice(inventory.indexOf("export function describeWritten("), inventory.indexOf("export function canonicalDisplay("));
   expect(describe).toContain("resolvedTarget(dest.name, dest.kind)");
