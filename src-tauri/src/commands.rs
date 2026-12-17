@@ -27,6 +27,8 @@ pub(crate) mod block_reference_counts;
 mod browser_core_fixture_tests;
 mod device_reads;
 pub(crate) mod discovery;
+#[cfg(test)]
+mod index_unit_tests;
 pub(crate) mod templates;
 
 pub(crate) fn feature_asset_error(error: std::io::Error, slot: &GraphSlot) -> String {
@@ -315,10 +317,10 @@ pub(crate) async fn page_alias_group(
 
 /// Waits for the initial load, so it runs on the blocking pool.
 #[tine_interface::command]
-pub(crate) async fn resolve_page(
+pub(crate) async fn resolve_page<R: tauri::Runtime>(
     name: String,
     kind: PageKind,
-    state: GraphContext<'_>,
+    state: GraphContext<'_, R>,
 ) -> Result<ResolvedWire, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -1157,8 +1159,8 @@ pub(crate) async fn off_ui_slot_read<T: Send + 'static>(
 }
 
 /// A read of the window's graph as served, on the blocking pool.
-pub(crate) async fn off_ui_graph_read<T: Send + 'static>(
-    state: &GraphContext<'_>,
+pub(crate) async fn off_ui_graph_read<T: Send + 'static, R: tauri::Runtime>(
+    state: &GraphContext<'_, R>,
     read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     off_ui_slot_read(slot_for_context(state)?, Publication::Served, read).await

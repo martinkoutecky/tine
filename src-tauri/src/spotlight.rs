@@ -27,9 +27,11 @@
 //! to one graph is applied in publication order.
 //!
 //! Spotlight is a cache: every failure is logged and otherwise ignored.
+use crate::state::GraphSlot;
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use tauri::{AppHandle, Runtime};
 use tine_base::format::Format;
 use tine_names::PageKind;
 
@@ -201,7 +203,7 @@ impl Index {
 
 static INDEX: OnceLock<Arc<Index>> = OnceLock::new();
 
-fn index(app: &tauri::AppHandle) -> &'static Index {
+fn index<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> &'static Index {
     INDEX.get_or_init(|| {
         let app = app.clone();
         Index::start(move |update| publish(&app, update))
@@ -336,7 +338,7 @@ pub(crate) fn bound(app: &tauri::AppHandle, label: &str, slot: &crate::state::Gr
 
 /// Replace the index with `slot`'s pages. Called once the window's graph is
 /// warm (graph.rs `warm_cache_async`); a no-op unless `slot` is still bound.
-pub(crate) fn reindex(app: &tauri::AppHandle, label: &str, slot: &Arc<crate::state::GraphSlot>) {
+pub(crate) fn reindex<R: Runtime>(app: &AppHandle<R>, label: &str, slot: &Arc<GraphSlot>) {
     if !INDEXES || label != INDEXED_WINDOW {
         return;
     }
@@ -449,7 +451,7 @@ pub(crate) fn forget(app: &tauri::AppHandle, root: &str) {
 #[cfg(any(target_os = "ios"))]
 const INDEXES: bool = true;
 #[cfg(any(target_os = "ios"))]
-fn publish(app: &tauri::AppHandle, update: &Update) {
+fn publish<R: tauri::Runtime>(app: &tauri::AppHandle<R>, update: &Update) {
     if let Err(error) = crate::native_integrations::spotlight(app, update) {
         crate::debug::diag_private("spotlight-update-failed", &error);
     }
@@ -469,7 +471,7 @@ const INDEXES: bool = false;
     target_os = "windows",
     target_os = "macos"
 ))]
-fn publish(_app: &tauri::AppHandle, _update: &Update) {}
+fn publish<R: tauri::Runtime>(_app: &tauri::AppHandle<R>, _update: &Update) {}
 
 // ---- Test seam (after the platform split, whose guard reads only the
 // source above the first test attribute). ----

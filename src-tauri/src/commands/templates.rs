@@ -17,9 +17,9 @@ pub(crate) async fn list_template_names(
 
 /// All insertion DTOs, or the first template with the exact given name.
 #[tine_interface::command]
-pub(crate) async fn list_templates(
+pub(crate) async fn list_templates<R: tauri::Runtime>(
     name: Option<String>,
-    state: super::GraphContext<'_>,
+    state: super::GraphContext<'_, R>,
 ) -> Result<Vec<TemplateDto>, String> {
     let Some(name) = name else {
         return super::off_ui_graph_read(&state, |_, view| Ok(view_templates(&view, None))).await;
@@ -75,6 +75,8 @@ pub(super) async fn named_template(
     {
         let (slot, arrived, send) = (Arc::clone(&slot), Arc::clone(&arrived), send.clone());
         tauri::async_runtime::spawn_blocking(move || {
+            #[cfg(test)]
+            slot.store.pause_while(".tine-test-pause-template-graph");
             let view = slot.store.whole_graph();
             arrived.store(true, Ordering::Release);
             let _ = send.send(First::Graph(view));

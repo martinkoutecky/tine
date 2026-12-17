@@ -1056,8 +1056,8 @@ pub(crate) fn default_graph_parent(app: tauri::AppHandle) -> Result<String, Stri
 /// Give the first journal paint a head start, then wait for a whole-graph view
 /// off the hot path. When the current graph's warm ends, mark it settled for
 /// the launch backup and start the Spotlight reindex.
-pub(crate) fn warm_cache_async(
-    app: tauri::AppHandle,
+pub(crate) fn warm_cache_async<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     window_label: String,
     slot: Arc<GraphSlot>,
     warm_generation: u64,

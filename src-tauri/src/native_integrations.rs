@@ -41,8 +41,10 @@ struct InboxDirectory {
     path: String,
 }
 
-fn plugin(app: &AppHandle) -> Result<tauri::State<'_, NativeIntegrations<tauri::Wry>>, String> {
-    app.try_state::<NativeIntegrations<tauri::Wry>>()
+fn plugin<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<tauri::State<'_, NativeIntegrations<R>>, String> {
+    app.try_state::<NativeIntegrations<R>>()
         .ok_or_else(|| "native integrations are not registered".to_string())
 }
 
@@ -68,7 +70,10 @@ pub(crate) fn inbox_root(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// Apply one index update to Core Spotlight. Blocks on the plugin.
 #[cfg(target_os = "ios")]
-pub(crate) fn spotlight(app: &AppHandle, update: &crate::spotlight::Update) -> Result<(), String> {
+pub(crate) fn spotlight<R: Runtime>(
+    app: &AppHandle<R>,
+    update: &crate::spotlight::Update,
+) -> Result<(), String> {
     plugin(app)?
         .handle
         .run_mobile_plugin::<serde_json::Value>("spotlight", update)

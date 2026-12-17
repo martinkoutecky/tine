@@ -1111,6 +1111,8 @@ pub fn rename_file_to_page(
         }
         host_write::plan(transaction(rev)).map(Some)
     };
+    #[cfg(any(test, feature = "test-faults"))]
+    store.pause_while(".tine-test-pause-rescue");
     let touched = host_write::pages(store, [&src, &to]);
     host_write::operation(
         host,

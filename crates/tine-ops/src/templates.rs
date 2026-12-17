@@ -67,6 +67,8 @@ pub fn named_template_from_files(
     name: &str,
     stop: impl Fn() -> bool,
 ) -> io::Result<NamedTemplate> {
+    #[cfg(any(test, feature = "test-faults"))]
+    store.pause_while(".tine-test-pause-template-scan");
     if stop() {
         return Ok(NamedTemplate::Unsettled);
     }
