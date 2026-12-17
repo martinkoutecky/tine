@@ -19,12 +19,63 @@ pub(super) struct ScoredPage {
     pub(super) content_text: Option<String>,
 }
 
+/// The ONE ordering key for [`ScoredPage`]: max-heap root is the WORST retained
+/// candidate, ready for eviction; "greater" means "worse" and ascending order is
+/// the result order (name matches before content matches, then match class,
+/// score higher-is-better, tie key).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct ScoreKey<'a> {
+    pub(super) from_content: bool,
+    pub(super) match_class: ObjectiveMatchClass,
+    pub(super) score: i32,
+    pub(super) tie_key: &'a str,
+}
+
+impl PartialOrd for ScoreKey<'_> {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+
+    #[inline(always)]
+    fn lt(&self, other: &Self) -> bool {
+        self.cmp(other).is_lt()
+    }
+}
+
+impl Ord for ScoreKey<'_> {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        (
+            self.from_content,
+            std::cmp::Reverse(self.match_class.rank()),
+            std::cmp::Reverse(self.score),
+            self.tie_key,
+        )
+            .cmp(&(
+                other.from_content,
+                std::cmp::Reverse(other.match_class.rank()),
+                std::cmp::Reverse(other.score),
+                other.tie_key,
+            ))
+    }
+}
+
+impl ScoredPage {
+    #[inline(always)]
+    pub(super) fn key(&self) -> ScoreKey<'_> {
+        ScoreKey {
+            from_content: self.from_content,
+            match_class: self.match_class,
+            score: self.score,
+            tie_key: &self.tie_key,
+        }
+    }
+}
+
 impl PartialEq for ScoredPage {
     fn eq(&self, other: &Self) -> bool {
-        self.from_content == other.from_content
-            && self.match_class == other.match_class
-            && self.score == other.score
-            && self.tie_key == other.tie_key
+        self.key() == other.key()
     }
 }
 impl Eq for ScoredPage {}
@@ -35,15 +86,7 @@ impl PartialOrd for ScoredPage {
 }
 impl Ord for ScoredPage {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Max-heap root is the WORST retained candidate, ready for eviction;
-        // "greater" therefore means "worse" and the ascending order is the
-        // result order: name matches before content matches, then match
-        // class, score (higher is better), tie key.
-        self.from_content
-            .cmp(&other.from_content)
-            .then_with(|| other.match_class.rank().cmp(&self.match_class.rank()))
-            .then_with(|| other.score.cmp(&self.score))
-            .then_with(|| self.tie_key.cmp(&other.tie_key))
+        self.key().cmp(&other.key())
     }
 }
 
@@ -82,6 +125,9 @@ impl Ord for RankedPage<'_> {
 
 /// Keep the best `limit` of what is pushed.
 pub(super) fn push_page<T: Ord>(heap: &mut BinaryHeap<T>, limit: usize, candidate: T) {
+    if limit == 0 {
+        return;
+    }
     let full = heap.len() >= limit;
     if full && !heap.peek().is_some_and(|worst| candidate < *worst) {
         return;
@@ -113,8 +159,8 @@ fn page_base_score(
                     if class == ObjectiveMatchClass::Exact
                         && plan
                             .page_exact
-                            .as_ref()
-                            .is_some_and(|exact| page_key(original) != *exact)
+                            .as_deref()
+                            .is_some_and(|exact| page_key(original).as_str() != exact)
                     {
                         (1000, ObjectiveMatchClass::Prefix)
                     } else {
@@ -149,8 +195,8 @@ fn page_base_score(
                 if lower == pred.value {
                     if plan
                         .page_exact
-                        .as_ref()
-                        .is_some_and(|exact| page_key(original) != *exact)
+                        .as_deref()
+                        .is_some_and(|exact| page_key(original).as_str() != exact)
                     {
                         Some((1000, ObjectiveMatchClass::Prefix))
                     } else {
@@ -231,7 +277,7 @@ pub(super) fn best_page_match(
     // This repairs the objective class for ordinary multi-word titles without
     // bypassing NOT/OR/regex membership semantics for syntax-looking names.
     if let Some(exact) = plan.page_exact.as_deref() {
-        if page_match.is_some() && page_key(page_name) == exact {
+        if page_match.is_some() && page_key(page_name).as_str() == exact {
             return Some((
                 1500,
                 ObjectiveMatchClass::Exact,
@@ -240,7 +286,7 @@ pub(super) fn best_page_match(
             ));
         }
         if let Some(alias) = aliases.iter().find(|alias| {
-            page_key(alias) == exact
+            page_key(alias).as_str() == exact
                 && page_base_score(plan, expr, alias, &plan.fold(alias)).is_some()
         }) {
             return Some((
@@ -363,8 +409,10 @@ pub(super) fn execute_pages(
     };
     let mut heap = BinaryHeap::new();
     let mut has_more = false;
-    let mut completion_names: HashSet<String> =
-        file_pages.iter().map(|page| page_key(&page.name)).collect();
+    let mut completion_names: HashSet<String> = file_pages
+        .iter()
+        .map(|page| page_key(&page.name).into_string())
+        .collect();
     for (index, page) in file_pages.iter().enumerate() {
         if cancelled() {
             return None;
@@ -418,7 +466,7 @@ pub(super) fn execute_pages(
         if plan.separate_aliases {
             for alias in aliases {
                 // A physical page wins over an alias with the same identity.
-                if !completion_names.insert(page_key(alias)) {
+                if !completion_names.insert(page_key(alias).into_string()) {
                     continue;
                 }
                 if let Some((base_score, match_class, matched_text, _)) =
@@ -453,7 +501,7 @@ pub(super) fn execute_pages(
         aliases_by_owner
             .values()
             .flatten()
-            .map(|alias| page_key(alias)),
+            .map(|alias| page_key(alias).into_string()),
     );
     // The resident referenced-name table answers; only the editing block's
     // page is re-read for its baseline (cost-model audit 2026-11-02, row 2a).
@@ -483,7 +531,7 @@ pub(super) fn execute_pages(
         if cancelled() {
             return None;
         }
-        let key = page_key(&name);
+        let key = page_key(&name).into_string();
         if have.contains(&key) {
             continue;
         }
@@ -501,7 +549,7 @@ pub(super) fn execute_pages(
                     match_class,
                     matched_text,
                     matched_alias,
-                    tie_key: tine_names::page_key(&name),
+                    tie_key: key,
                     candidate: PageCandidate::Referenced(PageEntry {
                         name: name.into_owned(),
                         kind: PageKind::Page,

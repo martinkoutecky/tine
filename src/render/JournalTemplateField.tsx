@@ -5,7 +5,8 @@ import { graphOwner, readOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { reportUiFailure } from "../uiFailure";
 import { closeSettings } from "../ui";
-import { pageTarget, open } from "../navigation";
+import { fromRow } from "../names";
+import { open } from "../navigation";
 import { t } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { settings } from "../components/settingDefinitions";
@@ -32,7 +33,7 @@ export function JournalTemplateField(): JSX.Element {
       const result = await readOwned(owner, backend().listTemplates(name));
       if (result.kind === "stale") return;
       const template = result.value[0];
-      if (template) { open(pageTarget({ name: template.page, pageKind: template.kind })); closeSettings(); }
+      if (template) { open(fromRow({ name: template.page, pageKind: template.kind })); closeSettings(); }
       // The definition left the graph after the list was read: show it missing.
       else void refetch();
     } catch (error) { if (owner()) reportUiFailure("template-read", error); }

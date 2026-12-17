@@ -3,7 +3,7 @@ use tine_config::date::{Format, JournalDate};
 use tine_config::Config;
 use tine_interface::journals;
 use tine_ops::config;
-use tine_store::{Day, Store};
+use tine_store::Store;
 
 #[test]
 fn config_resolves_modern_then_legacy_then_default() {
@@ -71,7 +71,9 @@ fn feed_and_routed_page_use_every_og_format_without_rewriting_files() {
             let feed = journals::feed_page(&store, 10, None).unwrap();
             assert_eq!(feed.pages.len(), 1, "{pattern}/{ext}");
             assert_eq!(feed.pages[0].doc.title, title, "{pattern}/{ext}");
-            let routed = store.page(&store.journal_id(Day(20240105), false)).unwrap();
+            let routed = store
+                .page(&store.day_file_or_proposal(tine_names::Day::from_ordinal(20240105).unwrap()))
+                .unwrap();
             assert_eq!(routed.doc.title, title);
             assert!(routed
                 .doc
@@ -127,7 +129,7 @@ fn refused_month_title_opens_and_feeds_each_journal_without_changing_files() {
     assert_eq!(snapshot(), before);
     let feed = journals::feed_page(&store, 10, None).unwrap();
     assert_eq!(snapshot(), before);
-    let named_day = store.journal_id(Day(20261109), false);
+    let named_day = store.day_file_or_proposal(tine_names::Day::from_ordinal(20261109).unwrap());
     let page = store.page(&named_day).unwrap();
     assert_eq!(snapshot(), before);
     assert_eq!(page.doc.title, "Nov 9th, 2026");

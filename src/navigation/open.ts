@@ -32,11 +32,11 @@
 import { blockRef, node } from "../document";
 import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
-import { isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
+import { fromRow, isGuide, resolveForPlacement } from "../names";
 import type { PaneRouter } from "./router";
-import { blockPageTarget, pageTarget, type PageTarget, type Route } from "../routeTypes";
+import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
-import { openWrittenSidebar, openBlockInSidebar, openPageInSidebar } from "../ui";
+import { openWrittenSidebar, openBlockInSidebar, openSidebarTarget } from "../ui";
 import { admitWrittenRoute } from "./writtenAdmission";
 import { reportUiFailure } from "../uiFailure";
 import { refClickZoom } from "../copySettings";
@@ -115,15 +115,15 @@ function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where =
   if (!t) return;
   const { block: locator, blockPos, ...page } = t;
   if (!locator) {
-    if (opts.written !== undefined && !isGuideRouteName(opts.written)) {
+    if (opts.written !== undefined && !isGuide(opts.written)) {
       void openWritten(opts.written, where, opts.source).catch(error => reportUiFailure("page-refresh", error));
       return;
     }
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
-    else if (where === "sidebar") openPageInSidebar(page);
+    else if (where === "sidebar") openSidebarTarget(resolveForPlacement(page));
     else if (where === "pane") openRouteInOtherPane({ kind: "page", ...page }, opts.source);
-    else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
+    else router().openInNewTab({ kind: "page", ...resolveForPlacement(page) }, where === "tab");
     return;
   }
   const pos = blockPos ? { blockPos } : {};
@@ -168,15 +168,15 @@ async function openWritten(name: string, where: Where, source?: string): Promise
 type Favorite = { favorite: string; pageKind: PageTarget["pageKind"] };
 
 async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where): Promise<boolean> {
-  if (!isGuideRouteName(name)) return openWritten(name, where);
-  open(pageTarget({ name, pageKind }), where);
+  if (!isGuide(name)) return openWritten(name, where);
+  open(fromRow({ name, pageKind }), where);
   return true;
 }
 
 function loadedBlock(id: string): OpenTarget | null {
   if (!node(id)) return null;
   const ref = blockRef(id);
-  return blockPageTarget(ref, ref.uuid);
+  return fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid });
 }
 
 /** The page route of the focused pane, or of a route snapshot the caller already read. O(1), no I/O. */

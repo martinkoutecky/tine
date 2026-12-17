@@ -1,4 +1,4 @@
-import { pageTarget } from "./routeTypes";
+import { fromRow } from "./names";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageEntry, Served } from "./types";
 import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
@@ -25,9 +25,20 @@ async function load() {
   await (await import("./render/parse")).initParser();
   const ui = await import("./graphSession");
   const index = await import("./pageIndex");
+  const names = await import("./names");
   const pages = await import("./pages");
   const { flushChangeKeys } = await import("./changeKeys");
-  return { ...ui, ...index, ...pages, flushChangeKeys };
+  return {
+    ...ui,
+    ...index,
+    ...pages,
+    flushChangeKeys,
+    linkTarget: names.writtenDestination,
+    navigationTarget: names.canonicalLink,
+    navigationName: names.canonicalDisplay,
+    namespaceTarget: names.namespaceEntryTarget,
+    ownerPath: names.ownerFileOf,
+  };
 }
 
 beforeEach(() => {
@@ -210,10 +221,10 @@ describe("page index: the one frontend name answerer", () => {
     expect(navigationName("ML")).toBe("ML");
     expect(ownerPath(resolvedTarget("ML"))).toBe("pages/ML.md");
     const { current } = await import("./navigation");
-    current().openPageTarget(pageTarget({ name: "ML", pageKind: "page" }));
+    current().openPageTarget(fromRow({ name: "ML", pageKind: "page" }));
     expect(current().route()).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
     const ui = await import("./ui");
-    ui.openPageInSidebar("ML", "page");
+    ui.openSidebarTarget(fromRow({ name: "ML", pageKind: "page" }));
     expect(ui.rightSidebar()[0]).toMatchObject({ kind: "page", name: "ML", pageKind: "page" });
     ui.setRightSidebar([]);
     // A date-named page with content keeps its named route (its link moves

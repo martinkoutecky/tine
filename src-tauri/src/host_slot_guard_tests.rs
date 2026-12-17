@@ -506,6 +506,7 @@ fn window_admissions_run_only_from_the_page_commands() {
     let admissions = [
         "host.open(",
         ".submit(",
+        ".submit_admitted(",
         ".move_blocks(",
         ".discard(",
         "host.close(",

@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { externalPdfPath, relativePdfFileUrl } from "./externalPdfPath";
-import { fileLinkTarget } from "./relativeFileLink";
+import { classifyExternalPdf, classifyFileLink, resolveRelativePdfUrl } from "../names";
 
 it.each([
   ["file:///tmp/paper.pdf", "/tmp/paper.pdf"],
@@ -11,21 +10,21 @@ it.each([
   ["file:///tmp/a%2520b%23c%3Fd.pdf", "/tmp/a%20b#c?d.pdf"],
   ["file:///tmp/paper%2Epdf", "/tmp/paper.pdf"],
 ])("parses an absolute PDF URL without reading: %s", (url, path) => {
-  expect(externalPdfPath(url)).toEqual({ kind: "pdf", path });
+  expect(classifyExternalPdf(url)).toEqual({ kind: "pdf", path });
 });
 
 it.each(["file:paper.pdf", "file:../paper.pdf", "file:/tmp/paper.pdf", "../paper.pdf",
   "https://example.org/paper.pdf", "file:///tmp/paper.txt", "file:///tmp/a%00.pdf",
   "file:///tmp/paper.pdf#section", "file:///tmp/paper.pdf?query", "file:///tmp/a%zz.pdf"])(
   "leaves unsupported/ambiguous links with their existing opener: %s", (url) => {
-    expect(externalPdfPath(url)).toEqual({ kind: "other" });
+    expect(classifyExternalPdf(url)).toEqual({ kind: "other" });
   });
 
 // GH #732 follow-up: a relative file link resolves with the one graph-root
 // resolver (relativeFileLink.ts), then reads as the absolute file: URL it names.
 const rel = (dest: string, root = "/home/user/graph") => {
-  const target = fileLinkTarget(dest); // null: a scheme URL or page name, never a file link
-  return target && relativePdfFileUrl(dest, target, root);
+  const target = classifyFileLink(dest); // null: a scheme URL or page name, never a file link
+  return target && resolveRelativePdfUrl(dest, target, root);
 };
 
 it.each([
@@ -40,7 +39,7 @@ it.each([
 ])("resolves the relative PDF link %s from the graph root", (dest, url) => {
   expect(rel(dest)).toBe(url);
   // The reader parses its own answer back to the same path, whatever the spelling.
-  expect(externalPdfPath(url!).kind).toBe("pdf");
+  expect(classifyExternalPdf(url!).kind).toBe("pdf");
 });
 
 it.each([
@@ -49,7 +48,7 @@ it.each([
   ["../a.pdf", "//server/share/graph", "file://server/share/a.pdf"],
 ])("resolves %s against the Windows root %s", (dest, root, url) => {
   expect(rel(dest, root)).toBe(url);
-  expect(externalPdfPath(url!).kind).toBe("pdf");
+  expect(classifyExternalPdf(url!).kind).toBe("pdf");
 });
 
 it.each(["paper.pdf", "/tmp/paper.pdf", "file:assets/a.pdf", "file:docs/../Assets/a.pdf", "file:../graph/assets/sub/a.pdf", "C:\\papers\\paper.pdf", "../notes.txt", "file:../notes.pdf.txt",

@@ -32,7 +32,7 @@ import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } fr
 import { graphRewriteFrozen } from "../graphRewriteState";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, pageReadOnly, setPageId } from "../model";
-import { ownerPath } from "../../pageIndex";
+import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
@@ -1048,7 +1048,7 @@ export function installAliasDraftRouteHandler(handler: (name: string, kind: Page
 
 function queueAliasLanding(name: string, owners: string[]): void {
   const c = host();
-  const owner = ownerPath({ kind: "alias", owners });
+  const owner = ownerFileOf({ kind: "alias", owners });
   if (!c || !owner || landing.has(name) || !loadedPage(name) || !c.isDirty(name)) return;
   landing.add(name);
   void landAliasDraft(c, name, owner).finally(() => landing.delete(name));

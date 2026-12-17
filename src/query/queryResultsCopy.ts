@@ -1,7 +1,7 @@
 import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef } from "../document";
 import { splitPagePreamble } from "../text";
 import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "../components/queryResultIdentity";
-import { blockDtoExternalId } from "../blockIdentity";
+import { authored } from "../names";
 import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
 import { backend } from "../backend";
 import { graphOwner, readOwned, type Owner } from "../owned";
@@ -65,7 +65,7 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
       if (loaded) {
         const ids = outline.map(block => {
           const id = resolveBlockRef({
-            uuid: blockDtoExternalId(block), page: group.page, pageKind: group.kind,
+            uuid: authored(block).external, page: group.page, pageKind: group.kind,
             ...(group.path ? { path: group.path } : {}),
           }, { navigation: true });
           if (id === null) throw new Error("reference moved");

@@ -4,12 +4,11 @@
 //! so neither adds a file-removal path. A target their own check finds
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
-use tine_names::Request;
 
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, rewrite_target, RewriteBlocked};
+use super::{error, rewrite_refusal, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};
 use tine_store::parsed_text::text_file;
 use RewriteBlocked::StaleSource;
@@ -72,17 +71,19 @@ pub fn delete_target(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
-    let resolved = graph.resolve(Request::legacy(name, kind));
     let expected_path = expected_path.filter(|path| !path.trim().is_empty());
-    let existing_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
-    let target = rewrite_target(resolved, existing_path)?;
-    if let (None, Some(id)) = (expected_path, &target) {
-        return Err(StaleSource {
-            file: id.as_str().into(),
-        }
-        .error());
-    }
-    Ok(target)
+    let op = match kind {
+        PageKind::Page => tine_names::Deletion::ConfirmedPage {
+            name,
+            expected_path,
+        },
+        PageKind::Journal => tine_names::Deletion::ConfirmedJournal {
+            name,
+            expected_path,
+        },
+    };
+    let dest = graph.names().deletion(&op).map_err(rewrite_refusal)?;
+    Ok(dest.claimant().cloned())
 }
 
 /// Delete exactly the page file at graph-relative `path`, which the window

@@ -153,7 +153,7 @@ interface WindowMethods {
    *  for the entry of each key wherever its file is when the rename is admitted. */
   renamePage(old: string, next: string, kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string, unsavedKeys?: string[]): CommandResult<"rename_page">;
   renameOffer(old: string, next: string, expectedPath?: string): CommandResult<"rename_offer">;
-  renameWouldChange(old: string, next: string, texts: Commands["rename_would_change"]["args"]["texts"]): CommandResult<"rename_would_change">;
+  renameWouldChange(old: string, next: string, texts: Commands["rename_affects_texts"]["args"]["texts"]): CommandResult<"rename_affects_texts">;
   publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): CommandResult<"publish_query">;
   /** Publish a whole-graph read-only app plus static fallback under a picked
    * folder. `allPages` explicitly includes private pages; default public only. */

@@ -1,4 +1,43 @@
 pub mod tine_text
+pub mod tine_text::authored
+pub struct tine_text::authored::AuthoredId<'a>(_)
+impl<'a> tine_text::authored::AuthoredId<'a>
+pub fn tine_text::authored::AuthoredId<'a>::as_str(&self) -> &'a str
+pub fn tine_text::authored::AuthoredId<'a>::folded_key(&self) -> alloc::string::String
+pub fn tine_text::authored::AuthoredId<'a>::matches(&self, &tine_text::authored::IdOperand) -> bool
+pub fn tine_text::authored::AuthoredId<'a>::matches_doc_block(&'a tine_text::doc::DocBlock, &tine_text::authored::IdOperand) -> bool
+pub fn tine_text::authored::AuthoredId<'a>::of_doc_block(&'a tine_text::doc::DocBlock) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::of_flat_properties(&'a [alloc::string::String]) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::of_regions(&'a tine_text::block_regions::BlockRegions) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::parse(&'a str) -> core::option::Option<Self>
+impl<'a> core::clone::Clone for tine_text::authored::AuthoredId<'a>
+pub fn tine_text::authored::AuthoredId<'a>::clone(&self) -> tine_text::authored::AuthoredId<'a>
+impl<'a> core::cmp::Eq for tine_text::authored::AuthoredId<'a>
+impl<'a> core::cmp::PartialEq for tine_text::authored::AuthoredId<'a>
+pub fn tine_text::authored::AuthoredId<'a>::eq(&self, &tine_text::authored::AuthoredId<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_text::authored::AuthoredId<'a>
+pub fn tine_text::authored::AuthoredId<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::hash::Hash for tine_text::authored::AuthoredId<'a>
+pub fn tine_text::authored::AuthoredId<'a>::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl<'a> core::marker::Copy for tine_text::authored::AuthoredId<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_text::authored::AuthoredId<'a>
+pub struct tine_text::authored::IdOperand
+impl tine_text::authored::IdOperand
+pub fn tine_text::authored::IdOperand::allows_runtime(&self) -> bool
+pub fn tine_text::authored::IdOperand::exact(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn tine_text::authored::IdOperand::folded_key(&self) -> alloc::string::String
+pub fn tine_text::authored::IdOperand::handle(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn tine_text::authored::IdOperand::is_case_insensitive(&self) -> bool
+pub fn tine_text::authored::IdOperand::matches_authored(&self, &str) -> bool
+pub fn tine_text::authored::IdOperand::raw(&self) -> &str
+impl core::clone::Clone for tine_text::authored::IdOperand
+pub fn tine_text::authored::IdOperand::clone(&self) -> tine_text::authored::IdOperand
+impl core::cmp::Eq for tine_text::authored::IdOperand
+impl core::cmp::PartialEq for tine_text::authored::IdOperand
+pub fn tine_text::authored::IdOperand::eq(&self, &tine_text::authored::IdOperand) -> bool
+impl core::fmt::Debug for tine_text::authored::IdOperand
+pub fn tine_text::authored::IdOperand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::authored::IdOperand
 pub mod tine_text::block_id
 pub enum tine_text::block_id::BlockIdText<'a>
 pub tine_text::block_id::BlockIdText::Borrowed(&'a str)
@@ -701,6 +740,12 @@ pub fn tine_text::org::serialize_org(&tine_text::doc::Document) -> alloc::string
 pub fn tine_text::org::serialize_org_detect(&tine_text::doc::Document, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_text::org::serialize_org_with(&tine_text::doc::Document, usize) -> alloc::string::String
 pub fn tine_text::org::trailing_newlines(&str) -> usize
+pub mod tine_text::page_filename
+pub fn tine_text::page_filename::decode_escapes_keeping_malformed(&str) -> alloc::string::String
+pub fn tine_text::page_filename::decode_page_name(&str, bool) -> alloc::string::String
+pub fn tine_text::page_filename::decode_uri_component(&str) -> core::option::Option<alloc::string::String>
+pub fn tine_text::page_filename::encode_page_name(&str, bool) -> alloc::string::String
+pub fn tine_text::page_filename::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
 pub mod tine_text::page_header
 pub const tine_text::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
 pub fn tine_text::page_header::header_alias_spellings(&str, bool) -> alloc::vec::Vec<alloc::string::String>
@@ -761,6 +806,10 @@ impl core::fmt::Debug for tine_text::page_properties::PreBlockKind
 pub fn tine_text::page_properties::PreBlockKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_text::page_properties::PreBlockKind
 impl core::marker::StructuralPartialEq for tine_text::page_properties::PreBlockKind
+pub struct tine_text::page_properties::PreBlockHeader
+pub tine_text::page_properties::PreBlockHeader::pieces: core::option::Option<alloc::vec::Vec<(usize, usize, usize)>>
+pub tine_text::page_properties::PreBlockHeader::prose: core::option::Option<core::ops::range::Range<usize>>
+pub tine_text::page_properties::PreBlockHeader::raw: alloc::string::String
 pub fn tine_text::page_properties::document_block_ref_counts(&tine_text::doc::Document) -> std::collections::hash::map::HashMap<alloc::string::String, usize>
 pub fn tine_text::page_properties::document_page_property_block(&tine_text::doc::Document) -> core::option::Option<tine_text::doc::DocBlock>
 pub fn tine_text::page_properties::document_pre_blocks(&tine_text::doc::Document) -> impl core::iter::traits::iterator::Iterator<Item = tine_text::doc::DocBlock>
@@ -774,6 +823,7 @@ pub fn tine_text::page_properties::preamble_content_range(&str, bool) -> core::o
 pub fn tine_text::page_properties::preamble_range_in(&str, bool, &tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_text::page_properties::property_projection(&str, bool) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_text::doc::DocBlock
+pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
 pub mod tine_text::page_property_edit
 pub fn tine_text::page_property_edit::set(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
 pub mod tine_text::property_keys
@@ -960,6 +1010,10 @@ pub fn tine_text::render::parse_text_bounded(&str, bool) -> core::option::Option
 pub fn tine_text::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
 pub mod tine_text::standalone_macro
 pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
+pub mod tine_text::tags
+pub fn tine_text::tags::fold(&str) -> alloc::string::String
+pub fn tine_text::tags::from_blocks(&[lsdoc::projection::Block]) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_text::tags::members<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> alloc::vec::Vec<alloc::string::String>
 pub mod tine_text::text_trace
 pub enum tine_text::text_trace::Placement
 pub tine_text::text_trace::Placement::Insert(alloc::string::String)

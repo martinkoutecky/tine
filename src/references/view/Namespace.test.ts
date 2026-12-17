@@ -7,7 +7,7 @@ vi.mock("../../backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
   pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));
-import { buildNamespaceTree, namespaceHierarchyRows, namespaceNode, namespaceRows } from "./Namespace";
+import { namespaceHierarchyRows, namespaceNode, namespaceRows, namespaceTreeFor } from "./Namespace";
 import { refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { ordinaryRows } from "../../namespaceInventory.test.support";
 afterEach(() => { mode.published = false; });
@@ -33,12 +33,12 @@ const withParents = (names: string[]) => {
 describe("buildNamespaceTree", () => {
   it("keeps frozen published v1's isolated slash leaves and hierarchy", () => {
     mode.published = true;
-    expect(buildNamespaceTree(["./x"]).map((node) => node.full)).toEqual(["./x"]);
+    expect(namespaceTreeFor(["./x"]).map((node) => node.full)).toEqual(["./x"]);
     expect(namespaceHierarchyRows(["./x"], "./x")).toEqual([["."]]);
-    expect(buildNamespaceTree(["x", "x/y/z"])[0].children[0].full).toBe("x/y/z");
+    expect(namespaceTreeFor(["x", "x/y/z"])[0].children[0].full).toBe("x/y/z");
   });
   it("nests pages by '/' segments, ignoring non-namespaced names", async () => {
-    const tree = buildNamespaceTree(await listed(withParents(["a/b/c", "a/b/d", "a/e", "plain", "z/y"])));
+    const tree = namespaceTreeFor(await listed(withParents(["a/b/c", "a/b/d", "a/e", "plain", "z/y"])));
     expect(tree.map((n) => n.seg)).toEqual(["a", "z"]); // "plain" excluded; sorted
     const a = tree[0];
     expect(a.full).toBe("a");
@@ -49,27 +49,27 @@ describe("buildNamespaceTree", () => {
   });
 
   it("keeps inventory order when sibling labels compare equal", async () => {
-    const [root] = buildNamespaceTree(await listed(["root", "root/ς", "ROOT/Σ"]));
+    const [root] = namespaceTreeFor(await listed(["root", "root/ς", "ROOT/Σ"]));
     expect(root.children.map(node => node.seg)).toEqual(["ς", "Σ"]);
   });
 
   it("shows the namespace parents the inventory lists", async () => {
-    const tree = buildNamespaceTree(await listed(["x/y/z", "x", "x/y"]));
+    const tree = namespaceTreeFor(await listed(["x/y/z", "x", "x/y"]));
     expect(tree[0].seg).toBe("x");
     expect(tree[0].children[0].seg).toBe("y");
     expect(tree[0].children[0].children[0].full).toBe("x/y/z");
   });
 
   it("does not bridge an absent immediate parent or list an isolated node (r11 C12)", async () => {
-    expect(buildNamespaceTree(await listed(["x/y/z"]))).toEqual([]);
-    expect(buildNamespaceTree(await listed(["x/y/z", "x"]))).toEqual([]);
-    const tree = buildNamespaceTree(await listed(["x/y/z", "x/y/z/child", "x"]));
+    expect(namespaceTreeFor(await listed(["x/y/z"]))).toEqual([]);
+    expect(namespaceTreeFor(await listed(["x/y/z", "x"]))).toEqual([]);
+    const tree = namespaceTreeFor(await listed(["x/y/z", "x/y/z/child", "x"]));
     expect(tree.map((n) => n.full)).toEqual(["x/y/z"]);
     expect(tree[0].children.map((n) => n.full)).toEqual(["x/y/z/child"]);
   });
 
   it("keeps the listed spelling of a parent, not a child's", async () => {
-    const tree = buildNamespaceTree(await listed(["Team/Child", "team"]));
+    const tree = namespaceTreeFor(await listed(["Team/Child", "team"]));
     expect(tree.map((n) => n.full)).toEqual(["team"]);
     expect(tree[0].children.map((n) => n.seg)).toEqual(["Child"]);
   });
@@ -129,19 +129,19 @@ describe("namespaceHierarchyRows", () => {
 
 describe("namespace identity and depth (OG-B-FRONT)", () => {
   it("merges canonically equivalent ancestors and finds their descendants", async () => {
-    const tree = buildNamespaceTree(await listed(["Café/one", "Cafe\u0301/two", "Café"]));
+    const tree = namespaceTreeFor(await listed(["Café/one", "Cafe\u0301/two", "Café"]));
     expect(tree).toHaveLength(1);
     expect(tree[0].children.map(n => n.seg)).toEqual(["one", "two"]);
     expect(namespaceHierarchyRows(await listed(["Café", "Cafe\u0301/two"]), "Café")).toEqual([["Cafe\u0301", "two"]]);
   });
   it("sorts a deep imported namespace without recursion and keeps every level", async () => {
-    const tree = buildNamespaceTree(await listed(withParents([Array(6000).fill("a").join("/")])));
+    const tree = namespaceTreeFor(await listed(withParents([Array(6000).fill("a").join("/")])));
     let level = tree, count = 0;
     while (level.length) { count++; level = level[0].children; }
     expect(count).toBe(6000);
     const rows = namespaceRows(tree);
     expect(rows).toHaveLength(6000);
     expect(rows.at(-1)?.depth).toBe(5999);
-    expect(buildNamespaceTree(await listed(["root", ...Array.from({length: 2000}, (_, i) => `root/${i}`)]))[0].children).toHaveLength(2000);
+    expect(namespaceTreeFor(await listed(["root", ...Array.from({length: 2000}, (_, i) => `root/${i}`)]))[0].children).toHaveLength(2000);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
-import * as policy from "../linkSchemePolicy";
+import * as policy from "../names/link";
 import * as wasm from "./wasm/lsdoc_wasm.js";
 import { initParser } from "./parse";
 import { backend } from "../backend";
@@ -14,7 +14,8 @@ import { AstBody } from "./body";
 import { applySidebarSession } from "../ui";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
-import { fileLinkTarget, graphRelative, resolvedFilePath, filePathUrl, fileUrlTitle } from "./relativeFileLink";
+import { classifyFileLink, filePathUrl, resolveFileTarget } from "../names";
+import { fileUrlTitle } from "./ExternalLink";
 
 beforeAll(initParser);
 afterEach(() => {
@@ -177,7 +178,7 @@ describe("file links resolve from the graph folder (GH #457)", () => {
 
 describe("file path classification and encoding", () => {
   it("keeps schemes, file URLs, anchors and page destinations on their existing routes", () => {
-    for (const dest of ["https://x/a.txt", "zotero://x", "tel:+42", "#anchor.x", "*heading.x", "Some Page", "files/report", "file:///tmp/a%20b.txt", "file://D:\\test.txt"]) expect(fileLinkTarget(dest), dest).toBeNull();
+    for (const dest of ["https://x/a.txt", "zotero://x", "tel:+42", "#anchor.x", "*heading.x", "Some Page", "files/report", "file:///tmp/a%20b.txt", "file://D:\\test.txt"]) expect(classifyFileLink(dest), dest).toBeNull();
   });
   for (const [dest, expected] of [
     ["file:../a.txt", { kind: "outside", reason: "escapes", path: "../a.txt" }],
@@ -186,12 +187,12 @@ describe("file path classification and encoding", () => {
     ["C:\\a.txt", { kind: "outside", reason: "absolute", path: "C:/a.txt" }],
     ["D:/a%20b.txt", { kind: "outside", reason: "absolute", path: "D:/a b.txt" }],
     ["..\\..\\a.txt", { kind: "outside", reason: "escapes", path: "../../a.txt" }],
-  ] as const) it(`classifies ${dest}`, () => expect(fileLinkTarget(dest)).toEqual(expected));
+  ] as const) it(`classifies ${dest}`, () => expect(classifyFileLink(dest)).toEqual(expected));
 
   it("preserves parent traversal at several depths", () => {
-    expect(graphRelative("../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../../a.txt" });
-    expect(graphRelative("files/../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../a.txt" });
-    expect(resolvedFilePath(graphRelative("../../a.txt"), "D:\\notes\\graph")).toBe("D:/a.txt");
+    expect(classifyFileLink("../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../../a.txt" });
+    expect(classifyFileLink("files/../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../a.txt" });
+    expect(resolveFileTarget(classifyFileLink("../../a.txt")!, "D:\\notes\\graph")).toBe("D:/a.txt");
     expect(filePathUrl("D:/a b#%.txt")).toBe("file:///D:/a%20b%23%25.txt");
     expect(filePathUrl("/home/me/a?b.txt")).toBe("file:///home/me/a%3Fb.txt");
   });

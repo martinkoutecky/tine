@@ -251,11 +251,15 @@ fn journal_identity_stays_available_after_close_without_disk() {
     store.close();
     std::fs::remove_dir_all(fixture.root().join("journals")).unwrap();
     assert_eq!(
-        store.journal_id(crate::Day(20260925), false).as_str(),
+        store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20260925).unwrap())
+            .as_str(),
         "journals/2026_09_25.md"
     );
     assert_eq!(
-        store.journal_id(crate::Day(20260926), false).as_str(),
+        store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20260926).unwrap())
+            .as_str(),
         "journals/2026_09_26.md"
     );
 }

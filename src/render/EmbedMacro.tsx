@@ -5,7 +5,6 @@ import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
-import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext } from "./BlockView";
@@ -27,7 +26,7 @@ import { t } from "../i18n";
 import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, file, pageTarget as routePageTarget } from "../routeTypes";
+import { authored, fromFile as file, fromRow, presentPageRead } from "../names";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 
@@ -79,7 +78,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
       // carries no source context to remap the name). No-op for real graphs.
       const result = await readOwned(graphOwner(), backend().getPage(pageName));
       if (result.kind === "stale") return undefined;
-      const p = result.value ?? resolveGuidePageDto(pageName);
+      const p = presentPageRead(pageName, result.value, resolveGuidePageDto);
       setAnsweredPage(p?.name);
       return { rev: "0", answer: p ? { page: p.name, kind: p.kind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null };
     }
@@ -102,12 +101,12 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (!e) return null;
     const uuid = blockTarget();
     const ref = uuid ? blockRefTarget(uuid, e) : null;
-    return ref ? blockPageTarget(ref, ref.uuid) : e.path ? file(e.path, e.page, e.kind) : routePageTarget({ name: e.page, pageKind: e.kind });
+    return ref ? fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }) : e.path ? file(e.path, e.page, e.kind) : fromRow({ name: e.page, pageKind: e.kind });
   };
   const sourceTrail = () => {
     const e = embedded();
     const dto = e?.embedId ? e.blocks[0] : undefined;
-    const id = e && dto ? resolveBlockRef({ uuid: blockDtoExternalId(dto), page: e.page, pageKind: e.kind, ...(e.path ? { path: e.path } : {}) }) : null;
+    const id = e && dto ? resolveBlockRef({ uuid: authored(dto).external, page: e.page, pageKind: e.kind, ...(e.path ? { path: e.path } : {}) }) : null;
     return id && docNode(id) ? nearestAncestors(id) : null;
   };
   const outlineOwner = createOutlineOwner();

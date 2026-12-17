@@ -14,7 +14,6 @@
 //! G3/B4 and G9/B6 (r13 fixtures `r13-rename-onto-date-*`).
 use super::*;
 use std::collections::BTreeMap;
-use tine_names::{PageKind, Request};
 
 const SPELLINGS: [&str; 3] = ["2026_11_02", "2026-11-02", "Nov 2nd, 2026"];
 const JOURNAL: &str = "journals/2026_11_02.md";
@@ -83,14 +82,14 @@ fn rename_onto_a_free_day_spelling_makes_that_page_file_the_day() {
                 "{new}: [[{spelling}]] means the day"
             );
         }
-        let resolved = (graph.store.whole_graph().unwrap())
-            .resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal));
-        let tine_names::Resolved::Existing { id, others, .. } = resolved else {
+        let view = graph.store.whole_graph().unwrap();
+        let resolved = view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"));
+        let Some(id) = resolved.claimant() else {
             panic!("{new}: the day is the renamed file where it lies, got {resolved:?}");
         };
         assert_eq!(
-            (id.as_str(), others),
-            (format!("pages/{new}.md").as_str(), Vec::new()),
+            (id.as_str(), resolved.alternates()),
+            (format!("pages/{new}.md").as_str(), &[][..]),
             "{new}: the day is the renamed file where it lies"
         );
     }

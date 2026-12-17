@@ -43,7 +43,7 @@ pub(super) fn capture(
         let previous = old.real_page_owners();
         for key in keys {
             for names in [&previous, &owners] {
-                if let Some(entry) = names.opening_entry(&key) {
+                if let Some(entry) = names.opening_entry(key.as_str()) {
                     affected.insert(entry.rel_path_str().to_owned());
                 }
             }
@@ -59,7 +59,7 @@ pub(super) fn capture(
             if let Some(&slot) = physical.positions.get(path) {
                 if let Some((entry, doc)) = physical.get(slot) {
                     if owners
-                        .get(&tine_names::page_key(&entry.name))
+                        .get(tine_names::page_key(&entry.name).as_str())
                         .is_some_and(|(winner, _)| winner == &entry.path)
                     {
                         active.set(slot, (entry.clone(), Arc::clone(doc)));

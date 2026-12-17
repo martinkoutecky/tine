@@ -3,12 +3,12 @@
 // name and fields, where it landed (pane, tab, active or not, sidebar item) and which pane is focused afterwards.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
-import { installPageIndex, navigationName } from "../pageIndex";
+import { installPageIndex } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { resolvePageTarget } from ".";
 import { tabRoute } from "./router";
-import { pageTarget, type Route } from "../routeTypes";
+import { type Route } from "../routeTypes";
+import { canonicalDisplay, fromRow, resolveForPlacement } from "../names";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
@@ -30,11 +30,11 @@ const inventory: PageInventoryWire = { unreadable: [], entries: [
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
 const RESOLVED: Record<string, string> = { Short: "Real" };
 const PAGES: OpenTarget[] = [
-  pageTarget({ name: "Short", pageKind: "page" }),
-  pageTarget({ name: "Real", pageKind: "page" }),
-  pageTarget({ name: "Short", pageKind: "page", path: "pages/Real.md" }),
-  pageTarget({ name: "Tine-guide/X", pageKind: "page" }),
-  pageTarget({ name: "Dec 1st, 2026", pageKind: "journal" }),
+  fromRow({ name: "Short", pageKind: "page" }),
+  fromRow({ name: "Real", pageKind: "page" }),
+  fromRow({ name: "Short", pageKind: "page", path: "pages/Real.md" }),
+  fromRow({ name: "Tine-guide/X", pageKind: "page" }),
+  fromRow({ name: "Dec 1st, 2026", pageKind: "journal" }),
 ];
 const LOADED = "k-b1"; // a loaded block's id, on "Notes" (pages/Notes.md)
 const DRAFT = "k-d1";
@@ -62,7 +62,7 @@ function reset(split: boolean): string | null {
 
 /** What `open` is expected to do, from the rules alone. */
 function expected(raw: OpenTarget | string, c: Case, other: string | null) {
-  const t: OpenTarget = typeof raw === "string" ? pageTarget({ name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" }) : raw;
+  const t: OpenTarget = typeof raw === "string" ? fromRow({ name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" }) : raw;
   const logical = t.pageKind === "page" && !t.path && !t.name.startsWith("Tine-guide/");
   const resolved = logical ? RESOLVED[t.name] ?? t.name : t.name;
   const at = t.path ? `@${t.path}` : "";
@@ -97,7 +97,7 @@ function observed(c: Case, ex: ReturnType<typeof expected>, before: string[]) {
 beforeAll(async () => {
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "0", answer: inventory });
   installPageIndex();
-  await vi.waitFor(() => expect(navigationName("Short")).toBe("Real"));
+  await vi.waitFor(() => expect(canonicalDisplay("Short")).toBe("Real"));
   vi.useFakeTimers(); // an in-page open polls for its block to scroll to; nothing renders here
 });
 afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -143,11 +143,11 @@ describe("open(target, where, opts)", () => {
   });
 
   it("opens an alias under one name, whoever resolved it first", () => {
-    const once = resolvePageTarget(pageTarget({ name: "Nick", pageKind: "page" }));
+    const once = resolveForPlacement(fromRow({ name: "Nick", pageKind: "page" }));
     expect(once.name).toBe("Twin");
-    expect(resolvePageTarget(once)).toEqual(once);
+    expect(resolveForPlacement(once)).toEqual(once);
     reset(false);
-    open(pageTarget({ name: "Nick", pageKind: "page" }), "tab");
+    open(fromRow({ name: "Nick", pageKind: "page" }), "tab");
     expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
   });
 
@@ -157,11 +157,11 @@ describe("open(target, where, opts)", () => {
     const notes = { kind: "block", uuid: "b9", page: "Notes", pageKind: "page" } as const;
     const target = { name: notes.page, pageKind: notes.pageKind, block: notes.uuid };
     const openers = [
-      { label: "file", target: pageTarget({ ...target, path: file }), card: { ...notes, path: file } },
-      { label: "undefined", target: pageTarget({ ...target, path: undefined }), card: notes },
-      { label: "omitted", target: pageTarget(target), card: notes },
-      { label: "empty", target: pageTarget({ ...target, path: "" }), card: notes },
-      { label: "position", target: pageTarget({ ...target, blockPos: [2] }), card: { ...notes, blockPos: [2] } },
+      { label: "file", target: fromRow({ ...target, path: file }), card: { ...notes, path: file } },
+      { label: "undefined", target: fromRow({ ...target, path: undefined }), card: notes },
+      { label: "omitted", target: fromRow(target), card: notes },
+      { label: "empty", target: fromRow({ ...target, path: "" }), card: notes },
+      { label: "position", target: fromRow({ ...target, blockPos: [2] }), card: { ...notes, blockPos: [2] } },
       { label: "loaded", target: LOADED, card: { ...notes, uuid: LOADED, path: file } },
       { label: "fileless loaded", target: DRAFT, card: { ...notes, uuid: DRAFT, page: "Draft" } },
     ] satisfies { label: string; target: OpenTarget | string; card: SidebarBlock }[];

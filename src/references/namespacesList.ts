@@ -1,4 +1,4 @@
-import type { NsNode } from "./view/Namespace";
+import type { NamespaceNode } from "../names";
 
 // The full Namespaces view's list logic (GH #335): which rows, in what order, with
 // what counts. Pure functions over the sidebar's namespace tree
@@ -11,7 +11,7 @@ import type { NsNode } from "./view/Namespace";
 // substring test per entry, the same shape as the All pages filter.
 
 export interface NsEntry {
-  node: NsNode;
+  node: NamespaceNode;
   depth: number;
   /** Index of the parent entry, or -1 for a top-level namespace. */
   parent: number;
@@ -26,9 +26,9 @@ export interface NsEntry {
 
 /** Preorder entries of `tree` without recursion, so an imported name with thousands of
  *  segments cannot overflow the stack. O(entries). */
-export function indexNamespaces(tree: readonly NsNode[]): NsEntry[] {
+export function indexNamespaces(tree: readonly NamespaceNode[]): NsEntry[] {
   const entries: NsEntry[] = [];
-  const pending: { node: NsNode; depth: number; parent: number }[] = [];
+  const pending: { node: NamespaceNode; depth: number; parent: number }[] = [];
   for (let i = tree.length - 1; i >= 0; i--) pending.push({ node: tree[i], depth: 0, parent: -1 });
   // Open ancestors of the entry being added, deepest last.
   const open: number[] = [];

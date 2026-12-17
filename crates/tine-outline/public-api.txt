@@ -360,12 +360,6 @@ pub fn tine_outline::outline::apply_with_policy(&[tine_outline::outline::Outline
 pub fn tine_outline::outline::editor_offset(&tine_outline::outline::Change, &[tine_outline::outline::OutlinePage], &tine_text::editor_text::HidePolicy) -> core::option::Option<usize>
 pub fn tine_outline::outline::paste_ids(&[tine_outline::outline::OutlineNode], bool) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub type tine_outline::outline::Key = alloc::string::String
-pub mod tine_outline::page_filename
-pub fn tine_outline::page_filename::decode_escapes_keeping_malformed(&str) -> alloc::string::String
-pub fn tine_outline::page_filename::decode_page_name(&str, bool) -> alloc::string::String
-pub fn tine_outline::page_filename::decode_uri_component(&str) -> core::option::Option<alloc::string::String>
-pub fn tine_outline::page_filename::encode_page_name(&str, bool) -> alloc::string::String
-pub fn tine_outline::page_filename::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
 pub mod tine_outline::removal_refs
 pub struct tine_outline::removal_refs::RemovalRefs
 pub tine_outline::removal_refs::RemovalRefs::removed_with: usize

@@ -1,11 +1,9 @@
 export { linkAuxClick, linkMouseDown, open, routedPage, whereOf, type OpenTarget, type Where } from "./open";
 export { admitWrittenRoute } from "./writtenAdmission";
-export { pageTarget } from "../routeTypes";
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
 export { activePane, installPaneFocusTracking } from "./panes";
 export { installMouseHistory } from "./mouseHistory";
-export { resolvePageTarget } from "../pageTargetResolution";
 export { scheduleSessionSave } from "../sessionPersistence";
 export { decodeNavIntent, navDirectionForKey, type NavDirection } from "./navProtocol";
 export { openJournalDay, openJournalsFromClick, openTodayInSidebar, readJournalTarget } from "./journalsNavigation";
@@ -25,5 +23,5 @@ export { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidB
 export { blockLink, graphLink, pageLink, parseAppRoute, parseTineLink, type AppRoute } from "./deepLinks";
 
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
-export { type PaneRouter, type PaneSnapshot, type Tab, flushSession, makeQueryRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
+export { type PaneRouter, type PaneSnapshot, type Tab, flushSession, makeQueryRoute, pageTargetFromFeedPage, pageTargetFromRoute, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
 export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

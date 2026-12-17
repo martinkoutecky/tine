@@ -1,35 +1,13 @@
-import { batch, createEffect, createMemo, createSignal, untrack, type Accessor, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, untrack, type Accessor, type JSX } from "solid-js";
 import { Rich } from "../i18n/Rich";
 import { t, msg } from "../i18n";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
-import type { PageTarget, Route } from "../routeTypes";
+import { adoptsPathRead } from "../names";
+import type { Route } from "../routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
-import { emptyPage } from "../document";
-import { absentLinkIsJournal } from "../journal";
-import { resolveName } from "../nameIndex";
-import { removePageTargetAcrossPanes } from "../navigation";
-import { removeDeletedFileFromNavigation } from "../ui";
-
-/** Create a placeholder only after an owned read confirms absence. Retire
- * obsolete journal names through the same navigation as deleted files. */
-/** A pathless journal name the current title format does not read: it never holds an editable empty page. */
-export function obsoleteJournalName(target: PageTarget): boolean {
-  if (target.path || target.pageKind !== "journal") return false;
-  const resolved = resolveName(target.name, target.pageKind);
-  return resolved.kind === "unknown" ? !absentLinkIsJournal(target.name) : resolved.day === null;
-}
-
-export function pageForMissingTarget(target: PageTarget) {
-  if (target.path) return;
-  if (!obsoleteJournalName(target)) return emptyPage(target.name, target.pageKind);
-  batch(() => {
-    removePageTargetAcrossPanes(target);
-    removeDeletedFileFromNavigation(target, { pathlessOnly: true });
-  });
-}
 
 /** Compare the exact selection once. A refusal records which comparisons failed and
  *  the read's source, never its identity operands; a matching answer records nothing.
@@ -46,15 +24,6 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
   }
   void recordDiagnostic("page_open_refused", { pageOpen: { stage, readSource, pathMismatch, nameMismatch, kindMismatch } });
   return true;
-}
-
-/** Whether a route opens a read under the read's identity instead of refusing it:
- * the same file in another case spelling, or the same file and name with the
- * store's kind (GH #863). */
-export function routeAdoptsRead(r: Extract<Route, { kind: "page" }>, dto: PageRead | null): boolean {
-  const path = r.path;
-  return !!(path && dto?.id && dto.id.toLowerCase() === path.toLowerCase()
-    && (dto.id !== path || (dto.name === r.name && dto.kind !== r.pageKind)));
 }
 
 /** The refusal a routed page shows in place of its content when it could not be opened. */
@@ -124,7 +93,7 @@ export function createPinnedPathRecovery(route: Accessor<Route>, retry: () => vo
           const result = await readOwned(owner, backend().getPageByPath(path, value => { source = value; }));
           if (result.kind === "stale") return;
           const dto = result.value;
-          if (refusal === "unreadable" || routeAdoptsRead(r, dto) || !refusedPageOpen("probe", r, dto, source, seen)) {
+          if (refusal === "unreadable" || adoptsPathRead(r, dto) || !refusedPageOpen("probe", r, dto, source, seen)) {
             retry();
             return;
           }

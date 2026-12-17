@@ -1,13 +1,12 @@
-//! The typed answer for a name with no file (O3, CM-REFONLY, I-12).
-//! Raw evidence/indexes keep their spellings; page consumers read this answer.
+//! Support for names with no file (reference-only pages and namespace parents).
+//! Row resolution and opening redirects belong to `tine_names::Inventory`.
 use super::{PageEntry, PageKind, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use tine_base::persistent::Map as SharedMap;
 use tine_config::date::{JournalDate, JournalFormat};
 
 /// Transient support, never checkpointed. Both levels share unchanged tree
-/// nodes across generations. Namespace buckets retain every source so removing
-/// the least spelling reveals the next without searching unrelated children.
+/// nodes across generations.
 #[derive(Clone, Default)]
 pub(super) struct DaySupport {
     days: SharedMap<JournalDate, SharedMap<(String, bool), String>>,
@@ -20,9 +19,16 @@ enum Source {
     File(std::path::PathBuf),
 }
 
+pub(crate) fn parse_fileless_day(format: &JournalFormat, name: &str) -> Option<JournalDate> {
+    name.bytes()
+        .any(|b| b.is_ascii_digit())
+        .then(|| format.parse_stem(name))
+        .flatten()
+}
+
 impl DaySupport {
     fn spelling(&mut self, format: &JournalFormat, key: &str, parent: bool, name: &str, add: bool) {
-        let Some(day) = FilelessName::new(format, name).day else {
+        let Some(day) = parse_fileless_day(format, name) else {
             return;
         };
         let mut bucket = self.days.get(&day).cloned().unwrap_or_default();
@@ -111,10 +117,8 @@ impl DaySupport {
                 else {
                     continue;
                 };
-                // The changed page's own names, not the graph-wide per-page
-                // index (whose cold build cost O(graph) on both snapshots).
                 for name in super::collect_document_referenced_names(doc, snapshot.config()) {
-                    keys.insert(tine_names::page_key(&name));
+                    keys.insert(tine_names::page_key(&name).into_string());
                 }
                 if entry.name.contains('/') && snapshot.file_supplies_parents(&entry.path) {
                     support.name(&format, Source::File(entry.path.clone()), &entry.name, add);
@@ -139,27 +143,22 @@ impl DaySupport {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct FilelessName {
+pub(crate) struct FilelessPage {
     pub(crate) name: String,
-    /// An unclaimed spelling of the day when its display title is claimed
-    /// by an ordinary file. Opening that literal title would open that file.
-    pub(crate) opening_name: Option<String>,
+    /// The raw source spelling that produced this fileless page (passed to
+    /// `tine_names::Inventory::full_row` so the owner decides any redirect).
+    pub(crate) spelling: Option<String>,
     pub(crate) day: Option<JournalDate>,
     pub(crate) namespace_parent: bool,
 }
 
-impl FilelessName {
-    /// The same fallback used by links. Real claims and aliases are checked
-    /// by the caller before asking what an otherwise unclaimed name means.
-    pub(crate) fn new(format: &JournalFormat, name: &str) -> Self {
-        let day = name
-            .bytes()
-            .any(|b| b.is_ascii_digit())
-            .then(|| format.parse_stem(name))
-            .flatten();
+impl FilelessPage {
+    fn from_spelling(format: &JournalFormat, raw: &str) -> Self {
+        let day = parse_fileless_day(format, raw);
+        let name = day.map_or_else(|| raw.to_owned(), |d| format.title(d));
         Self {
-            name: day.map_or_else(|| name.to_owned(), |day| format.title(day)),
-            opening_name: None,
+            name,
+            spelling: Some(raw.to_owned()),
             day,
             namespace_parent: false,
         }
@@ -168,59 +167,40 @@ impl FilelessName {
     pub(crate) fn page_entry(&self) -> PageEntry {
         PageEntry {
             name: self.name.clone(),
-            kind: if self.day.is_some() {
-                PageKind::Journal
-            } else {
-                PageKind::Page
-            },
+            kind: PageKind::from_journal(self.day.is_some()),
             date_key: self.day.map(|day| day.ordinal_key()),
             rel_path: None,
             path: Default::default(),
         }
     }
-
-    /// Complete an unclaimed spelling's identity: an active journal already
-    /// supplies the day; an ordinary canonical claimant needs a safe opening.
-    pub(crate) fn with_opening(
-        mut self,
-        real: &crate::query::RealPageOwners,
-        spelling: &str,
-    ) -> Option<Self> {
-        if self.day.is_some() {
-            if let Some(entry) = real.opening_entry(&tine_names::page_key(&self.name)) {
-                if entry.kind == PageKind::Journal {
-                    return None;
-                }
-                self.opening_name = Some(spelling.to_owned());
-            }
-        }
-        Some(self)
-    }
 }
 
 impl ReadSnapshot {
-    /// No real-file reclassification: raw claims win first (CM-DATEPAGE).
-    /// A date fallback is suppressed by an active journal or day alias.
-    /// A canonical ordinary file claims only its own spelling (KD), so an
-    /// alternate spelling can still support a distinct virtual journal.
-    pub(crate) fn fileless_name(&self, format: &JournalFormat, name: &str) -> Option<FilelessName> {
-        let answer = FilelessName::new(format, name);
-        let unclaimed = |key: &str| {
-            self.real_page_names.owners(key).next().is_none()
-                && self
-                    .alias_owner_paths(key, answer.day)
-                    .is_none_or(|owners| owners.is_empty())
-        };
+    /// Check whether `name` is an unclaimed fileless page (neither claimed by a
+    /// real file nor declared as an alias, nor already covered by an active journal).
+    pub(crate) fn fileless_name(&self, format: &JournalFormat, name: &str) -> Option<FilelessPage> {
+        let answer = FilelessPage::from_spelling(format, name);
         let key = tine_names::page_key(name);
-        if !unclaimed(&key) {
+        let unclaimed = self.real_page_names.owners(key.as_str()).next().is_none()
+            && self
+                .alias_owner_paths(key.as_str(), answer.day)
+                .is_none_or(|owners| owners.is_empty());
+        if !unclaimed {
             return None;
         }
-        answer.with_opening(&self.real_page_owners(), name)
+        if answer.day.is_some()
+            && self
+                .real_page_owners()
+                .opening_entry(tine_names::page_key(&answer.name).as_str())
+                .is_some_and(|entry| entry.kind == PageKind::Journal)
+        {
+            return None;
+        }
+        Some(answer)
     }
 
-    /// One row per fileless entity, in canonical key order. A direct
-    /// reference takes precedence over namespace support for the same day.
-    pub(crate) fn reference_only_pages(&self) -> Vec<FilelessName> {
+    /// One row per fileless entity, in canonical key order.
+    pub(crate) fn reference_only_pages(&self) -> Vec<FilelessPage> {
         let format = self.config().journal_format();
         let table = self.referenced_name_table();
         let support = self.day_support();
@@ -235,58 +215,51 @@ impl ReadSnapshot {
             let Some(answer) = self.reference_only_row(&format, table, name) else {
                 continue;
             };
-            rows.insert(tine_names::page_key(&answer.name), answer);
+            rows.insert(tine_names::page_key(&answer.name).into_string(), answer);
         }
         for (day, _) in support.days.iter() {
             if let Some(answer) = self.fileless_page_for_day(*day) {
-                rows.insert(tine_names::page_key(&answer.name), answer);
+                rows.insert(tine_names::page_key(&answer.name).into_string(), answer);
             }
         }
         rows.into_values().collect()
     }
 
-    /// The non-day row of [`Self::reference_only_pages`] for one spelling.
     fn reference_only_row(
         &self,
         format: &JournalFormat,
         table: &super::referenced_names::ReferencedNameTable,
         name: &str,
-    ) -> Option<FilelessName> {
+    ) -> Option<FilelessPage> {
         let mut answer = self.fileless_name(format, name)?;
         if answer.day.is_some() {
             return None;
         }
-        answer.namespace_parent = table.get(&tine_names::page_key(name)).is_none();
+        answer.namespace_parent = table.get(tine_names::page_key(name).as_str()).is_none();
         Some(answer)
     }
 
-    /// The row [`Self::reference_only_pages`] lists for `name`, by the same
-    /// rule, for one name: a day spelling asks its day's row; any other name
-    /// its key's referenced spelling, else its least namespace-child prefix.
-    /// `None` when the name table or day support is not built for this
-    /// generation (it is never built here: the caller cannot tell), else
-    /// `Some(row)`. O(log names + spellings of one day); the change summary
-    /// compares it across a publication (D-20261102-PERF row 3, review F1).
-    pub(crate) fn resident_reference_only_page(&self, name: &str) -> Option<Option<FilelessName>> {
+    pub(crate) fn resident_reference_only_page(&self, name: &str) -> Option<Option<FilelessPage>> {
         let table = self.referenced_name_table_built()?;
         let support = self.day_support.get()?;
         let format = self.config().journal_format();
-        let day = |name: &str| FilelessName::new(&format, name).day;
-        if let Some(day) = day(name) {
+        if let Some(day) = parse_fileless_day(&format, name) {
             return Some(self.fileless_page_for_day(day));
         }
         let key = tine_names::page_key(name);
-        let spelling = match table.get(&key) {
+        let spelling = match table.get(key.as_str()) {
             Some(refs) => Some(refs.spelling.clone()),
             None => support
                 .parents
-                .get(&key)
+                .get(key.as_str())
                 .and_then(|bucket| bucket.first().map(|((name, _), _)| name.clone())),
         };
-        Some(spelling.and_then(|spelling| match day(&spelling) {
-            Some(day) => self.fileless_page_for_day(day),
-            None => self.reference_only_row(&format, table, &spelling),
-        }))
+        Some(
+            spelling.and_then(|spelling| match parse_fileless_day(&format, &spelling) {
+                Some(day) => self.fileless_page_for_day(day),
+                None => self.reference_only_row(&format, table, &spelling),
+            }),
+        )
     }
 
     fn day_support(&self) -> &DaySupport {
@@ -297,17 +270,11 @@ impl ReadSnapshot {
         self.day_support.get().is_some()
     }
 
-    /// Whether the graph-wide per-page referenced-name index was built (probe).
     #[cfg(test)]
     pub(crate) fn referenced_name_index_built(&self) -> bool {
         self.referenced_name_index.get().is_some()
     }
 
-    /// The least namespace seed spelling of page key `key` (the answer
-    /// [`Self::namespace_seed`] walks for), read from the resident parents
-    /// support: its bucket orders every seed by spelling first, so its first
-    /// entry is the least. `None` when the support is not resident (nothing is
-    /// built here); `Some(None)` when `key` is no seed. O(log P) for P parent keys.
     pub(crate) fn resident_namespace_seed(&self, key: &str) -> Option<Option<&str>> {
         let support = self.day_support.get()?;
         #[cfg(test)]
@@ -347,12 +314,10 @@ impl ReadSnapshot {
         assert_eq!(parents, self.namespace_seeds(self.referenced_name_table()));
     }
 
-    /// Both inventory and delta ask this answerer. O(log days + spellings of
-    /// this day); namespace support reads the maintained least spelling.
-    pub(crate) fn fileless_page_for_day(&self, day: JournalDate) -> Option<FilelessName> {
+    pub(crate) fn fileless_page_for_day(&self, day: JournalDate) -> Option<FilelessPage> {
         let format = self.config().journal_format();
         let table = self.referenced_name_table();
-        let mut result: Option<FilelessName> = None;
+        let mut result: Option<FilelessPage> = None;
         for ((key, parent), name) in self.day_support().days.get(&day)?.iter() {
             if *parent && table.get(key).is_some() {
                 continue;

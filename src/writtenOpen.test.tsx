@@ -1,7 +1,8 @@
 import { useEditorKind } from "./tests/editorKind";
 import { openConfiguredHomePage, openHomeBackground } from "./homePage";
 import { closePane, focusPane } from "./navigation";
-import { openBlockInSidebar, openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
+import { fromRow } from "./names";
+import { openBlockInSidebar, openSidebarTarget, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
 import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches } from "./inpageFind";
 
 import { setActiveLocale } from "./i18n";
@@ -15,6 +16,7 @@ import { buildPersistedSession, parsePersistedSession } from "./navigation/sessi
 import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
+import { AllPages } from "./references/view/AllPages";
 import { PaneTree } from "./App";
 import { backend } from "./backend";
 import { invalidateBinding } from "./binding";
@@ -70,7 +72,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean } = {}) {
+async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean; extra?: [string, string][] } = {}) {
   const api = backend();
   const names = [text, "Keep Spelling"];
   const settings = options.crossed ? ':journal/page-title-format "yyyy_dd_MM" :journal/file-name-format "yyyy_MM_dd"' : "";
@@ -81,6 +83,7 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
   ]);
   if (!options.absent) files.set(journal, "alias:: Journal Alias\n\n- Journal body");
   if (options.crossed && !options.noApril) files.set("journals/2026_04_11.md", "- April body");
+  for (const [path, body] of options.extra ?? []) files.set(path, body);
   const disk = openMockGraph(files);
   const host = mockPageHost(disk, () => "Refused");
   const stop = await host.onPageMail(mail => receive(mail));
@@ -698,11 +701,11 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     const { row } = await mountRequest("Foo");
     background(row);
     await settle();
-    const { reusableTab } = await import("./navigation/router");
-    expect(reusableTab(current().tabs(), { notesPage: "Foo" })).toBeUndefined();
+    const { findReusableTab } = await import("./navigation/router");
+    expect(findReusableTab(current().tabs(), { notesPage: "Foo" })).toBeUndefined();
     current().setActiveTab(current().tabs().at(-1)!.id);
     await settle();
-    expect(reusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
+    expect(findReusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
   });
 
   it("retries the active failed request on another plain click without adding history", async () => {
@@ -852,7 +855,7 @@ it("plain open with reuse off uses the display destination once", async () => {
   await settle();
   const router = current();
   const initial = router.activeId();
-  const target = vi.spyOn(await import("./pageIndex"), "linkTarget");
+  const target = vi.spyOn(await import("./names/inventory"), "describeWritten");
   setNavReuseTabs(false);
   try {
     vi.mocked(api.getPage).mockClear();
@@ -1313,7 +1316,7 @@ it.each(["selected", "written", "moved", "drag-pending", "expand-all", "restore"
     await settle();
     expect(api.getPage).toHaveBeenCalledWith("Al");
     if (kind === "written") openWrittenSidebar("Owner");
-    else openPageInSidebar("Owner", "page", "pages/Owner.md");
+    else openSidebarTarget(fromRow({ name: "Owner", pageKind: "page", path: "pages/Owner.md" }));
     await settle();
     expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
     expect(rightSidebar()[1]).toMatchObject({ name: "Al", written: true });
@@ -1567,4 +1570,72 @@ it("a matching physical tab still wins over a stale name tab", async () => {
   await settle();
   expect(router.activeId()).toBe(exact.id);
   expect(root.textContent).toContain("Desired body");
+});
+
+it("All Pages opens pages/Collision.md and the colliding journal to their own files", async () => {
+  const { root } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  const listHost = document.createElement("div");
+  document.body.append(listHost);
+  const dispose = render(() => <AllPages router={current()} />, listHost);
+  cleanup.push(() => { dispose(); listHost.remove(); });
+  await vi.waitFor(() => expect(listHost.querySelector('.all-pages-open[title="pages/Collision.md"]')).not.toBeNull());
+
+  const showJournals = listHost.querySelector<HTMLInputElement>('.all-pages-journals input[type="checkbox"]')!;
+  showJournals.click();
+  await vi.waitFor(() => expect(listHost.querySelector('.all-pages-open[title="journals/2026_11_09.md"]')).not.toBeNull());
+
+  const collisionRow = listHost.querySelector<HTMLButtonElement>('.all-pages-open[title="pages/Collision.md"]')!;
+  collisionRow.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
+  expect(current().route()).toMatchObject({ path: "pages/Collision.md" });
+  expect(root.textContent).not.toContain("November ninth");
+
+  const journalRow = listHost.querySelector<HTMLButtonElement>('.all-pages-open[title="journals/2026_11_09.md"]')!;
+  journalRow.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("November ninth"));
+  expect(current().route()).toMatchObject({ path: "journals/2026_11_09.md" });
+  expect(root.textContent).not.toContain("Ordinary collision");
+});
+
+it("pathless page target for colliding title opens pages/Collision.md", async () => {
+  const { root, api } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
+  expect(current().route()).toMatchObject({ kind: "page", name: "Nov 9th, 2026/", pageKind: "page" });
+  expect(pageByName("Nov 9th, 2026/")?.id).toBe("pages/Collision.md");
+  expect(root.textContent).not.toContain("November ninth");
+  await edit(root, "Ordinary collision", "pages/Collision.md", api);
+  expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");
+});
+
+it("namespace macro for colliding journal title lists its Child descendant", async () => {
+  await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text="{{namespace Nov 9th, 2026}}" />, host);
+  cleanup.push(() => { dispose(); host.remove(); });
+  await settle();
+  expect(host.querySelector(".ns-macro-head .page-ref")?.textContent).toBe("Nov 9th, 2026");
+  expect([...host.querySelectorAll(".ns-macro-tree .page-ref")].map(a => a.textContent)).toEqual(["Child"]);
 });

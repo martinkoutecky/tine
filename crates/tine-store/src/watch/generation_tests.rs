@@ -3,7 +3,7 @@ use super::*;
 use crate::store::TestPause;
 use crate::{Depth, Store};
 use std::sync::Condvar;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 fn fixture(paused: bool) -> (tempfile::TempDir, Arc<Store>) {
     let dir = tempfile::tempdir_in(fs::canonicalize(std::env::temp_dir()).unwrap()).unwrap();
@@ -61,7 +61,7 @@ fn direct_read_classifies_by_published_path() {
     assert!(matches!(change.inventory_delta(), (true, None)));
     let named = |name| {
         store
-            .page_named(Request::legacy(name, PageKind::Page))
+            .page_named(&tine_names::persisted_page(name))
             .unwrap()
             .map(|read| read.id)
     };
@@ -245,10 +245,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     assert!(changes.try_recv().unwrap().is_none());
     assert_indexed(&store, "A", "same batch [[Target]]");
     let graph = store.whole_graph().unwrap();
-    assert!(matches!(
-        graph.resolve(Request::legacy("B", PageKind::Page)),
-        tine_names::Resolved::Absent { .. }
-    ));
+    assert!((graph.resolve(&tine_names::persisted_page("B"))).is_absent());
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);
     core.reconcile(None, true, false, DiffTrigger::Test)
         .unwrap();

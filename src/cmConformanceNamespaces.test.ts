@@ -103,7 +103,7 @@ async function runCase(c: Case): Promise<string[]> {
 
   // The tree the sidebar and the Namespaces view show.
   const names = index.allPageNames();
-  const tree = ns.buildNamespaceTree(names);
+  const tree = ns.namespaceTreeFor(names);
   const shown = new Map<string, string | null>();
   const pending = tree.map((node) => ({ node, parent: null as string | null }));
   while (pending.length) {

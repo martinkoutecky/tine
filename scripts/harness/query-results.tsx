@@ -1,5 +1,5 @@
 // QBV shot fixture: real macro/results and CSS over synthetic backend answers.
-import { pageTarget } from "../../src/routeTypes";
+import { fromRow } from "../../src/names";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";
@@ -21,7 +21,7 @@ setDoc({ byId: Object.fromEntries(ids.map((id) => [id, {
   page: "Index", parent: null, children: [], collapsed: false,
 }])), pages: [{ name: "Index", kind: "page", title: "Index", preBlock: null, roots: ids,
   format: "md", readOnly: false, guide: false }], feed: ["Index"], loaded: true });
-current().openPageTarget(pageTarget({ name: "Index", pageKind: "page" }));
+current().openPageTarget(fromRow({ name: "Index", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "page", filter: { kind: "raw", text, diagnostic_kind: "not_applicable" },

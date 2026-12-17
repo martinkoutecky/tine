@@ -88,10 +88,11 @@ impl Snapshot {
         let mut keys: BTreeSet<String> = BTreeSet::new();
         let mut days = BTreeMap::new();
         let remember_day = |days: &mut BTreeMap<String, JournalDate>, name: &str| {
-            let answer =
-                crate::model::fileless_names::FilelessName::new(&self.journal_format, name);
-            if let Some(day) = answer.day {
-                days.insert(tine_names::page_key(&answer.name), day);
+            if let Some(day) =
+                crate::model::fileless_names::parse_fileless_day(&self.journal_format, name)
+            {
+                let title = self.journal_format.title(day);
+                days.insert(tine_names::page_key(&title).into_string(), day);
             }
         };
         let mut targets = HashSet::new();
@@ -143,11 +144,11 @@ impl Snapshot {
             let (aliases_before, references_before) = names(before.as_deref(), old.graph.config());
             let (aliases_after, references_after) = names(after.as_deref(), self.graph.config());
             for key in aliases_before.symmetric_difference(&aliases_after) {
-                keys.insert(key.clone());
+                keys.insert(key.as_str().to_owned());
             }
             for doc in [before.as_deref(), after.as_deref()].into_iter().flatten() {
                 for name in crate::query::document_alias_spellings(doc) {
-                    if keys.contains(&tine_names::page_key(&name)) {
+                    if keys.contains(tine_names::page_key(&name).as_str()) {
                         remember_day(&mut days, &name);
                     }
                 }
@@ -180,7 +181,7 @@ impl Snapshot {
                     moved || references_before.get(*key) != references_after.get(*key)
                 })
             {
-                keys.insert(key.clone());
+                keys.insert(key.as_str().to_owned());
                 remember_day(&mut days, name);
                 if name.contains('/') {
                     for (prefix, key) in crate::model::namespace_parents::parent_prefixes(name) {

@@ -55,6 +55,39 @@ pub struct Reloaded {
     pub(crate) next_id: u64,
 }
 
+/// Sealed host-admission token returned by [`PageHost::open`],
+/// [`PageHost::open_journal_proposal`], and [`PageHost::admitted`].
+///
+/// Private fields prevent callers outside `tine-store::page_host` from forging
+/// an admission or bypassing host custody checks:
+///
+/// ```compile_fail,E0451
+/// fn forge(path: tine_names::PageId) -> tine_store::Admission {
+///     tine_store::Admission {
+///         session: 1,
+///         key: String::new(),
+///         path,
+///         baseline_entry: true,
+///         proposal_day: None,
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail,E0308
+/// fn unadmitted_save(
+///     host: &tine_store::PageHost,
+///     path: &tine_names::PageId,
+///     dto: &tine_core::model::PageDto,
+/// ) {
+///     let _ = host.submit_admitted(path, 1, dto, 1, None, &[tine_store::EditKind::EditBlock]);
+/// }
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Admission {
+    session: u64,
+    key: String,
+}
+
 /// `page_open`'s reply.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -947,9 +980,27 @@ impl PageHost {
         session: u64,
         id: u64,
         page: &PageId,
-        day: crate::Day,
+        day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
         self.open_file(session, id, page, "", Some(day))
+    }
+
+    /// Verify that `(session, key)` is an active admitted slot in this host
+    /// and return its sealed [`Admission`], or refuse with [`PageRefusal::NotAdmitted`].
+    pub fn admitted(&self, session: u64, key: &str) -> Result<Admission, PageRefusal> {
+        let key = key.to_owned();
+        let found = self.driver.shared.read(move |state| {
+            let host = &state.progress.host;
+            if session != state.book.session
+                || !host.alive
+                || !host.admission_open
+                || !host.keys.contains(&key)
+            {
+                return Err(PageRefusal::NotAdmitted);
+            }
+            Ok(Admission { session, key })
+        });
+        found.unwrap_or(Err(PageRefusal::NotAdmitted))
     }
 
     fn open_file(
@@ -958,7 +1009,7 @@ impl PageHost {
         id: u64,
         page: &PageId,
         name: &str,
-        proposal: Option<crate::Day>,
+        proposal: Option<tine_names::Day>,
     ) -> Result<Opened, PageRefusal> {
         // A host that ended admits nothing.
         let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
@@ -1090,8 +1141,23 @@ impl PageHost {
 
     /// `page_submit` (§3.1): serialize against the request's comparison
     /// source, then admit. A refusal here was never sent.
+    #[cfg(any(test, feature = "test-faults"))]
     #[allow(clippy::too_many_arguments)]
     pub fn submit(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        dto: &PageDto,
+        version: u64,
+        resolve: Option<&DiskToken>,
+        kinds: &[EditKind],
+    ) -> Result<(), PageRefusal> {
+        self.submit_inner(session, id, key, dto, version, resolve, kinds)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn submit_inner(
         &self,
         session: u64,
         id: u64,
@@ -1160,6 +1226,29 @@ impl PageHost {
                 (source_key.into(), source_handoff),
                 (receiver_key.into(), receiver_handoff),
             ],
+        )
+    }
+
+    /// Submit edits using a sealed [`Admission`] returned by [`Self::open`],
+    /// [`Self::open_journal_proposal`], or [`Self::admitted`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit_admitted(
+        &self,
+        admission: &Admission,
+        id: u64,
+        dto: &PageDto,
+        version: u64,
+        resolve: Option<&DiskToken>,
+        kinds: &[EditKind],
+    ) -> Result<(), PageRefusal> {
+        self.submit_inner(
+            admission.session,
+            id,
+            &admission.key,
+            dto,
+            version,
+            resolve,
+            kinds,
         )
     }
 

@@ -1,7 +1,7 @@
 // GH #845: the comment margin's visibility is a device preference that survives
 // a restart, hides only the view (never the graph), and comes back whenever a
 // comment is written or a link leads to one.
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { openCommentThread } from "../tests/commentEntry";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -106,10 +106,10 @@ describe("a comment is never written into something invisible", () => {
 
   it("opening a search result or block link that lands on a comment shows it", async () => {
     setCommentMarginVisible(false);
-    current().openPageAtBlock(pageTarget({ name: PAGE, pageKind: "page", block: "kid" }));
+    current().openPageAtBlock(fromRow({ name: PAGE, pageKind: "page", block: "kid" }));
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(commentMarginHidden()).toBe(true);
-    current().openPageAtBlock(pageTarget({ name: PAGE, pageKind: "page", block: "r" }));
+    current().openPageAtBlock(fromRow({ name: PAGE, pageKind: "page", block: "r" }));
     await vi.waitFor(() => expect(commentMarginHidden()).toBe(false), { timeout: 2000 });
   });
 

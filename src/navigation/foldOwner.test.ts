@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { insertOutlineAfter, isDirty, node, resetStore } from "../document";
 import { writeCollapsed } from "../document/edits/properties";
@@ -31,7 +31,7 @@ it.each(cases)("opening a child preserves authored fold lookalikes in $format $e
   load([...head, fold, ...tail].join(nl), format, true);
   const router = createPaneRouter("fold-reveal");
   vi.useFakeTimers();
-  router.openPageAtBlock(pageTarget({ name: "Fold", pageKind: "page", block: "child" }));
+  router.openPageAtBlock(fromRow({ name: "Fold", pageKind: "page", block: "child" }));
   vi.advanceTimersByTime(60);
 
   expect(isDirty("Fold")).toBe(true);

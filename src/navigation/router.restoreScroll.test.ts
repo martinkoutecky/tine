@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPaneRouter } from "./router";
 import { pursueScroll } from "./routeScrollAnchor";
@@ -23,12 +23,12 @@ async function runFrames(count: number) {
 async function leaveDeepPage(snapshotWhileLoading = false) {
   const router = createPaneRouter(`restore-test-${Math.random()}`);
   router.setScrollerElement(scroller);
-  router.openPageTarget(pageTarget({ name: "Deep", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
   height = 20_000;
   router.restoreScrollFor(router.route());
   await runFrames(1);
   scroller.scrollTop = 9_000;
-  router.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
   height = 800;
   scroller.scrollTop = 0;
   router.restoreScrollFor(router.route());
@@ -59,9 +59,9 @@ afterEach(() => {
 it("keeps the pane router live after the surface that created it is disposed", () => {
   let router!: ReturnType<typeof createPaneRouter>;
   const dispose = createRoot(dispose => { router = createPaneRouter("retained-pane"); return dispose; });
-  router.openPageTarget(pageTarget({ name: "Before", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "Before", pageKind: "page" }));
   dispose();
-  router.openPageTarget(pageTarget({ name: "After", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "After", pageKind: "page" }));
   expect(router.route()).toMatchObject({ kind: "page", name: "After" });
 });
 
@@ -94,7 +94,7 @@ it("keeps the saved position through snapshots before and after the first short 
   router.snapshot();
   await runFrames(2);
   router.snapshot();
-  router.openPageTarget(pageTarget({ name: "Away again", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "Away again", pageKind: "page" }));
   router.restoreScrollFor(router.route());
   await runFrames(1);
   router.goBack();
@@ -108,7 +108,7 @@ it("keeps the position when returning before the intermediate view was positione
   const router = await leaveDeepPage();
   height = 20_000;
   await runFrames(2);
-  router.openPageTarget(pageTarget({ name: "Still loading", pageKind: "page" }));
+  router.openPageTarget(fromRow({ name: "Still loading", pageKind: "page" }));
   height = 800;
   scroller.scrollTop = 0;
   router.goBack();

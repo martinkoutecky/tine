@@ -10,10 +10,11 @@ import { captureBinding } from "../../binding";
 import { bindingOwner, graphOwner, latestOwner, writeOwned } from "../../owned";
 import { writeClipboardText } from "../../clipboard";
 import { requestBlockReferences } from "../../ui";
-import { activePane, pageTarget, current as currentRouter, open } from "../../navigation";
+import { fromRow, highlight } from "../../names";
+import { activePane, current as currentRouter, open } from "../../navigation";
 import { pushToast } from "../../toasts";
 import { trackAssetWrite } from "../../document";
-import { areaHighlightPosition, hlsPageName, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
+import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
 import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../zoom";
 import type { Highlight, Rect } from "../../ipc.gen";
 import { isMac } from "../../nativeChrome";
@@ -23,7 +24,7 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../../transient
 import { acquirePdfHighlightState } from "./pdfHighlightState";
 import { readOnlyPdfHighlights } from "./pdfReadOnlyHighlights";
 import { loadPdfAnnotations } from "./pdfAnnotationLoad";
-import { isExternalPdf } from "../../render/externalPdfPath";
+import { isExternalPdf } from "../../names";
 import type { ExternalPdfRead } from "../externalPdfSource";
 import { acquirePdfDocument } from "./pdfDocumentShare";
 import { openPdfDocument } from "./pdfOpenDocument";
@@ -332,7 +333,7 @@ export function PdfViewer(props: {
     if (!(await ensureExistingHighlightRef(id))) return;
     requestBlockReferences(id);
     if (props.onOpenNotes) props.onOpenNotes(id);
-    else open(pageTarget({ name: hlsPageName(props.filename), pageKind: "page", block: id }), "here", { show: "in-page" });
+    else open(fromRow({ name: highlight(assetKey(props.filename)), pageKind: "page", block: id }), "here", { show: "in-page" });
   };
   // Remove a highlight (and its annotation block on the hls page).
   const deleteHighlight = async (id: string) => {

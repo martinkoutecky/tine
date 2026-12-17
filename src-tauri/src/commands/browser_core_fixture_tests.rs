@@ -116,7 +116,12 @@ fn browser_core_command_wires() {
                 let proposal = feed.today.take().expect("Today is outside the window");
                 assert_eq!(
                     proposal.id,
-                    view.proposed_journal_file(tine_store::Day(today))
+                    tine_names::propose(
+                        view.config(),
+                        &view.config().journal_format(),
+                        tine_names::ProposalOp::Day(tine_names::Day::from_ordinal(today).unwrap()),
+                    )
+                    .into_path()
                 );
                 assert_eq!(proposal.day, Some(today));
                 assert_eq!(serde_json::to_value(&proposal).unwrap()["proposed"], true);
@@ -248,8 +253,11 @@ fn remaining_native_read_payloads() {
         true,
     )
     .unwrap();
-    let day = page_read_wire::get_journal_day(PageSource::View(&view), tine_store::Day(20260626))
-        .unwrap();
+    let day = page_read_wire::get_journal_day(
+        PageSource::View(&view),
+        tine_names::Day::from_ordinal(20260626).unwrap(),
+    )
+    .unwrap();
     let resolved = graph_read_wire::resolve_blocks(&view, &[UUID.into()])
         .unwrap()
         .pop()

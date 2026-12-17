@@ -3,7 +3,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
-use tine_names::Request;
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -186,10 +185,11 @@ fn main() {
     let opened: Vec<_> = names
         .iter()
         .map(|(name, kind)| {
-            store
-                .page_named(Request::legacy(name, *kind))
-                .unwrap()
-                .unwrap()
+            let address = match *kind {
+                tine_names::PageKind::Page => tine_names::persisted_page(name),
+                tine_names::PageKind::Journal => tine_names::persisted_journal(name),
+            };
+            store.page_named(&address).unwrap().unwrap()
         })
         .collect();
     stages.push(stage("five_pages_with_dtos", start));

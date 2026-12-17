@@ -1497,13 +1497,12 @@ fn a_failed_first_publication_of_an_unchanged_file_keeps_its_row() {
     let body = "title:: Disk\n- a\n";
     let live = Live::new(&[("pages/a.md", body)]);
     let named = || {
-        matches!(
-            live.store
-                .whole_graph()
-                .unwrap()
-                .resolve(tine_names::Request::legacy("Disk", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        )
+        (live
+            .store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("Disk")))
+        .is_existing()
     };
     assert!(named());
     live.index_faults(u32::MAX);
@@ -1532,13 +1531,12 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
     let (old, new) = ("title:: Disk\n- a\n", "title:: Edited\n- e\n");
     let live = Live::new(&[("pages/a.md", old)]);
     let names = |name: &str| {
-        matches!(
-            live.store
-                .whole_graph()
-                .unwrap()
-                .resolve(tine_names::Request::legacy(name, PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        )
+        (live
+            .store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page(name)))
+        .is_existing()
     };
     live.pause(true);
     let id = live.id();
@@ -2069,17 +2067,11 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
     drop(writer);
     let view = store.whole_graph().unwrap();
     assert!(
-        matches!(
-            view.resolve(tine_names::Request::legacy("Owner", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        ),
+        (view.resolve(&tine_names::persisted_page("Owner"))).is_existing(),
         "(G): the publication's own name was not published"
     );
     assert!(
-        !matches!(
-            view.resolve(tine_names::Request::legacy("Disk", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        ),
+        !(view.resolve(&tine_names::persisted_page("Disk"))).is_existing(),
         "(G): the publication named the page from its file"
     );
     store.close();
@@ -2095,14 +2087,15 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
     fs::create_dir_all(temp.path().join("journals")).unwrap();
     fs::write(temp.path().join(".tine-test-pause-load"), "").unwrap();
     let store = Store::open(temp.path(), Default::default()).unwrap().0;
-    let day = crate::Day(
+    let day = tine_names::Day::from_ordinal(
         tine_config::date::JournalDate {
             year: 2026,
             month: 10,
             day: 2,
         }
         .ordinal_key(),
-    );
+    )
+    .unwrap();
     let writer = store.writing();
     store.graph.hold_unhosted("journals/2026-10-02.md");
     fs::write(temp.path().join("journals/2026-10-02.md"), "- delivered\n").unwrap();
@@ -2117,7 +2110,7 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
     assert!(matches!(index(&writer, &publication), Indexing::Indexed(_)));
     drop(writer);
     assert_eq!(
-        store.journal_id(day, false).as_str(),
+        store.day_file_or_proposal(day).as_str(),
         "journals/2026-10-02.md"
     );
     fs::remove_file(temp.path().join(".tine-test-pause-load")).unwrap();

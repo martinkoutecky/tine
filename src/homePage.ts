@@ -5,10 +5,9 @@ import { msg } from "./i18n";
 // :home route then redirects there, else shows the Journals feed. `g h` and
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
-import { file } from "./routeTypes";
+import { fromFile as file } from "./names";
 import { backend } from "./backend";
 import { graphConfig } from "./graphSession";
-import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { graphOwner, latestOwner, readOwned } from "./owned";
 import { captureTyping } from "./editorController";
@@ -22,24 +21,7 @@ export function configuredHomePage(): string | null {
   return graphConfig().default_home?.trim() || null;
 }
 
-/** The page the sidebar's home entry shows INSTEAD of Journals: set only when the
- *  graph turned journals off (`:feature/enable-journals? false`) and its
- *  `:default-home` page exists (OG `container.cljs` `home-nav`: `(and page (not
- *  (enable-journals?)))`, `get-default-home-if-valid`). Journals stay on offer
- *  otherwise, so a graph with journals off and no valid home is not left with no
- *  way into them. While the page inventory has not loaded the page is taken as
- *  valid (no Journals flash on startup). O(1), no I/O. */
-export function journalsReplacementHome(): string | null {
-  if (graphConfig().enable_journals) return null;
-  const name = configuredHomePage();
-  if (!name) return null;
-  if (allPages() === undefined) return name;
-  const link = linkTarget(name);
-  const target = resolvedTarget(link.name, link.kind);
-  return target && target.kind !== "absent" ? name : null;
-}
-
-/** True when `routeName` names the home page `journalsReplacementHome` shows. */
+/** True when `routeName` names the home page shown in place of Journals. */
 export function isHomeRouteName(routeName: string, home: string): boolean {
   return pageIdentityKey(routeName) === pageIdentityKey(home);
 }

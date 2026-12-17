@@ -28,7 +28,7 @@ import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned } from "../
 import { pushToast } from "../toasts";
 import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, settleArtifactConflict } from "../ui";
 import { open } from "../navigation";
-import { file as fileTarget } from "../routeTypes";
+import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";

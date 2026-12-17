@@ -17,13 +17,12 @@ import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setColl
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, pageTarget as routePageTarget } from "../routeTypes";
+import { authored, fromRow } from "../names";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "./beginQuery";
-import { blockDtoExternalId } from "../blockIdentity";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";
@@ -165,7 +164,7 @@ function RefBlock(props: {
   const [localFold, setLocalFold] = createSignal<boolean>();
   const hasKids = () => props.block.children.length > 0;
   const refTarget = () => ({
-    uuid: blockDtoExternalId(props.block),
+    uuid: authored(props.block).external,
     page: props.page ?? "",
     pageKind: (props.pageKind ?? "page") as "journal" | "page",
     ...(props.path ? { path: props.path } : {}),
@@ -210,18 +209,18 @@ function RefBlock(props: {
   // pane opens it by name (no path); here and the sidebar keep the path.
   const openRefRoute = (where: "background" | "pane"): void => {
     const t = refTarget();
-    open(routePageTarget({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }), where);
+    open(fromRow({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }), where);
   };
   const pageTarget = (): OpenTarget => {
     const t = refTarget();
-    return blockPageTarget(t);
+    return fromRow({ name: t.page, pageKind: t.pageKind, path: t.path });
   };
   return (
     <div
       class="ls-block ref-block"
       dir={noteLayoutDirAttr()}
       data-block-id={props.block.id}
-      data-block-ref={blockDtoExternalId(props.block)}
+      data-block-ref={authored(props.block).external}
       data-author={storedAuthorOf(facets().properties) ?? undefined}
       classList={{ "page-property-reference": !!props.block.page_property, collapsed: folded() }}
     >
@@ -261,7 +260,7 @@ function RefBlock(props: {
                 return;
               }
               if (where === "here") {
-                if (props.onOpenBlock) { e.stopPropagation(); props.onOpenBlock(blockDtoExternalId(props.block)); }
+                if (props.onOpenBlock) { e.stopPropagation(); props.onOpenBlock(authored(props.block).external); }
                 return;
               }
               e.stopPropagation();
@@ -280,7 +279,7 @@ function RefBlock(props: {
         <div class="block-content-wrapper">
           <BlockRenderBoundary raw={props.block.raw} onOpen={() => {
               if (props.block.page_preamble) open(pageTarget());
-              else if (props.onOpenBlock) props.onOpenBlock(blockDtoExternalId(props.block));
+              else if (props.onOpenBlock) props.onOpenBlock(authored(props.block).external);
               else openRefRoute("background");
             }}>
           <div
@@ -316,7 +315,7 @@ function RefBlock(props: {
                   fallback={
                     <Show when={!props.block.page_preamble && beginQuery()} fallback={
                       <Show when={annotation()?.areaStamp} fallback={body(format())}>
-                        <AnnotationBody page={props.page ?? ""} highlightId={blockDtoExternalId(props.block)}
+                        <AnnotationBody page={props.page ?? ""} highlightId={authored(props.block).external}
                           color={annotation()!.color} hlPage={annotation()!.hlPage} areaStamp={annotation()!.areaStamp}
                           line={visibleBody(props.block.raw, format()).join("\n")} format={format()} />
                       </Show>

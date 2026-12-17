@@ -107,7 +107,7 @@ impl<K: Ord, V> Map<K, V> {
             }
             let left_len = len / 2;
             let left = build(rows, left_len);
-            let entry = Arc::new(rows.next().expect("counted sorted entries"));
+            let entry = Arc::new(rows.next()?);
             let right = build(rows, len - left_len - 1);
             let mut node = Node {
                 entry,
@@ -138,6 +138,17 @@ impl<K: Ord, V> Map<K, V> {
     }
     pub fn is_empty(&self) -> bool {
         self.root.is_none()
+    }
+    pub fn get_by(&self, mut cmp: impl FnMut(&K) -> Ordering) -> Option<&V> {
+        let mut node = self.root.as_deref();
+        while let Some(n) = node {
+            match cmp(&n.entry.0) {
+                Ordering::Less => node = n.left.as_deref(),
+                Ordering::Greater => node = n.right.as_deref(),
+                Ordering::Equal => return Some(&n.entry.1),
+            }
+        }
+        None
     }
     pub fn get<Q: Ord + ?Sized>(&self, key: &Q) -> Option<&V>
     where

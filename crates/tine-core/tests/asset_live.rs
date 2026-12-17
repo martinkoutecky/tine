@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 use tine_core::asset_refs::{collect_live_asset_refs, is_live};
-use tine_core::local_target::{complex_destination, local_target, Destination, Origin, Pdf};
 use tine_core::lsdoc::ast::{Inline, Url};
+use tine_names::link::{classify, complex_destination, Destination, Origin, Pdf};
 
 const DESTS: &[&str] = &[
     "../assets/doc.pdf",
@@ -89,7 +89,7 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                         (_, _, true) => Origin::OrgBare,
                         _ => Origin::OrgLink,
                     };
-                    local_target(Destination::Link { url }, origin)
+                    classify(Destination::Link { url }, origin)
                 }
                 // PDF macros use argument widening, not the img owner route.
                 Inline::Macro { name, args, .. } if name == "pdf" => {
@@ -104,7 +104,7 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                 Inline::Macro { name, args, .. }
                     if tine_text::render::builtin_macro(&name) == "img" && !args.is_empty() =>
                 {
-                    local_target(Destination::Text(&args[0]), Origin::ImgMacro)
+                    classify(Destination::Text(&args[0]), Origin::ImgMacro)
                 }
                 _ => continue,
             };

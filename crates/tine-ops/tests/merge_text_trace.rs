@@ -1,7 +1,7 @@
 //! Complete-text merge outcomes, through the production host and disk reader.
 use std::{fs, sync::Arc};
 use tine_base::format::Format;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
@@ -1420,11 +1420,11 @@ fn merge_keeps_bodies_and_mixed_line_endings_verbatim() {
                     }
                 }
                 let graph = store.whole_graph().unwrap();
-                let tine_names::Resolved::Existing { id, .. } =
-                    graph.resolve(Request::legacy("dst", PageKind::Page))
-                else {
-                    panic!("missing survivor");
-                };
+                let id = graph
+                    .resolve(&tine_names::persisted_page("dst"))
+                    .claimant()
+                    .expect("missing survivor")
+                    .clone();
                 let page = store.page(&id).unwrap();
                 assert_eq!(page.doc.blocks.len(), 2);
                 assert_eq!(page.doc.blocks[0].children.len(), 1);
@@ -1456,10 +1456,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
                 "dst"
             );
             let graph = store.whole_graph().unwrap();
-            assert!(matches!(
-                graph.resolve(Request::legacy("dst", PageKind::Page)),
-                tine_names::Resolved::Existing { .. }
-            ));
+            assert!((graph.resolve(&tine_names::persisted_page("dst"))).is_existing());
             if org {
                 assert!(
                     text.contains("#+BEGIN_QUOTE\n#+TITLE: src\n#+END_QUOTE"),
@@ -1585,11 +1582,11 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                     "member names must be moved originals"
                 );
                 let graph = store.whole_graph().unwrap();
-                let tine_names::Resolved::Existing { id, .. } =
-                    graph.resolve(Request::legacy("dst", PageKind::Page))
-                else {
-                    panic!()
-                };
+                let id = graph
+                    .resolve(&tine_names::persisted_page("dst"))
+                    .claimant()
+                    .unwrap()
+                    .clone();
                 let doc = store.page(&id).unwrap().doc;
                 assert_eq!(doc.blocks.len(), 2);
                 let names = tine_text::page_header::page_alias_spellings(
@@ -1621,11 +1618,11 @@ fn org_quote_preserves_clashing_property_reference_occurrences() {
         |text, store, _| {
             assert!(text.contains("#+BEGIN_QUOTE\n#+tags: [[x]]\n#+CATEGORY: source\n#+END_QUOTE"));
             let graph = store.whole_graph().unwrap();
-            let tine_names::Resolved::Existing { id, .. } =
-                graph.resolve(Request::legacy("dst", PageKind::Page))
-            else {
-                panic!()
-            };
+            let id = graph
+                .resolve(&tine_names::persisted_page("dst"))
+                .claimant()
+                .unwrap()
+                .clone();
             let doc = store.page(&id).unwrap().doc;
             let block = tine_text::page_properties::property_projection(&doc.blocks[1].raw, true);
             for name in ["x", "category"] {
@@ -1741,10 +1738,7 @@ fn first_root_headers_and_source_heading_style_are_realized_from_original_bytes(
                 .into_iter()
                 .filter(|a| *a != "Kept" || target.contains("Kept"))
             {
-                assert!(matches!(
-                    graph.resolve(Request::legacy(alias, PageKind::Page)),
-                    tine_names::Resolved::Alias { .. }
-                ));
+                assert!((graph.resolve(&tine_names::persisted_page(alias))).is_alias());
             }
             assert!(proof.origins.iter().all(|o| !o.is_empty()));
         });

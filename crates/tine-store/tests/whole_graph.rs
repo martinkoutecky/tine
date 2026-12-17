@@ -2,11 +2,10 @@
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use tine_names::Request;
 
 use tine_core::model::BacklinkFilterTarget;
 use tine_core::query::QueryExportSpec;
-use tine_names::{PageEntry, PageId, PageKind, Resolved};
+use tine_names::{Day, PageEntry, PageId, PageKind, Target};
 use tine_query::ir::{Field, FriendlyPageMatchScope, SortDir, ViewSettings};
 use tine_store::{
     Area, Cancel, FacetPolicy, QueryDialect, QueryError, QueryResult, SearchRequest, Store,
@@ -80,7 +79,7 @@ fn journal_content_days_preserves_prose_while_skipping_unicode_properties() {
         std::fs::write(&journal, raw).unwrap();
         let days = fixture.view().journal_content_days();
         assert_eq!(
-            days.contains(&tine_store::Day(20260925)),
+            days.contains(&Day::from_ordinal(20260925).unwrap()),
             has_content,
             "{raw}"
         );
@@ -119,7 +118,10 @@ fn all_whole_graph_questions_use_the_public_view() {
         .unwrap();
     assert!(!context.truncated);
     assert!(!context.entries.is_empty());
-    assert!(view.preview_block(&source_id, 20).unwrap().is_some());
+    assert!(view
+        .preview_block(&tine_text::authored::IdOperand::exact(&source_id), 20)
+        .unwrap()
+        .is_some());
     assert!(!view.block_referrers(&source_id).unwrap().is_empty());
     assert!(
         view.block_ref_counts()
@@ -158,7 +160,7 @@ fn all_whole_graph_questions_use_the_public_view() {
     assert_eq!(icons.get("Source").map(String::as_str), Some("⭐"));
     assert!(view
         .journal_content_days()
-        .contains(&tine_store::Day(20260925)));
+        .contains(&Day::from_ordinal(20260925).unwrap()));
 }
 
 #[test]
@@ -205,10 +207,9 @@ fn identity_resolution_and_wire_paths() {
     .unwrap();
     let store = Store::open(&fixture.0, Default::default()).unwrap().0;
     let view = store.whole_graph().unwrap();
-    let Resolved::Existing { id, others, .. } = view.resolve(Request::legacy("a", PageKind::Page))
-    else {
-        panic!("a must exist")
-    };
+    let resolved = view.resolve(&tine_names::persisted_page("a"));
+    let id = resolved.claimant().expect("a must exist").clone();
+    let others = resolved.alternates();
     assert_eq!(serde_json::to_string(&id).unwrap(), "\"pages/a.md\"");
     assert_eq!(
         others[0].file(),
@@ -222,22 +223,16 @@ fn identity_resolution_and_wire_paths() {
     );
     let decoded: PageId = serde_json::from_str("\"pages/a.md\"").unwrap();
     assert_eq!(decoded, id);
-    let Resolved::Existing { id, others, .. } =
-        view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal))
-    else {
-        panic!("journal must exist")
-    };
+    let resolved = view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"));
+    let id = resolved.claimant().expect("journal must exist");
+    let others = resolved.alternates();
     assert_eq!(id.as_str(), "journals/2026_09_25.md");
     assert_eq!(others[0].as_str(), "journals/2026_09_25.org");
-    let Resolved::Alias { owners, .. } = view.resolve(Request::legacy("Shortcut", PageKind::Page))
-    else {
-        panic!("alias must resolve")
-    };
-    assert_eq!(owners[0].as_str(), "pages/AliasOwner.md");
-    let Resolved::Absent { id, .. } = view.resolve(Request::legacy("Missing", PageKind::Page))
-    else {
-        panic!("missing must be absent")
-    };
+    let resolved = view.resolve(&tine_names::persisted_page("Shortcut"));
+    assert!(resolved.is_alias(), "alias must resolve");
+    assert_eq!(resolved.alias_owners()[0].as_str(), "pages/AliasOwner.md");
+    let resolved = view.resolve(&tine_names::persisted_page("Missing"));
+    let id = resolved.proposal().expect("missing must be absent").path();
     assert_eq!(id.as_str(), "pages/Missing.md");
 }
 
@@ -562,10 +557,13 @@ fn journal_fallback_title_resolves_existing_day() {
     let _integration_guard = crate::integration_lock();
     let fixture = Fixture::new();
     let graph = fixture.view();
-    assert!(matches!(
-        graph.resolve(Request::legacy("2026-09-25", PageKind::Journal)),
-        Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.md"
-    ));
+    assert_eq!(
+        graph
+            .resolve(&tine_names::persisted_journal("2026-09-25"))
+            .claimant()
+            .map(PageId::as_str),
+        Some("journals/2026_09_25.md")
+    );
 }
 
 // Measure entries rather than assuming an OS implies case sensitivity:
@@ -601,26 +599,30 @@ fn inventory_targets_agree_with_resolve_for_case_twins() {
         "one inventory entry per stored spelling"
     );
     for entry in twins {
-        let existing = |target: &Resolved| match target {
-            Resolved::Existing { id, others, .. } => Some((
-                id.as_str().to_string(),
-                others
-                    .iter()
-                    .map(|id| id.as_str().to_string())
-                    .collect::<Vec<_>>(),
-            )),
-            _ => None,
+        let existing = |target: &Target| {
+            target.claimant().map(|id| {
+                (
+                    id.as_str().to_string(),
+                    target
+                        .alternates()
+                        .iter()
+                        .map(|id| id.as_str().to_string())
+                        .collect::<Vec<_>>(),
+                )
+            })
         };
-        let resolved = view.resolve(Request::legacy(&entry.name, PageKind::Page));
+        let resolved = view.resolve(&tine_names::persisted_page(&entry.name));
         assert_eq!(
             existing(&entry.target),
             existing(&resolved),
             "inventory entry {:?}",
             entry.name
         );
-        let Resolved::Existing { others, .. } = &entry.target else {
-            panic!("twin should be an existing page");
-        };
+        assert!(
+            entry.target.is_existing(),
+            "twin should be an existing page"
+        );
+        let others = entry.target.alternates();
         assert_eq!(
             others.len(),
             physical_twins - 1,
@@ -659,19 +661,17 @@ fn case_twin_writes_fold_into_one_page_on_windows() {
         .collect();
     assert_eq!(twins.len(), 1, "one page for the folded name");
     let entry = twins[0];
-    let Resolved::Existing { id, others, .. } = &entry.target else {
-        panic!("the page should be existing");
-    };
+    let id = entry
+        .target
+        .claimant()
+        .expect("the page should be existing");
+    let others = entry.target.alternates();
     assert_eq!(id.as_str(), "pages/Twin.md");
     assert!(others.is_empty(), "no case twin exists: {others:?}");
-    let Resolved::Existing {
-        id: resolved,
-        others: resolved_others,
-        ..
-    } = view.resolve(Request::legacy(&entry.name, PageKind::Page))
-    else {
-        panic!("resolve should agree with the inventory");
-    };
-    assert_eq!(&resolved, id);
-    assert!(resolved_others.is_empty());
+    let resolved_target = view.resolve(&tine_names::persisted_page(&entry.name));
+    let resolved = resolved_target
+        .claimant()
+        .expect("resolve should agree with the inventory");
+    assert_eq!(resolved, id);
+    assert!(resolved_target.alternates().is_empty());
 }

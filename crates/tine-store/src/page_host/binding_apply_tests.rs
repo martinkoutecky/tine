@@ -3,7 +3,7 @@
 use super::super::apply::ApplyRefusal;
 use super::*;
 use crate::transaction::host_op::{Effect, Expected, HostOp};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 #[test]
 fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() {
@@ -85,9 +85,9 @@ fn a_spelling_move_publishes_once_before_success_or_sync_error() {
         );
         let view = live.store.whole_graph().unwrap();
         assert_eq!(view.rev().0, changes.start_rev().0 + 1);
-        assert!(
-            matches!(view.resolve(Request::legacy("old", PageKind::Page)),
-            tine_names::Resolved::Existing { id, .. } if id == dst)
+        assert_eq!(
+            view.resolve(&tine_names::persisted_page("old")).claimant(),
+            Some(&dst)
         );
         if fail_sync {
             assert_eq!(reply, Err(ApplyRefusal::Uncertain));
@@ -1450,8 +1450,13 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
                 std::thread::sleep(Duration::from_millis(5));
             }
             let visible = || {
-                matches!(live.store.whole_graph().unwrap().resolve(Request::legacy(&target_name, PageKind::Page)),
-                tine_names::Resolved::Existing { id, .. } if id.as_str() == to)
+                live.store
+                    .whole_graph()
+                    .unwrap()
+                    .resolve(&tine_names::persisted_page(&target_name))
+                    .claimant()
+                    .map(PageId::as_str)
+                    == Some(to.as_str())
             };
             assert!(
                 visible(),

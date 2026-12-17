@@ -9,7 +9,7 @@ use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
-use tine_names::{PageKind, Request, Resolved};
+use tine_names::PageKind;
 use tine_store::link_identity::LinkProbe;
 use tine_store::Store;
 
@@ -137,19 +137,15 @@ pub(crate) async fn graph_link_identity(
         .await
         .map_err(|e| e.to_string())?
 }
-fn valid_id(text: &str) -> bool {
-    text.len() == 36
-        && text.bytes().enumerate().all(|(i, b)| {
-            if [8, 13, 18, 23].contains(&i) {
-                b == b'-'
-            } else {
-                b.is_ascii_hexdigit()
-            }
-        })
-}
 fn validate(request: &LinkRequest) -> Result<(), String> {
-    if request.graph.as_deref().is_some_and(|id| !valid_id(id))
-        || request.block.as_deref().is_some_and(|id| !valid_id(id))
+    if request
+        .graph
+        .as_deref()
+        .is_some_and(|id| tine_text::authored::AuthoredId::parse(id).is_none())
+        || request
+            .block
+            .as_deref()
+            .is_some_and(|id| tine_text::authored::AuthoredId::parse(id).is_none())
         || request
             .page
             .as_ref()
@@ -220,17 +216,25 @@ fn target_in_view(
         else {
             return Ok(None);
         };
-        let request = Request::legacy(&group.page, group.kind);
-        let Resolved::Existing {
-            id: file, others, ..
-        } = view.resolve(request)
-        else {
+        let address = match group.kind {
+            PageKind::Page => tine_names::persisted_page(&group.page),
+            PageKind::Journal => tine_names::persisted_journal(&group.page),
+        };
+        let resolved = view.resolve(&address);
+        let Some(claimant) = resolved.claimant() else {
             return Ok(None);
         };
+        let file = claimant.clone();
+        let others = resolved.alternates().to_vec();
         (file, others, Some(id.clone()))
     } else if let Some(name) = &request.page {
         // The file the written name opens (a claimant or an alias owner); never a creation.
-        let Some(file) = view.page_owner(Request::Written(name)) else {
+        let Some(file) = view
+            .names()
+            .resolve(&tine_names::written(name))
+            .file()
+            .cloned()
+        else {
             return Ok(None);
         };
         (file, Vec::new(), None)
@@ -803,7 +807,7 @@ mod tests {
         let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
         store.whole_graph().unwrap();
         let page = store
-            .page_named(Request::legacy("Note", PageKind::Page))
+            .page_named(&tine_names::persisted_page("Note"))
             .unwrap()
             .unwrap();
         let runtime = page.doc.blocks[0].id.clone();
@@ -1144,10 +1148,16 @@ mod tests {
         let cases: serde_json::Value =
             serde_json::from_str(include_str!("../../tests/fixtures/deep-link-ids.json")).unwrap();
         for id in cases["valid"].as_array().unwrap() {
-            assert!(valid_id(id.as_str().unwrap()), "{id}");
+            assert!(
+                tine_text::authored::AuthoredId::parse(id.as_str().unwrap()).is_some(),
+                "{id}"
+            );
         }
         for id in cases["invalid"].as_array().unwrap() {
-            assert!(!valid_id(id.as_str().unwrap()), "{id}");
+            assert!(
+                tine_text::authored::AuthoredId::parse(id.as_str().unwrap()).is_none(),
+                "{id}"
+            );
         }
     }
 }

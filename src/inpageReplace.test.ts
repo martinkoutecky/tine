@@ -11,7 +11,8 @@ import { doc } from "./document/model";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";
 import { planBlockReplacement, replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
-import { closeAllRightSidebarItems, openPageInSidebar } from "./ui";
+import { fromRow } from "./names";
+import { closeAllRightSidebarItems, openSidebarTarget } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import type { PaneSnapshot } from "./navigation/router";
 import type { BlockDto, PageDto } from "./types";
@@ -110,7 +111,7 @@ describe("replace through the find panel's state", () => {
   it("replace all edits only the find pane's page, as one undo step", () => {
     ensurePageLoaded(pageDto("Notes", [block("foo one", [block("two foo foo")]), block("nothing")]));
     ensurePageLoaded(pageDto("Side", [block("foo in the sidebar")]));
-    openPageInSidebar("Side", "page");
+    openSidebarTarget(fromRow({ name: "Side", pageKind: "page" }));
     findOn("Notes", "foo");
     expect(replaceAllInPageFindMatches("bar")).toEqual({ replaced: 3, skipped: 0 });
     expect(raws("Notes")).toEqual(["bar one", "two bar bar", "nothing"]);

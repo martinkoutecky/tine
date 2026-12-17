@@ -1,6 +1,6 @@
 //! GH #904: a rename changes the basename, retaining each page's folder.
 use std::{fs, sync::Arc};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::{PageHost, Store};
 
@@ -30,7 +30,7 @@ fn a_space_padded_device_stem_still_opens_and_renames() {
     ]);
 
     let read = store
-        .page_named(Request::legacy("con", PageKind::Page))
+        .page_named(&tine_names::persisted_page("con"))
         .unwrap()
         .unwrap();
     assert_eq!(read.id.as_str(), original);

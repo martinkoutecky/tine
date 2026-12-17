@@ -2,7 +2,7 @@
 //! preamble text (REG-OG-C5-L03-S1, REG-OG-C5-L03-S2, REG-OG-C5-L03-S3).
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::Store;
 
@@ -38,15 +38,12 @@ fn read(root: &Path, rel: &str) -> String {
 }
 
 fn owner(store: &Store, name: &str) -> Option<String> {
-    match store
+    store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
-    {
-        tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
-        tine_names::Resolved::Alias { owners, .. } => Some(owners[0].as_str().to_owned()),
-        tine_names::Resolved::Absent { .. } => None,
-    }
+        .resolve(&tine_names::persisted_page(name))
+        .file()
+        .map(|id| id.as_str().to_owned())
 }
 
 /// L03-S1: the parent's identity matches a descendant by its normalized key, so

@@ -13,6 +13,7 @@
 //! Cost of [`Layout::read`]: one outline parse plus O(bytes); one record per
 //! line and per block, no text copied.
 
+pub mod authored;
 mod block;
 pub mod block_id;
 pub mod block_regions;
@@ -23,6 +24,7 @@ pub mod editor_text;
 pub mod logbook;
 pub mod org;
 mod outline;
+pub mod page_filename;
 pub mod page_header;
 pub mod page_preamble;
 pub mod page_properties;
@@ -34,6 +36,7 @@ pub mod reference_evidence;
 pub mod render;
 pub mod standalone_macro;
 mod swallowed_rows;
+pub mod tags;
 pub mod text_trace;
 pub mod tine_keys;
 

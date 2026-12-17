@@ -26,7 +26,7 @@ pub fn graph_meta_wire(root: String, config: &ConfigState) -> GraphMeta {
 pub fn journal_content_days(view: &WholeGraph) -> Vec<i64> {
     view.journal_content_days()
         .into_iter()
-        .map(|day| day.0)
+        .map(|day| day.ordinal())
         .collect()
 }
 
@@ -83,7 +83,8 @@ pub fn preview_block(
     uuid: &str,
     max_nodes: usize,
 ) -> Result<Option<BlockPreview>, String> {
-    view.preview_block(uuid, max_nodes).map_err(query_error)
+    let operand = tine_names::IdOperand::exact(uuid);
+    view.preview_block(&operand, max_nodes).map_err(query_error)
 }
 
 /// Property completion asks for the keys, or one key's values.

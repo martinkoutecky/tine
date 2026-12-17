@@ -343,7 +343,10 @@ pub fn build_registry(
         // The declaration is read BEFORE the internal-key exclusion, because
         // `tine.type` is itself a `tine.*` key and never becomes a registry row.
         if normalized == DECLARED_TYPE_KEY && row.owner_type == OwnerType::Page {
-            declarations.insert(tine_names::page_key(&meta.name), row.value.clone());
+            declarations.insert(
+                tine_names::page_key(&meta.name).into_string(),
+                row.value.clone(),
+            );
         }
         if is_internal_key(&normalized, config) {
             continue;
@@ -369,7 +372,7 @@ pub fn build_registry(
     let mut rows_out: Vec<RegistryRow> = Vec::new();
     for (normalized, accumulator) in keys {
         let declared = declarations
-            .get(&tine_names::page_key(&normalized))
+            .get(tine_names::page_key(&normalized).as_str())
             .and_then(|value| parse_declaration(value));
         rows_out.push(accumulator.finish(normalized, declared));
     }

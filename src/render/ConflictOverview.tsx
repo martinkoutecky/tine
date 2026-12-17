@@ -3,7 +3,7 @@ import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
-import { file } from "../routeTypes";
+import { fromFile as file } from "../names";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { SyncConflict } from "../ipc.gen";

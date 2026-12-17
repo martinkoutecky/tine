@@ -22,7 +22,7 @@ pub(crate) fn page_facets(doc: &Document) -> (Vec<(String, String)>, Vec<String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_names::{PageKind, Request};
+    use tine_names::PageKind;
 
     #[test]
     fn gh699_page_tag_facets_follow_parser_tokens() {
@@ -108,21 +108,12 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(
-            !matches!(
-                graph.resolve(Request::legacy("Ghost", PageKind::Page)),
-                tine_names::Resolved::Alias { .. }
-            ),
+            !(graph.resolve(&tine_names::persisted_page("Ghost"))).is_alias(),
             "I-12: plain alias:: is not an Org page alias"
         );
-        assert!(matches!(
-            graph.resolve(Request::legacy("Novel", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
+        assert!((graph.resolve(&tine_names::persisted_page("Novel"))).is_alias());
         assert!(
-            matches!(
-                graph.resolve(Request::legacy("Vacant", PageKind::Page)),
-                tine_names::Resolved::Alias { .. }
-            ),
+            (graph.resolve(&tine_names::persisted_page("Vacant"))).is_alias(),
             "I-12: a drawer-only .org file still contributes a page alias"
         );
         let _ = std::fs::remove_dir_all(dir);

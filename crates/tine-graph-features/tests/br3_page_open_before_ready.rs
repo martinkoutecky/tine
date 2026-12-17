@@ -6,7 +6,6 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 use tine_interface::page_read_wire::{get_page, PageSource, PageWire};
 use tine_names::PageKind;
-use tine_names::Request;
 use tine_store::{OpenOptions, Store};
 
 fn ask(store: &Arc<Store>, name: &str) -> mpsc::Receiver<Option<PageWire>> {
@@ -125,13 +124,14 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
     )
     .unwrap()
     .is_none());
-    let tine_names::Resolved::Absent { id: resolved, .. } = store
+    let resolved = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy("Oct 19th, 2026", PageKind::Journal))
-    else {
-        panic!("an alias claimed a journal day")
-    };
+        .resolve(&tine_names::persisted_journal("Oct 19th, 2026"))
+        .proposal()
+        .expect("an alias claimed a journal day")
+        .path()
+        .clone();
     assert_eq!(
         today_id.expect("the absent day's id waited for the graph-wide parse"),
         Some(resolved),

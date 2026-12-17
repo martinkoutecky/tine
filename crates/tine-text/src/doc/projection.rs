@@ -188,14 +188,14 @@ impl DocBlock {
             // does not offer a page per marker or priority letter.
             let mut refs_norm: Vec<String> = refs_page
                 .iter()
-                .map(|r| tine_base::key_fold::page_key(r))
+                .map(|r| tine_base::key_fold::page_key(r).into_string())
                 .collect();
             for r in reference_source
                 .explicit
                 .iter()
                 .filter(|r| r.rule == "explicit_task_marker" || r.rule == "explicit_priority")
             {
-                let key = tine_base::key_fold::page_key(&r.name);
+                let key = tine_base::key_fold::page_key(&r.name).into_string();
                 if !refs_norm.contains(&key) {
                     refs_norm.push(key);
                 }

@@ -16,8 +16,7 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { isPdfTarget, mediaKind } from "../media";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
+import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
@@ -26,17 +25,19 @@ import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
-import { anchorDecision, hasWebUrlPrefix, isSchemeLess } from "../linkSchemePolicy";
+import {
+  anchorDecision, classifyExternalPdf, classifyFileLink, isSchemeLess, localTarget,
+  mediaSource, resolveRelativePdfUrl, webUrlPrefix, type MediaSource,
+} from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
-import { localTarget, mediaSource, type MediaSource } from "../localTarget";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
 import { type Paint, shownInline, timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../pageIndex";
+import { PageRefCue, describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -71,7 +72,6 @@ import { QueryMacro } from "../query/QueryMacro";
 import { EmbedMacro } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { NamespaceMacro } from "../references";
-import { guideTargetForLink, isGuidePageName } from "../guide";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
 import { annotationInfoForBlock } from "../editor/annotation";
 import { openAnnotationPdf } from "../pdf";
@@ -81,8 +81,7 @@ import { createLongPress, isLongPressContextMenu } from "./longPress";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
-import { fileLinkTarget, fileUrlTitle } from "./relativeFileLink";
-import { externalPdfPath, relativePdfFileUrl } from "./externalPdfPath";
+import { fileUrlTitle } from "./ExternalLink";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";
@@ -261,28 +260,21 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
   const sourcePage = () => (props.blockId ? docNode(props.blockId)?.page : undefined);
-  const targetName = () => guideTargetForLink(props.name, sourcePage());
+  const targetName = () => resolveGuideLinkName(props.name, sourcePage());
   // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
   // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
-  const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // The display uses linkTarget. A written gesture keeps the spelling until the host answers.
-  const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
+  const icon = () => (isGuide(targetName()) ? null : pageIcon(targetName()));
+  // The display uses `names.describeWritten`. A written gesture keeps the spelling until the host answers.
+  const description = () => describeWritten(props.name, {
+    file: props.file, day: props.day, tag: props.tag, sourcePage: sourcePage(),
+  });
   const target = () => {
-    const { name, kind } = link();
-    const path = props.file ? ownerPath(resolvedTarget(name, "page")) : undefined;
-    return pageTarget({ name, pageKind: kind, ...(path ? { path } : {}) });
+    const info = description();
+    return fromRow({ name: info.name, pageKind: info.kind, ...(props.file && info.path ? { path: info.path } : {}) });
   };
-  // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
-  // link signals a blank destination. Tags are exempt: a tag whose page has no
-  // file is ordinary Logseq usage, and dimming them would mark most tags in a
-  // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => {
-    if (props.day !== undefined || props.tag || isGuidePageName(targetName())) return false;
-    const { name, kind } = link();
-    return resolvedTarget(name, kind)?.kind === "absent";
-  };
+  const missing = () => description().missing;
   const followTo = (where: ReturnType<typeof whereOf>) => {
     if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where, { source: pane?.paneId, written: props.origin === "written" ? targetName() : undefined });
@@ -295,7 +287,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
     }
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
-    const where = whereOf(e, { allows: isGuidePageName(targetName()) ? ["here", "background", "pane"] : undefined });
+    const where = whereOf(e, { allows: isGuide(targetName()) ? ["here", "background", "pane"] : undefined });
     followTo(where);
   };
 
@@ -304,7 +296,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // guide pages and links already inside a peek never arm another preview.
   // The graph's `:ui/enable-tooltip?` switch (GH #824) is the one other condition: off,
   // nothing arms or fetches, on hover or by long press.
-  const peek = createPeekBridge(() => insidePeek || isGuidePageName(targetName()) || !previewsEnabled());
+  const peek = createPeekBridge(() => insidePeek || isGuide(targetName()) || !previewsEnabled());
   // GH #655: native mobile holds open the shared page preview. Reuse the
   // deliberate-hold recognizer and its compatibility-click ownership; desktop
   // right-click and touch on desktop still use the page context menu, and so
@@ -315,7 +307,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   const [previewResource] = createGraphResource(
     // Source-page revisions include descendant folds and full key releases.
     // An alias also follows the canonical page the backend answered with.
-    () => (peek.open() && !isGuidePageName(targetName()) ? `${targetName()}\0${changedAny([
+    () => (peek.open() && !isGuide(targetName()) ? `${targetName()}\0${changedAny([
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
     ])}` : null),
     async () => {
@@ -323,7 +315,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
         return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
-      const { name, kind } = link();
+      const { name, kind } = description();
       const result = await readOwned(graphOwner(), props.origin === "written"
         ? backend().getPage(targetName()) : backend().getPage(name, kind));
       if (result.kind === "stale") return null;
@@ -338,11 +330,11 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
 
   return (
     <>
-      <a
+      <PageRefCue
         ref={anchorEl}
         class={props.tag ? "tag" : "page-ref"}
         data-ref={pageIdentityKey(props.name)}
-        data-missing-page={missing() ? "" : undefined}
+        missing={missing()}
         {...(props.spanAttrs ?? {})}
         // Suppress the browser defaults the destinations replace: shift-range
         // selection (GH #42) and middle-button autoscroll / PRIMARY paste (GH #207).
@@ -363,7 +355,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
-          if (!isGuidePageName(targetName())) {
+          if (!isGuide(targetName())) {
             if (props.origin === "written") openWrittenContextMenu(e.clientX, e.clientY, targetName());
             else openPageContextMenu(e.clientX, e.clientY, targetName());
           }
@@ -379,7 +371,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         }>
           #{props.name}
         </Show>
-      </a>
+      </PageRefCue>
       <Show when={peek.open() && preview()}>
         <PeekPopup
           anchor={() => anchorEl}
@@ -425,7 +417,7 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   const relative = isSchemeLess(decision);
   const web = decision === "web";
   const token: MediaToken = { full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined };
-  const bareWeb = web && hasWebUrlPrefix(s.full.trimStart());
+  const bareWeb = web && webUrlPrefix(s.full.trimStart());
   const target = orgBare ?? (relative || (web && (s.image || bareWeb))
     ? localTarget({ url }, format === "org" ? "org-link" : s.image ? "md-embed" : "md-link") : null);
   const route = target?.route;
@@ -435,14 +427,14 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
     return { kind: "image", props: { source, alt: "", token, spanAttrs } } as const;
   }
   const fileTarget = assetTarget === null && (relative || decision === "file")
-    ? fileLinkTarget(dest, decision) : null;
+    ? classifyFileLink(dest) : null;
   if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return { kind: "share", dest } as const;
   // OG 6e7afa8eb block.cljs show-link?/media-link: Markdown requires !, Org media does not.
   // GH #732: a relative file link reads as the absolute file: URL its resolver names.
   const readerGate = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
-  const readerDest = (readerGate && fileTarget && relativePdfFileUrl(dest, fileTarget, graphMeta()?.root ?? "")) || dest;
+  const readerDest = (readerGate && fileTarget && resolveRelativePdfUrl(dest, fileTarget, graphMeta()?.root ?? "")) || dest;
   if (readerGate && (fileTarget !== null || decision === "file")) {
-    const outsidePath = externalPdfPath(readerDest);
+    const outsidePath = classifyExternalPdf(readerDest);
     if (outsidePath.kind === "pdf") {
       return { kind: "externalPdf", props: { dest: readerDest, path: outsidePath.path, label: flat() ?? outsidePath.path.split("/").pop()!, spanAttrs } } as const;
     }
@@ -1254,7 +1246,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(id, g);
-          linkAuxClick(e, () => open(blockPageTarget(ref, ref.uuid), "background"));
+          linkAuxClick(e, () => open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1292,7 +1284,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          open(blockPageTarget(ref, ref.uuid), where, { source: pane?.paneId, show: "ref" });
+          open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({id}))</>}>

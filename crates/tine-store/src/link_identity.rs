@@ -96,7 +96,7 @@ impl Store {
                 if graph.config_read_problem.is_some() {
                     return None;
                 }
-                graph.link_target_may_exist(block, page).ok()
+                graph.closed_graph_target_possible(block, page).ok()
             })
             .unwrap_or(true);
         LinkInspection {

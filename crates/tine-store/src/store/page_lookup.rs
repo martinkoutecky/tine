@@ -47,10 +47,11 @@ impl WholeGraph {
         let name = match scope.into() {
             CorpusScope::Page(name) => name,
             CorpusScope::BlockIdCandidates(uuid) => {
+                let operand = tine_text::authored::IdOperand::handle(uuid);
                 return tine_core::Corpus {
                     pages: self
                         .graph
-                        .block_id_candidate_pages(uuid)
+                        .block_id_candidate_pages(&operand)
                         .into_iter()
                         .filter(|(entry, _)| {
                             !active_only
@@ -109,39 +110,28 @@ impl WholeGraph {
     pub(super) fn corpus_named(&self, name: &str) -> tine_core::Corpus {
         let key = tine_names::page_key(name);
         let mut found: Vec<(usize, CorpusPage)> = Vec::new();
-        for journal in [false, true] {
-            let Some(claimants) = self
-                ._snapshot
-                .names
-                .claimants()
-                .get(&(journal, key.clone()))
+        for claimant in self._snapshot.names.claimants_named(name) {
+            let Some((slot, (entry, document))) = self.graph.parsed_page(claimant.rel_path_str())
             else {
                 continue;
             };
-            for claimant in claimants {
-                let Some((slot, (entry, document))) =
-                    self.graph.parsed_page(claimant.rel_path_str())
-                else {
-                    continue;
-                };
-                let Some(id) = entry.rel_path.clone() else {
-                    continue;
-                };
-                if tine_names::page_key(&entry.name) != key
-                    || found.iter().any(|(known, _)| *known == slot)
-                {
-                    continue;
-                }
-                found.push((
-                    slot,
-                    CorpusPage {
-                        id,
-                        name: entry.name.clone(),
-                        kind: entry.kind,
-                        document: Arc::clone(document),
-                    },
-                ));
+            let Some(id) = entry.rel_path.clone() else {
+                continue;
+            };
+            if tine_names::page_key(&entry.name) != key
+                || found.iter().any(|(known, _)| *known == slot)
+            {
+                continue;
             }
+            found.push((
+                slot,
+                CorpusPage {
+                    id,
+                    name: entry.name.clone(),
+                    kind: entry.kind,
+                    document: Arc::clone(document),
+                },
+            ));
         }
         found.sort_by_key(|(slot, _)| *slot);
         #[cfg(test)]
@@ -249,7 +239,11 @@ mod tests {
             let mut expected: Vec<_> = active
                 .pages
                 .iter()
-                .filter(|page| tine_names::page_key(&page.name).starts_with(&key))
+                .filter(|page| {
+                    tine_names::page_key(&page.name)
+                        .as_str()
+                        .starts_with(key.as_str())
+                })
                 .map(|page| (page.name.clone(), page.id.clone()))
                 .collect();
             expected.sort_by_key(|(name, _)| tine_names::page_key(name));
@@ -258,10 +252,8 @@ mod tests {
                 .0
                 .iter()
                 .map(|entry| {
-                    let Resolved::Existing { id, others, .. } = &entry.target else {
-                        panic!("active file target")
-                    };
-                    assert!(others.is_empty());
+                    let id = entry.target.claimant().expect("active file target");
+                    assert!(entry.target.alternates().is_empty());
                     (entry.name.clone(), id.clone())
                 })
                 .collect();

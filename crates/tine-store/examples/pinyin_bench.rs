@@ -70,10 +70,7 @@ fn main() {
         let id = inventory
             .0
             .iter()
-            .find_map(|entry| match &entry.target {
-                tine_names::Resolved::Existing { id, .. } => Some(id.clone()),
-                _ => None,
-            })
+            .find_map(|entry| entry.target.claimant().cloned())
             .expect("a physical fixture page");
         let writer = test_host_writer::HostWriter::start(&store);
         let mut save_ms = Vec::new();

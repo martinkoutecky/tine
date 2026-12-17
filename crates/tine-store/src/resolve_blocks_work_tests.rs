@@ -98,7 +98,9 @@ fn resolve(store: &Store, ids: &[&str]) -> (Vec<Option<(String, String)>>, usize
     let expected: Vec<_> = ids.iter().map(|id| scan(&view.graph, id)).collect();
     assert_eq!(got, expected, "resolve_blocks must answer as a full scan");
     for id in &ids {
-        let preview = view.preview_block(id, 10).unwrap();
+        let preview = view
+            .preview_block(&tine_text::authored::IdOperand::exact(id), 10)
+            .unwrap();
         assert_eq!(
             preview.map(|preview| preview.group.page),
             scan(&view.graph, id).map(|(page, _)| page),

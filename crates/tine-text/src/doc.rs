@@ -159,7 +159,7 @@ impl BlockProjection {
     /// Whether this block references page `name` under page-name normalization.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn refs_contains(&self, name: &str) -> bool {
-        self.refs_contains_norm(&tine_base::key_fold::page_key(name))
+        self.refs_contains_norm(tine_base::key_fold::page_key(name).as_str())
     }
 
     /// Like [`Self::refs_contains`] but takes an already folded
@@ -433,15 +433,7 @@ fn shared_regions(
 }
 
 fn tags_from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    crate::render::visit_visible_tags(blocks, false, |name, _| {
-        let name = name.trim();
-        if !name.is_empty() && seen.insert(name.to_lowercase()) {
-            out.push(name.to_owned());
-        }
-    });
-    out
+    crate::tags::from_blocks(blocks)
 }
 
 fn inline_is_break(i: &lsdoc::ast::Inline) -> bool {

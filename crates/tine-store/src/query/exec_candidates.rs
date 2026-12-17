@@ -87,8 +87,8 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
 fn name_keys(name: &str, format: &JournalFormat) -> impl Iterator<Item = String> {
     let journal = eval::reference_day(name, format)
         .and(format.parse_stem(name))
-        .map(|day| tine_names::page_key(&format.title(day)));
-    std::iter::once(tine_names::page_key(name)).chain(journal)
+        .map(|day| tine_names::page_key(&format.title(day)).into_string());
+    std::iter::once(tine_names::page_key(name).into_string()).chain(journal)
 }
 
 /// The page keys a fileless row meeting `req` must carry: such a row has

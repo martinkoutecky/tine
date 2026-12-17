@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import type { WindowEvents } from "./ipc.gen";
 import { filePref, readFileString } from "./prefs";
-import { rememberableLinkScheme } from "./linkSchemePolicy";
+import { rememberableLinkScheme } from "./names";
 import { loadPreference, preferenceChangedElsewhere, preferenceRevision, writePreference } from "./preferenceWrites";
 import { revisionOwner, writeOwned } from "./owned";
 import { msg, t } from "./i18n";

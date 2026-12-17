@@ -9,8 +9,7 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { ownerPath, resolvedTarget } from "../pageIndex";
-import { GUIDE_DISPLAY_PREFIX, isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
+import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
 import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -22,7 +21,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
-import { file, pageTarget, stored, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
 import {
@@ -36,24 +35,12 @@ type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = stored(route);
+  const { block: _block, blockPos: _blockPos, ...target } = fromRow(route);
   return target;
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return page.id ? file(page.id, page.name, page.kind) : pageTarget({ name: page.name, pageKind: page.kind });
-}
-
-export function pageTargetMatchesLoaded(
-  target: PageTarget,
-  page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
-): boolean {
-  if (target.day !== undefined) return !!page && page.day === target.day && (page.id === target.path ||
-    (target.proposed === true && page.proposalPath === target.path && page.day === target.day));
-  // Named readers follow inventory ownership even while the slot is empty.
-  const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
-  return !!page && page.name === target.name && page.kind === target.pageKind
-    && (path === undefined || page.id === path);
+  return page.id ? fromFile(page.id, page.name, page.kind) : fromRow({ name: page.name, pageKind: page.kind });
 }
 
 export interface Tab {
@@ -183,10 +170,9 @@ export function routeTitle(r: Route): string {
     const source = r.source.trim().replace(/\s+/g, " ");
     return source ? translate("navigation-prose-search-source", { source: source.slice(0, 36) + (source.length > 36 ? "…" : "") }) : translate("navigation-prose-search");
   }
-  if (r.name.startsWith("hls__")) return r.name.slice(5);
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
-  if (isGuideRouteName(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
-  return r.name;
+  if (isGuide(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
+  return highlightAssetOrName(r.name);
 }
 
 /** The live store key of the block a page route zooms into, or null while it is not
@@ -218,28 +204,10 @@ export function sameRoute(a: Route, b: Route): boolean {
   );
 }
 
-/** Reuse compares destinations, while history/session equality stays exact.
- * Name routes and file routes can reach the same canonical file (GH #711).
- * Ask the shared inventory; never equate a same-name stray with its owner. */
-function sameNavigationRoute(a: Route, b: Route): boolean {
-  if (sameRoute(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
-  if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
-    return a.path === b.path && (a.day === undefined || b.day === undefined || a.day === b.day);
-  }
-  if (a.pageKind !== b.pageKind) return false;
-  const physicalPath = (r: typeof a): string | undefined => {
-    if (r.path) return r.path;
-    return ownerPath(resolvedTarget(r.name, r.pageKind));
-  };
-  const path = physicalPath(a);
-  return path !== undefined && path === physicalPath(b);
-}
-
 type ReuseTarget = Route | { admitted: Route } | { written: string } | { pdfFile: string } | { notesPage: string };
 
 /** Find the first reusable current entry in strip order. Cost is O(tabs), with no I/O. */
-export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
+export function findReusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
   return tabs.find((tab) => {
     const route = tabRoute(tab);
     // A window inventory can still point another name at this file after
@@ -248,7 +216,7 @@ export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | un
     if ("written" in target) return route.kind === "written" && route.text === target.written;
     if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
     if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
-    return sameNavigationRoute(route, target);
+    return sameDestination(route, target, sameRoute);
   });
 }
 
@@ -296,7 +264,7 @@ export function makeQueryRoute(
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
-  if (r.kind !== "page" || isGuideRouteName(r.name)) return;
+  if (r.kind !== "page" || isGuide(r.name)) return;
   const { name, pageKind, path, proposed } = r;
   pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
 }
@@ -530,7 +498,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // A concrete destination (including PDF notes) needs an admitted route.
   function reuse(target: ReuseTarget) {
     if (!navReuseTabs()) return false;
-    const existing = reusableTab(tabs(), target);
+    const existing = findReusableTab(tabs(), target);
     if (!existing) return false;
     if (existing.id !== activeId()) {
       setActiveTab(existing.id);
@@ -573,7 +541,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    navigate({ kind: "page", ...resolvePageTarget(target) }, { sticky: !opts.inPlace });
+    navigate({ kind: "page", ...resolveForPlacement(target) }, { sticky: !opts.inPlace });
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {

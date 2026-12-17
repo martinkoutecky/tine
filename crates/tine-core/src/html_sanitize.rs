@@ -268,7 +268,7 @@ pub fn sanitize(html: &str) -> String {
         .tags(tags)
         .generic_attributes(generic)
         .tag_attributes(tag_attrs)
-        .url_schemes(crate::link_scheme::html_schemes())
+        .url_schemes(tine_names::link::html_schemes())
         .attribute_filter(|element, attribute, value| {
             if attribute == "style" {
                 let kept = color_only_style(value);
@@ -277,7 +277,7 @@ pub fn sanitize(html: &str) -> String {
             // A link keeps its destination only under the export's link rule; an
             // anchor that fails keeps its text, as a Markdown link does.
             if attribute == "href" {
-                return crate::link_scheme::ExportUrl::read(value).map(|_| value.into());
+                return tine_names::link::ExportUrl::read(value).map(|_| value.into());
             }
             let start = value.trim_start_matches(|c: char| c.is_ascii_control() || c == ' ');
             let is_data = start.to_ascii_lowercase().starts_with("data:");

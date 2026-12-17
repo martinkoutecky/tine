@@ -3,9 +3,8 @@
 //! page host's guarded deletion. A delete by name still refuses the twins.
 use std::fs;
 use std::sync::Arc;
-use tine_names::Request;
 
-use tine_names::{PageKind, Resolved};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::concord_queue::ConflictSource;
 use tine_pagehost::conflicts;
@@ -43,16 +42,16 @@ fn rev_of(root: &tempfile::TempDir, path: &str) -> String {
 }
 
 fn claimants(store: &Store) -> Vec<String> {
-    match store
-        .whole_graph()
-        .unwrap()
-        .resolve(Request::legacy("XX1", PageKind::Page))
-    {
-        Resolved::Existing { id, others, .. } => std::iter::once(id)
-            .chain(others)
+    let view = store.whole_graph().unwrap();
+    let target = view.resolve(&tine_names::persisted_page("XX1"));
+    if target.is_existing() {
+        target
+            .all_claimants()
+            .into_iter()
             .map(|id| id.as_str().to_owned())
-            .collect(),
-        _ => Vec::new(),
+            .collect()
+    } else {
+        Vec::new()
     }
 }
 

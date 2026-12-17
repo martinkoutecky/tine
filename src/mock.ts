@@ -18,7 +18,6 @@ import { createMockCaptureReceipts } from "./mockCaptureReceipts";
 import type { Commands, Highlight } from "./ipc.gen";
 import { SAMPLE_PDF_B64 } from "./pdf/sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
-import { checkBrowserHandoff } from "./linkSchemePolicy";
 import { MOCK_ABSENT_METHODS } from "./browserMock";
 import { t } from "./i18n";
 
@@ -208,7 +207,12 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async setDefaultJournalTemplate() {},
     async setStartOfWeek() {},
     async openExternal(url, confirmedScheme) {
-      checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
+      const [{ initParser }, { verifyBrowserHandoff }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
+      verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       try {
         window.open(url, "_blank", "noreferrer");
       } catch { /* ignore */ }

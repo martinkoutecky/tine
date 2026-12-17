@@ -35,10 +35,12 @@ const backendMock = vi.hoisted(() => {
 
 vi.mock("../../backend", () => ({ backend: () => backendMock }));
 
-import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, buildNamespaceTree, type NsNode } from "./Namespace";
+import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, namespaceTreeFor } from "./Namespace";
+import type { NamespaceNode } from "../../names";
 import { createSignal } from "solid-js";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import { allPageNames, namespaceRow, patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
+import { namespaceEntryRow } from "../../names";
+import { allPageNames, patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { current } from "../../navigation";
 import { setJournalFormats } from "../../journal";
 import { setGraphMeta } from "../../graphSession";
@@ -179,7 +181,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
   backendMock.pageInventory.mockResolvedValueOnce({ rev: "3", answer: { unreadable: [], entries } });
   resetPageIndex();
   await refreshPageIndex();
-  const tree = buildNamespaceTree(entries.map(entry => entry.name));
+  const tree = namespaceTreeFor(entries.map(entry => entry.name));
   expect(tree.map(node => [node.full, node.kind ?? "page", node.children.map(child => child.seg)]))
     .toEqual([[canonical, "journal", ["child"]], [canonical, "page", ["literal"]]]);
   const root = document.createElement("div");
@@ -216,7 +218,7 @@ describe("slash days in the namespace tree", () => {
     await refreshPageIndex();
     return entries.map(entry => entry.name);
   }
-  const shape = (names: string[]) => buildNamespaceTree(names)
+  const shape = (names: string[]) => namespaceTreeFor(names)
     .map(node => [node.full, node.kind ?? "page", node.children.map(child => child.seg)]);
   afterEach(() => { resetPageIndex(); setJournalFormats("", ""); });
 
@@ -225,7 +227,7 @@ describe("slash days in the namespace tree", () => {
     // store accepts neither ISO prefix (equal depth): no candidate.
     const root: Pick<Entry, "namespace_day"> = { namespace_day: true };
     const names = await hold([journal("2026-02-11/0", 20261102, root), journal("2026-11-02/0", 20260211, root)]);
-    expect(namespaceRow("2026-02-11/0", "journal")?.parent).toBeUndefined();
+    expect(namespaceEntryRow("2026-02-11/0", "journal")?.parent).toBeUndefined();
     expect(shape(names)).toEqual([["2026-02-11/0", "journal", []], ["2026-11-02/0", "journal", []]]);
     expect(shape(await hold([journal("2026-11-02/0", 20261102, root)]))).toEqual([["2026-11-02/0", "journal", []]]);
   });
@@ -282,7 +284,7 @@ describe("slash days in the namespace tree", () => {
     expect(tree()).toEqual([["2026/11 /02", "journal", []]]);
     expect(patchPageIndex(21n, { keys: ["2026/11", "2026"], entries: month("2026/11") })).not.toBeNull();
     expect(tree()).toEqual([["2026", "page", ["11"]]]);
-    expect(buildNamespaceTree(allPageNames())[0].children[0].children.map(child => [child.full, child.kind, child.seg]))
+    expect(namespaceTreeFor(allPageNames())[0].children[0].children.map(child => [child.full, child.kind, child.seg]))
       .toEqual([["2026/11 /02", "journal", "02"]]);
     expect(patchPageIndex(22n, { keys: ["2026/11", "2026"], entries: [] })).not.toBeNull();
     expect(tree()).toEqual([["2026/11 /02", "journal", []]]);
@@ -291,8 +293,8 @@ describe("slash days in the namespace tree", () => {
 
   it("nests blank pages under a date-normalised day while the day is listed, and hides them otherwise", async () => {
     // `2026/11/2/Notes` and `2026/1/02/Notes` name the days `2026/11/02` and `2026/01/02`.
-    const tree = () => buildNamespaceTree(allPageNames());
-    const labels = (nodes: NsNode[]): unknown[] => nodes.map(node => [node.seg, labels(node.children)]);
+    const tree = () => namespaceTreeFor(allPageNames());
+    const labels = (nodes: NamespaceNode[]): unknown[] => nodes.map(node => [node.seg, labels(node.children)]);
     const notes = (name: string, day: string) => ({ ...ordinary(name, { parent: { name: day, kind: "journal" } }),
       target: { kind: "existing" as const, id: `pages/${name.replaceAll("/", "___")}.md`, others: [] } });
     await hold([notes("2026/11/2/Notes", "2026/11/02"), notes("2026/1/02/Notes", "2026/01/02")], "30");

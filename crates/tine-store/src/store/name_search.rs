@@ -21,12 +21,13 @@ impl WholeGraph {
                 let spellings =
                     crate::query::journal_spelling_keys(&self.journal_format, date, &title);
                 if spellings.iter().any(|spelling| {
-                    self.name_claimants(spelling, PageKind::Page)
-                        .iter()
-                        .any(|entry| entry.kind == PageKind::Page)
+                    self._snapshot
+                        .names
+                        .winner_in_bucket(spelling, PageKind::Page, None)
+                        .is_some()
                         || self
                             .graph
-                            .alias_owner_paths(&tine_names::page_key(spelling), None)
+                            .alias_owner_paths(tine_names::page_key(spelling).as_str(), None)
                             .is_some_and(|owners| {
                                 owners
                                     .iter()
@@ -35,7 +36,7 @@ impl WholeGraph {
                 }) {
                     return None;
                 }
-                Some(Day(date.ordinal_key()))
+                Some(Day::from_date(date))
             })
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()

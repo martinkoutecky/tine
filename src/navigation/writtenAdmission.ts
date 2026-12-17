@@ -1,10 +1,10 @@
 import { backend } from "../backend";
 import { admitRead, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport } from "../document";
 import { t } from "../i18n";
-import { pageTargetMatchesLoaded } from "./router";
+import { fromFile, matches, ownerFilePath } from "../names";
 import { graphOwner, readOwned, type Owner } from "../owned";
-import { ownerPath, refreshPageIndex, resolvedTarget } from "../pageIndex";
-import { file, writtenProposal, type Route } from "../routeTypes";
+import { refreshPageIndex } from "../pageIndex";
+import { writtenProposal, type Route } from "../routeTypes";
 
 /** Resolve the spelling at admission. One host read, plus
  * one proposal read only on a miss. Never follow a retitled path. */
@@ -13,7 +13,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
   retry: (page: string, message: string) => void,
   claim?: (route: Extract<Route, { kind: "page" }>) => boolean) {
   const owner = graphOwner(live);
-  const claimed = () => ownerPath(resolvedTarget(name));
+  const claimed = () => ownerFilePath(name, "page");
   await admitRead(owner, async () => {
     const read = await readOwned(owner, backend().getPage(name));
     if (read.kind === "stale") return { page: null };
@@ -32,7 +32,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
       if (!claim || claim(route)) promote(route, false);
       return;
     }
-    const selected = file(page.id, page.name, page.kind);
+    const selected = fromFile(page.id, page.name, page.kind);
     const route = { kind: "page" as const, ...selected };
     if (claim && !claim(route)) return;
     // Eviction runs inside loadRoutedPage. Until promotion the pane may
@@ -45,7 +45,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
         retry(refusal.page, message);
         throw new Error(message);
       }
-      if (!pageTargetMatchesLoaded(selected, loadedPage(page.name))) throw new Error(t("written-open-unavailable"));
+      if (!matches(loadedPage(page.name), selected)) throw new Error(t("written-open-unavailable"));
       if (owner()) promote(route, true);
     } finally { release(); }
   });

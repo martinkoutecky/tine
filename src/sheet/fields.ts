@@ -1,6 +1,7 @@
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
-import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
+import { hasTagMember, tagMemberKey } from "../names";
+import { facetsFromDto, facetsOf, parseBody, type Facets } from "../render/facets";
 import { visibleTagsOf } from "../render/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
@@ -72,16 +73,15 @@ function facetsForInput(input: GroupKeyInput): Facets | null {
 }
 
 function tagSetHas(f: Facets, tag: string): boolean {
-  const key = tagIdentityKey(tag);
-  return f.tags.some((t) => tagIdentityKey(t) === key);
+  return hasTagMember(f.tags, tag);
 }
 
 function firstLineTagRange(raw: string, tag: string): [number, number] | null {
-  const key = tagIdentityKey(tag);
+  const key = tagMemberKey(tag);
   const newline = raw.indexOf("\n");
   const lineEnd = utf8ByteLength(newline < 0 ? raw : raw.slice(0, newline));
   for (const [name, range] of visibleTagsOf(parseBody(raw, "md"))) {
-    if (range && range[0] < range[1] && range[1] <= lineEnd && tagIdentityKey(name) === key) {
+    if (range && range[0] < range[1] && range[1] <= lineEnd && tagMemberKey(name) === key) {
       return range;
     }
   }

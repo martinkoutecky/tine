@@ -1,4 +1,4 @@
-import { pageTarget } from "./routeTypes";
+import { fromRow } from "./names";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
 import { setToasts, toasts, toUiText } from "./toasts";
@@ -9,7 +9,7 @@ import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./n
 import { mainRouter } from "./navigation/panes";
 import { resetWorkspacesForTest } from "./workspaces";
 import type { PaneSnapshot } from "./navigation/router";
-import { applySidebarSession, favoritesSectionExpanded, recentSectionExpanded, rightSidebar, openBlockInSidebar, openPageInSidebar, recentPages, setRecentPages, setRightSidebar, setFavoritesSectionExpanded, setRecentSectionExpanded } from "./ui";
+import { applySidebarSession, favoritesSectionExpanded, recentSectionExpanded, rightSidebar, openBlockInSidebar, openSidebarTarget, recentPages, setRecentPages, setRightSidebar, setFavoritesSectionExpanded, setRecentSectionExpanded } from "./ui";
 
 const journals = (): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }],
@@ -59,13 +59,13 @@ describe("persisted split session", () => {
   it("restores pinned tabs, the last visited route, history, order and active tab", async () => {
     resetStore();
     const router = mainRouter();
-    router.openPageTarget(pageTarget({ name: "Index", pageKind: "page" }));
+    router.openPageTarget(fromRow({ name: "Index", pageKind: "page" }));
     router.togglePin(router.activeId());
-    router.openPageTarget(pageTarget({ name: "Tasks", pageKind: "page" }));
+    router.openPageTarget(fromRow({ name: "Tasks", pageKind: "page" }));
     router.togglePin(router.activeId());
     router.openInNewTab({ kind: "page", name: "Paralg 2026", pageKind: "page" });
     router.setActiveTab(router.tabs()[2].id);
-    router.openPageTarget(pageTarget({ name: "Courses/Paralg 2026", pageKind: "page" }));
+    router.openPageTarget(fromRow({ name: "Courses/Paralg 2026", pageKind: "page" }));
     const saved = JSON.stringify(buildPersistedSession());
     const expected = router.snapshot();
     resetStore();
@@ -151,7 +151,7 @@ describe("persisted split session", () => {
     vi.spyOn(backend(), "loadSession").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const initial = JSON.stringify(buildPersistedSession());
     const pending = restoreSession();
-    mainRouter().openPageTarget(pageTarget({ name: "Temporary", pageKind: "page" }));
+    mainRouter().openPageTarget(fromRow({ name: "Temporary", pageKind: "page" }));
     resetPaneLayoutToSingle(journals());
     setRecentPages(JSON.parse(initial).recentPages);
     expect(JSON.stringify(buildPersistedSession())).toBe(initial);
@@ -415,7 +415,7 @@ describe("persisted split session", () => {
       { kind: "block", uuid: "canonical-block", page: "Twin", pageKind: "page", path: "pages/Twin.md" },
     ]);
 
-    openPageInSidebar("Twin", "page", "pages/duplicates/Twin.md");
+    openSidebarTarget(fromRow({ name: "Twin", pageKind: "page", path: "pages/duplicates/Twin.md" }));
     expect(rightSidebar()).toEqual([
       { kind: "page", name: "Twin", pageKind: "page", path: "pages/duplicates/Twin.md", collapsed: false },
     ]);

@@ -7,12 +7,11 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
-use tine_names::Request;
 use tine_store::WriteEngine;
 
 use tine_base::format::Format;
 use tine_core::refs;
-use tine_names::{FileId, PageId, PageKind, Resolved};
+use tine_names::{FileId, PageId, PageKind, Target};
 use tine_store::parsed_text::text_file;
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
@@ -24,12 +23,12 @@ pub use rename_offer::{
 };
 #[path = "pages_rename_helpers.rs"]
 mod rename_helpers;
-pub use rename_helpers::{AliasEdit, Effect, Retarget, TagUnion};
+pub use rename_helpers::{AliasEdit, Effect, Retarget};
 #[path = "pages_refusal.rs"]
 mod refusal;
 #[path = "pages_rename_report.rs"]
 mod rename_report;
-use refusal::{realization_refused, unsaved_error};
+use refusal::{realization_refused, rewrite_refusal, unsaved_error};
 pub use refusal::{save_page_unchanged, RewriteBlocked};
 mod create;
 #[path = "pages_delete.rs"]
@@ -52,7 +51,7 @@ impl RenamePlan {
         }
     }
     fn scope(&self, store: &Store) -> io::Result<(bool, Input)> {
-        let single = self.single(store)?.is_some();
+        let single = self.single_target(store)?.is_some();
         let input = if single { Input::Refuse } else { self.input() };
         Ok((single, input))
     }
@@ -85,17 +84,17 @@ pub fn source_path_for_os_handoff(
             PageReadError::Store(StoreError::InvalidTarget("invalid page path".into()))
         })?
     } else {
-        match store
+        let addr = match kind {
+            PageKind::Page => tine_names::persisted_page(name),
+            PageKind::Journal => tine_names::persisted_journal(name),
+        };
+        store
             .whole_graph()
             .map_err(PageReadError::Load)?
-            .resolve(Request::legacy(name, kind))
-        {
-            Resolved::Absent { id, .. } => id,
-            opened => opened
-                .page_owner()
-                .expect("resolved page has an owner")
-                .clone(),
-        }
+            .resolve(&addr)
+            .file_or_proposed_path()
+            .cloned()
+            .expect("resolved page has an owner or proposal")
     };
     store
         .path_for_os_handoff(&id.file(), true)
@@ -145,34 +144,24 @@ fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result
     }))
 }
 
-fn existing(target: Resolved) -> Vec<PageId> {
-    match target {
-        Resolved::Existing { id, mut others, .. } => {
-            others.insert(0, id);
-            others
-        }
-        Resolved::Alias { .. } | Resolved::Absent { .. } => Vec::new(),
-    }
+fn existing(target: Target) -> Vec<PageId> {
+    target.all_claimants()
 }
 
 /// Pin a file for a name-based rewrite before the caller flushes its input.
-/// A name absent as a page is tried as a journal. Aliases pin no file and
-/// duplicate files refuse. At most two indexed resolutions, with no disk I/O.
+/// Delegates page-then-journal lookup and twin refusal to `tine_names::Inventory`.
 pub fn named_rewrite_target(
     graph: &tine_store::WholeGraph,
     name: &str,
 ) -> io::Result<Option<PageId>> {
-    let mut resolved = graph.resolve(Request::legacy(name, PageKind::Page));
-    if matches!(resolved, Resolved::Absent { .. }) {
-        resolved = graph.resolve(Request::legacy(name, PageKind::Journal));
-    }
-    rewrite_target(resolved, None)
-}
-
-fn rewrite_target(resolved: Resolved, expected_path: Option<&str>) -> io::Result<Option<PageId>> {
-    let ids = existing(resolved);
-    validate_target(&ids, expected_path)?;
-    Ok(ids.into_iter().next())
+    graph
+        .names()
+        .destination(&tine_names::Operation::RenameSource {
+            name,
+            expected_path: None,
+        })
+        .map(|dest| dest.claimant().cloned())
+        .map_err(rewrite_refusal)
 }
 
 /// Every page with a block the rename rewrites although no reference names
@@ -210,7 +199,7 @@ fn rewrite_target_pages(
     let spells_a_key = |raw: &str| {
         quoted || raw.contains('\\') || {
             let folded = tine_names::page_key(raw);
-            needles.iter().any(|key| folded.contains(key))
+            needles.iter().any(|key| folded.as_str().contains(key))
         }
     };
     graph
@@ -246,7 +235,7 @@ fn rewrite_target_pages(
 }
 
 /// One text an unsaved page holds, as the window asks about it
-/// ([`rename_would_change`]): its pre-block, or one block's raw body.
+/// ([`rename_affects_texts`]): its pre-block, or one block's raw body.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -257,14 +246,12 @@ pub struct RenameProbeText {
     pub pre_block: bool,
 }
 
-/// Per text, whether renaming `old` to `new` would rewrite it, by the
-/// rename's name map (`old` and every namespace descendant a file owns, as
-/// [`plan_rename`] pairs them, with `new` as the destination) and its own
-/// rewrite: the window's check before a rename that must leave a stuck page
-/// alone (GH #535). Read-only: one [`Store::plan_view`] (a stat walk of
-/// graph text), one inventory of `old`'s namespace, then O(text bytes) per
-/// text.
-pub fn rename_would_change(
+/// Per text, whether renaming `old` to `new` would rewrite it, using
+/// `tine_names::rename::Substitution::for_namespace` and the single rewrite
+/// owner: the window's check before a rename that must leave a stuck page
+/// alone (GH #535). Read-only: one [`Store::plan_view`], one inventory of
+/// `old`'s namespace, then O(text bytes) per text.
+pub fn rename_affects_texts(
     store: &Store,
     old: &str,
     new: &str,
@@ -273,58 +260,33 @@ pub fn rename_would_change(
     let graph = store.plan_view().map_err(load_error)?;
     let old_key = refs::normalize(old);
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
-    let mut renames: HashMap<String, String> = owned
-        .0
-        .iter()
-        .filter(|entry| !entry.is_journal)
-        .map(|entry| {
-            let to = format!("{new}{}", namespace_suffix(&entry.name, &old_key));
-            (refs::normalize(&entry.name), to)
-        })
-        .collect();
-    renames.insert(old_key, new.to_owned());
     let config = store.config();
     let days = config.config.journal_format();
+    let map = tine_names::rename::Substitution::namespace_map(
+        old,
+        new,
+        owned
+            .0
+            .iter()
+            .filter(|entry| !entry.is_journal)
+            .map(|entry| entry.name.as_str()),
+    );
     let format = refs::RenameFormat::new(config.file_name_format, &days);
     Ok(texts
         .iter()
         .map(|text| {
             let after = if text.pre_block {
-                refs::rename_pre_block(&text.raw, text.org, &renames, format, None)
+                refs::rename_pre_block(&text.raw, text.org, &map, format, None)
             } else {
-                refs::rename_block_raw(&text.raw, text.org, &renames, format, None)
+                refs::rename_block_raw(&text.raw, text.org, &map, format, None)
             };
             after != text.raw
         })
         .collect())
 }
 
-fn physical(target: &Resolved) -> Vec<PageId> {
-    match target {
-        Resolved::Existing { id, others, .. } => {
-            let mut ids = vec![id.clone()];
-            ids.extend(others.iter().cloned());
-            ids
-        }
-        Resolved::Alias { .. } | Resolved::Absent { .. } => Vec::new(),
-    }
-}
-
-fn validate_target(ids: &[PageId], expected_path: Option<&str>) -> io::Result<()> {
-    if ids.len() > 1 {
-        let mut paths: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
-        paths.sort_unstable();
-        return Err(RewriteBlocked::DuplicateFiles { files: paths }.error());
-    }
-    if let Some(expected) = expected_path.filter(|path| !path.trim().is_empty()) {
-        if ids.first().is_none_or(|id| id.as_str() != expected) {
-            return Err(RewriteBlocked::StaleSource {
-                file: expected.into(),
-            }
-            .error());
-        }
-    }
-    Ok(())
+fn physical(target: &Target) -> Vec<PageId> {
+    target.all_claimants()
 }
 
 fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
@@ -475,10 +437,7 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
-    if !matches!(
-        graph.resolve(Request::legacy(old, PageKind::Page)),
-        Resolved::Absent { .. }
-    ) {
+    if !graph.resolve(&tine_names::persisted_page(old)).is_absent() {
         return Ok(IdentityFollow::default());
     }
     // A title edit is not a rename request (model r6 Scope): only the one
@@ -801,7 +760,8 @@ fn rename_transaction<'s>(
             && (org || marked)
             && std::panic::catch_unwind(|| {
                 tine_core::model::page_title_from_header(&content, syntax).is_some_and(|title| {
-                    refs::renamed_site_name(&title, &lookup, Some(&days))
+                    tine_names::rename::Substitution::from_borrowed(&lookup, Some(&days))
+                        .map_site(&title)
                         .is_some_and(|new| org || new != title)
                 })
             })
@@ -1012,9 +972,8 @@ fn commit_config_after(
     // O8: settings follow O1, the rename's one name map (namespace prefix,
     // days pinned), so a name under the source that only a setting holds
     // follows too.
-    let renamed = |name: &str| {
-        refs::renamed_site_name(name, lookup, Some(days)).map(std::borrow::Cow::into_owned)
-    };
+    let subst = tine_names::rename::Substitution::from_borrowed(lookup, Some(days));
+    let renamed = |name: &str| subst.map_site(name).map(std::borrow::Cow::into_owned);
     match commit_config(store, &renamed, merged_old, merged_old.map(|_| days)) {
         Ok(step) => {
             report.home_page = step.home;
@@ -1083,22 +1042,6 @@ fn unwritable(_store: &Store, page: &PageId) -> io::Error {
     .error()
 }
 
-/// The namespace tail of descendant `name` below the parent whose page key is
-/// `parent_key`, starting at its separating `/` (`é/x` below `é` → `/x`). The
-/// descendant was matched by page key (case fold, NFC, boundary slashes), which
-/// can change character counts but never the namespace separators, so the tail
-/// is located by separator count in the descendant's own spelling, never by the
-/// parent's character count (REG-OG-C5-L03-S1: an NFD parent with an NFC child
-/// renamed `Newx` instead of `New/x`). O(name).
-fn namespace_suffix<'a>(name: &'a str, parent_key: &str) -> &'a str {
-    let trimmed = name.trim();
-    let body = trimmed.strip_prefix('/').unwrap_or(trimmed);
-    let depth = parent_key.matches('/').count();
-    body.match_indices('/')
-        .nth(depth)
-        .map_or("", |(at, _)| &body[at..])
-}
-
 /// Rescue a stray page or journal file into a uniquely named normal page.
 /// Its bytes are unchanged and inbound references are not rewritten, matching
 /// v0.6.5 model.rs 1779. One host operation of the source and
@@ -1117,7 +1060,14 @@ pub fn rename_file_to_page(
     }
     let src = text_file(store, src_rel)?;
     let format = Format::from_path(src.as_str().as_ref());
-    let rel = tine_names::proposed_page_leaf(&store.config(), name, format);
+    let config = store.config();
+    let rel = tine_names::propose(
+        &config.config,
+        &config.journal_format(),
+        tine_names::ProposalOp::Rescue { name, format },
+    )
+    .leaf()
+    .to_owned();
     let to = store.file_id(Area::Pages, &rel).map_err(store_error)?;
     let taken = || {
         error(
@@ -1137,10 +1087,13 @@ pub fn rename_file_to_page(
     }
     let unclaimed = || {
         let latest = walked.latest(store).map_err(load_error)?;
-        if !existing(latest.resolve(Request::legacy(name, PageKind::Page))).is_empty() {
-            return Err(taken());
+        match latest
+            .names()
+            .destination(&tine_names::Operation::Rescue { name, format })
+        {
+            Ok(dest) if dest.claimant().is_none() => Ok(()),
+            _ => Err(taken()),
         }
-        Ok(())
     };
     let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
     let transaction = |rev| {

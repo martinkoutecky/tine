@@ -3,8 +3,8 @@
 //! consistent when such a link is added by a later edit.
 
 use std::path::{Path, PathBuf};
-use tine_names::{PageId, Resolved};
-use tine_names::{PageKind, Request};
+use tine_names::PageId;
+use tine_names::PageKind;
 use tine_store::{EditKind, OpenOptions, SaveBase, Store};
 
 fn scratch(tag: &str, config: &str, notes: &str) -> PathBuf {
@@ -41,14 +41,13 @@ fn referrers(store: &Store, target: &str) -> Vec<String> {
 
 fn rewrite_notes(store: &std::sync::Arc<Store>, raw: &str) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id: PageId = match store
+    let id: PageId = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy("Notes", PageKind::Page))
-    {
-        Resolved::Existing { id, .. } => id,
-        _ => panic!("Notes must exist"),
-    };
+        .resolve(&tine_names::persisted_page("Notes"))
+        .claimant()
+        .expect("Notes must exist")
+        .clone();
     let mut read = store.page(&id).unwrap();
     read.doc.blocks[0].raw = raw.into();
     host_writer

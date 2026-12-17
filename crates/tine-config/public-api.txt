@@ -25,6 +25,7 @@ pub fn tine_config::date::JournalDate::local_utc_offset_now() -> (i32, i64)
 pub fn tine_config::date::JournalDate::ordinal_key(&self) -> i64
 pub fn tine_config::date::JournalDate::title(&self) -> alloc::string::String
 pub fn tine_config::date::JournalDate::to_days(&self) -> i64
+pub fn tine_config::date::JournalDate::try_from_ordinal(i64) -> core::option::Option<tine_config::date::JournalDate>
 impl tine_config::date::JournalDate
 pub fn tine_config::date::JournalDate::today() -> Self
 impl core::clone::Clone for tine_config::date::JournalDate

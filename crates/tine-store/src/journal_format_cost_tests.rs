@@ -17,7 +17,7 @@ fn inventory_reuses_compiled_journal_formats_and_refreshes_them_on_config_change
     assert!(std::ptr::eq(Borrow::<JournalFormat>::borrow(&first), Borrow::<JournalFormat>::borrow(&second)),
         "I-25: current_journal_format shares one compiled value; never clone patterns per inventory file");
     let listing = store.scan_area(Area::Journals, None).unwrap();
-    assert_eq!(listing.files[0].day.unwrap().0, 20260929);
+    assert_eq!(listing.files[0].day.unwrap().ordinal(), 20260929);
     fs::write(
         root.path().join("logseq/config.edn"),
         "{:journal/file-name-format \"dd-MM-yyyy\"}\n",
@@ -38,7 +38,7 @@ fn inventory_reuses_compiled_journal_formats_and_refreshes_them_on_config_change
         store.scan_area(Area::Journals, None).unwrap().files[0]
             .day
             .unwrap()
-            .0,
+            .ordinal(),
         20260929,
         "fallback date stems stay eligible after a custom format change"
     );

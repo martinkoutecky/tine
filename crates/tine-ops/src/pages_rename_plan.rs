@@ -1,6 +1,6 @@
 //! Read-only rename planning, shared by the single-page and namespace paths.
 use super::*;
-use tine_names::{PageKind, Request};
+use tine_names::ProposalOp;
 use tine_store::io_error::{store_error, CheckRefused, MergeRefused};
 
 #[cfg(test)]
@@ -83,7 +83,7 @@ impl RenamePlan {
         store: &Store,
         inputs: &tine_store::HostInputs,
     ) -> io::Result<()> {
-        let source = self.single(store)?;
+        let source = self.single_target(store)?;
         for (id, bytes, clean) in inputs.pages() {
             if source.as_ref() == Some(id) && bytes.is_some() && !clean {
                 return Err(unsaved_error(&self.graph, id.as_str()));
@@ -202,8 +202,8 @@ impl RenamePlan {
     /// The source of a single page's rename, which a host runs
     /// as one page operation (STEP3 §7, F10): one name, no namespace
     /// descendant, no merge, no interrupted title. A source with no file
-    /// renames its references only, under the default Markdown spelling.
-    pub(super) fn single(&self, store: &Store) -> io::Result<Option<PageId>> {
+    /// renames its references only, under the owner's reference-only proposal.
+    pub(super) fn single_target(&self, store: &Store) -> io::Result<Option<PageId>> {
         if self.merge.is_some()
             || self.ref_merge
             || !self.moved_titles_to_rebind.is_empty()
@@ -214,7 +214,13 @@ impl RenamePlan {
         if let Some(source) = self.moves.keys().next() {
             return Ok(Some(source.clone()));
         }
-        let rel = tine_names::proposed_page_leaf(&self.config, &self.map.0[0].0, Format::Md);
+        let rel = tine_names::propose(
+            &self.config,
+            &self.days,
+            ProposalOp::ReferenceOnlyRename(&self.map.0[0].0),
+        )
+        .leaf()
+        .to_owned();
         let file = store.file_id(Area::Pages, &rel).map_err(store_error)?;
         store
             .as_page(&file)
@@ -264,7 +270,7 @@ fn text_mentions_a_name(text: &str, map: &RenameMap) -> bool {
     let text = tine_names::page_key(text);
     map.0
         .iter()
-        .any(|(old, _)| text.contains(&tine_names::page_key(old)))
+        .any(|(old, _)| text.as_str().contains(tine_names::page_key(old).as_str()))
 }
 
 /// The same search for a file too big to hold in memory: chunks overlap by more
@@ -310,9 +316,13 @@ pub(super) fn holder(
     journal_format: &tine_config::date::JournalFormat,
     name: &str,
 ) -> Holder {
-    let mut files = existing(graph.resolve(Request::legacy(name, PageKind::Page)));
+    let page_target = graph.resolve(&tine_names::persisted_page(name));
+    let mut files = page_target.all_claimants();
     if journal_format.parse_stem(name).is_some() {
-        for id in existing(graph.resolve(Request::legacy(name, PageKind::Journal))) {
+        for id in graph
+            .resolve(&tine_names::persisted_journal(name))
+            .all_claimants()
+        {
             if !files.contains(&id) {
                 files.push(id);
             }
@@ -321,9 +331,11 @@ pub(super) fn holder(
     if !files.is_empty() {
         return Holder::Files(files);
     }
-    match graph.resolve(Request::legacy(name, PageKind::Page)) {
-        Resolved::Alias { owners, .. } if !owners.is_empty() => Holder::Aliases(owners),
-        _ => Holder::Free,
+    let owners = page_target.alias_owners();
+    if !owners.is_empty() {
+        Holder::Aliases(owners.to_vec())
+    } else {
+        Holder::Free
     }
 }
 
@@ -339,7 +351,7 @@ pub(super) fn own_child_used(
     old_key: &str,
     new: &str,
 ) -> bool {
-    refs::is_namespace_name(new)
+    tine_names::is_namespace_name(new)
         && refs::normalize(new).starts_with(&format!("{old_key}/"))
         && holder(graph, journal_format, new) != Holder::Free
 }
@@ -395,7 +407,7 @@ impl<'a> Touched<'a> {
         for entry in owned.0.iter().chain(&fileless.0) {
             for name in refs::namespace_refs(&entry.name) {
                 let key = tine_names::page_key(name);
-                if key == old_key || key.starts_with(&under) {
+                if key.as_str() == old_key || key.as_str().starts_with(&under) {
                     touch(name, &mut touched);
                 }
             }
@@ -408,8 +420,10 @@ impl<'a> Touched<'a> {
         }
         // O1's one map: `old` and everything under it, days pinned.
         let lookup = HashMap::from([(old_key.to_owned(), destination.to_owned())]);
+        let subst = tine_names::rename::Substitution::from_borrowed(&lookup, Some(journal_format));
         let image = |name: &str| {
-            refs::renamed_site_name(name, &lookup, Some(journal_format))
+            subst
+                .map_site(name)
                 .map_or_else(|| name.to_owned(), std::borrow::Cow::into_owned)
         };
         for at in 0..touched.len() {
@@ -459,7 +473,7 @@ impl<'a> Touched<'a> {
     pub(super) fn capture(&self, survivor: Option<&PageId>) -> Option<RenameBlocked> {
         self.names.iter().find_map(|(name, image)| {
             let key = tine_names::page_key(name);
-            if key == self.old_key || key == tine_names::page_key(image) {
+            if key.as_str() == self.old_key || key == tine_names::page_key(image) {
                 return None;
             }
             let claimants = match holder(self.graph, self.journal_format, image) {
@@ -653,10 +667,14 @@ pub(super) fn report_rewritten_names(
             let destination = if prefix == from {
                 to.clone()
             } else {
-                let Some(destination) = refs::renamed_page_name(prefix, lookup) else {
+                let Some(destination) =
+                    tine_names::rename::Substitution::from_borrowed(lookup, None)
+                        .map_name(prefix)
+                        .map(std::borrow::Cow::into_owned)
+                else {
                     continue;
                 };
-                destination.into_owned()
+                destination
             };
             renamed.push(RenamedPage {
                 from: prefix.to_owned(),
@@ -758,7 +776,7 @@ fn plan_request(
             let inventory = graph.inventory(tine_store::InventoryScope::File(&PageId::from(into)));
             let entry = inventory.0.first()?;
             if let Some(day) = entry.day.filter(|_| entry.is_journal) {
-                let day = tine_config::date::JournalDate::from_ordinal(day.0);
+                let day = day.date();
                 if journal_format.parse_stem(&entry.name) != Some(day) {
                     return Some(day.file_stem());
                 }
@@ -772,13 +790,13 @@ fn plan_request(
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     #[cfg(test)]
     after_inventory();
-    let resolved = graph.resolve(Request::legacy(old, PageKind::Page));
+    let resolved = graph.resolve(&tine_names::persisted_page(old));
     // O0: a page has a file, a reference or a namespace child (files under
     // it are in `owned`, referenced children in the referrers index under
     // every namespace prefix); an alias is declared. Anything else is no
     // name to rename. The referrers lookup runs only when the rest fail.
     if owned.0.is_empty()
-        && matches!(resolved, Resolved::Absent { .. })
+        && resolved.is_absent()
         && graph.explicit_referrers(&[old.to_owned()]).is_empty()
     {
         return Err(RenameBlocked::NotAPage {
@@ -786,7 +804,8 @@ fn plan_request(
         }
         .error());
     }
-    let source = rewrite_target(resolved, expected_path)?;
+    let source = tine_names::rename::select_source(&graph.names(), old, expected_path)
+        .map_err(rewrite_refusal)?;
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {
@@ -925,9 +944,12 @@ fn plan_request(
         let new_name = if primary {
             selected.clone()
         } else {
-            format!("{selected}{}", namespace_suffix(&entry.name, &old_key))
+            format!(
+                "{selected}{}",
+                tine_names::rename::namespace_suffix(&entry.name, &old_key)
+            )
         };
-        validate_target(&ids, None)?;
+        tine_names::validate_claimants(&ids, None).map_err(rewrite_refusal)?;
         let id = ids[0].clone();
         // O3 decides the source's own destination here: a journal day is
         // taken by its journal (M-Q7); an alias holder was decided above
@@ -985,14 +1007,20 @@ fn plan_request(
             .error());
         }
         let format = Format::from_path(id.as_str().as_ref());
-        let basename = tine_names::proposed_page_leaf(&config, &new_name, format);
-        // OG compute-new-file-path changes only the leaf. Each namespace
-        // child keeps its own parent too; a merge keeps its survivor above.
-        let rel = match id.as_str().rsplit_once('/') {
-            Some((parent, _)) => format!("{parent}/{basename}"),
-            None => basename,
-        };
-        let to = store.file_id(Area::Graph, &rel).map_err(store_error)?;
+        let parent = id.as_str().rsplit_once('/').map(|(parent, _)| parent);
+        let rel = tine_names::propose(
+            &config,
+            &journal_format,
+            ProposalOp::RenameLeaf {
+                name: &new_name,
+                parent,
+                format,
+            },
+        )
+        .into_path();
+        let to = store
+            .file_id(Area::Graph, rel.as_str())
+            .map_err(store_error)?;
         if !destinations.insert(to.as_str().to_owned())
             || !identities.insert(refs::normalize(&new_name))
         {

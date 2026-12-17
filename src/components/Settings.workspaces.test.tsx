@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -24,7 +24,7 @@ it.each([false, true])("GH #927: Settings hides Workspaces and restores their st
   const readPreference = vi.spyOn(backend(), "getAppBool").mockImplementation(async (key, fallback) => key === "show_workspaces" ? shown : fallback);
   const savePreference = vi.spyOn(backend(), "setAppBool").mockImplementation(async (key, value) => { if (key === "show_workspaces") shown = value; });
   await ws.initializeWorkspaces();
-  mainPaneRouter.openPageTarget(pageTarget({ name: "Research", pageKind: "page" }), { inPlace: true });
+  mainPaneRouter.openPageTarget(fromRow({ name: "Research", pageKind: "page" }), { inPlace: true });
   ui.setLeftSidebarOpen(true);
   const host = document.body.appendChild(document.createElement("div"));
   const settingsHost = document.body.appendChild(document.createElement("div"));

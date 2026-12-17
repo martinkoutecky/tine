@@ -3,9 +3,7 @@
 //! rule an alias-only name with several owners opens.
 
 use std::fs;
-use tine_names::{PageKind, Request};
-
-use tine_names::{PageId, Resolved};
+use tine_names::{Day, PageId, Target};
 use tine_store::{InventoryScope, Store, WholeGraph};
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
@@ -26,27 +24,30 @@ fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
 fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
     let (mut aliases, mut pages) = (Vec::new(), Vec::new());
     for entry in &view.inventory(InventoryScope::AliasGroup(name)).0 {
-        assert_eq!(
-            ids(&entry.target),
-            ids(&view.resolve(Request::legacy(
-                &entry.name,
-                PageKind::from_journal(entry.is_journal)
-            )))
-        );
-        match entry.target {
-            Resolved::Existing { .. } => pages.push(entry.name.clone()),
-            Resolved::Alias { .. } => aliases.push(entry.name.clone()),
-            Resolved::Absent { .. } => panic!("{} is in a group but names nothing", entry.name),
+        let address = if entry.is_journal {
+            tine_names::persisted_journal(&entry.name)
+        } else {
+            tine_names::persisted_page(&entry.name)
+        };
+        assert_eq!(ids(&entry.target), ids(&view.resolve(&address)));
+        if entry.target.is_existing() {
+            pages.push(entry.name.clone());
+        } else if entry.target.is_alias() {
+            aliases.push(entry.name.clone());
+        } else {
+            panic!("{} is in a group but names nothing", entry.name);
         }
     }
     (aliases, pages)
 }
 
-fn ids(target: &Resolved) -> Vec<PageId> {
-    match target {
-        Resolved::Existing { id, others, .. } => [vec![id.clone()], others.clone()].concat(),
-        Resolved::Alias { owners, .. } => owners.clone(),
-        Resolved::Absent { .. } => Vec::new(),
+fn ids(target: &Target) -> Vec<PageId> {
+    if target.is_existing() {
+        target.all_claimants()
+    } else if target.is_alias() {
+        target.alias_owners().to_vec()
+    } else {
+        Vec::new()
     }
 }
 
@@ -84,8 +85,8 @@ fn a_date_alias_joins_the_day_a_pages_file_holds_until_a_journal_takes_it() {
             .find(|entry| entry.is_journal)
             .unwrap_or_else(|| panic!("the day is a member: {entries:?}"));
         assert_eq!(member.name, "2026_10_23");
-        assert_eq!(member.day, Some(tine_store::Day(20261023)));
-        assert!(matches!(&member.target, Resolved::Existing { id, .. } if id.as_str() == day_file));
+        assert_eq!(member.day, Some(Day::from_ordinal(20261023).unwrap()));
+        assert_eq!(member.target.claimant().map(PageId::as_str), Some(day_file));
         for spelling in ["2026_10_23", "2026-10-23"] {
             let target = view.link_target(spelling);
             assert_eq!(target.name, "2026_10_23", "opening {spelling}");
@@ -222,8 +223,7 @@ fn configured_date_aliases_survive_a_warm_checkpoint() {
         }
         assert!(
             !view.inventory(InventoryScope::All).0.iter().any(|entry| {
-                entry.day == Some(tine_store::Day(20261023))
-                    && matches!(entry.target, Resolved::Absent { .. })
+                entry.day == Some(Day::from_ordinal(20261023).unwrap()) && entry.target.is_absent()
             }),
             "an alias-only day is not a second page entity"
         );
@@ -260,7 +260,7 @@ fn configured_date_aliases_keep_case_sensitive_literals_and_loose_digits() {
             .find(|entry| entry.name == "X-2026_3_10")
             .expect("canonical day spelling");
         assert!(day.is_journal);
-        assert_eq!(matches!(day.target, Resolved::Alias { .. }), aliased);
+        assert_eq!(day.target.is_alias(), aliased);
         for name in ["X-2026_3_10", "X-2026_03_10", "2026-10-03"] {
             assert_eq!(
                 view.backlinks(name).unwrap()[0].blocks.len(),
@@ -392,21 +392,20 @@ fn every_resolver_picks_the_same_first_owner() {
         ("pages/a b.md", "alias:: shared\n\n- spaced\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let Resolved::Alias { owners, .. } = view.resolve(Request::legacy("shared", PageKind::Page))
-    else {
-        panic!("shared is an alias");
-    };
+    let target = view.resolve(&tine_names::persisted_page("shared"));
+    assert!(target.is_alias(), "shared is an alias");
+    let owners = target.alias_owners().to_vec();
     let inventory = view.inventory(InventoryScope::All);
     let listed = inventory
         .0
         .iter()
-        .find_map(|entry| match &entry.target {
-            Resolved::Alias { owners, .. } if entry.name == "shared" => Some(owners.clone()),
-            _ => None,
+        .find_map(|entry| {
+            (entry.name == "shared" && entry.target.is_alias())
+                .then(|| entry.target.alias_owners().to_vec())
         })
         .expect("the inventory lists the alias");
     assert_eq!(owners[0], PageId::from("pages/a b.md".to_owned()));
     assert_eq!(owners[0], listed[0]);
-    let opened = store.page_named(Request::legacy("shared", PageKind::Page));
+    let opened = store.page_named(&tine_names::persisted_page("shared"));
     assert_eq!(opened.unwrap().unwrap().id, owners[0]);
 }

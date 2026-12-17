@@ -32,7 +32,6 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use tine_base::format::Format;
 use tine_names::PageKind;
-use tine_names::Request;
 
 /// The longest excerpt shown under a result, in characters.
 const EXCERPT_CHARS: usize = 120;
@@ -290,7 +289,7 @@ pub(crate) fn excerpt(document: &tine_text::doc::Document) -> String {
 
 fn entry_with(name: &str, excerpt: String) -> Entry {
     Entry {
-        id: tine_names::page_key(name),
+        id: tine_names::page_key(name).into_string(),
         title: name.to_owned(),
         excerpt,
         url: format!("tine://page/{}", encode_component(name)),
@@ -369,10 +368,11 @@ fn changed_page(
     kind: Option<PageKind>,
 ) -> Result<Option<tine_store::PageRead>, tine_store::StoreError> {
     match kind {
-        Some(kind) => store.page_named(Request::legacy(name, kind)),
-        None => match store.page_named(Request::legacy(name, PageKind::Page))? {
+        Some(PageKind::Page) => store.page_named(&tine_names::persisted_page(name)),
+        Some(PageKind::Journal) => store.page_named(&tine_names::persisted_journal(name)),
+        None => match store.page_named(&tine_names::persisted_page(name))? {
             Some(read) => Ok(Some(read)),
-            None => store.page_named(Request::legacy(name, PageKind::Journal)),
+            None => store.page_named(&tine_names::persisted_journal(name)),
         },
     }
 }
@@ -389,11 +389,11 @@ fn updates_for_change(store: &tine_store::Store, changed: Changed) -> Vec<Update
                 // A former title can now resolve through an alias to the renamed
                 // page. Retire that former index identity before upserting.
                 if tine_names::page_key(&name) != tine_names::page_key(&read.doc.name) {
-                    ids.push(tine_names::page_key(&name));
+                    ids.push(tine_names::page_key(&name).into_string());
                 }
                 entries.push(entry_for_page(&read.doc));
             }
-            Ok(_) => ids.push(tine_names::page_key(&name)),
+            Ok(_) => ids.push(tine_names::page_key(&name).into_string()),
             Err(error) => {
                 crate::debug::diag_private("spotlight-page-read-failed", &format!("{error:?}"))
             }
@@ -516,7 +516,7 @@ mod tests {
     fn an_entry_is_title_excerpt_and_the_open_page_route() {
         let doc = document("title:: ignored\n\n- \n- First **real** line\n  continues\n- second\n");
         let entry = entry("Über Plan/2026", &doc);
-        assert_eq!(entry.id, tine_names::page_key("Über Plan/2026"));
+        assert_eq!(entry.id, tine_names::page_key("Über Plan/2026").as_str());
         assert_eq!(entry.title, "Über Plan/2026");
         assert!(entry.excerpt.starts_with("First"), "{:?}", entry.excerpt);
         assert!(!entry.excerpt.contains('\n'));

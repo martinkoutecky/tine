@@ -107,7 +107,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant, SystemTime};
-    use tine_names::{PageKind, Request};
+    use tine_names::PageKind;
 
     use crate::launch_diag::DiffTrigger;
     use crate::store::{OpenOptions, Store, WatchMode};
@@ -187,8 +187,12 @@ mod tests {
         let page = PageId::from("pages/Old.md");
         store.hold_page(&page).unwrap();
         let resolves = |title| {
-            matches!(store.whole_graph().unwrap().resolve(Request::legacy(title, PageKind::Page)),
-                tine_names::Resolved::Existing { id, .. } if id == page)
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page(title))
+                .claimant()
+                == Some(&page)
         };
 
         // Drive the production Rescan stages so the file changes between the
@@ -251,9 +255,13 @@ mod tests {
                 .changes
                 .publish_rebuilt(Origin::External, Vec::new(), false);
         }
-        assert!(
-            matches!(store.whole_graph().unwrap().resolve(Request::legacy("Unreadable", PageKind::Page)),
-            tine_names::Resolved::Existing { id, .. } if id == page)
+        assert_eq!(
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page("Unreadable"))
+                .claimant(),
+            Some(&page)
         );
         store.close();
     }
@@ -299,10 +307,7 @@ mod tests {
                 .publish_rebuilt(Origin::External, Vec::new(), false);
         }
         let view = store.whole_graph().unwrap();
-        assert!(matches!(
-            view.resolve(Request::legacy("Recovered", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((view.resolve(&tine_names::persisted_page("Recovered"))).is_absent());
         assert!(
             view.corpus(None, false)
                 .pages
@@ -417,10 +422,7 @@ mod tests {
         second.join().unwrap().unwrap();
         let after = store.whole_graph().unwrap();
         for (view, title) in [(before, "First"), (after, "Second")] {
-            assert!(matches!(
-                view.resolve(Request::legacy(title, PageKind::Page)),
-                tine_names::Resolved::Existing { .. }
-            ));
+            assert!((view.resolve(&tine_names::persisted_page(title))).is_existing());
             assert_eq!(
                 view.corpus(None, false).pages[0].name,
                 title,
