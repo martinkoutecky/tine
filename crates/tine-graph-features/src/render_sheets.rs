@@ -19,8 +19,8 @@
 //! `MAX_TOTAL_CELLS` cells of data are accepted (I-22).
 
 use super::{
-    ast_plain_text, body_blocks, body_html, decorate, esc, esc_attr, publish_page_allowed,
-    render_block, render_facets, render_outline_item, Ctx, PageAnchors, PrintOpts, RenderGraph,
+    ast_plain_text, body_blocks, body_html, decorate, esc, esc_attr, render_block, render_facets,
+    render_outline_item, Ctx, PageAnchors, PrintOpts, RenderGraph,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -352,7 +352,8 @@ pub fn sheet_inputs(
                     let found = sole_query_macro(block)?;
                     query_budget -= 1;
                     query_rows(graph, block, &found, Some(&page.name), false, &|name| {
-                        published.is_none_or(|keys| keys.contains(&tine_names::page_key(name)))
+                        published
+                            .is_none_or(|keys| keys.contains(tine_names::page_key(name).as_str()))
                     })
                 });
                 out.push(SheetInput {
@@ -953,7 +954,7 @@ pub(super) fn emit_query(
         return false;
     }
     let Some(rows) = query_rows(graph, owner, found, e.ctx.current_page, true, &|page| {
-        publish_page_allowed(e.ctx, page)
+        e.ctx.allows_page(page)
     }) else {
         return false;
     };

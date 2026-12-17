@@ -453,7 +453,7 @@ pub fn legacy_asset_key(pdf_filename: &str) -> String {
 }
 
 pub fn hls_page_name(key: &str) -> String {
-    format!("hls__{key}")
+    tine_names::HighlightName::from_asset(key).into_string()
 }
 
 /// Build the `hls__<key>` index page document for a set of highlights.
@@ -521,7 +521,7 @@ pub fn merge_hls_page_for_format(
     removed: &HashSet<String>,
     format: Format,
 ) -> Document {
-    let asset_path = tine_core::local_target::asset_destination(pdf_filename);
+    let asset_path = tine_names::link::asset_destination(pdf_filename);
     let pointers = match format {
         Format::Md => vec![
             format!("file:: [{label}]({asset_path})"),
@@ -548,7 +548,7 @@ pub fn merge_hls_page_for_format(
                     _ => continue,
                 };
                 let matches = if index == 1 {
-                    tine_core::local_target::pdf_asset_file(&property.value) == pdf_filename
+                    tine_names::link::pdf_asset_file(&property.value) == pdf_filename
                 } else {
                     use lsdoc::ast::{Inline, Url};
                     tine_text::bound::parse_inline_bounded(
@@ -558,7 +558,7 @@ pub fn merge_hls_page_for_format(
                     .is_some_and(|nodes| {
                         matches!(nodes.as_slice(),
                         [Inline::Link { url: Url::Search { v } | Url::File { v }, .. }]
-                            if tine_core::local_target::pdf_asset_file(v) == pdf_filename)
+                            if tine_names::link::pdf_asset_file(v) == pdf_filename)
                     })
                 };
                 if matches {
@@ -830,10 +830,10 @@ mod tests {
 
     #[test]
     fn first_highlight_keeps_the_authored_fallback_label() {
-        use tine_core::local_target::{local_target, Destination, Origin, Pdf};
+        use tine_names::link::{classify, Destination, Origin, Pdf};
         for label in ["a%20b.pdf", "a b.pdf"] {
             let dest = format!("docs/{label}");
-            let target = local_target(Destination::Text(&dest), Origin::MdEmbed);
+            let target = classify(Destination::Text(&dest), Origin::MdEmbed);
             let Some(Pdf::OutsideReader {
                 fallback: Some(file),
                 label: raw,
@@ -1006,7 +1006,7 @@ mod tests {
                 assert_eq!(regions.page_properties().count(), 2);
                 for property in regions.page_properties() {
                     if property.key.eq_ignore_ascii_case("file-path") {
-                        if tine_core::local_target::pdf_asset_file(&property.value) != file {
+                        if tine_names::link::pdf_asset_file(&property.value) != file {
                             failures.push(format!("{format:?} file-path: {file}"));
                         }
                     } else if property.key.eq_ignore_ascii_case("file") {
@@ -1023,7 +1023,7 @@ mod tests {
                         else {
                             panic!("{serialized}")
                         };
-                        if tine_core::local_target::pdf_asset_file(v) != file {
+                        if tine_names::link::pdf_asset_file(v) != file {
                             failures.push(format!("{format:?} file: {file}"));
                         }
                     }

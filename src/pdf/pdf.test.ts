@@ -1,6 +1,7 @@
 import * as wasm from "../render/wasm/lsdoc_wasm.js";
 import { describe, expect, it, vi } from "vitest";
-import { areaHighlightPosition, assetKey, hlsPageName, rectInPageSpace, rectWithSourceSpace } from "./pdf";
+import { highlight } from "../names";
+import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace } from "./pdf";
 
 // These MUST match the Rust asset_key tests (crates/tine-ops/src/pdf.rs) so the
 // frontend's hls__ page name equals the page the backend reads/writes.
@@ -23,8 +24,8 @@ describe("assetKey (OG sanitize-filename parity with Rust)", () => {
     expect(assetKey("résumé.pdf")).toBe("résumé");
     expect(assetKey("COM7.extra.pdf")).toBe("");
   });
-  it("hlsPageName composes the key", () => {
-    expect(hlsPageName("My Paper.pdf")).toBe("hls__My Paper");
+  it("names.highlight composes the key", () => {
+    expect(highlight(assetKey("My Paper.pdf"))).toBe("hls__My Paper");
   });
 });
 

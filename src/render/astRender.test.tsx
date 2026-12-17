@@ -10,7 +10,7 @@ import { backend } from "../backend";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearAssetBlobCache } from "../assetCache";
 import { initLocalFileSettings } from "../localFileSettings";
-import * as linkSchemePolicy from "../linkSchemePolicy";
+import * as linkSchemePolicy from "../names/link";
 
 // A few render paths reach back into the wasm parser (e.g. a properties block
 // renders each value via InlineText → parseBlock). Node supports WebAssembly +

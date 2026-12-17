@@ -2389,10 +2389,10 @@ export interface Commands {
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
   register_unlinked_reference: { args: { subscription: string; target?: string | null }; result: void };
+  rename_affects_texts: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
   rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null; unsavedKeys?: Array<string> | null }; result: RenameReport };
-  rename_would_change: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
   resolve_block: { args: { uuid: string }; result: RefGroup | null };
@@ -2612,8 +2612,8 @@ export abstract class NativePassThrough {
   async readPluginEntry(id: IpcPayload<"read_plugin_entry">["id"], version: IpcPayload<"read_plugin_entry">["version"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_plugin_entry", { id, version })); }
   readTextFile(path: IpcPayload<"read_text_file">["path"]) { return this.call("read_text_file", { path }); }
   recoverOrphanDrafts(id: IpcPayload<"recover_orphan_drafts">["id"], consumedLastId: IpcPayload<"recover_orphan_drafts">["consumedLastId"]) { return this.call("recover_orphan_drafts", { id, consumedLastId }); }
+  renameWouldChange(old: IpcPayload<"rename_affects_texts">["old"], next: IpcPayload<"rename_affects_texts">["new"], texts: IpcPayload<"rename_affects_texts">["texts"]) { return this.call("rename_affects_texts", { old, new: next, texts }); }
   renameOffer(old: IpcPayload<"rename_offer">["old"], next: IpcPayload<"rename_offer">["new"], expectedPath?: IpcPayload<"rename_offer">["expectedPath"]) { return this.call("rename_offer", { old, new: next, expectedPath }); }
-  renameWouldChange(old: IpcPayload<"rename_would_change">["old"], next: IpcPayload<"rename_would_change">["new"], texts: IpcPayload<"rename_would_change">["texts"]) { return this.call("rename_would_change", { old, new: next, texts }); }
   resolveBlock(uuid: IpcPayload<"resolve_block">["uuid"]) { return this.call("resolve_block", { uuid }); }
   resolveBlocks(uuids: IpcPayload<"resolve_blocks">["uuids"]) { return this.call("resolve_blocks", { uuids }); }
   resolvePage(name: IpcPayload<"resolve_page">["name"], kind: IpcPayload<"resolve_page">["kind"]) { return this.call("resolve_page", { name, kind }); }

@@ -1,4 +1,4 @@
-import { iconName } from "./localTarget";
+import { iconName } from "./names";
 import propertyName from "../crates/tine-core/src/page_icon_property.txt?raw";
 import { parserReady } from "./render/parse";
 import { page_file_format, parse_inline_json } from "./render/wasm/lsdoc_wasm";

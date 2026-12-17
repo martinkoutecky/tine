@@ -1,8 +1,10 @@
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot } from "solid-js";
-import { doc, editPages, setDoc, writeRaw } from "./model";
+import { bindPageClaims, doc, editPages, setDoc, writeRaw } from "./model";
 import { ensurePageLoaded, forgetPage, loadSingle, reloadPage, resetStore } from "./workingSet";
 import { resolveBlockRef } from "./edits/identity";
+import { exactAuthoredId, exactClaims, type LiveClaims } from "../names";
+import { invalidateBinding } from "../binding";
 
 afterEach(resetStore);
 
@@ -100,5 +102,40 @@ it("loading, forgetting or evicting other pages leaves a page's identity answer 
     expect(observed.at(-1)).toBe("Source-b");
     forgetPage("Source");
     expect(observed.at(-1)).toBeNull();
+  } finally { dispose(); }
+});
+
+it("B1: names.exactClaims tracks live postings (zero/one/many) and rejects stale page or graph bindings", () => {
+  const page = {
+    name: "LiveB1", title: "LiveB1", kind: "page" as const, pre_block: null, format: "md" as const,
+    id: "pages/LiveB1.md",
+    blocks: [
+      { id: "a", raw: "First\nid:: custom-non-uuid", collapsed: false, children: [] },
+      { id: "b", raw: "Second", collapsed: false, children: [] },
+    ],
+  };
+  loadSingle(page);
+  const bound = bindPageClaims("LiveB1", "page", "pages/LiveB1.md")!;
+  expect(bound).not.toBeNull();
+  const observed: LiveClaims[] = [];
+  const dispose = createRoot(dispose => {
+    const claims = exactClaims(bound, exactAuthoredId("custom-non-uuid"));
+    createComputed(() => observed.push(claims()));
+    return dispose;
+  });
+  try {
+    expect(observed.at(-1)).toEqual({ kind: "one", block: "a" });
+    setDoc("byId", "b", "raw", "Second\nid:: custom-non-uuid");
+    expect(observed.at(-1)).toEqual({ kind: "many" });
+    setDoc("byId", "a", "raw", "First");
+    expect(observed.at(-1)).toEqual({ kind: "one", block: "b" });
+    // Reload replaces the page instance: the old BoundPage handle must reject stale reads.
+    reloadPage({ ...page, blocks: [{ id: "b", raw: "Second\nid:: custom-non-uuid", collapsed: false, children: [] }] });
+    expect(observed.at(-1)).toEqual({ kind: "zero" });
+    // A freshly bound page sees the reloaded claim until graph binding invalidation.
+    const fresh = bindPageClaims("LiveB1", "page", "pages/LiveB1.md")!;
+    expect(exactClaims(fresh, exactAuthoredId("custom-non-uuid"))()).toEqual({ kind: "one", block: "b" });
+    invalidateBinding();
+    expect(exactClaims(fresh, exactAuthoredId("custom-non-uuid"))()).toEqual({ kind: "zero" });
   } finally { dispose(); }
 });

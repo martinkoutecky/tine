@@ -1,6 +1,6 @@
 //! Which scheme route an authored destination takes: the one rule, read by
-//! the link-target owner (`local_target`) and, through wasm, by the
-//! renderer's scheme policy (`src/linkSchemePolicy.ts`). The native handoff
+//! the link-target owner (`link::target`) and, through wasm, by the
+//! renderer's scheme policy (`src/names/`). The native handoff
 //! gate (`src-tauri/src/platform.rs`) rechecks every OS handoff separately.
 //!
 //! Read on the authored text before any decoding (a scheme is never spelled
@@ -179,8 +179,8 @@ fn literal_file_prefix(dest: &str) -> bool {
 }
 
 /// The route without the custom scheme's name.
-#[derive(Clone, Copy)]
-pub(crate) enum AnchorRoute {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnchorRoute {
     Relative,
     Web,
     Mail,
@@ -188,6 +188,12 @@ pub(crate) enum AnchorRoute {
     Drive,
     Defer,
     Drop,
+}
+
+impl AnchorRoute {
+    pub fn is_scheme_less(self) -> bool {
+        matches!(self, Self::Relative | Self::Drive)
+    }
 }
 
 /// The scheme route of an authored destination. O(prefix bytes).
@@ -211,8 +217,73 @@ pub fn anchor_route_code(dest: &str) -> u32 {
 }
 
 /// The route without the custom scheme's name: no allocation. O(prefix bytes).
-pub(crate) fn anchor_route(dest: &str) -> AnchorRoute {
+pub fn anchor_route(dest: &str) -> AnchorRoute {
     route(dest, None)
+}
+
+/// A literal HTTP(S) URL prefix (`http://` or `https://`, any ASCII case) for
+/// browser embeds and bare web links. O(1).
+pub fn has_web_url_prefix(dest: &str) -> bool {
+    let b = dest.as_bytes();
+    b.get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case(b"http://"))
+        || b.get(..8)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"https://"))
+}
+
+/// Media-macro HTTP(S) URL admission: literal `http://` or `https://` prefix
+/// plus browser-parsed `http:`/`https:` protocol and non-empty hostname.
+pub fn media_http_allowed(value: &str, parsed_protocol: &str, has_hostname: bool) -> bool {
+    has_web_url_prefix(value) && has_hostname && matches!(parsed_protocol, "http:" | "https:")
+}
+
+/// Browser handoff policy decision (published reader, browser preview) over
+/// the browser URL parser's resolved facts. Web and mail open; same-origin
+/// relative URLs open; cross-origin relative URLs recheck the resolved href
+/// with no custom consent; registered schemes require exact ASCII
+/// case-insensitive confirmation; `file`, `tine` and refused schemes never open.
+pub fn browser_handoff(
+    dest: &str,
+    confirmed_scheme: Option<&str>,
+    same_origin: bool,
+    resolved_href: Option<&str>,
+    url_valid: bool,
+) -> Result<(), String> {
+    if anchor_route(dest) == AnchorRoute::Relative {
+        if same_origin {
+            return Ok(());
+        }
+        let Some(href) = resolved_href else {
+            return Err("invalid url".into());
+        };
+        return browser_handoff_absolute(href, None, true);
+    }
+    browser_handoff_absolute(dest, confirmed_scheme, url_valid)
+}
+
+fn browser_handoff_absolute(
+    dest: &str,
+    confirmed_scheme: Option<&str>,
+    url_valid: bool,
+) -> Result<(), String> {
+    let scheme = match scheme_route(dest) {
+        SchemeRoute::Web | SchemeRoute::Mail if url_valid => return Ok(()),
+        SchemeRoute::Web | SchemeRoute::Mail => return Err("invalid url".into()),
+        SchemeRoute::Defer(s) if s != "tine" => s,
+        _ => {
+            return Err(match link_scheme(dest) {
+                Some(s) => format!("{s}: links are never opened"),
+                None => "unsupported url scheme".into(),
+            });
+        }
+    };
+    if !url_valid {
+        return Err("invalid url".into());
+    }
+    if confirmed_scheme.is_some_and(|c| c.eq_ignore_ascii_case(&scheme)) {
+        return Ok(());
+    }
+    Err(format!("opening a {scheme}: link needs your confirmation"))
 }
 
 /// The scheme route of a raw HTML resource attribute, every control byte
@@ -230,12 +301,6 @@ pub fn preview_resource(dest: &str) -> PreviewResource {
     }
 }
 
-/// The preview answer as a number for the wasm door (local candidate,
-/// browser, drop). O(prefix bytes).
-pub fn preview_resource_code(dest: &str) -> u32 {
-    preview_resource(dest) as u32
-}
-
 // The static export's scheme partition (`native` in
 // `fixtures/html-sanitize-policy.json`), compiled in by `build.rs`.
 include!(concat!(env!("OUT_DIR"), "/web.rs"));
@@ -244,7 +309,7 @@ include!(concat!(env!("OUT_DIR"), "/raw_only.rs"));
 
 /// The schemes the raw-HTML sanitizer lets an attribute keep: the partition's
 /// union, `data:` included (the sanitizer's own data rules then apply).
-pub(crate) fn html_schemes() -> std::collections::HashSet<&'static str> {
+pub fn html_schemes() -> std::collections::HashSet<&'static str> {
     WEB.iter().chain(CONTACT).chain(RAW_ONLY).copied().collect()
 }
 
@@ -290,5 +355,5 @@ impl<'a> ExportUrl<'a> {
 }
 
 #[cfg(test)]
-#[path = "link_scheme_tests.rs"]
+#[path = "scheme_tests.rs"]
 mod tests;

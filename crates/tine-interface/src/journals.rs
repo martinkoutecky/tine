@@ -5,11 +5,11 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use tine_base::format::Format;
-use tine_config::date::{JournalDate, JournalFormat};
-use tine_names::PageId;
+use tine_config::date::JournalFormat;
+use tine_names::{Day, PageId};
 use tine_store::io_error::store_error;
 use tine_store::store::{DayDepth, DaySelection};
-use tine_store::{Area, Day, FileEntry, GraphRev, InventoryScope, Store, StoreError, WholeGraph};
+use tine_store::{Area, FileEntry, GraphRev, InventoryScope, Store, StoreError, WholeGraph};
 
 /// A day-based page of the journal feed. The cursor records the last examined
 /// day, including a journal that disappeared between inventory and read.
@@ -73,7 +73,7 @@ fn collect_feed_iter<T>(
     mut load: impl FnMut(Day, &PageId) -> Result<Loaded<T>, io::Error>,
 ) -> Result<FeedPage<T>, io::Error> {
     let mut candidates = entries
-        .filter(|(day, _)| before_day.is_none_or(|before| day.0 < before))
+        .filter(|(day, _)| before_day.is_none_or(|before| day.ordinal() < before))
         .peekable();
     if limit == 0 {
         let done = candidates.peek().is_none();
@@ -92,7 +92,7 @@ fn collect_feed_iter<T>(
     let mut unreadable = Vec::new();
     let mut last_examined = None;
     while let Some((day, id)) = candidates.next() {
-        last_examined = Some(day.0);
+        last_examined = Some(day.ordinal());
         match load(day, &id)? {
             Loaded::Page(value) => out.push(value),
             Loaded::Gone => {}
@@ -150,7 +150,7 @@ pub(crate) fn select_day(
     depth: DayDepth,
 ) -> Result<DayDestination, StoreError> {
     let row = |id: PageId, title: String, proposed: bool| PageWire {
-        day: Some(day.0),
+        day: Some(day.ordinal()),
         proposed: proposed.then_some(DayProposal(())),
         doc: tine_core::model::PageDto {
             name: title.clone(),
@@ -167,7 +167,7 @@ pub(crate) fn select_day(
     };
     let (page, unreadable) = match source {
         PageSource::Live(store) => {
-            let title = || format(store).title(JournalDate::from_ordinal(day.0));
+            let title = || format(store).title(day.date());
             match store.journal_destination(day, depth)?.into_selection().1 {
                 DaySelection::File(_, Ok(read)) => (Some(read.into()), None),
                 DaySelection::File(path, Err(error)) => {
@@ -187,16 +187,22 @@ pub(crate) fn select_day(
                         unreadable: None,
                     });
                 }
-                let page =
-                    PageWire::from_view(view, id.clone()).filter(|page| page.day == Some(day.0));
-                let unreadable = view
-                    .unreadable_file_reason(id.as_str())
-                    .map(|reason| (id.clone(), reason.to_owned()));
+                let page = PageWire::from_view(view, id.clone())
+                    .filter(|page| page.day == Some(day.ordinal()));
+                let unreadable = page
+                    .is_none()
+                    .then(|| {
+                        view.resolve(&tine_names::file(id))
+                            .diagnostic()
+                            .map(|reason| (id.clone(), reason.to_owned()))
+                    })
+                    .flatten();
                 (page, unreadable)
             } else {
                 let page = view
+                    .names()
                     .vacant_journal_proposal(day)
-                    .map(|path| row(path, view.journal_title(day), true));
+                    .map(|proposal| row(proposal.into_path(), view.journal_title(day), true));
                 (page, None)
             }
         }
@@ -248,7 +254,8 @@ pub fn feed_page_through(
     through_day: Option<i64>,
     include_references: bool,
 ) -> Result<FeedPage<PageWire>, io::Error> {
-    let as_of_day = JournalDate::today().ordinal_key();
+    let today = Day::today();
+    let as_of_day = today.ordinal();
     let graph = if include_references {
         Some(
             store
@@ -259,11 +266,11 @@ pub fn feed_page_through(
         None
     };
     if let (Some(graph), Some(before)) = (&graph, before_day) {
-        return indexed_feed_page(store, graph, limit, before, through_day, as_of_day);
+        return indexed_feed_page(store, graph, limit, before, through_day, today);
     }
     // First-page and file-only requests retain listing failures and discover
     // files that no watcher publication has named yet.
-    let (entries, listing_unreadable) = feed_days_through(store, Day(as_of_day))?;
+    let (entries, listing_unreadable) = feed_days_through(store, today)?;
     let referenced: std::collections::BTreeSet<_> = graph
         .as_ref()
         .map(|graph| {
@@ -276,16 +283,29 @@ pub fn feed_page_through(
         })
         .unwrap_or_default();
     let mut days: BTreeMap<_, _> = entries.into_iter().collect();
-    for day in referenced.iter().filter(|day| day.0 <= as_of_day) {
-        if let Some(id) = active_journal_id(store, *day) {
-            days.entry(*day).or_insert(id);
+    if let Some(graph) = &graph {
+        for day in referenced.iter().filter(|day| **day <= today) {
+            let indexed = store.day_file_or_proposal(*day);
+            let live = graph.journal_file_id(*day).cloned().unwrap_or_else(|| {
+                let cfg = &graph.config().config;
+                tine_names::propose(
+                    cfg,
+                    &cfg.journal_format(),
+                    tine_names::ProposalOp::Day(*day),
+                )
+                .into_path()
+            });
+            if indexed == live {
+                days.entry(*day).or_insert(indexed);
+            }
         }
     }
     let limit = through_day.map_or(limit, |through| {
         limit.max(
             days.iter()
                 .filter(|(day, _)| {
-                    day.0 >= through && before_day.is_none_or(|before| day.0 < before)
+                    day.ordinal() >= through
+                        && before_day.is_none_or(|before| day.ordinal() < before)
                 })
                 .count(),
         )
@@ -306,7 +326,7 @@ pub fn feed_page_through(
     // only, so a paged feed names each one once per load.
     if before_day.is_none() {
         page.unreadable.splice(0..0, listing_unreadable);
-        page.upcoming = upcoming_days(PageSource::Live(store), &referenced, as_of_day)?;
+        page.upcoming = upcoming_days(PageSource::Live(store), &referenced, today)?;
     }
     Ok(page)
 }
@@ -314,10 +334,10 @@ pub fn feed_page_through(
 fn upcoming_days(
     source: PageSource<'_>,
     referenced: &BTreeSet<Day>,
-    as_of: i64,
+    as_of: Day,
 ) -> io::Result<Vec<PageWire>> {
     let mut upcoming = Vec::new();
-    for &day in referenced.range(Day(as_of.saturating_add(1))..) {
+    for &day in referenced.range((std::ops::Bound::Excluded(as_of), std::ops::Bound::Unbounded)) {
         if let Some(page) = select_day(source, day, DayDepth::Claim)
             .map_err(store_error)?
             .page
@@ -337,13 +357,20 @@ fn indexed_feed_page(
     limit: usize,
     before: i64,
     through: Option<i64>,
-    as_of: i64,
+    as_of: Day,
 ) -> io::Result<FeedPage<PageWire>> {
     let referenced = indexed_reference_days(graph);
-    let references =
-        indexed_reference_entries(&referenced, as_of, |day| active_journal_id(store, day));
-    let entries = indexed_feed_entries(graph, limit, before, as_of, references);
-    let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, _| {
+    let references = indexed_reference_entries(&referenced, as_of, |day| {
+        let indexed = store.day_file_or_proposal(day);
+        let live = graph.journal_file_id(day).cloned().unwrap_or_else(|| {
+            let cfg = &graph.config().config;
+            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
+                .into_path()
+        });
+        (indexed == live).then_some(indexed)
+    });
+    let entries = indexed_feed_entries(graph, limit, before, as_of.ordinal(), references);
+    let mut page = collect_indexed_feed(entries, limit, through, as_of.ordinal(), |day, _| {
         let destination =
             select_day(PageSource::Live(store), day, DayDepth::Read).map_err(store_error)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
@@ -363,10 +390,10 @@ fn indexed_reference_days(graph: &WholeGraph) -> BTreeSet<Day> {
 
 fn indexed_reference_entries(
     days: &BTreeSet<Day>,
-    as_of: i64,
+    as_of: Day,
     mut id: impl FnMut(Day) -> Option<PageId>,
 ) -> BTreeMap<Day, PageId> {
-    days.range(..=Day(as_of))
+    days.range(..=as_of)
         .filter_map(|&day| id(day).map(|id| (day, id)))
         .collect()
 }
@@ -383,7 +410,7 @@ fn indexed_feed_entries(
     let mut references = references
         .into_iter()
         .rev()
-        .filter(move |(day, _)| day.0 < before)
+        .filter(move |(day, _)| day.ordinal() < before)
         .peekable();
     let mut cursor = before.min(as_of.saturating_add(1));
     let batch = limit.saturating_add(1).max(1);
@@ -397,22 +424,17 @@ fn indexed_feed_entries(
             return None;
         }
         let inventory = graph.inventory(InventoryScope::JournalFilesBefore {
-            before: Day(cursor),
+            before: cursor,
             limit: batch,
         });
         exhausted = inventory.0.len() < batch;
         let entries: Vec<_> = inventory
             .0
             .iter()
-            .filter_map(|entry| {
-                let tine_names::Resolved::Existing { id, .. } = &entry.target else {
-                    return None;
-                };
-                Some((entry.day?, id.clone()))
-            })
+            .filter_map(|entry| Some((entry.day?, entry.target.claimant()?.clone())))
             .collect();
         if let Some((day, _)) = entries.last() {
-            cursor = day.0;
+            cursor = day.ordinal();
         }
         buffer = entries.into_iter();
     })
@@ -443,7 +465,10 @@ fn collect_indexed_feed<T>(
     // some of those candidates subsequently fail to load.
     let mut prefix = Vec::new();
     if let Some(through) = through {
-        while entries.peek().is_some_and(|(day, _)| day.0 >= through) {
+        while entries
+            .peek()
+            .is_some_and(|(day, _)| day.ordinal() >= through)
+        {
             prefix.push(entries.next().unwrap());
         }
     }
@@ -458,7 +483,8 @@ pub(crate) fn feed_page_from_view(
     through: Option<i64>,
     include_references: bool,
 ) -> io::Result<FeedPage<PageWire>> {
-    let as_of = JournalDate::today().ordinal_key();
+    let today = Day::today();
+    let as_of = today.ordinal();
     let referenced = if include_references {
         indexed_reference_days(graph)
     } else {
@@ -467,12 +493,13 @@ pub(crate) fn feed_page_from_view(
     // The captured day index supplies the active ID and the indexed ID from
     // one publication. The live cursor can see these sources at different times.
     let reference_id = |day| {
-        graph
-            .journal_file_id(day)
-            .cloned()
-            .unwrap_or_else(|| graph.proposed_journal_file(day))
+        graph.journal_file_id(day).cloned().unwrap_or_else(|| {
+            let cfg = &graph.config().config;
+            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
+                .into_path()
+        })
     };
-    let references = indexed_reference_entries(&referenced, as_of, |day| Some(reference_id(day)));
+    let references = indexed_reference_entries(&referenced, today, |day| Some(reference_id(day)));
     let entries = indexed_feed_entries(
         graph,
         limit,
@@ -487,7 +514,7 @@ pub(crate) fn feed_page_from_view(
     })?;
     page.view_rev = Some(graph.rev());
     if before.is_none() {
-        page.upcoming = upcoming_days(PageSource::View(graph), &referenced, as_of)?;
+        page.upcoming = upcoming_days(PageSource::View(graph), &referenced, today)?;
     }
     Ok(page)
 }
@@ -502,7 +529,10 @@ mod journal_feed_tests {
     use tine_core::model::PageDto;
 
     fn entry(day: i64) -> (Day, PageId) {
-        (Day(day), PageId::from(day.to_string()))
+        (
+            Day::from_ordinal(day).unwrap(),
+            PageId::from(day.to_string()),
+        )
     }
     fn dto(id: &PageId) -> PageDto {
         serde_json::from_value(serde_json::json!({
@@ -514,9 +544,10 @@ mod journal_feed_tests {
 
     #[test]
     fn deletion_stable_day_cursor_fills_then_continues_without_duplicates() {
-        let entries = [5, 4, 3, 2, 1].into_iter().map(entry).collect();
-        let first = collect_feed_page(entries, 3, None, 5, |id| {
-            Ok(if id.as_str() == "5" {
+        let days = [20260105, 20260104, 20260103, 20260102, 20260101];
+        let entries = days.into_iter().map(entry).collect();
+        let first = collect_feed_page(entries, 3, None, 20260105, |id| {
+            Ok(if id.as_str() == "20260105" {
                 Loaded::Gone
             } else {
                 Loaded::Page(dto(id))
@@ -529,12 +560,12 @@ mod journal_feed_tests {
                 .iter()
                 .map(|p| p.name.as_str())
                 .collect::<Vec<_>>(),
-            ["4", "3", "2"]
+            ["20260104", "20260103", "20260102"]
         );
-        assert_eq!(first.next_before_day, Some(2));
+        assert_eq!(first.next_before_day, Some(20260102));
         assert!(!first.done);
-        let entries = [5, 4, 3, 2, 1].into_iter().map(entry).collect();
-        let second = collect_feed_page(entries, 3, first.next_before_day, 5, |id| {
+        let entries = days.into_iter().map(entry).collect();
+        let second = collect_feed_page(entries, 3, first.next_before_day, 20260105, |id| {
             Ok(Loaded::Page(dto(id)))
         })
         .unwrap();
@@ -544,7 +575,7 @@ mod journal_feed_tests {
                 .iter()
                 .map(|p| p.name.as_str())
                 .collect::<Vec<_>>(),
-            ["1"]
+            ["20260101"]
         );
         assert!(second.done);
         assert_eq!(second.next_before_day, None);
@@ -552,22 +583,23 @@ mod journal_feed_tests {
 
     #[test]
     fn cursor_handles_second_page_loss_empty_suffix_exact_limit_zero_and_hard_errors() {
+        let days = [20260105, 20260104, 20260103, 20260102, 20260101];
         let first = collect_feed_page(
-            [5, 4, 3, 2, 1].into_iter().map(entry).collect(),
+            days.into_iter().map(entry).collect(),
             3,
             None,
-            5,
+            20260105,
             |id| Ok(Loaded::Page(dto(id))),
         )
         .unwrap();
-        assert_eq!(first.next_before_day, Some(3));
+        assert_eq!(first.next_before_day, Some(20260103));
         let second = collect_feed_page(
-            [5, 4, 3, 2, 1].into_iter().map(entry).collect(),
+            days.into_iter().map(entry).collect(),
             3,
             first.next_before_day,
-            5,
+            20260105,
             |id| {
-                Ok(if id.as_str() == "2" {
+                Ok(if id.as_str() == "20260102" {
                     Loaded::Gone
                 } else {
                     Loaded::Page(dto(id))
@@ -581,27 +613,30 @@ mod journal_feed_tests {
                 .iter()
                 .map(|p| p.name.as_str())
                 .collect::<Vec<_>>(),
-            ["1"]
+            ["20260101"]
         );
         assert!(
             second.done,
             "a missing second-page row still exhausts the suffix"
         );
         let empty = collect_feed_page(
-            [5, 4].into_iter().map(entry).collect(),
+            [20260105, 20260104].into_iter().map(entry).collect(),
             3,
-            Some(4),
-            5,
+            Some(20260104),
+            20260105,
             |id| Ok(Loaded::Page(dto(id))),
         )
         .unwrap();
         assert!(empty.pages.is_empty());
         assert!(empty.done);
         let exact = collect_feed_page(
-            [3, 2, 1].into_iter().map(entry).collect(),
+            [20260103, 20260102, 20260101]
+                .into_iter()
+                .map(entry)
+                .collect(),
             3,
             None,
-            3,
+            20260103,
             |id| Ok(Loaded::Page(dto(id))),
         )
         .unwrap();
@@ -609,10 +644,13 @@ mod journal_feed_tests {
         assert_eq!(exact.next_before_day, None);
         let mut loads = 0;
         let zero = collect_feed_page(
-            [3, 2, 1].into_iter().map(entry).collect(),
+            [20260103, 20260102, 20260101]
+                .into_iter()
+                .map(entry)
+                .collect(),
             0,
             None,
-            3,
+            20260103,
             |_id| {
                 loads += 1;
                 Ok(Loaded::Page(dto(&PageId::from("0"))))
@@ -621,10 +659,13 @@ mod journal_feed_tests {
         .unwrap();
         assert_eq!(loads, 0, "zero limit loads no entries");
         assert!(!zero.done);
-        let hard: Result<FeedPage<PageDto>, _> =
-            collect_feed_page([3].into_iter().map(entry).collect(), 1, None, 3, |_id| {
-                Err(io::Error::new(io::ErrorKind::PermissionDenied, "denied"))
-            });
+        let hard: Result<FeedPage<PageDto>, _> = collect_feed_page(
+            [20260103].into_iter().map(entry).collect(),
+            1,
+            None,
+            20260103,
+            |_id| Err(io::Error::new(io::ErrorKind::PermissionDenied, "denied")),
+        );
         assert!(matches!(hard, Err(err) if err.kind() == io::ErrorKind::PermissionDenied));
     }
 
@@ -633,12 +674,15 @@ mod journal_feed_tests {
     #[test]
     fn an_unreadable_day_is_reported_and_the_page_still_fills() {
         let page = collect_feed_page(
-            [4, 3, 2, 1].into_iter().map(entry).collect(),
+            [20260104, 20260103, 20260102, 20260101]
+                .into_iter()
+                .map(entry)
+                .collect(),
             2,
             None,
-            4,
+            20260104,
             |id| {
-                Ok(if id.as_str() == "3" {
+                Ok(if id.as_str() == "20260103" {
                     Loaded::Unreadable("undecodable".into())
                 } else {
                     Loaded::Page(dto(id))
@@ -651,10 +695,10 @@ mod journal_feed_tests {
                 .iter()
                 .map(|p| p.name.as_str())
                 .collect::<Vec<_>>(),
-            ["4", "2"]
+            ["20260104", "20260102"]
         );
-        assert_eq!(page.unreadable, ["3: undecodable"]);
-        assert_eq!(page.next_before_day, Some(2));
+        assert_eq!(page.unreadable, ["20260103: undecodable"]);
+        assert_eq!(page.next_before_day, Some(20260102));
         assert!(!page.done);
     }
 }
@@ -718,11 +762,4 @@ fn feed_days_through(store: &Store, cutoff: Day) -> io::Result<(Vec<(Day, PageId
         .filter_map(|day| store.journal_feed_file(day).map(|id| (day, id)))
         .collect();
     Ok((days, unreadable))
-}
-
-/// A referenced date can contribute a row when the live name and day indexes
-/// agree on its candidate. The selected destination is read separately.
-fn active_journal_id(store: &Store, day: Day) -> Option<PageId> {
-    let active = store.journal_id(day, true);
-    (active == store.journal_id(day, false)).then_some(active)
 }

@@ -5,11 +5,11 @@ import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
-import { ownerPath, resolvedTarget } from "../pageIndex";
+import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
 import { sheetConfigFromRaw } from "../sheet/config";
 import { beginResultsChange } from "../queryResultsEpoch";
-import { clearOnBindingInvalidated } from "../binding";
+import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 import { flushFacetOwners } from "../render/seededFacets";
 import { pageIdentityKey } from "../pageIdentity";
 import { blockRegions, initParser, parserReady, pasteIds } from "../render/parse";
@@ -189,10 +189,12 @@ function writeDocument(pages: readonly string[] | null, wholePages: boolean, arg
             // scroll through N groups did N x N work.
             for (const page of pages) {
               authoredIdentityPages.delete(page);
+              pageInstanceTokens.set(page, nextPageInstance++);
               setPageStructureRevisions(page, (v) => (v ?? 0) + 1);
             }
           } else {
             authoredIdentityPages.clear();
+            if (typeof args[0] === "object") pageInstanceTokens.clear();
             setIdentityStructureRevision(v => v + 1);
           }
         }
@@ -246,7 +248,14 @@ interface AuthoredIdentityPage {
   changes: ChangeKeyRegistry;
 }
 const authoredIdentityPages = new Map<string, AuthoredIdentityPage>();
-clearOnBindingInvalidated(() => authoredIdentityPages.clear());
+let nextPageInstance = 1;
+const pageInstanceTokens = new Map<string, number>();
+const [bindingEpoch, setBindingEpoch] = createSignal(0);
+clearOnBindingInvalidated(() => {
+  authoredIdentityPages.clear();
+  pageInstanceTokens.clear();
+  setBindingEpoch((v) => v + 1);
+});
 const [identityStructureRevision, setIdentityStructureRevision] = createSignal(0);
 const [pageStructureRevisions, setPageStructureRevisions] = createStore<Record<string, number | undefined>>({});
 /** Add, replace or remove only the whole pages in
@@ -307,36 +316,73 @@ function updateAuthoredIdentity(id: string): void {
   if (after !== null) index.changes.advance(after);
 }
 
-/** All reachable authored claimants, including duplicates. Reactive to ID and
- * structural changes; ordinary body edits update just one index entry. */
-export function authoredBlockClaims(page: string, identity: string): ReadonlySet<string> | undefined {
-  identityStructureRevision();
-  void pageStructureRevisions[page];
-  let index = authoredIdentityPages.get(page);
-  if (!index) {
-    index = untrack(() => {
-      const next: AuthoredIdentityPage = { byNode: new Map(), claims: new Map(), changes: new ChangeKeyRegistry() };
-      const stack = [...(loadedPage(page)?.roots ?? [])];
-      while (stack.length) {
-        const id = stack.pop()!;
-        if (next.byNode.has(id)) continue;
-        const node = doc.byId[id];
-        if (!node || node.page !== page) continue;
-        const authored = existingBlockId(node.raw, formatForBlock(id));
-        next.byNode.set(id, authored);
-        if (authored !== null) {
-          const claims = next.claims.get(authored) ?? new Set<string>();
-          claims.add(id);
-          next.claims.set(authored, claims);
-        }
-        stack.push(...node.children);
-      }
-      authoredIdentityPages.set(page, next);
-      return next;
-    });
+/** Bind the live exact-claim postings of one loaded page instance for
+ *  `names.exactClaims` (B1). Invalidated on reload, replacement, eviction,
+ *  retirement, or graph switch; raw edits update only the affected ID keys. */
+export function bindPageClaims(
+  page: string,
+  pageKind: PageKind,
+  path?: string,
+): BoundPage | null {
+  const owner = loadedPage(page);
+  if (!owner || owner.kind !== pageKind || (path !== undefined && owner.id !== path)) {
+    return null;
   }
-  index.changes.read(identity);
-  return index.claims.get(identity);
+  const binding = captureBinding();
+  let token = pageInstanceTokens.get(page);
+  if (token === undefined) {
+    token = nextPageInstance++;
+    pageInstanceTokens.set(page, token);
+  }
+  const capturedToken = token;
+  const isCurrent = (): boolean => {
+    bindingEpoch();
+    identityStructureRevision();
+    void pageStructureRevisions[page];
+    if (!bindingCurrent(binding)) return false;
+    if (pageInstanceTokens.get(page) !== capturedToken) return false;
+    const live = loadedPage(page);
+    return !!live && live.kind === pageKind && (path === undefined || live.id === path);
+  };
+  const postings: LivePagePostings = {
+    read(identity) {
+      if (!isCurrent()) return undefined;
+      let index = authoredIdentityPages.get(page);
+      if (!index) {
+        index = untrack(() => {
+          const next: AuthoredIdentityPage = { byNode: new Map(), claims: new Map(), changes: new ChangeKeyRegistry() };
+          const stack = [...(loadedPage(page)?.roots ?? [])];
+          while (stack.length) {
+            const id = stack.pop()!;
+            if (next.byNode.has(id)) continue;
+            const node = doc.byId[id];
+            if (!node || node.page !== page) continue;
+            const authored = existingBlockId(node.raw, formatForBlock(id));
+            next.byNode.set(id, authored);
+            if (authored !== null) {
+              const claims = next.claims.get(authored) ?? new Set<string>();
+              claims.add(id);
+              next.claims.set(authored, claims);
+            }
+            stack.push(...node.children);
+          }
+          authoredIdentityPages.set(page, next);
+          return next;
+        });
+      }
+      index.changes.read(identity);
+      const claims = index.claims.get(identity);
+      if (!claims || claims.size === 0) return { kind: "zero" };
+      if (claims.size === 1) return { kind: "one", block: claims.values().next().value! };
+      return { kind: "many" };
+    },
+  };
+  return bindLivePage({
+    page,
+    pageKind,
+    ...(path !== undefined ? { path } : {}),
+    postings,
+  });
 }
 
 const holderPages = new Map<string, Map<string, readonly string[]>>();
@@ -574,7 +620,7 @@ export function sourceFormatForPage(name: string | undefined, kind?: PageKind, p
   if (name) {
     const p = pageByName(name);
     if (p?.format && (!kind || p.kind === kind)) return p.format;
-    const owner = ownerPath(kind ? resolvedTarget(name, kind) : resolvedTarget(name) ?? resolvedTarget(name, "journal"));
+    const owner = ownerFilePath(name, kind);
     if (owner) return page_file_format(owner) as Format;
   }
 }

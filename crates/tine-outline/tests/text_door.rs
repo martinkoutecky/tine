@@ -23,7 +23,7 @@ const PRIMITIVES: &[&str] = &[
     "bound::",
 ];
 
-const TEXT_MODULES: &[&str] = &["block_regions", "block_text", "editor_text"];
+const TEXT_MODULES: &[&str] = &["authored", "block_regions", "block_text", "editor_text"];
 const LAYOUT_ITEMS: &[&str] = &[
     "Layout",
     "BlockText",

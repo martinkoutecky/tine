@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { anchorDecision } from "../linkSchemePolicy";
+import { anchorDecision } from "../names";
 
 function mediaDestination(value: string): { kind: "external"; url: URL } | { kind: "not-included" } {
   if (anchorDecision(value) !== "web") return { kind: "not-included" };

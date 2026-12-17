@@ -1177,26 +1177,6 @@ function __tine_raw_absent_link_is_journal(name, file_format, title_format) {
 }
 
 /**
- * Write an asset destination in O(name bytes).
- * @param {string} name
- * @returns {string}
- */
-function __tine_raw_asset_destination(name) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.asset_destination(ptr0, len0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
  * O(block bytes and metadata ranges), no parse.
@@ -1334,6 +1314,23 @@ function __tine_raw_comment_quote(properties) {
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
     }
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
+ * @param {string[]} entries
+ * @returns {string | undefined}
+ */
+function __tine_raw_dto_authored_id(entries) {
+    const ptr0 = passArrayJsValueToWasm0(entries, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dto_authored_id(ptr0, len0);
     let v2;
     if (ret[0] !== 0) {
         v2 = getStringFromWasm0(ret[0], ret[1]).slice();
@@ -1557,6 +1554,43 @@ function __tine_raw_hide_policy_hides(policy, key, properties) {
     return ret[0] !== 0;
 }
 
+/**
+ * Strip the `hls__` prefix from a highlight page name, or return `None`.
+ * @param {string} page_name
+ * @returns {string | undefined}
+ */
+function __tine_raw_highlight_page_asset(page_name) {
+    const ptr0 = passStringToWasm0(page_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.highlight_page_asset(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
+ * @param {string} asset_key
+ * @returns {string}
+ */
+function __tine_raw_highlight_page_name(asset_key) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(asset_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.highlight_page_name(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
 function __tine_raw_install_panic_hook() {
     wasm.install_panic_hook();
 }
@@ -1672,27 +1706,59 @@ function __tine_raw_link_anchor_route(dest) {
 }
 
 /**
- * The browser-resource route of a raw HTML resource (local candidate,
- * browser, drop as 0–2). O(prefix bytes).
- * @param {string} dest
- * @returns {number}
+ * @param {string} name
+ * @returns {string}
  */
-function __tine_raw_link_preview_route(dest) {
-    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.link_preview_route(ptr0, len0);
-    return ret >>> 0;
+function __tine_raw_link_asset_destination(name) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.link_asset_destination(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
 }
 
 /**
- * The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
+ * @param {string} dest
+ * @param {string | null | undefined} confirmed_scheme
+ * @param {boolean} same_origin
+ * @param {string | null | undefined} resolved_href
+ * @param {boolean} valid_url
+ * @returns {string}
+ */
+function __tine_raw_link_browser_handoff(dest, confirmed_scheme, same_origin, resolved_href, valid_url) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        var ptr1 = isLikeNone(confirmed_scheme) ? 0 : passStringToWasm0(confirmed_scheme, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len1 = WASM_VECTOR_LEN;
+        var ptr2 = isLikeNone(resolved_href) ? 0 : passStringToWasm0(resolved_href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len2 = WASM_VECTOR_LEN;
+        const ret = wasm.link_browser_handoff(ptr0, len0, ptr1, len1, same_origin, ptr2, len2, valid_url);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * @param {string} dest
  * @returns {string | undefined}
  */
-function __tine_raw_link_scheme(dest) {
+function __tine_raw_link_external_pdf_path(dest) {
     const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.link_scheme(ptr0, len0);
+    const ret = wasm.link_external_pdf_path(ptr0, len0);
     let v2;
     if (ret[0] !== 0) {
         v2 = getStringFromWasm0(ret[0], ret[1]).slice();
@@ -1702,7 +1768,159 @@ function __tine_raw_link_scheme(dest) {
 }
 
 /**
- * The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+ * @param {string} path
+ * @returns {string}
+ */
+function __tine_raw_link_file_path_url(path) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.link_file_path_url(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * @param {string} dest
+ * @returns {string | undefined}
+ */
+function __tine_raw_link_file_target(dest) {
+    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.link_file_target(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * @param {string} dest
+ * @returns {boolean}
+ */
+function __tine_raw_link_has_web_prefix(dest) {
+    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.link_has_web_prefix(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * @param {string} value
+ * @param {string} protocol
+ * @param {boolean} has_host
+ * @returns {boolean}
+ */
+function __tine_raw_link_media_http_allowed(value, protocol, has_host) {
+    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(protocol, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.link_media_http_allowed(ptr0, len0, ptr1, len1, has_host);
+    return ret !== 0;
+}
+
+/**
+ * @param {string} dest
+ * @returns {number}
+ */
+function __tine_raw_link_preview_resource(dest) {
+    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.link_preview_resource(ptr0, len0);
+    return ret >>> 0;
+}
+
+/**
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+function __tine_raw_link_published_asset_url(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.link_published_asset_url(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * @param {string} dest
+ * @param {boolean} is_absolute
+ * @param {string} target_path
+ * @param {string} root
+ * @returns {string | undefined}
+ */
+function __tine_raw_link_relative_pdf_url(dest, is_absolute, target_path, root) {
+    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(target_path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(root, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.link_relative_pdf_url(ptr0, len0, is_absolute, ptr1, len1, ptr2, len2);
+    let v4;
+    if (ret[0] !== 0) {
+        v4 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v4;
+}
+
+/**
+ * @param {string} kind
+ * @param {string} path
+ * @param {string} root
+ * @returns {string}
+ */
+function __tine_raw_link_resolve_file(kind, path, root) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(root, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.link_resolve_file(ptr0, len0, ptr1, len1, ptr2, len2);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * @param {string} dest
+ * @returns {string | undefined}
+ */
+function __tine_raw_link_scheme_name(dest) {
+    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.link_scheme_name(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * The one scheme-route rule's bound (`tine_names::link`): callers pass
  * at most this many leading bytes, as every answer depends only on them.
  * @returns {number}
  */
@@ -1731,10 +1949,10 @@ function __tine_raw_linkable_property_names(value, is_org) {
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
  * 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
- * orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+ * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
  * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
  * the owner in `link` without a protocol, returning a name or empty string.
- * Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+ * Invalid requests return `null`.
  * @param {number} url_type
  * @param {string} v
  * @param {string | null | undefined} protocol
@@ -1841,6 +2059,21 @@ function __tine_raw_mime_from_path(path) {
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
+}
+
+/**
+ * Non-empty namespace ancestor prefixes of `name` in ascending length order
+ * (`tine_names::namespace_prefixes`).
+ * @param {string} name
+ * @returns {string[]}
+ */
+function __tine_raw_namespace_ancestors(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.namespace_ancestors(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
 }
 
 /**
@@ -2647,6 +2880,40 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
+ * Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
+ * @param {string} trimmed
+ * @returns {string}
+ */
+function __tine_raw_tag_member_key(trimmed) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(trimmed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tag_member_key(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.
+ * @param {string[]} candidates
+ * @returns {string[]}
+ */
+function __tine_raw_tag_members(candidates) {
+    const ptr0 = passArrayJsValueToWasm0(candidates, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.tag_members(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+}
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  * @param {string} marker
  * @returns {boolean | undefined}
@@ -3217,7 +3484,6 @@ function __tineHandleMethods(Handle, Raw, name) {
   if (Symbol.dispose) Handle.prototype[Symbol.dispose] = Handle.prototype.free;
 }
 export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
-export const asset_destination = __tineGuard("asset_destination", __tine_raw_asset_destination);
 export const authored_body_json = __tineGuard("authored_body_json", __tine_raw_authored_body_json);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
@@ -3225,6 +3491,7 @@ export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_mac
 export const canonical_group_field = __tineGuard("canonical_group_field", __tine_raw_canonical_group_field);
 export const color_only_styles = __tineGuard("color_only_styles", __tine_raw_color_only_styles);
 export const comment_quote = __tineGuard("comment_quote", __tine_raw_comment_quote);
+export const dto_authored_id = __tineGuard("dto_authored_id", __tine_raw_dto_authored_id);
 export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __tine_raw_edit_block_regions_json);
 export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_raw_editor_offset_of_raw);
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
@@ -3234,6 +3501,8 @@ export const format_journal_date = __tineGuard("format_journal_date", __tine_raw
 export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_header_tokens_json);
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
+export const highlight_page_asset = __tineGuard("highlight_page_asset", __tine_raw_highlight_page_asset);
+export const highlight_page_name = __tineGuard("highlight_page_name", __tine_raw_highlight_page_name);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
@@ -3242,8 +3511,18 @@ export const is_render_hidden_property_identity = __tineGuard("is_render_hidden_
 export const journal_day_json = __tineGuard("journal_day_json", __tine_raw_journal_day_json);
 export const last_panic = __tineGuard("last_panic", __tine_raw_last_panic);
 export const link_anchor_route = __tineGuard("link_anchor_route", __tine_raw_link_anchor_route);
-export const link_preview_route = __tineGuard("link_preview_route", __tine_raw_link_preview_route);
-export const link_scheme = __tineGuard("link_scheme", __tine_raw_link_scheme);
+export const link_asset_destination = __tineGuard("link_asset_destination", __tine_raw_link_asset_destination);
+export const link_browser_handoff = __tineGuard("link_browser_handoff", __tine_raw_link_browser_handoff);
+export const link_external_pdf_path = __tineGuard("link_external_pdf_path", __tine_raw_link_external_pdf_path);
+export const link_file_path_url = __tineGuard("link_file_path_url", __tine_raw_link_file_path_url);
+export const link_file_target = __tineGuard("link_file_target", __tine_raw_link_file_target);
+export const link_has_web_prefix = __tineGuard("link_has_web_prefix", __tine_raw_link_has_web_prefix);
+export const link_media_http_allowed = __tineGuard("link_media_http_allowed", __tine_raw_link_media_http_allowed);
+export const link_preview_resource = __tineGuard("link_preview_resource", __tine_raw_link_preview_resource);
+export const link_published_asset_url = __tineGuard("link_published_asset_url", __tine_raw_link_published_asset_url);
+export const link_relative_pdf_url = __tineGuard("link_relative_pdf_url", __tine_raw_link_relative_pdf_url);
+export const link_resolve_file = __tineGuard("link_resolve_file", __tine_raw_link_resolve_file);
+export const link_scheme_name = __tineGuard("link_scheme_name", __tine_raw_link_scheme_name);
 export const link_scheme_prefix_bytes = __tineGuard("link_scheme_prefix_bytes", __tine_raw_link_scheme_prefix_bytes);
 export const linkable_property_names = __tineGuard("linkable_property_names", __tine_raw_linkable_property_names);
 export const local_target_json = __tineGuard("local_target_json", __tine_raw_local_target_json);
@@ -3251,6 +3530,7 @@ export const logbook_apply_marker_transition = __tineGuard("logbook_apply_marker
 export const logbook_info_json = __tineGuard("logbook_info_json", __tine_raw_logbook_info_json);
 export const lsdoc_tag = __tineGuard("lsdoc_tag", __tine_raw_lsdoc_tag);
 export const mime_from_path = __tineGuard("mime_from_path", __tine_raw_mime_from_path);
+export const namespace_ancestors = __tineGuard("namespace_ancestors", __tine_raw_namespace_ancestors);
 export const nested_reference_names = __tineGuard("nested_reference_names", __tine_raw_nested_reference_names);
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
@@ -3287,6 +3567,8 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
+export const tag_member_key = __tineGuard("tag_member_key", __tine_raw_tag_member_key);
+export const tag_members = __tineGuard("tag_members", __tine_raw_tag_members);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
 export const with_own_numbered = __tineGuard("with_own_numbered", __tine_raw_with_own_numbered);

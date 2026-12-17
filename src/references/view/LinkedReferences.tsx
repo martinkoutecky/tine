@@ -4,7 +4,8 @@ import { For, Show, createResource, createSignal, createMemo, createEffect, merg
 import { backend } from "../../backend";
 import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLoadError } from "../referenceLoadError";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { filters as filtersForPage, fromRow } from "../../names";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../../ui";
 import { comparePageListNames } from "../../pages";
 import { graphConfig } from "../../graphSession";
@@ -22,7 +23,6 @@ import { readOr } from "../../resourceRead";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../../resultMembership";
 import { activeSurface } from "../../editorController";
-import { navigationName } from "../../pageIndex";
 import { readPageProperty, setPageProperty } from "../../document";
 import { bindOutlineSelection, createCollapsedRevision, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../../actions";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
@@ -112,7 +112,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
   const props = mergeProps(input, { get name() { return name(); } });
   const section = props.unlinked ? "unlinked" : "linked";
   const heading = () => t(props.unlinked ? "references-unlinked" : "references-linked");
-  const savedFilterKey = () => props.unlinked ? `unlinked\0${props.name}` : props.name;
+  const filterAddress = () => filtersForPage(props.name, !!props.unlinked);
   const readScope = {};
   let alive = true;
   onCleanup(() => { alive = false; });
@@ -209,22 +209,18 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
     if (focusTimer !== undefined) clearTimeout(focusTimer);
   });
   // page name -> "in" (must also reference) | "out" (must not reference).
-  const [rawFilters, setFilters] = createSignal<FilterMap>(loadFilters(savedFilterKey()));
-  // The existing inventory owns alias precedence and live updates. Resolve at
-  // the shared identity boundary: chips, membership and legacy saved names
-  // must all ask the same answerer, never scan the graph or build an alias map.
-  const filters = createMemo<FilterMap>(() => Object.fromEntries(
-    Object.entries(rawFilters()).map(([name, state]) => [navigationName(name), state])
-  ));
+  const [rawFilters, setFilters] = createSignal<FilterMap>(loadFilters(filterAddress().storageKey));
+  // Resolve filter chips and saved names through the names owner.
+  const filters = createMemo<FilterMap>(() => filterAddress().resolveMap(rawFilters()));
   // Working-set membership changes may invalidate the page lookup, but only a
   // changed filter value should rebuild the visible groups.
   const filterProperty = createMemo(() => props.unlinked ? null : readPageProperty(props.name, "filters"));
   createEffect(() => {
     const property = filterProperty();
-    setFilters(property === null ? loadFilters(savedFilterKey()) : parseReferenceFilters(property) ?? {});
+    setFilters(property === null ? loadFilters(filterAddress().storageKey) : parseReferenceFilters(property) ?? {});
   });
   const persistFilters = (f: FilterMap) => {
-    saveFilters(savedFilterKey(), f);
+    saveFilters(filterAddress().storageKey, f);
     // Unlinked has a separate device filter; OG's page property belongs only
     // to Linked References. All graph writes use the guarded document intent.
     if (!props.unlinked) setPageProperty(props.name, "filters", writeReferenceFilters(f));
@@ -285,7 +281,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       ?? fallbackByRoot().get(filterKey(group.page, group.kind, block.id))!;
   const rootFacets = (group: RefGroup, block: BlockDto) => new Map(
     rootEntry(group, block).facets.map((name) => {
-      const canonical = navigationName(name);
+      const canonical = filterAddress().canonical(name);
       return [norm(canonical), canonical] as const;
     })
   );
@@ -568,10 +564,10 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                         e.stopPropagation();
                         return;
                       }
-                      open(pageTarget({ name: group().page, pageKind: group().kind }), whereOf(e));
+                      open(fromRow({ name: group().page, pageKind: group().kind }), whereOf(e));
                     }}
                     onMouseDown={linkMouseDown}
-                    onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget({ name: group().page, pageKind: group().kind }), "background"))}
+                    onAuxClick={(e) => linkAuxClick(e, () => open(fromRow({ name: group().page, pageKind: group().kind }), "background"))}
                     onPointerDown={longPress.onPointerDown}
                     onPointerMove={longPress.onPointerMove}
                     onPointerUp={longPress.onPointerUp}

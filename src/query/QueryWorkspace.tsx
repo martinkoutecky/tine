@@ -39,7 +39,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "./index";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, type QueryPresentation, type QueryRoute } from "../routeTypes";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -70,7 +70,7 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
-import { blockDtoExternalId } from "../blockIdentity";
+import { authored, fromRow } from "../names";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../navSettings";
@@ -991,7 +991,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   };
   const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
     ? queryPageTarget(hit.page)
-    : blockPageTarget({ page: hit.page, pageKind: hit.kind, path: hit.path || undefined }, blockDtoExternalId(hit.block));
+    : fromRow({ name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: authored(hit.block).external });
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
     const where = event ? whereOf(event) : "here";
     // GH #796 (Settings > Search results open in > This tab): the plain gesture
@@ -1071,7 +1071,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   const hitSurfaceId = (hit: QueryHit) =>
     `query:${props.route.id}:${hit.entity}:${hit.entity === "page" ? hit.page.name : hit.block.id}`;
   const task = (hit: Extract<QueryHit, { entity: "block" }>) => <SourceTaskCheckbox marker={hit.block.marker}
-    target={() => ({ uuid: blockDtoExternalId(hit.block), page: hit.page, pageKind: hit.kind, path: hit.path })}
+    target={() => ({ uuid: authored(hit.block).external, page: hit.page, pageKind: hit.kind, path: hit.path })}
     result={{ id: hit.block.id, page: hit.page, kind: hit.kind, path: hit.path, dto: hit.block }} />;
   /** Everything one save attempt publishes, frozen at submit. */
   const captureSave = () => ({

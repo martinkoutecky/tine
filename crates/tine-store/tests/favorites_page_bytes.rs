@@ -4,7 +4,6 @@
 //! written through the store's page serializer (a page plan, the same
 //! transaction serializer the page host's submit uses).
 use std::fs;
-use tine_names::{PageKind, Request};
 
 use tine_core::model::PageDto;
 use tine_names::PageId;
@@ -66,14 +65,14 @@ fn favorites_arrangement_page_in_an_org_preferred_graph() {
     let store = Store::open(&root, Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy("Favorites", PageKind::Page))
-    {
-        tine_names::Resolved::Absent { id, .. } => id,
-        _ => panic!("Favorites is not absent"),
-    };
+        .resolve(&tine_names::persisted_page("Favorites"))
+        .proposal()
+        .expect("Favorites is not absent")
+        .path()
+        .clone();
     assert_eq!(id, "pages/Favorites.org");
     let dto: PageDto = serde_json::from_value(serde_json::json!({
         "name": "Favorites", "kind": "page", "title": "Favorites",

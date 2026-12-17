@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use tine_names::Request;
 
 use tine_names::{FileId, PageKind};
 use tine_pagehost::concord_queue::{ConflictObject, ConflictSource};
@@ -739,7 +738,7 @@ fn the_duplicate_day_keeper_is_the_file_the_day_opens() {
     assert_eq!(conflicts.len(), 1, "{conflicts:?}");
     let day = &conflicts[0];
     let opened = store
-        .page_named(Request::legacy(&day.title, PageKind::Journal))
+        .page_named(&tine_names::persisted_journal(&day.title))
         .unwrap()
         .expect("the day opens");
     assert_eq!(opened.id.as_str(), opened_file, "claimant order");

@@ -2,7 +2,7 @@
 //! displayed top-k: an extension can promote a previously hidden candidate.
 //! The ordinary page evaluator remains the differential oracle.
 use super::*;
-use pages::{best_page_match, push_page, PageCandidate, ScoredPage};
+use pages::{best_page_match, push_page, PageCandidate, ScoreKey, ScoredPage};
 use std::sync::{
     atomic::{AtomicBool, Ordering as AtomicOrdering},
     Arc, Mutex, Weak,
@@ -40,7 +40,8 @@ struct Candidate {
     page: Option<usize>,
     /// Alias spelling, virtual name, or None for the physical page's name.
     name: Option<String>,
-    tie: String,
+    /// Explicit tie key for alias/virtual rows; None borrows the physical page's rel_path.
+    tie: Option<String>,
 }
 
 impl CompletionCache {
@@ -165,7 +166,7 @@ impl CompletionCache {
             (state.files, state.pool) = candidates(graph, plan);
         }
         let files = Arc::clone(&state.files);
-        let mut heap = BinaryHeap::new();
+        let mut heap: BinaryHeap<ScoredPage> = BinaryHeap::new();
         let mut index = 0;
         state.pool.retain(|candidate| {
             let name = candidate
@@ -177,20 +178,35 @@ impl CompletionCache {
             else {
                 return false;
             };
-            push_page(
-                &mut heap,
-                branch.limit,
-                ScoredPage {
-                    from_content: false,
-                    score: base - name.len() as i32,
-                    match_class: class,
-                    matched_text,
-                    matched_alias: None,
-                    tie_key: candidate.tie.clone(),
-                    candidate: PageCandidate::File(index),
-                    content_text: None,
-                },
-            );
+            let score = base - name.len() as i32;
+            let tie = candidate
+                .tie
+                .as_deref()
+                .unwrap_or_else(|| files[candidate.page.unwrap()].rel_path_str());
+            let key = ScoreKey {
+                from_content: false,
+                match_class: class,
+                score,
+                tie_key: tie,
+            };
+            if branch.limit > 0
+                && (heap.len() < branch.limit || heap.peek().is_some_and(|w| key < w.key()))
+            {
+                push_page(
+                    &mut heap,
+                    branch.limit,
+                    ScoredPage {
+                        from_content: false,
+                        score,
+                        match_class: class,
+                        matched_text,
+                        matched_alias: None,
+                        tie_key: tie.to_owned(),
+                        candidate: PageCandidate::File(index),
+                        content_text: None,
+                    },
+                );
+            }
             index += 1;
             true
         });
@@ -231,30 +247,41 @@ impl CompletionCache {
 /// No evidence, page-property hydration or full-result sort for completion.
 fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, Vec<Candidate>) {
     let files = graph.page_list_arc();
-    let mut have: HashSet<String> = files.iter().map(|p| page_key(&p.name)).collect();
+    let mut have: HashSet<String> = HashSet::with_capacity(files.len());
+    have.extend(files.iter().map(|p| page_key(&p.name).into_string()));
     let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
     for (alias, _, owner) in graph.page_alias_spellings_with_owners() {
         aliases.entry(owner).or_default().push(alias);
     }
-    let mut pool = Vec::new();
+    let mut pool = Vec::with_capacity(files.len() + aliases.len());
+    let has_aliases = !aliases.is_empty();
     for (index, page) in files.iter().enumerate() {
         pool.push(Candidate {
             page: Some(index),
             name: None,
-            tie: page.rel_path_str().to_owned(),
+            tie: None,
         });
-        for alias in aliases.get(page.rel_path_str()).into_iter().flatten() {
-            let key = page_key(alias);
-            if have.insert(key.clone()) {
-                pool.push(Candidate {
-                    page: Some(index),
-                    name: Some(alias.clone()),
-                    tie: format!("{key}:{}", page.rel_path_str()),
-                });
+        if has_aliases {
+            for alias in aliases.get(page.rel_path_str()).into_iter().flatten() {
+                let key = page_key(alias).into_string();
+                if have.insert(key.clone()) {
+                    pool.push(Candidate {
+                        page: Some(index),
+                        name: Some(alias.clone()),
+                        tie: Some(format!("{key}:{}", page.rel_path_str())),
+                    });
+                }
             }
         }
     }
-    have.extend(aliases.values().flatten().map(|a| page_key(a)));
+    if has_aliases {
+        have.extend(
+            aliases
+                .values()
+                .flatten()
+                .map(|a| page_key(a).into_string()),
+        );
+    }
     let referenced = graph.referenced_names_for_completion(
         plan.editor_reference_baseline
             .as_ref()
@@ -266,12 +293,12 @@ fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, V
         .copied()
         .chain(referenced.iter().map(|n| n.as_ref()))
     {
-        let key = page_key(name);
-        if !have.contains(&key) {
+        let key = tine_base::key_fold::FoldedKey::new(name);
+        if !have.contains(key.as_str()) {
             pool.push(Candidate {
                 page: None,
                 name: Some(name.to_owned()),
-                tie: key,
+                tie: Some(key.into_page_key().into_string()),
             });
         }
     }

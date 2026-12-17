@@ -1,4 +1,5 @@
 use super::*;
+use tine_config::date::JournalDate;
 use tine_names::PageKind;
 use tine_store::io_error::store_error;
 
@@ -129,9 +130,12 @@ fn feed_and_upcoming_agree_with_direct_day_selection() {
             let feed = journal_feed_page(source, 32, None, None, true).unwrap();
             for (year, rows) in [(2000, &feed.pages), (2099, &feed.upcoming)] {
                 for date in 1..=5 {
-                    let day = Day(year * 10000 + 100 + date);
+                    let day = Day::from_ordinal(year * 10000 + 100 + date).unwrap();
                     let direct = get_journal_day(source, day).unwrap().page.unwrap();
-                    let row = rows.iter().find(|row| row.day == Some(day.0)).unwrap();
+                    let row = rows
+                        .iter()
+                        .find(|row| row.day == Some(day.ordinal()))
+                        .unwrap();
                     if late_delivery
                         && matches!(source, PageSource::Live(_))
                         && year == 2099
@@ -195,7 +199,12 @@ fn upcoming_claim_rows_read_no_future_bodies() {
     // until the watcher publishes the file.
     std::fs::write(root.path().join("pages/2099-01-25.md"), "- delivered\n").unwrap();
     let before = snapshot();
-    let rows = upcoming_days(PageSource::Live(&store), &referenced, 20261102).unwrap();
+    let rows = upcoming_days(
+        PageSource::Live(&store),
+        &referenced,
+        Day::from_ordinal(20261102).unwrap(),
+    )
+    .unwrap();
     let after = snapshot();
     assert_eq!(rows.len(), 25);
     assert!(rows.last().unwrap().proposed.is_some());
@@ -211,12 +220,10 @@ fn upcoming_claim_rows_read_no_future_bodies() {
 
 fn virtual_day(store: &Store, day: Day) -> PageWire {
     let config = store.config();
-    let title = config
-        .journal_format()
-        .title(JournalDate::from_ordinal(day.0));
+    let title = config.journal_format().title(day.date());
     PageWire {
-        id: store.journal_id(day, false),
-        day: Some(day.0),
+        id: store.day_file_or_proposal(day),
+        day: Some(day.ordinal()),
         proposed: None,
         doc: tine_core::model::PageDto {
             name: title.clone(),
@@ -368,9 +375,10 @@ fn bounded_day_inventory_matches_full_inventory_for_configured_titles() {
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
         for day in days {
-            let stem = JournalDate::from_ordinal(day).file_stem();
+            let d = Day::from_ordinal(day).unwrap();
+            let stem = d.date().file_stem();
             assert_eq!(
-                graph.journal_file_id(Day(day)),
+                graph.journal_file_id(d),
                 Some(&PageId::from(format!("journals/{stem}.md")))
             );
         }
@@ -379,30 +387,23 @@ fn bounded_day_inventory_matches_full_inventory_for_configured_titles() {
             .0
             .iter()
             .filter_map(|entry| {
-                let tine_names::Resolved::Existing { id, .. } = &entry.target else {
-                    return None;
-                };
+                let id = entry.target.claimant()?;
                 entry.is_journal.then_some((entry.day?, id.clone()))
             })
             .collect();
         for before in [19990101, 20000101, 20000102, 20001102, 20010101] {
             for limit in [0, 1, 3, 10] {
                 let actual: Vec<_> = graph
-                    .inventory(tine_store::InventoryScope::JournalFilesBefore {
-                        before: Day(before),
-                        limit,
-                    })
+                    .inventory(tine_store::InventoryScope::JournalFilesBefore { before, limit })
                     .0
                     .iter()
                     .map(|entry| {
-                        let tine_names::Resolved::Existing { id, .. } = &entry.target else {
-                            panic!("file target");
-                        };
+                        let id = entry.target.claimant().expect("file target");
                         (entry.day.unwrap(), id.clone())
                     })
                     .collect();
                 let expected: Vec<_> = full
-                    .range(..Day(before))
+                    .range(..Day::from_ordinal(before).unwrap())
                     .rev()
                     .take(limit)
                     .map(|(&day, id)| (day, id.clone()))
@@ -497,8 +498,9 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
     // Frozen pre-GF4 algorithm: blocking inventory, descending union,
     // direct body reads with virtual fallback, and first-page Upcoming.
     let legacy = |limit, before_day| {
-        let as_of_day = today.ordinal_key();
-        let (entries, unreadable) = feed_days_through(&store, Day(as_of_day)).unwrap();
+        let as_of = Day::from_date(today);
+        let as_of_day = as_of.ordinal();
+        let (entries, unreadable) = feed_days_through(&store, as_of).unwrap();
         let referenced: std::collections::BTreeSet<_> = store
             .whole_graph()
             .unwrap()
@@ -508,9 +510,9 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
             .filter_map(|e| e.day)
             .collect();
         let mut days: BTreeMap<_, _> = entries.into_iter().collect();
-        for day in referenced.iter().filter(|d| d.0 <= as_of_day) {
+        for day in referenced.iter().filter(|d| d.ordinal() <= as_of_day) {
             days.entry(*day)
-                .or_insert_with(|| store.journal_id(*day, false));
+                .or_insert_with(|| store.day_file_or_proposal(*day));
         }
         let by_id: BTreeMap<_, _> = days.iter().map(|(day, id)| (id.clone(), *day)).collect();
         let mut page = collect_feed_page(
@@ -534,7 +536,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
             page.unreadable.splice(0..0, unreadable);
             page.upcoming = referenced
                 .into_iter()
-                .filter(|d| d.0 > as_of_day)
+                .filter(|d| d.ordinal() > as_of_day)
                 .map(|d| virtual_day(&store, d))
                 .collect();
         }
@@ -628,8 +630,9 @@ fn scroll_steps_page_from_the_day_index_and_match_the_listing() {
         };
         // The former step: the same request answered from the listing.
         let legacy_step = |limit, before: i64| {
-            let as_of_day = JournalDate::today().ordinal_key();
-            let (entries, _) = feed_days_through(&store, Day(as_of_day)).unwrap();
+            let as_of = Day::today();
+            let as_of_day = as_of.ordinal();
+            let (entries, _) = feed_days_through(&store, as_of).unwrap();
             let days: BTreeMap<_, _> = entries.into_iter().collect();
             collect_feed_page(
                 days.into_iter().rev().collect(),
@@ -702,7 +705,8 @@ fn realistic_graph_scroll_steps() {
         .unwrap()
         .0;
     store.whole_graph().unwrap();
-    let as_of_day = JournalDate::today().ordinal_key();
+    let as_of = Day::today();
+    let as_of_day = as_of.ordinal();
     let opened = feed_page_through(&store, 3, None, None, true).unwrap();
     let mut cursors = Vec::new();
     let mut cursor = opened.next_before_day;
@@ -718,12 +722,12 @@ fn realistic_graph_scroll_steps() {
     // The former step's day list: a directory listing per step.
     let t = std::time::Instant::now();
     for _ in &cursors {
-        std::hint::black_box(feed_days_through(&store, Day(as_of_day)).unwrap());
+        std::hint::black_box(feed_days_through(&store, as_of).unwrap());
     }
     let old_days = t.elapsed() / cursors.len() as u32;
     let t = std::time::Instant::now();
     for &before in &cursors {
-        let (entries, _) = feed_days_through(&store, Day(as_of_day)).unwrap();
+        let (entries, _) = feed_days_through(&store, as_of).unwrap();
         let days: BTreeMap<_, _> = entries.into_iter().collect();
         let page = collect_feed_page(
             days.into_iter().rev().collect(),
@@ -746,10 +750,7 @@ fn realistic_graph_scroll_steps() {
     let t = std::time::Instant::now();
     for &before in &cursors {
         std::hint::black_box(
-            graph.inventory(tine_store::InventoryScope::JournalFilesBefore {
-                before: Day(before),
-                limit: 4,
-            }),
+            graph.inventory(tine_store::InventoryScope::JournalFilesBefore { before, limit: 4 }),
         );
     }
     let new_days = t.elapsed() / cursors.len() as u32;

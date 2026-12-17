@@ -19,6 +19,6 @@ export { DiskOrMineChoice } from "./DiskOrMineChoice";
 export { ExternalChangeBar } from "./ExternalChangeBar";
 export { ConflictFileRow } from "./JournalConflictFileRow";
 export { JournalFeedDays } from "./JournalFeedDays";
-export { PageLoadError, createPinnedPathRecovery, obsoleteJournalName, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
+export { PageLoadError, createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal } from "./pageLoadRecovery";
 export { captureReadingViewport, readingScrollerSelector } from "./readingViewportAnchor";
 export { previewItems } from "./previewItems";

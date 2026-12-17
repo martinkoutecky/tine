@@ -1107,13 +1107,10 @@ impl HostIo for ProductionIo {
 
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {
         self.check_path(&self.page_path(page))?;
-        let twin =
-            crate::transaction::alternate_extension_twin(&self.page_path(page)).map_err(failure)?;
-        Ok(twin.map(|path| {
-            tine_files::GraphPath::relative_or_native(self.bound.root(), &path)
-                .to_string_lossy()
-                .into_owned()
-        }))
+        let page_id = tine_names::PageId::from(self.spellings.spelling(page));
+        let twin = crate::transaction::probe_collision_paths(self.bound.root(), &page_id)
+            .map_err(failure)?;
+        Ok(twin.map(|id| id.as_str().to_owned()))
     }
 
     fn page_owner(

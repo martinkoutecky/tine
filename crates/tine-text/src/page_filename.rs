@@ -1,8 +1,8 @@
 //! Reversible Logseq page filename codec shared by native graph operations and wasm.
 //! No parsing, filesystem, or graph state; each call costs O(input bytes).
 
+use crate::block_regions;
 use tine_base::graph_paths::portable_part;
-use tine_text::block_regions;
 
 /// Interpret an accepted link, using the decoded stem for a non-asset file
 /// candidate. The graph's file-name format determines whether `a.b.org`

@@ -1,7 +1,6 @@
 //! Duplicate-journal conflict listing.
 
 use std::io;
-use tine_config::date::JournalDate;
 use tine_core::model::{JournalConflict, JournalFile};
 use tine_store::{Area, Store};
 
@@ -24,9 +23,10 @@ pub fn journal_conflicts(store: &Store) -> io::Result<Vec<JournalConflict>> {
         .collect())
 }
 
-/// [`journal_conflicts`], each with a spelling that names its day even when
-/// a short-year title is shared across centuries.
-pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, JournalConflict)>> {
+/// [`journal_conflicts`], each paired with its validated [`tine_names::Day`].
+pub(crate) fn journal_conflict_days(
+    store: &Store,
+) -> io::Result<Vec<(tine_names::Day, JournalConflict)>> {
     let (files, _) = tine_store::parsed_text::area_listing(store, Area::Journals)?;
     let fmt = store.config().journal_format();
     let mut conflicts = Vec::new();
@@ -51,16 +51,12 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
                 preview_error,
             });
         }
-        let date = JournalDate::from_ordinal(day.0);
+        let date = day.date();
         let title = fmt.title(date);
-        let spelling = fmt.identifying_spelling(date);
         // A read error only loses the ranking. The listing order below still
         // names a keeper.
         let opened = store
-            .page_named(tine_names::Request::legacy(
-                &spelling,
-                tine_names::PageKind::Journal,
-            ))
+            .page_named(&tine_names::day(day))
             .ok()
             .flatten()
             .map(|read| read.id.as_str().to_owned());
@@ -70,7 +66,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             let claimant = |file: &JournalFile| tine_names::PageEntry {
                 name: title.clone(),
                 kind: tine_names::PageKind::Journal,
-                date_key: Some(day.0),
+                date_key: Some(day.ordinal()),
                 rel_path: Some(tine_names::PageId::from(file.path.as_str())),
                 path: Default::default(),
             };
@@ -82,7 +78,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             file.canonical = opened.as_deref().map_or(i == 0, |path| path == file.path);
         }
         conflicts.push((
-            spelling,
+            day,
             JournalConflict {
                 title,
                 files: journal_files,

@@ -110,7 +110,7 @@ impl RealPageNames {
         })
     }
     pub fn update(&mut self, entry: &PageEntry, added: bool) {
-        let key = page_key(&entry.name);
+        let key = page_key(&entry.name).into_string();
         let mut bucket = self.claimants.get(&key).cloned().unwrap_or_default();
         if added {
             bucket.insert(entry.path.clone(), entry.clone());

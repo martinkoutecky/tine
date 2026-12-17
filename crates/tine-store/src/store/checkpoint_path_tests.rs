@@ -1,6 +1,5 @@
 //! GH #905: an external move must retire the checkpoint's old path.
 use super::*;
-use tine_names::Request;
 
 #[test]
 fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
@@ -27,16 +26,14 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
             false,
         );
     }
-    match store
-        .whole_graph()
-        .unwrap()
-        .resolve(Request::legacy("A", PageKind::Page))
     {
-        Resolved::Existing { id, others, .. } => {
-            assert_eq!(id.as_str(), "pages/sub/A.md");
-            assert!(others.is_empty());
-        }
-        _ => panic!("the actual file must open"),
+        let view = store.whole_graph().unwrap();
+        let target = view.resolve(&tine_names::persisted_page("A"));
+        assert_eq!(
+            target.claimant().map(PageId::as_str),
+            Some("pages/sub/A.md")
+        );
+        assert!(target.alternates().is_empty());
     }
     store.close();
 }
@@ -56,7 +53,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let store = open_cp(root.path(), &cp);
     store.whole_graph_reconciled().unwrap();
     let read = store
-        .page_named(Request::legacy("Survey test", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Survey test"))
         .unwrap()
         .unwrap();
     assert_eq!(read.id.as_str(), old_path);
@@ -70,16 +67,18 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let store = open_cp(root.path(), &cp);
     let view = store.whole_graph_reconciled().unwrap();
     assert_eq!(load_outcome(&store), "loaded");
-    match view.resolve(Request::legacy("Survey test", PageKind::Page)) {
-        Resolved::Existing { id, others, .. } => {
-            assert_eq!(id.as_str(), new_path);
-            assert!(others.is_empty(), "stale claimant: {others:?}");
-        }
-        _ => panic!("moved page must resolve to its real file"),
+    {
+        let target = view.resolve(&tine_names::persisted_page("Survey test"));
+        assert_eq!(target.claimant().map(PageId::as_str), Some(new_path));
+        assert!(
+            target.alternates().is_empty(),
+            "stale claimant: {:?}",
+            target.alternates()
+        );
     }
     assert_eq!(
         store
-            .page_named(Request::legacy("Survey test", PageKind::Page))
+            .page_named(&tine_names::persisted_page("Survey test"))
             .unwrap()
             .unwrap()
             .id
@@ -96,10 +95,13 @@ fn an_external_move_while_closed_retires_every_old_path() {
         new_path
     );
     let entries = view.inventory(crate::InventoryScope::All);
-    assert!(!entries.0.iter().any(|entry| match &entry.target {
-        Resolved::Existing { id, others, .. } =>
-            id.as_str() == old_path || others.iter().any(|id| id.as_str() == old_path),
-        _ => false,
+    assert!(!entries.0.iter().any(|entry| {
+        entry.target.is_existing()
+            && entry
+                .target
+                .all_claimants()
+                .iter()
+                .any(|id| id.as_str() == old_path)
     }));
     store.close();
 }
@@ -135,19 +137,20 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     let store = open_cp(root.path(), &cp);
     let view = store.whole_graph_reconciled().unwrap();
     assert_eq!(load_outcome(&store), "decode");
-    match view.resolve(Request::legacy("A", PageKind::Page)) {
-        Resolved::Existing { id, others, .. } => {
-            assert_eq!(id.as_str(), "pages/sub/A.md");
-            assert!(
-                others.is_empty(),
-                "the absent cache row is not a physical twin"
-            );
-        }
-        _ => panic!("real file must open"),
+    {
+        let target = view.resolve(&tine_names::persisted_page("A"));
+        assert_eq!(
+            target.claimant().map(PageId::as_str),
+            Some("pages/sub/A.md")
+        );
+        assert!(
+            target.alternates().is_empty(),
+            "the absent cache row is not a physical twin"
+        );
     }
     assert_eq!(
         store
-            .page_named(Request::legacy("A", PageKind::Page))
+            .page_named(&tine_names::persisted_page("A"))
             .unwrap()
             .unwrap()
             .id
@@ -204,9 +207,14 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         let store = open_cp(root.path(), &cp);
         let view = store.whole_graph_reconciled().unwrap();
         assert_eq!(load_outcome(&store), "decode", "{site}");
-        assert!(
-            matches!(view.resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
-        );
+        {
+            let target = view.resolve(&tine_names::persisted_page("A"));
+            assert_eq!(
+                target.claimant().map(PageId::as_str),
+                Some("pages/sub/A.md")
+            );
+            assert!(target.alternates().is_empty());
+        }
         assert_eq!(fs::read(&real).unwrap(), bytes);
         assert!(!root.path().join("pages/A.md").exists());
         assert!(matches!(
@@ -237,14 +245,26 @@ fn a_sync_style_move_while_running_retires_the_old_path() {
     )
     .unwrap();
     store.refresh(Depth::Stamps).unwrap();
-    assert!(
-        matches!(store.whole_graph().unwrap().resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { others, .. } if others.len() == 1)
+    assert_eq!(
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("A"))
+            .alternates()
+            .len(),
+        1
     );
     fs::remove_file(root.path().join("pages/A.md")).unwrap();
     store.refresh(Depth::Stamps).unwrap();
-    assert!(
-        matches!(store.whole_graph().unwrap().resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
-    );
+    {
+        let view = store.whole_graph().unwrap();
+        let target = view.resolve(&tine_names::persisted_page("A"));
+        assert_eq!(
+            target.claimant().map(PageId::as_str),
+            Some("pages/sub/A.md")
+        );
+        assert!(target.alternates().is_empty());
+    }
     store.close();
 }
 

@@ -113,7 +113,11 @@ impl BrowserGraph {
     pub fn create_written_page_json(&mut self, text: &str) -> Result<String, JsValue> {
         let (id, proposal) = tine_ops::pages::written_create_target(&self.view, text);
         let change = if let Some(proposal) = proposal {
-            if !self.view.vacant_page_path(&id) {
+            let answer = self.view.resolve_written(text);
+            let vacant = answer
+                .proposal()
+                .is_some_and(|p| self.view.names().is_vacant(p));
+            if !vacant {
                 return Err(js_error("the proposed file is occupied"));
             }
             let (_, change) = self
@@ -154,7 +158,11 @@ impl BrowserGraph {
         let source = PageSource::View(&self.view);
         wire(
             match day {
-                Some(day) => page_read_wire::get_journal_day(source, tine_store::Day(day)),
+                Some(day) => {
+                    let day = tine_names::Day::from_ordinal(day)
+                        .map_err(|error| js_error(error.to_string()))?;
+                    page_read_wire::get_journal_day(source, day)
+                }
                 None => page_read_wire::get_page_by_path(source, PageId::from(path)),
             }
             .map_err(|error| js_error(format!("{error:?}")))?,

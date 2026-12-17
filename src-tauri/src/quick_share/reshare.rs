@@ -49,7 +49,7 @@ fn legacy_summary(bytes: &[u8]) -> Result<(String, String, Vec<String>), QsError
 fn names_by_key(names: impl IntoIterator<Item = String>) -> BTreeMap<String, String> {
     names
         .into_iter()
-        .map(|name| (page_key(&name), name))
+        .map(|name| (page_key(&name).into_string(), name))
         .collect()
 }
 

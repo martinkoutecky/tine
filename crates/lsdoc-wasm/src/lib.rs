@@ -54,7 +54,7 @@ pub fn last_panic() -> String {
 /// Native page-name key: O(name bytes), no I/O; Rust trim/lowercase/slashes/NFC.
 #[wasm_bindgen]
 pub fn page_identity_key(name: &str) -> String {
-    tine_names::page_key(name)
+    tine_names::page_key(name).into_string()
 }
 
 /// Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
@@ -321,7 +321,7 @@ pub fn reference_target_name(
     filename_candidates: bool,
     legacy_file_names: bool,
 ) -> Option<String> {
-    tine_outline::page_filename::reference_target_name(
+    tine_text::page_filename::reference_target_name(
         kind,
         value,
         label,
@@ -1185,53 +1185,34 @@ pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
     .unwrap()
 }
 
-/// Write an asset destination in O(name bytes).
-#[wasm_bindgen]
-pub fn asset_destination(name: &str) -> String {
-    tine_core::local_target::asset_destination(name)
-}
-
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
 #[wasm_bindgen]
 pub fn pdf_asset_file(path: &str) -> String {
-    tine_core::local_target::pdf_asset_file(path)
+    tine_names::link::pdf_asset_file(path)
 }
 
-/// The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+/// The one scheme-route rule's bound (`tine_names::link`): callers pass
 /// at most this many leading bytes, as every answer depends only on them.
 #[wasm_bindgen]
 pub fn link_scheme_prefix_bytes() -> u32 {
-    tine_core::link_scheme::ROUTE_PREFIX_BYTES as u32
+    tine_names::link::ROUTE_PREFIX_BYTES as u32
 }
 
 /// The anchor route of a destination (relative, web, mail, file, drive,
 /// defer, drop as 0–6). A number: no allocation back. O(prefix bytes).
 #[wasm_bindgen]
 pub fn link_anchor_route(dest: &str) -> u32 {
-    tine_core::link_scheme::anchor_route_code(dest)
-}
-
-/// The browser-resource route of a raw HTML resource (local candidate,
-/// browser, drop as 0–2). O(prefix bytes).
-#[wasm_bindgen]
-pub fn link_preview_route(dest: &str) -> u32 {
-    tine_core::link_scheme::preview_resource_code(dest)
-}
-
-/// The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
-#[wasm_bindgen]
-pub fn link_scheme(dest: &str) -> Option<String> {
-    tine_core::link_scheme::link_scheme(dest)
+    tine_names::link::anchor_route_code(dest)
 }
 
 /// The one owner of "which local target does this destination name". A parser
 /// link node arrives as its `url` fields. `url_type` is 0 for a plain text
 /// destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
 /// 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
-/// orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+/// orders are `src/names/link.ts`'s. These modes return `Link` JSON.
 /// PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
 /// the owner in `link` without a protocol, returning a name or empty string.
-/// Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+/// Invalid requests return `null`.
 #[wasm_bindgen]
 pub fn local_target_json(
     url_type: u32,
@@ -1242,8 +1223,8 @@ pub fn local_target_json(
 ) -> String {
     use lsdoc::ast::Url;
     use std::mem::take;
-    use tine_core::local_target::{local_target, Destination, Origin};
-    // The order `src/localTarget.ts` sends.
+    use tine_names::link::{classify, Destination, Origin};
+    // The order `src/names/link.ts` sends.
     const ORIGINS: [Origin; 7] = [
         Origin::MdLink,
         Origin::MdEmbed,
@@ -1261,8 +1242,7 @@ pub fn local_target_json(
             && (url_type == 7
                 || tine_base::format::Format::from_path(page.as_str().as_ref()).is_org())
         {
-            return tine_core::local_target::icon_asset(&v, page, url_type == 8)
-                .unwrap_or_default();
+            return tine_names::link::icon_asset(&v, page, url_type == 8).unwrap_or_default();
         }
     }
     let url = match url_type {
@@ -1279,7 +1259,109 @@ pub fn local_target_json(
         Some(url) => Destination::Link { url },
         None => Destination::Text(&v),
     };
-    local_target(dest, origin).to_json()
+    classify(dest, origin).to_json()
+}
+
+#[wasm_bindgen]
+pub fn link_has_web_prefix(dest: &str) -> bool {
+    tine_names::link::has_web_url_prefix(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_media_http_allowed(value: &str, protocol: &str, has_host: bool) -> bool {
+    tine_names::link::media_http_allowed(value, protocol, has_host)
+}
+
+#[wasm_bindgen]
+pub fn link_browser_handoff(
+    dest: &str,
+    confirmed_scheme: Option<String>,
+    same_origin: bool,
+    resolved_href: Option<String>,
+    valid_url: bool,
+) -> String {
+    tine_names::link::browser_handoff(
+        dest,
+        confirmed_scheme.as_deref(),
+        same_origin,
+        resolved_href.as_deref(),
+        valid_url,
+    )
+    .err()
+    .unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn link_published_asset_url(name: &str) -> Option<String> {
+    tine_names::link::AssetName::export_url(name)
+}
+
+#[wasm_bindgen]
+pub fn link_file_target(dest: &str) -> Option<String> {
+    use tine_names::link::{FileTarget, OutsideReason};
+    tine_names::link::file_link_target(dest).map(|t| match t {
+        FileTarget::Graph { path } => format!("g{path}"),
+        FileTarget::Outside { reason, path } => format!(
+            "{}{path}",
+            if reason == OutsideReason::Absolute {
+                'a'
+            } else {
+                'e'
+            }
+        ),
+    })
+}
+
+#[wasm_bindgen]
+pub fn link_resolve_file(kind: &str, path: String, root: &str) -> String {
+    use tine_names::link::{OutsideReason, Route};
+    let route = match kind {
+        "absolute" => Route::OutsideFile {
+            path,
+            reason: OutsideReason::Absolute,
+        },
+        "escapes" => Route::OutsideFile {
+            path,
+            reason: OutsideReason::Escapes,
+        },
+        _ => Route::GraphFile { path },
+    };
+    tine_names::link::resolve_file(&route, root).unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn link_file_path_url(path: &str) -> String {
+    tine_names::link::file_path_url(path)
+}
+
+#[wasm_bindgen]
+pub fn link_external_pdf_path(dest: &str) -> Option<String> {
+    tine_names::link::external_pdf_path(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_relative_pdf_url(
+    dest: &str,
+    is_absolute: bool,
+    target_path: &str,
+    root: &str,
+) -> Option<String> {
+    tine_names::link::relative_pdf_url_parts(dest, is_absolute, target_path, root)
+}
+
+#[wasm_bindgen]
+pub fn link_preview_resource(dest: &str) -> u32 {
+    tine_names::link::preview_resource(dest) as u32
+}
+
+#[wasm_bindgen]
+pub fn link_scheme_name(dest: &str) -> Option<String> {
+    tine_names::link::link_scheme(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_asset_destination(name: &str) -> String {
+    tine_names::link::asset_destination(name)
 }
 
 /// Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
@@ -1291,14 +1373,54 @@ pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
 /// PDF identity with the existing preview/native suffix policy. O(filename bytes).
 #[wasm_bindgen]
 pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
+    use tine_ops::pdf_key::PdfSuffix;
     tine_ops::pdf_key::asset_key(
         filename,
         if preview {
-            tine_ops::pdf_key::PdfSuffix::Preview
+            PdfSuffix::Preview
         } else {
-            tine_ops::pdf_key::PdfSuffix::Native
+            PdfSuffix::Native
         },
     )
+}
+
+/// Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.
+#[wasm_bindgen]
+pub fn tag_members(candidates: Vec<String>) -> Vec<String> {
+    tine_text::tags::members(candidates.iter().map(String::as_str))
+}
+
+/// Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
+#[wasm_bindgen]
+pub fn tag_member_key(trimmed: &str) -> String {
+    tine_text::tags::fold(trimmed)
+}
+
+/// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
+#[wasm_bindgen]
+pub fn dto_authored_id(entries: Vec<String>) -> Option<String> {
+    tine_text::authored::AuthoredId::of_flat_properties(&entries).map(|id| id.as_str().to_owned())
+}
+
+/// Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
+#[wasm_bindgen]
+pub fn highlight_page_name(asset_key: &str) -> String {
+    tine_names::HighlightName::from_asset(asset_key).into_string()
+}
+
+/// Strip the `hls__` prefix from a highlight page name, or return `None`.
+#[wasm_bindgen]
+pub fn highlight_page_asset(page_name: &str) -> Option<String> {
+    tine_names::HighlightName::parse(page_name).map(|h| h.asset().to_owned())
+}
+
+/// Non-empty namespace ancestor prefixes of `name` in ascending length order
+/// (`tine_names::namespace_prefixes`).
+#[wasm_bindgen]
+pub fn namespace_ancestors(name: &str) -> Vec<String> {
+    tine_names::namespace_prefixes(name)
+        .map(str::to_owned)
+        .collect()
 }
 #[cfg(feature = "core")]
 mod browser_graph;

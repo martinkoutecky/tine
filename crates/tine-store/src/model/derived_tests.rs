@@ -10,8 +10,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use tine_names::Request;
-use tine_names::{PageId, Resolved};
+use tine_names::PageId;
 
 fn graph(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<Store>) {
     let temp = tempfile::tempdir().unwrap();
@@ -91,17 +90,21 @@ fn publish(store: &Store, key: &str, bytes: Option<&str>) {
 
 /// The canonical claimant the published snapshot resolves `name` to.
 fn resolves(store: &Store, name: &str, journal: bool) -> Option<(String, Vec<String>)> {
-    match store
-        .whole_graph()
-        .unwrap()
-        .resolve(Request::legacy(name, PageKind::from_journal(journal)))
-    {
-        Resolved::Existing { id, others, .. } => Some((
-            id.as_str().to_owned(),
-            others.iter().map(|id| id.as_str().to_owned()).collect(),
-        )),
-        _ => None,
-    }
+    let view = store.whole_graph().unwrap();
+    let target = view.resolve(&if journal {
+        tine_names::persisted_journal(name)
+    } else {
+        tine_names::persisted_page(name)
+    });
+    let id = target.claimant()?;
+    Some((
+        id.as_str().to_owned(),
+        target
+            .alternates()
+            .iter()
+            .map(|id| id.as_str().to_owned())
+            .collect(),
+    ))
 }
 
 fn page(store: &Store, name: &str) -> Option<String> {
@@ -638,7 +641,12 @@ fn a_journal_only_the_capture_names_joins_the_day_index() {
         Some(PageId::from(key)),
         "the page list names the day"
     );
-    assert_eq!(store.journal_id(crate::Day(20310601), false).as_str(), key);
+    assert_eq!(
+        store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20310601).unwrap())
+            .as_str(),
+        key
+    );
     drop(view);
     store.close();
 }

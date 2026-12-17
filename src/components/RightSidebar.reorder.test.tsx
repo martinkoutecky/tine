@@ -12,7 +12,8 @@ import { answerOpensFromDocument } from "../document/host/documentHost.test.supp
 import { Block } from "../render/BlockView";
 import { loadSingle } from "../document/workingSet";
 import { current } from "../navigation";
-import { applySidebarSession, openPageInSidebar, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";
+import { fromRow, resolveForPlacement } from "../names";
+import { applySidebarSession, openSidebarTarget, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";
 import { rowReorderClickSuppressed } from "./rowReorder";
 import { RightSidebar } from "./RightSidebar";
 import type { PageDto } from "../types";
@@ -120,13 +121,13 @@ describe("right-sidebar drag reorder (GH #211)", () => {
   });
   it("GH #677 reopening a page or block promotes and focuses one existing card", async () => {
     const { root, dispose, names } = mountThreePages();
-    openPageInSidebar("Gamma");
+    openSidebarTarget(resolveForPlacement(fromRow({ name: "Gamma", pageKind: "page" })));
     await vi.waitFor(() => expect(document.activeElement?.closest(".rs-item")).toBe(root.querySelector(".rs-item")));
     expect(names()).toEqual(["Gamma", "Alpha", "Beta"]);
     expect(root.querySelectorAll(".rs-item")).toHaveLength(3);
     expect(document.activeElement?.closest(".rs-item")).toBe(root.querySelector(".rs-item"));
     openBlockInSidebar({ uuid: "Alpha-root", page: "Alpha", pageKind: "page" });
-    openPageInSidebar("Beta");
+    openSidebarTarget(resolveForPlacement(fromRow({ name: "Beta", pageKind: "page" })));
     openBlockInSidebar({ uuid: "Alpha-root", page: "Alpha", pageKind: "page" });
     await vi.waitFor(() => expect(document.activeElement?.closest(".rs-item")).toBe(root.querySelector(".rs-item")));
     expect(rightSidebar()[0]).toMatchObject({ kind: "block", uuid: "Alpha-root", collapsed: false });

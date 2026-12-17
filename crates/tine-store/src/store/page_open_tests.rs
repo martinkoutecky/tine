@@ -6,7 +6,6 @@ use super::*;
 use crate::model::{GRAPH_LIST_CALLS, GRAPH_PREAMBLE_READS};
 use std::sync::mpsc;
 use std::time::Duration;
-use tine_names::Request;
 
 fn old() -> SystemTime {
     SystemTime::now() - Duration::from_secs(3600)
@@ -67,7 +66,7 @@ fn get_page_promptly(store: &Arc<Store>, name: &str) -> Option<PageRead> {
     let (send, receive) = mpsc::channel();
     let (store, name) = (Arc::clone(store), name.to_owned());
     std::thread::spawn(move || {
-        let _ = send.send(store.page_named(Request::legacy(&name, PageKind::Page)));
+        let _ = send.send(store.page_named(&tine_names::persisted_page(&name)));
     });
     receive
         .recv_timeout(Duration::from_secs(2))
@@ -148,7 +147,7 @@ fn a_page_open_before_ready_needs_neither_the_load_nor_the_writer() {
     assert_eq!(read.doc.blocks[0].raw, "page 3 [[P0]]");
     // A title-only name is still found by its claimant, not reported absent.
     let titled = store
-        .page_named(Request::legacy("Named", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Named"))
         .unwrap()
         .unwrap();
     assert_eq!(titled.id.as_str(), "pages/Titled.md");

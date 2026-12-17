@@ -1,5 +1,4 @@
 use super::*;
-use tine_names::{PageKind, Request};
 
 /// GH #908: all CLI read verbs share the app's graph-text scope, including
 /// the indexes and memoized answers restored from a headless checkpoint.
@@ -297,14 +296,12 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
     }
     for name in names {
         assert!(
-            matches!(
-                graph
-                    .store
-                    .whole_graph()
-                    .unwrap()
-                    .resolve(Request::legacy(&name, PageKind::Page)),
-                tine_names::Resolved::Existing { .. }
-            ),
+            graph
+                .store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page(&name))
+                .is_existing(),
             "completed rename lost {name}"
         );
         let deleted = verb(&slot, "page.delete", json!({"name":name,"yes":true})).unwrap();
@@ -824,8 +821,8 @@ fn a_cli_add_to_an_alias_added_while_closed_lands_in_its_page_right_after_launch
         },
         |view| {
             assert_eq!(
-                view.resolve(Request::legacy("Zqx Alias", PageKind::Page))
-                    .page_owner(),
+                view.resolve(&tine_names::persisted_page("Zqx Alias"))
+                    .file(),
                 None
             )
         },
@@ -856,7 +853,13 @@ fn a_cli_delete_of_an_id_duplicated_while_closed_is_refused_right_after_launch()
     let launch = held_launch(
         &[("pages/a.md", page_a.as_str())],
         |root| std::fs::write(root.join("pages/c.md"), format!("- copy\n  id:: {ID}\n")).unwrap(),
-        |view| assert_eq!(view.block_pages(ID).len(), 1),
+        |view| {
+            assert_eq!(
+                view.authored_id_pages(&tine_text::authored::IdOperand::handle(ID))
+                    .len(),
+                1
+            )
+        },
     );
     let refused = launch
         .verb("block.delete", json!({"handle": ID}))

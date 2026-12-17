@@ -1,15 +1,16 @@
-//! The legacy typed request answers exactly as develop's typed request did,
-//! against a copy of develop's rule kept here: the stem reader, the typed
-//! bucket widened to both kinds when it holds the name, no alias step for a
-//! non-date journal request, and a journals-directory proposal for one.
+//! Persisted typed addresses (`persisted_page` / `persisted_journal`) answer
+//! identically to develop's typed request, against an independent copy of
+//! develop's rule kept here: the stem reader, the typed bucket widened to both
+//! kinds when it holds the name, no alias step for a non-date journal request,
+//! and a journals-directory proposal for one.
 use super::*;
 use tine_config::Config;
-use tine_names::NameClaims;
+use tine_names::{compare_page_claimants, propose, Claims, Day, ProposalOp, Target};
 
 /// Develop's `resolve_lookup` over `claim_lookup`, as the answer's kind and
 /// paths: `existing` (claimant first), `alias` (owners) or `absent` (proposal).
 fn develop_typed(
-    names: &NameClaims,
+    names: &Claims,
     config: &Config,
     format: &JournalFormat,
     name: &str,
@@ -23,56 +24,71 @@ fn develop_typed(
         Some(day) => entry.date_key == Some(day.ordinal_key()),
         None => lookup_kind == PageKind::Journal || entry.date_key.is_none(),
     };
-    let mut entries: Vec<PageEntry> = (names.bucket(&lookup, lookup_kind).iter())
-        .filter(|entry| holds(entry))
-        .cloned()
-        .collect();
+    let mut entries: Vec<PageEntry> = (names
+        .physical()
+        .discovered_claimants(&lookup, lookup_kind)
+        .into_iter())
+    .filter(|entry| holds(entry))
+    .collect();
     if !entries.is_empty() && day.is_none() {
         entries = names
-            .both_buckets(&lookup)
+            .claimants_named(&lookup)
             .into_iter()
             .filter(holds)
             .collect();
     }
     let paths = |ids: Vec<&PageId>| ids.iter().map(|id| id.as_str().to_owned()).collect();
-    if let Some(Resolved::Existing { id, others, .. }) =
-        Resolved::claimed(&config.journals_dir, &entries)
-    {
-        return (
-            "existing",
-            paths(std::iter::once(&id).chain(&others).collect()),
-        );
+    let mut ranked: Vec<&PageEntry> = entries.iter().collect();
+    ranked.sort_by(|a, b| compare_page_claimants(&config.journals_dir, a, b));
+    if let Some(winner) = ranked.first().and_then(|e| e.rel_path.as_ref()) {
+        let mut out = vec![winner.as_str().to_owned()];
+        for entry in ranked.iter().skip(1) {
+            if let Some(path) = &entry.rel_path {
+                if !out.iter().any(|p| p == path.as_str()) {
+                    out.push(path.as_str().to_owned());
+                }
+            }
+        }
+        return ("existing", out);
     }
     if kind != PageKind::Journal || day.is_some() {
-        let owners = names.alias_declarers(name, day);
+        let overlay = names.simulate_owners(name);
+        let owners = overlay.declarers();
         if !owners.is_empty() {
             return ("alias", paths(owners.iter().collect()));
         }
     }
     let ext = config.preferred_format.ext();
     let proposal = match (lookup_kind, day) {
-        (PageKind::Page, _) => match Resolved::absent_page(config, &lookup) {
-            Resolved::Absent { id, .. } => id.as_str().to_owned(),
-            _ => unreachable!(),
-        },
+        (PageKind::Page, _) => propose(config, format, ProposalOp::Page(&lookup))
+            .path()
+            .as_str()
+            .to_owned(),
         (PageKind::Journal, None) => format!("{}/{lookup}.{ext}", config.journals_dir),
-        (PageKind::Journal, Some(day)) => match Resolved::absent_day(config, format, day) {
-            Resolved::Absent { id, .. } => id.as_str().to_owned(),
-            _ => unreachable!(),
-        },
+        (PageKind::Journal, Some(day)) => {
+            propose(config, format, ProposalOp::Day(Day::from_date(day)))
+                .path()
+                .as_str()
+                .to_owned()
+        }
     };
     ("absent", vec![proposal])
 }
 
-fn answer(resolved: Resolved) -> (&'static str, Vec<String>) {
+fn answer(resolved: Target) -> (&'static str, Vec<String>) {
     let paths = |ids: Vec<&PageId>| ids.iter().map(|id| id.as_str().to_owned()).collect();
-    match resolved {
-        Resolved::Existing { id, others, .. } => (
+    if resolved.is_existing() {
+        let all = resolved.all_claimants();
+        (
             "existing",
-            paths(std::iter::once(&id).chain(&others).collect()),
-        ),
-        Resolved::Alias { owners, .. } => ("alias", paths(owners.iter().collect())),
-        Resolved::Absent { id, .. } => ("absent", vec![id.as_str().to_owned()]),
+            all.iter().map(|id| id.as_str().to_owned()).collect(),
+        )
+    } else if resolved.is_alias() {
+        ("alias", paths(resolved.alias_owners().iter().collect()))
+    } else if let Some(proposal) = resolved.proposal() {
+        ("absent", vec![proposal.path().as_str().to_owned()])
+    } else {
+        ("none", Vec::new())
     }
 }
 
@@ -193,7 +209,11 @@ fn the_legacy_request_answers_as_develops_typed_request_on_every_harness_text() 
         for text in texts() {
             for kind in [PageKind::Page, PageKind::Journal] {
                 let develop = develop_typed(names, config, format, &text, kind);
-                let legacy = answer(view.resolve(Request::legacy(&text, kind)));
+                let address = match kind {
+                    PageKind::Page => tine_names::persisted_page(&text),
+                    PageKind::Journal => tine_names::persisted_journal(&text),
+                };
+                let legacy = answer(view.resolve(&address));
                 assert_eq!(legacy, develop, "{config_text} {text:?} {kind:?}");
                 compared += 1;
             }

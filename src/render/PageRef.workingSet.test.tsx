@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow, writtenDestination } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { batch, For } from "solid-js";
 import { render } from "solid-js/web";
@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../document";
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
-import { installPageIndex, linkTarget, patchPageIndex, resetPageIndex } from "../pageIndex";
+import { installPageIndex, patchPageIndex, resetPageIndex } from "../pageIndex";
 import { current } from "../navigation";
 import type { PageInventoryEntryWire } from "../ipc.gen";
 
@@ -24,7 +24,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     { key: "beta", name: "Beta", is_journal: false, day: null, target: { kind: "existing", id: "pages/Beta.md", others: [] } },
   ] } });
   installPageIndex();
-  await vi.waitFor(() => expect(linkTarget("2026-10-23").name).toBe("Alpha"));
+  await vi.waitFor(() => expect(writtenDestination("2026-10-23").name).toBe("Alpha"));
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <PageRef origin="written" name="2026-10-23" />, root);
@@ -33,7 +33,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(anchor.hasAttribute("data-missing-page")).toBe(true);
     expect(patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] })).toEqual({ aliases: true });
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
-    current().openPageTarget(pageTarget({ name: "Before", pageKind: "page" }));
+    current().openPageTarget(fromRow({ name: "Before", pageKind: "page" }));
     const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
       id: "pages/Beta.md", name: "Beta", title: "Beta", kind: "page", pre_block: null, blocks: [],
     });

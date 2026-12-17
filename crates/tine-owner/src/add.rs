@@ -9,8 +9,8 @@ use tine_store::EditKind;
 use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::journal_write_page;
-use crate::handles::{block_at, block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{internal, journal_day, parse, whole_graph, Binding, Diag, Log};
+use crate::handles::{block_at, block_at_mut, resolve_on, Handle};
+use crate::verbs::{internal, parse, parse_journal_day, whole_graph, Binding, Diag, Log};
 use crate::wire::ErrorBody;
 use crate::write::{
     creation_turn, handle_page, outline_refused, page_turn, refused, store_refused,
@@ -64,7 +64,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         .as_ref()
         .or(args.after.as_ref())
         .or(args.before.as_ref());
-    let handle = anchor.map(|s| parse_handle(s)).transpose()?;
+    let handle = anchor.map(|s| Handle::parse(s)).transpose()?;
     let graph = whole_graph(slot)?;
     // A page named by a name nothing claimed is written under the whole graph's
     // turn (`creation_turn`); any other target under its page's own.
@@ -75,9 +75,14 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
         let (named, held) = creation_turn(slot, &graph, name)?;
-        (crate::claimants::write_target(named, name)?, held)
+        let target = named.map_err(|r| crate::claimants::destination_error(name, r))?;
+        let id = target
+            .file_or_proposed_path()
+            .cloned()
+            .ok_or_else(|| crate::verbs::not_found(format!("no page is named `{name}`")))?;
+        (id, held)
     } else {
-        let day = journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
+        let day = parse_journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
         (journal_write_page(slot, &graph, day)?, None)
     };
     drop(graph);
@@ -158,8 +163,9 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     .enumerate()
                     .map(|(index, block)| {
                         for uuid in tine_text::render::block_refs(&block.raw, org).block {
+                            let operand = tine_text::authored::IdOperand::exact(&uuid);
                             if graph
-                                .preview_block(&uuid, 1)
+                                .preview_block(&operand, 1)
                                 .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
                                 .is_none()
                             {
@@ -173,8 +179,9 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                             }
                         }
                         for id in block_regions::block_ids(&block.raw, org) {
+                            let operand = tine_text::authored::IdOperand::exact(&id);
                             if graph
-                                .preview_block(&id, 1)
+                                .preview_block(&operand, 1)
                                 .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
                                 .is_some()
                             {

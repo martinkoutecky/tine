@@ -1,6 +1,7 @@
 use super::*;
 use crate::page_host::drafts;
-use crate::{feature_refusal, host_write, Day, SaveBase};
+use crate::{feature_refusal, host_write, SaveBase};
+use tine_names::Day;
 
 const PATH: &str = "pages/Planning.md";
 const BASE: &str = "- previously saved\n";
@@ -71,7 +72,12 @@ fn create_draft_refusal_keeps_the_day_for_a_slot_opened_without_it() {
         live.store.stop_watcher_for_tests();
         let dto = live.dto(path, "-\n");
         let (key, opened) = live.open(path);
-        draft_refused(&live, path, Some(Day(20261109)), &dto);
+        draft_refused(
+            &live,
+            path,
+            Some(Day::from_ordinal(20261109).unwrap()),
+            &dto,
+        );
         if late_stem {
             fs::write(live.root.join(alternate), BASE).unwrap();
             assert!(live
@@ -93,7 +99,12 @@ fn create_draft_refusal_keeps_the_day_for_a_slot_opened_without_it() {
             let open = calendar.id();
             let destination = calendar
                 .host
-                .open_journal_proposal(session, open, &PageId::from(path), Day(20261109))
+                .open_journal_proposal(
+                    session,
+                    open,
+                    &PageId::from(path),
+                    Day::from_ordinal(20261109).unwrap(),
+                )
                 .unwrap();
             let page = calendar.answer(&destination.key, open).page.unwrap();
             let calendar_outcome = submit_creation(&calendar, &destination.key, &dto, &page);

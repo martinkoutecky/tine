@@ -11,8 +11,6 @@ pub mod corpus;
 pub mod export_definition;
 pub use tine_outline::outline as outline_kernel;
 pub mod html_sanitize;
-pub mod link_scheme;
-pub mod local_target;
 pub mod model;
 pub mod projection;
 #[cfg(test)]

@@ -15,7 +15,7 @@ use tine_base::persistent::Map;
 ///
 /// The day's journal is the FIRST journal page of the day in page-list order.
 /// This agrees with batch 2's duplicate-day keeper: the snapshot's page list
-/// is built from `dedup_journal_days` (claimant order `compare_page_claimants`,
+/// is built from `DayIndex::dedup_entries` (claimant order `compare_page_claimants`,
 /// launch build and incremental upsert alike), so it holds one journal per day,
 /// the keeper, and "first" has nothing to choose between. It would disagree
 /// only if the list ever held two journals of one day: then this pick follows
@@ -57,7 +57,7 @@ impl PanelResolver {
                 referenced_by_day
                     .get_mut(&day)
                     .unwrap()
-                    .push(tine_names::page_key(name));
+                    .push(tine_names::page_key(name).into_string());
             }
         }
         PanelResolver {
@@ -154,7 +154,7 @@ impl PanelResolver {
                     .get(&day)
                     .cloned()
                     .unwrap_or_default();
-                let key = tine_names::page_key(&spelling);
+                let key = tine_names::page_key(&spelling).into_string();
                 names.retain(|name| name != &key);
                 if add {
                     names.push(key);

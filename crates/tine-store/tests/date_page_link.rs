@@ -1,5 +1,4 @@
-use tine_names::Request;
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 use tine_store::Store;
 
 /// CM-DAYFILE and CM-ORDER (D-20261111-CMR14, D-20261110-CM): a pages file
@@ -44,7 +43,7 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             } else {
                 format!("pages/{filename}")
             };
-            let early = store.page_named(Request::legacy(name, PageKind::Journal));
+            let early = store.page_named(&tine_names::persisted_journal(name));
             std::fs::remove_file(pause).unwrap();
             assert_eq!(
                 early
@@ -54,28 +53,29 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
                 PageId::from(expected.clone())
             );
             let view = store.whole_graph().unwrap();
-            assert!(
-                matches!(view.resolve(Request::legacy(name, PageKind::Journal)), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+            assert_eq!(
+                view.resolve(&tine_names::persisted_journal(name))
+                    .claimant(),
+                Some(&PageId::from(expected.clone()))
             );
             let read = store
-                .page_named(Request::legacy(name, PageKind::Journal))
+                .page_named(&tine_names::persisted_journal(name))
                 .unwrap()
                 .unwrap();
             assert_eq!(read.id, PageId::from(expected.clone()));
             assert_eq!(read.doc.kind, PageKind::Journal);
             // A date names no ordinary page (CM-DATE): a page lookup of it
             // opens the same day.
-            assert!(
-                matches!(view.resolve(Request::legacy(name, PageKind::Page)), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+            assert_eq!(
+                view.resolve(&tine_names::persisted_page(name)).claimant(),
+                Some(&PageId::from(expected.clone()))
             );
-            assert!(matches!(
-                view.resolve(Request::legacy("Oct 27th, 2026", PageKind::Journal)),
-                Resolved::Alias { .. }
-            ));
-            assert!(matches!(
-                view.resolve(Request::legacy("Oct 27th, 2026", PageKind::Page)),
-                Resolved::Alias { .. }
-            ));
+            assert!(view
+                .resolve(&tine_names::persisted_journal("Oct 27th, 2026"))
+                .is_alias());
+            assert!(view
+                .resolve(&tine_names::persisted_page("Oct 27th, 2026"))
+                .is_alias());
             store.close();
         }
     }
@@ -92,7 +92,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .map(|name| {
             match store
-                .page_named(Request::legacy(name, PageKind::Journal))
+                .page_named(&tine_names::persisted_journal(name))
                 .unwrap()
             {
                 Some(read) => read.id.as_str().to_owned(),
@@ -106,14 +106,17 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .zip(cold)
         .map(|(name, cold)| {
-            let ready = match view.resolve(Request::legacy(name, PageKind::Journal)) {
-                Resolved::Existing { id, others, .. } => std::iter::once(id)
-                    .chain(others)
+            let target = view.resolve(&tine_names::persisted_journal(name));
+            let ready = if let Some(id) = target.claimant() {
+                std::iter::once(id)
+                    .chain(target.alternates())
                     .map(|id| id.as_str().to_owned())
                     .collect::<Vec<_>>()
-                    .join("+"),
-                Resolved::Alias { .. } => "alias".to_owned(),
-                Resolved::Absent { .. } => "absent".to_owned(),
+                    .join("+")
+            } else if target.is_alias() {
+                "alias".to_owned()
+            } else {
+                "absent".to_owned()
             };
             (name.to_string(), cold, ready)
         })

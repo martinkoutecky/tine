@@ -12,7 +12,7 @@ import { isQuickCaptureWindow } from "./windowRole";
 import { pageByName, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
 import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
-import { pageNameForPath, resolvedTarget } from "./pageIndex";
+import { iconOwnerPath } from "./names";
 
 const iconRevision = (key: string) => changed(`icon:${key}`);
 
@@ -131,16 +131,6 @@ export function pageIconPropertyInUse(name: string): string {
  * can be in different directories; navigation's first owner need not supply an
  * icon. Reuse the same batched lookup to identify that owner, without a scan. */
 export function pageIconOwnerPath(name: string, value: string): string {
-  const loaded = pageByName(name)?.id;
-  if (loaded) return loaded;
-  const target = resolvedTarget(name);
-  if (target?.kind === "existing") return target.id;
-  if (target?.kind === "alias") {
-    for (const path of target.owners) {
-      const owner = pageNameForPath(path);
-      if (owner && pageIcon(owner) === value) return path;
-    }
-  }
-  return "";
+  return iconOwnerPath(name, value, pageByName(name)?.id, pageIcon);
 }
 

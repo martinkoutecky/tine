@@ -8,7 +8,6 @@
 //! is not a leftover line). The frozen master golden is unchanged.
 use serde::Deserialize;
 use std::{fs, path::Path};
-use tine_names::{PageKind, Request};
 use tine_ops::pages;
 use tine_store::Store;
 
@@ -125,10 +124,9 @@ fn rename_merge_paths_and_bytes_match_master_7160c501() {
     assert_eq!(actual, expected, "merged output paths or bytes differ");
     let graph = store.whole_graph().unwrap();
     assert!(
-        matches!(
-            graph.resolve(Request::legacy("Former", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ),
+        graph
+            .resolve(&tine_names::persisted_page("Former"))
+            .is_alias(),
         "the source alias keeps resolving to the survivor"
     );
     drop(store);

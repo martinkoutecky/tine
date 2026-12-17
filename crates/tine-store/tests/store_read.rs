@@ -2,11 +2,10 @@ use crate::transaction::WriteEngine;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_names::Request;
 
 use crate::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
 use tine_core::model::PageDto;
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 
 struct Fixture(std::path::PathBuf);
 
@@ -61,15 +60,15 @@ fn configured_hidden_paths_are_not_page_claimants_or_path_targets() {
     std::fs::write(f.0.join("pages/Private.md"), "- hidden\n").unwrap();
     let store = f.store();
     assert!(store
-        .page_named(Request::legacy("Secret", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Secret"))
         .unwrap()
         .is_none());
     assert!(store
-        .page_named(Request::legacy("Private", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Private"))
         .unwrap()
         .is_none());
     assert!(store
-        .page_named(Request::legacy("Visible", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Visible"))
         .unwrap()
         .is_some());
     assert!(store
@@ -162,7 +161,7 @@ fn hidden_prefix_answers_match_master_for_listing_and_discovery() {
             let stem = rel.rsplit('/').next().unwrap().trim_end_matches(".md");
             assert_eq!(
                 store
-                    .page_named(Request::legacy(stem, PageKind::Page))
+                    .page_named(&tine_names::persisted_page(stem))
                     .unwrap()
                     .is_some(),
                 visible.contains(&rel),
@@ -194,7 +193,7 @@ fn hidden_entry_with_unicode_edge_whitespace_is_inert() {
     for name in ["Nbsp", "Ideo"] {
         assert!(
             store
-                .page_named(Request::legacy(name, PageKind::Page))
+                .page_named(&tine_names::persisted_page(name))
                 .unwrap()
                 .is_some(),
             "{name} stays visible"
@@ -233,7 +232,7 @@ fn malformed_hidden_value_hides_all_graph_text() {
         for name in ["Secret", "Note"] {
             assert!(
                 store
-                    .page_named(Request::legacy(name, PageKind::Page))
+                    .page_named(&tine_names::persisted_page(name))
                     .unwrap()
                     .is_none(),
                 "{name} under {config:.40}"
@@ -262,13 +261,13 @@ fn a_repaired_hidden_value_restores_the_graph_text() {
     .unwrap()
     .0;
     assert!(store
-        .page_named(Request::legacy("Note", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Note"))
         .unwrap()
         .is_none());
     f.put("logseq/config.edn", br#"{:hidden ["archive"]}"#);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     while store
-        .page_named(Request::legacy("Note", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Note"))
         .unwrap()
         .is_none()
     {
@@ -311,7 +310,7 @@ fn an_oversized_config_hides_pages_on_desktop_open() {
     f.put("logseq/config.edn", &oversized_config());
     let store = polled_store(&f);
     assert!(store
-        .page_named(Request::legacy("Note", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Note"))
         .unwrap()
         .is_none());
     assert_closed(&store.config());
@@ -350,14 +349,14 @@ fn an_oversized_config_hides_pages_on_live_reload() {
     f.put("logseq/config.edn", b"{}");
     let store = polled_store(&f);
     assert!(store
-        .page_named(Request::legacy("Note", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Note"))
         .unwrap()
         .is_some());
     f.put("logseq/config.edn", &oversized_config());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     // A page hidden by a reload is refused by name (`InvalidTarget`).
     while matches!(
-        store.page_named(Request::legacy("Note", PageKind::Page)),
+        store.page_named(&tine_names::persisted_page("Note")),
         Ok(Some(_))
     ) {
         assert!(
@@ -474,8 +473,10 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
     assert_eq!(change.files[0].0, id.file());
     assert_eq!(change.files[0].1, ChangeKind::Created);
     let view = store.whole_graph().unwrap();
-    assert!(
-        matches!(view.resolve(Request::legacy("Arrived", PageKind::Page)), Resolved::Existing { id: found, .. } if found == id)
+    assert_eq!(
+        view.resolve(&tine_names::persisted_page("Arrived"))
+            .claimant(),
+        Some(&id)
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -506,15 +507,18 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
     f.put("journals/2026_09_25.org", b"* arrived day\n");
     let id = PageId::from("journals/2026_09_25.org");
     store.page(&id).unwrap();
-    let day = crate::Day(
+    let day = tine_names::Day::from_ordinal(
         tine_config::date::JournalDate::from_file_stem("2026_09_25")
             .unwrap()
             .ordinal_key(),
-    );
-    assert_eq!(store.journal_id(day, false), id);
+    )
+    .unwrap();
+    assert_eq!(store.day_file_or_proposal(day), id);
     let view = store.whole_graph().unwrap();
-    assert!(
-        matches!(view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal)), Resolved::Existing { id: found, .. } if found == id)
+    assert_eq!(
+        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
+            .claimant(),
+        Some(&id)
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -567,13 +571,11 @@ fn page_symlinks_are_not_pages() {
     for name in ["Outside", "Linked"] {
         let id = PageId::from(format!("pages/{name}.md"));
         assert!(matches!(store.page(&id), Err(StoreError::InvalidTarget(_))));
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy(name, PageKind::Page)),
-            Resolved::Absent { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page(name)))
+        .is_absent());
     }
     std::fs::remove_file(outside).unwrap();
 }
@@ -731,11 +733,15 @@ fn resolve_then_page_covers_titles_aliases_namespaces_and_journals() {
         ("Parent/Child", false, "pages/Parent%2FChild.md"),
         ("Sep 25th, 2026", true, "journals/2026_09_25.md"),
     ] {
-        let id = match view.resolve(Request::legacy(name, PageKind::from_journal(journal))) {
-            Resolved::Existing { id, .. } => id,
-            Resolved::Alias { owners, .. } => owners.into_iter().next().unwrap(),
-            Resolved::Absent { .. } => panic!("{name} did not resolve"),
-        };
+        let resolved = view.resolve(&if journal {
+            tine_names::persisted_journal(name)
+        } else {
+            tine_names::persisted_page(name)
+        });
+        let id = resolved
+            .file()
+            .unwrap_or_else(|| panic!("{name} did not resolve"))
+            .clone();
         assert_eq!(id.as_str(), expected);
         assert_eq!(store.page(&id).unwrap().id, id);
     }
@@ -749,7 +755,7 @@ fn page_named_accepts_journal_file_stem() {
     let store = f.store();
     assert_eq!(
         store
-            .page_named(Request::legacy("2026_09_25", PageKind::Journal))
+            .page_named(&tine_names::persisted_journal("2026_09_25"))
             .unwrap()
             .unwrap()
             .id

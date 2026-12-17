@@ -8,9 +8,10 @@ pub(crate) async fn journal_day(
     day: i64,
     state: GraphContext<'_>,
 ) -> Result<PagePathAnswer, String> {
+    let day = tine_names::Day::from_ordinal(day).map_err(|error| error.to_string())?;
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        get_journal_day(PageSource::Live(&slot.store), tine_store::Day(day)).map_err(store_error)
+        get_journal_day(PageSource::Live(&slot.store), day).map_err(store_error)
     })
     .await
 }

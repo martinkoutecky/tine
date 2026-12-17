@@ -27,7 +27,7 @@ pub struct BoundedOccurrences {
 /// mention. The ONE predicate; a new exclusion belongs here, not at a call site.
 #[derive(Clone, Debug, Default)]
 pub struct ReferenceSourceExclusions {
-    keys: Vec<String>,
+    keys: Vec<tine_names::PageKey>,
 }
 
 impl ReferenceSourceExclusions {
@@ -151,7 +151,7 @@ pub fn visit_reference_targets(
             ));
     }
     let key = tine_names::page_key(&reference.name);
-    let found = refs::namespace_refs(&key).any(|key| visit(ReferenceTarget::PageKey(key)));
+    let found = refs::namespace_refs(key.as_str()).any(|key| visit(ReferenceTarget::PageKey(key)));
     found
 }
 

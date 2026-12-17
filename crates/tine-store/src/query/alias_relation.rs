@@ -38,7 +38,7 @@ pub(crate) fn alias_group_members(
 ) -> Vec<((bool, String), String)> {
     let real = real_page_names(graph);
     let (_, component, _) = graph_equivalent_page_names(graph, target, false);
-    let own = tine_names::page_key(target);
+    let own = tine_names::page_key(target).into_string();
     let format = graph.config().journal_format();
     let own_day = real
         .opening_entry(&own)
@@ -59,19 +59,27 @@ pub(crate) fn alias_group_members(
             }
             members.insert((entry.kind == PageKind::Journal, key.clone()), key);
         } else if let Some(spelling) = graph.alias_spelling(&key) {
-            let Some(answer) = crate::model::fileless_names::FilelessName::new(&format, &spelling)
-                .with_opening(&real, &spelling)
-            else {
-                continue;
-            };
-            if own_day.is_some() && answer.day == own_day {
+            let day = crate::model::fileless_names::parse_fileless_day(&format, &spelling);
+            let name = day.map_or_else(|| spelling.clone(), |d| format.title(d));
+            let canonical_key = tine_names::page_key(&name).into_string();
+            if day.is_some()
+                && real
+                    .opening_entry(&canonical_key)
+                    .is_some_and(|entry| entry.kind == PageKind::Journal)
+            {
                 continue;
             }
-            let canonical_key = tine_names::page_key(&answer.name);
-            let spelling = answer.opening_name.unwrap_or(answer.name);
+            if own_day.is_some() && day == own_day {
+                continue;
+            }
+            let masked = day.is_some()
+                && real
+                    .opening_entry(&canonical_key)
+                    .is_some_and(|entry| entry.kind == PageKind::Page);
+            let display = if masked { spelling } else { name };
             members
-                .entry((answer.day.is_some(), canonical_key))
-                .or_insert(spelling);
+                .entry((day.is_some(), canonical_key))
+                .or_insert(display);
         }
     }
     members.into_iter().collect()
@@ -104,14 +112,6 @@ impl crate::model::ReadSnapshot {
             .collect();
         (!owners.is_empty()).then_some(owners)
     }
-
-    /// The relative path of the page alias-only `key` opens (AL2/CI4).
-    pub(crate) fn alias_owner_path(&self, key: &str) -> Option<String> {
-        if !key.bytes().any(|byte| byte.is_ascii_digit()) {
-            return self.alias_relation().owner_path(key).cloned();
-        }
-        self.alias_owner_paths(key, None)?.into_iter().next()
-    }
 }
 
 fn date_keys(spellings: &[String], format: &JournalFormat) -> Vec<(String, i64)> {
@@ -120,8 +120,11 @@ fn date_keys(spellings: &[String], format: &JournalFormat) -> Vec<(String, i64)>
         .filter_map(|name| {
             let day = format.parse_stem(name)?;
             Some([
-                (tine_names::page_key(name), day.ordinal_key()),
-                (tine_names::page_key(&format.title(day)), day.ordinal_key()),
+                (tine_names::page_key(name).into_string(), day.ordinal_key()),
+                (
+                    tine_names::page_key(&format.title(day)).into_string(),
+                    day.ordinal_key(),
+                ),
             ])
         })
         .flatten()
@@ -140,8 +143,8 @@ enum Table {
 /// directions of its edge and the spelling each end was written with. Both
 /// the bulk build and the delta go through this one definition.
 fn pair_facts(alias: &str, owner: &str) -> [(Table, String, String); 4] {
-    let alias_norm = tine_names::page_key(alias);
-    let owner_norm = tine_names::page_key(owner);
+    let alias_norm = tine_names::page_key(alias).into_string();
+    let owner_norm = tine_names::page_key(owner).into_string();
     [
         (Table::Neighbors, alias_norm.clone(), owner_norm.clone()),
         (Table::Neighbors, owner_norm.clone(), alias_norm.clone()),
@@ -262,7 +265,7 @@ impl AliasRow {
             rel: entry.rel_path_str().to_owned(),
             keys: sorted
                 .into_iter()
-                .map(|s| tine_names::page_key(s))
+                .map(|s| tine_names::page_key(s).into_string())
                 .collect(),
             dates: date_keys(spellings, format),
         })
@@ -282,6 +285,12 @@ impl AliasRelation {
         self.rows.get(path).map(Arc::as_ref)
     }
 
+    pub(crate) fn rows(&self) -> impl Iterator<Item = (&PathBuf, &str, &str)> {
+        self.rows
+            .iter()
+            .map(|(path, row)| (path, row.name.as_str(), row.rel.as_str()))
+    }
+
     /// The relation of `rows`, built in one pass: O(rows).
     pub(crate) fn build(rows: impl IntoIterator<Item = (PathBuf, AliasRow)>) -> Self {
         use std::collections::{BTreeMap, HashMap};
@@ -299,7 +308,7 @@ impl AliasRelation {
                     *tally.entry(k).or_default().entry(m).or_default() += 1;
                 }
                 owners
-                    .entry(tine_names::page_key(key))
+                    .entry(tine_names::page_key(key).into_string())
                     .or_default()
                     .entry(path.clone())
                     .or_insert_with(|| (row.rel.clone(), 0))
@@ -413,14 +422,6 @@ impl AliasRelation {
         self.claims().literal_owner_paths(key)
     }
 
-    /// The page an alias-only `key` opens: the declarer with the least
-    /// relative path (D-20261019-AL2/CI4). The one answer for every Rust
-    /// resolver (`resolve`, `link_target`, `page_named` through `resolve`).
-    /// O(declarers of the key).
-    pub(crate) fn owner_path(&self, key: &str) -> Option<&String> {
-        self.claims().literal_owner_path(key)
-    }
-
     /// The declared alias keys at least `from`, in key order: O(log A) to
     /// start, A declared keys.
     pub(crate) fn keys_from(&self, from: &str) -> impl Iterator<Item = &String> {
@@ -527,7 +528,10 @@ mod tests {
         for row in model.values() {
             for key in &row.keys {
                 list.push((key.clone(), row.name.clone(), row.rel.clone()));
-                let (alias, owner) = (tine_names::page_key(key), tine_names::page_key(&row.name));
+                let (alias, owner) = (
+                    tine_names::page_key(key).into_string(),
+                    tine_names::page_key(&row.name).into_string(),
+                );
                 neighbors
                     .entry(alias.clone())
                     .or_default()
@@ -568,8 +572,8 @@ mod tests {
             .flat_map(|row| {
                 row.keys
                     .iter()
-                    .map(|key| tine_names::page_key(key))
-                    .chain([tine_names::page_key(&row.name)])
+                    .map(|key| tine_names::page_key(key).into_string())
+                    .chain([tine_names::page_key(&row.name).into_string()])
             })
             .collect();
         let classes = classes_of(names.into_iter(), |name| {

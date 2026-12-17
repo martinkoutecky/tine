@@ -9,32 +9,21 @@ impl Store {
     /// day-index lookup. The provisional feed before the first publication
     /// uses the journal names discovered at open, as the first listing does.
     pub fn journal_feed_file(&self, day: Day) -> Option<PageId> {
-        let title = self
-            .graph
-            .current_journal_format()
-            .title(JournalDate::from_ordinal(day.0));
-        let holds_day =
-            |winner: &PageEntry| winner.kind == PageKind::Journal && winner.date_key == Some(day.0);
+        let title = self.graph.current_journal_format().title(day.date());
+        let holds_day = |winner: &PageEntry| {
+            winner.kind == PageKind::Journal && winner.date_key == Some(day.ordinal())
+        };
 
         let snapshot = self.changes.snapshot.read().unwrap().clone();
         let active = if let Some(snapshot) = snapshot {
-            snapshot
-                .names
-                .bucket(&title, PageKind::Page)
-                .first()
-                .into_iter()
-                .chain(snapshot.names.bucket(&title, PageKind::Journal).first())
-                .min_by(|a, b| {
-                    tine_names::compare_page_claimants(&snapshot.config.config.journals_dir, a, b)
-                })
-                .is_none_or(holds_day)
+            snapshot.names.journal_feed_active(day)
         } else {
             self.graph
                 .find_claimants(&title, PageKind::Journal)
                 .first()
                 .is_none_or(holds_day)
         };
-        active.then(|| self.journal_id(day, false))
+        active.then(|| self.day_file_or_proposal(day))
     }
 
     /// Use the latest published identity index for a move or a creating host save.
@@ -47,15 +36,10 @@ impl Store {
         kind: PageKind,
         day: Option<Day>,
     ) -> Option<PageEntry> {
-        let holds = |entry: &PageEntry| day.is_none_or(|day| entry.date_key == Some(day.0));
         if let Some(snapshot) = self.changes.snapshot.read().unwrap().as_ref() {
-            return snapshot
-                .names
-                .bucket(name, kind)
-                .iter()
-                .find(|entry| holds(entry))
-                .cloned();
+            return snapshot.names.winner_in_bucket(name, kind, day).cloned();
         }
+        let holds = |entry: &PageEntry| day.is_none_or(|d| entry.date_key == Some(d.ordinal()));
         self.graph
             .find_claimants(name, kind)
             .into_iter()
@@ -63,16 +47,9 @@ impl Store {
     }
 
     /// Whether `entry`, read by path, is the winning claimant of its name
-    /// (GH #623 BR3). An ordinary page is answered from the published name
-    /// index while that index describes the current cache generation, so no
-    /// other file is opened; a file the index does not list under this name
-    /// yet (new, or retitled before the watcher saw it) is ranked against
-    /// the listed claimants by the one claimant order. A journal, or a stale
-    /// or absent publication, asks the live index (a journal walk lists
-    /// journal file names only). Erring towards "not canonical" is safe: the
-    /// page is then parsed directly and its revision still comes from the
-    /// bytes served.
-    pub(crate) fn canonical_claim(&self, entry: &PageEntry) -> bool {
+    /// (GH #623 BR3). Delegates ranking to [`tine_names::Claims::is_canonical`]
+    /// while the published snapshot matches the current cache generation.
+    pub(crate) fn is_canonical_page_claim(&self, entry: &PageEntry) -> bool {
         if entry.kind == PageKind::Page {
             if let Some(snapshot) = self
                 .changes
@@ -82,42 +59,12 @@ impl Store {
                 .as_ref()
                 .filter(|snapshot| snapshot.cache_generation == self.graph.cache_generation())
             {
-                let listed = snapshot.names.bucket(&entry.name, entry.kind);
-                if listed.iter().any(|claimant| claimant.path == entry.path) {
-                    return listed[0].path == entry.path;
-                }
-                let journals_dir = &snapshot.config.config.journals_dir;
-                return listed.iter().all(|claimant| {
-                    tine_names::compare_page_claimants(journals_dir, entry, claimant).is_lt()
-                });
+                return snapshot.names.is_canonical(entry);
             }
         }
         self.graph
             .find_entry(&entry.name, entry.kind)
             .is_some_and(|found| found.path == entry.path)
-    }
-}
-
-impl WholeGraph {
-    /// The captured diagnostic for one exact graph-relative path. O(log U)
-    /// comparisons for U unreadable entries, with no allocation or disk read.
-    pub fn unreadable_file_reason(&self, path: &str) -> Option<&str> {
-        let unreadable = self._snapshot.names.unreadable();
-        let index = unreadable
-            .binary_search_by(|(file, _)| {
-                #[cfg(feature = "test-faults")]
-                tine_base::cost_counters::unreadable_path_probe();
-                file.as_str().cmp(path)
-            })
-            .ok()?;
-        Some(&unreadable[index].1)
-    }
-
-    pub(super) fn name_claimants(&self, name: &str, kind: PageKind) -> Vec<PageEntry> {
-        self._snapshot.names.bucket(name, kind).to_vec()
-    }
-    pub(super) fn all_name_claimants(&self, name: &str) -> Vec<PageEntry> {
-        self._snapshot.names.both_buckets(name)
     }
 }
 
@@ -207,7 +154,7 @@ impl Snapshot {
     /// update takes the day a file held from here, never from its path or
     /// its displayed name. O(claimants of that name).
     fn held_entry(&self, path: &Path) -> Option<&PageEntry> {
-        self.names.claimant_at(path)
+        self.names.physical().claimant_at(path)
     }
 
     /// The active pages changed by this publication, including opening
@@ -268,7 +215,7 @@ impl Snapshot {
                 if self
                     .graph
                     .real_page_owners()
-                    .opening_entry(&tine_names::page_key(&entry.name))
+                    .opening_entry(tine_names::page_key(&entry.name).as_str())
                     .is_none()
                 {
                     pages.push((
@@ -317,7 +264,8 @@ impl Snapshot {
                 {
                     return None;
                 }
-                let old_name = old.and_then(|snapshot| snapshot.names.name_by_path().get(&path));
+                let old_name =
+                    old.and_then(|snapshot| snapshot.names.physical().name_of_path(&path));
                 // A removal is the entry the previous generation held (R2):
                 // no file is read for it, and it keeps the day it held.
                 let removed = || {
@@ -349,8 +297,9 @@ impl Snapshot {
                 }
                 // A short-year title can be shared across centuries.
                 if kind == ChangeKind::Modified
-                    && old_name
-                        .is_some_and(|(kind, name)| *kind == entry.kind && *name == entry.name)
+                    && old_name.is_some_and(|(old_kind, old_name)| {
+                        old_kind == entry.kind && old_name == entry.name.as_str()
+                    })
                     && old
                         .and_then(|snapshot| snapshot.held_entry(&path))
                         .is_some_and(|held| held.date_key == entry.date_key)
@@ -369,124 +318,75 @@ impl Snapshot {
             .iter()
             .map(|(_, entry)| entry.path.clone())
             .collect();
-        let mut name_by_path = old
-            .map(|old| Arc::clone(old.names.name_by_path()))
-            .unwrap_or_default();
-        let (list, claimants) = if config_changed || rebuild || old.is_none() {
-            let (list, claimants) = graph.snapshot_name_roots();
+        let (list, physical) = if config_changed || rebuild || old.is_none() {
+            let (list, physical) = graph.snapshot_name_roots();
             #[cfg(test)]
             if rebuild {
                 super::pause_at_hook(&graph.rebuild_names_captured_pause);
             }
-            name_by_path = Arc::new(
-                claimants
-                    .values()
-                    .flatten()
-                    .map(|entry| (entry.path.clone(), (entry.kind, entry.name.clone())))
-                    .collect(),
-            );
-            (list, claimants)
+            (list, physical)
         } else if !changed_names.is_empty() {
             let previous = old.expect("name index from old generation");
-            let mut list = Arc::clone(&previous.list);
-            let mut claimants = Arc::clone(previous.names.claimants());
             let journals_dir = graph.current_config().journals_dir.clone();
+            let patches: Vec<(bool, PageEntry)> = changed_names
+                .iter()
+                .map(|(kind, entry)| (*kind != ChangeKind::Removed, entry.clone()))
+                .collect();
+            let physical = Arc::new(previous.names.physical().patch(&journals_dir, &patches));
+            let mut list = Arc::clone(&previous.list);
+            let list_mut = Arc::make_mut(&mut list);
+            for (_, entry) in &changed_names {
+                list_mut.remove_path(&entry.path);
+            }
             for (kind, entry) in changed_names {
-                let path = entry.path.clone();
-                let buckets = Arc::make_mut(&mut claimants);
-                // The day this file named before, when a retitle moved it off
-                // that day: its next claimant takes the day.
-                let old_day = (previous.held_entry(&path))
+                let old_day = previous
+                    .held_entry(&entry.path)
                     .filter(|old| old.kind == PageKind::Journal)
-                    .filter(|old| old.date_key.is_some() && old.date_key != entry.date_key)
-                    .map(|old| (old.clone(), old.name.clone()));
-                if let Some((old_kind, old_name)) = previous.names.name_by_path().get(&path) {
-                    let old_key = (
-                        *old_kind == PageKind::Journal,
-                        tine_names::page_key(old_name),
-                    );
-                    if let Some(bucket) = buckets.get_mut(&old_key) {
-                        bucket.retain(|candidate| candidate.path != path);
-                        if bucket.is_empty() {
-                            buckets.remove(&old_key);
-                        }
-                    }
-                }
-                Arc::make_mut(&mut name_by_path).remove(&path);
-                if kind != ChangeKind::Removed {
-                    Arc::make_mut(&mut name_by_path)
-                        .insert(path.clone(), (entry.kind, entry.name.clone()));
-                    let key = (
-                        entry.kind == PageKind::Journal,
-                        tine_names::page_key(&entry.name),
-                    );
-                    if !buckets.contains_key(&key) {
-                        buckets.insert(key.clone(), Vec::new());
-                    }
-                    let bucket = buckets.get_mut(&key).unwrap();
-                    bucket.push(entry.clone());
-                    bucket.sort_by(|a, b| tine_names::compare_page_claimants(&journals_dir, a, b));
-                }
-                let list = Arc::make_mut(&mut list);
-                list.remove_path(&path);
-                // A short-year title can be shared across centuries.
-                let day_winner = |name: &str, day: i64| {
-                    (buckets.get(&(true, tine_names::page_key(name))))
-                        .and_then(|bucket| bucket.iter().find(|e| e.date_key == Some(day)))
-                };
-                if let Some((old, old_name)) = old_day {
-                    let day = old.date_key.unwrap();
-                    list.remove_day(day);
-                    if let Some(winner) = day_winner(&old_name, day) {
-                        list.push(winner.clone());
+                    .and_then(|old| old.date_key.and_then(|d| Day::from_ordinal(d).ok()))
+                    .filter(|&d| Some(d.ordinal()) != entry.date_key);
+                if let Some(day) = old_day {
+                    list_mut.remove_day(day.ordinal());
+                    if let Some(winner) = physical
+                        .day_winner_in_bucket(&previous.names.format().title(day.date()), day)
+                    {
+                        list_mut.push(winner.clone());
                     }
                 }
                 if entry.kind == PageKind::Journal && entry.date_key.is_some() {
-                    let day = entry.date_key.unwrap();
-                    list.remove_day(day);
-                    if let Some(winner) = day_winner(&entry.name, day) {
-                        list.push(winner.clone());
+                    if let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) {
+                        list_mut.remove_day(day.ordinal());
+                        if let Some(winner) = physical
+                            .day_winner_in_bucket(&previous.names.format().title(day.date()), day)
+                        {
+                            list_mut.push(winner.clone());
+                        }
                     }
                 } else if kind != ChangeKind::Removed {
-                    list.push(entry);
+                    list_mut.push(entry);
                 }
             }
-            (list, claimants)
+            (list, physical)
         } else {
             let old = old.expect("name index from old generation");
-            (Arc::clone(&old.list), Arc::clone(old.names.claimants()))
+            (Arc::clone(&old.list), Arc::clone(old.names.physical()))
         };
         // A file arrival can displace an indexed journal; a removal can promote
         // a previously set-aside file. Patch only the affected day buckets,
         // reusing the same complete claimant index that resolve() exposes.
-        let journal_keys: HashSet<_> = if config_changed || rebuild || old.is_none() {
-            claimants
-                .iter()
-                .filter(|((journal, _), entries)| *journal && entries.len() > 1)
-                .map(|(key, _)| key.clone())
-                .collect()
+        let journal_buckets = if config_changed || rebuild || old.is_none() {
+            physical.contested_journal_buckets()
         } else {
-            // The day a file holds now and the one it held: a retitle off a
-            // day promotes that day's next claimant.
-            files
+            let touched_paths: Vec<PathBuf> = files
                 .iter()
-                .flat_map(|(id, _, _)| {
-                    let path = graph.root.join(id.as_str());
-                    [
-                        name_by_path.get(&path),
-                        old.and_then(|old| old.names.name_by_path().get(&path)),
-                    ]
-                    .into_iter()
-                    .flatten()
-                    .filter(|(kind, _)| *kind == PageKind::Journal)
-                    .map(|(_, name)| (true, tine_names::page_key(name)))
-                    .collect::<Vec<_>>()
-                })
-                .collect()
+                .map(|(id, _, _)| graph.root.join(id.as_str()))
+                .collect();
+            physical.touched_journal_buckets(
+                old.map(|previous| previous.names.physical().as_ref()),
+                &touched_paths,
+            )
         };
-        let journal_paths: Vec<_> = journal_keys
+        let journal_paths: Vec<_> = journal_buckets
             .iter()
-            .filter_map(|key| claimants.get(key))
             .flat_map(|entries| graph.reconcile_journal_claimants(entries))
             .collect();
         let cache_generation = graph.cache_generation();
@@ -577,12 +477,11 @@ impl Snapshot {
         changed_paths.extend(evaluator.semantic_changed_paths.iter().cloned());
         changed_paths.sort();
         changed_paths.dedup();
-        let names = tine_names::NameClaims::new(
+        let names = tine_names::Claims::new(
             graph.root.clone(),
             Arc::clone(&config.config),
             Arc::clone(&journal_format),
-            claimants,
-            name_by_path,
+            physical,
             evaluator.real_page_owners(),
             evaluator.alias_relation().claims().clone(),
             graph.reported_unreadable_pages(),
@@ -779,9 +678,10 @@ impl ChangeFeed {
         let Some(mut snapshot) = captured else {
             let presence = files.iter().any(|(_, kind, _)| kind.presence_changed());
             if old.is_none() || config_changed || rebuild || presence {
-                *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
+                *self.journal_ids.lock().unwrap() = tine_names::DayIndex::from_entries(
                     &journals_dir,
                     self.graph.list_pages_shared().as_ref(),
+                    false,
                 );
             }
             // Under the writer, so a panic that reached it would poison every
@@ -797,17 +697,21 @@ impl ChangeFeed {
         // patched: no listing walk (GH #623 R2).
         match old.as_deref() {
             Some(old) if !config_changed && !rebuild => {
-                self.patch_journal_ids(old, &snapshot, &journal_files(&pending))
+                self.journal_ids.lock().unwrap().patch_paths(
+                    &old.names,
+                    &snapshot.names,
+                    &journal_files(&pending),
+                );
             }
             _ => {
                 *self.journal_ids.lock().unwrap() =
-                    journal_ids_from_entries(&journals_dir, snapshot.list.iter())
+                    tine_names::DayIndex::from_entries(&journals_dir, snapshot.list.iter(), false)
             }
         }
         self.graph.adopt_name_index(
             old.as_ref().map(|old| old.cache_generation),
             snapshot.cache_generation,
-            (&snapshot.list, snapshot.names.claimants()),
+            (&snapshot.list, snapshot.names.physical()),
         );
         // A fold leaves the launch checkpoint's derived state true; its file
         // stamp is stale, so the next launch diff rereads that one file
@@ -846,37 +750,6 @@ impl ChangeFeed {
         }
         rev
     }
-
-    /// Patch the day index for the files a capture took: the day each one
-    /// held before and holds now, as each generation's entry records it (a
-    /// `title::` can move a file between days, CM SPEC §2.1; never re-derived
-    /// from the path or name) takes the journal `snapshot` lists for it (one per day,
-    /// the claimant order's first), or none. A file whose name did not
-    /// change rewrites its day to the same id.
-    fn patch_journal_ids(&self, old: &Snapshot, snapshot: &Snapshot, paths: &[PathBuf]) {
-        if paths.is_empty() {
-            return;
-        }
-        let mut listing = self.journal_ids.lock().unwrap();
-        let ids = listing.patch();
-        for path in paths {
-            let days = [snapshot.held_entry(path), old.held_entry(path)]
-                .into_iter()
-                .flatten()
-                .filter(|entry| entry.kind == PageKind::Journal)
-                .filter_map(|entry| entry.date_key);
-            for day in days {
-                match snapshot
-                    .list
-                    .get_day(day)
-                    .and_then(|entry| entry.rel_path.clone())
-                {
-                    Some(id) => ids.insert(Day(day), id),
-                    None => ids.remove(&Day(day)),
-                };
-            }
-        }
-    }
 }
 
 /// What final publication already observed of the files it published, so
@@ -898,7 +771,7 @@ impl Store {
     /// Whether the published snapshot names a page at `path`.
     pub(crate) fn snapshot_knows(&self, path: &Path) -> bool {
         let snapshot = self.changes.snapshot.read().unwrap();
-        (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.name_by_path().contains_key(path))
+        (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.physical().contains_path(path))
     }
 
     pub(super) fn publish_own(

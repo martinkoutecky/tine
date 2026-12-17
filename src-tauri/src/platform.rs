@@ -1081,7 +1081,7 @@ pub(crate) fn external_open_plan(
     };
     // The refused schemes (external-link-schemes.json) run code or carry
     // inline content in whatever receives them (I-22); core answers membership.
-    if tine_core::link_scheme::refused_scheme(&scheme) || scheme == "tine" {
+    if tine_names::link::refused_scheme(&scheme) || scheme == "tine" {
         return Err(format!("{scheme}: links are never opened"));
     }
     if confirmed_scheme.map(str::to_ascii_lowercase).as_deref() != Some(scheme.as_str()) {

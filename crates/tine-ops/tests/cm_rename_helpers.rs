@@ -11,11 +11,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 use tine_ops::pages::{
     rename_offer, rename_page_as, AliasDialog, DayMove, OwnRefusal, RenameBlocked, RenameChoice,
-    RenameOffer, RenameOutcome, TagUnion,
+    RenameOffer, RenameOutcome,
 };
 use tine_store::Store;
 
@@ -26,15 +26,14 @@ fn named_delete_and_rename_offers_use_the_shared_rewrite_target() {
     let (page_offers, _) = include_str!("../src/pages_rename_offer.rs")
         .split_once("\nfn day_move(")
         .unwrap();
-    for (surface, source) in [
-        ("named delete", delete),
-        ("ordinary rename offers", page_offers),
-    ] {
-        assert!(
-            source.contains("rewrite_target(") && !source.contains("existing("),
-            "{surface} must get its file from rewrite_target"
-        );
-    }
+    assert!(
+        delete.contains("graph.names().deletion(") && !delete.contains("existing("),
+        "named delete must get its file from Inventory::deletion"
+    );
+    assert!(
+        page_offers.contains("select_source(") && !page_offers.contains("existing("),
+        "ordinary rename offers must get their file from tine_names::rename::select_source"
+    );
 }
 
 fn fixture(label: &str, files: &[(&str, &str)]) -> (PathBuf, Arc<Store>) {
@@ -345,7 +344,7 @@ fn a_merge_of_two_tagged_pages_offers_the_tag_union() {
         };
         assert_eq!(
             tags,
-            expected.map(|(survivor, source, united)| TagUnion {
+            expected.map(|(survivor, source, united)| tine_names::rename::TagUnion {
                 survivor: survivor.into(),
                 source: source.into(),
                 united: united.into(),
@@ -661,11 +660,10 @@ fn a_contested_name_offers_its_claiming_files() {
 
 fn resolved_name(store: &Store, name: &str) -> String {
     let graph = store.whole_graph().unwrap();
-    let id = match graph.resolve(Request::legacy(name, PageKind::Page)) {
-        tine_names::Resolved::Existing { id, .. } => id,
-        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
-        other => panic!("{name} resolves to {other:?}"),
-    };
+    let target = graph.resolve(&tine_names::persisted_page(name));
+    let id = target
+        .file()
+        .unwrap_or_else(|| panic!("{name} resolves to {target:?}"));
     id.as_str().to_owned()
 }
 
@@ -1296,10 +1294,9 @@ fn every_surviving_link_that_opens_another_page_is_listed() {
 /// The file and name `spelling` opens; a name no file claims or declares
 /// opens its page with no file, shown by the name.
 fn page_at(graph: &tine_store::WholeGraph, spelling: &str) -> (String, String) {
-    let id = match graph.resolve(Request::legacy(spelling, PageKind::Page)) {
-        tine_names::Resolved::Existing { id, .. } => id,
-        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
-        tine_names::Resolved::Absent { .. } => return (String::new(), spelling.to_owned()),
+    let target = graph.resolve(&tine_names::persisted_page(spelling));
+    let Some(id) = target.file().cloned() else {
+        return (String::new(), spelling.to_owned());
     };
     let name = graph.inventory(tine_store::InventoryScope::File(&id)).0[0]
         .name
@@ -1379,4 +1376,64 @@ fn each_cases_rows_are_the_executed_resolution_diff() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// N1 K33: compare merge offer, tag-union helper bytes, and final merged files
+/// for NFC `Café` vs NFD `Cafe + U+0301` and bracketed slash tags in both
+/// Markdown and Org.
+#[test]
+fn k33_tag_union_and_merge_handle_nfc_nfd_and_bracketed_slashes_in_md_and_org() {
+    let _guard = crate::integration_lock();
+    for (label, ext, kept_header, gone_header, united_line) in [
+        (
+            "md",
+            "md",
+            "tags:: Café, [[a/b]]\n\n- kept body\n",
+            "tags:: Cafe\u{0301}, [[A/B]], [[c/d]]\n\n- gone body\n",
+            "tags:: Café, [[a/b]], [[c/d]]\n",
+        ),
+        (
+            "org",
+            "org",
+            "#+tags: Café, [[a/b]]\n* kept body\n",
+            "#+tags: Cafe\u{0301}, [[A/B]], [[c/d]]\n* gone body\n",
+            "#+tags: Café, [[a/b]], [[c/d]]\n",
+        ),
+    ] {
+        let kept_rel = format!("pages/Target.{ext}");
+        let gone_rel = format!("pages/Source.{ext}");
+        let (root, store) = fixture(
+            &format!("k33-nfc-{label}"),
+            &[(&kept_rel, kept_header), (&gone_rel, gone_header)],
+        );
+        let RenameOffer::Merge {
+            into,
+            tags: Some(union),
+            ..
+        } = rename_offer(&store, "Source", "Target", None).unwrap()
+        else {
+            panic!("{label}: expected merge offer with tag union");
+        };
+        assert_eq!(into, kept_rel);
+        assert_eq!(union.survivor, "Café, [[a/b]]");
+        assert_eq!(union.source, "Cafe\u{0301}, [[A/B]], [[c/d]]");
+        assert_eq!(union.united, "Café, [[a/b]], [[c/d]]");
+
+        // Apply helper bytes: replace survivor's tags line with united, drop source's tags line.
+        let kept_after_helper = kept_header.replacen(&union.survivor, &union.united, 1);
+        let gone_after_helper = gone_header
+            .split_once('\n')
+            .map(|(_, rest)| rest.to_owned())
+            .unwrap();
+        fs::write(root.join(&kept_rel), &kept_after_helper).unwrap();
+        fs::write(root.join(&gone_rel), &gone_after_helper).unwrap();
+        assert_eq!(
+            rename(&store, "Source", "Target", RenameChoice::MergeInto(&into)),
+            RenameOutcome::Merged
+        );
+        assert!(!root.join(&gone_rel).exists());
+        let merged = fs::read_to_string(root.join(&kept_rel)).unwrap();
+        assert!(merged.starts_with(united_line), "{label}: {merged:?}");
+        assert!(merged.contains("kept body") && merged.contains("gone body"));
+    }
 }

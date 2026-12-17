@@ -610,20 +610,17 @@ impl OneChange<'_> {
     }
 }
 
-/// A page file's alternate-extension twin (`.md` ↔ `.org`) on disk, from one
-/// metadata call: another file claiming the same page name. Shared by the
-/// transaction's create checks and the page host's save (STEP3 §3.2).
-pub(crate) fn alternate_extension_twin(path: &Path) -> io::Result<Option<PathBuf>> {
-    let alt = match path.extension().and_then(|value| value.to_str()) {
-        Some("md") => path.with_extension("org"),
-        Some("org") => path.with_extension("md"),
-        _ => return Ok(None),
-    };
-    match fs::symlink_metadata(&alt) {
-        Ok(_) => Ok(Some(alt)),
-        Err(error) if tine_files::atomic_file::names_nothing(&error) => Ok(None),
-        Err(error) => Err(error),
+/// Probe the alternate-extension collision paths owned by `tine-names` on disk.
+/// Shared by the transaction's create checks and the page host's save (STEP3 §3.2).
+pub(crate) fn probe_collision_paths(root: &Path, id: &PageId) -> io::Result<Option<PageId>> {
+    for alt in tine_names::collision_paths(id) {
+        match fs::symlink_metadata(root.join(alt.as_str())) {
+            Ok(_) => return Ok(Some(alt)),
+            Err(error) if tine_files::atomic_file::names_nothing(&error) => continue,
+            Err(error) => return Err(error),
+        }
     }
+    Ok(None)
 }
 
 enum ClaimStage {
@@ -830,7 +827,7 @@ impl<'a> PagePlan<'a> {
                 let keyed = |pairs: &[(String, String)]| {
                     pairs
                         .iter()
-                        .map(|(a, b)| (tine_names::page_key(a), b.clone()))
+                        .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                         .collect()
                 };
                 let proposal = tine_core::refs::rename_proposal(
@@ -1041,7 +1038,7 @@ impl<'a> PagePlan<'a> {
         }
         let mut keys: Vec<String> = std::iter::once(filename)
             .chain(name)
-            .map(tine_names::page_key)
+            .map(|s| tine_names::page_key(s).into_string())
             .filter(|key| !key.is_empty())
             .collect();
         keys.dedup();
@@ -1062,23 +1059,20 @@ impl<'a> PagePlan<'a> {
     }
 
     fn disk_twin(&self, file: &FileId, source: Option<&FileId>) -> Result<(), Why> {
-        if !self.page(file) {
+        let Some(page_id) = self.store.as_page(file) else {
             return Ok(());
-        }
-        let path = self.path(file)?;
-        let alt = alternate_extension_twin(&path).map_err(|error| {
+        };
+        let _ = self.path(file)?;
+        let alt = probe_collision_paths(&self.store.graph.root, &page_id).map_err(|error| {
             if error.kind() == io::ErrorKind::InvalidData {
                 content_refusal(error)
             } else {
                 Why::Failed(error.into())
             }
         })?;
-        if let Some(alt) = alt {
-            let existing = self.store.graph.rel_path(&alt);
-            if source.is_none_or(|source| source.as_str() != existing) {
-                return Err(Why::Refused(Refusal::Twin {
-                    existing: PageId::from(existing),
-                }));
+        if let Some(existing) = alt {
+            if source.is_none_or(|source| source.as_str() != existing.as_str()) {
+                return Err(Why::Refused(Refusal::Twin { existing }));
             }
         }
         Ok(())
@@ -1943,15 +1937,18 @@ impl<'a> PagePlan<'a> {
 mod day_index_tests {
     //! Day listing before the first view, including the private engine commit.
     use super::*;
+    use crate::model::GRAPH_LIST_CALLS;
     use crate::model::{
         entry_identity::{LISTINGS, SAME_FILE_CALLS},
         GRAPH_PREAMBLE_READS,
     };
-    use crate::{model::GRAPH_LIST_CALLS, Day};
     use std::time::{Duration, SystemTime};
     use tine_files::path_identity::CANONICALIZATIONS;
+    use tine_names::Day;
 
-    const DAY: Day = Day(20261214);
+    fn day() -> Day {
+        Day::from_ordinal(20261214).unwrap()
+    }
     const DATE: &str = "pages/2026_12_14.md";
     const PROPOSAL: &str = "journals/2026_12_14.md";
     const PAUSE: &str = ".tine-test-pause-load";
@@ -1980,12 +1977,12 @@ mod day_index_tests {
 
     fn check(store: &Store, winner: Option<&str>) {
         assert_eq!(
-            store.journal_id(DAY, false).as_str(),
+            store.day_file_or_proposal(day()).as_str(),
             winner.unwrap_or(PROPOSAL)
         );
         assert_eq!(
             store.journal_days(),
-            winner.map(|_| DAY).into_iter().collect::<Vec<_>>()
+            winner.map(|_| day()).into_iter().collect::<Vec<_>>()
         );
     }
 
@@ -2121,7 +2118,7 @@ mod day_index_tests {
             Source::Observation.publish(&store, name, next.map(str::as_bytes), 1);
             assert_eq!(GRAPH_PREAMBLE_READS.get(), 0);
             assert!(store
-                .admit_journal_proposal(DAY, &PageId::from(PROPOSAL))
+                .admit_journal_proposal(day(), &PageId::from(PROPOSAL))
                 .unwrap()
                 .is_some());
             fs::remove_file(dir.path().join(PAUSE)).unwrap();
@@ -2192,10 +2189,10 @@ mod day_index_tests {
     fn day_listing_miss_does_not_admit_a_second_file() {
         let (dir, store) = paused();
         let id = PageId::from(PROPOSAL);
-        let proposal = store.admit_journal_proposal(DAY, &id).unwrap().unwrap();
+        let proposal = store.admit_journal_proposal(day(), &id).unwrap().unwrap();
         write(&dir.path().join(DATE), b"- outside\n");
         check(&store, None);
-        assert!(store.admit_journal_proposal(DAY, &id).unwrap().is_none());
+        assert!(store.admit_journal_proposal(day(), &id).unwrap().is_none());
         assert_eq!(
             store.check_journal_create(&proposal, &id).unwrap(),
             Some(PageId::from(DATE))

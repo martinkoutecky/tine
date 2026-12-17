@@ -9,7 +9,7 @@ import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
-import { navigationName } from "../pageIndex";
+import { canonicalDisplay } from "../names";
 import { formatForBlockId, timeStamp } from "../render/blockParts";
 import { isMobilePlatform } from "../nativeChrome";
 import { pluginManager } from "../plugins";
@@ -279,8 +279,8 @@ export function editorCompletions(props: CompletionAdapter) {
     if (!result || result.kind === "stale") return;
     const pageItem = (name: string): AcItem =>
       t.kind === "page"
-        ? { label: name, insert: pageInsert(name), get sub() { return aliasOfLabel(name, navigationName(name)); } }
-        : { label: `#${name}`, insert: tagInsert(name), get sub() { return aliasOfLabel(name, navigationName(name)); } }; // tag context reads "#name"
+        ? { label: name, insert: pageInsert(name), get sub() { return aliasOfLabel(name, canonicalDisplay(name)); } }
+        : { label: `#${name}`, insert: tagInsert(name), get sub() { return aliasOfLabel(name, canonicalDisplay(name)); } }; // tag context reads "#name"
     const createItem: AcItem =
       t.kind === "page"
         ? { get label() { return translate("editor-block-create", { name: String(q) }); }, insert: pageInsert(q) }

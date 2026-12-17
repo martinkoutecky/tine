@@ -6,10 +6,6 @@ use tine_config::FileNameFormat;
 
 use tine_names::page_key;
 
-#[path = "refs_label.rs"]
-pub(crate) mod label;
-pub use label::{markdown_page_link, FileLabel};
-
 /// Comparison form for page identity. NFC composition requires allocation; this
 /// deliberately delegates to the canonical key so cache scans cannot drift.
 pub fn same_page(a: &str, b: &str) -> bool {
@@ -19,46 +15,16 @@ pub fn same_page(a: &str, b: &str) -> bool {
 /// Historical name for the page-identity fold used throughout ref extraction;
 /// identical to [`page_key`] (kept so existing ref code reads naturally).
 pub fn normalize(name: &str) -> String {
-    page_key(name)
-}
-
-/// Whether `name` is a namespace name: OG `text.cljs namespace-page?`
-/// (`deps/graph-parser/src/logseq/graph_parser/text.cljs:79`, logseq/logseq
-/// 6e7afa8eb). It contains `/`, does not start with `./` or `../`, and is not a
-/// URL (`util.cljs url?`: `new URL(s)` parses and its origin is not `"null"`,
-/// which holds for `http`, `https`, `ws`, `wss`, `ftp` and a `blob:` of one of
-/// them, not for `mailto:`, `file:` or an unknown scheme). Every consumer of
-/// "which namespace pages does this name give" asks this, through
-/// [`namespace_refs`]: a page's namespace parents, Linked References' namespace
-/// closure, the queries' namespace closure; and directly the rename's moved
-/// subtree and own-child guard (model round 10, S15) and the inventory wire's
-/// `not_namespace` flag the namespace views read. The URL parse runs only for
-/// a name with both `/` and `:`.
-pub fn is_namespace_name(name: &str) -> bool {
-    name.contains('/')
-        && !name.starts_with("../")
-        && !name.starts_with("./")
-        && !url_has_origin(name)
-}
-
-/// OG `gp-util/url?` (`util.cljs:82`): `name` parses as a WHATWG URL whose
-/// origin is not opaque (`"null"`). Only [`is_namespace_name`] asks it (and the
-/// conformance harness, which hands it to the model as `urlHasOrigin`). Cheap
-/// for a name without `:` (no parse).
-pub fn url_has_origin(name: &str) -> bool {
-    name.contains(':') && url::Url::parse(name).is_ok_and(|parsed| parsed.origin().is_tuple())
+    page_key(name).into_string()
 }
 
 /// OG's page-reference closure: the name and each nonempty namespace ancestor
 /// (only the name itself when it is not a namespace name,
-/// [`is_namespace_name`]). Inputs retain their spelling; callers fold page
+/// [`tine_names::is_namespace_name`]). Inputs retain their spelling; callers fold page
 /// identity before comparing. Work and output depend only on this name, never
 /// on graph size.
 pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
-    let prefixes = if is_namespace_name(name) { name } else { "" };
-    prefixes
-        .match_indices('/')
-        .map(move |(at, _)| &name[..at])
+    tine_names::ancestors(name)
         .chain(std::iter::once(name))
         .filter(|name| !name.is_empty())
 }
@@ -88,73 +54,6 @@ impl From<FileNameFormat> for RenameFormat<'_> {
     fn from(names: FileNameFormat) -> Self {
         Self { names, days: None }
     }
-}
-
-/// [`renamed_page_name`] for one name site a rename writes, through
-/// [`pinned_site`]. The rewriter's page sites and the store's title check
-/// share it.
-pub fn renamed_site_name<'a>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, String>,
-    days: Option<&tine_config::date::JournalFormat>,
-) -> Option<std::borrow::Cow<'a, str>> {
-    pinned_site(name, days, || renamed_page_name(name, pages))
-}
-
-/// The day pin, the one answer for every site a rename writes (a page name, a
-/// property key, a query argument): `rename` answers a site's new spelling,
-/// and a site spelled as a day (the graph's one date answer,
-/// `JournalFormat::parse`, accepts the whole site name) keeps its spelling (O2
-/// "days are never respelled"; O4 "a day under the source ... stays, and the
-/// rename proceeds"). The day test runs only for a site the rename would
-/// otherwise respell.
-pub fn pinned_site<T>(
-    name: &str,
-    days: Option<&tine_config::date::JournalFormat>,
-    rename: impl FnOnce() -> Option<T>,
-) -> Option<T> {
-    rename().filter(|_| days.is_none_or(|days| days.parse_stem(name).is_none()))
-}
-
-/// The renamed spelling of a page name, including unclaimed namespace
-/// members. `pages` maps old page keys to new display names. O(namespace
-/// depth). A rename's sites use [`renamed_site_name`]; a property key uses it
-/// over the property-key fold of the same map (`refs_rename::Renames::key`).
-pub fn renamed_page_name<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, V>,
-) -> Option<std::borrow::Cow<'a, str>> {
-    renamed_page_destination(name, pages).map(|(to, prefix)| {
-        if prefix == name.len() {
-            std::borrow::Cow::Borrowed(to)
-        } else {
-            std::borrow::Cow::Owned(format!("{to}{}", &name[prefix..]))
-        }
-    })
-}
-
-/// O1's substituted prefix, shared by title parts and retained inner sites.
-pub(crate) fn renamed_site_prefix(
-    name: &str,
-    pages: &std::collections::HashMap<String, String>,
-    days: Option<&tine_config::date::JournalFormat>,
-) -> usize {
-    pinned_site(name, days, || renamed_page_destination(name, pages))
-        .map_or(0, |(_, prefix)| prefix)
-}
-
-fn renamed_page_destination<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, V>,
-) -> Option<(&'a str, usize)> {
-    if let Some(to) = pages.get(&page_key(name)) {
-        return Some((to.as_ref(), name.len()));
-    }
-    namespace_refs(name)
-        .filter(|prefix| prefix.len() < name.len())
-        .filter_map(|prefix| pages.get(&page_key(prefix)).map(|to| (prefix, to)))
-        .last()
-        .map(|(prefix, to)| (to.as_ref(), prefix.len()))
 }
 
 // NOTE: the OG-faithful page/block ref EXTRACTORS live in lsdoc (see
@@ -391,7 +290,7 @@ mod tests {
             "https:/x/y",
         ] {
             assert_eq!(refs(name), [name], "{name}");
-            assert!(!is_namespace_name(name), "{name}");
+            assert!(!tine_names::is_namespace_name(name), "{name}");
         }
         // OG's `url?` tests the origin, so these are namespaces.
         for name in [
@@ -403,7 +302,7 @@ mod tests {
             "C:/x/y",
             "blob:foo/bar",
         ] {
-            assert!(is_namespace_name(name), "{name}");
+            assert!(tine_names::is_namespace_name(name), "{name}");
             assert!(refs(name).len() > 1, "{name}");
         }
     }
@@ -712,10 +611,10 @@ mod tests {
                                                   // (moved from tine-search `identity_fold`, deleted as a second key).
         assert_ne!(page_key("Ｔｉｎｅ"), page_key("Tine"));
         // normalize is the same fold as page_key (single source).
-        assert_eq!(normalize("Über"), page_key("Über"));
+        assert_eq!(normalize("Über"), page_key("Über").as_str());
         // `str::to_lowercase` applies Unicode's contextual final-sigma rule.
         // The frontend navigation key mirrors this exact result.
-        assert_eq!(page_key(" ΟΣ "), "ος");
+        assert_eq!(page_key(" ΟΣ ").as_str(), "ος");
     }
 
     #[test]

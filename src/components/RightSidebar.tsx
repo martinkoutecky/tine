@@ -3,11 +3,12 @@ import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext, obsoleteJournalName, pageForMissingTarget } from "../render";
+import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
+import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
+import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -17,13 +18,13 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLay
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";
-import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
+import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, removePageTargetAcrossPanes, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
-import { admitRead, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
-import { blockPageTarget, stored, type PageTarget } from "../routeTypes";
+import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
+import type { PageTarget } from "../routeTypes";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { PageTypingTarget } from "./Page";
 import { UnlinkedReferences } from "../references";
@@ -236,18 +237,17 @@ function useEnsurePage(
   enabled: () => boolean,
   followInventory = false,
   promote?: (card: SidebarPage) => void,
+  pendingCard?: () => SidebarPage,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof loadedPage>>) =>
-    !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
     if ("written" in selection && selection.written) return;
     const loaded = loadedPage(selection.name);
-    if (!loaded || obsoletePlaceholder(selection, loaded)) return;
-    if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
+    if (!loaded || isObsoletePlaceholder(selection, loaded)) return;
+    if (followInventory) return matchesSlot(loaded, selection) ? loaded : undefined;
     if (selection.path && loaded.id !== selection.path) return;
     if (!selection.path && selection.pageKind === "journal" && loaded.kind !== "journal") return;
     return loaded;
@@ -262,9 +262,9 @@ function useEnsurePage(
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedPage(n));
-    const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
+    const slotMatches = () => matchesSlot(loaded, selection) && loaded && !isObsoletePlaceholder(selection, loaded);
     const pending = "written" in selection && selection.written;
-    if (n && (pending || !(followInventory && !p ? matches() : untrack(matches)))) {
+    if (n && (pending || !(followInventory && !p ? slotMatches() : untrack(slotMatches)))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
@@ -278,8 +278,9 @@ function useEnsurePage(
           : "Could not load this sidebar page. Collapse and expand to retry.");
       };
       if (pending) {
-        if (!promote) return failed();
-        untrack(() => void admitWrittenRoute(n, live, promote, wait, card => claimSidebarSlot(selection as SidebarPage, card)).catch(failed));
+        if (!promote || !pendingCard) return failed();
+        const pendingItem = pendingCard();
+        untrack(() => void admitWrittenRoute(n, live, promote, wait, card => claimSidebarSlot(pendingItem, card)).catch(failed));
         return;
       }
       const read = (): Promise<Parameters<typeof ensurePageLoaded>[0] | null> => {
@@ -291,7 +292,11 @@ function useEnsurePage(
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
           if (!dto && selection.day !== undefined) throw new Error(t("journal-selection-unavailable"));
-          const pageDto = dto ?? pageForMissingTarget(selection);
+          const pageDto = dto ?? resolveMissingTarget(
+            selection,
+            emptyPage,
+            (target) => batch(() => { removePageTargetAcrossPanes(target); removeDeletedFileFromNavigation(target, { pathlessOnly: true }); }),
+          );
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
@@ -413,7 +418,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(stored(p())))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(fromRow(p())))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -432,7 +437,7 @@ function PageItem(props: {
 }): JSX.Element {
   let toggle: HTMLButtonElement | undefined;
   const { page, loadError } = useEnsurePage(
-    () => stored(props.item),
+    () => fromRow(props.item),
     () => !props.collapsed,
     true,
     (card) => {
@@ -441,6 +446,7 @@ function PageItem(props: {
       placeSidebarPage(card, props.item);
       if (focused) focusDisclosure(sidebarSurface(card), doc, true);
     },
+    () => props.item,
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -453,8 +459,8 @@ function PageItem(props: {
           if (props.item.written || rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          openAt(stored(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
-        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(stored(props.item), "background"); })}>
+          openAt(fromRow(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
+        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(fromRow(props.item), "background"); })}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item.written ? undefined : props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -500,7 +506,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => blockPageTarget(props.item),
+    () => fromRow({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so
@@ -533,7 +539,7 @@ function BlockItem(props: {
     const ref = blockPositionRef(blockRef(aid));
     const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
     if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
-    else openAt({ ...blockPageTarget(ref, ref.uuid), ...at }, where);
+    else openAt({ ...fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), ...at }, where);
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -544,7 +550,7 @@ function BlockItem(props: {
         </button>
         <a
           class="rs-item-title"
-          onClick={() => rowReorderClickSuppressed() || openAt(blockPageTarget(props.item, props.item.uuid), "here", { show: "in-page" })}
+          onClick={() => rowReorderClickSuppressed() || openAt(fromRow({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path, block: props.item.uuid }), "here", { show: "in-page" })}
           title={t("right-sidebar-on", { page: String(props.item.page) })}
         >
           {title()}

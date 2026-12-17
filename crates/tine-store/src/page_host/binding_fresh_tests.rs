@@ -37,7 +37,7 @@
 use super::*;
 use crate::model::index_oracle_tests::{first_difference, snapshot_image};
 use std::collections::BTreeMap;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 struct Rng(u64);
 impl Rng {
@@ -234,14 +234,20 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
     }
 }
 
-fn resolved(resolved: tine_names::Resolved) -> String {
+fn resolved(resolved: tine_names::Target) -> String {
     let ids = |ids: &[PageId]| ids.iter().map(PageId::as_str).collect::<Vec<_>>().join(",");
-    match resolved {
-        tine_names::Resolved::Existing { id, others, .. } => {
-            format!("existing {} others [{}]", id.as_str(), ids(&others))
-        }
-        tine_names::Resolved::Alias { owners, .. } => format!("alias [{}]", ids(&owners)),
-        tine_names::Resolved::Absent { id, .. } => format!("absent {}", id.as_str()),
+    if let Some(id) = resolved.claimant() {
+        format!(
+            "existing {} others [{}]",
+            id.as_str(),
+            ids(resolved.alternates())
+        )
+    } else if resolved.is_alias() {
+        format!("alias [{}]", ids(resolved.alias_owners()))
+    } else if let Some(proposal) = resolved.proposal() {
+        format!("absent {}", proposal.path().as_str())
+    } else {
+        "none".to_owned()
     }
 }
 
@@ -264,7 +270,11 @@ fn view_image(view: &crate::WholeGraph) -> String {
         for journal in [false, true] {
             out.push_str(&format!(
                 "resolve {name:?} {journal} {}\n",
-                resolved(view.resolve(Request::legacy(name, PageKind::from_journal(journal))))
+                resolved(view.resolve(&if journal {
+                    tine_names::persisted_journal(name)
+                } else {
+                    tine_names::persisted_page(name)
+                }))
             ));
         }
         out.push_str(&format!(
@@ -277,7 +287,7 @@ fn view_image(view: &crate::WholeGraph) -> String {
     let mut days: Vec<_> = view
         .journal_content_days()
         .iter()
-        .map(|day| day.0)
+        .map(|day| day.ordinal())
         .collect();
     days.sort();
     out.push_str(&format!("journal_days {days:?}\n"));
@@ -288,7 +298,7 @@ fn view_image(view: &crate::WholeGraph) -> String {
     for uuid in UUIDS {
         // At most two pages, the first in page-slot order: two means
         // "ambiguous", whichever two (`crates/tine-owner/src/write.rs` refuses either way).
-        let mut pages = view.block_pages(uuid);
+        let mut pages = view.authored_id_pages(&tine_text::authored::IdOperand::handle(*uuid));
         pages.sort();
         if pages.len() == 2 {
             pages = vec!["<ambiguous>".into()];
@@ -1207,9 +1217,14 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
                         .unwrap(),
                 ),
             );
-            assert!(
-                matches!(live.store.whole_graph().unwrap().resolve(Request::legacy(&title, PageKind::Journal)),
-                tine_names::Resolved::Existing { others, .. } if others.len() == 1),
+            assert_eq!(
+                live.store
+                    .whole_graph()
+                    .unwrap()
+                    .resolve(&tine_names::persisted_journal(&title))
+                    .alternates()
+                    .len(),
+                1,
                 "the duplicate must remain detectable through the store API"
             );
             live.host.stop();
@@ -1288,7 +1303,7 @@ fn a_journal_claimant_is_promoted_after_arrival_removal_and_held_reload() {
 fn a_twin_claimed_name_keeps_its_icon_across_a_config_reload() {
     let image = |store: &Store| {
         let view = store.whole_graph().unwrap();
-        let canonical = resolved(view.resolve(Request::legacy("Delta", PageKind::Page)));
+        let canonical = resolved(view.resolve(&tine_names::persisted_page("Delta")));
         format!("{canonical} {:?}", view.page_icons(&["Delta".to_owned()]))
     };
     for watch in [crate::WatchMode::Notify, crate::WatchMode::Poll] {
@@ -1347,10 +1362,11 @@ fn a_twin_icon_uses_path_precedence_and_preserves_an_absent_icon() {
         fs::write(temp.path().join("pages/Delta.org"), "#+icon: 📚\n* other\n").unwrap();
         let store = Store::open(temp.path(), Default::default()).unwrap().0;
         let view = store.whole_graph().unwrap();
-        assert!(
-            matches!(view.resolve(Request::legacy("Delta", PageKind::Page)), tine_names::Resolved::Existing { id, others, .. }
-            if id.as_str() == "pages/AAA.md" && others.len() == 1)
-        );
+        {
+            let target = view.resolve(&tine_names::persisted_page("Delta"));
+            assert_eq!(target.claimant().map(PageId::as_str), Some("pages/AAA.md"));
+            assert_eq!(target.alternates().len(), 1);
+        }
         let icons = view.page_icons(&["Delta".to_owned()]);
         assert_eq!(
             icons.get("Delta").map(String::as_str),

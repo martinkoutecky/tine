@@ -1,11 +1,332 @@
-//! Page and file identity: whether a page is a journal ([`PageKind`]), the graph-relative file and page
-//! identities ([`FileId`], [`PageId`]), a page-list entry ([`PageEntry`]), the opening claimant order
-//! ([`compare_page_claimants`]) and the page-name file-stem codec ([`encode_page_name`],
-//! [`decode_page_name`]).
-use serde::{Deserialize, Serialize};
+//! Page and file identity: calendar days ([`Day`]), typed addresses ([`Address`]),
+//! parsed identities ([`Identity`]), PDF highlight names ([`HighlightName`]),
+//! namespace ancestors ([`ancestors`]), alternate-extension collision paths
+//! ([`collision_paths`]), graph-relative file/page identities ([`FileId`],
+//! [`PageId`]), a page-list entry ([`PageEntry`]), the opening claimant order
+//! ([`compare_page_claimants`]) and the page-name file-stem codec
+//! ([`encode_page_name`], [`decode_page_name`]).
+use serde::{Deserialize, Deserializer, Serialize};
+use std::fmt;
 use std::path::PathBuf;
 use tine_base::format::Format;
-use tine_outline::page_filename;
+use tine_base::key_fold::{page_key, PageKey};
+use tine_config::date::{JournalDate, JournalFormat};
+use tine_text::page_filename;
+
+/// A validated calendar day encoded as a `yyyymmdd` ordinal.
+///
+/// Construct via [`Day::from_date`] or validate at a command/record boundary
+/// with [`Day::from_ordinal`]. Serializes as a plain integer; deserialization
+/// validates calendar date rules. Keep cursor bounds separate from actual days.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Day(i64);
+
+impl Day {
+    /// Construct a `Day` from a validated [`JournalDate`].
+    pub fn from_date(date: JournalDate) -> Self {
+        Self(date.ordinal_key())
+    }
+
+    /// Decode and validate a `yyyymmdd` ordinal at a command or record boundary.
+    pub fn from_ordinal(ordinal: i64) -> Result<Self, Invalid> {
+        JournalDate::try_from_ordinal(ordinal)
+            .map(Self::from_date)
+            .ok_or_else(|| Invalid::new(format!("invalid journal day ordinal `{ordinal}`")))
+    }
+
+    /// Today's local calendar day.
+    pub fn today() -> Self {
+        Self::from_date(JournalDate::today())
+    }
+
+    /// The `yyyymmdd` integer representation for wire, cursor and index storage.
+    pub fn ordinal(self) -> i64 {
+        self.0
+    }
+
+    /// The corresponding calendar [`JournalDate`].
+    pub fn date(self) -> JournalDate {
+        JournalDate::from_ordinal(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for Day {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let ordinal = i64::deserialize(deserializer)?;
+        Self::from_ordinal(ordinal).map_err(serde::de::Error::custom)
+    }
+}
+
+/// Invalid input to an identity decoder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invalid {
+    message: String,
+}
+
+impl Invalid {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+
+    /// Diagnostic description of why the input was rejected.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for Invalid {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Invalid {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Key {
+    Page(PageKey),
+    Day(Day),
+}
+
+/// Semantic identity decoded by [`read`]: either a folded ordinary page key or
+/// a calendar [`Day`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Identity(Key);
+
+impl Identity {
+    pub(crate) fn page(key: PageKey) -> Self {
+        Self(Key::Page(key))
+    }
+
+    pub(crate) fn day_key(day: Day) -> Self {
+        Self(Key::Day(day))
+    }
+
+    /// The folded page key when this identity is an ordinary page.
+    pub fn page_key(&self) -> Option<&PageKey> {
+        match &self.0 {
+            Key::Page(key) => Some(key),
+            Key::Day(_) => None,
+        }
+    }
+
+    /// The calendar day when this identity is a journal day.
+    pub fn day(&self) -> Option<Day> {
+        match &self.0 {
+            Key::Day(day) => Some(*day),
+            Key::Page(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Origin<'a> {
+    Written(&'a str),
+    Day(Day),
+    File(&'a PageId),
+    ListedSubject(&'a PageEntry),
+    PersistedPage(&'a str),
+    PersistedJournal(&'a str),
+    GeneratedGuide(&'a str),
+    GeneratedPdf(&'a str),
+    CliHandle(&'a str),
+}
+
+/// Narrowly constructed address carrying how the input arose.
+///
+/// The inner origin enum is private: callers choose the constructor matching
+/// their boundary, never a generic `(name, kind)` lookup switch.
+#[derive(Clone, Copy, Debug)]
+pub struct Address<'a>(pub(crate) Origin<'a>);
+
+/// Text a person wrote (a link, a tag, a copied address): title-first date
+/// reading on its key boundary, else ordinary page.
+pub fn written(text: &str) -> Address<'_> {
+    Address(Origin::Written(text))
+}
+
+/// An exact calendar day: physical day selection bypassing aliases.
+pub fn day(selected: Day) -> Address<'static> {
+    Address(Origin::Day(selected))
+}
+
+/// An exact physical page file identity.
+pub fn file(id: &PageId) -> Address<'_> {
+    Address(Origin::File(id))
+}
+
+/// A listed discovery/inventory subject carrying its own entry facts.
+pub fn subject(entry: &PageEntry) -> Address<'_> {
+    Address(Origin::ListedSubject(entry))
+}
+
+/// A typed page operand decoded from a persisted route, scope or command.
+pub fn persisted_page(name: &str) -> Address<'_> {
+    Address(Origin::PersistedPage(name))
+}
+
+/// A typed journal operand decoded from a persisted route, scope or command.
+pub fn persisted_journal(name: &str) -> Address<'_> {
+    Address(Origin::PersistedJournal(name))
+}
+
+/// A generated bundled Guide page title.
+pub fn generated_guide(title: &str) -> Address<'_> {
+    Address(Origin::GeneratedGuide(title))
+}
+
+/// A generated PDF annotation page name.
+pub fn generated_pdf(name: &str) -> Address<'_> {
+    Address(Origin::GeneratedPdf(name))
+}
+
+/// A CLI block-handle page operand (`PAGE/POS~FP`). Rejects blank page text.
+pub fn cli_handle(page: &str) -> Address<'_> {
+    Address(Origin::CliHandle(page))
+}
+
+/// Query/filter facet spelling: trimmed non-empty display text paired with its
+/// folded [`PageKey`].
+pub fn facet(name: &str) -> Option<(&str, PageKey)> {
+    let trimmed = name.trim();
+    (!trimmed.is_empty()).then(|| (trimmed, page_key(trimmed)))
+}
+
+/// Decode an [`Address`] under `fmt` into its semantic [`Identity`].
+pub fn read(input: &Address<'_>, fmt: &JournalFormat) -> Result<Identity, Invalid> {
+    match input.0 {
+        Origin::Day(selected) => Ok(Identity::day_key(selected)),
+        Origin::File(_) => Err(Invalid::new(
+            "exact file address has no standalone semantic identity",
+        )),
+        Origin::ListedSubject(entry) => match entry.date_key {
+            Some(ord) => Ok(Identity::day_key(Day::from_ordinal(ord)?)),
+            None => Ok(Identity::page(page_key(&entry.name))),
+        },
+        Origin::CliHandle(page) if page.trim().is_empty() => {
+            Err(Invalid::new("CLI handle page operand is empty"))
+        }
+        _ => {
+            let (lookup, name, _) = crate::claims::named_lookup(fmt, input)
+                .expect("named origin handled by named_lookup");
+            Ok(match lookup.day {
+                Some(ord) => Identity::day_key(Day::from_date(JournalDate::from_ordinal(ord))),
+                None => Identity::page(page_key(name)),
+            })
+        }
+    }
+}
+
+/// Decode a CLI journal date argument directly to a [`Day`]: trimmed `"today"`
+/// or `None` -> `today`, else `YYYY-MM-DD`/`YYYY_MM_DD` before the configured
+/// stem parser.
+pub fn read_journal_argument(
+    arg: Option<&str>,
+    fmt: &JournalFormat,
+    today: Day,
+) -> Result<Day, Invalid> {
+    let trimmed = arg.map_or("today", str::trim);
+    if trimmed == "today" {
+        return Ok(today);
+    }
+    JournalDate::from_file_stem(trimmed)
+        .or_else(|| fmt.parse_stem(trimmed))
+        .map(Day::from_date)
+        .ok_or_else(|| Invalid::new(format!("`{trimmed}` is not a date (use YYYY-MM-DD)")))
+}
+
+const HLS_PREFIX: &str = "hls__";
+
+/// PDF highlight annotation page name (`hls__<asset-key>`) and its inverse
+/// asset display projection.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct HighlightName(String);
+
+impl HighlightName {
+    /// Construct the highlight annotation page name for a sanitized PDF asset key.
+    pub fn from_asset(asset: &str) -> Self {
+        Self(format!("{HLS_PREFIX}{asset}"))
+    }
+
+    /// Recognize an existing highlight annotation page name (`hls__…`).
+    pub fn parse(page_name: &str) -> Option<Self> {
+        page_name
+            .starts_with(HLS_PREFIX)
+            .then(|| Self(page_name.to_owned()))
+    }
+
+    /// The full page name including the `hls__` prefix.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Consume the highlight name into its owned page-name string.
+    pub fn into_string(self) -> String {
+        self.0
+    }
+
+    /// The asset key / display title without the `hls__` prefix.
+    pub fn asset(&self) -> &str {
+        &self.0[HLS_PREFIX.len()..]
+    }
+}
+
+impl fmt::Display for HighlightName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// OG `gp-util/url?` (`util.cljs:82`): `name` parses as a WHATWG URL whose
+/// origin is not opaque (`"null"`). Cheap for a name without `:` (no parse).
+pub fn url_has_origin(name: &str) -> bool {
+    name.contains(':') && url::Url::parse(name).is_ok_and(|parsed| parsed.origin().is_tuple())
+}
+
+/// Whether `name` is a namespace name (OG `text.cljs namespace-page?`):
+/// contains `/`, does not start with `./` or `../`, and is not a URL with an
+/// origin.
+pub fn is_namespace_name(name: &str) -> bool {
+    name.contains('/')
+        && !name.starts_with("../")
+        && !name.starts_with("./")
+        && !url_has_origin(name)
+}
+
+/// Proper nonempty slash-delimited prefixes of `name` in ascending length order.
+/// Callers supply `is_namespace` (e.g. from [`is_namespace_name`] or a store
+/// inventory's `not_namespace` flag) so Wasm callers need not link WHATWG IDNA tables.
+pub fn namespace_prefixes(name: &str) -> impl Iterator<Item = &str> {
+    name.match_indices('/')
+        .map(move |(at, _)| &name[..at])
+        .filter(|prefix| !prefix.is_empty())
+}
+
+/// Proper nonempty namespace ancestor prefixes of `name` in ascending length
+/// order. Empty when `name` is not a namespace name.
+pub fn ancestors(name: &str) -> impl Iterator<Item = &str> {
+    let eligible = if is_namespace_name(name) { name } else { "" };
+    namespace_prefixes(eligible)
+}
+
+/// Alternate-extension sibling paths that can obstruct creation of `path`
+/// (`.md` <-> `.org`). Host checks disk existence for each returned path.
+pub fn collision_paths(path: &PageId) -> impl Iterator<Item = PageId> {
+    let raw = path.as_str();
+    let alt = if let Some(stem) = raw.strip_suffix(".md") {
+        Some(PageId::from(format!("{stem}.org")))
+    } else if let Some(stem) = raw.strip_suffix(".org") {
+        Some(PageId::from(format!("{stem}.md")))
+    } else {
+        None
+    };
+    alt.into_iter()
+}
 
 /// Encode a page title as a reversible Windows-safe file stem using the
 /// graph's configured Logseq format. Existing file paths are never recoded.

@@ -51,8 +51,7 @@ vi.mock("../../render", () => ({
     return m ? { kind: "query", inner: m[1] } : null;
   },
 }));
-vi.mock("../../navigation", async () => ({
-  pageTarget: (await import("../../routeTypes")).pageTarget,
+vi.mock("../../navigation", () => ({
   open: (target: { name: string }, where: string) => (where === "sidebar" ? h.sidebar : h.opened).push(target.name),
   current: () => ({ openPage: (name: string) => { h.opened.push(name); } }),
 }));

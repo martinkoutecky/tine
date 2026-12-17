@@ -156,7 +156,7 @@ fn the_answer_is_what_the_rename_writes() {
             ("pages/Old___Child.md", "- child\n"),
             ("pages/Other.md", other.as_str()),
         ]);
-        let answer = pages::rename_would_change(&store, from, "New", &[block(draft)]).unwrap();
+        let answer = pages::rename_affects_texts(&store, from, "New", &[block(draft)]).unwrap();
         assert_eq!(answer, vec![*expected], "{label}");
         {
             let host = crate::test_host(&store);
@@ -215,7 +215,7 @@ fn a_page_holding_only_rewrite_targets_is_rewritten() {
 fn a_descendant_no_file_owns_is_rewritten() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture(&[("pages/Old.md", "- body\n")]);
-    let answer = pages::rename_would_change(
+    let answer = pages::rename_affects_texts(
         &store,
         "Old",
         "New",
@@ -231,7 +231,7 @@ fn a_descendant_no_file_owns_is_rewritten() {
 fn bare_alias_members_follow() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture(&[("pages/Alias.md", "- body\n")]);
-    let answer = pages::rename_would_change(
+    let answer = pages::rename_affects_texts(
         &store,
         "Alias",
         "New",
@@ -248,7 +248,7 @@ fn bare_alias_members_follow() {
 fn pre_blocks_and_org_texts_are_read_as_such() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture(&[("pages/Old.md", "- body\n")]);
-    let answer = pages::rename_would_change(
+    let answer = pages::rename_affects_texts(
         &store,
         "Old",
         "New",

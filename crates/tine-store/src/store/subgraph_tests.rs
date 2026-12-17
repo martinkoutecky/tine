@@ -5,7 +5,7 @@ use crate::{InventoryScope, OpenOptions, Store, WatchMode, WholeGraph};
 use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_text::doc::Document;
 
 /// Every file under `root`, graph-relative, with its bytes (hidden and
@@ -69,10 +69,11 @@ pub(super) fn answers(graph: &WholeGraph, root: &str, times: bool) -> Vec<String
         out.push(clean(format!(
             "{} -> {:?} / {:?}",
             entry.name,
-            graph.resolve(Request::legacy(
-                &entry.name,
-                PageKind::from_journal(entry.is_journal)
-            )),
+            graph.resolve(&if entry.is_journal {
+                tine_names::persisted_journal(&entry.name)
+            } else {
+                tine_names::persisted_page(&entry.name)
+            }),
             graph.backlinks(&entry.name).map(|groups| groups.len())
         )));
     }

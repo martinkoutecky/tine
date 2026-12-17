@@ -221,7 +221,7 @@ fn assert_query_controls(
     ] {
         let pages = crate::link_graph::pages(&view, &source);
         assert_eq!(
-            pages.contains(&page_key(referrer)),
+            pages.contains(page_key(referrer).as_str()),
             linked,
             "TQL query control {source} -> {referrer} at {at}"
         );
@@ -249,7 +249,7 @@ fn assert_incoming_query(store: &Store, target: &str, at: &str) {
         "@page and any(linked_by, name = 'Ref0')",
     );
     assert!(
-        targets.contains(&tine_names::page_key(target)),
+        targets.contains(tine_names::page_key(target).as_str()),
         "positive incoming-link query -> {target} at {at}"
     );
 }

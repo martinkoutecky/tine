@@ -3,38 +3,6 @@
 use super::*;
 
 impl Store {
-    /// The file-name listing answer: read a page by effective name, or a day
-    /// by any accepted spelling (its files in any directory, CM SPEC §2.1),
-    /// without waiting for the initial parse. A page some file is named for
-    /// is found from a listing of file names and the matching files;
-    /// otherwise the first lookup or invalidation builds a live O(P)
-    /// file/preamble index, seeing files created after `open`, and warm
-    /// lookups reuse it. This remains available after a failed initial
-    /// parse; aliases require a successful graph view and are not resolved
-    /// here. When files claim the same name or day, it uses the same
-    /// claimant order as `WholeGraph::resolve` (journals directory first,
-    /// then unsigned UTF-8 relative paths, SPEC §2.2). A missing name
-    /// returns `None`, also while a file's name is undecodable: that file is
-    /// listed in `unreadable_files()` and one bad file never blocks the graph.
-    /// The selected file is read through `page()`, with the same safety, revision, and publication
-    /// rules, including lock wait and read errors. It writes no page bytes.
-    /// Also answers whether the request asked a journal.
-    pub(super) fn page_named_from_files(
-        &self,
-        request: tine_names::Request<'_>,
-    ) -> Result<(Option<PageRead>, bool), StoreError> {
-        // The ready view's lookup rule, without reclassifying the file.
-        let format = self.graph.current_journal_format();
-        let discover = |name: &str, kind| self.graph.find_claimants(name, kind);
-        let config = || self.graph.current_config();
-        let target = tine_names::Inventory::Listing(&format, &config, &discover).resolve(request);
-        let read = match target.file().map(|id| self.page(id)).transpose() {
-            Err(StoreError::NotFound(_)) => None,
-            result => result?,
-        };
-        Ok((read, target.asks_journal()))
-    }
-
     /// Whether the page file `file` may carry a VCS anchor line (`<<<<<<< ` or
     /// `>>>>>>> ` at column 0), from state the store already holds (the launch
     /// pass reads every file once and the launch checkpoint carries the

@@ -1,7 +1,8 @@
 use super::*;
 use tine_core::model::{BlockDto, PageDto};
+use tine_names::Day;
 use tine_store::WriteEngine;
-use tine_store::{feature_refusal, host_write, Day, EditKind, PageRead, SaveBase, WholeGraph};
+use tine_store::{feature_refusal, host_write, EditKind, PageRead, SaveBase, WholeGraph};
 
 pub struct WrittenProposal {
     pub day: Option<Day>,
@@ -15,10 +16,12 @@ pub enum WrittenCreate {
 
 /// A written name's file, with first contents only when it needs creating.
 pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<WrittenProposal>) {
-    let (answer, day) = view.resolve_written(text);
-    let Resolved::Absent { id, .. } = answer else {
-        return (answer.page_owner().expect("resolved owner").clone(), None);
+    let answer = view.resolve_written(text);
+    let day = answer.day();
+    let Some(proposal) = answer.proposal() else {
+        return (answer.file().expect("resolved owner").clone(), None);
     };
+    let id = proposal.path().clone();
     let name = day.map_or_else(|| text.trim().to_owned(), |day| view.journal_title(day));
     let dto = PageDto {
         title: name.clone(),
@@ -37,12 +40,18 @@ pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<W
 /// A vacant name can propose a path held by a page with another title.
 /// Check both in the served view, without reading or creating a page.
 pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String, Option<i64>)> {
-    let (id, proposal) = written_create_target(view, text);
-    let p = proposal?;
-    if !view.vacant_page_path(&id) {
+    let answer = view.resolve_written(text);
+    let day = answer.day();
+    let proposal = answer.proposal()?;
+    if !view.names().is_vacant(proposal) {
         return None;
     }
-    Some((p.dto.name, id.as_str().to_owned(), p.day.map(|d| d.0)))
+    let name = day.map_or_else(|| text.trim().to_owned(), |day| view.journal_title(day));
+    Some((
+        name,
+        proposal.path().as_str().to_owned(),
+        day.map(Day::ordinal),
+    ))
 }
 
 /// Open the owner of the written name or exclusively create its proposed file,

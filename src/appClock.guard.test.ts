@@ -63,7 +63,7 @@ describe("app clock authority (GH #607)", () => {
 // Follow local names through imports, destructuring and simple initializers.
 // A date explicitly supplied by a caller and a feed freshness stamp are legal.
 function calendarCopies(file: string, source: string): string[] {
-  if (!/inventoryRows|pageIndex/.test(file) && !/journalClock|journalTitle|appNow|currentDayKey|\bDate\b|setInterval|setTimeout/.test(source)) return [];
+  if (!/inventoryRows|pageIndex|names\//.test(file) && !/journalClock|journalTitle|appNow|currentDayKey|\bDate\b|setInterval|setTimeout/.test(source)) return [];
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
   const hits: string[] = [];
   const visit = (node: ts.Node, names: Map<string, string>) => {
@@ -98,7 +98,7 @@ function calendarCopies(file: string, source: string): string[] {
       if (fn.endsWith("journalClock.title") && (file === "query/QueryMacro.tsx" ? arg !== "journalClock.shown()" : !!arg)) fail();
       if (fn.endsWith("journalClock.shown") && !["components/Page.tsx", "query/QueryMacro.tsx", "sheet/formulaEval.ts"].includes(file)) fail();
       if (/set(?:Timeout|Interval)$/.test(fn) && /midnight|rollover|86_?400_?000|resyncDay/i.test(node.arguments.map(form).join())) fail();
-      if (/inventoryRows|pageIndex/.test(file) && /\\d|0-9/.test(fn) && fn.endsWith(".test")) fail();
+      if (/inventoryRows|pageIndex|names\//.test(file) && /\\d|0-9/.test(fn) && fn.endsWith(".test")) fail();
     }
     if (ts.isBinaryExpression(node) && /^(?:!==?|===?)$/.test(node.operatorToken.getText(tree))) {
       const sides = [form(node.left), form(node.right)];
@@ -123,7 +123,7 @@ it.each([
   ["query/QueryMacro.tsx", "const c = journalClock; c.title()"],
   ["pageCollapse.ts", "journalClock.title(journalClock.shown())"],
   ["timer.ts", "const delay = localDayRolloverDelay(); setTimeout(sync, delay)"],
-  ["inventoryRows.ts", String.raw`const digits = /\d/; digits.test(name)`],
+  ["names/inventory.ts", String.raw`const digits = /\d/; digits.test(name)`],
 ])("rejects a second calendar decision in %s (%s)", (file, code) => {
   expect(calendarCopies(file, code)).not.toEqual([]);
 });

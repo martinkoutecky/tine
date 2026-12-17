@@ -22,7 +22,7 @@ impl AliasClaims {
     /// Apply one declaration, retaining repeated spellings and the native
     /// owner path order used by the alias checkpoint.
     pub fn apply_owner(&mut self, key: &str, path: &Path, relative: &str, add: bool) {
-        let key = page_key(key);
+        let key = page_key(key).into_string();
         let count = self
             .owners
             .get(&key)

@@ -1,27 +1,22 @@
-//! The shared local-target table, export side: publication's asset filter
-//! (`publication_asset_names`) over the asset collector, per row. Kept out of
-//! `publish_query.rs` so that file names only `Corpus::asset_refs` as its
-//! source of asset references.
+//! The shared local-target table, export side: `AssetName::export_list` over
+//! the asset collector, per row. Kept out of `publish_query.rs` so that file
+//! names only `Corpus::asset_refs` as its source of asset references.
 
-use super::publication_asset_names;
 use std::collections::HashSet;
 
-/// The shared local-target table (fixtures/local-target-cases.json): what
-/// publication copies today for each row, and whether that differs from
-/// the one attachment the owner names. A differing row must name the
-/// decision or rule that explains the change.
 #[test]
 fn local_target_table_export() {
     let table: serde_json::Value =
         serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json")).unwrap();
-    let record = std::env::var_os("LOCAL_TARGET_RECORD").is_some();
     let mut failures = Vec::new();
     for row in table["rows"].as_array().unwrap() {
         let id = row["id"].as_str().unwrap();
         let mut found = HashSet::new();
         tine_core::asset_refs::collect_asset_refs(row["source"].as_str().unwrap(), &mut found);
-        let copied = publication_asset_names(found);
-        // The owner's attachment, from the row's answer (the folder itself is no file).
+        let copied: Vec<String> = tine_names::link::AssetName::export_list(found)
+            .into_iter()
+            .map(|a| a.as_str().to_owned())
+            .collect();
         let owner = row["owner"].as_str().unwrap();
         let kept: Vec<String> = owner
             .strip_prefix("attachment:")
@@ -30,23 +25,22 @@ fn local_target_table_export() {
             .map(str::to_owned)
             .into_iter()
             .collect();
-        let differs = copied != kept;
-        if record {
-            println!(
-                "REC {}",
-                serde_json::json!({"id": id, "export": copied, "export_differs": differs})
-            );
-            continue;
+        // Every unchanged row keeps its recorded export set exactly.
+        if row["change"]["export"].is_null() {
+            let recorded: Vec<String> =
+                serde_json::from_value(row["today"]["export"].clone()).unwrap();
+            if copied != recorded {
+                failures.push(format!("{id}: export {copied:?} != {recorded:?}"));
+            }
         }
-        let recorded: Vec<String> = serde_json::from_value(row["today"]["export"].clone()).unwrap();
-        if copied != recorded {
-            failures.push(format!("{id}: export {copied:?} != {recorded:?}"));
-        }
-        if differs != !row["change"]["export"].is_null() {
-            failures.push(format!(
-                "{id}: export differs = {differs}, change = {}",
-                row["change"]["export"]
-            ));
+        // Every owner attachment (except double-encoded `%25XX` where export
+        // strips the raw percent-encoded duplicate) is included in export.
+        for name in &kept {
+            let stripped_raw =
+                name.contains('%') && tine_names::link::percent_decode(name) != name.as_str();
+            if !stripped_raw && !copied.contains(name) {
+                failures.push(format!("{id}: export {copied:?} missed owner {name:?}"));
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

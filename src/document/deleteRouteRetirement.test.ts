@@ -85,7 +85,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
       return dispose;
     });
     try {
-      const target = pageTarget({ name: "Doomed", pageKind: "page" });
+      const target = fromRow({ name: "Doomed", pageKind: "page" });
       // Exactly what the page menu's Delete action does.
       const ok = await deletePage("Doomed", "page", undefined, () => removePageTargetAcrossPanes(target));
       if (ok) removePageTargetAcrossPanes(target); // idempotent; the pre-fix menu did only this
@@ -138,4 +138,4 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     expect(toasts().map((toast) => toast.message).join("\n")).toContain(says);
   });
 });
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
