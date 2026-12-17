@@ -15,6 +15,7 @@ import { embedBlockTarget, embedPageTarget } from "../../embedTarget";
 import { visibleBody } from "../../render/block";
 import { splitTrailingMap } from "../../query";
 import { formFamilyForMacroName, isQueryMacroName } from "../../text";
+import { builtin_macro } from "../../render/wasm/lsdoc_wasm.js";
 import {
   exportOutline,
   DEFAULT_EXPORT_OPTIONS,
@@ -87,27 +88,6 @@ const TEXT_TOGGLES: ExportToggle[] = [
 
 const EMBED_EXPORT_NODE_LIMIT = 2_000;
 
-const BUILT_IN_MACRO_NAMES = new Set([
-  "query",
-  "embed",
-  "video",
-  "youtube",
-  "youtube-timestamp",
-  "vimeo",
-  "bilibili",
-  "tweet",
-  "twitter",
-  "img",
-  "cloze",
-  "zotero",
-  "namespace",
-]);
-
-function isBuiltInMacro(name: string): boolean {
-  const n = name.toLowerCase();
-  return BUILT_IN_MACRO_NAMES.has(n) || isQueryMacroName(n) || n.startsWith("zotero-");
-}
-
 type WarmedMacro =
   | { kind: "text"; text: string }
   | { kind: "nodes"; nodes: ExportNode[]; emptyText?: string; note?: string; truncation?: string };
@@ -124,7 +104,7 @@ function resolveExportBlockRef(uuid: string, owned?: ResolvedRefs) {
 }
 
 function resolveExportMacro(name: string, args: string[]) {
-  if (isBuiltInMacro(name)) return null;
+  if (builtin_macro(name)) return null;
   const macros = graphMeta()?.macros;
   if (!macros || !Object.prototype.hasOwnProperty.call(macros, name)) return null;
   return { raw: macros[name], templateArgs: args, format: "md" as const };
@@ -173,18 +153,17 @@ export function queryGroupsToExportNodes(result: QueryExportResult): ExportNode[
   }));
 }
 
-function literalBuiltInMacroText(name: string, args: string[]): string | null {
-  const n = name.toLowerCase();
+function literalBuiltInMacroText(kind: string, args: string[]): string | null {
   const arg = macroArg(args);
-  if (n === "youtube-timestamp") {
-    const seconds = parseYoutubeTimestamp(arg);
-    return seconds === null ? "" : formatYoutubeTimestamp(seconds);
+  switch (kind) {
+    case "youtube-timestamp": {
+      const seconds = parseYoutubeTimestamp(arg);
+      return seconds === null ? "" : formatYoutubeTimestamp(seconds);
+    }
+    case "video": case "tweet": case "img": return arg.replace(/^\[\[|\]\]$/g, "");
+    case "cloze": return arg.split(/\\\\/)[0]?.trim() ?? arg;
+    case "namespace": case "zotero": return arg;
   }
-  if (/^(video|youtube|vimeo|bilibili|tweet|twitter|img)$/.test(n)) {
-    return arg.replace(/^\[\[|\]\]$/g, "");
-  }
-  if (n === "cloze") return arg.split(/\\\\/)[0]?.trim() ?? arg;
-  if (n === "namespace" || n === "zotero" || n.startsWith("zotero-")) return arg;
   return null;
 }
 
@@ -195,10 +174,10 @@ async function warmMacro(
   owner: Owner,
 ): Promise<void> {
   const key = macroKey(macro.name, macro.args);
-  const name = macro.name.toLowerCase();
+  const kind = builtin_macro(macro.name);
   const arg = macroArg(macro.args);
   try {
-    if (name === "embed") {
+    if (kind === "embed") {
       const uuid = embedBlockTarget(arg);
       if (uuid) {
         const result = await readOwned(owner, backend().previewBlock(uuid, EMBED_EXPORT_NODE_LIMIT));
@@ -222,7 +201,7 @@ async function warmMacro(
         return;
       }
     }
-    const text = literalBuiltInMacroText(name, macro.args);
+    const text = literalBuiltInMacroText(kind, macro.args);
     if (text != null) warmed.set(key, { kind: "text", text });
   } catch (error) {
     // Fall back to the literal macro text, and say so (I-9).
