@@ -4,7 +4,7 @@ import { For, Show, type JSX } from "solid-js";
 import { conflictReason, conflicts, loadedPage, resolveConflict } from "../document";
 import { liveConflictForPage, requestConflictReview } from "../liveConflicts";
 import { open } from "../navigation";
-import { file } from "../routeTypes";
+import { fromFile as file } from "../names";
 import { DiskOrMineChoice } from "./DiskOrMineChoice";
 
 // Global save-conflict surface. The page host refuses to overwrite a file that

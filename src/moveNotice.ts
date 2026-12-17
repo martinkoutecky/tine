@@ -1,7 +1,7 @@
 import { msg } from "./i18n";
 import { blockRef, node as docNode, type OutlineScope } from "./document";
 import { open } from "./navigation";
-import { blockPageTarget } from "./routeTypes";
+import { fromBlockRef as blockPageTarget } from "./names";
 import { pushToastUnique } from "./toasts";
 
 /** GH #641: a keyboard Move Up/Down made inside a reference, query or embed

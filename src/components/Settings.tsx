@@ -1,5 +1,4 @@
-import { fromJournalTitle, fromNamedPage } from "../names";
-import { file as fileTarget } from "../routeTypes";
+import { fromFile as fileTarget, fromJournalTitle, fromNamedPage } from "../names";
 import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";

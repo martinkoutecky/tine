@@ -18,10 +18,9 @@ import { pushToast } from "../toasts";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
-import { isGuidePageName } from "../guide";
-import { fromRow, matches } from "../names";
+import { fromBlockRef, fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { blockPageTarget, file, loadedDayDestination, type PageTarget } from "../routeTypes";
+import { loadedDayDestination, type PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -658,7 +657,7 @@ function BlockRefMenu(props: {
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
-  const block = () => blockPageTarget(props, props.uuid);
+  const block = () => fromBlockRef(props, props.uuid);
   const items = [
     { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(block(), "sidebar") },
     { label: msg("context-menu-ui-go-to-block"), run: () => open(block(), "here", { show: "in-page" }) },
@@ -789,7 +788,7 @@ function PageMenu(props: {
   const openedInstance = pageInstanceGeneration(props.name);
   const openedPath = openedPage?.id;
   const path = props.path;
-  const target = (): PageTarget => path ? file(path, props.name, props.pageKind) : fromRow({ name: props.name, pageKind: props.pageKind });
+  const target = (): PageTarget => path ? fromFile(path, props.name, props.pageKind) : fromRow({ name: props.name, pageKind: props.pageKind });
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -815,7 +814,7 @@ function PageMenu(props: {
   // is a name operation; Rust's planner decides the source and its offers.
   // Keep loaded read-only pages and stale pinned file targets guarded.
   const canRenameName = () => canMutate()
-    || (!path && !loadedPage(props.name) && !isGuidePageName(props.name));
+    || (!path && !loadedPage(props.name) && !isGuide(props.name));
   const runFileAction = async (reveal: boolean) => {
     const owner = graphOwner();
     const name = props.name;
@@ -1104,7 +1103,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open(file(renamed.path, renamed.moved, renamed.kind), "here", { router });
+        if (current()) open(fromFile(renamed.path, renamed.moved, renamed.kind), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

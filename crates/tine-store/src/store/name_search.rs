@@ -23,7 +23,8 @@ impl WholeGraph {
                 if spellings.iter().any(|spelling| {
                     self._snapshot
                         .names
-                        .has_physical_claim(spelling, PageKind::Page)
+                        .physical()
+                        .has_discovered_bucket(spelling, PageKind::Page)
                         || self
                             .graph
                             .alias_owner_paths(tine_names::page_key(spelling).as_str(), None)

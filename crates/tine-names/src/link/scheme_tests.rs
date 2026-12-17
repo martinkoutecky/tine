@@ -149,8 +149,8 @@ fn every_answer_reads_only_the_bounded_prefix() {
         assert_eq!(anchor_route_code(s), anchor_route_code(p), "{s:.80?}");
         assert_eq!(preview_resource(s), preview_resource(p), "{s:.80?}");
         assert_eq!(
-            preview_resource_code(s),
-            preview_resource_code(p),
+            preview_resource(s) as u32,
+            preview_resource(p) as u32,
             "{s:.80?}"
         );
         assert_eq!(link_scheme(s), link_scheme(p), "{s:.80?}");
@@ -206,7 +206,7 @@ fn codes_name_the_routes_in_order() {
         assert_eq!(anchor_route_code(dest), code as u32, "{dest}");
     }
     for (code, dest) in ["docs/a.png", "https://x", "tel:1"].into_iter().enumerate() {
-        assert_eq!(preview_resource_code(dest), code as u32, "{dest}");
+        assert_eq!(preview_resource(dest) as u32, code as u32, "{dest}");
     }
 }
 

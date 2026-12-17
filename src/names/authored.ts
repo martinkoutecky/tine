@@ -26,7 +26,6 @@ export interface BoundPage {
   readonly page: string;
   readonly pageKind: PageKind;
   readonly path?: string;
-  readonly isCurrent: () => boolean;
   readonly postings: LivePagePostings;
 }
 
@@ -41,35 +40,21 @@ export function exactAuthoredId(raw: string): ExactAuthoredId {
 }
 
 /** Bind a loaded page instance's live exact-claim postings behind the opaque `BoundPage` type. */
-export function bindLivePage(descriptor: {
-  readonly page: string;
-  readonly pageKind: PageKind;
-  readonly path?: string;
-  readonly isCurrent: () => boolean;
-  readonly postings: LivePagePostings;
-}): BoundPage {
+export function bindLivePage(descriptor: Omit<BoundPage, typeof boundPageBrand>): BoundPage {
   return descriptor as BoundPage;
 }
 
 /** Reactive live exact-claim lookup scoped to a bound loaded page instance (B1).
  *  Rejects stale bindings after reload, eviction, retirement or graph switch. */
 export function exactClaims(page: BoundPage, id: ExactAuthoredId): Accessor<LiveClaims> {
-  return () => {
-    if (!page.isCurrent()) return ZERO_CLAIMS;
-    return page.postings.read(id) ?? ZERO_CLAIMS;
-  };
+  return () => page.postings.read(id) ?? ZERO_CLAIMS;
 }
 
 /** First trimmed non-empty authored `id` property of a block DTO, via `tine_text::authored`. */
 export function authoredOfProperties(
   properties: readonly (readonly [string, string])[] | undefined,
 ): string | null {
-  if (!properties || properties.length === 0) return null;
-  const flat: string[] = [];
-  for (const [k, v] of properties) {
-    flat.push(k, v);
-  }
-  return dto_authored_id(flat) ?? null;
+  return properties?.length ? dto_authored_id(properties.flat()) ?? null : null;
 }
 
 /** Project a block DTO's authored ID and external reference ID (`names.authored`). */

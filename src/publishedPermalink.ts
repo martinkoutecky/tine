@@ -1,5 +1,6 @@
 import type { PaneRouter, open } from "./navigation";
-import { blockPageTarget, file, type Route } from "./routeTypes";
+import { fromBlockRef as blockPageTarget, fromFile as file } from "./names";
+import type { Route } from "./routeTypes";
 import type { Backend } from "./backend";
 
 export type PublishedPermalinkTarget =

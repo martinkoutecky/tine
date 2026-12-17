@@ -202,8 +202,8 @@ pub struct NameEdits {
 impl NameEdits {
     /// Compare only files whose discovery claim may have changed.
     pub fn physical(&mut self, before: &Claims, after: &Claims, path: &Path) {
-        let was = before.claimant_at(path).and_then(ClaimWire::of);
-        let now = after.claimant_at(path).and_then(ClaimWire::of);
+        let was = before.physical.claimant_at(path).and_then(ClaimWire::of);
+        let now = after.physical.claimant_at(path).and_then(ClaimWire::of);
         if was == now {
             return;
         }

@@ -8,15 +8,13 @@ use tine_store::io_error::store_error;
 use tine_base::format::Format;
 use tine_core::cm_check;
 use tine_names::rename::{
-    merge_members, plan_effects, release_alias_line, released_alias_retarget, summarize_names,
-    FileSiteSummary, PlanEffectsInput, PlannedIdentity, RenameGraphFacts, Substitution,
+    merge_members, plan_effects, release_alias_line, Effect, FileSiteSummary, PlanEffectsInput,
+    PlannedIdentity, RenameGraphFacts, TagUnion,
 };
 use tine_names::PageId;
 use tine_store::{Store, WholeGraph};
 
 use super::rename_plan::{name_of, RenamePlan};
-
-pub(crate) use tine_names::rename::{Effect, Retarget, TagUnion};
 
 /// One page edit of the alias dialog's "use the name for this page": the
 /// `key` line of `page` drops the alias, reading `after` (None: the line
@@ -96,19 +94,24 @@ thread_local! {
     static SITE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-struct PlanFacts<'a> {
-    store: &'a Store,
-    plan: &'a RenamePlan,
+pub(super) struct GraphFacts<'a> {
+    graph: &'a WholeGraph,
+    plan: Option<(&'a Store, &'a RenamePlan)>,
 }
 
-impl RenameGraphFacts for PlanFacts<'_> {
+impl<'a> GraphFacts<'a> {
+    pub(super) fn for_graph(graph: &'a WholeGraph) -> Self {
+        Self { graph, plan: None }
+    }
+}
+
+impl RenameGraphFacts for GraphFacts<'_> {
     fn name_of(&self, id: &PageId) -> Option<String> {
-        name_of(&self.plan.graph, id)
+        name_of(self.graph, id)
     }
 
     fn aliases_of(&self, id: &PageId) -> Vec<String> {
-        self.plan
-            .graph
+        self.graph
             .inventory(tine_store::InventoryScope::AliasesOf(id))
             .0
             .iter()
@@ -117,18 +120,21 @@ impl RenameGraphFacts for PlanFacts<'_> {
     }
 
     fn explicit_referrers(&self, spellings: &[String]) -> Vec<PageId> {
-        self.plan.graph.explicit_referrers(spellings)
+        self.graph.explicit_referrers(spellings)
     }
 
     fn file_sites(&mut self, id: &PageId) -> io::Result<FileSiteSummary> {
+        let Some((store, plan)) = self.plan else {
+            return Ok(FileSiteSummary::default());
+        };
         #[cfg(test)]
         SITE_READS.with(|n| n.set(n.get() + 1));
         let mut keys = HashSet::new();
         let mut skipped = false;
-        if let Some(text) = read_text(self.store, id)? {
-            skipped = self.plan.skips(id, &text);
+        if let Some(text) = read_text(store, id)? {
+            skipped = plan.skips(id, &text);
             let format = Format::from_path(id.as_str().as_ref());
-            let content = cm_check::observe(&text, format, self.plan.config.file_name_format);
+            let content = cm_check::observe(&text, format, plan.config.file_name_format);
             let headers = (content.header.iter())
                 .filter(|header| header.role != cm_check::HeaderRole::Aliases)
                 .map(|header| &header.text);
@@ -154,33 +160,6 @@ impl RenameGraphFacts for PlanFacts<'_> {
     }
 }
 
-struct DayGraphFacts<'a> {
-    graph: &'a WholeGraph,
-}
-
-impl RenameGraphFacts for DayGraphFacts<'_> {
-    fn name_of(&self, id: &PageId) -> Option<String> {
-        name_of(self.graph, id)
-    }
-
-    fn aliases_of(&self, id: &PageId) -> Vec<String> {
-        self.graph
-            .inventory(tine_store::InventoryScope::AliasesOf(id))
-            .0
-            .iter()
-            .map(|entry| entry.name.clone())
-            .collect()
-    }
-
-    fn explicit_referrers(&self, spellings: &[String]) -> Vec<PageId> {
-        self.graph.explicit_referrers(spellings)
-    }
-
-    fn file_sites(&mut self, _id: &PageId) -> io::Result<FileSiteSummary> {
-        Ok(FileSiteSummary::default())
-    }
-}
-
 /// Compute the complete preview [`Effect`] of `plan` via
 /// `tine_names::rename::plan_effects`.
 pub(super) fn plan_effect(
@@ -189,11 +168,6 @@ pub(super) fn plan_effect(
     typed: &str,
     released: &[PageId],
 ) -> io::Result<Effect> {
-    let substitution = Substitution::from_keyed(
-        plan.lookup.clone(),
-        plan.config.file_name_format,
-        Some(&plan.days),
-    );
     let renamed: Vec<PlannedIdentity<'_>> = plan
         .renamed
         .iter()
@@ -209,21 +183,13 @@ pub(super) fn plan_effect(
         moved_titles_to_rebind: &plan.moved_titles_to_rebind,
         merge: plan.merge.as_ref().map(|(a, b)| (a, b)),
         renamed: &renamed,
-        substitution: &substitution,
+        lookup: &plan.lookup,
     };
-    let mut facts = PlanFacts { store, plan };
+    let mut facts = GraphFacts {
+        graph: &plan.graph,
+        plan: Some((store, plan)),
+    };
     plan_effects(&plan.graph.names(), &input, typed, released, &mut facts)
-}
-
-/// The day move's released-alias retarget row via
-/// `tine_names::rename::released_alias_retarget`.
-pub(super) fn day_released_retarget(
-    graph: &WholeGraph,
-    name: &str,
-    day: &PageId,
-) -> Option<Retarget> {
-    let facts = DayGraphFacts { graph };
-    released_alias_retarget(&graph.names(), name, day, &facts)
 }
 
 /// A site's page key and those of the sites the parser reads inside it.
@@ -232,10 +198,6 @@ fn site_keys(site: &cm_check::Site, keys: &mut HashSet<String>) {
     for (_, inner) in &site.inner {
         site_keys(inner, keys);
     }
-}
-
-pub(super) fn names(shown: impl Iterator<Item = String>) -> (Vec<String>, usize) {
-    summarize_names(shown)
 }
 
 #[cfg(test)]

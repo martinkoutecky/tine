@@ -32,14 +32,10 @@ enum OperandKind {
     Exact,
     /// Trimmed ASCII-insensitive authored-only handle (CLI handle / block-pages).
     Handle,
-    /// Normalized protection claim (trimmed lowercase).
-    Protection,
-    /// Exact runtime/authored lookup permitting runtime fallback.
-    Runtime,
 }
 
-/// Typed lookup operand distinguishing exact authored spelling, ASCII-insensitive
-/// handle lookup, normalized protection claims, and runtime fallback.
+/// Typed lookup operand distinguishing exact authored/runtime spelling from
+/// ASCII-insensitive authored-only handle lookup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdOperand {
     kind: OperandKind,
@@ -64,22 +60,6 @@ impl IdOperand {
         }
     }
 
-    /// Normalized protection claim lookup (trimmed lowercase, authored only).
-    pub fn protection(raw: impl Into<String>) -> Self {
-        Self {
-            kind: OperandKind::Protection,
-            raw: raw.into(),
-        }
-    }
-
-    /// Exact runtime/authored lookup permitting runtime identity fallback.
-    pub fn runtime(raw: impl Into<String>) -> Self {
-        Self {
-            kind: OperandKind::Runtime,
-            raw: raw.into(),
-        }
-    }
-
     /// The raw requested spelling.
     pub fn raw(&self) -> &str {
         &self.raw
@@ -92,22 +72,19 @@ impl IdOperand {
 
     /// Whether candidate lookup scans the folded case-insensitive range.
     pub fn is_case_insensitive(&self) -> bool {
-        matches!(self.kind, OperandKind::Handle | OperandKind::Protection)
+        self.kind == OperandKind::Handle
     }
 
     /// Whether a runtime block UUID may satisfy this operand.
     pub fn allows_runtime(&self) -> bool {
-        matches!(self.kind, OperandKind::Exact | OperandKind::Runtime)
+        self.kind == OperandKind::Exact
     }
 
     /// Whether `authored` satisfies this operand's authored-ID relation.
     pub fn matches_authored(&self, authored: &str) -> bool {
         match self.kind {
-            OperandKind::Exact | OperandKind::Runtime => authored == self.raw,
+            OperandKind::Exact => authored == self.raw,
             OperandKind::Handle => authored.trim().eq_ignore_ascii_case(self.raw.trim()),
-            OperandKind::Protection => {
-                authored.trim().to_lowercase() == self.raw.trim().to_lowercase()
-            }
         }
     }
 
@@ -178,20 +155,16 @@ impl<'a> AuthoredId<'a> {
         }
     }
 
-    /// Project authored ID facts from DTO `(key, value)` property pairs.
-    /// Finds the first trimmed non-empty value whose trimmed ASCII-folded key is `"id"`.
-    pub fn of_properties(properties: &'a [(String, String)]) -> AuthoredIds<'a> {
+    fn of_pairs(pairs: impl Iterator<Item = (&'a str, &'a str)>) -> AuthoredIds<'a> {
         let mut raw_present = None;
         let mut first_trimmed = None;
-        for (key, value) in properties {
+        for (key, value) in pairs {
             if !key.trim().eq_ignore_ascii_case("id") {
                 continue;
             }
-            if raw_present.is_none() {
-                raw_present = Some(value.as_str());
-            }
+            raw_present.get_or_insert(value);
             let trimmed = value.trim();
-            if !trimmed.is_empty() && first_trimmed.is_none() {
+            if !trimmed.is_empty() {
                 first_trimmed = Some(trimmed);
                 break;
             }
@@ -203,30 +176,19 @@ impl<'a> AuthoredId<'a> {
         }
     }
 
+    /// Project authored ID facts from DTO `(key, value)` property pairs.
+    /// Finds the first trimmed non-empty value whose trimmed ASCII-folded key is `"id"`.
+    pub fn of_properties(properties: &'a [(String, String)]) -> AuthoredIds<'a> {
+        Self::of_pairs(properties.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+    }
+
     /// Project authored ID facts from a flat `[key0, val0, key1, val1, ...]` property slice.
     pub fn of_flat_properties(entries: &'a [String]) -> AuthoredIds<'a> {
-        let mut raw_present = None;
-        let mut first_trimmed = None;
-        for pair in entries.chunks_exact(2) {
-            let key = &pair[0];
-            let value = &pair[1];
-            if !key.trim().eq_ignore_ascii_case("id") {
-                continue;
-            }
-            if raw_present.is_none() {
-                raw_present = Some(value.as_str());
-            }
-            let trimmed = value.trim();
-            if !trimmed.is_empty() && first_trimmed.is_none() {
-                first_trimmed = Some(trimmed);
-                break;
-            }
-        }
-        AuthoredIds {
-            raw_present,
-            primary: first_trimmed.map(Self),
-            first_trimmed,
-        }
+        Self::of_pairs(
+            entries
+                .chunks_exact(2)
+                .map(|pair| (pair[0].as_str(), pair[1].as_str())),
+        )
     }
 
     /// Strict UUID shape check: `8-4-4-4-12` ASCII hexadecimal digits, either case.
@@ -245,11 +207,6 @@ impl<'a> AuthoredId<'a> {
     /// Exact projected spelling.
     pub fn as_str(&self) -> &'a str {
         self.0
-    }
-
-    /// Trimmed spelling.
-    pub fn trimmed(&self) -> &'a str {
-        self.0.trim()
     }
 
     /// Folded index key: trimmed ASCII lowercase.

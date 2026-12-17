@@ -147,7 +147,6 @@ export function webUrlPrefix(dest: string): boolean {
 
 /** Media-macro HTTP(S) URL admission: browser supplies URL parse facts, Rust decides. */
 export function mediaHttpUrl(value: string): string | undefined {
-  if (!webUrlPrefix(value)) return undefined;
   let parsed: URL | undefined;
   try {
     parsed = new URL(value);
@@ -174,10 +173,7 @@ export function verifyBrowserHandoff(dest: string, confirmedScheme: string | und
     } catch { /* invalid URL */ }
   }
   const error = local_target_json(12, dest, confirmedScheme, resolvedHref, flags);
-  if (error === "i") throw new Error("invalid url");
-  if (error === "u") throw new Error("unsupported url scheme");
-  if (error.startsWith("r")) throw new Error(`${error.slice(1)}: links are never opened`);
-  if (error.startsWith("c")) throw new Error(`opening a ${error.slice(1)}: link needs your confirmation`);
+  if (error) throw new Error(error);
 }
 
 /** Raw-HTML local `<img>` filesystem path via `tine_names::link::classify(..., HtmlResource)`. */
@@ -187,9 +183,8 @@ export function rawHtmlLocalImagePath(src: string): string | null {
 }
 
 /** Classify a graph-relative or outside local file link (owned in Rust). */
-export function classifyFileLink(dest: string, decision?: AnchorDecision): FileLinkTarget | null {
-  const code = decision === undefined ? 99 : ROUTES.indexOf(decision);
-  const raw = local_target_json(14, dest, undefined, undefined, code);
+export function classifyFileLink(dest: string): FileLinkTarget | null {
+  const raw = local_target_json(14, dest, undefined, undefined, 0);
   if (!raw) return null;
   const path = raw.slice(1);
   if (raw[0] === "g") return { kind: "graph", path };

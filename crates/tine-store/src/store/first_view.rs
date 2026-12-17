@@ -317,7 +317,7 @@ mod day_tests {
         entries.push(entry(20261214, "pages/Held.md"));
         let ids = DayIndex::from_listing("journals", &entries);
         assert_eq!(ids.len(), 10_001);
-        assert_eq!(ids.outside_count(), Some(1));
+        assert!(ids.includes_path(&FileId::from("pages/Held.md".to_owned())));
         *store.journal_ids.lock().unwrap() = ids;
         for (path, expected) in [("pages/Unrelated.md", false), ("pages/Held.md", true)] {
             let id = FileId::from(path.to_owned());

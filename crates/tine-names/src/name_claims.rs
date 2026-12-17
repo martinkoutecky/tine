@@ -1,10 +1,10 @@
 use crate::claims::{claim_lookup, ClaimLookup};
 use crate::identity::{compare_page_claimants, Day, FileId, PageEntry, PageId, PageKind};
-use crate::{AliasClaims, RealPageNames, RealPageOwners};
+use crate::{AliasClaims, RealPageOwners};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_base::key_fold::{page_key, PageKey};
+use tine_base::key_fold::page_key;
 use tine_base::persistent::Map;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
@@ -132,11 +132,6 @@ impl DayIndex {
         })
     }
 
-    /// Number of out-of-directory day winners tracked for pre-Ready withdrawal checks.
-    pub fn outside_count(&self) -> Option<usize> {
-        self.outside.as_ref().map(|(_, paths)| paths.len())
-    }
-
     /// Patch the winning entry for one day. Clears pre-Ready out-of-directory memo.
     pub fn set_day(&mut self, day: Day, entry: Option<PageEntry>) {
         self.outside = None;
@@ -161,40 +156,39 @@ impl DayIndex {
         }
         self.outside = None;
         for path in paths {
-            let days = [current.claimant_at(path), old.claimant_at(path)]
-                .into_iter()
-                .flatten()
-                .filter(|entry| entry.kind == PageKind::Journal)
-                .filter_map(|entry| entry.date_key.and_then(|d| Day::from_ordinal(d).ok()));
+            let days = [
+                current.physical.claimant_at(path),
+                old.physical.claimant_at(path),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|entry| entry.kind == PageKind::Journal)
+            .filter_map(|entry| entry.date_key.and_then(|d| Day::from_ordinal(d).ok()));
             for day in days {
-                self.set_day(day, current.day_index().winner_entry(day).cloned());
+                let winner = current
+                    .physical
+                    .day_winner_in_bucket(&current.format.title(day.date()), day)
+                    .cloned();
+                self.set_day(day, winner);
             }
         }
     }
 }
 
-/// Persistent physical claim buckets, path index and day index owned by `tine-names`.
+/// Persistent physical claim buckets and path index owned by `tine-names`.
 ///
 /// Fields stay private so callers cannot forge buckets or bypass claimant ranking.
 #[derive(Clone, Default)]
 pub struct PhysicalClaims {
     pub(crate) buckets: ClaimantBuckets,
     pub(crate) paths: ClaimantByPath,
-    pub(crate) days: DayIndex,
 }
 
 impl PhysicalClaims {
-    /// Empty physical claims.
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    /// Build ordered physical claim buckets, path map and day index in one pass.
+    /// Build ordered physical claim buckets and path map in one pass.
     pub fn build(journals_dir: &str, entries: &[PageEntry]) -> Self {
-        let mut built = Self::build_buckets_only(journals_dir, entries, false)
-            .expect("non-unique build always succeeds");
-        built.days = DayIndex::from_entries(journals_dir, entries.iter());
-        built
+        Self::build_buckets_only(journals_dir, entries, false)
+            .expect("non-unique build always succeeds")
     }
 
     pub(crate) fn build_unique_buckets(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
@@ -252,34 +246,14 @@ impl PhysicalClaims {
     }
 
     /// Incrementally patch changed paths `(present, entry)` while maintaining
-    /// bucket order and the day index.
+    /// bucket order.
     pub fn patch(&self, journals_dir: &str, changes: &[(bool, PageEntry)]) -> Self {
         if changes.is_empty() {
             return self.clone();
         }
         let mut next = self.clone();
         for (present, entry) in changes {
-            let path = &entry.path;
-            let old_entry = next.claimant_at(path).cloned();
-            let old_day = old_entry
-                .as_ref()
-                .filter(|old| old.kind == PageKind::Journal)
-                .and_then(|old| old.date_key.and_then(|d| Day::from_ordinal(d).ok()))
-                .filter(|&d| !*present || entry.date_key != Some(d.ordinal()))
-                .map(|d| (d, old_entry.as_ref().unwrap().name.clone()));
-
             next.patch_buckets(journals_dir, *present, entry);
-
-            if let Some((day, old_name)) = old_day {
-                let winner = next.day_winner_in_bucket(&old_name, day).cloned();
-                next.days.set_day(day, winner);
-            }
-            if entry.kind == PageKind::Journal {
-                if let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) {
-                    let winner = next.day_winner_in_bucket(&entry.name, day).cloned();
-                    next.days.set_day(day, winner);
-                }
-            }
         }
         next
     }
@@ -313,7 +287,8 @@ impl PhysicalClaims {
         Self::build(journals_dir, &kept)
     }
 
-    fn day_winner_in_bucket(&self, title: &str, day: Day) -> Option<&PageEntry> {
+    /// The winning physical journal claimant for `day` inside `title`'s bucket.
+    pub fn day_winner_in_bucket(&self, title: &str, day: Day) -> Option<&PageEntry> {
         self.buckets
             .get(&(true, page_key(title).into_string()))
             .and_then(|bucket| {
@@ -321,11 +296,6 @@ impl PhysicalClaims {
                     .iter()
                     .find(|e| e.date_key == Some(day.ordinal()) && e.rel_path.is_some())
             })
-    }
-
-    /// Borrow the day index maintained alongside these physical claims.
-    pub fn day_index(&self) -> &DayIndex {
-        &self.days
     }
 
     /// Look up the physical entry indexed at filesystem `path`.
@@ -347,6 +317,11 @@ impl PhysicalClaims {
         self.paths
             .get(path)
             .map(|(kind, name)| (*kind, name.as_str()))
+    }
+
+    /// Iterate over all indexed physical page paths in this generation.
+    pub fn all_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        self.paths.iter().map(|(path, _)| path)
     }
 
     /// Journal buckets with more than one claimant (for full snapshot reconciliation).
@@ -421,14 +396,12 @@ impl PhysicalClaims {
     }
 
     /// Reconstruct physical claims from a verified launch checkpoint (FORMAT 47),
-    /// restoring local paths under `root` and rebuilding the day index.
+    /// restoring local paths under `root`.
     pub fn from_checkpoint_maps(
-        journals_dir: &str,
         root: &Path,
         buckets: &Map<(bool, String), Vec<PageEntry>>,
         paths: &Map<PathBuf, (PageKind, String)>,
     ) -> Self {
-        let mut restored_entries = Vec::new();
         let restored_buckets: Map<(bool, String), Vec<PageEntry>> = buckets
             .iter()
             .map(|(key, entries)| {
@@ -439,28 +412,20 @@ impl PhysicalClaims {
                         if entry.rel_path.is_some() {
                             entry.path = root.join(entry.rel_path_str());
                         }
-                        restored_entries.push(entry.clone());
                         entry
                     })
                     .collect();
                 (key.clone(), entries)
             })
             .collect();
-        let days = DayIndex::from_entries(journals_dir, restored_entries.iter());
         Self {
             buckets: restored_buckets,
             paths: paths.clone(),
-            days,
         }
     }
 
     pub(crate) fn bucket_raw(&self, name: &str, kind: PageKind) -> &[PageEntry] {
-        #[cfg(feature = "test-faults")]
-        tine_base::cost_counters::name_index_read();
-        self.buckets
-            .get(&(kind == PageKind::Journal, page_key(name).into_string()))
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+        self.bucket_by_key(page_key(name).as_str(), kind)
     }
 
     pub(crate) fn bucket_by_key(&self, key: &str, kind: PageKind) -> &[PageEntry] {
@@ -487,46 +452,6 @@ impl PhysicalClaims {
 
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = &PageEntry> {
         self.buckets.values().flatten()
-    }
-}
-
-/// An opaque winning physical claim returned by [`Claims::winner`].
-#[derive(Clone, Copy, Debug)]
-pub struct Claim<'g>(&'g PageEntry);
-
-impl<'g> Claim<'g> {
-    pub(crate) fn new(entry: &'g PageEntry) -> Self {
-        Self(entry)
-    }
-
-    /// Borrow the underlying discovered entry.
-    pub fn entry(&self) -> &'g PageEntry {
-        self.0
-    }
-
-    /// Graph-relative page id of this physical claim.
-    pub fn id(&self) -> Option<&'g PageId> {
-        self.0.rel_path.as_ref()
-    }
-
-    /// Effective display name of this claimant.
-    pub fn name(&self) -> &'g str {
-        &self.0.name
-    }
-
-    /// Whether this claimant is a journal or ordinary page.
-    pub fn kind(&self) -> PageKind {
-        self.0.kind
-    }
-
-    /// Validated calendar day if this claimant is a dated journal.
-    pub fn day(&self) -> Option<Day> {
-        self.0.date_key.and_then(|d| Day::from_ordinal(d).ok())
-    }
-
-    /// Local filesystem path recorded at discovery.
-    pub fn path(&self) -> &'g Path {
-        &self.0.path
     }
 }
 
@@ -570,29 +495,9 @@ impl Claims {
         }
     }
 
-    /// Empty claims under `config` (useful for tests and cold views).
-    pub fn empty(config: Config) -> Self {
-        let format = Arc::new(config.journal_format());
-        let real_names = RealPageOwners::new(Arc::new(RealPageNames::new()), &config.journals_dir);
-        Self::new(
-            PathBuf::new(),
-            Arc::new(config),
-            format,
-            Arc::new(PhysicalClaims::empty()),
-            real_names,
-            AliasClaims::default(),
-            Arc::default(),
-        )
-    }
-
     /// Borrow the underlying physical claim tables for snapshot adoption and diffing.
     pub fn physical(&self) -> &Arc<PhysicalClaims> {
         &self.physical
-    }
-
-    /// Borrow the day index maintained for this generation.
-    pub fn day_index(&self) -> &DayIndex {
-        self.physical.day_index()
     }
 
     /// Borrow the captured graph configuration.
@@ -605,47 +510,19 @@ impl Claims {
         &self.format
     }
 
-    /// Look up the discovered physical entry at absolute filesystem `path`.
-    pub fn claimant_at(&self, path: &Path) -> Option<&PageEntry> {
-        self.physical.claimant_at(path)
-    }
-
     /// Look up the discovered physical entry for graph-relative `id`.
     pub fn claimant_by_id(&self, id: &PageId) -> Option<&PageEntry> {
         self.physical.claimant_at(&self.root.join(id.as_str()))
     }
 
-    /// Whether `path` is known in the physical claim index.
-    pub fn contains_path(&self, path: &Path) -> bool {
-        self.physical.contains_path(path)
-    }
-
-    /// The `(kind, effective_name)` indexed at `path`.
-    pub fn name_of_path(&self, path: &Path) -> Option<(PageKind, &str)> {
-        self.physical.name_of_path(path)
-    }
-
-    /// Iterate over all indexed physical page paths in this generation.
-    pub fn all_paths(&self) -> impl Iterator<Item = &PathBuf> {
-        self.physical.paths.iter().map(|(path, _)| path)
-    }
-
     /// Winning physical claimant for a folded page key and kind.
-    pub fn winner_by_key(&self, key: &str, kind: PageKind) -> Option<Claim<'_>> {
-        self.physical
-            .bucket_by_key(key, kind)
-            .first()
-            .map(Claim::new)
+    pub fn winner_by_key(&self, key: &str, kind: PageKind) -> Option<&PageEntry> {
+        self.physical.bucket_by_key(key, kind).first()
     }
 
     /// All physical claimants (across both kinds) claiming `name`, in claimant order.
     pub fn claimants_named(&self, name: &str) -> Vec<PageEntry> {
         self.physical.both_buckets(&self.config.journals_dir, name)
-    }
-
-    /// Whether any physical file claims `(name, kind)`.
-    pub fn has_physical_claim(&self, name: &str, kind: PageKind) -> bool {
-        !self.physical.bucket_raw(name, kind).is_empty()
     }
 
     /// Captured unreadable diagnostic for graph-relative `path` in O(log U).
@@ -686,13 +563,12 @@ impl Claims {
         name: &str,
         kind: PageKind,
         day: Option<Day>,
-    ) -> Option<Claim<'_>> {
+    ) -> Option<&PageEntry> {
         let holds = |entry: &PageEntry| day.is_none_or(|d| entry.date_key == Some(d.ordinal()));
         self.physical
             .bucket_raw(name, kind)
             .iter()
             .find(|entry| holds(entry))
-            .map(Claim::new)
     }
 
     /// Winning physical claimant for `day` if its formatted title's across-kind
@@ -711,39 +587,6 @@ impl Claims {
             .is_none_or(holds_day)
     }
 
-    /// Winning physical claimant of a written/typed/day/file [`Address`].
-    pub fn winner(&self, address: &crate::identity::Address<'_>) -> Option<Claim<'_>> {
-        match address.0 {
-            crate::identity::Origin::Day(d) => self.day_index().winner_entry(d).map(Claim::new),
-            crate::identity::Origin::File(id) => self.claimant_by_id(id).map(Claim::new),
-            _ => {
-                let lookup = crate::claims::lookup_for_address(&self.format, address)?;
-                let mut entries = self.select_physical(&lookup);
-                entries.retain(|e| e.rel_path.is_some());
-                let min_idx = entries
-                    .iter()
-                    .enumerate()
-                    .min_by(|(_, a), (_, b)| {
-                        compare_page_claimants(&self.config.journals_dir, a, b)
-                    })?
-                    .0;
-                let path = &entries[min_idx].path;
-                self.claimant_at(path).map(Claim::new)
-            }
-        }
-    }
-
-    /// First direct alias declarer for `key` (and optional `day`), respecting
-    /// ordinary page masking. Replaces `ALIAS-PATH`.
-    pub fn declarer(&self, key: &PageKey, day: Option<Day>) -> Option<PageId> {
-        self.declarers(key, day).into_iter().next()
-    }
-
-    /// All direct alias declarers for `key` (and optional `day`), in path order.
-    pub fn declarers(&self, key: &PageKey, day: Option<Day>) -> Vec<PageId> {
-        self.alias_declarers_raw(key.as_str(), day.map(Day::date))
-    }
-
     /// Physical conflict buckets (more than one claimant across kinds).
     pub fn conflict_groups(&self, names: Option<&[String]>) -> Vec<Vec<PageEntry>> {
         self.physical
@@ -752,16 +595,15 @@ impl Claims {
 
     /// Create an isolated simulated-owner overlay for rename/merge retarget analysis.
     /// Replaces public `NameOwners` literals.
-    pub fn simulate_owners(
-        &self,
-        name: &str,
-        day_spellings: impl FnOnce(JournalDate, &str) -> Vec<String>,
-    ) -> ClaimsOverlay {
+    pub fn simulate_owners(&self, name: &str) -> ClaimsOverlay {
         let lookup = claim_lookup(&self.format, name, PageKind::Page);
         let day = lookup.day.map(JournalDate::from_ordinal);
         let spellings = match day {
             Some(day) => {
-                let mut keys = day_spellings(day, &lookup.name);
+                let mut keys: Vec<String> = std::iter::once(lookup.name.as_ref().to_owned())
+                    .chain(self.format.spellings(day))
+                    .map(|spelling| page_key(&spelling).into_string())
+                    .collect();
                 keys.push(page_key(name).into_string());
                 let mut seen = HashSet::new();
                 keys.retain(|key| seen.insert(key.clone()));
@@ -819,7 +661,7 @@ impl Claims {
                     .physical
                     .both_buckets_by_key(&self.config.journals_dir, key);
                 let first = both.first()?;
-                self.claimant_at(&first.path)
+                self.physical.claimant_at(&first.path)
             }
         }
     }
@@ -892,21 +734,6 @@ impl ClaimsOverlay {
         self.claimants.retain(|entry| predicate(entry));
     }
 
-    /// Apply a path relocation to matching claimants in the simulation.
-    pub fn remap_claimant_paths(&mut self, mut remap: impl FnMut(&PageId) -> Option<PageId>) {
-        for entry in &mut self.claimants {
-            if let Some(id) = entry.rel_path.as_ref().and_then(&mut remap) {
-                entry.rel_path = Some(id);
-            }
-        }
-    }
-
-    /// Merge claimants from another simulated overlay (e.g. a renamed source
-    /// acquiring the destination name).
-    pub fn extend_claimants_from(&mut self, other: &Self) {
-        self.claimants.extend(other.claimants.iter().cloned());
-    }
-
     /// Remove alias declarers where `predicate` is false.
     pub fn retain_declarers(&mut self, mut predicate: impl FnMut(&PageId) -> bool) {
         self.declarers.retain(|id| predicate(id));
@@ -939,20 +766,8 @@ impl ClaimsOverlay {
         }
     }
 
-    /// Merge alias declarers from another simulated overlay.
-    pub fn extend_declarers_from(&mut self, other: &Self) {
-        for id in &other.declarers {
-            self.add_declarer(id.clone());
-        }
-    }
-
     /// Inspect current simulated declarers (read-only).
     pub fn declarers(&self) -> &[PageId] {
         &self.declarers
-    }
-
-    /// Inspect current simulated claimants (read-only).
-    pub fn claimants(&self) -> &[PageEntry] {
-        &self.claimants
     }
 }

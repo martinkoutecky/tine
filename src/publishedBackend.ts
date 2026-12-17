@@ -110,6 +110,12 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const graphRead: GraphRead = async (call, queryLocation) => (await load()).read(call, queryLocation);
 
+  const loadNames = async () => {
+    const [{ initParser }, namesMod] = await Promise.all([import("./render/parse"), import("./names")]);
+    await initParser();
+    return namesMod;
+  };
+
   const answered = {
     // ---- graph identity ----
     async loadGraph(): ReturnType<Backend["loadGraph"]> {
@@ -134,12 +140,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     // file and blanks a PDF or image with no cause. The live backend rejects the same way.
     async readAsset(name, maxBytes) {
       await load();
-      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
-        import("./render/parse"),
-        import("./names"),
-      ]);
-      await initParser();
-      const url = publishedAssetUrl(name);
+      const url = (await loadNames()).publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       const response = await fetch(url);
       if (!response.ok) throw new Error(`asset ${name}: HTTP ${response.status}`);
@@ -147,31 +148,16 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     },
     async streamAsset(name) {
       await load();
-      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
-        import("./render/parse"),
-        import("./names"),
-      ]);
-      await initParser();
-      const url = publishedAssetUrl(name);
+      const url = (await loadNames()).publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       return url;
     },
     async openExternal(url, confirmedScheme?) {
-      const [{ initParser }, { verifyBrowserHandoff }] = await Promise.all([
-        import("./render/parse"),
-        import("./names"),
-      ]);
-      await initParser();
-      verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
+      (await loadNames()).verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       window.open(url, "_blank", "noopener");
     },
     async openAsset(name) {
-      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
-        import("./render/parse"),
-        import("./names"),
-      ]);
-      await initParser();
-      const url = publishedAssetUrl(name);
+      const url = (await loadNames()).publishedAssetUrl(name);
       if (url) await answered.openExternal(url);
     },
     async writeText(text) {

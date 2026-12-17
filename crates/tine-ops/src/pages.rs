@@ -28,7 +28,7 @@ pub use rename_helpers::AliasEdit;
 mod refusal;
 #[path = "pages_rename_report.rs"]
 mod rename_report;
-use refusal::{realization_refused, unsaved_error};
+use refusal::{realization_refused, rewrite_refusal, unsaved_error};
 pub use refusal::{save_page_unchanged, RewriteBlocked};
 mod create;
 #[path = "pages_delete.rs"]
@@ -85,8 +85,8 @@ pub fn source_path_for_os_handoff(
         })?
     } else {
         let op = match kind {
-            PageKind::Page => tine_names::Operation::OsHandoffPage { name },
-            PageKind::Journal => tine_names::Operation::OsHandoffJournal { name },
+            PageKind::Page => tine_names::Operation::PersistedPage { name },
+            PageKind::Journal => tine_names::Operation::PersistedJournal { name },
         };
         store
             .whole_graph()
@@ -155,29 +155,14 @@ pub fn named_rewrite_target(
     graph: &tine_store::WholeGraph,
     name: &str,
 ) -> io::Result<Option<PageId>> {
-    match graph
+    graph
         .names()
         .destination(&tine_names::Operation::RenameSource {
             name,
             expected_path: None,
-        }) {
-        Ok(dest) => Ok(dest.claimant().cloned()),
-        Err(tine_names::Refusal::AmbiguousClaimants(ids)) => {
-            let mut paths: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
-            paths.sort_unstable();
-            Err(RewriteBlocked::DuplicateFiles { files: paths }.error())
-        }
-        Err(tine_names::Refusal::StaleExpectedPath { expected, actual }) => {
-            Err(RewriteBlocked::StaleSource {
-                file: actual
-                    .or(expected)
-                    .map(|id| id.as_str().to_owned())
-                    .unwrap_or_default(),
-            }
-            .error())
-        }
-        Err(other) => Err(error(io::ErrorKind::InvalidInput, &other.to_string())),
-    }
+        })
+        .map(|dest| dest.claimant().cloned())
+        .map_err(rewrite_refusal)
 }
 
 /// Every page with a block the rename rewrites although no reference names
@@ -795,7 +780,7 @@ fn rename_transaction<'s>(
             && (org || marked)
             && std::panic::catch_unwind(|| {
                 tine_core::model::page_title_from_header(&content, syntax).is_some_and(|title| {
-                    refs::renamed_site_name(&title, &lookup, Some(&days))
+                    tine_names::rename::map_site_in(&title, &lookup, Some(&days))
                         .is_some_and(|new| org || new != title)
                 })
             })
@@ -1007,7 +992,7 @@ fn commit_config_after(
     // days pinned), so a name under the source that only a setting holds
     // follows too.
     let renamed = |name: &str| {
-        refs::renamed_site_name(name, lookup, Some(days)).map(std::borrow::Cow::into_owned)
+        tine_names::rename::map_site_in(name, lookup, Some(days)).map(std::borrow::Cow::into_owned)
     };
     match commit_config(store, &renamed, merged_old, merged_old.map(|_| days)) {
         Ok(step) => {
@@ -1075,17 +1060,6 @@ fn unwritable(_store: &Store, page: &PageId) -> io::Error {
         file: page.as_str().into(),
     }
     .error()
-}
-
-/// The namespace tail of descendant `name` below the parent whose page key is
-/// `parent_key`, starting at its separating `/` (`é/x` below `é` → `/x`). The
-/// descendant was matched by page key (case fold, NFC, boundary slashes), which
-/// can change character counts but never the namespace separators, so the tail
-/// is located by separator count in the descendant's own spelling, never by the
-/// parent's character count (REG-OG-C5-L03-S1: an NFD parent with an NFC child
-/// renamed `Newx` instead of `New/x`). O(name).
-fn namespace_suffix<'a>(name: &'a str, parent_key: &str) -> &'a str {
-    tine_names::rename::namespace_suffix(name, parent_key)
 }
 
 /// Rescue a stray page or journal file into a uniquely named normal page.

@@ -35,7 +35,8 @@ const backendMock = vi.hoisted(() => {
 
 vi.mock("../../backend", () => ({ backend: () => backendMock }));
 
-import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, namespaceTreeFor, type NsNode } from "./Namespace";
+import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, namespaceTreeFor } from "./Namespace";
+import type { NamespaceNode } from "../../names";
 import { createSignal } from "solid-js";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { namespaceEntryRow } from "../../names";
@@ -293,7 +294,7 @@ describe("slash days in the namespace tree", () => {
   it("nests blank pages under a date-normalised day while the day is listed, and hides them otherwise", async () => {
     // `2026/11/2/Notes` and `2026/1/02/Notes` name the days `2026/11/02` and `2026/01/02`.
     const tree = () => namespaceTreeFor(allPageNames());
-    const labels = (nodes: NsNode[]): unknown[] => nodes.map(node => [node.seg, labels(node.children)]);
+    const labels = (nodes: NamespaceNode[]): unknown[] => nodes.map(node => [node.seg, labels(node.children)]);
     const notes = (name: string, day: string) => ({ ...ordinary(name, { parent: { name: day, kind: "journal" } }),
       target: { kind: "existing" as const, id: `pages/${name.replaceAll("/", "___")}.md`, others: [] } });
     await hold([notes("2026/11/2/Notes", "2026/11/02"), notes("2026/1/02/Notes", "2026/01/02")], "30");

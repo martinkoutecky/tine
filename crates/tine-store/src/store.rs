@@ -428,7 +428,7 @@ mod query_request;
 #[cfg(test)]
 mod subgraph_tests;
 pub(crate) use inventory::InventoryDelta;
-pub use inventory::{Inventory, InventoryEntry, InventoryScope, LinkTarget};
+pub use inventory::{Inventory, InventoryEntry, InventoryScope};
 #[cfg(test)]
 mod legacy_request_tests;
 #[cfg(any(test, feature = "test-faults"))]

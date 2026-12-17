@@ -5,7 +5,6 @@ import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
-import { authored } from "../names";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext } from "./BlockView";
@@ -27,8 +26,7 @@ import { t } from "../i18n";
 import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget } from "../navigation";
-import { fromRow, presentPageRead } from "../names";
-import { blockPageTarget, file } from "../routeTypes";
+import { authored, fromBlockRef as blockPageTarget, fromFile as file, fromRow, presentPageRead } from "../names";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 

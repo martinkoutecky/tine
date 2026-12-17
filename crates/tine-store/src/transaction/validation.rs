@@ -89,7 +89,7 @@ pub(super) fn title_identity(
                 .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                 .collect()
         });
-        let expected = tine_core::refs::renamed_site_name(&title, keyed, Some(days));
+        let expected = tine_names::rename::map_site_in(&title, keyed, Some(days));
         let actual = tine_core::model::page_title_from_header(new, format);
         if actual.as_deref().is_none_or(|actual| {
             !tine_core::refs::same_page(actual, expected.as_deref().unwrap_or(&title))

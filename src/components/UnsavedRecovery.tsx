@@ -7,9 +7,8 @@ import { DialogActions } from "./DialogActions";
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, unsavedDrafts } from "../document";
-import { fromRow } from "../names";
+import { fromFile as file, fromRow } from "../names";
 import { mainRouter, open } from "../navigation";
-import { file } from "../routeTypes";
 import { writeClipboardText } from "../clipboard";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { registerModalLayer } from "../transientLayers";

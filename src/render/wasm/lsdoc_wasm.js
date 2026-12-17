@@ -781,15 +781,14 @@ function __tine_raw_mime_from_path(path) {
 
 /**
  * Non-empty namespace ancestor prefixes of `name` in ascending length order
- * (`tine_names::namespace_prefixes`), given store-owned `is_namespace` eligibility.
+ * (`tine_names::namespace_prefixes`).
  * @param {string} name
- * @param {boolean} is_namespace
  * @returns {string[]}
  */
-function __tine_raw_namespace_ancestors(name, is_namespace) {
+function __tine_raw_namespace_ancestors(name) {
     const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.namespace_ancestors(ptr0, len0, is_namespace);
+    const ret = wasm.namespace_ancestors(ptr0, len0);
     var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v2;

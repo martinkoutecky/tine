@@ -3,8 +3,8 @@ import {
   createPaneRouter, findReusableTab, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
   tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import { duplicateFeedRoute, fromNamedPage, resolveForPlacement } from "../names";
-import { blockPageTarget, stored, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
+import { duplicateFeedRoute, fromBlockRef as blockPageTarget, fromNamedPage, fromStoredRoute as stored, resolveForPlacement } from "../names";
+import type { Route, PageFollower, PageLocation, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { setCellSel } from "../sheet/selection";

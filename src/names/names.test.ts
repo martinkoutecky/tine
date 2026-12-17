@@ -3,10 +3,10 @@ import { parseBlock } from "../render/parse";
 import {
   adopt, adoptsPathRead, authored, externalReloadPath, filters, fromFile, fromGuide,
   fromJournalTitle, fromNamedPage, fromRow, hasTagMember, highlight, highlightAssetOrName,
-  matches, names, namespaceAncestors, open, operation, parseHighlight, presentPageRead, restore,
+  isGuide, matches, namespaceAncestors, open, operation, presentPageRead, restore,
   tagMemberKey, tags,
   type AdmittedSlot, type BoundPage, type BrandedPageTarget, type CaptureCommand,
-  type ExactAuthoredId, type FileTarget, type FilterAddress, type HighlightName,
+  type ExactAuthoredId, type FileTarget, type FilterAddress,
   type PageKey, type WrittenIntent,
 } from "./index";
 
@@ -21,7 +21,6 @@ describe("src/names private brands and negative construction checks", () => {
     const consumeAdmitted = (_slot: AdmittedSlot) => {};
     const consumeBound = (_page: BoundPage) => {};
     const consumeExactId = (_id: ExactAuthoredId) => {};
-    const consumeHighlight = (_hl: HighlightName) => {};
 
     // @ts-expect-error forged PageTarget literal lacks private intentBrand
     consumeTarget({ name: "Alpha", pageKind: "page" });
@@ -36,11 +35,9 @@ describe("src/names private brands and negative construction checks", () => {
     // @ts-expect-error forged CaptureCommand lacks private commandBrand
     consumeCmd({ action: "capture-typed", name: "Alpha", pageKind: "page", followAdmitted: true });
     // @ts-expect-error forged BoundPage literal lacks private boundPageBrand
-    consumeBound({ page: "Alpha", pageKind: "page", isCurrent: () => true, postings: { read: () => undefined } });
+    consumeBound({ page: "Alpha", pageKind: "page", postings: { read: () => undefined } });
     // @ts-expect-error raw string is not a branded ExactAuthoredId
     consumeExactId("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
-    // @ts-expect-error forged HighlightName literal lacks private highlightBrand
-    consumeHighlight({ pageName: "hls__paper", asset: "paper" });
     // @ts-expect-error forged AdmittedSlot lacks private admittedBrand
     consumeAdmitted({ name: "Alpha", kind: "page", path: "pages/Alpha.md" });
     // @ts-expect-error literal empty path is forbidden on fromFile
@@ -134,7 +131,7 @@ describe("src/names private brands and negative construction checks", () => {
     expect(externalReloadPath({ name: "Alpha", path: "pages/Alpha.md" }, "Alpha", {}, false)).toBeNull();
     expect(externalReloadPath({ name: "Alpha", path: "pages/Alpha.md" }, "Alpha", {}, true)).toBe("pages/Alpha.md");
 
-    expect(names.isGuide(fromGuide("Intro").name)).toBe(true);
+    expect(isGuide(fromGuide("Intro").name)).toBe(true);
     expect(fromNamedPage("Welcome").pageKind).toBe("page");
     expect(fromJournalTitle("Oct 26th, 2026").pageKind).toBe("journal");
   });
@@ -150,11 +147,7 @@ describe("src/names private brands and negative construction checks", () => {
     expect(tagMemberKey("/a/b/")).not.toBe(tagMemberKey("a/b"));
 
     // T15: HighlightName round-trip via Rust tine_names::HighlightName.
-    const hl = highlight("paper_1");
-    expect(hl.pageName).toBe("hls__paper_1");
-    expect(hl.asset).toBe("paper_1");
-    expect(parseHighlight("hls__paper_1")?.asset).toBe("paper_1");
-    expect(parseHighlight("regular")).toBeNull();
+    expect(highlight("paper_1")).toBe("hls__paper_1");
     expect(highlightAssetOrName("hls__paper_1")).toBe("paper_1");
     expect(highlightAssetOrName("regular")).toBe("regular");
 

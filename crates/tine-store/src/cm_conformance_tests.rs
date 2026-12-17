@@ -20,7 +20,7 @@ use crate::Store;
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
     pub(crate) use crate::{
-        Cancel, InventoryEntry, InventoryScope, IrAnswer, IrRequest, LinkTarget, Store, WholeGraph,
+        Cancel, InventoryEntry, InventoryScope, IrAnswer, IrRequest, Store, WholeGraph,
     };
 }
 

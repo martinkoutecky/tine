@@ -229,7 +229,12 @@ fn target_in_view(
         (file, others, Some(id.clone()))
     } else if let Some(name) = &request.page {
         // The file the written name opens (a claimant or an alias owner); never a creation.
-        let Some(file) = view.page_owner(&tine_names::written(name)) else {
+        let Some(file) = view
+            .names()
+            .resolve(&tine_names::written(name))
+            .file()
+            .cloned()
+        else {
             return Ok(None);
         };
         (file, Vec::new(), None)

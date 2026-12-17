@@ -52,7 +52,8 @@ fn develop_typed(
         return ("existing", out);
     }
     if kind != PageKind::Journal || day.is_some() {
-        let owners = names.declarers(&tine_names::page_key(name), day.map(Day::from_date));
+        let overlay = names.simulate_owners(name);
+        let owners = overlay.declarers();
         if !owners.is_empty() {
             return ("alias", paths(owners.iter().collect()));
         }

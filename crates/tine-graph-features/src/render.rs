@@ -232,7 +232,7 @@ fn link_slug(ctx: &Ctx, name: &str) -> Option<String> {
     let (Some(files), Some(graph)) = (ctx.files, ctx.graph) else {
         return Some(ctx.slug_for(name));
     };
-    let file = graph.whole.page_owner(&tine_names::written(name))?;
+    let file = graph.whole.resolve_written(name).file()?.clone();
     files.get(file.as_str()).cloned()
 }
 

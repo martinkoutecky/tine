@@ -607,11 +607,11 @@ pub struct tine_store::store::InventoryEntry
 pub tine_store::store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::store::InventoryEntry::empty_alias: bool
 pub tine_store::store::InventoryEntry::is_journal: bool
-pub tine_store::store::InventoryEntry::link: core::option::Option<tine_store::LinkTarget>
+pub tine_store::store::InventoryEntry::link: core::option::Option<tine_names::target::LinkDestination>
 pub tine_store::store::InventoryEntry::name: alloc::string::String
 pub tine_store::store::InventoryEntry::namespace_day: bool
 pub tine_store::store::InventoryEntry::namespace_parent: bool
-pub tine_store::store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
+pub tine_store::store::InventoryEntry::parent: core::option::Option<tine_names::target::LinkDestination>
 pub tine_store::store::InventoryEntry::target: tine_names::target::Target<'static>
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
@@ -621,17 +621,6 @@ pub fn tine_store::InventoryEntry::eq(&self, &tine_store::InventoryEntry) -> boo
 impl core::fmt::Debug for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
-pub struct tine_store::store::LinkTarget
-pub tine_store::store::LinkTarget::is_journal: bool
-pub tine_store::store::LinkTarget::name: alloc::string::String
-impl core::clone::Clone for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::clone(&self) -> tine_store::LinkTarget
-impl core::cmp::Eq for tine_store::LinkTarget
-impl core::cmp::PartialEq for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::eq(&self, &tine_store::LinkTarget) -> bool
-impl core::fmt::Debug for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::LinkTarget
 pub struct tine_store::store::Listing
 pub tine_store::store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
@@ -799,11 +788,9 @@ pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identit
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::journal_title(&self, tine_names::identity::Day) -> alloc::string::String
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::name_claims::ClaimsOverlay
-pub fn tine_store::store::WholeGraph::page_owner(&self, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_store::store::WholeGraph::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'_>
 pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> tine_names::target::Target<'_>
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph
@@ -1764,11 +1751,11 @@ pub struct tine_store::InventoryEntry
 pub tine_store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::InventoryEntry::empty_alias: bool
 pub tine_store::InventoryEntry::is_journal: bool
-pub tine_store::InventoryEntry::link: core::option::Option<tine_store::LinkTarget>
+pub tine_store::InventoryEntry::link: core::option::Option<tine_names::target::LinkDestination>
 pub tine_store::InventoryEntry::name: alloc::string::String
 pub tine_store::InventoryEntry::namespace_day: bool
 pub tine_store::InventoryEntry::namespace_parent: bool
-pub tine_store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
+pub tine_store::InventoryEntry::parent: core::option::Option<tine_names::target::LinkDestination>
 pub tine_store::InventoryEntry::target: tine_names::target::Target<'static>
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
@@ -1778,17 +1765,6 @@ pub fn tine_store::InventoryEntry::eq(&self, &tine_store::InventoryEntry) -> boo
 impl core::fmt::Debug for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
-pub struct tine_store::LinkTarget
-pub tine_store::LinkTarget::is_journal: bool
-pub tine_store::LinkTarget::name: alloc::string::String
-impl core::clone::Clone for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::clone(&self) -> tine_store::LinkTarget
-impl core::cmp::Eq for tine_store::LinkTarget
-impl core::cmp::PartialEq for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::eq(&self, &tine_store::LinkTarget) -> bool
-impl core::fmt::Debug for tine_store::LinkTarget
-pub fn tine_store::LinkTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::LinkTarget
 pub struct tine_store::Listing
 pub tine_store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
@@ -2118,11 +2094,9 @@ pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identit
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::journal_title(&self, tine_names::identity::Day) -> alloc::string::String
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::name_claims::ClaimsOverlay
-pub fn tine_store::store::WholeGraph::page_owner(&self, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_store::store::WholeGraph::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'_>
 pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> tine_names::target::Target<'_>
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
 impl tine_store::store::WholeGraph

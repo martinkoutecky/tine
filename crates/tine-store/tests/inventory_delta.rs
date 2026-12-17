@@ -805,7 +805,7 @@ fn namespace_parents_are_listed_pages() {
     // `[[Work]]` opens the parent page itself.
     assert_eq!(
         view.link_target("work"),
-        crate::LinkTarget {
+        tine_names::LinkDestination {
             name: "work".to_owned(),
             is_journal: false
         }
@@ -1063,7 +1063,7 @@ fn a_delta_keeps_the_link_answer_fresh() {
             .find(|entry| tine_names::page_key(&entry.name) == key)
             .unwrap_or_else(|| panic!("{name} listed"))
             .clone();
-        entry.link.unwrap_or(crate::LinkTarget {
+        entry.link.unwrap_or(tine_names::LinkDestination {
             name: entry.name,
             is_journal: entry.is_journal,
         })
@@ -1497,7 +1497,7 @@ fn window_link(store: &Store, name: &str) -> (String, bool, bool) {
         .find(|entry| !entry.is_journal && tine_names::page_key(&entry.name) == key)
         .unwrap_or_else(|| panic!("{name} listed"))
         .clone();
-    let link = entry.link.clone().unwrap_or(crate::LinkTarget {
+    let link = entry.link.clone().unwrap_or(tine_names::LinkDestination {
         name: entry.name.clone(),
         is_journal: entry.is_journal,
     });

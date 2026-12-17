@@ -1172,7 +1172,7 @@ pub fn frontend_case(
                 wire["namespace_excluded"] = json!(true);
             }
             // As `inventory_wire::entry_wire` sets it (round 10, S15).
-            if e.name.contains('/') && !tine_core::refs::is_namespace_name(&e.name) {
+            if e.name.contains('/') && !tine_names::is_namespace_name(&e.name) {
                 wire["not_namespace"] = json!(true);
             }
             wire

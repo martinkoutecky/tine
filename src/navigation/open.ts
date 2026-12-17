@@ -32,9 +32,9 @@
 import { blockRef, node } from "../document";
 import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
-import { fromRow, isGuide, resolveForPlacement } from "../names";
+import { fromBlockRef as blockPageTarget, fromRow, isGuide, resolveForPlacement } from "../names";
 import type { PaneRouter } from "./router";
-import { blockPageTarget, type PageTarget, type Route } from "../routeTypes";
+import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openWrittenSidebar, openBlockInSidebar, openSidebarTarget } from "../ui";
 import { admitWrittenRoute } from "./writtenAdmission";

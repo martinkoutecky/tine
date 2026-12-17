@@ -351,7 +351,7 @@ pub(super) fn own_child_used(
     old_key: &str,
     new: &str,
 ) -> bool {
-    refs::is_namespace_name(new)
+    tine_names::is_namespace_name(new)
         && refs::normalize(new).starts_with(&format!("{old_key}/"))
         && holder(graph, journal_format, new) != Holder::Free
 }
@@ -421,7 +421,7 @@ impl<'a> Touched<'a> {
         // O1's one map: `old` and everything under it, days pinned.
         let lookup = HashMap::from([(old_key.to_owned(), destination.to_owned())]);
         let image = |name: &str| {
-            refs::renamed_site_name(name, &lookup, Some(journal_format))
+            tine_names::rename::map_site_in(name, &lookup, Some(journal_format))
                 .map_or_else(|| name.to_owned(), std::borrow::Cow::into_owned)
         };
         for at in 0..touched.len() {
@@ -798,20 +798,8 @@ fn plan_request(
         }
         .error());
     }
-    let source = tine_names::rename::select_source(
-        &graph.names(),
-        old,
-        expected_path,
-        tine_names::rename::BlankPathPolicy::Unchecked,
-    )
-    .map_err(|refusal| match refusal {
-        tine_names::rename::SourceRefusal::DuplicateFiles(files) => {
-            RewriteBlocked::DuplicateFiles { files }.error()
-        }
-        tine_names::rename::SourceRefusal::StaleSource(file) => {
-            RewriteBlocked::StaleSource { file }.error()
-        }
-    })?;
+    let source = tine_names::rename::select_source(&graph.names(), old, expected_path)
+        .map_err(rewrite_refusal)?;
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {
@@ -950,7 +938,10 @@ fn plan_request(
         let new_name = if primary {
             selected.clone()
         } else {
-            format!("{selected}{}", namespace_suffix(&entry.name, &old_key))
+            format!(
+                "{selected}{}",
+                tine_names::rename::namespace_suffix(&entry.name, &old_key)
+            )
         };
         validate_target(&ids, None)?;
         let id = ids[0].clone();

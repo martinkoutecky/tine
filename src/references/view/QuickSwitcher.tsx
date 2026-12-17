@@ -12,8 +12,7 @@ import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, whereOf,
   type Where,
 } from "../../navigation";
-import { fromRow } from "../../names";
-import { blockPageTarget, file } from "../../routeTypes";
+import { authored, fromBlockRef as blockPageTarget, fromFile as file, fromRow } from "../../names";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -29,7 +28,6 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { authored } from "../../names";
 import { readOr } from "../../resourceRead";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { queryAllWindows } from "../../windowRealm";

@@ -5,8 +5,7 @@ import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "./index";
 import { open, whereOf } from "../navigation";
-import { fromRow } from "../names";
-import { file } from "../routeTypes";
+import { fromFile as file, fromRow } from "../names";
 import { fieldLabel, isFieldId } from "../sheet";
 import { openPagePropertiesFromRow } from "./queryPageProps";
 

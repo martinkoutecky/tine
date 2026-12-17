@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { file, stored, type Route } from "./routeTypes";
+import { fromFile as file, fromStoredRoute as stored } from "./names";
+import type { Route } from "./routeTypes";
 
 if (false) {
   // @ts-expect-error A fresh name and kind do not constitute a stored route.

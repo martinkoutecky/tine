@@ -15,7 +15,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("duplicated graph-text or sidecar classifier".to_owned());
     }
-    if file.ends_with("pages.rs") && !source.contains("tine_names::proposed_page_leaf(") {
+    if file.ends_with("pages.rs") && !source.contains("tine_names::propose(") {
         found.push("page feature does not call the canonical filename proposal".to_owned());
     }
     // Match whole file names: `restore.rs` must not count as `store.rs`.
@@ -153,8 +153,8 @@ fn shared_answers_have_one_definition() {
         assert_clean(file, &source);
     }
     let owner = fs::read_to_string(root.join("crates/tine-store/src/file_kind.rs")).unwrap();
-    let names = include_str!("../../tine-names/src/lib.rs");
-    let page_leaf = names.split_once("pub fn proposed_page_leaf(").unwrap().1;
+    let names = include_str!("../../tine-names/src/target.rs");
+    let page_leaf = names.split_once("fn encode_leaf(").unwrap().1;
     let page_leaf = page_leaf.split_once("\n}").unwrap().0;
     assert!(
         page_leaf.contains("encode_page_name(name, config.file_name_format)"),

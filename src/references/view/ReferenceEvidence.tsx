@@ -1,14 +1,13 @@
 import { t } from "../../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
-import { blockPageTarget } from "../../routeTypes";
 import { openContextMenu } from "../../ui";
 import { shouldOpenBlockContextMenu } from "../../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../../actions/focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";
 import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../../types";
-import { authored } from "../../names";
+import { authored, fromBlockRef as blockPageTarget } from "../../names";
 import { EmojiText } from "../../render/emoji";
 import { buildSearchExcerpt, type Segment } from "./SearchResultRow";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../text";

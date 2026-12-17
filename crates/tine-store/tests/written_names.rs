@@ -178,7 +178,9 @@ fn a_written_and_a_day_request_read_the_name_index_a_bounded_number_of_times() {
         assert_eq!(after.1 - before.1, bound, "{text}: index reads");
     }
     let before = name_work();
-    let _ = view.vacant_journal_proposal(Day::from_ordinal(20261105).unwrap());
+    let _ = view
+        .names()
+        .vacant_journal_proposal(Day::from_ordinal(20261105).unwrap());
     assert_eq!(
         name_work().1 - before.1,
         1,

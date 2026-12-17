@@ -40,19 +40,6 @@ pub enum Origin {
 }
 
 impl Origin {
-    pub fn parse(name: &str) -> Option<Origin> {
-        Some(match name {
-            "md-link" => Origin::MdLink,
-            "md-embed" => Origin::MdEmbed,
-            "org-link" => Origin::OrgLink,
-            "org-bare" => Origin::OrgBare,
-            "img-macro" => Origin::ImgMacro,
-            "html-resource" => Origin::HtmlResource,
-            "page-icon" => Origin::PageIcon,
-            _ => return None,
-        })
-    }
-
     fn opens_pdf_reader(self) -> bool {
         matches!(self, Origin::MdEmbed | Origin::OrgLink | Origin::OrgBare)
     }
@@ -217,19 +204,23 @@ pub enum Route {
     RefusedMalformed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Pdf {
     /// Tine's reader with highlights, keyed on this name.
     AssetReader {
         name: AssetName,
         label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         page: Option<u32>,
     },
     /// The outside-file reader; `fallback` is the asset reader used where the
     /// outside reader is unavailable (mobile, or no graph root).
     OutsideReader {
         fallback: Option<AssetName>,
+        #[serde(skip_serializing_if = "String::is_empty")]
         label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         page: Option<u32>,
     },
 }
@@ -253,18 +244,6 @@ impl Link {
     pub fn attachment(&self) -> Option<&AssetName> {
         match &self.route {
             Route::Attachment { name } => Some(name),
-            _ => None,
-        }
-    }
-    /// For an [`Origin::HtmlResource`] link, the local filesystem image path,
-    /// or `None` for non-local resources.
-    pub fn local_image_path(&self) -> Option<&str> {
-        match &self.route {
-            Route::Drive { path }
-            | Route::OutsideFile {
-                path,
-                reason: OutsideReason::Absolute,
-            } => Some(path.as_str()),
             _ => None,
         }
     }
@@ -305,39 +284,7 @@ impl Link {
             });
         }
         out.push_str(r#"},"pdf":"#);
-        match &self.pdf {
-            None => out.push_str("null"),
-            Some(pdf) => {
-                let (label, page) = match pdf {
-                    Pdf::AssetReader { name, label, page } => {
-                        out.push_str(r#"{"kind":"asset_reader","name":"#);
-                        push_quoted(&mut out, &name.0);
-                        (Some(label.as_str()), *page)
-                    }
-                    Pdf::OutsideReader {
-                        fallback,
-                        label,
-                        page,
-                    } => {
-                        out.push_str(r#"{"kind":"outside_reader","fallback":"#);
-                        match fallback {
-                            Some(name) => push_quoted(&mut out, &name.0),
-                            None => out.push_str("null"),
-                        }
-                        ((!label.is_empty()).then_some(label.as_str()), *page)
-                    }
-                };
-                if let Some(label) = label {
-                    out.push_str(r#","label":"#);
-                    push_quoted(&mut out, label);
-                }
-                if let Some(p) = page {
-                    use std::fmt::Write;
-                    let _ = write!(out, r#","page":{p}"#);
-                }
-                out.push('}');
-            }
-        }
+        out.push_str(&serde_json::to_string(&self.pdf).unwrap_or_else(|_| "null".into()));
         out.push('}');
         out
     }
@@ -369,7 +316,7 @@ pub fn classify(dest: Destination<'_>, origin: Origin) -> Link {
             }
             // Design: a bare Org drive link names the drive file, not a page.
             Url::PageRef { v }
-                if origin == Origin::OrgBare && is_drive(&decode_once(js_trim(v))) =>
+                if origin == Origin::OrgBare && is_drive(&percent_decode(js_trim(v))) =>
             {
                 return path_target(v, SchemeRoute::Drive, origin);
             }
@@ -409,16 +356,12 @@ pub fn classify(dest: Destination<'_>, origin: Origin) -> Link {
     }
 }
 
-/// Classify a graph-relative or outside file link from an authored destination
-/// and its already-computed anchor route (when known). Schemes, absolute
-/// `file://` URLs, anchors, and dotless page-like destinations return `None`.
-/// O(destination bytes).
-pub fn file_link_target(dest: &str, decision: Option<AnchorRoute>) -> Option<FileTarget> {
+/// Classify a graph-relative or outside file link from an authored destination.
+/// Schemes, absolute `file://` URLs, anchors, and dotless page-like destinations
+/// return `None`. O(destination bytes).
+pub fn file_link_target(dest: &str) -> Option<FileTarget> {
     let mut path = js_trim(dest);
-    let route = match decision {
-        Some(d) if dest.as_bytes().first() == path.as_bytes().first() => d,
-        _ => anchor_route(path),
-    };
+    let route = anchor_route(path);
     if route == AnchorRoute::File {
         path = path.get(5..).unwrap_or_default();
         if matches!(path.as_bytes().first(), Some(b'/' | b'\\')) {
@@ -477,20 +420,6 @@ pub fn external_pdf_path(dest: &str) -> Option<String> {
         return Some(rest.to_owned());
     }
     Some(decoded)
-}
-
-/// The absolute `file:` URL a relative PDF file link names, or `None` to keep
-/// its existing opener (bare `x.pdf`, paths resolving into `assets/`, plain
-/// absolute paths, or missing graph root). O(path segments).
-pub fn relative_pdf_file_url(dest: &str, target: &FileTarget, root: &str) -> Option<String> {
-    let (absolute, target_path) = match target {
-        FileTarget::Outside {
-            reason: OutsideReason::Absolute,
-            path,
-        } => (true, path.as_str()),
-        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => (false, path.as_str()),
-    };
-    relative_pdf_url_parts(dest, absolute, target_path, root)
 }
 
 pub fn relative_pdf_url_parts(
@@ -561,31 +490,7 @@ pub fn complex_destination(protocol: &str, link: &str) -> String {
     if protocol == "file" {
         link.to_owned()
     } else {
-        let mut out = String::with_capacity(protocol.len() + 3 + link.len());
-        out.push_str(protocol);
-        out.push_str("://");
-        out.push_str(link);
-        out
-    }
-}
-
-/// Resolve a [`FileTarget`] against a POSIX or Windows graph root. O(path).
-pub fn resolve_file_target(target: &FileTarget, root: &str) -> String {
-    match target {
-        FileTarget::Outside {
-            reason: OutsideReason::Absolute,
-            path,
-        } => path.clone(),
-        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => join_root(root, path),
-    }
-}
-
-/// Resolve a file target given its absoluteness flag and path.
-pub fn resolve_target_path(absolute: bool, path: &str, root: &str) -> String {
-    if absolute {
-        path.to_owned()
-    } else {
-        join_root(root, path)
+        [protocol, "://", link].concat()
     }
 }
 
@@ -658,7 +563,7 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> Link {
     let attachment = (decision == SchemeRoute::Relative)
         .then(|| attachment_name(text))
         .flatten();
-    let decoded = slash(&decode_once(text));
+    let decoded = slash(&percent_decode(text));
     let mut target = if is_drive(&decoded) {
         if decoded.as_bytes().get(2) != Some(&b'/') {
             // `C:docs` is relative to a drive's current folder: never opened.
@@ -738,7 +643,7 @@ fn file_url(url: &str, origin: Origin) -> Link {
 /// separator may be `/`, `\` or an escaped backslash; the remainder is decoded
 /// once and normalized. None when no such folder occurs. O(bytes).
 fn attachment_name(raw: &str) -> Option<AssetName> {
-    let rest = slash(&decode_once(attachment_path(raw)?));
+    let rest = slash(&percent_decode(attachment_path(raw)?));
     Some(AssetName(without_current_dir(rest.trim_end_matches('/'))))
 }
 
@@ -919,7 +824,7 @@ fn org_bare_image(target: &str) -> bool {
     let path = if matches!(anchor_route(target), AnchorRoute::Web) {
         before_suffix(target)
     } else {
-        local_path = decode_once(page_suffix(js_trim(target)).0);
+        local_path = percent_decode(page_suffix(js_trim(target)).0);
         &local_path
     };
     if is_pdf(path) {
@@ -1008,23 +913,10 @@ fn search_target_is_page(v: &str) -> bool {
 }
 
 fn is_block_ref(v: &str) -> bool {
-    // `((` + a hyphenated 8-4-4-4-12 hex id + `))`.
-    let [b'(', b'(', id @ .., b')', b')'] = v.as_bytes() else {
-        return false;
-    };
-    id.len() == 36
-        && id.iter().enumerate().all(|(i, &c)| {
-            if matches!(i, 8 | 13 | 18 | 23) {
-                c == b'-'
-            } else {
-                c.is_ascii_hexdigit()
-            }
-        })
-}
-
-/// The one decoder of file names: an invalid escape stays literal.
-fn decode_once(s: &str) -> String {
-    percent_decode(s)
+    v.strip_prefix("((")
+        .and_then(|s| s.strip_suffix("))"))
+        .and_then(tine_text::authored::AuthoredId::parse)
+        .is_some()
 }
 
 /// Resolve a graph asset relative to `assets/`, normalizing separators and case

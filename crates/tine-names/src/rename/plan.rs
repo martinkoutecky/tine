@@ -1,6 +1,7 @@
 //! Pure rename effects and retarget preview over `Claims` overlays (T13).
 //! Consumes captured graph facts without depending on `tine-store`.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
 
@@ -9,7 +10,7 @@ use tine_base::key_fold::{page_key, PageKey};
 use crate::identity::{FileId, PageId};
 use crate::target::Inventory;
 
-use super::Substitution;
+use super::map_page_name;
 
 /// How many page names an effect or reference list displays; `*_count` carries
 /// the full total.
@@ -63,7 +64,7 @@ pub struct PlanEffectsInput<'a> {
     pub moved_titles_to_rebind: &'a HashSet<PageId>,
     pub merge: Option<(&'a PageId, &'a PageId)>,
     pub renamed: &'a [PlannedIdentity<'a>],
-    pub substitution: &'a Substitution<'a>,
+    pub lookup: &'a HashMap<String, String>,
 }
 
 /// Pure fact source supplied by the caller (`tine-ops`) without leaking store
@@ -73,16 +74,6 @@ pub trait RenameGraphFacts {
     fn aliases_of(&self, id: &PageId) -> Vec<String>;
     fn explicit_referrers(&self, spellings: &[String]) -> Vec<PageId>;
     fn file_sites(&mut self, id: &PageId) -> io::Result<FileSiteSummary>;
-}
-
-fn simulate_owners_in(claims: &crate::claims::Claims, name: &str) -> crate::claims::ClaimsOverlay {
-    let format = claims.format();
-    claims.simulate_owners(name, |day, lookup| {
-        std::iter::once(lookup.to_owned())
-            .chain(format.spellings(day))
-            .map(|spelling| page_key(&spelling).into_string())
-            .collect()
-    })
 }
 
 /// Cap a list of displayed page names to [`LISTED_EFFECT_NAMES`] while counting
@@ -180,10 +171,10 @@ fn compute_retargets(
         HashMap<PageId, FileSiteSummary>,
     ) = (HashSet::new(), Vec::new(), HashMap::new());
     for name in affected {
-        if plan.substitution.map_name(&name).is_some() {
+        if map_page_name(&name, plan.lookup).is_some() {
             continue;
         }
-        let before = simulate_owners_in(claims, &name);
+        let before = claims.simulate_owners(&name);
         if !seen.insert(before.spellings()[0].clone()) {
             continue;
         }
@@ -201,7 +192,7 @@ fn compute_retargets(
         let dropped = name_key == page_key(typed);
         let mut respelled = Vec::new();
         for from in given.get(&name_key).into_iter().flatten() {
-            let from_owners = simulate_owners_in(claims, from);
+            let from_owners = claims.simulate_owners(from);
             for id in from_owners.declarers() {
                 let summary = cached_sites(&mut site_cache, facts, id)?;
                 if !summary.skipped {
@@ -256,11 +247,10 @@ fn cached_sites<'a>(
     facts: &mut impl RenameGraphFacts,
     id: &PageId,
 ) -> io::Result<&'a FileSiteSummary> {
-    if !cache.contains_key(id) {
-        let summary = facts.file_sites(id)?;
-        cache.insert(id.clone(), summary);
+    match cache.entry(id.clone()) {
+        Entry::Occupied(entry) => Ok(entry.into_mut()),
+        Entry::Vacant(entry) => Ok(entry.insert(facts.file_sites(id)?)),
     }
-    Ok(&cache[id])
 }
 
 /// The day move's released-alias retarget row (D-20261111-MOA): `name` is
@@ -272,7 +262,7 @@ pub fn released_alias_retarget(
     day: &PageId,
     facts: &impl RenameGraphFacts,
 ) -> Option<Retarget> {
-    let before = simulate_owners_in(inventory.claims(), name);
+    let before = inventory.claims().simulate_owners(name);
     if before.opens() != Some(day) {
         return None;
     }

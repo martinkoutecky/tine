@@ -157,9 +157,9 @@ pub fn copy_guide_into_graph(
             skipped_pages.push(name);
             continue;
         }
-        let rel = graph
-            .names()
-            .proposal(&tine_names::ProposalOp::Guide(&name))
+        let rel = dest
+            .proposal()
+            .expect("absent guide has proposal")
             .leaf()
             .to_owned();
         let markdown = rewrite_bundled_guide_links(template.markdown, &renames);

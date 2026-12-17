@@ -142,3 +142,40 @@ describe("Org outline paste", () => {
     expect(parseOutline("** Child", "md")).toEqual([{ raw: "** Child", children: [] }]);
   });
 });
+
+describe("the outline reader's marker roles and literal query", () => {
+  it("skips protected markers and keeps looking for a real one", () => {
+    const fence = "```\n- 字\n\n🍋\n- C\n```";
+    for (let i = 0; i < 2; i++) {
+      expect(pastedPlainBlocks(fence, "md")).toBeNull();
+      expect(pastedPlainBlocks("#+BEGIN_SRC\n* B\n#+END_SRC", "org")).toBeNull();
+      expect(pastedPlainBlocks(fence + "\n\nTail", "md")?.map((n) => n.raw)).toEqual([fence, "Tail"]);
+      expect(pastedPlainBlocks(fence + "\n- Next", "md")?.map((n) => n.raw)).toEqual([fence, "Next"]);
+      const two = "`a` b\n" + fence + "\n" + fence + "\n  + Next";
+      expect(pastedPlainBlocks(two, "md")).toEqual(parseOutline(two, "md"));
+      expect(pastedPlainBlocks("- First", "md")?.[0].raw).toBe("First");
+    }
+  });
+
+  it("uses one marker definition for admission and items", () => {
+    for (const [fmt, open, list] of [["md", "# Heading", "+ Item"], ["org", "** Heading", "- Item"]] as const) {
+      expect(pastedPlainBlocks("Intro\n1. Item", fmt)).toBeNull();
+      expect(pastedPlainBlocks("Intro\n*", fmt)).toBeNull();
+      expect(pastedPlainBlocks("Intro\n*\n", fmt)).not.toBeNull();
+      expect(pastedPlainBlocks("Intro\n" + open, fmt)).toEqual(parseOutline("Intro\n" + open, fmt));
+      expect(parseOutline(list, fmt)[0].raw).toBe("Item");
+    }
+    expect(pastedPlainBlocks("Intro\n- Item", "org")).toBeNull();
+    expect(pastedPlainBlocks("Intro\n# Heading", "md")?.[1].raw).toBe("# Heading");
+    expect(pastedPlainBlocks("Intro\n** Strong", "md")).toBeNull();
+    expect(pastedPlainBlocks("🍋\r\n```\r\n- Item\r\n```", "md")).toBeNull();
+  });
+
+  it("has no second marker alphabet or span projection beside the reader", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("./outline.ts", import.meta.url), "utf8");
+    expect(source.match(/new RegExp\(|\[-\+\*\]|\\\\\*\+|#\+/g)?.length).toBe(5);
+    expect(source).not.toMatch(/BLOCKS_MD|BLOCKS_ORG|matchAll|\.literals\.map|TextEncoder/);
+    expect(source.match(/blockRegions\(/g)?.length).toBe(1);
+  });
+});

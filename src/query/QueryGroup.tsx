@@ -5,7 +5,7 @@ import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
+import { fromBlockRef as blockPageTarget } from "../names";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { LiveRefGroup } from "../references";

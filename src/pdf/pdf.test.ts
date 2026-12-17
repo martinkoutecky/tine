@@ -25,7 +25,7 @@ describe("assetKey (OG sanitize-filename parity with Rust)", () => {
     expect(assetKey("COM7.extra.pdf")).toBe("");
   });
   it("names.highlight composes the key", () => {
-    expect(highlight(assetKey("My Paper.pdf")).pageName).toBe("hls__My Paper");
+    expect(highlight(assetKey("My Paper.pdf"))).toBe("hls__My Paper");
   });
 });
 

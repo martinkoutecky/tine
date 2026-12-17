@@ -381,7 +381,6 @@ export function bindPageClaims(
     page,
     pageKind,
     ...(path !== undefined ? { path } : {}),
-    isCurrent,
     postings,
   });
 }

@@ -200,6 +200,7 @@ pub(crate) fn select_day(
                 (page, unreadable)
             } else {
                 let page = view
+                    .names()
                     .vacant_journal_proposal(day)
                     .map(|proposal| row(proposal.into_path(), view.journal_title(day), true));
                 (page, None)
@@ -286,10 +287,13 @@ pub fn feed_page_through(
         for day in referenced.iter().filter(|day| **day <= today) {
             let indexed = store.day_file_or_proposal(*day);
             let live = graph.journal_file_id(*day).cloned().unwrap_or_else(|| {
-                graph
-                    .names()
-                    .proposal(&tine_names::ProposalOp::Day(*day))
-                    .into_path()
+                let cfg = &graph.config().config;
+                tine_names::propose(
+                    cfg,
+                    &cfg.journal_format(),
+                    tine_names::ProposalOp::Day(*day),
+                )
+                .into_path()
             });
             if indexed == live {
                 days.entry(*day).or_insert(indexed);
@@ -359,9 +363,8 @@ fn indexed_feed_page(
     let references = indexed_reference_entries(&referenced, as_of, |day| {
         let indexed = store.day_file_or_proposal(day);
         let live = graph.journal_file_id(day).cloned().unwrap_or_else(|| {
-            graph
-                .names()
-                .proposal(&tine_names::ProposalOp::Day(day))
+            let cfg = &graph.config().config;
+            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
                 .into_path()
         });
         (indexed == live).then_some(indexed)
@@ -491,9 +494,8 @@ pub(crate) fn feed_page_from_view(
     // one publication. The live cursor can see these sources at different times.
     let reference_id = |day| {
         graph.journal_file_id(day).cloned().unwrap_or_else(|| {
-            graph
-                .names()
-                .proposal(&tine_names::ProposalOp::Day(day))
+            let cfg = &graph.config().config;
+            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
                 .into_path()
         })
     };

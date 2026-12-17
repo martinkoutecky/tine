@@ -565,7 +565,7 @@ impl Graph {
                 };
                 claimed.map(|entry| {
                     entry.is_some_and(|entry| {
-                        tine_names::Listing::entry_matches_written(&format, name, &entry)
+                        tine_names::claims::matches_page_claim(&format, name, &entry)
                     })
                 })
             } else {

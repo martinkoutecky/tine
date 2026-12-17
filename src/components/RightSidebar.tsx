@@ -4,7 +4,7 @@ import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
-import { isObsoletePlaceholder, matches as matchesSlot, missingTargetDisposition } from "../names";
+import { fromBlockRef, fromStoredRoute, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
@@ -24,7 +24,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
 import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
-import { blockPageTarget, stored, type PageTarget } from "../routeTypes";
+import type { PageTarget } from "../routeTypes";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { PageTypingTarget } from "./Page";
 import { UnlinkedReferences } from "../references";
@@ -290,17 +290,11 @@ function useEnsurePage(
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
           if (!dto && selection.day !== undefined) throw new Error(t("journal-selection-unavailable"));
-          let pageDto = dto;
-          if (!pageDto) {
-            const disp = missingTargetDisposition(selection);
-            if (disp.kind === "empty") pageDto = emptyPage(disp.name, disp.pageKind);
-            else if (disp.kind === "retire") {
-              batch(() => {
-                removePageTargetAcrossPanes(disp.target);
-                removeDeletedFileFromNavigation(disp.target, { pathlessOnly: true });
-              });
-            }
-          }
+          const pageDto = dto ?? resolveMissingTarget(
+            selection,
+            emptyPage,
+            (target) => batch(() => { removePageTargetAcrossPanes(target); removeDeletedFileFromNavigation(target, { pathlessOnly: true }); }),
+          );
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
             // A restored/early mixed-case item can race it; adopt the backend's
@@ -422,7 +416,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(stored(p())))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(fromStoredRoute(p())))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -441,7 +435,7 @@ function PageItem(props: {
 }): JSX.Element {
   let toggle: HTMLButtonElement | undefined;
   const { page, loadError } = useEnsurePage(
-    () => stored(props.item),
+    () => fromStoredRoute(props.item),
     () => !props.collapsed,
     true,
     (card) => {
@@ -462,8 +456,8 @@ function PageItem(props: {
           if (props.item.written || rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          openAt(stored(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
-        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(stored(props.item), "background"); })}>
+          openAt(fromStoredRoute(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
+        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(fromStoredRoute(props.item), "background"); })}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item.written ? undefined : props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -509,7 +503,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => blockPageTarget(props.item),
+    () => fromBlockRef(props.item),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so
@@ -542,7 +536,7 @@ function BlockItem(props: {
     const ref = blockPositionRef(blockRef(aid));
     const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
     if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
-    else openAt({ ...blockPageTarget(ref, ref.uuid), ...at }, where);
+    else openAt({ ...fromBlockRef(ref, ref.uuid), ...at }, where);
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -553,7 +547,7 @@ function BlockItem(props: {
         </button>
         <a
           class="rs-item-title"
-          onClick={() => rowReorderClickSuppressed() || openAt(blockPageTarget(props.item, props.item.uuid), "here", { show: "in-page" })}
+          onClick={() => rowReorderClickSuppressed() || openAt(fromBlockRef(props.item, props.item.uuid), "here", { show: "in-page" })}
           title={t("right-sidebar-on", { page: String(props.item.page) })}
         >
           {title()}

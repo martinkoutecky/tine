@@ -6,13 +6,15 @@
 use std::io;
 use tine_store::io_error::load_error;
 
-use tine_names::rename::{select_source, BlankPathPolicy, SourceRefusal};
+use tine_names::rename::{
+    released_alias_retarget, select_source, summarize_names, Effect, Retarget, TagUnion,
+};
 use tine_names::PageId;
 use tine_store::{PageHost, Store};
 
-use super::rename_helpers::{self, AliasEdit, Effect, TagUnion};
+use super::rename_helpers::{self, AliasEdit, GraphFacts};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
-use super::{error, existing, rename_page_after_inventory, RenameReport, RewriteBlocked};
+use super::{error, existing, rename_page_after_inventory, rewrite_refusal, RenameReport};
 
 /// What renaming `old` to `new` asks of the user, decided by the rename's own
 /// planner (one guard: the dialog never re-derives it). See [`RenameOffer`].
@@ -63,14 +65,11 @@ pub fn rename_offer(
     Ok(match blocked {
         RenameBlocked::Taken { into } => {
             let (name, journal) = entry(&into).unwrap_or_else(|| (new.to_owned(), false));
-            let tags = match select_source(
-                &graph.names(),
-                old,
-                expected_path,
-                BlankPathPolicy::Fileless,
-            )
-            .map_err(source_refusal_io)?
-            {
+            let tags = match if expected_path.is_some_and(|p| p.trim().is_empty()) {
+                None
+            } else {
+                select_source(&graph.names(), old, expected_path).map_err(rewrite_refusal)?
+            } {
                 Some(source) => {
                     rename_helpers::tag_union(store, &PageId::from(into.clone()), &source)?
                 }
@@ -93,13 +92,6 @@ pub fn rename_offer(
             reason: refused,
         },
     })
-}
-
-fn source_refusal_io(refusal: SourceRefusal) -> io::Error {
-    match refusal {
-        SourceRefusal::DuplicateFiles(files) => RewriteBlocked::DuplicateFiles { files }.error(),
-        SourceRefusal::StaleSource(file) => RewriteBlocked::StaleSource { file }.error(),
-    }
 }
 
 /// The rename question's answer ([`rename_offer`]), serialized for the
@@ -199,7 +191,7 @@ pub struct DayMove {
     pub references: Vec<String>,
     pub reference_count: usize,
     pub release: Option<AliasEdit>,
-    pub retargeted: Option<rename_helpers::Retarget>,
+    pub retargeted: Option<Retarget>,
 }
 
 /// A component page the source cannot be merged into, with the model's
@@ -306,13 +298,11 @@ fn alias_dialog(
         .resolve(&tine_names::persisted_page(new))
         .alias_owners()
         .to_vec();
-    let source_id = select_source(
-        &graph.names(),
-        old,
-        expected_path,
-        BlankPathPolicy::Fileless,
-    )
-    .map_err(source_refusal_io)?;
+    let source_id = if expected_path.is_some_and(|p| p.trim().is_empty()) {
+        None
+    } else {
+        select_source(&graph.names(), old, expected_path).map_err(rewrite_refusal)?
+    };
     let source = match &source_id {
         Some(id) => dialog_page(graph, id),
         None => DialogPage {
@@ -514,7 +504,12 @@ fn day_move(
                     Some(edit) => release = Some(edit),
                     None => return Ok(refused(reason)),
                 }
-                retargeted = rename_helpers::day_released_retarget(graph, new, &day_id);
+                retargeted = released_alias_retarget(
+                    &graph.names(),
+                    new,
+                    &day_id,
+                    &GraphFacts::for_graph(graph),
+                );
                 None
             }
             Some(first) => Some(dialog_page(graph, first)),
@@ -539,11 +534,14 @@ fn day_move(
                 _ if journal => tine_names::ProposalOp::UndatedJournal(new),
                 _ => tine_names::ProposalOp::Page(new),
             };
-            graph.names().proposal(&op).path().as_str().to_owned()
+            tine_names::propose(&graph.config().config, &days, op)
+                .path()
+                .as_str()
+                .to_owned()
         });
     let mut referrers = graph.explicit_referrers(graph.name_owners(&day.name).spellings());
     referrers.retain(|id| *id != day_id);
-    let (references, reference_count) = rename_helpers::names(
+    let (references, reference_count) = summarize_names(
         referrers
             .iter()
             .map(|id| name_of(graph, id).unwrap_or_else(|| id.as_str().to_owned())),

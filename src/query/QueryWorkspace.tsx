@@ -39,7 +39,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "./index";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, type QueryPresentation, type QueryRoute } from "../routeTypes";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -48,7 +48,6 @@ import type {
   QueryExplainNode,
   QueryHit,
   QueryPageScope,
-  RefGroup,
   Served,
 } from "../types";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
@@ -61,7 +60,7 @@ import type { ExecutionContext } from "./queryIr";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
 import { formatQueryMacro } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
-import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
+import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY } from "./queryMacroSupport";
 import { bothFamilies } from "./queryTwin";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
@@ -71,9 +70,9 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
-import { authored } from "../names";
-import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage, sourceFormatForPage } from "../document";
-import { authoredBlockExcerpt } from "../render/block";
+import { authored, fromBlockRef as blockPageTarget } from "../names";
+import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
+import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
@@ -332,52 +331,6 @@ function defaultDependencies(): QueryWorkspaceDependencies {
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),
     queryRun: (query, view, context) => api.queryRun(query, view, context),
     queryExplainEmpty: (query, view, context) => api.queryExplainEmpty(query, view, context),
-  };
-}
-
-function irToExecution(result: QueryResult, explanation?: ExplainEmptyResult, twin?: { both: BothFamilies; blockGroups: RefGroup[] }): QueryExecution {
-  const pageHits = (pages: PageRow[]): QueryHit[] => pages.map((page) => ({
-    entity: "page" as const,
-    page: { name: page.name, kind: page.kind, path: page.path, date_key: null },
-    row: page,
-    display_text: page.name,
-    evidence: [],
-    score: 0,
-  }));
-  const blockHits = (groups: RefGroup[]): QueryHit[] => groups.flatMap((group) => {
-    const format = sourceFormatForPage(group.page, group.kind, group.path, group.format);
-    return group.blocks.map((block) => ({
-      entity: "block" as const,
-      page: group.page,
-      kind: group.kind,
-      path: group.path,
-      block,
-      display_text: authoredBlockExcerpt(block.raw, format),
-      evidence: [],
-    }));
-  });
-  const hits: QueryHit[] = twin
-    ? [...pageHits(twin.both.pages), ...blockHits(twin.blockGroups)]
-    : result.anchor === "page" ? pageHits(result.pages) : blockHits(result.groups);
-  const diagnostics: QueryDiagnostic[] = (result.diagnostics ?? [])
-    .filter((item) => !item.disabled)
-    .map((item) => ({ code: item.kind, message: item.message }));
-  for (const clause of result.report.ignored ?? []) diagnostics.push({
-    code: "unsupported_clause", message: t("query-unsupported-clause", { clause }),
-  });
-  return {
-    hits,
-    families: twin ? ["page", "block"] : [result.anchor],
-    // Pages above blocks, each family's own truncation, exactly as the block reports it.
-    ...(twin ? { has_more: { pages: twin.both.pageMore, blocks: twin.both.blockMore } } : {}),
-    diagnostics,
-    cancelled: false,
-    explanation: {
-      branches: explanation?.rows.map((row) => ({
-        get description() { return t("query-workspace-explanation", { conjunct: row.conjunct, alone: row.alone, without: row.without ?? 0, hasWithout: row.without == null ? 0 : 1 }); },
-        children: [],
-      })) ?? [],
-    },
   };
 }
 
@@ -904,7 +857,38 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
         ? await readOwned(owner, deps().queryExplainEmpty(parsed.value.query, parsed.value.view, context))
         : undefined;
       if (explanation?.kind === "stale" || !owner()) return undefined;
-      return { rev: twin?.rev ?? rev, answer: { ...irToExecution(answer, explanation?.value, twin), as_of_day: answer.as_of_day } };
+      const pageHits = (pages: PageRow[]): QueryHit[] => pages.map((page) => ({
+        entity: "page" as const,
+        page: { name: page.name, kind: page.kind, path: page.path, date_key: null },
+        row: page,
+        display_text: page.name,
+        evidence: [],
+        score: 0,
+      }));
+      const hits: QueryHit[] = twin
+        ? dslBlockHits(twin.blockGroups, "workspace", pageHits(twin.both.pages))
+        : answer.anchor === "page" ? pageHits(answer.pages) : dslBlockHits(answer.groups, "workspace");
+      const diagnostics: QueryDiagnostic[] = (answer.diagnostics ?? [])
+        .filter((item) => !item.disabled)
+        .map((item) => ({ code: item.kind, message: item.message }));
+      for (const clause of answer.report.ignored ?? []) diagnostics.push({
+        code: "unsupported_clause", message: t("query-unsupported-clause", { clause }),
+      });
+      return { rev: twin?.rev ?? rev, answer: {
+        hits,
+        families: twin ? ["page", "block"] : [answer.anchor],
+        // Pages above blocks, each family's own truncation, exactly as the block reports it.
+        ...(twin ? { has_more: { pages: twin.both.pageMore, blocks: twin.both.blockMore } } : {}),
+        diagnostics,
+        cancelled: false,
+        explanation: {
+          branches: explanation?.value.rows.map((row) => ({
+            get description() { return t("query-workspace-explanation", { conjunct: row.conjunct, alone: row.alone, without: row.without ?? 0, hasWithout: row.without == null ? 0 : 1 }); },
+            children: [],
+          })) ?? [],
+        },
+        as_of_day: answer.as_of_day,
+      } };
     },
     (value, id) => value.hits.some((hit) => hit.entity === "block" && hit.block.id === id),
     () => true,

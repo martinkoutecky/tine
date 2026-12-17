@@ -84,7 +84,7 @@ impl Snapshot {
                                 .names
                                 .winner_by_key(key, PageKind::from_journal(journal))
                             {
-                                rows.insert(claim.entry().rel_path_str().to_owned(), count);
+                                rows.insert(claim.rel_path_str().to_owned(), count);
                             }
                             if let Some(Some(row)) =
                                 snapshot.graph.resident_reference_only_page(key)

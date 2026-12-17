@@ -307,6 +307,30 @@ impl<'a> Renames<'a> {
             kind,
         });
     }
+
+    #[allow(clippy::too_many_arguments)]
+    fn propose_into(
+        &self,
+        spec: &SiteSpec<'_>,
+        base: usize,
+        miss_range: Range<usize>,
+        from: &str,
+        to: &str,
+        kind: SiteKind,
+        edits: &mut Vec<Edit>,
+    ) -> Option<String> {
+        match propose(spec, to, self.substitution.file_name_format()) {
+            Ok(proposed) => {
+                let edit_range = base + proposed.range.start..base + proposed.range.end;
+                edits.push(self.edit(edit_range, from, to, proposed.replacement.clone()));
+                Some(proposed.replacement)
+            }
+            Err(refusal) => {
+                self.miss(miss_range, unrealized_for(refusal), kind);
+                None
+            }
+        }
+    }
 }
 
 type Edit = (Range<usize>, String, Option<Box<(String, String)>>);
@@ -741,11 +765,13 @@ fn property_edits(
     renames: &Renames<'_>,
     readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
-    if header.raw.is_empty() || !header.layout_valid {
+    let Some(pieces) = &header.pieces else {
+        return Vec::new();
+    };
+    if header.raw.is_empty() {
         return Vec::new();
     }
     let raw = &header.raw;
-    let pieces = &header.pieces;
     let block = tine_text::page_properties::property_projection(raw, is_org);
     let misses = renames.unrealized.borrow().len();
     let edits = block_edits(raw, is_org, &block, renames, readings);
@@ -826,65 +852,46 @@ fn block_edits(
             "explicit_task_marker" | "explicit_priority" => {}
             "explicit_property_key" => {
                 if let Some(to) = renames.key(&reference.name) {
-                    let spec = SiteSpec {
-                        kind: OwnerSiteKind::PropertyKey,
-                        native: node,
-                        slot: 0..node.len(),
-                        org: is_org,
-                        nested: false,
-                        split_line: false,
-                        rule: reference.rule,
-                        label: None,
-                        file_link: None,
-                        inner: &[],
-                    };
-                    match propose(&spec, &to, file_name_format) {
-                        Ok(proposed) => {
-                            if proposed.key_spelling_differs {
-                                renames.miss(
-                                    range.clone(),
-                                    Unrealized::KeySpelling,
-                                    SiteKind::PropertyKey,
-                                );
-                            }
-                            edits.push(renames.edit(
-                                range,
-                                &reference.name,
-                                &to,
-                                proposed.replacement,
-                            ));
-                        }
-                        Err(refusal) => {
-                            renames.miss(range, unrealized_for(refusal), SiteKind::PropertyKey)
+                    let spec = SiteSpec::new(
+                        OwnerSiteKind::PropertyKey,
+                        node,
+                        0..node.len(),
+                        is_org,
+                        reference.rule,
+                    );
+                    if let Some(key) = renames.propose_into(
+                        &spec,
+                        range.start,
+                        range.clone(),
+                        &reference.name,
+                        &to,
+                        SiteKind::PropertyKey,
+                        &mut edits,
+                    ) {
+                        if key != to.as_ref() {
+                            renames.miss(range, Unrealized::KeySpelling, SiteKind::PropertyKey);
                         }
                     }
                 }
             }
             "implicit_linkable_property" => {
                 if let Some(to) = renames.page(&reference.name) {
-                    let spec = SiteSpec {
-                        kind: OwnerSiteKind::PropertyValue,
-                        native: node,
-                        slot: 0..node.len(),
-                        org: is_org,
-                        nested: false,
-                        split_line: false,
-                        rule: reference.rule,
-                        label: None,
-                        file_link: None,
-                        inner: &[],
-                    };
-                    match propose(&spec, &to, file_name_format) {
-                        Ok(proposed) => edits.push(renames.edit(
-                            range,
-                            &reference.name,
-                            &to,
-                            proposed.replacement,
-                        )),
-                        Err(refusal) => {
-                            renames.miss(range, unrealized_for(refusal), SiteKind::PropertyValue)
-                        }
-                    }
+                    let spec = SiteSpec::new(
+                        OwnerSiteKind::PropertyValue,
+                        node,
+                        0..node.len(),
+                        is_org,
+                        reference.rule,
+                    );
+                    renames.propose_into(
+                        &spec,
+                        range.start,
+                        range,
+                        &reference.name,
+                        &to,
+                        SiteKind::PropertyValue,
+                        &mut edits,
+                    );
                 }
             }
             "explicit_tag" => {
@@ -897,31 +904,16 @@ fn block_edits(
                 } else {
                     0..node.len()
                 };
-                let spec = SiteSpec {
-                    kind: OwnerSiteKind::Tag,
-                    native: node,
-                    slot,
-                    org: is_org,
-                    nested: false,
-                    split_line: false,
-                    rule: reference.rule,
-                    label: None,
-                    file_link: None,
-                    inner: &[],
-                };
-                match propose(&spec, &to, file_name_format) {
-                    Ok(proposed) => {
-                        let edit_range =
-                            range.start + proposed.range.start..range.start + proposed.range.end;
-                        edits.push(renames.edit(
-                            edit_range,
-                            &reference.name,
-                            &to,
-                            proposed.replacement,
-                        ));
-                    }
-                    Err(refusal) => renames.miss(range, unrealized_for(refusal), SiteKind::Tag),
-                }
+                let spec = SiteSpec::new(OwnerSiteKind::Tag, node, slot, is_org, reference.rule);
+                renames.propose_into(
+                    &spec,
+                    range.start,
+                    range,
+                    &reference.name,
+                    &to,
+                    SiteKind::Tag,
+                    &mut edits,
+                );
             }
             "explicit_link" | "explicit_nested_link" => propose_link_site(
                 raw,
@@ -940,33 +932,17 @@ fn block_edits(
                         .run()
                         .map(|r| r.start - range.start..r.end - range.start)
                         .unwrap_or(0..0);
-                    let spec = SiteSpec {
-                        kind: OwnerSiteKind::Embed,
-                        native: node,
-                        slot,
-                        org: is_org,
-                        nested: false,
-                        split_line: false,
-                        rule: reference.rule,
-                        label: None,
-                        file_link: None,
-                        inner: &[],
-                    };
-                    match propose(&spec, &to, file_name_format) {
-                        Ok(proposed) => {
-                            let edit_range = range.start + proposed.range.start
-                                ..range.start + proposed.range.end;
-                            edits.push(renames.edit(
-                                edit_range,
-                                &reference.name,
-                                &to,
-                                proposed.replacement,
-                            ));
-                        }
-                        Err(refusal) => {
-                            renames.miss(range, unrealized_for(refusal), SiteKind::Embed)
-                        }
-                    }
+                    let spec =
+                        SiteSpec::new(OwnerSiteKind::Embed, node, slot, is_org, reference.rule);
+                    renames.propose_into(
+                        &spec,
+                        range.start,
+                        range,
+                        &reference.name,
+                        &to,
+                        SiteKind::Embed,
+                        &mut edits,
+                    );
                 }
             }
             _ => {}
@@ -1006,28 +982,24 @@ fn block_edits(
                     let stem = range.start + stem_range.start..range.start + stem_range.end;
                     if let Some(to) = renames.page(fref.page_name()) {
                         let spec = SiteSpec {
-                            kind: OwnerSiteKind::OrgFile,
-                            native: &raw[stem.clone()],
-                            slot: 0..stem.len(),
-                            org: true,
-                            nested: false,
-                            split_line: false,
-                            rule: "file_link",
-                            label: None,
                             file_link: Some(&raw[range]),
-                            inner: &[],
+                            ..SiteSpec::new(
+                                OwnerSiteKind::OrgFile,
+                                &raw[stem.clone()],
+                                0..stem.len(),
+                                true,
+                                "file_link",
+                            )
                         };
-                        match propose(&spec, &to, file_name_format) {
-                            Ok(proposed) => edits.push(renames.edit(
-                                stem,
-                                fref.page_name(),
-                                &to,
-                                proposed.replacement,
-                            )),
-                            Err(refusal) => {
-                                renames.miss(stem, unrealized_for(refusal), SiteKind::Link)
-                            }
-                        }
+                        renames.propose_into(
+                            &spec,
+                            stem.start,
+                            stem,
+                            fref.page_name(),
+                            &to,
+                            SiteKind::Link,
+                            &mut edits,
+                        );
                     }
                 }
             }
@@ -1084,16 +1056,8 @@ fn propose_link_site<'a>(
     if let Some(label) = FileLabel::read(raw, reference, is_org) {
         let slot = label.run.clone().unwrap_or(0..0);
         let spec = SiteSpec {
-            kind: owner_kind,
-            native: node,
-            slot,
-            org: is_org,
-            nested: false,
-            split_line: false,
-            rule: reference.rule,
             label: Some(&label),
-            file_link: None,
-            inner: &[],
+            ..SiteSpec::new(owner_kind, node, slot, is_org, reference.rule)
         };
         match propose(&spec, &to, file_name_format) {
             Ok(proposed) => {
@@ -1136,21 +1100,18 @@ fn propose_link_site<'a>(
                 .map(|(_, r)| (r.name.as_str(), &raw[r.range.clone()]))
                 .collect();
         let spec = SiteSpec {
-            kind: owner_kind,
-            native: node,
-            slot: inner,
-            org: is_org,
-            nested: false,
-            split_line: false,
-            rule: reference.rule,
-            label: None,
-            file_link: None,
             inner: &expected_inner,
+            ..SiteSpec::new(owner_kind, node, inner, is_org, reference.rule)
         };
-        match propose(&spec, &to, file_name_format) {
-            Ok(proposed) => edits.push(renames.edit(at.clone(), name, &to, proposed.replacement)),
-            Err(refusal) => renames.miss(at.clone(), unrealized_for(refusal), report_kind),
-        }
+        renames.propose_into(
+            &spec,
+            range.start,
+            at.clone(),
+            name,
+            &to,
+            report_kind,
+            edits,
+        );
     } else {
         renames.miss(
             reference.slot.extent.clone(),

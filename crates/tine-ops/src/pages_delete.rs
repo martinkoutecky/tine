@@ -8,7 +8,7 @@ use std::io;
 use tine_names::{PageId, PageKind};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, RewriteBlocked};
+use super::{error, rewrite_refusal, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};
 use tine_store::parsed_text::text_file;
 use RewriteBlocked::StaleSource;
@@ -82,22 +82,8 @@ pub fn delete_target(
             expected_path,
         },
     };
-    match graph.names().deletion(&op) {
-        Ok(dest) => Ok(dest.claimant().cloned()),
-        Err(tine_names::Refusal::AmbiguousClaimants(files)) => {
-            let mut paths: Vec<_> = files.into_iter().map(|id| id.as_str().to_owned()).collect();
-            paths.sort_unstable();
-            Err(RewriteBlocked::DuplicateFiles { files: paths }.error())
-        }
-        Err(tine_names::Refusal::StaleExpectedPath { actual, expected }) => Err(StaleSource {
-            file: actual
-                .or(expected)
-                .map(|id| id.as_str().to_owned())
-                .unwrap_or_default(),
-        }
-        .error()),
-        Err(other) => Err(error(io::ErrorKind::InvalidInput, &other.to_string())),
-    }
+    let dest = graph.names().deletion(&op).map_err(rewrite_refusal)?;
+    Ok(dest.claimant().cloned())
 }
 
 /// Delete exactly the page file at graph-relative `path`, which the window

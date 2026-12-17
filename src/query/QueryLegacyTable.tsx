@@ -5,7 +5,7 @@ import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { InlineText } from "../render";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
+import { fromBlockRef as blockPageTarget } from "../names";
 import { cellText, type Row } from "./queryMacroSupport";
 
 /** The legacy `:table? true` list view of a query's block results (OG `query-table`): a

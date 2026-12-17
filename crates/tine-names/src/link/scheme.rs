@@ -191,25 +191,8 @@ pub enum AnchorRoute {
 }
 
 impl AnchorRoute {
-    pub fn from_code(code: u32) -> Option<Self> {
-        Some(match code {
-            0 => Self::Relative,
-            1 => Self::Web,
-            2 => Self::Mail,
-            3 => Self::File,
-            4 => Self::Drive,
-            5 => Self::Defer,
-            6 => Self::Drop,
-            _ => return None,
-        })
-    }
-
     pub fn is_scheme_less(self) -> bool {
         matches!(self, Self::Relative | Self::Drive)
-    }
-
-    pub fn keeps_href(self) -> bool {
-        matches!(self, Self::Relative | Self::Web | Self::Mail)
     }
 }
 
@@ -254,15 +237,6 @@ pub fn media_http_allowed(value: &str, parsed_protocol: &str, has_hostname: bool
     has_web_url_prefix(value) && has_hostname && matches!(parsed_protocol, "http:" | "https:")
 }
 
-/// Typed refusal returned by [`browser_handoff`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BrowserHandoffError {
-    InvalidUrl,
-    UnsupportedScheme,
-    Refused(String),
-    NeedsConfirmation(String),
-}
-
 /// Browser handoff policy decision (published reader, browser preview) over
 /// the browser URL parser's resolved facts. Web and mail open; same-origin
 /// relative URLs open; cross-origin relative URLs recheck the resolved href
@@ -274,13 +248,13 @@ pub fn browser_handoff(
     same_origin: bool,
     resolved_href: Option<&str>,
     url_valid: bool,
-) -> Result<(), BrowserHandoffError> {
+) -> Result<(), String> {
     if anchor_route(dest) == AnchorRoute::Relative {
         if same_origin {
             return Ok(());
         }
         let Some(href) = resolved_href else {
-            return Err(BrowserHandoffError::InvalidUrl);
+            return Err("invalid url".into());
         };
         return browser_handoff_absolute(href, None, true);
     }
@@ -291,25 +265,25 @@ fn browser_handoff_absolute(
     dest: &str,
     confirmed_scheme: Option<&str>,
     url_valid: bool,
-) -> Result<(), BrowserHandoffError> {
+) -> Result<(), String> {
     let scheme = match scheme_route(dest) {
         SchemeRoute::Web | SchemeRoute::Mail if url_valid => return Ok(()),
-        SchemeRoute::Web | SchemeRoute::Mail => return Err(BrowserHandoffError::InvalidUrl),
+        SchemeRoute::Web | SchemeRoute::Mail => return Err("invalid url".into()),
         SchemeRoute::Defer(s) if s != "tine" => s,
         _ => {
             return Err(match link_scheme(dest) {
-                Some(s) => BrowserHandoffError::Refused(s),
-                None => BrowserHandoffError::UnsupportedScheme,
+                Some(s) => format!("{s}: links are never opened"),
+                None => "unsupported url scheme".into(),
             });
         }
     };
     if !url_valid {
-        return Err(BrowserHandoffError::InvalidUrl);
+        return Err("invalid url".into());
     }
     if confirmed_scheme.is_some_and(|c| c.eq_ignore_ascii_case(&scheme)) {
         return Ok(());
     }
-    Err(BrowserHandoffError::NeedsConfirmation(scheme))
+    Err(format!("opening a {scheme}: link needs your confirmation"))
 }
 
 /// The scheme route of a raw HTML resource attribute, every control byte
@@ -325,12 +299,6 @@ pub fn preview_resource(dest: &str) -> PreviewResource {
             _ => PreviewResource::Drop,
         },
     }
-}
-
-/// The preview answer as a number for the wasm door (local candidate,
-/// browser, drop). O(prefix bytes).
-pub fn preview_resource_code(dest: &str) -> u32 {
-    preview_resource(dest) as u32
 }
 
 // The static export's scheme partition (`native` in

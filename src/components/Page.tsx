@@ -8,7 +8,7 @@ import {
   PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
   createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal,
 } from "../render";
-import { adoptsPathRead, fromNamedPage, matches, missingTargetDisposition } from "../names";
+import { adoptsPathRead, fromFile, fromNamedPage, fromStoredRoute, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
@@ -19,7 +19,7 @@ import {
   whereOf,
   readJournalTarget,
 } from "../navigation";
-import { file, loadedDayDestination, stored, type PageTarget } from "../routeTypes";
+import { loadedDayDestination, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -55,7 +55,7 @@ import { journalClock, localDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
-import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
+import { copyGuideIntoGraph, ensureGuidePagesLoaded } from "../guide";
 import { rendersAsPageHeader } from "../text";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readOr } from "../resourceRead";
@@ -541,8 +541,8 @@ export function PageView(): JSX.Element {
             });
             if (result.kind === "stale") return;
           }
-        } else if (!router.admitting(r) || !untrack(() => matches(loadedPage(r.name), stored(r)))) {
-          if (isGuidePageName(r.name)) {
+        } else if (!router.admitting(r) || !untrack(() => matches(loadedPage(r.name), fromStoredRoute(r)))) {
+          if (isGuide(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
             setLoadedRoute(r);
@@ -560,8 +560,8 @@ export function PageView(): JSX.Element {
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
             if (r.path && dto?.id && adoptsPathRead(r, dto)) {
-              const from = file(r.path, r.name, r.pageKind);
-              const to = file(dto.id, dto.name, dto.kind);
+              const from = fromFile(r.path, r.name, r.pageKind);
+              const to = fromFile(dto.id, dto.name, dto.kind);
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               router.rewritePageTarget(from, to);
@@ -573,8 +573,8 @@ export function PageView(): JSX.Element {
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
-              const from = file(r.path, r.name, r.pageKind);
-              const to = file(dto.id, dto.name, dto.kind);
+              const from = fromFile(r.path, r.name, r.pageKind);
+              const to = fromFile(dto.id, dto.name, dto.kind);
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               rewritePageTargetAcrossPanes(from, to);
@@ -587,7 +587,7 @@ export function PageView(): JSX.Element {
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
               const to = { name: dto.name, pageKind: dto.kind };
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(stored(r), to);
+              rewritePageTargetAcrossPanes(fromStoredRoute(r), to);
               return;
             }
             // Core page identity is Unicode-case-insensitive while display names
@@ -601,17 +601,11 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            let page: Parameters<typeof loadRoutedPage>[0] | null = dto;
-            if (!page) {
-              const disp = missingTargetDisposition(stored(r));
-              if (disp.kind === "empty") page = emptyPage(disp.name, disp.pageKind);
-              else if (disp.kind === "retire") {
-                batch(() => {
-                  removePageTargetAcrossPanes(disp.target);
-                  removeDeletedFileFromNavigation(disp.target, { pathlessOnly: true });
-                });
-              }
-            }
+            const page: Parameters<typeof loadRoutedPage>[0] | null = dto ?? resolveMissingTarget(
+              fromStoredRoute(r),
+              emptyPage,
+              (target) => batch(() => { removePageTargetAcrossPanes(target); removeDeletedFileFromNavigation(target, { pathlessOnly: true }); }),
+            );
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -623,7 +617,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), stored(r))) return;
+          if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), fromStoredRoute(r))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -1117,7 +1111,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open(file(outcome.path, outcome.moved, outcome.kind), "here", { router });
+        if (stillOnRenameTab()) open(fromFile(outcome.path, outcome.moved, outcome.kind), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

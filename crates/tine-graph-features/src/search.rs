@@ -198,10 +198,8 @@ fn run_graph_search_after_scope(
         Some(path) => PageId::from(path),
         None => {
             let op = match scope.kind {
-                PageKind::Page => tine_names::Operation::SearchScopePage { name: &scope.name },
-                PageKind::Journal => {
-                    tine_names::Operation::SearchScopeJournal { name: &scope.name }
-                }
+                PageKind::Page => tine_names::Operation::PersistedPage { name: &scope.name },
+                PageKind::Journal => tine_names::Operation::PersistedJournal { name: &scope.name },
             };
             view.names()
                 .destination(&op)

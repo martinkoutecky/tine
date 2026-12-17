@@ -86,12 +86,6 @@ pub struct Reloaded {
 pub struct Admission {
     session: u64,
     key: String,
-    #[allow(dead_code)]
-    path: PageId,
-    #[allow(dead_code)]
-    baseline_entry: bool,
-    #[allow(dead_code)]
-    proposal_day: Option<tine_names::Day>,
 }
 
 /// `page_open`'s reply.
@@ -106,19 +100,6 @@ pub struct Opened {
     /// when the path only collides with a registered entry unproved (the
     /// window then sends its text as stale input, D-b, S5).
     pub(crate) baseline_entry: bool,
-    /// Sealed host admission carrying the bound session, key and path.
-    #[serde(skip)]
-    #[cfg_attr(feature = "ts", ts(skip))]
-    #[allow(dead_code)]
-    pub(crate) admission: Admission,
-}
-
-#[cfg(any(test, feature = "test-faults"))]
-impl Opened {
-    /// Borrow the sealed host [`Admission`] produced by opening this page.
-    pub fn admission(&self) -> &Admission {
-        &self.admission
-    }
 }
 
 /// How the host stops (§6, §7).
@@ -1017,14 +998,7 @@ impl PageHost {
             {
                 return Err(PageRefusal::NotAdmitted);
             }
-            let path = PageId::from(host.fs.spelling(&key));
-            Ok(Admission {
-                session,
-                key,
-                path,
-                baseline_entry: true,
-                proposal_day: None,
-            })
+            Ok(Admission { session, key })
         });
         found.unwrap_or(Err(PageRefusal::NotAdmitted))
     }
@@ -1055,7 +1029,7 @@ impl PageHost {
             kind: RequestKind::Open,
         };
         // Under the writer, which the driver takes first (lock order).
-        let (held, store, admitted_path) = (key.clone(), self.store.clone(), spelling.clone());
+        let (held, store) = (key.clone(), self.store.clone());
         let admitted = self
             .driver
             .shared
@@ -1092,19 +1066,9 @@ impl PageHost {
                 admitted
             });
         let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
-        admitted.map(|()| {
-            let admission = Admission {
-                session,
-                key: key.clone(),
-                path: admitted_path,
-                baseline_entry,
-                proposal_day: proposal,
-            };
-            Opened {
-                key,
-                baseline_entry,
-                admission,
-            }
+        admitted.map(|()| Opened {
+            key,
+            baseline_entry,
         })
     }
 

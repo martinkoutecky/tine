@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt;
 use std::path::PathBuf;
 use tine_base::format::Format;
-use tine_base::key_fold::{key_boundary, page_key, PageKey};
+use tine_base::key_fold::{page_key, PageKey};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_text::page_filename;
 
@@ -121,11 +121,6 @@ impl Identity {
             Key::Page(_) => None,
         }
     }
-
-    /// Whether this identity denotes a calendar day.
-    pub fn is_day(&self) -> bool {
-        matches!(self.0, Key::Day(_))
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -136,11 +131,9 @@ pub(crate) enum Origin<'a> {
     ListedSubject(&'a PageEntry),
     PersistedPage(&'a str),
     PersistedJournal(&'a str),
-    StoredShareLabel(&'a str),
     GeneratedGuide(&'a str),
     GeneratedPdf(&'a str),
     CliHandle(&'a str),
-    JournalArg { arg: Option<&'a str>, today: Day },
 }
 
 /// Narrowly constructed address carrying how the input arose.
@@ -181,11 +174,6 @@ pub fn persisted_journal(name: &str) -> Address<'_> {
     Address(Origin::PersistedJournal(name))
 }
 
-/// A legacy label-only stored share inbox journal operand.
-pub fn stored_share_label(label: &str) -> Address<'_> {
-    Address(Origin::StoredShareLabel(label))
-}
-
 /// A generated bundled Guide page title.
 pub fn generated_guide(title: &str) -> Address<'_> {
     Address(Origin::GeneratedGuide(title))
@@ -208,77 +196,47 @@ pub fn facet(name: &str) -> Option<(&str, PageKey)> {
     (!trimmed.is_empty()).then(|| (trimmed, page_key(trimmed)))
 }
 
-/// A CLI journal date argument: trimmed `"today"` / `None` -> `today`, else
-/// `YYYY-MM-DD`/`YYYY_MM_DD` before the configured stem parser.
-pub fn journal_argument(arg: Option<&str>, today: Day) -> Address<'_> {
-    Address(Origin::JournalArg { arg, today })
-}
-
 /// Decode an [`Address`] under `fmt` into its semantic [`Identity`].
 pub fn read(input: &Address<'_>, fmt: &JournalFormat) -> Result<Identity, Invalid> {
     match input.0 {
-        Origin::Written(text) => {
-            if let Some(d) = fmt.parse_written(key_boundary(text)) {
-                Ok(Identity::day_key(Day::from_date(d)))
-            } else {
-                Ok(Identity::page(page_key(text)))
-            }
-        }
         Origin::Day(selected) => Ok(Identity::day_key(selected)),
         Origin::File(_) => Err(Invalid::new(
             "exact file address has no standalone semantic identity",
         )),
-        Origin::ListedSubject(entry) => {
-            if let Some(ord) = entry.date_key {
-                Ok(Identity::day_key(Day::from_ordinal(ord)?))
-            } else {
-                Ok(Identity::page(page_key(&entry.name)))
-            }
+        Origin::ListedSubject(entry) => match entry.date_key {
+            Some(ord) => Ok(Identity::day_key(Day::from_ordinal(ord)?)),
+            None => Ok(Identity::page(page_key(&entry.name))),
+        },
+        Origin::CliHandle(page) if page.trim().is_empty() => {
+            Err(Invalid::new("CLI handle page operand is empty"))
         }
-        Origin::PersistedPage(name)
-        | Origin::PersistedJournal(name)
-        | Origin::StoredShareLabel(name)
-        | Origin::GeneratedGuide(name)
-        | Origin::GeneratedPdf(name) => {
-            if let Some(d) = fmt.parse_stem(name) {
-                Ok(Identity::day_key(Day::from_date(d)))
-            } else {
-                Ok(Identity::page(page_key(name)))
-            }
-        }
-        Origin::CliHandle(page) => {
-            if page.trim().is_empty() {
-                return Err(Invalid::new("CLI handle page operand is empty"));
-            }
-            if let Some(d) = fmt.parse_written(key_boundary(page)) {
-                Ok(Identity::day_key(Day::from_date(d)))
-            } else {
-                Ok(Identity::page(page_key(page)))
-            }
-        }
-        Origin::JournalArg { arg, today } => {
-            let trimmed = arg.map_or("today", str::trim);
-            if trimmed == "today" {
-                return Ok(Identity::day_key(today));
-            }
-            JournalDate::from_file_stem(trimmed)
-                .or_else(|| fmt.parse_stem(trimmed))
-                .map(|d| Identity::day_key(Day::from_date(d)))
-                .ok_or_else(|| Invalid::new(format!("`{trimmed}` is not a date (use YYYY-MM-DD)")))
+        _ => {
+            let (lookup, name, _) = crate::claims::named_lookup(fmt, input)
+                .expect("named origin handled by named_lookup");
+            Ok(match lookup.day {
+                Some(ord) => Identity::day_key(Day::from_date(JournalDate::from_ordinal(ord))),
+                None => Identity::page(page_key(name)),
+            })
         }
     }
 }
 
-/// Decode a CLI journal date argument directly to a [`Day`].
+/// Decode a CLI journal date argument directly to a [`Day`]: trimmed `"today"`
+/// or `None` -> `today`, else `YYYY-MM-DD`/`YYYY_MM_DD` before the configured
+/// stem parser.
 pub fn read_journal_argument(
     arg: Option<&str>,
     fmt: &JournalFormat,
     today: Day,
 ) -> Result<Day, Invalid> {
-    let identity = read(&journal_argument(arg, today), fmt)?;
-    identity
-        .day()
-        .ok_or_else(|| Invalid::new("journal argument did not decode to a day"))
+    let trimmed = arg.map_or("today", str::trim);
+    if trimmed == "today" {
+        return Ok(today);
+    }
+    JournalDate::from_file_stem(trimmed)
+        .or_else(|| fmt.parse_stem(trimmed))
+        .map(Day::from_date)
+        .ok_or_else(|| Invalid::new(format!("`{trimmed}` is not a date (use YYYY-MM-DD)")))
 }
 
 const HLS_PREFIX: &str = "hls__";

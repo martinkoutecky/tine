@@ -3,41 +3,19 @@ import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { open } from "./navigation";
-import { GUIDE_DISPLAY_PREFIX, fromGuide, fromNamedPage, guideNameFor, guideTitleFrom, isGuide, registerGuideTitles } from "./names";
+import { fromGuide, fromNamedPage, guideNameFor, guideTitleFrom, registerGuideTitles } from "./names";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
 import type { GuidePage } from "./ipc.gen";
 
-export { GUIDE_DISPLAY_PREFIX };
 export const GUIDE_COPY_PREFIX = "tine-guide/";
 export const GUIDE_INDEX_TITLE = "Tine Guide";
 
 let guideLoad: Promise<GuidePage[]> | null = null;
 let guideLoadOwner: Owner | null = null;
-const guideTitles = new Map<string, string>();
 const announcementShownForRoot = new Set<string>();
 let announcementToastId: number | null = null;
-
-/** Declared different question (I-12, census Q1, Martin K-Q3 2026-11-03):
- * Guide titles are a separate namespace (bundled, read-only pages, not in the
- * graph inventory), so this map key is not a page identity; it only redirects
- * links written inside Guide pages to the Guide titles we author. */
-function key(name: string): string {
-  return name.trim().toLowerCase();
-}
-
-export function guidePageName(title: string): string {
-  return guideNameFor(title);
-}
-
-export function isGuidePageName(name: string | undefined | null): boolean {
-  return isGuide(name);
-}
-
-export function guideTitleFromName(name: string): string {
-  return guideTitleFrom(name);
-}
 
 /** Load bundled Guide templates into the read-only working set and return
  * their pages. Reuse a current cached promise unless force is true; force
@@ -54,20 +32,16 @@ export async function ensureGuidePagesLoaded(force = false): Promise<GuidePage[]
         return [];
       }
       const pages = result.value;
-      guideTitles.clear();
       loadGuidePages(
-        pages.map((g) => {
-          guideTitles.set(key(g.title), g.title);
-          return {
-            ...g.page,
-            name: guidePageName(g.title),
-            title: g.title,
-            read_only: true,
-            guide: true,
-          };
-        })
+        pages.map((g) => ({
+          ...g.page,
+          name: guideNameFor(g.title),
+          title: g.title,
+          read_only: true,
+          guide: true,
+        }))
       );
-      registerGuideTitles(guideTitles);
+      registerGuideTitles(pages.map((g) => g.title));
       return pages;
     });
   guideLoad = pending;
@@ -100,7 +74,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
   const owner = bindingOwner();
   const surface = focusedSurfaceOwner();
   const page = pageByName(pageName);
-  const title = guideTitleFromName(page?.name ?? pageName);
+  const title = guideTitleFrom(page?.name ?? pageName);
   try {
     const copied = await writeOwned(owner, backend().copyGuideIntoGraph(title, "replace-page"));
     if (copied.kind === "stale") return;

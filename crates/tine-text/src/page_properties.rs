@@ -215,27 +215,21 @@ fn raw_from_regions(
 pub struct PreBlockHeader {
     /// Synthesized page-property block (empty when no page properties exist).
     pub raw: String,
-    /// `(synthesized_start, synthesized_end, pre_start)` coordinate pieces.
-    pub pieces: Vec<(usize, usize, usize)>,
-    /// Whether every synthesized property aligned with the expected layout.
-    pub layout_valid: bool,
+    /// `(synthesized_start, synthesized_end, pre_start)` coordinate pieces, or
+    /// `None` when a synthesized property did not align with the expected layout.
+    pub pieces: Option<Vec<(usize, usize, usize)>>,
     /// Byte range of preamble prose in `pre`, if any.
     pub prose: Option<std::ops::Range<usize>>,
 }
 
-/// Parse `pre` once and project its synthesized page-property block, source
-/// coordinate pieces, and preamble prose range together.
-pub fn read_pre_block_header(pre: &str, is_org: bool) -> PreBlockHeader {
-    let regions = crate::block_regions::parse_document(pre, is_org);
-    let raw = raw_from_regions(pre, is_org, &regions);
-    let prose = preamble_range_in(pre, is_org, &regions);
+fn layout_pieces(
+    pre: &str,
+    raw: &str,
+    is_org: bool,
+    regions: &crate::block_regions::BlockRegions,
+) -> Option<Vec<(usize, usize, usize)>> {
     if raw.is_empty() {
-        return PreBlockHeader {
-            raw,
-            pieces: Vec::new(),
-            layout_valid: true,
-            prose,
-        };
+        return Some(Vec::new());
     }
     let mut pieces = Vec::new();
     let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
@@ -254,12 +248,7 @@ pub fn read_pre_block_header(pre: &str, is_org: bool) -> PreBlockHeader {
         if raw.get(key_at..key_at + key.len()) != Some(key.as_str())
             || raw.get(value_at..value_at + property.value.len()) != Some(property.value.as_str())
         {
-            return PreBlockHeader {
-                raw,
-                pieces: Vec::new(),
-                layout_valid: false,
-                prose,
-            };
+            return None;
         }
         if property.key_range.slice(pre).len() == key.len() {
             pieces.push((key_at, key_at + key.len(), property.key_range.0));
@@ -273,12 +262,17 @@ pub fn read_pre_block_header(pre: &str, is_org: bool) -> PreBlockHeader {
             ));
         }
     }
-    PreBlockHeader {
-        raw,
-        pieces,
-        layout_valid: true,
-        prose,
-    }
+    Some(pieces)
+}
+
+/// Parse `pre` once and project its synthesized page-property block, source
+/// coordinate pieces, and preamble prose range together.
+pub fn read_pre_block_header(pre: &str, is_org: bool) -> PreBlockHeader {
+    let regions = crate::block_regions::parse_document(pre, is_org);
+    let raw = raw_from_regions(pre, is_org, &regions);
+    let pieces = layout_pieces(pre, &raw, is_org, &regions);
+    let prose = preamble_range_in(pre, is_org, &regions);
+    PreBlockHeader { raw, pieces, prose }
 }
 
 /// [`preamble_content_range`] using the caller's parsed regions. O(pre-block

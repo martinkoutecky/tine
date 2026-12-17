@@ -172,7 +172,7 @@ export function createPdfHighlightState(options: PdfHighlightStateOptions) {
 
   const persistOwned = async (landingOwner: Owner): Promise<boolean> => {
     if (conflict() || cleanupPending()) return false;
-    const hlsName = highlight(assetKey(filename)).pageName;
+    const hlsName = highlight(assetKey(filename));
     if (isDirty(hlsName) || isConflicted(hlsName)) {
       if (!(await flushPage(hlsName))) {
         if (landingOwner()) pushToast(msg("pdf-couldn-t-save-notes-highlight-not-written-resolve-the-conflict-and-retry"), "error");

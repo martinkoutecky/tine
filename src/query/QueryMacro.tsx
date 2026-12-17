@@ -1,3 +1,4 @@
+import { dslBlockHits } from "./blockHits";
 import { focusOnMount } from "../focusOnMount";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
@@ -55,19 +56,18 @@ import { facetsOf } from "../render/facets";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";
-import type { Format, QueryHit, QueryPublicationRequest, RefGroup, Served } from "../types";
+import type { Format, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "./queryResultCache";
 import { bothFamilies } from "./queryTwin";
 import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
-import { authored } from "../names";
+import { authored, fromBlockRef as blockPageTarget } from "../names";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay, journalClock } from "../journal";
 import { linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -526,28 +526,18 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const loadError = () => operation.error ?? readError();
   // Presentation never changes membership: ordinary DSL results adapt into
   // evidence-free search rows for the Search presentation.
-  const searchPresentationHits = createMemo<QueryHit[]>(() => {
+  const searchRows = createMemo(() => {
     if (currentView() !== "search" && friendlySearch() === null) return [];
     const search = displayed()?.search;
     if (search) return search.hits;
-    return groups().flatMap((group) => {
-      const format = sourceFormatForPage(group.page, group.kind, group.path, group.format);
-      return group.blocks.map((block) => ({
-        entity: "block" as const,
-        page: group.page,
-        kind: group.kind,
-        block,
-        display_text: authoredBlockExcerpt(block.raw, format),
-        evidence: [],
-      }));
-    });
+    return dslBlockHits(groups(), "macro");
   });
   const total = () => {
     const both = displayed()?.both;
     if (both) return both.pageTotal + groups().reduce((a, g) => a + g.blocks.length, 0);
     const pages = pageRows();
     if (pages) return displayed()?.matchedTotal ?? pages.length;
-    if (friendlySearch() !== null || currentView() === "search") return searchPresentationHits().length;
+    if (friendlySearch() !== null || currentView() === "search") return searchRows().length;
     return groups().reduce((a, g) => a + g.blocks.length, 0);
   };
   const ranEmpty = () =>
@@ -1314,8 +1304,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 </Match>
                 <Match when={currentView() === "search"}>
                   <div class="query-search-results" role="list" aria-label={t("macro-macro-search-results")} onClick={stop}>
-                    <Show when={searchPresentationHits().length > 0} fallback={empty()}>
-                      <For each={searchPresentationHits()}>
+                    <Show when={searchRows().length > 0} fallback={empty()}>
+                      <For each={searchRows()}>
                         {(hit) => (
                           <Show
                             when={hit.entity === "block" ? hit : null}

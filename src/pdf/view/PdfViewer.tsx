@@ -333,7 +333,7 @@ export function PdfViewer(props: {
     if (!(await ensureExistingHighlightRef(id))) return;
     requestBlockReferences(id);
     if (props.onOpenNotes) props.onOpenNotes(id);
-    else open(fromNamedPage(highlight(assetKey(props.filename)).pageName, { block: id }), "here", { show: "in-page" });
+    else open(fromNamedPage(highlight(assetKey(props.filename)), { block: id }), "here", { show: "in-page" });
   };
   // Remove a highlight (and its annotation block on the hls page).
   const deleteHighlight = async (id: string) => {

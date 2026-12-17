@@ -84,13 +84,13 @@ pub mod rename;
 pub mod target;
 
 pub use alias_claims::AliasClaims;
-pub use claims::{Claim, Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
+pub use claims::{Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
 pub use identity::{
     ancestors, cli_handle, collision_paths, compare_page_claimants, day, decode_page_name,
     encode_page_name, facet, file, generated_guide, generated_pdf, is_namespace_name,
-    journal_argument, namespace_prefixes, persisted_journal, persisted_page, read,
-    read_journal_argument, stored_share_label, subject, url_has_origin, written, Address, Day,
-    FileId, HighlightName, Identity, Invalid, PageEntry, PageId, PageKind,
+    namespace_prefixes, persisted_journal, persisted_page, read, read_journal_argument, subject,
+    url_has_origin, written, Address, Day, FileId, HighlightName, Identity, Invalid, PageEntry,
+    PageId, PageKind,
 };
 pub use key_fold::fold_file_name;
 pub use name_publication::{
@@ -101,7 +101,7 @@ pub use real_page_names::{RealPageNames, RealPageOwners};
 pub use target::{
     propose, Deletion, Destination, IndexedEntries, Inventory, LinkDestination, Listing, Operation,
     Presentation, Proposal, ProposalOp, Provisional, PublishedSet, PublishedTitle, Refusal, Row,
-    Subject, Target, Vacancy,
+    Subject, Target,
 };
 pub use tine_base::key_fold::page_key;
 pub use tine_base::key_fold::PageKey;

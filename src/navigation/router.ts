@@ -9,7 +9,7 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { GUIDE_DISPLAY_PREFIX, fromRow, isGuide, parseHighlight, resolveForPlacement, sameDestination } from "../names";
+import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, fromStoredRoute, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
 import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -21,7 +21,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
-import { file, stored, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
 import {
@@ -35,12 +35,12 @@ type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = stored(route);
+  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = fromStoredRoute(route);
   return target;
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return page.id ? file(page.id, page.name, page.kind) : fromRow({ name: page.name, pageKind: page.kind });
+  return page.id ? fromFile(page.id, page.name, page.kind) : fromRow({ name: page.name, pageKind: page.kind });
 }
 
 export interface Tab {
@@ -170,11 +170,9 @@ export function routeTitle(r: Route): string {
     const source = r.source.trim().replace(/\s+/g, " ");
     return source ? translate("navigation-prose-search-source", { source: source.slice(0, 36) + (source.length > 36 ? "…" : "") }) : translate("navigation-prose-search");
   }
-  const hl = parseHighlight(r.name);
-  if (hl) return hl.asset;
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
   if (isGuide(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
-  return r.name;
+  return highlightAssetOrName(r.name);
 }
 
 /** The live store key of the block a page route zooms into, or null while it is not

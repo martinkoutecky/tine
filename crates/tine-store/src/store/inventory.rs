@@ -3,7 +3,7 @@
 //! members of one alias group. All row construction, link destinations, and
 //! namespace tree parents come from `tine_names::Inventory`.
 use super::*;
-use tine_names::{Day, Subject, Target};
+use tine_names::{Day, LinkDestination, Subject, Target};
 
 /// Physical names, aliases, and names that occur only in references. Inventory
 /// scopes order by page identity key, except descending journal-day windows.
@@ -18,24 +18,15 @@ pub struct InventoryEntry {
     /// Parsed journal day, if any.
     pub day: Option<Day>,
     /// What a `[[name]]` link opens, only when it differs from this entry's own `(name, kind)`.
-    pub link: Option<LinkTarget>,
+    pub link: Option<LinkDestination>,
     /// Listed only because a listed name lies under it.
     pub namespace_parent: bool,
     /// The namespace tree parent candidate as an entity target.
-    pub parent: Option<LinkTarget>,
+    pub parent: Option<LinkDestination>,
     /// A day whose title has a nonempty namespace prefix.
     pub namespace_day: bool,
     /// Retired live answer, always false (R13-C4).
     pub empty_alias: bool,
-}
-
-/// The page a link opens: its name and kind, as the router takes them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkTarget {
-    /// The name to open (a claimant's name, journal title or unclaimed day spelling).
-    pub name: String,
-    /// A journal (else an ordinary page).
-    pub is_journal: bool,
 }
 
 fn row_entry(row: tine_names::Row<'_>) -> InventoryEntry {
@@ -45,15 +36,9 @@ fn row_entry(row: tine_names::Row<'_>) -> InventoryEntry {
         target: owned.target().clone(),
         is_journal: owned.is_journal(),
         day: owned.day(),
-        link: owned.link().map(|link| LinkTarget {
-            name: link.name.clone(),
-            is_journal: link.is_journal,
-        }),
+        link: owned.link().cloned(),
         namespace_parent: owned.namespace_parent(),
-        parent: owned.parent().map(|parent| LinkTarget {
-            name: parent.name.clone(),
-            is_journal: parent.is_journal,
-        }),
+        parent: owned.parent().cloned(),
         namespace_day: owned.namespace_day(),
         empty_alias: false,
     }
@@ -242,12 +227,8 @@ impl WholeGraph {
 
     /// What a `[[name]]` link opens in this view (conformance oracle).
     #[cfg(any(test, feature = "test-faults"))]
-    pub fn link_target(&self, name: &str) -> LinkTarget {
-        let dest = self.names().link_destination(name);
-        LinkTarget {
-            name: dest.name,
-            is_journal: dest.is_journal,
-        }
+    pub fn link_target(&self, name: &str) -> LinkDestination {
+        self.names().link_destination(name)
     }
 
     fn full_inventory(&self) -> Arc<Inventory> {

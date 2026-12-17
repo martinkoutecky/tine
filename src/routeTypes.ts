@@ -1,8 +1,6 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import type {
-  BrandedPageTarget, FileTarget, IntentBrand, NamedPageLocation, NonEmptyPath,
-} from "./names";
+import type { BrandedPageTarget, NamedPageLocation } from "./names";
 
 declare const selectedDay: unique symbol;
 
@@ -20,27 +18,6 @@ export type PageLocation = NamedPageLocation | DayDestination;
 
 /** The page address supplied to a route, including any file or day the caller holds. */
 export type PageTarget = BrandedPageTarget;
-
-export function file<P extends string>(path: NonEmptyPath<P>, name: string, pageKind: PageKind, block?: string): FileTarget & { block?: string } {
-  const trimmed = typeof path === "string" ? path.trim() : "";
-  if (!trimmed) throw new Error("names.fromFile: file path cannot be blank");
-  const location = { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) };
-  return location as FileTarget & { block?: string };
-}
-
-export function stored<T extends Extract<Route, { kind: "page" }>>(route: T): T & IntentBrand {
-  return route as T & IntentBrand;
-}
-
-export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: string }, block?: string): BrandedPageTarget & { block?: string } {
-  const path = ref.path?.trim() ? ref.path : undefined;
-  return {
-    name: ref.page,
-    pageKind: ref.pageKind,
-    ...(path !== undefined ? { path } : {}),
-    ...(block !== undefined ? { block } : {}),
-  } as BrandedPageTarget & { block?: string };
-}
 
 /** The served claims, after a miss. Ordinary drafts remain pathless. */
 export function writtenProposal([name, path, day]: NonNullable<import("./ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {

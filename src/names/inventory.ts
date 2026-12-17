@@ -10,10 +10,8 @@ export const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
 let guideTitles: Readonly<Record<string, string>> = {};
 
 /** Register bundled Guide titles when `guide.ts` loads them, keeping `src/names` free of a `guide.ts` import. */
-export function registerGuideTitles(titles: ReadonlyMap<string, string>): void {
-  const next: Record<string, string> = {};
-  for (const [k, v] of titles) next[k] = v;
-  guideTitles = next;
+export function registerGuideTitles(titles: readonly string[]): void {
+  guideTitles = Object.fromEntries(titles.map((title) => [title.trim().toLowerCase(), title]));
 }
 
 /** Whether `name` addresses a bundled in-app Guide page (`Tine-guide/...`). */
@@ -74,37 +72,20 @@ export function writtenDestination(name: string): { readonly name: string; reado
 }
 
 /** Presentation description for a written/file/day reference: resolved name, kind,
- *  physical owner path, missing-page cue eligibility, and Guide flag. Keyed O(1). */
+ *  physical owner path, and missing-page cue eligibility. Keyed O(1). */
 export function describeWritten(
   name: string,
   opts?: { readonly file?: boolean; readonly day?: number; readonly tag?: boolean; readonly sourcePage?: string },
 ): Description {
   const effective = resolveGuideLinkName(name, opts?.sourcePage);
-  if (isGuide(effective)) {
-    return { name: effective, kind: "page", missing: false, guide: true, existing: true, alias: false };
-  }
-  if (opts?.file) {
-    const resolved = resolvedTarget(effective, "page");
-    return {
-      name: effective,
-      kind: "page",
-      path: ownerFileOf(resolved),
-      missing: opts.day === undefined && !opts.tag && resolved?.kind === "absent",
-      guide: false,
-      existing: resolved?.kind === "existing",
-      alias: resolved?.kind === "alias",
-    };
-  }
-  const dest = writtenDestination(effective);
+  if (isGuide(effective)) return { name: effective, kind: "page", missing: false };
+  const dest = opts?.file ? { name: effective, kind: "page" as const } : writtenDestination(effective);
   const resolved = resolvedTarget(dest.name, dest.kind);
   return {
     name: dest.name,
     kind: dest.kind,
     path: ownerFileOf(resolved),
     missing: opts?.day === undefined && !opts?.tag && resolved?.kind === "absent",
-    guide: false,
-    existing: resolved?.kind === "existing",
-    alias: resolved?.kind === "alias",
   };
 }
 
@@ -171,11 +152,6 @@ export function namespaceEntryTarget(name: string, kind?: PageKind): { readonly 
 /** Owner file path for format lookup or admission checks (typed when `kind` given, else page-then-journal). */
 export function ownerFilePath(name: string, kind?: PageKind): string | undefined {
   return ownerFileOf(kind ? resolvedTarget(name, kind) : resolvedTarget(name) ?? resolvedTarget(name, "journal"));
-}
-
-/** Owner file path for a page-bucket name (alias or existing). */
-export function pageOwnerPath(name: string): string | undefined {
-  return ownerFileOf(resolvedTarget(name));
 }
 
 /** Owner file path supplying `value` as a page icon (loaded file, existing owner, or matching declarer). */

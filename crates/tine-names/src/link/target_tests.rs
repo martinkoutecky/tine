@@ -114,12 +114,25 @@ fn describe(t: &Link) -> String {
     format!("{route}{pdf}")
 }
 
+fn parse_origin(name: &str) -> Option<Origin> {
+    Some(match name {
+        "md-link" => Origin::MdLink,
+        "md-embed" => Origin::MdEmbed,
+        "org-link" => Origin::OrgLink,
+        "org-bare" => Origin::OrgBare,
+        "img-macro" => Origin::ImgMacro,
+        "html-resource" => Origin::HtmlResource,
+        "page-icon" => Origin::PageIcon,
+        _ => return None,
+    })
+}
+
 #[test]
 fn table_owner_matches_all_recorded_rows() {
     let mut failures = Vec::new();
     for row in rows() {
         let id = row["id"].as_str().unwrap();
-        let origin = Origin::parse(row["origin"].as_str().unwrap()).unwrap();
+        let origin = parse_origin(row["origin"].as_str().unwrap()).unwrap();
         let owner = target_as(&row, origin);
         if describe(&owner) != row["owner"].as_str().unwrap() {
             failures.push(format!(
@@ -148,7 +161,7 @@ fn table_cost() {
             let nodes = serde_json::to_value(&nodes).ok()?;
             let link = find(&nodes, "link")?;
             let url = serde_json::from_value(link["url"].clone()).ok()?;
-            Some((url, Origin::parse(row["origin"].as_str()?)?))
+            Some((url, parse_origin(row["origin"].as_str()?)?))
         })
         .collect();
     let started = std::time::Instant::now();
@@ -412,21 +425,21 @@ fn export_asset_helpers_preserve_contract() {
 #[test]
 fn file_target_pdf_and_org_stem_rules() {
     assert_eq!(
-        file_link_target("file:../a.txt", None),
+        file_link_target("file:../a.txt"),
         Some(FileTarget::Outside {
             reason: OutsideReason::Escapes,
             path: "../a.txt".into(),
         })
     );
     assert_eq!(
-        file_link_target("C:\\a.txt", None),
+        file_link_target("C:\\a.txt"),
         Some(FileTarget::Outside {
             reason: OutsideReason::Absolute,
             path: "C:/a.txt".into(),
         })
     );
-    assert_eq!(file_link_target("file:///tmp/a.txt", None), None);
-    assert_eq!(file_link_target("https://x/a.txt", None), None);
+    assert_eq!(file_link_target("file:///tmp/a.txt"), None);
+    assert_eq!(file_link_target("https://x/a.txt"), None);
 
     assert_eq!(
         external_pdf_path("file:///tmp/paper.pdf").as_deref(),
@@ -444,14 +457,29 @@ fn file_target_pdf_and_org_stem_rules() {
     assert_eq!(external_pdf_path("file:///tmp/a%zz.pdf"), None);
     assert_eq!(external_pdf_path("file:///tmp/paper.pdf#section"), None);
 
-    let target = file_link_target("file:../papers/a%20b.pdf", None).unwrap();
+    let target = file_link_target("file:../papers/a%20b.pdf").unwrap();
+    let (abs, path) = match &target {
+        FileTarget::Outside {
+            reason: OutsideReason::Absolute,
+            path,
+        } => (true, path.as_str()),
+        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => (false, path.as_str()),
+    };
     assert_eq!(
-        relative_pdf_file_url("file:../papers/a%20b.pdf", &target, "/home/user/graph").as_deref(),
+        relative_pdf_url_parts("file:../papers/a%20b.pdf", abs, path, "/home/user/graph")
+            .as_deref(),
         Some("file:///home/user/papers/a%20b.pdf")
     );
-    let assets_target = file_link_target("file:assets/a.pdf", None).unwrap();
+    let assets_target = file_link_target("file:assets/a.pdf").unwrap();
+    let (abs, path) = match &assets_target {
+        FileTarget::Outside {
+            reason: OutsideReason::Absolute,
+            path,
+        } => (true, path.as_str()),
+        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => (false, path.as_str()),
+    };
     assert_eq!(
-        relative_pdf_file_url("file:assets/a.pdf", &assets_target, "/home/user/graph"),
+        relative_pdf_url_parts("file:assets/a.pdf", abs, path, "/home/user/graph"),
         None
     );
 
@@ -459,7 +487,14 @@ fn file_target_pdf_and_org_stem_rules() {
         Destination::Text("file:///C:/pics/a.png"),
         Origin::HtmlResource,
     );
-    assert_eq!(html_local.local_image_path(), Some("C:/pics/a.png"));
+    assert!(matches!(
+        html_local.route(),
+        Route::Drive { path }
+            | Route::OutsideFile {
+                path,
+                reason: OutsideReason::Absolute,
+            } if path == "C:/pics/a.png"
+    ));
 
     let fref = file_reference(
         "[[file:pages/a___b.org][Label]]",

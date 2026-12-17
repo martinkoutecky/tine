@@ -161,7 +161,7 @@ pub fn model_input(spec: &GraphSpec) -> Value {
     });
     input["urls"] = json!(all
         .iter()
-        .filter(|s| tine_core::refs::url_has_origin(s))
+        .filter(|s| tine_names::url_has_origin(s))
         .collect::<Vec<_>>());
     input
 }
@@ -402,7 +402,7 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
 }
 
 /// The page an inventory row's parent link names, as the model's (kind, key).
-fn link_page(journal: &JournalFormat, link: &super::super::store_crate::LinkTarget) -> Page {
+fn link_page(journal: &JournalFormat, link: &tine_names::LinkDestination) -> Page {
     if link.is_journal {
         ("journal".to_owned(), key(journal, &link.name))
     } else {

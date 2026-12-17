@@ -1,30 +1,18 @@
-import { createMemo, type Accessor } from "solid-js";
 import { absentLinkIsJournal } from "../journal";
 import { resolveName } from "../nameIndex";
-import { pageIdentityKey } from "../pageIdentity";
 import { resolvedTarget } from "../pageIndex";
 import type { Route } from "../routeTypes";
 import type { PageKind, PageRead } from "../types";
-import { canonicalDisplay, canonicalLink, describeWritten, guideNameFor, isGuide, ownerFileOf, rowOpening } from "./inventory";
+import { canonicalDisplay, canonicalLink, guideNameFor, isGuide, ownerFileOf, rowOpening } from "./inventory";
 import type {
-  AdmittedSlot, BrandedPageTarget, CaptureAction, CaptureCommand, Description, FileTarget,
+  AdmittedSlot, BrandedPageTarget, CaptureAction, CaptureCommand, FileTarget,
   FilterAddress, IntentBrand, LoadedSlotLike, MissingTargetDisposition, NameIntent, NameRefusal,
-  NamedPageLocation, NonEmptyPath, PageKey, PageRouteLike, PathUpdate, PlacementPort, PlacementWhere,
-  RestoredRecord, RowInput, SelectedDayTarget, WrittenIntent,
+  NamedPageLocation, NonEmptyPath, PageRouteLike, PathUpdate, PlacementPort, PlacementWhere,
+  RestoredRecord, RowInput,
 } from "./types";
 
 function brandTarget<T extends NamedPageLocation>(location: T): T & IntentBrand {
   return location as T & IntentBrand;
-}
-
-/** Fold `spelling` to a private-branded `PageKey` via native Rust `tine_names::page_key`. */
-export function pageKey(spelling: string): PageKey {
-  return pageIdentityKey(spelling) as PageKey;
-}
-
-/** Branded written-spelling intent. */
-export function written(text: string): WrittenIntent {
-  return { origin: "written", text } as WrittenIntent;
 }
 
 /** Branded exact physical file target. Rejects blank widened paths at runtime. */
@@ -38,11 +26,6 @@ export function fromFile<P extends string>(
   if (!trimmed) throw new Error("names.fromFile: file path cannot be blank");
   const location = { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) };
   return location as FileTarget & { block?: string };
-}
-
-/** Pass through a day-owner selection as a branded target. */
-export function fromDay(selection: SelectedDayTarget): SelectedDayTarget {
-  return selection;
 }
 
 /** Branded target from a typed row (inventory, switcher, query, Recent, namespace, reference).
@@ -70,11 +53,7 @@ export function fromEntityRow(name: string, pageKind: PageKind, path?: string): 
 
 /** Branded target for a bundled Guide page (`Tine-guide/...`). */
 export function fromGuide(titleOrName: string, block?: string): BrandedPageTarget & { block?: string } {
-  return brandTarget({
-    name: guideNameFor(titleOrName),
-    pageKind: "page",
-    ...(block !== undefined ? { block } : {}),
-  });
+  return fromRow({ name: guideNameFor(titleOrName), pageKind: "page", block });
 }
 
 /** Branded target for an ordinary named page (rename result, Welcome, PDF notes, etc.). */
@@ -82,12 +61,7 @@ export function fromNamedPage(
   name: string,
   opts?: { readonly block?: string; readonly blockPos?: number[] },
 ): BrandedPageTarget & { block?: string; blockPos?: number[] } {
-  return brandTarget({
-    name,
-    pageKind: "page",
-    ...(opts?.block !== undefined ? { block: opts.block } : {}),
-    ...(opts?.blockPos !== undefined ? { blockPos: opts.blockPos } : {}),
-  });
+  return fromRow({ name, pageKind: "page", ...opts });
 }
 
 /** Branded target for a journal day addressed by its formatted title. */
@@ -95,12 +69,7 @@ export function fromJournalTitle(
   name: string,
   opts?: { readonly block?: string; readonly blockPos?: number[] },
 ): BrandedPageTarget & { block?: string; blockPos?: number[] } {
-  return brandTarget({
-    name,
-    pageKind: "journal",
-    ...(opts?.block !== undefined ? { block: opts.block } : {}),
-    ...(opts?.blockPos !== undefined ? { blockPos: opts.blockPos } : {}),
-  });
+  return fromRow({ name, pageKind: "journal", ...opts });
 }
 
 /** Branded target for a block reference on a page or exact file. */
@@ -109,14 +78,7 @@ export function fromBlockRef(
   block?: string,
   blockPos?: number[],
 ): BrandedPageTarget & { block?: string; blockPos?: number[] } {
-  const path = ref.path?.trim() ? ref.path : undefined;
-  return brandTarget({
-    name: ref.page,
-    pageKind: ref.pageKind,
-    ...(path !== undefined ? { path } : {}),
-    ...(block !== undefined ? { block } : {}),
-    ...(blockPos !== undefined ? { blockPos } : {}),
-  });
+  return fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block, blockPos });
 }
 
 /** Brand an already-persisted page route without re-interpreting it. */
@@ -150,14 +112,7 @@ export function restore(record: unknown): RestoredRecord {
   const blockPos = Array.isArray(raw.blockPos) && raw.blockPos.every(n => Number.isSafeInteger(n) && n >= 0)
     ? raw.blockPos.slice() as number[]
     : undefined;
-  const target = brandTarget({
-    name,
-    pageKind,
-    ...(path !== undefined ? { path } : {}),
-    ...(block !== undefined ? { block } : {}),
-    ...(blockPos !== undefined ? { blockPos } : {}),
-  });
-  return { ok: true, target, pathUpdate };
+  return { ok: true, target: fromRow({ name, pageKind, path, block, blockPos }), pathUpdate };
 }
 
 /** Resolve a logical page target to its alias owner for placement. Exact files,
@@ -167,30 +122,6 @@ export function resolveForPlacement(target: BrandedPageTarget): BrandedPageTarge
   let { name, kind } = canonicalLink(target.name);
   if (kind === "page" && name !== target.name) ({ name, kind } = canonicalLink(name));
   return brandTarget({ name, pageKind: kind });
-}
-
-/** Reactive description of an intent (written spelling, file, day or row). */
-export function describe(intent: Accessor<NameIntent | undefined> | NameIntent): Accessor<Description | null> {
-  const read = typeof intent === "function" ? intent : () => intent;
-  return createMemo<Description | null>(() => {
-    const current = read();
-    if (!current) return null;
-    if ("origin" in current) return describeWritten(current.text);
-    if (isGuide(current.name)) {
-      return { name: current.name, kind: "page", missing: false, guide: true, existing: true, alias: false };
-    }
-    const resolved = resolvedTarget(current.name, current.pageKind);
-    return {
-      name: current.name,
-      kind: current.pageKind,
-      path: current.path ?? ownerFileOf(resolved),
-      day: current.day ?? null,
-      missing: !current.path && current.day === undefined && resolved?.kind === "absent",
-      guide: false,
-      existing: !!current.path || resolved?.kind === "existing",
-      alias: !current.path && resolved?.kind === "alias",
-    };
-  });
 }
 
 /** Place an intent through navigation's supplied placement port without importing navigation. */
@@ -274,6 +205,19 @@ export function missingTargetDisposition(target: BrandedPageTarget): MissingTarg
   return { kind: "empty", name: target.name, pageKind: target.pageKind };
 }
 
+/** Dispatch a missing-target read through `missingTargetDisposition`, creating an
+ *  empty placeholder or retiring an obsolete journal target via caller hooks. */
+export function resolveMissingTarget<T>(
+  target: BrandedPageTarget,
+  createEmpty: (name: string, pageKind: PageKind) => T,
+  retire: (target: BrandedPageTarget) => void,
+): T | null {
+  const disp = missingTargetDisposition(target);
+  if (disp.kind === "empty") return createEmpty(disp.name, disp.pageKind);
+  if (disp.kind === "retire") retire(disp.target);
+  return null;
+}
+
 /** Whether a path-pinned page route adopts a read under the read's canonical case or kind. */
 export function adoptsPathRead(r: PageRouteLike, dto: PageRead | null): boolean {
   const path = r.path;
@@ -306,13 +250,8 @@ export function filters(pageName: string, unlinked = false): FilterAddress {
   return {
     storageKey,
     canonical: canonicalDisplay,
-    resolveMap: <V>(raw: Readonly<Record<string, V>>): Record<string, V> => {
-      const resolved: Record<string, V> = {};
-      for (const [entryName, state] of Object.entries(raw)) {
-        resolved[canonicalDisplay(entryName)] = state;
-      }
-      return resolved;
-    },
+    resolveMap: <V>(raw: Readonly<Record<string, V>>): Record<string, V> =>
+      Object.fromEntries(Object.entries(raw).map(([entryName, state]) => [canonicalDisplay(entryName), state])),
   } as FilterAddress;
 }
 

@@ -37,10 +37,7 @@ impl Store {
         day: Option<Day>,
     ) -> Option<PageEntry> {
         if let Some(snapshot) = self.changes.snapshot.read().unwrap().as_ref() {
-            return snapshot
-                .names
-                .winner_in_bucket(name, kind, day)
-                .map(|claim| claim.entry().clone());
+            return snapshot.names.winner_in_bucket(name, kind, day).cloned();
         }
         let holds = |entry: &PageEntry| day.is_none_or(|d| entry.date_key == Some(d.ordinal()));
         self.graph
@@ -157,7 +154,7 @@ impl Snapshot {
     /// update takes the day a file held from here, never from its path or
     /// its displayed name. O(claimants of that name).
     fn held_entry(&self, path: &Path) -> Option<&PageEntry> {
-        self.names.claimant_at(path)
+        self.names.physical().claimant_at(path)
     }
 
     /// The active pages changed by this publication, including opening
@@ -267,7 +264,8 @@ impl Snapshot {
                 {
                     return None;
                 }
-                let old_name = old.and_then(|snapshot| snapshot.names.name_of_path(&path));
+                let old_name =
+                    old.and_then(|snapshot| snapshot.names.physical().name_of_path(&path));
                 // A removal is the entry the previous generation held (R2):
                 // no file is read for it, and it keeps the day it held.
                 let removed = || {
@@ -348,14 +346,18 @@ impl Snapshot {
                     .filter(|&d| Some(d.ordinal()) != entry.date_key);
                 if let Some(day) = old_day {
                     list_mut.remove_day(day.ordinal());
-                    if let Some(winner) = physical.day_index().winner_entry(day) {
+                    if let Some(winner) = physical
+                        .day_winner_in_bucket(&previous.names.format().title(day.date()), day)
+                    {
                         list_mut.push(winner.clone());
                     }
                 }
                 if entry.kind == PageKind::Journal && entry.date_key.is_some() {
                     if let Some(day) = entry.date_key.and_then(|d| Day::from_ordinal(d).ok()) {
                         list_mut.remove_day(day.ordinal());
-                        if let Some(winner) = physical.day_index().winner_entry(day) {
+                        if let Some(winner) = physical
+                            .day_winner_in_bucket(&previous.names.format().title(day.date()), day)
+                        {
                             list_mut.push(winner.clone());
                         }
                     }
@@ -768,7 +770,7 @@ impl Store {
     /// Whether the published snapshot names a page at `path`.
     pub(crate) fn snapshot_knows(&self, path: &Path) -> bool {
         let snapshot = self.changes.snapshot.read().unwrap();
-        (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.contains_path(path))
+        (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.physical().contains_path(path))
     }
 
     pub(super) fn publish_own(

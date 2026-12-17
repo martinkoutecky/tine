@@ -210,9 +210,13 @@ impl<'a> Rename<'a> {
         days: Option<&'a tine_config::date::JournalFormat>,
         names: FileNameFormat,
     ) -> Self {
+        let pages = std::collections::HashMap::from([(
+            tine_names::page_key(old).into_string(),
+            destination.to_owned(),
+        )]);
         Self {
             destination,
-            substitution: Substitution::single(old, destination, names, days),
+            substitution: Substitution::from_keyed(pages, names, days),
             macros: Default::default(),
         }
     }
@@ -222,7 +226,7 @@ impl<'a> Rename<'a> {
     pub fn none(days: Option<&'a tine_config::date::JournalFormat>, names: FileNameFormat) -> Self {
         Self {
             destination: "",
-            substitution: Substitution::empty(names, days),
+            substitution: Substitution::from_keyed(Default::default(), names, days),
             macros: Default::default(),
         }
     }
@@ -357,16 +361,18 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
             }
         }
         let spec = SiteSpec {
-            kind: owner_kind,
-            native: &s.native,
-            slot: s.slot.clone(),
-            org: s.org,
             nested: s.nested,
             split_line: s.context == Context::SplitLine,
-            rule: s.rule.unwrap_or("explicit_link"),
             label: s.label.as_deref(),
             file_link: s.file_link.as_deref(),
             inner: &inner,
+            ..SiteSpec::new(
+                owner_kind,
+                &s.native,
+                s.slot.clone(),
+                s.org,
+                s.rule.unwrap_or("explicit_link"),
+            )
         };
         propose(&spec, &n, rename.substitution.file_name_format())
             .ok()

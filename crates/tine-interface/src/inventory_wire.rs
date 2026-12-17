@@ -135,7 +135,7 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
         }),
         namespace_day: entry.namespace_day,
         empty_alias: entry.empty_alias,
-        not_namespace: entry.name.contains('/') && !tine_core::refs::is_namespace_name(&entry.name),
+        not_namespace: entry.name.contains('/') && !tine_names::is_namespace_name(&entry.name),
         namespace_excluded: entry.target.is_alias(),
     }
 }

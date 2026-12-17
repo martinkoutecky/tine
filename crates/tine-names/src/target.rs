@@ -3,16 +3,14 @@
 //!
 //! All choice enums and fields stay private so only [`Inventory`] and
 //! [`Listing`] can construct [`Target`], [`Row`], [`Proposal`],
-//! [`Destination`], [`Vacancy`], and [`Provisional`].
-use crate::claims::{named_lookup, written_lookup, ClaimLookup, Claims};
+//! [`Destination`], and [`Provisional`].
+use crate::claims::{day_lookup, named_lookup, ClaimLookup, Claims};
 use crate::identity::{
-    ancestors, encode_page_name, is_namespace_name, Address, Day, Invalid, Origin, PageEntry,
-    PageId, PageKind,
+    ancestors, encode_page_name, Address, Day, Invalid, Origin, PageEntry, PageId, PageKind,
 };
 use crate::name_claims::{rank_owner, select_claimants_from};
 use crate::name_publication::{NameDestination, ResolvedWire};
 use std::collections::HashMap;
-use std::marker::PhantomData;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::key_fold::{page_key, PageKey};
@@ -39,25 +37,16 @@ struct ProposedPath {
     name: String,
     kind: PageKind,
     day: Option<Day>,
-    format: Format,
 }
 
 impl Proposal {
-    fn new(
-        path: PageId,
-        leaf: String,
-        name: String,
-        kind: PageKind,
-        day: Option<Day>,
-        format: Format,
-    ) -> Self {
+    fn new(path: PageId, leaf: String, name: String, kind: PageKind, day: Option<Day>) -> Self {
         Self(ProposedPath {
             path,
             leaf,
             name,
             kind,
             day,
-            format,
         })
     }
 
@@ -90,11 +79,6 @@ impl Proposal {
     pub fn day(&self) -> Option<Day> {
         self.0.day
     }
-
-    /// Text format of the proposed file.
-    pub fn format(&self) -> Format {
-        self.0.format
-    }
 }
 
 /// Which proposal grammar an operation needs when no file exists.
@@ -118,8 +102,6 @@ pub enum ProposalOp<'a> {
     },
     /// Journal-directory undated page in preferred format.
     UndatedJournal(&'a str),
-    /// Written text (date -> day proposal, otherwise page proposal).
-    Written(&'a str),
 }
 
 /// Pure proposal construction under a captured `config` and `format`, for
@@ -148,14 +130,9 @@ pub fn propose(config: &Config, format: &JournalFormat, op: ProposalOp<'_>) -> P
                 name.to_owned(),
                 PageKind::Page,
                 None,
-                fmt,
             )
         }
         ProposalOp::UndatedJournal(name) => propose_undated_journal(config, name),
-        ProposalOp::Written(text) => {
-            let lookup = written_lookup(format, text);
-            propose_for_lookup(config, format, &lookup)
-        }
     }
 }
 
@@ -170,37 +147,21 @@ fn encode_leaf(config: &Config, name: &str, format: Format) -> String {
 fn propose_page(config: &Config, name: &str, format: Format) -> Proposal {
     let leaf = encode_leaf(config, name, format);
     let path = PageId::from(format!("{}/{leaf}", config.pages_dir));
-    Proposal::new(path, leaf, name.to_owned(), PageKind::Page, None, format)
+    Proposal::new(path, leaf, name.to_owned(), PageKind::Page, None)
 }
 
 fn propose_day(config: &Config, format: &JournalFormat, day: Day) -> Proposal {
     let date = day.date();
-    let stem = format.file_stem(date);
-    let ext = config.preferred_format.ext();
-    let leaf = format!("{stem}.{ext}");
-    let path = PageId::from(format!("{}/{leaf}", config.journals_dir));
-    Proposal::new(
-        path,
-        leaf,
-        format.title(date),
-        PageKind::Journal,
-        Some(day),
-        config.preferred_format,
-    )
+    let mut proposal = propose_undated_journal(config, &format.file_stem(date));
+    proposal.0.name = format.title(date);
+    proposal.0.day = Some(day);
+    proposal
 }
 
 fn propose_undated_journal(config: &Config, stem: &str) -> Proposal {
-    let ext = config.preferred_format.ext();
-    let leaf = format!("{stem}.{ext}");
+    let leaf = format!("{stem}.{}", config.preferred_format.ext());
     let path = PageId::from(format!("{}/{leaf}", config.journals_dir));
-    Proposal::new(
-        path,
-        leaf,
-        stem.to_owned(),
-        PageKind::Journal,
-        None,
-        config.preferred_format,
-    )
+    Proposal::new(path, leaf, stem.to_owned(), PageKind::Journal, None)
 }
 
 fn propose_for_lookup(
@@ -218,37 +179,6 @@ fn propose_for_lookup(
     }
 }
 
-/// Result of [`Inventory::vacancy`] checking both parsed/claimed entries and
-/// unreadable diagnostics for a proposed path.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Vacancy {
-    path: PageId,
-    occupied_by_claim: bool,
-    unreadable_reason: Option<String>,
-}
-
-impl Vacancy {
-    /// Whether the proposed path is vacant in the captured graph.
-    pub fn is_vacant(&self) -> bool {
-        !self.occupied_by_claim && self.unreadable_reason.is_none()
-    }
-
-    /// Borrow the proposed path only if it is vacant.
-    pub fn vacant_path(&self) -> Option<&PageId> {
-        self.is_vacant().then_some(&self.path)
-    }
-
-    /// Unreadable diagnostic obstructing this path, if any.
-    pub fn unreadable_reason(&self) -> Option<&str> {
-        self.unreadable_reason.as_deref()
-    }
-
-    /// Whether a parsed/indexed claim already occupies this exact path.
-    pub fn occupied_by_claim(&self) -> bool {
-        self.occupied_by_claim
-    }
-}
-
 /// Sealed resolution answer produced only by [`Inventory`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target<'g> {
@@ -259,7 +189,6 @@ pub struct Target<'g> {
     opened_kind: Option<PageKind>,
     opened_day: Option<Day>,
     diagnostic: Option<String>,
-    _lifetime: PhantomData<&'g Claims>,
 }
 
 #[derive(Clone, Debug)]
@@ -333,7 +262,6 @@ impl<'g> Target<'g> {
             opened_kind,
             opened_day,
             diagnostic: None,
-            _lifetime: PhantomData,
         }
     }
 
@@ -412,11 +340,6 @@ impl<'g> Target<'g> {
         matches!(self.choice, Choice::Absent { .. })
     }
 
-    /// Whether the target is unavailable (e.g. missing explicit file).
-    pub fn is_unavailable(&self) -> bool {
-        matches!(self.choice, Choice::Unavailable)
-    }
-
     /// Calendar day parsed from the request (or requested directly), if any.
     pub fn day(&self) -> Option<Day> {
         self.day
@@ -486,24 +409,14 @@ impl<'g> Target<'g> {
             opened_kind: self.opened_kind,
             opened_day: self.opened_day,
             diagnostic: self.diagnostic,
-            _lifetime: PhantomData,
         }
     }
 
-    /// Explicit wire serialization boundary (carries no write authority).
-    pub fn to_wire(&self) -> ResolvedWire {
-        self.to_wire_with_diagnostic(None)
-    }
-
     pub(crate) fn to_wire_in(&self, claims: &Claims) -> ResolvedWire {
-        let diag = self
+        let extra_diagnostic = self
             .file()
             .and_then(|id| claims.unreadable_reason(id.as_str()))
             .map(str::to_owned);
-        self.to_wire_with_diagnostic(diag)
-    }
-
-    fn to_wire_with_diagnostic(&self, extra_diagnostic: Option<String>) -> ResolvedWire {
         let destination = || {
             let path = self.file()?.clone();
             let title = self.opened_title.clone()?;
@@ -581,8 +494,21 @@ struct ListingRow<'g> {
     namespace_parent: bool,
     parent: Option<LinkDestination>,
     namespace_day: bool,
-    not_namespace: bool,
-    namespace_excluded: bool,
+}
+
+impl<'g> ListingRow<'g> {
+    fn new(name: String, target: Target<'g>, is_journal: bool, day: Option<Day>) -> Self {
+        Self {
+            name,
+            target,
+            is_journal,
+            day,
+            link: None,
+            namespace_parent: false,
+            parent: None,
+            namespace_day: false,
+        }
+    }
 }
 
 impl<'g> Row<'g> {
@@ -618,14 +544,6 @@ impl<'g> Row<'g> {
         self.0.namespace_day
     }
 
-    pub fn not_namespace(&self) -> bool {
-        self.0.not_namespace
-    }
-
-    pub fn namespace_excluded(&self) -> bool {
-        self.0.namespace_excluded
-    }
-
     pub fn into_owned(self) -> Row<'static> {
         let r = self.0;
         Row(ListingRow {
@@ -637,25 +555,20 @@ impl<'g> Row<'g> {
             namespace_parent: r.namespace_parent,
             parent: r.parent,
             namespace_day: r.namespace_day,
-            not_namespace: r.not_namespace,
-            namespace_excluded: r.namespace_excluded,
         })
     }
 }
 
 /// Presentation metadata derived from a resolved [`Target`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Presentation<'g> {
+pub struct Presentation {
     title: String,
     kind: PageKind,
     day: Option<Day>,
-    source_format: Option<Format>,
     existing: bool,
-    is_alias: bool,
-    diagnostic: Option<&'g str>,
 }
 
-impl<'g> Presentation<'g> {
+impl Presentation {
     pub fn title(&self) -> &str {
         &self.title
     }
@@ -668,20 +581,8 @@ impl<'g> Presentation<'g> {
         self.day
     }
 
-    pub fn source_format(&self) -> Option<Format> {
-        self.source_format
-    }
-
     pub fn existing(&self) -> bool {
         self.existing
-    }
-
-    pub fn is_alias(&self) -> bool {
-        self.is_alias
-    }
-
-    pub fn diagnostic(&self) -> Option<&'g str> {
-        self.diagnostic
     }
 }
 
@@ -746,31 +647,12 @@ impl PublishedSet {
 /// Operation operands for [`Inventory::destination`].
 #[derive(Clone, Copy, Debug)]
 pub enum Operation<'a> {
-    /// Written page creation (`create_written`): opens existing/alias or proposes creation.
-    CreateWritten {
-        text: &'a str,
-    },
-    /// CLI named page creation (`page create`): page-first, date-fallback on absent.
-    CreateNamed {
-        name: &'a str,
-    },
-    /// Named capture: page-first, stem-first.
-    NamedCapture {
-        name: &'a str,
-    },
     /// Generated bundled Guide copy: page-first, stem-first; proposes Markdown.
-    GeneratedGuide {
-        title: &'a str,
-    },
+    GeneratedGuide { title: &'a str },
     /// Generated PDF annotation page: page-first, stem-first.
-    GeneratedPdf {
-        name: &'a str,
-    },
+    GeneratedPdf { name: &'a str },
     /// Stray rescue to ordinary page: checks unclaimed page, proposes `format`.
-    Rescue {
-        name: &'a str,
-        format: Format,
-    },
+    Rescue { name: &'a str, format: Format },
     /// Rename source lookup (preflight): page-first with journal retry on absent;
     /// refuses duplicate files, ignores aliases.
     RenameSource {
@@ -779,36 +661,19 @@ pub enum Operation<'a> {
     },
     /// CLI write-page lookup (must exist): page-first, journal retry on absent;
     /// refuses ambiguous files or aliases, returns `NotFound` when absent.
-    CliWrite {
-        name: &'a str,
-    },
+    CliWrite { name: &'a str },
     /// CLI read-page lookup: page-first, journal retry on absent;
     /// refuses ambiguous aliases (returns first claimant on duplicate files).
-    CliRead {
-        name: &'a str,
-    },
+    CliRead { name: &'a str },
     /// CLI journal day write lookup: refuses ambiguous claimants for `day`.
-    CliJournalWrite {
-        day: Day,
-    },
-    /// Search scope lookup by persisted page or journal name.
-    SearchScopePage {
-        name: &'a str,
-    },
-    SearchScopeJournal {
-        name: &'a str,
-    },
-    /// OS handoff source lookup by persisted page or journal name.
-    OsHandoffPage {
-        name: &'a str,
-    },
-    OsHandoffJournal {
-        name: &'a str,
-    },
+    CliJournalWrite { day: Day },
+    /// Persisted page lookup (search scope, OS handoff).
+    PersistedPage { name: &'a str },
+    /// Persisted journal lookup (search scope, OS handoff).
+    PersistedJournal { name: &'a str },
 }
 
-/// Deletion operands for [`Inventory::deletion`]. Unifies CLI and Window named
-/// deletes (`K01`: 2 -> 1).
+/// Deletion operands for [`Inventory::deletion`].
 #[derive(Clone, Copy, Debug)]
 pub enum Deletion<'a> {
     /// Window confirmed page deletion (stem-first page lookup + expected path check).
@@ -821,9 +686,6 @@ pub enum Deletion<'a> {
         name: &'a str,
         expected_path: Option<&'a str>,
     },
-    /// CLI named page deletion (page-first with journal retry on absent; refuses twins,
-    /// requires a physical claimant).
-    CliNamed { name: &'a str },
 }
 
 /// Sealed operation destination produced by [`Inventory::destination`] or
@@ -833,19 +695,8 @@ pub struct Destination(Selection);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Selection {
-    Existing {
-        id: PageId,
-        others: Vec<PageId>,
-        day: Option<Day>,
-        kind: PageKind,
-        title: Option<String>,
-    },
-    Alias {
-        owners: Vec<PageId>,
-        day: Option<Day>,
-        kind: PageKind,
-        title: Option<String>,
-    },
+    Existing { id: PageId },
+    Alias { owners: Vec<PageId> },
     Proposed(Proposal),
     AbsentNoop,
 }
@@ -854,8 +705,8 @@ impl Destination {
     /// Existing opening file (physical claimant or alias owner), if any.
     pub fn existing(&self) -> Option<&PageId> {
         match &self.0 {
-            Selection::Existing { id, .. } => Some(id),
-            Selection::Alias { owners, .. } => owners.first(),
+            Selection::Existing { id } => Some(id),
+            Selection::Alias { owners } => owners.first(),
             Selection::Proposed(_) | Selection::AbsentNoop => None,
         }
     }
@@ -863,7 +714,7 @@ impl Destination {
     /// Physical claimant only (not alias).
     pub fn claimant(&self) -> Option<&PageId> {
         match &self.0 {
-            Selection::Existing { id, .. } => Some(id),
+            Selection::Existing { id } => Some(id),
             _ => None,
         }
     }
@@ -885,54 +736,6 @@ impl Destination {
     /// Whether this destination is an absent deletion no-op.
     pub fn is_absent_noop(&self) -> bool {
         matches!(self.0, Selection::AbsentNoop)
-    }
-
-    /// Whether this destination resolved to an alias.
-    pub fn is_alias(&self) -> bool {
-        matches!(self.0, Selection::Alias { .. })
-    }
-
-    /// Calendar day associated with this destination, if any.
-    pub fn day(&self) -> Option<Day> {
-        match &self.0 {
-            Selection::Existing { day, .. } | Selection::Alias { day, .. } => *day,
-            Selection::Proposed(p) => p.day(),
-            Selection::AbsentNoop => None,
-        }
-    }
-
-    /// Page kind associated with this destination.
-    pub fn kind(&self) -> PageKind {
-        match &self.0 {
-            Selection::Existing { kind, .. } | Selection::Alias { kind, .. } => *kind,
-            Selection::Proposed(p) => p.kind(),
-            Selection::AbsentNoop => PageKind::Page,
-        }
-    }
-
-    /// Display title of this destination, if available.
-    pub fn title(&self) -> Option<&str> {
-        match &self.0 {
-            Selection::Existing { title, .. } | Selection::Alias { title, .. } => title.as_deref(),
-            Selection::Proposed(p) => Some(p.name()),
-            Selection::AbsentNoop => None,
-        }
-    }
-
-    /// Alternate physical claimants (empty unless existing with twins).
-    pub fn alternates(&self) -> &[PageId] {
-        match &self.0 {
-            Selection::Existing { others, .. } => others,
-            _ => &[],
-        }
-    }
-
-    /// Alias declarers (empty unless alias).
-    pub fn alias_owners(&self) -> &[PageId] {
-        match &self.0 {
-            Selection::Alias { owners, .. } => owners,
-            _ => &[],
-        }
     }
 }
 

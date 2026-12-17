@@ -1236,9 +1236,9 @@ pub fn local_target_json(
     use std::mem::take;
     use tine_names::link::{
         asset_destination, browser_handoff, classify, external_pdf_path, file_link_target,
-        file_path_url, has_web_url_prefix, link_scheme, media_http_allowed, preview_resource_code,
-        relative_pdf_url_parts, resolve_target_path, AnchorRoute, AssetName, BrowserHandoffError,
-        Destination, FileTarget, Origin, OutsideReason,
+        file_path_url, has_web_url_prefix, link_scheme, media_http_allowed, preview_resource,
+        relative_pdf_url_parts, resolve_file, AssetName, Destination, FileTarget, Origin,
+        OutsideReason, Route,
     };
     if url_type >= 10 {
         #[inline(never)]
@@ -1254,21 +1254,17 @@ pub fn local_target_json(
         return match url_type {
             10 => flag(has_web_url_prefix(&v)),
             11 => flag(media_http_allowed(&v, proto, origin != 0)),
-            12 => match browser_handoff(
+            12 => browser_handoff(
                 &v,
                 protocol.as_deref(),
                 origin & 1 != 0,
                 link.as_deref(),
                 origin & 2 != 0,
-            ) {
-                Ok(()) => String::new(),
-                Err(BrowserHandoffError::InvalidUrl) => "i".into(),
-                Err(BrowserHandoffError::UnsupportedScheme) => "u".into(),
-                Err(BrowserHandoffError::Refused(s)) => tagged('r', &s),
-                Err(BrowserHandoffError::NeedsConfirmation(s)) => tagged('c', &s),
-            },
+            )
+            .err()
+            .unwrap_or_default(),
             13 => AssetName::export_url(&v).unwrap_or_default(),
-            14 => file_link_target(&v, AnchorRoute::from_code(origin))
+            14 => file_link_target(&v)
                 .map(|t| {
                     let (tag, path) = match t {
                         FileTarget::Graph { path } => ('g', path),
@@ -1284,11 +1280,24 @@ pub fn local_target_json(
                     tagged(tag, &path)
                 })
                 .unwrap_or_default(),
-            15 => resolve_target_path(origin == 2, &v, lnk),
+            15 => {
+                let route = match origin {
+                    2 => Route::OutsideFile {
+                        path: v,
+                        reason: OutsideReason::Absolute,
+                    },
+                    1 => Route::OutsideFile {
+                        path: v,
+                        reason: OutsideReason::Escapes,
+                    },
+                    _ => Route::GraphFile { path: v },
+                };
+                resolve_file(&route, lnk).unwrap_or_default()
+            }
             16 => file_path_url(&v),
             17 => external_pdf_path(&v).unwrap_or_default(),
             18 => relative_pdf_url_parts(&v, origin == 2, proto, lnk).unwrap_or_default(),
-            19 => match preview_resource_code(&v) {
+            19 => match preview_resource(&v) as u32 {
                 0 => "0".into(),
                 1 => "1".into(),
                 _ => "2".into(),
@@ -1388,12 +1397,9 @@ pub fn highlight_page_asset(page_name: &str) -> Option<String> {
 }
 
 /// Non-empty namespace ancestor prefixes of `name` in ascending length order
-/// (`tine_names::namespace_prefixes`), given store-owned `is_namespace` eligibility.
+/// (`tine_names::namespace_prefixes`).
 #[wasm_bindgen]
-pub fn namespace_ancestors(name: &str, is_namespace: bool) -> Vec<String> {
-    if !is_namespace {
-        return Vec::new();
-    }
+pub fn namespace_ancestors(name: &str) -> Vec<String> {
     tine_names::namespace_prefixes(name)
         .map(str::to_owned)
         .collect()

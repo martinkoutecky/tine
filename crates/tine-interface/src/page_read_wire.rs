@@ -116,7 +116,9 @@ pub fn get_page(
     match source {
         PageSource::Live(store) => Ok(store.page_named(&address)?.map(PageWire::from)),
         PageSource::View(view) => Ok(view
-            .page_owner(&address)
+            .resolve(&address)
+            .file()
+            .cloned()
             .and_then(|id| PageWire::from_view(view, id))),
     }
 }

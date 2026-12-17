@@ -116,7 +116,7 @@ impl BrowserGraph {
             let answer = self.view.resolve_written(text);
             let vacant = answer
                 .proposal()
-                .is_some_and(|p| self.view.names().vacancy(p).is_vacant());
+                .is_some_and(|p| self.view.names().is_vacant(p));
             if !vacant {
                 return Err(js_error("the proposed file is occupied"));
             }

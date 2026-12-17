@@ -11,7 +11,6 @@ import {
 } from "../names";
 import { loadLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../linkSchemeSettings";
 import { askLinkScheme } from "../linkSchemePrompt";
-export { linkScheme } from "../names";
 
 /** Display file: URL paths with the same WHATWG parsing used by the native
  * gate. The original URL still goes to that gate, including remote hosts. */

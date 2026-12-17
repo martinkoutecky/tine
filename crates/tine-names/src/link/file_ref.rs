@@ -4,7 +4,7 @@
 use std::ops::Range;
 use tine_config::FileNameFormat;
 
-use crate::identity::{decode_page_name, encode_page_name};
+use crate::identity::decode_page_name;
 
 /// Sealed reading of an Org `[[file:dir/stem.ext]]` or `[[file:…][label]]`
 /// link's page-naming stem. Constructed only by [`file_reference`].
@@ -23,11 +23,6 @@ impl FileReference {
     /// Decoded page name denoted by the stem under the graph's file-name codec.
     pub fn page_name(&self) -> &str {
         &self.page_name
-    }
-
-    /// The encoded replacement stem for `to` under `format`.
-    pub fn encode_replacement(&self, to: &str, format: FileNameFormat) -> String {
-        encode_page_name(to, format)
     }
 
     /// Candidate link bytes with the stem replaced by `spelling`.

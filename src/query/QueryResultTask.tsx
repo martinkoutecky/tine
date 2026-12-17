@@ -1,11 +1,10 @@
 import type { JSX } from "solid-js";
 import { blockExternalId, pageByName } from "../document";
-import { authored } from "../names";
+import { authored, fromBlockRef as blockPageTarget } from "../names";
 import { recordFacets } from "../sheet";
 import type { FormulaEvalRow } from "../sheet";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
 import { open, whereOf } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
 
 export function queryResultTarget(row: FormulaEvalRow) {
   return { uuid: row.dto ? authored(row.dto).external : blockExternalId(row.id) ?? row.id,

@@ -17,14 +17,12 @@ import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setColl
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { fromRow } from "../names";
-import { blockPageTarget } from "../routeTypes";
+import { authored, fromBlockRef as blockPageTarget, fromRow } from "../names";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "./beginQuery";
-import { authored } from "../names";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";

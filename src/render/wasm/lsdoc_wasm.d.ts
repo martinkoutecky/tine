@@ -208,9 +208,9 @@ export function mime_from_path(path: string): string;
 
 /**
  * Non-empty namespace ancestor prefixes of `name` in ascending length order
- * (`tine_names::namespace_prefixes`), given store-owned `is_namespace` eligibility.
+ * (`tine_names::namespace_prefixes`).
  */
-export function namespace_ancestors(name: string, is_namespace: boolean): string[];
+export function namespace_ancestors(name: string): string[];
 
 /**
  * Names inside an accepted NestedLink node; O(node bytes).
@@ -508,7 +508,7 @@ export interface InitOutput {
     readonly nameindex_new: (a: bigint) => number;
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
-    readonly namespace_ancestors: (a: number, b: number, c: number) => [number, number];
+    readonly namespace_ancestors: (a: number, b: number) => [number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];

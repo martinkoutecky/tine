@@ -59,22 +59,6 @@ impl<'a> Substitution<'a> {
         }
     }
 
-    /// Construct a substitution for one page `old -> destination`.
-    pub fn single(
-        old: &str,
-        destination: &str,
-        file_name_format: FileNameFormat,
-        days: Option<&'a JournalFormat>,
-    ) -> Self {
-        let pages = HashMap::from([(page_key(old).into_string(), destination.to_owned())]);
-        Self::from_keyed(pages, file_name_format, days)
-    }
-
-    /// Construct an empty substitution (e.g. a merge that renames nothing).
-    pub fn empty(file_name_format: FileNameFormat, days: Option<&'a JournalFormat>) -> Self {
-        Self::from_keyed(HashMap::new(), file_name_format, days)
-    }
-
     /// Construct the namespace substitution for `old -> new` over the owned
     /// ordinary page names at or under `old` (shared by rename planning and
     /// stuck-page text probes).
@@ -146,6 +130,16 @@ pub fn pinned_site<T>(
     rename().filter(|_| days.is_none_or(|days| days.parse_stem(name).is_none()))
 }
 
+/// Map one name site through `pages` (`page_key(old) -> new`), keeping any
+/// day spelling pinned under `days` (O1, O2).
+pub fn map_site_in<'a, V: AsRef<str>>(
+    name: &str,
+    pages: &'a HashMap<String, V>,
+    days: Option<&JournalFormat>,
+) -> Option<Cow<'a, str>> {
+    pinned_site(name, days, || map_page_name(name, pages))
+}
+
 /// Map a page name through `pages` (`page_key(old) -> new`), including
 /// unclaimed namespace members. O(namespace depth).
 pub fn map_page_name<'a, V: AsRef<str>>(
@@ -185,46 +179,23 @@ pub fn namespace_suffix<'a>(name: &'a str, parent_key: &str) -> &'a str {
         .map_or("", |(at, _)| &body[at..])
 }
 
-/// Why [`select_source`] refused a rename source selection.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SourceRefusal {
-    /// Several physical files claim the source name.
-    DuplicateFiles(Vec<String>),
-    /// The caller's expected source path no longer owns the name.
-    StaleSource(String),
-}
-
-/// How [`select_source`] treats an explicitly blank `expected_path` (`Some("")`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlankPathPolicy {
-    /// Treat `Some("")` as an explicit reference-only / fileless source (`Ok(None)`).
-    Fileless,
-    /// Ignore blank `expected_path` as unchecked (`None`).
-    Unchecked,
-}
-
 /// Single owner for selecting a rename or offer's physical source file from
 /// [`Inventory`] and validating it against `expected_path` (T1, K33).
 pub fn select_source(
     inventory: &Inventory<'_>,
     old: &str,
     expected_path: Option<&str>,
-    blank_policy: BlankPathPolicy,
-) -> Result<Option<PageId>, SourceRefusal> {
-    if blank_policy == BlankPathPolicy::Fileless
-        && expected_path.is_some_and(|path| path.trim().is_empty())
-    {
-        return Ok(None);
-    }
+) -> Result<Option<PageId>, crate::target::Refusal> {
     let ids = inventory.resolve(&persisted_page(old)).all_claimants();
     if ids.len() > 1 {
-        let mut files: Vec<String> = ids.iter().map(|id| id.as_str().to_owned()).collect();
-        files.sort_unstable();
-        return Err(SourceRefusal::DuplicateFiles(files));
+        return Err(crate::target::Refusal::AmbiguousClaimants(ids));
     }
     if let Some(expected) = expected_path.filter(|path| !path.trim().is_empty()) {
         if ids.first().is_none_or(|id| id.as_str() != expected) {
-            return Err(SourceRefusal::StaleSource(expected.to_owned()));
+            return Err(crate::target::Refusal::StaleExpectedPath {
+                expected: Some(PageId::from(expected)),
+                actual: ids.into_iter().next(),
+            });
         }
     }
     Ok(ids.into_iter().next())
@@ -237,15 +208,18 @@ mod tests {
     #[test]
     fn substitution_maps_exact_namespace_and_pins_days() {
         let days = JournalFormat::default();
-        let subst = Substitution::single("Old", "New", FileNameFormat::TripleLowbar, Some(&days));
+        let subst = Substitution::from_keyed(
+            HashMap::from([(page_key("Old").into_string(), "New".to_owned())]),
+            FileNameFormat::TripleLowbar,
+            Some(&days),
+        );
         assert_eq!(subst.map_site("Old").as_deref(), Some("New"));
         assert_eq!(subst.map_site("old/Child").as_deref(), Some("New/Child"));
         assert_eq!(subst.map_prefix("old/Child"), 3);
 
         // Day spelling stays pinned even when a page key folds to it.
-        let day_subst = Substitution::single(
-            "2026 10 26",
-            "New",
+        let day_subst = Substitution::from_keyed(
+            HashMap::from([(page_key("2026 10 26").into_string(), "New".to_owned())]),
             FileNameFormat::TripleLowbar,
             Some(&days),
         );

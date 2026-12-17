@@ -229,7 +229,11 @@ fn a_delete_whose_name_now_opens_elsewhere_is_refused_and_removes_nothing() {
         (day, "- November 4 body\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let written = view.page_owner(&tine_names::written("2026_04_11"));
+    let written = view
+        .names()
+        .resolve(&tine_names::written("2026_04_11"))
+        .file()
+        .cloned();
     assert_eq!(written.as_ref().map(PageId::as_str), Some(day));
     assert_eq!(
         delete(&store, "2026_04_11", PageKind::Journal, Some(day)).unwrap(),

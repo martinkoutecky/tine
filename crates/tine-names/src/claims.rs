@@ -1,8 +1,8 @@
 //! Which name a file claims, which claims answer a lookup of a name, and the
 //! immutable claim tables ([`Claims`], [`PhysicalClaims`], [`DayIndex`],
-//! [`Claim`], [`ClaimsOverlay`]).
+//! [`ClaimsOverlay`]).
 use crate::identity::{Address, Origin, PageEntry, PageKind};
-pub use crate::name_claims::{Claim, Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
+pub use crate::name_claims::{Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
 use std::borrow::Cow;
 use tine_base::key_fold::{key_boundary, page_key};
 use tine_config::date::{JournalDate, JournalFormat};
@@ -87,7 +87,10 @@ pub(crate) fn written_lookup<'a>(format: &JournalFormat, text: &'a str) -> Claim
     })
 }
 
-fn day_lookup(format: &JournalFormat, day: Option<JournalDate>) -> Option<ClaimLookup<'static>> {
+pub(crate) fn day_lookup(
+    format: &JournalFormat,
+    day: Option<JournalDate>,
+) -> Option<ClaimLookup<'static>> {
     day.map(|day| ClaimLookup {
         name: format.title(day).into(),
         kind: Some(PageKind::Journal),
@@ -96,7 +99,7 @@ fn day_lookup(format: &JournalFormat, day: Option<JournalDate>) -> Option<ClaimL
 }
 
 /// Decode an [`Address`] into its internal [`ClaimLookup`], asked spelling, and
-/// `asks_journal` flag (N1 Operation Table). `None` for direct Day/File/JournalArg.
+/// `asks_journal` flag (N1 Operation Table). `None` for direct Day/File.
 pub(crate) fn named_lookup<'a>(
     format: &JournalFormat,
     address: &Address<'a>,
@@ -112,38 +115,18 @@ pub(crate) fn named_lookup<'a>(
             let asks_journal = lookup.kind == Some(PageKind::Journal);
             Some((lookup, name, asks_journal))
         }
-        Origin::PersistedJournal(name) | Origin::StoredShareLabel(name) => {
+        Origin::PersistedJournal(name) => {
             Some((claim_lookup(format, name, PageKind::Journal), name, true))
         }
         Origin::ListedSubject(entry) => {
-            if let Some(ord) = entry.date_key {
-                let d = JournalDate::from_ordinal(ord);
-                Some((
-                    ClaimLookup {
-                        name: format.title(d).into(),
-                        kind: Some(PageKind::Journal),
-                        day: Some(ord),
-                    },
-                    entry.name.as_str(),
-                    entry.kind == PageKind::Journal,
-                ))
-            } else {
-                Some((
-                    claim_lookup(format, &entry.name, entry.kind),
-                    entry.name.as_str(),
-                    entry.kind == PageKind::Journal,
-                ))
-            }
+            let lookup = entry
+                .date_key
+                .and_then(|ord| day_lookup(format, Some(JournalDate::from_ordinal(ord))))
+                .unwrap_or_else(|| claim_lookup(format, &entry.name, entry.kind));
+            Some((lookup, entry.name.as_str(), entry.kind == PageKind::Journal))
         }
-        Origin::Day(_) | Origin::File(_) | Origin::JournalArg { .. } => None,
+        Origin::Day(_) | Origin::File(_) => None,
     }
-}
-
-pub(crate) fn lookup_for_address<'a>(
-    format: &JournalFormat,
-    address: &Address<'a>,
-) -> Option<ClaimLookup<'a>> {
-    named_lookup(format, address).map(|(lookup, _, _)| lookup)
 }
 
 /// Whether one discovered row can satisfy a graph-qualified page address

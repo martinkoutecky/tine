@@ -415,7 +415,7 @@ function PaneRouteBody(props: { paneId: string; router: PaneRouter; scrollerClas
             onClose={() => { void props.router.closePdf(); }}
             onOpenNotes={(block) => {
               const current = props.router.route();
-              if (current.kind === "pdf") openPdfNotes(props.paneId, highlight(assetKey(current.filename)).pageName, block);
+              if (current.kind === "pdf") openPdfNotes(props.paneId, highlight(assetKey(current.filename)), block);
             }}
             onViewState={(state) => props.router.updateActivePdfViewState(state)}
             onAnotherView={(state) => {

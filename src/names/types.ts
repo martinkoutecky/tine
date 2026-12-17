@@ -9,14 +9,9 @@ declare const filterBrand: unique symbol;
 declare const commandBrand: unique symbol;
 
 export type IntentBrand = { readonly [intentBrand]: true };
-export type FileBrand = { readonly [fileBrand]: true };
-export type KeyBrand = { readonly [keyBrand]: true };
-export type AdmittedBrand = { readonly [admittedBrand]: true };
-export type FilterBrand = { readonly [filterBrand]: true };
-export type CommandBrand = { readonly [commandBrand]: true };
 
 /** Folded page identity key produced only by the names owner. */
-export type PageKey = string & KeyBrand;
+export type PageKey = string & { readonly [keyBrand]: true };
 
 /** Compile-time guard against empty literal file paths; blank widened paths also throw at runtime. */
 export type NonEmptyPath<P extends string = string> = P extends "" ? never : P;
@@ -32,11 +27,8 @@ export interface NamedPageLocation {
 /** Branded page target constructed only by the names module or the day owner. */
 export type BrandedPageTarget = (NamedPageLocation & IntentBrand) | SelectedDay;
 
-/** Selected journal day target passed through from the day owner. */
-export type SelectedDayTarget = SelectedDay;
-
 /** Branded exact physical file target. */
-export type FileTarget = NamedPageLocation & { path: string } & IntentBrand & FileBrand;
+export type FileTarget = NamedPageLocation & { path: string } & IntentBrand & { readonly [fileBrand]: true };
 
 /** Branded written-spelling intent, kept unresolved until host admission or description. */
 export type WrittenIntent = {
@@ -59,11 +51,7 @@ export interface Description {
   readonly name: string;
   readonly kind: PageKind;
   readonly path?: string;
-  readonly day?: number | null;
   readonly missing: boolean;
-  readonly guide: boolean;
-  readonly existing: boolean;
-  readonly alias: boolean;
 }
 
 export type PathUpdate =
@@ -82,7 +70,8 @@ export type RestoredRecord =
     readonly reason: string;
   };
 
-export interface AdmittedSlot extends AdmittedBrand {
+export interface AdmittedSlot {
+  readonly [admittedBrand]: true;
   readonly name: string;
   readonly kind: PageKind;
   readonly path: string | null;
@@ -95,7 +84,8 @@ export interface NameRefusal {
   readonly reason: string;
 }
 
-export interface FilterAddress extends FilterBrand {
+export interface FilterAddress {
+  readonly [filterBrand]: true;
   readonly storageKey: string;
   readonly canonical: (name: string) => string;
   readonly resolveMap: <V>(raw: Readonly<Record<string, V>>) => Record<string, V>;
@@ -108,7 +98,7 @@ export type CaptureCommand = ({
   readonly name: string;
   readonly pageKind: PageKind;
   readonly followAdmitted: boolean;
-}) & CommandBrand;
+}) & { readonly [commandBrand]: true };
 
 export interface LoadedSlotLike {
   readonly name: string;

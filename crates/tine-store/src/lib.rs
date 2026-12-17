@@ -166,10 +166,9 @@ pub use store::faults::FaultPoint;
 pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Depth, FacetPolicy,
     FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory, InventoryEntry,
-    InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError, OpenError, OpenOptions,
-    Origin, PageRead, PageReadSource, PageRefusal, PlanView, QueryError, SaveBase, SearchRequest,
-    Served, Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode,
-    WholeGraph,
+    InventoryScope, IrAnswer, IrRequest, Listing, LoadError, OpenError, OpenOptions, Origin,
+    PageRead, PageReadSource, PageRefusal, PlanView, QueryError, SaveBase, SearchRequest, Served,
+    Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};

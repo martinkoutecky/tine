@@ -43,7 +43,7 @@ pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String
     let answer = view.resolve_written(text);
     let day = answer.day();
     let proposal = answer.proposal()?;
-    if !view.names().vacancy(proposal).is_vacant() {
+    if !view.names().is_vacant(proposal) {
         return None;
     }
     let name = day.map_or_else(|| text.trim().to_owned(), |day| view.journal_title(day));

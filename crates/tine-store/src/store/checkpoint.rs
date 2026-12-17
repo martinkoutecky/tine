@@ -578,7 +578,6 @@ impl ChangeFeed {
         let root = &self.graph.root;
         let config = self.config.read().unwrap().clone();
         let physical = Arc::new(tine_names::PhysicalClaims::from_checkpoint_maps(
-            &config.config.journals_dir,
             root,
             &claimants,
             &name_by_path,

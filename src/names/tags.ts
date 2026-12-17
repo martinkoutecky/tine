@@ -2,8 +2,6 @@ import { tag_member_key, tag_members } from "../render/wasm/lsdoc_wasm.js";
 import { visibleTagsOf } from "../render/parse";
 import type { Block } from "../render/ast";
 
-type VisibleTag = ReturnType<typeof visibleTagsOf>[number];
-
 export interface TagMembers {
   readonly list: readonly string[];
   has(tag: string): boolean;
@@ -17,15 +15,10 @@ export function tagMemberKey(tag: string): string {
   return foldTrimmed(tag.trim());
 }
 
-/** Deduplicate parsed visible tag candidates in one batch, preserving JS trim and first spelling. */
-export function tagsFromVisible(visible: readonly VisibleTag[]): string[] {
-  if (visible.length === 0) return [];
-  return tag_members(visible.map(([name]) => name.trim()));
-}
-
 /** Ordered unique visible tag members for parsed AST blocks (`names.tags`). */
 export function tags(blocks: Block[]): TagMembers {
-  const list = tagsFromVisible(visibleTagsOf(blocks));
+  const visible = visibleTagsOf(blocks);
+  const list = visible.length === 0 ? [] : tag_members(visible.map(([name]) => name.trim()));
   let folded: Set<string> | null = null;
   return {
     list,

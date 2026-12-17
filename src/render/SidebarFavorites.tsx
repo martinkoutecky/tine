@@ -12,7 +12,7 @@ import { authoredBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";
 import { pageTargetFromRoute, current, linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
-import { blockPageTarget } from "../routeTypes";
+import { fromBlockRef as blockPageTarget } from "../names";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,

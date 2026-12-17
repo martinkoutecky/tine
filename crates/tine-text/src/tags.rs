@@ -13,48 +13,29 @@ pub fn fold(trimmed: &str) -> String {
     trimmed.to_lowercase()
 }
 
-/// Stateful collector keeping ordered unique tag spellings by [`fold`].
-struct Collector {
-    out: Vec<String>,
-    seen: HashSet<String>,
-}
-
-impl Collector {
-    fn new() -> Self {
-        Self {
-            out: Vec::new(),
-            seen: HashSet::new(),
-        }
-    }
-
-    fn push(&mut self, trimmed: &str) {
-        if !trimmed.is_empty() && self.seen.insert(fold(trimmed)) {
-            self.out.push(trimmed.to_owned());
-        }
-    }
-
-    fn finish(self) -> Vec<String> {
-        self.out
+fn push(out: &mut Vec<String>, seen: &mut HashSet<String>, trimmed: &str) {
+    if !trimmed.is_empty() && seen.insert(fold(trimmed)) {
+        out.push(trimmed.to_owned());
     }
 }
 
 /// Ordered unique tag spellings from pre-trimmed candidates, keeping the first
 /// non-empty spelling for each [`fold`] key.
 pub fn members<'a>(candidates: impl IntoIterator<Item = &'a str>) -> Vec<String> {
-    let mut collector = Collector::new();
+    let (mut out, mut seen) = (Vec::new(), HashSet::new());
     for name in candidates {
-        collector.push(name);
+        push(&mut out, &mut seen, name);
     }
-    collector.finish()
+    out
 }
 
 /// Ordered unique visible tags from parsed AST blocks (Rust-trimmed).
 pub fn from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
-    let mut collector = Collector::new();
+    let (mut out, mut seen) = (Vec::new(), HashSet::new());
     crate::render::visit_visible_tags(blocks, false, |name, _| {
-        collector.push(name.trim());
+        push(&mut out, &mut seen, name.trim());
     });
-    collector.finish()
+    out
 }
 
 #[cfg(test)]

@@ -72,35 +72,30 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
 
 // --- Sidebar namespace tree -------------------------------------------------
 
-export type NsNode = NamespaceNode;
-
 /** The typed page a tree row's actions target: the row's inventory kind, an
  *  absent day by its safe opening spelling (`entityOpening`). Every
  *  namespace view's row menu, favorite and opening read it. */
-export function nsNodeTarget(node: NsNode): { name: string; kind: PageKind } {
+export function nsNodeTarget(node: NamespaceNode): { name: string; kind: PageKind } {
   return rowOpening(node.full, node.kind ?? "page");
 }
 
-const treeOfNames = new WeakMap<readonly string[], NsNode[]>();
+const treeOfNames = new WeakMap<readonly string[], NamespaceNode[]>();
 
 /** The namespace tree for a name list, built once per list object via the
  *  names owner (`namespaceTree`). The shared inventory (`allPageNames()`) hands
  *  out the same array until the graph's page set changes, so the sidebar tree
  *  and the full Namespaces view share one build. Callers must not mutate it. */
-export function namespaceTreeFor(names: readonly string[]): NsNode[] {
+export function namespaceTreeFor(names: readonly string[]): NamespaceNode[] {
   let tree = treeOfNames.get(names);
   if (!tree) {
-    tree = namespaceTree(names, {
-      legacy: isPublishedExport(),
-      compare: comparePageListNames,
-    });
+    tree = namespaceTree(names, isPublishedExport());
     treeOfNames.set(names, tree);
   }
   return tree;
 }
 
-function NsNodeView(props: {
-  node: NsNode;
+function NamespaceNodeView(props: {
+  node: NamespaceNode;
   depth: number;
   onPageContextMenu?: (e: MouseEvent, name: string, kind: PageKind) => void;
   onActiveNavigationComplete?: () => void;
@@ -128,7 +123,7 @@ function NsNodeView(props: {
       <Show when={has() && open()}>
         <For each={props.node.children}>
           {(c) => (
-            <NsNodeView
+            <NamespaceNodeView
               node={c}
               depth={props.depth + 1}
               onPageContextMenu={props.onPageContextMenu}
@@ -153,7 +148,7 @@ export function NamespaceTree(props: {
     <Show when={tree().length > 0}>
       <div class="ns-tree">
         <For each={tree()}>
-          {(n) => <NsNodeView node={n} depth={0} onPageContextMenu={props.onPageContextMenu} onActiveNavigationComplete={props.onActiveNavigationComplete} />}
+          {(n) => <NamespaceNodeView node={n} depth={0} onPageContextMenu={props.onPageContextMenu} onActiveNavigationComplete={props.onActiveNavigationComplete} />}
         </For>
       </div>
     </Show>
@@ -163,8 +158,8 @@ export function NamespaceTree(props: {
 // --- {{namespace X}} macro --------------------------------------------------
 
 /** Preorder rows without recursion, even for deeply imported names. Cost O(nodes). */
-export function namespaceRows(nodes: NsNode[]): { node: NsNode; depth: number }[] {
-  const rows: { node: NsNode; depth: number }[] = [];
+export function namespaceRows(nodes: NamespaceNode[]): { node: NamespaceNode; depth: number }[] {
+  const rows: { node: NamespaceNode; depth: number }[] = [];
   const pending = nodes.map(node => ({ node, depth: 0 })).reverse();
   while (pending.length) {
     const row = pending.pop()!;
@@ -176,7 +171,7 @@ export function namespaceRows(nodes: NsNode[]): { node: NsNode; depth: number }[
   return rows;
 }
 
-function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
+function NsMacroNode(props: { node: NamespaceNode; depth: number }): JSX.Element {
   return (
     <div class="ns-macro-node">
       <div class="ns-macro-row" style={{ "padding-left": `${props.depth * 18}px` }}>
@@ -197,7 +192,7 @@ function NsMacroNode(props: { node: NsNode; depth: number }): JSX.Element {
 /** The node of namespace `root` in the tree of `names` (the inventory's names;
  *  see `buildNamespaceTree`), or null when the list does not hold `root` or
  *  nothing lies below it. Cost O(names x depth). */
-export function namespaceNode(names: readonly string[], root: string): NsNode | null {
+export function namespaceNode(names: readonly string[], root: string): NamespaceNode | null {
   const target = isPublishedExport() ? { name: root, kind: "page" } : namespaceEntryTarget(root);
   const key = pageIdentityKey(target?.name ?? root);
   const kind = target?.kind ?? "page";
@@ -277,7 +272,7 @@ export function namespaceHierarchyRows(allNames: readonly string[], name: string
   if (!isNamespacePage(name)) return [];
   const target = namespaceEntryTarget(name);
   const key = pageIdentityKey(target?.name ?? name);
-  const pending = namespaceTreeFor(allNames).map((node) => ({ node, parent: null as NsNode | null }));
+  const pending = namespaceTreeFor(allNames).map((node) => ({ node, parent: null as NamespaceNode | null }));
   while (pending.length) {
     const { node, parent } = pending.pop()!;
     if (pageIdentityKey(node.full) === key && (node.kind ?? "page") === target?.kind) {

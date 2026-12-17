@@ -516,7 +516,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 37)
+## WholeGraph: Names (ceiling: 32)
 # Sealed name-owner inventory over this captured view's claims.
 fn store::WholeGraph::names
 # A published address selects a unique exact title in this graph. page_owner
@@ -534,15 +534,10 @@ enum store::CorpusScope
 # CLI read handles use InventoryScope::File(PageId) on the existing inventory
 # question: one named file via the existing page-position map, no new operation.
 enum store::InventoryScope
-# Browser core slice 4a shares owner selection between named reads and consumers
-# already holding a resolution. The full resolve answer includes alternatives
-# and a proposed path; neither is the owner of the currently opened page.
-fn store::WholeGraph::page_owner
 # The captured journal loader needs a point lookup by exact day.
 # A bounded inventory window cannot distinguish the queried day from an older one
 # without visiting another day.
 fn store::WholeGraph::journal_file_id
-fn store::WholeGraph::vacant_journal_proposal
 field store::InventoryEntry.name
 field store::InventoryEntry.target
 field store::InventoryEntry.is_journal
@@ -568,9 +563,6 @@ field store::InventoryEntry.namespace_day
 # Retired EMPTY-ALIAS compatibility field: live entries always set false
 # under R13-C4. Frozen published v1 readers retain their stored answer.
 field store::InventoryEntry.empty_alias
-struct store::LinkTarget
-field store::LinkTarget.name
-field store::LinkTarget.is_journal
 # test-oracle: the conformance harnesses (tine-store, and tine-graph-features sharing them) ask the link answer for names the inventory does not list; production reads InventoryEntry.link.
 fn store::WholeGraph::link_target
 # R13-C4 retires content-dependent owner routing in navigation and rename.
@@ -673,14 +665,12 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 100)
+## Page host (ceiling: 99)
 # Sealed host admission: submit requires a host-issued Admission token rather
 # than a raw path or unverified session/key pair.
 struct page_host::Admission
 fn page_host::PageHost::admitted
 fn page_host::PageHost::submit_admitted
-# test-oracle: host binding tests inspect the Admission carried by Opened.
-fn page_host::Opened::admission
 # Open admits a physical file that appeared after the caller's read. A journal
 # proposal requires the selected ordinal and vacancy under the writer and
 # must refuse that arrival before taking custody.
@@ -883,10 +873,10 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
-use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}
+use store::inventory::{Inventory,InventoryEntry,InventoryScope}
 # The plan view lives beside its producer in store/plan_view.rs; the same item, re-exported by store.
 use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its

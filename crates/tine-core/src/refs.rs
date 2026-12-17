@@ -18,19 +18,9 @@ pub fn normalize(name: &str) -> String {
     page_key(name).into_string()
 }
 
-/// Whether `name` is a namespace name (delegates to [`tine_names::is_namespace_name`]).
-pub fn is_namespace_name(name: &str) -> bool {
-    tine_names::is_namespace_name(name)
-}
-
-/// OG `gp-util/url?` (delegates to [`tine_names::url_has_origin`]).
-pub fn url_has_origin(name: &str) -> bool {
-    tine_names::url_has_origin(name)
-}
-
 /// OG's page-reference closure: the name and each nonempty namespace ancestor
 /// (only the name itself when it is not a namespace name,
-/// [`is_namespace_name`]). Inputs retain their spelling; callers fold page
+/// [`tine_names::is_namespace_name`]). Inputs retain their spelling; callers fold page
 /// identity before comparing. Work and output depend only on this name, never
 /// on graph size.
 pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
@@ -64,28 +54,6 @@ impl From<FileNameFormat> for RenameFormat<'_> {
     fn from(names: FileNameFormat) -> Self {
         Self { names, days: None }
     }
-}
-
-/// Map one name site a rename writes through [`pinned_site`].
-/// The rewriter's page sites and the store's title check share this single
-/// `tine_names::rename` owner.
-pub fn renamed_site_name<'a>(
-    name: &str,
-    pages: &'a std::collections::HashMap<String, String>,
-    days: Option<&tine_config::date::JournalFormat>,
-) -> Option<std::borrow::Cow<'a, str>> {
-    tine_names::rename::pinned_site(name, days, || {
-        tine_names::rename::map_page_name(name, pages)
-    })
-}
-
-/// The day pin, delegated to [`tine_names::rename::pinned_site`].
-pub fn pinned_site<T>(
-    name: &str,
-    days: Option<&tine_config::date::JournalFormat>,
-    rename: impl FnOnce() -> Option<T>,
-) -> Option<T> {
-    tine_names::rename::pinned_site(name, days, rename)
 }
 
 // NOTE: the OG-faithful page/block ref EXTRACTORS live in lsdoc (see
@@ -322,7 +290,7 @@ mod tests {
             "https:/x/y",
         ] {
             assert_eq!(refs(name), [name], "{name}");
-            assert!(!is_namespace_name(name), "{name}");
+            assert!(!tine_names::is_namespace_name(name), "{name}");
         }
         // OG's `url?` tests the origin, so these are namespaces.
         for name in [
@@ -334,7 +302,7 @@ mod tests {
             "C:/x/y",
             "blob:foo/bar",
         ] {
-            assert!(is_namespace_name(name), "{name}");
+            assert!(tine_names::is_namespace_name(name), "{name}");
             assert!(refs(name).len() > 1, "{name}");
         }
     }

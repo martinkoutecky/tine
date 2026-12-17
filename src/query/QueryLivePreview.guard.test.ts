@@ -3,13 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Live query preview delegates its authored text and task-marker policy to
-// render/block.ts (`authoredPreviewExcerpt`). Existing query Search readers
-// (`QueryMacro.tsx`, `QueryWorkspace.tsx`) remain allowed readers of
-// `authoredBlockExcerpt`; no independent preview policy, renamed helper,
-// aliased unmarked import, raw fallback, marker join or copied property filter
-// may live in query preview or another query module.
+// render/block.ts (`authoredPreviewExcerpt`). Existing query readers
+// (`QueryMacro.tsx` legacy table, `blockHits.ts` Search hits) remain allowed
+// readers of `authoredBlockExcerpt`; no independent preview policy, renamed
+// helper, aliased unmarked import, raw fallback, marker join or copied property
+// filter may live in query preview or another query module.
 
-const ALLOWED_UNMARKED_EXCERPT_READERS = new Set(["QueryMacro.tsx", "QueryWorkspace.tsx"]);
+const ALLOWED_UNMARKED_EXCERPT_READERS = new Set(["QueryMacro.tsx", "blockHits.ts"]);
 
 function querySources(dir = "src/query"): [string, string][] {
   return readdirSync(dir).flatMap((name): [string, string][] => {

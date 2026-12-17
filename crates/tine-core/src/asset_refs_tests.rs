@@ -25,8 +25,21 @@ fn find<'a>(node: &'a Value, k: &str) -> Option<&'a Value> {
     }
 }
 
+fn parse_origin(name: &str) -> Origin {
+    match name {
+        "md-link" => Origin::MdLink,
+        "md-embed" => Origin::MdEmbed,
+        "org-link" => Origin::OrgLink,
+        "org-bare" => Origin::OrgBare,
+        "img-macro" => Origin::ImgMacro,
+        "html-resource" => Origin::HtmlResource,
+        "page-icon" => Origin::PageIcon,
+        other => panic!("unknown origin {other}"),
+    }
+}
+
 fn target_of(row: &Value) -> Link {
-    target_as(row, Origin::parse(row["origin"].as_str().unwrap()).unwrap())
+    target_as(row, parse_origin(row["origin"].as_str().unwrap()))
 }
 
 fn collected_attachment(row: &Value) -> Option<String> {

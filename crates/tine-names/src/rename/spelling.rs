@@ -108,6 +108,29 @@ pub struct SiteSpec<'a> {
     pub inner: &'a [(&'a str, &'a str)],
 }
 
+impl<'a> SiteSpec<'a> {
+    pub fn new(
+        kind: SiteKind,
+        native: &'a str,
+        slot: Range<usize>,
+        org: bool,
+        rule: &'a str,
+    ) -> Self {
+        Self {
+            kind,
+            native,
+            slot,
+            org,
+            nested: false,
+            split_line: false,
+            rule,
+            label: None,
+            file_link: None,
+            inner: &[],
+        }
+    }
+}
+
 /// One validated spelling edit produced by [`propose`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProposedEdit {
@@ -117,8 +140,17 @@ pub struct ProposedEdit {
     pub replacement: String,
     /// Complete site native text after applying `replacement`.
     pub native: String,
-    /// For a property key, the folded key spelling differs from the target name.
-    pub key_spelling_differs: bool,
+}
+
+impl ProposedEdit {
+    fn at(site: &SiteSpec<'_>, replacement: String) -> Self {
+        let native = replace_in(site.native, &site.slot, &replacement);
+        Self {
+            range: site.slot.clone(),
+            replacement,
+            native,
+        }
+    }
 }
 
 /// Why [`propose`] refused to rewrite a covered site (O7).
@@ -158,22 +190,12 @@ pub fn propose(
             range,
             replacement: spelling,
             native,
-            key_spelling_differs: false,
         });
     }
     match site.kind {
         SiteKind::PropertyKey => {
-            let Some(key) = property_key_spelling(to) else {
-                return Err(SiteRefusal::PropertyKey);
-            };
-            let native = replace_in(site.native, &site.slot, &key);
-            let key_spelling_differs = key != to;
-            Ok(ProposedEdit {
-                range: site.slot.clone(),
-                replacement: key,
-                native,
-                key_spelling_differs,
-            })
+            let key = property_key_spelling(to).ok_or(SiteRefusal::PropertyKey)?;
+            Ok(ProposedEdit::at(site, key))
         }
         SiteKind::OrgFile => {
             let link = site.file_link.ok_or(SiteRefusal::NativeSpelling)?;
@@ -183,7 +205,6 @@ pub fn propose(
                 range: site.slot.clone(),
                 native: spelling.clone(),
                 replacement: spelling,
-                key_spelling_differs: false,
             })
         }
         SiteKind::Tag => propose_tag(site, to),
@@ -199,19 +220,10 @@ pub fn propose(
                     range: site.slot.clone(),
                     native: spelling.clone(),
                     replacement: spelling,
-                    key_spelling_differs: false,
                 })
             }
         }
-        SiteKind::Embed => {
-            let native = replace_in(site.native, &site.slot, to);
-            Ok(ProposedEdit {
-                range: site.slot.clone(),
-                replacement: to.to_owned(),
-                native,
-                key_spelling_differs: false,
-            })
-        }
+        SiteKind::Embed => Ok(ProposedEdit::at(site, to.to_owned())),
     }
 }
 
@@ -222,13 +234,7 @@ fn propose_tag(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusa
             if !headline_tag_ok(to) {
                 return Err(SiteRefusal::HeadlineTag);
             }
-            let native = replace_in(site.native, &site.slot, to);
-            Ok(ProposedEdit {
-                range: site.slot.clone(),
-                replacement: to.to_owned(),
-                native,
-                key_spelling_differs: false,
-            })
+            Ok(ProposedEdit::at(site, to.to_owned()))
         }
         TagForm::Bare | TagForm::Bracketed => {
             let full = emit_tag(to, form, site.org).ok_or(SiteRefusal::NativeSpelling)?;
@@ -241,7 +247,6 @@ fn propose_tag(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusa
                 range: site.slot.clone(),
                 replacement,
                 native: full,
-                key_spelling_differs: false,
             })
         }
     }
@@ -263,13 +268,7 @@ fn propose_link(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefus
     if site.kind == SiteKind::MacroArg && (to.contains('}') || spelling.contains('}')) {
         return Err(SiteRefusal::MacroLink);
     }
-    let native = replace_in(site.native, &site.slot, &spelling);
-    Ok(ProposedEdit {
-        range: site.slot.clone(),
-        replacement: spelling,
-        native,
-        key_spelling_differs: false,
-    })
+    Ok(ProposedEdit::at(site, spelling))
 }
 
 fn replace_in(base: &str, slot: &Range<usize>, replacement: &str) -> String {
@@ -367,25 +366,20 @@ pub fn tag_for(to: &str) -> String {
 /// Keeps bracketed form when already bracketed; otherwise tries bare/wrapped
 /// convention and confirms the whole tag reads back as `to`.
 pub fn emit_tag(to: &str, form: TagForm, org: bool) -> Option<String> {
-    match form {
-        TagForm::OrgHeadline => headline_tag_ok(to).then(|| to.to_owned()),
-        TagForm::Bare => {
-            let candidate = tag_for(to);
-            if reads_reference(
-                &candidate,
-                org,
-                "explicit_tag",
-                to,
-                Some(0..candidate.len()),
-            ) {
-                return Some(candidate);
-            }
-            reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
-                .map(|name| format!("#[[{name}]]"))
+    if form == TagForm::Bare {
+        let candidate = tag_for(to);
+        if reads_reference(
+            &candidate,
+            org,
+            "explicit_tag",
+            to,
+            Some(0..candidate.len()),
+        ) {
+            return Some(candidate);
         }
-        TagForm::Bracketed => reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
-            .map(|name| format!("#[[{name}]]")),
     }
+    reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
+        .map(|name| format!("#[[{name}]]"))
 }
 
 /// A linkable property member: bare when it stays one member, else `[[to]]`.
@@ -499,7 +493,7 @@ pub fn retained_inner<T>(
 /// stem that destroys that link has no spelling here (O7).
 pub fn file_stem_spelling(node: &str, to: &str, names: FileNameFormat) -> Option<String> {
     let fref = crate::link::file_reference(node, names)?;
-    let spelling = fref.encode_replacement(to, names);
+    let spelling = crate::identity::encode_page_name(to, names);
     let candidate = fref.replace_stem(node, &spelling);
     let reading = |text: &str| {
         let mut block = tine_text::doc::DocBlock::new(text);

@@ -81,33 +81,11 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    // The file is resolved by `tine_names::Inventory::deletion` in a view that
-    // also sees a twin on disk the watcher has not published.
+    // The file is resolved by `named_rewrite_page` in a view that also sees a
+    // twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
-    let page = match planned
-        .names()
-        .deletion(&tine_names::Deletion::CliNamed { name: &args.name })
-    {
-        Ok(dest) => dest
-            .claimant()
-            .cloned()
-            .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?,
-        Err(tine_names::Refusal::NotFound) => {
-            return Err(not_found(format!("no page is named `{}`", args.name)));
-        }
-        Err(tine_names::Refusal::AmbiguousClaimants(ids)) => {
-            let mut files: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
-            files.sort_unstable();
-            let message = tine_ops::pages::RewriteBlocked::DuplicateFiles {
-                files: files.clone(),
-            }
-            .to_string();
-            let mut body = ErrorBody::new("ambiguous", message, false);
-            body.detail = Some(json!({ "admitted": false, "candidates": files }));
-            return Err(body);
-        }
-        Err(other) => return Err(refused("store", None, other.to_string())),
-    };
+    let page = named_rewrite_page(&planned, &args.name)?
+        .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?;
     crate::git_run::before_write(slot, &page)?;
     let canonical = slot
         .store()

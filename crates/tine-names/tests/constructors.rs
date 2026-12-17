@@ -161,7 +161,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     let d = Day::from_ordinal(20261102).unwrap();
     let stem = format.file_stem(d.date());
     let ext = config.preferred_format.ext();
-    let claims = Claims::empty(config.clone());
+    let claims = claims_for(config.clone(), &[], AliasClaims::default());
     let inventory = Inventory::new(&claims);
     let day_file = format!("{}/{stem}.{ext}", config.journals_dir);
     assert_eq!(
@@ -235,7 +235,7 @@ fn day_uses_one_index_visit_and_keeps_the_borrowed_winner() {
             Some(d.ordinal()),
         ),
     };
-    let claims = Claims::empty(Config::default());
+    let claims = claims_for(Config::default(), &[], AliasClaims::default());
     let inventory = Inventory::with_indexed(&claims, &rows);
     let target = inventory.resolve(&day(d));
     assert!(std::ptr::eq(target.entry().unwrap(), &rows.winner));
@@ -295,7 +295,17 @@ fn day_validation_and_sealed_helpers_enforce_invariants() {
     let claims = claims_for((*config).clone(), &dup, AliasClaims::default());
     let inv = Inventory::new(&claims);
     assert!(matches!(
-        inv.deletion(&Deletion::CliNamed { name: "Dup" }),
+        inv.deletion(&Deletion::ConfirmedPage {
+            name: "Dup",
+            expected_path: None,
+        }),
+        Err(Refusal::AmbiguousClaimants(_))
+    ));
+    assert!(matches!(
+        inv.destination(&Operation::RenameSource {
+            name: "Dup",
+            expected_path: None,
+        }),
         Err(Refusal::AmbiguousClaimants(_))
     ));
     assert!(matches!(
