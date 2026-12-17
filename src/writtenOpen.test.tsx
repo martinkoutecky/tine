@@ -1621,3 +1621,21 @@ it("pathless page target for colliding title opens pages/Collision.md", async ()
   await edit(root, "Ordinary collision", "pages/Collision.md", api);
   expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");
 });
+
+it("namespace macro for colliding journal title lists its Child descendant", async () => {
+  await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text="{{namespace Nov 9th, 2026}}" />, host);
+  cleanup.push(() => { dispose(); host.remove(); });
+  await settle();
+  expect(host.querySelector(".ns-macro-head .page-ref")?.textContent).toBe("Nov 9th, 2026");
+  expect([...host.querySelectorAll(".ns-macro-tree .page-ref")].map(a => a.textContent)).toEqual(["Child"]);
+});

@@ -134,6 +134,7 @@ export function namespaceEntryRow(name: string, kind?: PageKind): PageInventoryE
 export function namespaceEntryTarget(name: string, kind?: PageKind): { readonly name: string; readonly kind: PageKind } | null {
   const entry = namespaceEntryRow(name, kind);
   if (kind && (!entry || entry.namespace_excluded)) return null;
+  if (!kind && entry?.target.kind === "existing" && entry.link) return entry.link;
   return { name: entry?.name ?? name, kind: entry?.is_journal ? "journal" : "page" };
 }
 
