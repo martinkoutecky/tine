@@ -90,21 +90,23 @@ fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
         if s.starts_with('>') {
             break;
         }
-        let row = s.split_once("::").filter(|(key, value)| {
-            (value.is_empty() || value.starts_with(' '))
-                && SWALLOWED_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key))
-        });
-        let Some((key, _)) = row else {
+        let Some((kr, vr)) = lsdoc::markdown_property_line(s).filter(|(k, _)| {
+            k.start == 0
+                && SWALLOWED_KEYS
+                    .iter()
+                    .any(|w| w.eq_ignore_ascii_case(&s[k.clone()]))
+        }) else {
             // The first ordinary row above the swallowed ones ends the run.
             break;
         };
         let ks = t.0;
-        let value_range = trimmed_range(raw, Range(ks + key.len() + 2, t.1));
+        let key = &s[kr.clone()];
+        let value_range = trimmed_range(raw, Range(ks + vr.start, ks + vr.end));
         found.push(Property {
             key: key.to_string(),
             value: value_range.slice(raw).to_string(),
             line: *line,
-            key_range: Range(ks, ks + key.len()),
+            key_range: Range(ks + kr.start, ks + kr.end),
             value_range,
             region: 0,
             primary: true,
@@ -138,8 +140,8 @@ pub(crate) struct QuoteTail {
     /// Start of the line the block's FIRST non-property node opens on, when that
     /// node is itself a quote: the block has no title, its first line is quoted.
     pub titleless: Option<usize>,
-    /// Line ranges of the swallowed built-in rows ([`SWALLOWED_KEYS`]).
-    pub swallowed: Vec<Range>,
+    /// Swallowed built-in rows ([`SWALLOWED_KEYS`]).
+    pub swallowed: Vec<Property>,
 }
 
 /// The quote facts of one raw Markdown block, or `None` when it has no
@@ -179,7 +181,7 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     Some(QuoteTail {
         start,
         titleless,
-        swallowed: rows(raw, blocks, at).iter().map(|p| p.line).collect(),
+        swallowed: rows(raw, blocks, at),
     })
 }
 
@@ -194,11 +196,8 @@ pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
     };
     tail.swallowed
         .into_iter()
-        .filter(|line| {
-            let t = trimmed_range(raw, *line).slice(raw);
-            t.split_once("::")
-                .is_some_and(|(k, _)| k.eq_ignore_ascii_case(key))
-        })
+        .filter(|p| p.key.eq_ignore_ascii_case(key))
+        .map(|p| p.line)
         .collect()
 }
 

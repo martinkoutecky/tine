@@ -920,12 +920,17 @@ pub fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize
     visible_to_raw_with(raw, is_org, &regions, hide, visible)
 }
 
+/// The editor caret, in UTF-16 units, of raw offset `at` under `p` and already-parsed `r`.
+pub fn caret_with(raw: &str, org: bool, r: &BlockRegions, p: &HidePolicy, at: usize) -> usize {
+    let v = raw_to_visible_with(raw, org, r, p, at);
+    byte_to_utf16(&split_with(raw, org, r, p).visible, v)
+}
+
 /// The editor caret, in UTF-16 units, of raw offset `raw_offset` under `hide`.
 /// One block parse.
 pub fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
     let r = block_regions::parse(raw, is_org);
-    let at = raw_to_visible_with(raw, is_org, &r, hide, raw_offset);
-    byte_to_utf16(&split_with(raw, is_org, &r, hide).visible, at)
+    caret_with(raw, is_org, &r, hide, raw_offset)
 }
 
 /// Where Enter at a raw offset cuts a block's editor text, and the texts the
@@ -1260,12 +1265,6 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
         is_org,
         enabled.then_some(crate::block_text::NUMBERED_LIST_TYPE),
     )
-}
-
-/// Clear the source fold when an outline operation reveals the new parent.
-pub fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
-    block_regions::edit(raw, is_org, block_regions::Edit::Fold { value: None })
-        .map_err(|_| Refusal::Unparseable)
 }
 
 /// The hidden text of an empty block a pasted forest may replace: its editor

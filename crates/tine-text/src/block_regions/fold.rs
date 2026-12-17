@@ -71,7 +71,10 @@ impl BlockRegions {
                     None
                 } else {
                     crate::swallowed_rows::quote_tail(raw).and_then(|tail| {
-                        Some(Range(tail.swallowed.first()?.0, tail.swallowed.last()?.1))
+                        Some(Range(
+                            tail.swallowed.first()?.line.0,
+                            tail.swallowed.last()?.line.1,
+                        ))
                     })
                 };
                 let accepted =
