@@ -142,6 +142,12 @@ pub fn normalized_property_key_eq(key: &str, folded: &str) -> bool {
             .all(|(byte, expected)| fold_key_byte(byte) == expected)
 }
 
+/// Shared field-equality predicate for property writers (Q09):
+/// an invisible character beside the key makes it another key.
+pub(crate) fn same_field(authored: &str, folded: &str) -> bool {
+    authored == authored.trim() && normalized_property_key_eq(authored, folded)
+}
+
 /// Formats that can carry a new row under this spelling. Bit 0 is Markdown and bit 1 is Org.
 /// O(key bytes), with no allocation or parse.
 #[inline(never)]

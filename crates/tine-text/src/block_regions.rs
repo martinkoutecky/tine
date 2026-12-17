@@ -18,6 +18,7 @@
 //! coordinates, O(file bytes + AST nodes). Org directives are readable page
 //! properties, but never primary block properties for structural editing.
 
+use crate::property_keys::{fold_property_key, same_field};
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
 
@@ -971,11 +972,14 @@ impl BlockRegions {
                 return Err("Invalid property edit".into());
             }
             let value = crate::block_text::storable(&value);
+            let folded = fold_property_key(&key);
             let matching: Vec<_> = self
                 .properties
                 .iter()
                 .filter(|p| {
-                    !only_add && p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
+                    !only_add
+                        && same_field(p.key_range.slice(raw), &folded)
+                        && (!org || Some(p.region) == own)
                 })
                 .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
@@ -1191,11 +1195,12 @@ impl BlockRegions {
                 // out or removed, never left beside the new value.
                 let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
                 if exact && !org && !crate::swallowed_rows::swallowed_lines(raw, named).is_empty() {
-                    let named = named.to_string();
+                    let f = fold_property_key(named);
                     match value {
-                        Some(value) => self.set_values(raw, org, vec![(named, value)], false)?,
-                        None => self
-                            .remove_properties(raw, org, &|p| p.key.eq_ignore_ascii_case(&named)),
+                        Some(v) => self.set_values(raw, org, vec![(named.into(), v)], false)?,
+                        None => self.remove_properties(raw, org, &|p| {
+                            same_field(p.key_range.slice(raw), &f)
+                        }),
                     }
                 } else if let Some(first) = first {
                     match value {
@@ -1212,8 +1217,9 @@ impl BlockRegions {
                     raw.to_string()
                 } else {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
+                    let f = fold_property_key(&key);
                     self.remove_properties(raw, org, &|p| {
-                        p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
+                        same_field(p.key_range.slice(raw), &f) && (!org || Some(p.region) == own)
                     })
                 }
             }

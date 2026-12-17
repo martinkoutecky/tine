@@ -44,12 +44,8 @@ pub fn set(
     let mut out = Vec::new();
     for raw in parts {
         let regions = parsed(raw, org)?;
-        let matches_key = |p: &Property| {
-            // An invisible character beside the key makes it another key, as before.
-            let authored = p.key_range.slice(raw);
-            authored == authored.trim()
-                && crate::property_keys::normalized_property_key_eq(authored, &folded)
-        };
+        let matches_key =
+            |p: &Property| crate::property_keys::same_field(p.key_range.slice(raw), &folded);
         if let Some(value) = value {
             let edits: Vec<_> = regions
                 .page_properties()
