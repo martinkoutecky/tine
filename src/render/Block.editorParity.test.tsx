@@ -57,7 +57,7 @@ function mount(kind: EditorKind, raw = "captured thought", options: { capture?: 
       properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value] as [string, string]) },
     ...(options.neighbors ? [{ id: "next", raw: "next", collapsed: false, children: [] }] : []),
   ] });
-  const cell = options.sheet ? { gridId: "grid", row: 0, col: 0 } : null;
+  const cell = options.sheet ? { gridId: "grid", surfaceId: "main", row: 0, col: 0 } : null;
   startEditing("parity", raw.length, cell ? cellOwner(cell) : null);
   const root = document.createElement("div"); document.body.append(root);
   const api = { submit: vi.fn(), cancel: vi.fn(), enterFiles: () => options.enterFiles ?? true, quickSwitch: vi.fn<CaptureApi["quickSwitch"]>(async () => []) };

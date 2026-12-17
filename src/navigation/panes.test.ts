@@ -302,7 +302,7 @@ describe("pane layout mutations", () => {
   it("clears a sheet selection when focus moves to another pane", () => {
     splitPane("main", "row");
     focusPane("main");
-    setCellSel({ gridId: "sheet", row: 0, col: 0 });
+    setCellSel({ gridId: "sheet", surfaceId: "main", row: 0, col: 0 });
     focusPane(layoutPaneIds().find((id) => id !== "main")!);
     expect(cellSel()).toBeNull();
   });

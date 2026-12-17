@@ -172,7 +172,7 @@ describe.each(["textarea", "cm6"] as const)("grid Enter in %s", kind => {
     setDoc("byId", "c1", "raw", raw);
     disposeKeys = installKeybindings();
     const { root } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     const editor = activeEditor(root);
@@ -226,7 +226,7 @@ describe.each(["textarea", "cm6"] as const)("grid Enter in %s", kind => {
     disposeKeys = installKeybindings();
     const { root } = mount(() => <Block id={surface === "grid" ? "grid" : id} />);
     if (surface === "grid") {
-      setCellSel({ gridId: "grid", row: 0, col: 0 });
+      setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
       keydown(window, "Enter");
     } else startEditing(id, 0);
     await tick();
@@ -735,17 +735,17 @@ describe("SheetGrid interaction", () => {
         "inset 0 0 0 2px"
       );
 
-      setCellSel({ gridId: "grid", row: 0, col: 1 });
+      setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
       keydown(window, "ArrowLeft");
-      expect(cellSel()).toEqual(colSeamSel("grid", 1, 0));
+      expect(cellSel()).toEqual(colSeamSel("grid", 1, 0, "main"));
       keydown(window, "ArrowLeft");
       expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 0 });
       await tick();
       expect(selectedCell(root)).toBe(first);
       keydown(window, "ArrowLeft");
-      expect(cellSel()).toEqual(colSeamSel("grid", 0, 0));
+      expect(cellSel()).toEqual(colSeamSel("grid", 0, 0, "main"));
       keydown(window, "ArrowLeft");
-      expect(cellSel()).toEqual(colSeamSel("grid", 0, 0));
+      expect(cellSel()).toEqual(colSeamSel("grid", 0, 0, "main"));
     } finally {
       dispose();
       style.remove();
@@ -794,9 +794,9 @@ describe("SheetGrid interaction", () => {
   it("moves selection with arrows through seams, including holes, and keeps boundary seams visible", async () => {
     const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "ArrowRight");
-    expect(cellSel()).toEqual(colSeamSel("grid", 1, 0));
+    expect(cellSel()).toEqual(colSeamSel("grid", 1, 0, "main"));
     await tick();
     expect(root.querySelector(".sheet-seam-selected")).not.toBeNull();
 
@@ -804,33 +804,33 @@ describe("SheetGrid interaction", () => {
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 1 });
 
     keydown(window, "ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 1, 1));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 1, 1, "main"));
 
     keydown(window, "ArrowDown");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 1, col: 1 });
     expect(cell(root, 1, 1).classList.contains("sheet-hole")).toBe(true);
     expect(selectedCell(root)).toBe(cell(root, 1, 1));
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "ArrowUp");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0, "main"));
 
     keydown(window, "ArrowUp");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0, "main"));
 
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
     keydown(window, "ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0, "main"));
 
     keydown(window, "ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0, "main"));
 
     dispose();
   });
 
   it("GH874: Tab stays in Edit at the next cell's start, and stops at grid ends", async () => {
     const { root, dispose } = setup();
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     keydown(activeEditor(root), "Tab", { shiftKey: true });
@@ -854,7 +854,7 @@ describe("SheetGrid interaction", () => {
     setDoc("byId", "c1", "raw", "Alpha\nid:: keep-me");
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(2, 2);
@@ -880,7 +880,7 @@ describe("SheetGrid interaction", () => {
     setDoc("byId", "c1", "children", ["c1child", "other"]);
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -912,7 +912,7 @@ describe("SheetGrid interaction", () => {
     setDoc("byId", "c1", "children", ["c1child", "other"]);
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(0, 0);
@@ -941,7 +941,7 @@ describe("SheetGrid interaction", () => {
     loadSheetDocWithOutlineChild();
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -962,7 +962,7 @@ describe("SheetGrid interaction", () => {
     setDoc("byId", "c1child", "raw", "tine.marker:: retained\nChild");
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -1007,7 +1007,7 @@ describe("SheetGrid interaction", () => {
   it("tabs across cells with row wrap but not past the grid edges", () => {
     const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     keydown(window, "Tab");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 1, col: 0 });
     expect(selectedCell(root)).toBe(cell(root, 1, 0));
@@ -1015,7 +1015,7 @@ describe("SheetGrid interaction", () => {
     keydown(window, "Tab", { shiftKey: true });
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 1 });
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Tab", { shiftKey: true });
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 0 });
 
@@ -1026,7 +1026,7 @@ describe("SheetGrid interaction", () => {
     loadSheetDocWithOutlineChild();
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     keydown(activeEditor(root), "ArrowDown", { altKey: true, shiftKey: true });
@@ -1078,7 +1078,7 @@ describe("SheetGrid interaction", () => {
     setDoc("byId", "c1child", "children", ["grandchild"]);
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -1098,7 +1098,7 @@ describe("SheetGrid interaction", () => {
     loadSheetDocWithOutlineChild();
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -1126,7 +1126,7 @@ describe("SheetGrid interaction", () => {
     resetCommentNamePromptForTests({ repository: true, loaded: true });
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     activeEditor(root).select(5, 5);
@@ -1148,7 +1148,7 @@ describe("SheetGrid interaction", () => {
     loadSheetDocWithOutlineChild();
     disposeKeys = installKeybindings();
     const { root } = mount(() => <><Block id="grid" /><QuickSwitcher /></>);
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     if (nested) {
@@ -1189,7 +1189,7 @@ describe("SheetGrid interaction", () => {
   it("tabs from an actively edited cell through the block-editor ownership path", async () => {
     const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     keydown(window, "Enter");
     await tick();
     const editor = activeEditor(root);
@@ -1217,7 +1217,7 @@ describe("SheetGrid interaction", () => {
     const { root, dispose } = setup();
     const beforeRaws = Object.fromEntries(Object.entries(doc.byId).map(([id, n]) => [id, n.raw]));
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Z");
     await tick();
 
@@ -1248,7 +1248,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
 
@@ -1283,7 +1283,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     keydown(window, "Enter");
     await tick();
 
@@ -1306,7 +1306,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
 
@@ -1367,7 +1367,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     keydown(window, "Enter");
     await tick();
 
@@ -1387,7 +1387,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     const first = activeEditor(root);
@@ -1423,7 +1423,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
     const top = activeEditor(root);
@@ -1449,7 +1449,7 @@ describe("SheetGrid interaction", () => {
     expect(editingId()).toBe("grid");
     expect(cellSel()).toBeNull();
 
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
     keydown(window, "Enter");
     await tick();
     const bottom = activeEditor(root);
@@ -1469,7 +1469,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
 
@@ -1492,7 +1492,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "Enter");
     await tick();
 
@@ -1512,7 +1512,7 @@ describe("SheetGrid interaction", () => {
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     keydown(window, "Enter");
     await tick();
 
@@ -1557,7 +1557,7 @@ describe("SheetGrid interaction", () => {
     const { root, dispose } = setup();
     const before = doc.byId.grid.children.length;
 
-    setCellSel(rowSeamSel("grid", 1, 0));
+    setCellSel(rowSeamSel("grid", 1, 0, "main"));
     keydown(window, "N");
     await tick();
     await tick();
@@ -1575,7 +1575,7 @@ describe("SheetGrid interaction", () => {
   it("Backspace on a row seam deletes the row before it and one undo restores it", () => {
     const { dispose } = setup();
 
-    setCellSel(rowSeamSel("grid", 1, 0));
+    setCellSel(rowSeamSel("grid", 1, 0, "main"));
     keydown(window, "Backspace");
 
     expect(doc.byId.grid.children).toEqual(["r2"]);
@@ -1591,7 +1591,7 @@ describe("SheetGrid interaction", () => {
   it("typing on a hole materializes exactly the missing cells", async () => {
     const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 1, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 1 });
     keydown(window, "H");
     await tick();
     await tick();
@@ -1608,7 +1608,7 @@ describe("SheetGrid interaction", () => {
   it("typing on a column seam inserts a column and shifts col-width keys", async () => {
     const { root, dispose } = setup();
 
-    setCellSel(colSeamSel("grid", 1, 0));
+    setCellSel(colSeamSel("grid", 1, 0, "main"));
     keydown(window, "C");
     await tick();
     await tick();
@@ -1642,7 +1642,7 @@ describe("SheetGrid interaction", () => {
   it("renders Shift+Arrow ranges with a focused cell", async () => {
     const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     keydown(window, "ArrowRight", { shiftKey: true });
     await tick();
 
@@ -1678,7 +1678,7 @@ describe("SheetGrid interaction", () => {
 
     document.elementFromPoint = prevElementFromPoint;
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     cell(root, 1, 0).dispatchEvent(pointer("pointerdown", 20, 15, { shiftKey: true }));
     expect(cellSel()).toEqual({
       kind: "range",
@@ -1729,20 +1729,20 @@ describe("SheetGrid interaction", () => {
 
     const { root, dispose } = setup();
     try {
-      setCellSel(colSeamSel("grid", 1, 1));
+      setCellSel(colSeamSel("grid", 1, 1, "main"));
       await tick();
       let seam = root.querySelector(".sheet-seam-selected") as HTMLElement | null;
       expect(seam?.style.height).toBe("30px");
       expect(seam?.style.top).toBe("30px");
 
-      setCellSel(colSeamSel("grid", 0, 1));
+      setCellSel(colSeamSel("grid", 0, 1, "main"));
       await tick();
       seam = root.querySelector(".sheet-seam-selected") as HTMLElement | null;
       expect(seam?.style.left).toBe("0px");
       expect(seam?.style.height).toBe("30px");
       expect(seam?.style.top).toBe("30px");
 
-      setCellSel(rowSeamSel("grid", 1, 1));
+      setCellSel(rowSeamSel("grid", 1, 1, "main"));
       await tick();
       seam = root.querySelector(".sheet-seam-selected") as HTMLElement | null;
       expect(seam?.style.width).toBe("100px");
@@ -1760,7 +1760,7 @@ describe("SheetGrid interaction", () => {
   it("Ctrl+D fills down through the key handler", () => {
     const { dispose } = setup();
 
-    setCellSel({ kind: "range", gridId: "grid", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 0 } });
+    setCellSel({ kind: "range", gridId: "grid", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 0 } });
     keydown(window, "d", { ctrlKey: true });
 
     expect(doc.byId.c3.raw).toBe("Alpha");
@@ -1774,7 +1774,7 @@ describe("SheetGrid interaction", () => {
     const writes = mockClipboard();
     const { dispose } = setup();
 
-    setCellSel({ kind: "range", gridId: "grid", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
+    setCellSel({ kind: "range", gridId: "grid", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
     keydown(window, "c", { ctrlKey: true });
     await tick();
 
@@ -1787,12 +1787,12 @@ describe("SheetGrid interaction", () => {
     const writes = mockClipboard();
     const { dispose } = setup();
 
-    setCellSel({ kind: "range", gridId: "grid", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
+    setCellSel({ kind: "range", gridId: "grid", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
     keydown(window, "c", { ctrlKey: true });
     await tick();
     expect(writes).toEqual(["Alpha\tBeta\nGamma\t"]);
 
-    setCellSel({ gridId: "grid", row: 1, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 1 });
     const event = pasteText(writes[0]);
     await tick();
 
@@ -1811,12 +1811,12 @@ describe("SheetGrid interaction", () => {
     const writes = mockClipboard();
     const { root, dispose } = setup();
 
-    setCellSel({ kind: "range", gridId: "grid", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
+    setCellSel({ kind: "range", gridId: "grid", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } });
     keydown(window, "c", { ctrlKey: true });
     await tick();
     expect(writes).toEqual(["Alpha\tBeta\nGamma\t"]);
 
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
     keydown(window, "Enter");
     await tick();
     const editor = activeEditor(root);
@@ -1838,7 +1838,7 @@ describe("SheetGrid interaction", () => {
   it("paste TSV grows the grid from the selected anchor", async () => {
     const { dispose } = setup();
 
-    setCellSel({ gridId: "grid", row: 1, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 1 });
     const event = pasteText("P\tQ\nR\tS");
     await tick();
 

@@ -33,9 +33,7 @@ import {
   type SheetPoint,
   type SheetRect,
 } from "./mutations";
-import { queryAllWindows, queryAllWindowsAll, requestFrame } from "../windowRealm";
-
-export const SEAM_STEPPING = true;
+import { queryAllWindows, requestFrame } from "../windowRealm";
 
 export interface CellSel extends SheetCellCtx {
   kind: "cell";
@@ -44,7 +42,7 @@ export interface CellSel extends SheetCellCtx {
 export interface RangeSel {
   kind: "range";
   gridId: string;
-  surfaceId?: string;
+  surfaceId: string;
   anchor: SheetPoint;
   focus: SheetPoint;
   anchorRowId?: string;
@@ -56,7 +54,7 @@ export interface RangeSel {
 export interface RowSeamSel {
   kind: "row-seam";
   gridId: string;
-  surfaceId?: string;
+  surfaceId: string;
   anchor: SheetPoint;
   col: number;
   at: number;
@@ -65,7 +63,7 @@ export interface RowSeamSel {
 export interface ColSeamSel {
   kind: "col-seam";
   gridId: string;
-  surfaceId?: string;
+  surfaceId: string;
   anchor: SheetPoint;
   row: number;
   at: number;
@@ -75,15 +73,15 @@ export type SheetSel = CellSel | RangeSel | RowSeamSel | ColSeamSel;
 type CellSelInput = SheetCellCtx | CellSel;
 type SheetSelInput = SheetSel | CellSelInput;
 
-function withCellMeta<T extends object>(value: T, surfaceId?: string, rowId?: string, columnId?: string): T & { surfaceId?: string; rowId?: string; columnId?: string } {
+function withCellMeta<T extends object>(value: T, surfaceId: string, rowId?: string, columnId?: string): T & { surfaceId: string; rowId?: string; columnId?: string } {
   const tagged = value as T & { surfaceId?: string; rowId?: string; columnId?: string };
   delete tagged.surfaceId;
   delete tagged.rowId;
   delete tagged.columnId;
-  if (surfaceId !== undefined) Object.defineProperty(tagged, "surfaceId", { value: surfaceId, enumerable: false, configurable: true });
+  Object.defineProperty(tagged, "surfaceId", { value: surfaceId, enumerable: false, configurable: true });
   if (rowId !== undefined) Object.defineProperty(tagged, "rowId", { value: rowId, enumerable: false, configurable: true });
   if (columnId !== undefined) Object.defineProperty(tagged, "columnId", { value: columnId, enumerable: false, configurable: true });
-  return tagged;
+  return tagged as T & { surfaceId: string; rowId?: string; columnId?: string };
 }
 
 function withRangeRows(
@@ -102,17 +100,6 @@ function withRangeRows(
   if (anchorColumnId !== undefined) Object.defineProperty(value, "anchorColumnId", { value: anchorColumnId, enumerable: false, configurable: true });
   if (focusColumnId !== undefined) Object.defineProperty(value, "focusColumnId", { value: focusColumnId, enumerable: false, configurable: true });
   return value;
-}
-
-function inferUniqueMountedSurface(gridId: string): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(gridId) : gridId.replace(/["\\]/g, "\\$&");
-  const surfaces = new Set(
-    queryAllWindowsAll<HTMLElement>(`[data-sheet-grid-id="${esc}"][data-sheet-surface-id]`)
-      .map((el) => el.dataset.sheetSurfaceId)
-      .filter((value): value is string => !!value)
-  );
-  return surfaces.size === 1 ? [...surfaces][0] : undefined;
 }
 
 export type { SheetPoint, SheetRect };
@@ -134,9 +121,9 @@ const [aggregateFooterPins, writeAggregateFooterPins] = createRoot(() => createS
 const [emptyTagColumns, writeEmptyTagColumns] = createRoot(() => createStore<Record<string, readonly string[] | undefined>>(Object.create(null)));
 const lastByGrid = new Map<string, { row: number; col: number }>();
 const adapters = new Map<string, SheetViewAdapter>();
-const instanceKey = (gridId: string, surfaceId?: string) => `${surfaceId ?? ""}\0${gridId}`;
+const instanceKey = (gridId: string, surfaceId: string) => `${surfaceId}\0${gridId}`;
 
-export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapter, surfaceId?: string): () => void {
+export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapter, surfaceId: string): () => void {
   const key = instanceKey(gridId, surfaceId);
   adapters.set(key, adapter);
   return () => {
@@ -144,14 +131,8 @@ export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapt
   };
 }
 
-function adapterFor(gridId: string, surfaceId?: string): SheetViewAdapter | null {
-  const exact = adapters.get(instanceKey(gridId, surfaceId)) ?? adapters.get(instanceKey(gridId));
-  if (exact) return exact;
-  if (surfaceId === undefined) {
-    const matches = [...adapters].filter(([key]) => key.endsWith(`\0${gridId}`));
-    if (matches.length === 1) return matches[0][1];
-  }
-  return null;
+function adapterFor(gridId: string, surfaceId: string): SheetViewAdapter | null {
+  return adapters.get(instanceKey(gridId, surfaceId)) ?? null;
 }
 
 /** The remembered cells, footer pins and empty tag columns end with the graph. */
@@ -217,11 +198,11 @@ function isSeamSel(sel: SheetSel | null): sel is RowSeamSel | ColSeamSel {
   return sel?.kind === "row-seam" || sel?.kind === "col-seam";
 }
 
-export function rowSeamSel(gridId: string, at: number, col: number, surfaceId?: string): RowSeamSel {
+export function rowSeamSel(gridId: string, at: number, col: number, surfaceId: string): RowSeamSel {
   return withCellMeta({ kind: "row-seam", gridId, at, col, anchor: { row: at, col } } as RowSeamSel, surfaceId);
 }
 
-export function colSeamSel(gridId: string, at: number, row: number, surfaceId?: string): ColSeamSel {
+export function colSeamSel(gridId: string, at: number, row: number, surfaceId: string): ColSeamSel {
   return withCellMeta({ kind: "col-seam", gridId, at, row, anchor: { row, col: at } } as ColSeamSel, surfaceId);
 }
 
@@ -236,8 +217,8 @@ function normalizeSel(sel: SheetSelInput): SheetSel {
       return colSeamSel(s.gridId, s.at, s.anchor?.row ?? s.row, s.surfaceId);
     }
     const normalized = withCellMeta(
-      { ...sel, surfaceId: undefined, rowId: undefined, columnId: undefined } as SheetSel,
-      sel.surfaceId ?? inferUniqueMountedSurface(sel.gridId),
+      { ...sel } as SheetSel,
+      sel.surfaceId,
       "rowId" in sel ? sel.rowId : undefined,
       "columnId" in sel ? sel.columnId : undefined
     );
@@ -247,7 +228,7 @@ function normalizeSel(sel: SheetSelInput): SheetSel {
   }
   return withCellMeta(
     { kind: "cell", gridId: sel.gridId, row: sel.row, col: sel.col },
-    sel.surfaceId ?? inferUniqueMountedSurface(sel.gridId),
+    sel.surfaceId,
     sel.rowId,
     sel.columnId
   );
@@ -273,7 +254,7 @@ export function setCellSel(sel: SheetSelInput | null): void {
 /** Re-anchor one selected table cell after reactive sorting without ending its edit. */
 export function rebaseSelectedCell(
   gridId: string,
-  surfaceId: string | undefined,
+  surfaceId: string,
   rowId: string,
   point: SheetPoint,
   columnId?: string,
@@ -282,7 +263,7 @@ export function rebaseSelectedCell(
   if (sel?.kind !== "cell" || sel.gridId !== gridId || sel.surfaceId !== surfaceId || sel.rowId !== rowId ||
       (sel.row === point.row && sel.col === point.col)) return;
   replaceCellSelection(withCellMeta(
-    { ...sel, surfaceId: undefined, rowId: undefined, columnId: undefined, ...point },
+    { ...sel, ...point },
     surfaceId,
     rowId,
     columnId ?? sel.columnId
@@ -291,7 +272,7 @@ export function rebaseSelectedCell(
 
 export function rebaseSelectedRange(
   gridId: string,
-  surfaceId: string | undefined,
+  surfaceId: string,
   anchorRowId: string,
   anchor: SheetPoint,
   focusRowId: string,
@@ -311,12 +292,12 @@ export function rebaseSelectedRange(
   }, anchorRowId, focusRowId, anchorColumnId ?? sel.anchorColumnId, focusColumnId ?? sel.focusColumnId), surfaceId));
 }
 
-export function clearSelectedSheetInstance(gridId: string, surfaceId?: string): void {
+export function clearSelectedSheetInstance(gridId: string, surfaceId: string): void {
   const sel = cellSel();
   if (sel?.gridId === gridId && sel.surfaceId === surfaceId) clearCellSelection();
 }
 
-export function lastCellFor(gridId: string, surfaceId?: string): { row: number; col: number } | null {
+export function lastCellFor(gridId: string, surfaceId: string): { row: number; col: number } | null {
   const last = lastByGrid.get(instanceKey(gridId, surfaceId));
   return last ? { ...last } : null;
 }
@@ -332,7 +313,7 @@ export function matrixForGrid(gridId: string): SheetMatrix {
   return buildMatrix(rowsForGrid(gridId), { visibleRows: 0, visibleCols: 0 });
 }
 
-function boundsForGrid(gridId: string, surfaceId?: string): { rows: number; cols: number } {
+function boundsForGrid(gridId: string, surfaceId: string): { rows: number; cols: number } {
   const adapter = adapterFor(gridId, surfaceId);
   if (adapter) return adapter.bounds();
   const matrix = matrixForGrid(gridId);
@@ -356,15 +337,14 @@ export function cellBlockId(sel: CellSelInput): string | null {
 }
 
 export function cellForBlockId(blockId: string, preferredSurfaceId?: string): CellSel | null {
-  const rowId = docNode(blockId)?.parent ?? null;
-  const gridId = rowId ? docNode(rowId)?.parent ?? null : null;
-  if (gridId && blockIsGridView(gridId)) {
-    const row = docNode(gridId)?.children.indexOf(rowId!) ?? -1;
-    const col = docNode(rowId!)?.children.indexOf(blockId) ?? -1;
-    if (row >= 0 && col >= 0) return withCellMeta(
-      { kind: "cell", gridId, row, col } as CellSel,
-      preferredSurfaceId ?? inferUniqueMountedSurface(gridId)
-    );
+  if (preferredSurfaceId !== undefined) {
+    const rowId = docNode(blockId)?.parent ?? null;
+    const gridId = rowId ? docNode(rowId)?.parent ?? null : null;
+    if (gridId && blockIsGridView(gridId)) {
+      const row = docNode(gridId)?.children.indexOf(rowId!) ?? -1;
+      const col = docNode(rowId!)?.children.indexOf(blockId) ?? -1;
+      if (row >= 0 && col >= 0) return withCellMeta({ kind: "cell", gridId, row, col } as CellSel, preferredSurfaceId);
+    }
   }
   for (const [key, adapter] of adapters) {
     if (preferredSurfaceId !== undefined && !key.startsWith(`${preferredSurfaceId}\0`)) continue;
@@ -384,7 +364,7 @@ export function focusCell(sel: CellSel | RangeSel): CellSel {
   );
 }
 
-function clampCell(gridId: string, wanted: { row: number; col: number }, surfaceId?: string): CellSel | null {
+function clampCell(gridId: string, wanted: { row: number; col: number }, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
   if (bounds.rows <= 0 || bounds.cols <= 0) return null;
   const row = Math.max(0, Math.min(wanted.row, bounds.rows - 1));
@@ -400,16 +380,16 @@ function clampCell(gridId: string, wanted: { row: number; col: number }, surface
   adapterFor(gridId, surfaceId)?.columnIdAt?.(row, col) ?? undefined);
 }
 
-function hasAdapter(gridId: string, surfaceId?: string): boolean {
+function hasAdapter(gridId: string, surfaceId: string): boolean {
   return adapterFor(gridId, surfaceId) !== null;
 }
 
-function clampPoint(gridId: string, wanted: SheetPoint, surfaceId?: string): SheetPoint | null {
+function clampPoint(gridId: string, wanted: SheetPoint, surfaceId: string): SheetPoint | null {
   const cell = clampCell(gridId, wanted, surfaceId);
   return cell ? { row: cell.row, col: cell.col } : null;
 }
 
-function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId?: string): boolean {
+function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId: string): boolean {
   const a = clampPoint(gridId, anchor, surfaceId);
   const f = clampPoint(gridId, focus, surfaceId);
   if (!a || !f) return false;
@@ -424,7 +404,7 @@ function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, s
   else {
     const adapter = adapterFor(gridId, surfaceId);
     setCellSel(withCellMeta(withRangeRows(
-      { kind: "range", gridId, anchor: a, focus: f },
+      { kind: "range", gridId, surfaceId, anchor: a, focus: f },
       adapter?.rowIdAt?.(a.row, a.col) ?? undefined,
       adapter?.rowIdAt?.(f.row, f.col) ?? undefined,
       adapter?.columnIdAt?.(a.row, a.col) ?? undefined,
@@ -434,14 +414,14 @@ function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, s
   return true;
 }
 
-export function setCellRangeSelection(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId?: string): boolean {
+export function setCellRangeSelection(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId: string): boolean {
   return setRangeOrCell(gridId, anchor, focus, surfaceId);
 }
 
-export function extendCellSelectionTo(gridId: string, focus: SheetPoint, surfaceId?: string): boolean {
+export function extendCellSelectionTo(gridId: string, focus: SheetPoint, surfaceId: string): boolean {
   const sel = cellSel();
   const anchor =
-    sel && sel.gridId === gridId && (sel.surfaceId === surfaceId || sel.surfaceId === undefined) && !isSeamSel(sel)
+    sel && sel.gridId === gridId && sel.surfaceId === surfaceId && !isSeamSel(sel)
       ? sel.kind === "range"
         ? sel.anchor
         : { row: sel.row, col: sel.col }
@@ -449,19 +429,19 @@ export function extendCellSelectionTo(gridId: string, focus: SheetPoint, surface
   return setRangeOrCell(gridId, anchor, focus, surfaceId);
 }
 
-export function selectTopRowSeam(gridId: string, col = 0, surfaceId?: string): boolean {
+export function selectTopRowSeam(gridId: string, col: number, surfaceId: string): boolean {
   const bounds = boundsForGrid(gridId, surfaceId);
   if (bounds.rows <= 0 || bounds.cols <= 0) return false;
   setCellSel(rowSeamSel(gridId, 0, Math.max(0, Math.min(col, bounds.cols - 1)), surfaceId));
   return true;
 }
 
-export function selectTopRowSeamAfterEdit(gridId: string, col = 0, surfaceId?: string): boolean {
+export function selectTopRowSeamAfterEdit(gridId: string, col: number, surfaceId: string): boolean {
   endEdit("select-block");
   return selectTopRowSeam(gridId, col, surfaceId);
 }
 
-export function enterGridSelection(gridId: string, surfaceId?: string): boolean {
+export function enterGridSelection(gridId: string, surfaceId: string): boolean {
   if (!blockIsGridView(gridId)) return false;
   const target = clampCell(gridId, lastCellFor(gridId, surfaceId) ?? { row: 0, col: 0 }, surfaceId);
   if (!target) return false;
@@ -470,23 +450,17 @@ export function enterGridSelection(gridId: string, surfaceId?: string): boolean 
 }
 
 export function startCellEditing(sel: CellSelInput, offset?: number): boolean {
-  const scoped = withCellMeta(
-    { kind: "cell", gridId: sel.gridId, row: sel.row, col: sel.col } as CellSel,
-    sel.surfaceId ?? inferUniqueMountedSurface(sel.gridId),
-    sel.rowId,
-    sel.columnId
-  );
-  const adapter = adapterFor(scoped.gridId, scoped.surfaceId);
-  if (adapter?.startEditing) return adapter.startEditing(scoped, offset);
-  const blockId = cellBlockId(scoped);
+  const adapter = adapterFor(sel.gridId, sel.surfaceId);
+  if (adapter?.startEditing) return adapter.startEditing(sel, offset);
+  const blockId = cellBlockId(sel);
   if (!blockId) return false;
   if (blockPageReadOnly(blockId)) return false; // org round-trip gate (review finding)
   const node = docNode(blockId);
   if (!node) return false;
   const visibleLen = splitProps(node.raw, SHEET_CELL_HIDE, formatForBlock(blockId)).visible.length;
   if (!prepareEditEntry()) return false;
-  setCellSel(scoped);
-  startEditing(blockId, offset ?? visibleLen, cellOwner(scoped));
+  setCellSel(sel);
+  startEditing(blockId, offset ?? visibleLen, cellOwner(sel));
   return true;
 }
 
@@ -504,7 +478,7 @@ function exitSheet(sel: SheetSel, neighbour?: (id: string) => string | null): bo
   return true;
 }
 
-function setClampedCell(gridId: string, row: number, col: number, surfaceId?: string): boolean {
+function setClampedCell(gridId: string, row: number, col: number, surfaceId: string): boolean {
   const next = clampCell(gridId, { row, col }, surfaceId);
   if (!next) return false;
   setCellSel(next);
@@ -576,38 +550,18 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
   }
 
   if (dir === "up") {
-    if (SEAM_STEPPING) {
-      setCellSel(rowSeamSel(sel.gridId, sel.row, sel.col, sel.surfaceId));
-      return true;
-    }
-    if (sel.row <= 0) return exitSheet(sel, prevVisible);
-    setCellSel({ ...sel, row: sel.row - 1 });
+    setCellSel(rowSeamSel(sel.gridId, sel.row, sel.col, sel.surfaceId));
     return true;
   }
   if (dir === "down") {
-    if (SEAM_STEPPING) {
-      setCellSel(rowSeamSel(sel.gridId, sel.row + 1, sel.col, sel.surfaceId));
-      return true;
-    }
-    if (sel.row >= bounds.rows - 1) return exitSheet(sel, nextVisible);
-    setCellSel({ ...sel, row: sel.row + 1 });
+    setCellSel(rowSeamSel(sel.gridId, sel.row + 1, sel.col, sel.surfaceId));
     return true;
   }
   if (dir === "left") {
-    if (SEAM_STEPPING) {
-      setCellSel(colSeamSel(sel.gridId, sel.col, sel.row, sel.surfaceId));
-      return true;
-    }
-    if (sel.col <= 0) return exitSheet(sel);
-    setCellSel({ ...sel, col: sel.col - 1 });
+    setCellSel(colSeamSel(sel.gridId, sel.col, sel.row, sel.surfaceId));
     return true;
   }
-  if (SEAM_STEPPING) {
-    setCellSel(colSeamSel(sel.gridId, sel.col + 1, sel.row, sel.surfaceId));
-    return true;
-  }
-  if (sel.col >= bounds.cols - 1) return true;
-  setCellSel({ ...sel, col: sel.col + 1 });
+  setCellSel(colSeamSel(sel.gridId, sel.col + 1, sel.row, sel.surfaceId));
   return true;
 }
 
@@ -689,7 +643,7 @@ function selectColumns(sel: SheetSel): boolean {
   );
 }
 
-function selectAllGrid(gridId: string, surfaceId?: string): boolean {
+function selectAllGrid(gridId: string, surfaceId: string): boolean {
   const bounds = boundsForGrid(gridId, surfaceId);
   if (bounds.rows <= 0 || bounds.cols <= 0) return false;
   return setRangeOrCell(gridId, { row: 0, col: 0 }, { row: bounds.rows - 1, col: bounds.cols - 1 }, surfaceId);
@@ -785,7 +739,7 @@ function seamInsertTarget(sel: RowSeamSel | ColSeamSel): CellSel | null {
   return target;
 }
 
-export function growSheetEdge(gridId: string, edge: "row" | "col", surfaceId?: string): CellSel | null {
+export function growSheetEdge(gridId: string, edge: "row" | "col", surfaceId: string): CellSel | null {
   const b = boundsForGrid(gridId, surfaceId);
   const target =
     edge === "col"
@@ -804,7 +758,7 @@ function editInsertedFromSeam(sel: RowSeamSel | ColSeamSel, text: string | null)
   return true;
 }
 
-function nearestAfterRowDelete(gridId: string, deletedRow: number, col: number, surfaceId?: string): CellSel | null {
+function nearestAfterRowDelete(gridId: string, deletedRow: number, col: number, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
   if (bounds.rows <= 0 || bounds.cols <= 0) return null;
   return withCellMeta({
@@ -815,7 +769,7 @@ function nearestAfterRowDelete(gridId: string, deletedRow: number, col: number, 
   } as CellSel, surfaceId);
 }
 
-function nearestAfterColumnDelete(gridId: string, row: number, deletedCol: number, surfaceId?: string): CellSel | null {
+function nearestAfterColumnDelete(gridId: string, row: number, deletedCol: number, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
   if (bounds.rows <= 0 || bounds.cols <= 0) return null;
   return withCellMeta({

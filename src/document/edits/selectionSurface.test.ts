@@ -63,7 +63,7 @@ it("a parent route retires its nested reference/cell selection but another surfa
 it("a surface retired while ending an edit cannot start a hidden selection", () => {
   const dispose = createRoot(dispose => { ownSelectionSurface("departing"); return dispose; });
   // The surface goes at the first step of selectBlock after the edit ends: the cell selection yielding.
-  setCellSel({ gridId: "departing-grid", row: 0, col: 0 });
+  setCellSel({ gridId: "departing-grid", surfaceId: "main", row: 0, col: 0 });
   disposers.push(dispose, createRoot(stop => { createComputed(() => { if (!cellSel()) dispose(); }); return stop; }));
   selectBlock("b0", null, "departing");
   expect(selectedIds()).toEqual([]);

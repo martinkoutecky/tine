@@ -333,6 +333,11 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     reveal: ensureSelectionVisible,
     bounds: () => ({ rows: rowIds().length, cols: rowIds().length ? fullColumnCount() : 0 }),
     blockIdAt: (row, col) => blockChildren(rowIds()[row] ?? "")[col] ?? null,
+    cellForBlock: (blockId) => {
+      const rowId = docNode(blockId)?.parent, row = rowId ? rowIds().indexOf(rowId) : -1;
+      const col = row >= 0 ? blockChildren(rowId!).indexOf(blockId) : -1;
+      return col >= 0 ? { kind: "cell", gridId: props.id, surfaceId, row, col } : null;
+    },
   }, surfaceId));
 
   const captureStableColumns = () => {
@@ -392,7 +397,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       e.clientY,
     );
     if (!hit) {
-      beginCellPointerSelection(e, props.id, (cell) => {
+      beginCellPointerSelection(e, props.id, surfaceId, (cell) => {
         const el = cellInGrid(grid, cell.row, cell.col);
         const clickedBody = isElementNode(e.target) ? e.target.closest<HTMLDivElement>(".sheet-cell-body[data-sheet-block-id]") : null;
         const blockId = clickedBody?.dataset.sheetBlockId ?? el?.dataset.blockId;

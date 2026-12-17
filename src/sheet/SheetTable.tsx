@@ -790,7 +790,7 @@ export function SheetTable(props: {
   };
   const onPointerDown = (e: PointerEvent) => {
     if (sheetGridIdFromEventTarget(e.target) !== props.ownerId || !primaryPress(e) || sheetControlAt(e)) return;
-    beginCellPointerSelection(e, props.ownerId);
+    beginCellPointerSelection(e, props.ownerId, surfaceId);
   };
   const stopSheetMouseDown = (e: MouseEvent) => {
     if (e.button === 0) e.stopPropagation();

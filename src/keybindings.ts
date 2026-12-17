@@ -156,7 +156,7 @@ function editSelectedGridChild(id: string, caret: "start" | "end"): boolean {
   const scope = selectionScope();
   // A cell scope excludes its fixed host; an ordinary zoom includes its root.
   if (!scope?.forceExpandedRoot || scope.roots.includes(scope.forceExpandedRoot)) return false;
-  const cell = containingGridCell(id);
+  const cell = containingGridCell(id, "");
   if (!cell || cellBlockId(cell) !== scope.forceExpandedRoot) return false;
   const surface = focusedGridSurface(cell.gridId);
   if (surface === null) return false;

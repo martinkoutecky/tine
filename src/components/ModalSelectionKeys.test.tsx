@@ -98,7 +98,7 @@ it("leaves Ctrl+A to the Settings search field", () => {
 it.each(["block", "cell"] as const)("keeps the %s selection and its text behind Share", async selection => {
   install();
   if (selection === "block") selectBlock("plain");
-  else setCellSel({ kind: "cell", gridId: "grid", row: 0, col: 0, rowId: "row", columnId: "cell" });
+  else setCellSel({ kind: "cell", gridId: "grid", surfaceId: "main", row: 0, col: 0, rowId: "row", columnId: "cell" });
   const selectedCell = cellSel();
   const button = showShare();
   await Promise.resolve();
@@ -117,7 +117,7 @@ it.each(["block", "cell"] as const)("keeps the %s selection and its text behind 
 it.each(["block", "cell"] as const)("protects the %s selection after closing a second chooser with the same heading", selection => {
   install();
   if (selection === "block") selectBlock("plain");
-  else setCellSel({ kind: "cell", gridId: "grid", row: 0, col: 0, rowId: "row", columnId: "cell" });
+  else setCellSel({ kind: "cell", gridId: "grid", surfaceId: "main", row: 0, col: 0, rowId: "row", columnId: "cell" });
   const selectedCell = cellSel();
   const [first, setFirst] = createSignal(true);
   const [second, setSecond] = createSignal(true);

@@ -180,7 +180,7 @@ describe("gridNeighbour (GH #874 reading order)", () => {
   it("enters a grid from the outline: Down at the top-left cell, Up at the bottom-left cell's last block", () => {
     expect(gridEntry("grid", "above", 4, S)).toEqual({ blockId: "a", cell: outer(0, 0), caret: { col: 4, edge: "first" } });
     expect(gridEntry("grid", "below", 1, S)).toEqual({ blockId: "e1", cell: outer(2, 0), caret: { col: 1, edge: "last" } });
-    expect(gridEntry("before", "above")).toBeNull();
+    expect(gridEntry("before", "above", 0, S)).toBeNull();
     setDoc("byId", "grid", "collapsed", true);
     expect(gridEntry("grid", "above", 0, S)).toBeNull();
     expect(gridEntry("grid", "below", 0, S)).toBeNull();

@@ -36,9 +36,9 @@ describe("sheet drag selection owns its window listeners (I-20/I-21)", () => {
   const begin = () => {
     const down = pointer("pointerdown");
     Object.defineProperty(down, "target", { value: a });
-    beginCellPointerSelection(down, "g");
+    beginCellPointerSelection(down, "g", "main");
     expect(down.defaultPrevented).toBe(true);
-    expect(selection.setCellSel).toHaveBeenCalledWith(expect.objectContaining({ gridId: "g", row: 0, col: 0 }));
+    expect(selection.setCellSel).toHaveBeenCalledWith(expect.objectContaining({ gridId: "g", surfaceId: "main", row: 0, col: 0 }));
   };
   const drag = () => window.dispatchEvent(pointer("pointermove", { clientX: 40 }));
 
