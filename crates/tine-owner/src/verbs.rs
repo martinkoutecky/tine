@@ -4,12 +4,11 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_interface::query_error_wire::{query_error, reference_error};
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{Day, PageId, PageKind};
 use tine_ops::pages::RenameReport;
-use tine_store::{Day, HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
+use tine_store::{HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;
 use crate::git_run;
@@ -169,16 +168,17 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
         }
         Verb::Journal => {
             let JournalArgs { date } = parse(args)?;
-            let day = journal_day(b, date.as_deref())?;
-            let id = b.store().journal_id(Day(day.ordinal_key()), true);
+            let day = parse_journal_day(b, date.as_deref())?;
+            let id = b.store().day_file_or_proposal(day);
             page_answer(b, id, "journal", None)
         }
         Verb::BlockShow => {
             let BlockArgs { uuid, max_nodes } = parse(args)?;
-            check_uuid(&uuid)?;
+            parse_uuid_arg(&uuid)?;
             let graph = whole_graph(b)?;
             let max_nodes = max_nodes.unwrap_or(PREVIEW_NODES).clamp(1, PREVIEW_NODES);
-            match graph.preview_block(&uuid, max_nodes) {
+            let operand = tine_text::authored::IdOperand::exact(&uuid);
+            match graph.preview_block(&operand, max_nodes) {
                 Ok(Some(mut preview)) => {
                     let page = resolve_read_page(&graph, &preview.group.page)?;
                     // One host read gives the content, positions and
@@ -205,7 +205,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             let RefsArgs { target, block } = parse(args)?;
             let graph = whole_graph(b)?;
             let groups = if block {
-                check_uuid(&target)?;
+                parse_uuid_arg(&target)?;
                 graph.block_referrers(&target)
             } else {
                 graph.backlinks(&target)
@@ -295,20 +295,20 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             let graph = whole_graph(b)?;
             let key = namespace.as_deref().map(tine_names::page_key);
             let scope = match &key {
-                Some(key) => InventoryScope::FilesAtOrUnder(key),
+                Some(key) => InventoryScope::FilesAtOrUnder(key.as_str()),
                 None => InventoryScope::All,
             };
             let inventory = graph.inventory(scope);
             let pages: Vec<Value> = inventory
                 .0
                 .iter()
-                .filter_map(|entry| match &entry.target {
-                    Resolved::Existing { id, .. } => Some(json!({
+                .filter_map(|entry| {
+                    let id = entry.target.claimant()?;
+                    Some(json!({
                         "name": entry.name,
                         "id": id.as_str(),
                         "journal": entry.is_journal,
-                    })),
-                    Resolved::Alias { .. } | Resolved::Absent { .. } => None,
+                    }))
                 })
                 .collect();
             Ok(ok(
@@ -333,7 +333,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
         Verb::BlockAdd => write("tine add", crate::add::add_block),
         Verb::PageCreate => write("tine page create", crate::pages::create_named_page),
         Verb::PageRename => crate::pages::rename_named_page(b, args),
-        Verb::PageDelete => write("tine page delete", crate::pages::delete_named_page),
+        Verb::PageDelete => write("tine page delete", crate::pages::remove_named_page),
         Verb::Ref | Verb::Embed => git_run::write_in_run(b, args, "tine block id", || {
             crate::pages::block_reference(b, args, matches!(verb, Verb::Embed))
         }),
@@ -466,22 +466,18 @@ pub(crate) fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody
     internal(log, Diag::GraphLoad, format!("graph load failed: {e:?}"))
 }
 
-/// A persisted `id::` value. Runtime block ids change every open.
-pub(crate) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
-    let groups: Vec<&str> = uuid.split('-').collect();
-    let shaped = groups.iter().map(|g| g.len()).eq([8, 4, 4, 4, 12])
-        && groups
-            .iter()
-            .all(|g| g.bytes().all(|b| b.is_ascii_hexdigit()));
-    if shaped {
-        Ok(())
-    } else {
-        Err(ErrorBody::new(
+/// Validate a persisted `id::` UUID argument through `tine_text::authored`.
+/// Runtime block ids change every open.
+pub(crate) fn parse_uuid_arg<'a>(
+    uuid: &'a str,
+) -> Result<tine_text::authored::AuthoredId<'a>, ErrorBody> {
+    tine_text::authored::AuthoredId::parse(uuid).ok_or_else(|| {
+        ErrorBody::new(
             "bad-args",
             format!("`{uuid}` is not a block's id:: UUID"),
             false,
-        ))
-    }
+        )
+    })
 }
 
 /// The page a name names: a file claimant (the claimant order's winner, as the
@@ -489,10 +485,15 @@ pub(crate) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
 /// one page declares it. Aliases with several owners return `ambiguous`.
 /// Writes use `resolve_write_page`, which also rejects conflicting file claimants.
 pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId, ErrorBody> {
-    match graph.resolve(tine_names::Request::legacy(name, PageKind::Page)) {
-        Resolved::Existing { id, .. } => return Ok(id),
-        Resolved::Alias { mut owners, .. } if owners.len() == 1 => return Ok(owners.swap_remove(0)),
-        Resolved::Alias { owners, .. } => {
+    match graph
+        .names()
+        .destination(&tine_names::Operation::CliRead { name })
+    {
+        Ok(dest) => dest
+            .file()
+            .cloned()
+            .ok_or_else(|| not_found(format!("no page is named `{name}`"))),
+        Err(tine_names::Refusal::AmbiguousAliases(owners)) => {
             let mut body = ErrorBody::new(
                 "ambiguous",
                 format!("`{name}` is an alias of {} pages", owners.len()),
@@ -502,29 +503,21 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
                 "admitted": true,
                 "candidates": owners.iter().map(PageId::as_str).collect::<Vec<_>>(),
             }));
-            return Err(body);
+            Err(body)
         }
-        Resolved::Absent { .. } => {}
-    }
-    match graph.resolve(tine_names::Request::legacy(name, PageKind::Journal)) {
-        Resolved::Existing { id, .. } => Ok(id),
-        _ => Err(not_found(format!("no page is named `{name}`"))),
+        Err(tine_names::Refusal::NotFound) => Err(not_found(format!("no page is named `{name}`"))),
+        Err(other) => Err(ErrorBody::new("bad-args", other.to_string(), false)),
     }
 }
 
-/// The journal day `date` names: today when absent, else `YYYY-MM-DD` (or
-/// `YYYY_MM_DD`), else a title in the graph's journal format.
-pub fn journal_day(b: &impl Binding, date: Option<&str>) -> Result<JournalDate, ErrorBody> {
-    let date = date.map_or("today", str::trim);
-    if date == "today" {
-        return Ok(JournalDate::today());
-    }
-    JournalDate::from_file_stem(date)
-        .or_else(|| b.store().config().journal_format().parse_stem(date))
-        .ok_or_else(|| {
+/// The journal day `date` names: today when absent, else parsed by `tine-names`.
+pub fn parse_journal_day(b: &impl Binding, date: Option<&str>) -> Result<Day, ErrorBody> {
+    let raw = date.map_or("today", str::trim);
+    tine_names::read_journal_argument(date, &b.store().config().journal_format(), Day::today())
+        .map_err(|_| {
             ErrorBody::new(
                 "bad-args",
-                format!("`{date}` is not a date (use YYYY-MM-DD)"),
+                format!("`{raw}` is not a date (use YYYY-MM-DD)"),
                 false,
             )
         })

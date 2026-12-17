@@ -24,11 +24,6 @@ export class NameIndex {
 export function absent_link_is_journal(name: string, file_format: string, title_format: string): boolean;
 
 /**
- * Write an asset destination in O(name bytes).
- */
-export function asset_destination(name: string): string;
-
-/**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
  * O(block bytes and metadata ranges), no parse.
@@ -71,6 +66,11 @@ export function color_only_styles(values: string, lengths: Uint32Array, kept_len
  * The same own-property discriminator that editor_text uses to hide comment metadata.
  */
 export function comment_quote(properties: string): string | undefined;
+
+/**
+ * First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
+ */
+export function dto_authored_id(entries: string[]): string | undefined;
 
 export function edit_block_regions_json(raw: string, is_org: boolean, regions: any, request: any): string;
 
@@ -121,6 +121,16 @@ export function hidden_from_all_pages(name: string): boolean;
  */
 export function hide_policy_hides(policy: string, key: string, properties: string): boolean;
 
+/**
+ * Strip the `hls__` prefix from a highlight page name, or return `None`.
+ */
+export function highlight_page_asset(page_name: string): string | undefined;
+
+/**
+ * Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
+ */
+export function highlight_page_name(asset_key: string): string;
+
 export function install_panic_hook(): void;
 
 /**
@@ -159,19 +169,32 @@ export function last_panic(): string;
  */
 export function link_anchor_route(dest: string): number;
 
-/**
- * The browser-resource route of a raw HTML resource (local candidate,
- * browser, drop as 0–2). O(prefix bytes).
- */
-export function link_preview_route(dest: string): number;
+export function link_asset_destination(name: string): string;
+
+export function link_browser_handoff(dest: string, confirmed_scheme: string | null | undefined, same_origin: boolean, resolved_href: string | null | undefined, valid_url: boolean): string;
+
+export function link_external_pdf_path(dest: string): string | undefined;
+
+export function link_file_path_url(path: string): string;
+
+export function link_file_target(dest: string): string | undefined;
+
+export function link_has_web_prefix(dest: string): boolean;
+
+export function link_media_http_allowed(value: string, protocol: string, has_host: boolean): boolean;
+
+export function link_preview_resource(dest: string): number;
+
+export function link_published_asset_url(name: string): string | undefined;
+
+export function link_relative_pdf_url(dest: string, is_absolute: boolean, target_path: string, root: string): string | undefined;
+
+export function link_resolve_file(kind: string, path: string, root: string): string;
+
+export function link_scheme_name(dest: string): string | undefined;
 
 /**
- * The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
- */
-export function link_scheme(dest: string): string | undefined;
-
-/**
- * The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+ * The one scheme-route rule's bound (`tine_names::link`): callers pass
  * at most this many leading bytes, as every answer depends only on them.
  */
 export function link_scheme_prefix_bytes(): number;
@@ -186,10 +209,10 @@ export function linkable_property_names(value: string, is_org: boolean): string[
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
  * 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
- * orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+ * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
  * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
  * the owner in `link` without a protocol, returning a name or empty string.
- * Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+ * Invalid requests return `null`.
  */
 export function local_target_json(url_type: number, v: string, protocol: string | null | undefined, link: string | null | undefined, origin: number): string;
 
@@ -204,6 +227,12 @@ export function lsdoc_tag(): string;
  * Unknown extensions return application/octet-stream. Shared with native media.
  */
 export function mime_from_path(path: string): string;
+
+/**
+ * Non-empty namespace ancestor prefixes of `name` in ascending length order
+ * (`tine_names::namespace_prefixes`).
+ */
+export function namespace_ancestors(name: string): string[];
 
 /**
  * Names inside an accepted NestedLink node; O(node bytes).
@@ -430,6 +459,16 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
+ * Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
+ */
+export function tag_member_key(trimmed: string): string;
+
+/**
+ * Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.
+ */
+export function tag_members(candidates: string[]): string[];
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
@@ -452,7 +491,6 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly asset_destination: (a: number, b: number) => [number, number];
     readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
@@ -460,6 +498,7 @@ export interface InitOutput {
     readonly canonical_group_field: (a: number, b: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
+    readonly dto_authored_id: (a: number, b: number) => [number, number];
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
@@ -469,6 +508,8 @@ export interface InitOutput {
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];
     readonly hidden_from_all_pages: (a: number, b: number) => number;
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly highlight_page_asset: (a: number, b: number) => [number, number];
+    readonly highlight_page_name: (a: number, b: number) => [number, number];
     readonly install_panic_hook: () => void;
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
@@ -477,8 +518,18 @@ export interface InitOutput {
     readonly journal_day_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly last_panic: () => [number, number];
     readonly link_anchor_route: (a: number, b: number) => number;
-    readonly link_preview_route: (a: number, b: number) => number;
-    readonly link_scheme: (a: number, b: number) => [number, number];
+    readonly link_asset_destination: (a: number, b: number) => [number, number];
+    readonly link_browser_handoff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly link_external_pdf_path: (a: number, b: number) => [number, number];
+    readonly link_file_path_url: (a: number, b: number) => [number, number];
+    readonly link_file_target: (a: number, b: number) => [number, number];
+    readonly link_has_web_prefix: (a: number, b: number) => number;
+    readonly link_media_http_allowed: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly link_preview_resource: (a: number, b: number) => number;
+    readonly link_published_asset_url: (a: number, b: number) => [number, number];
+    readonly link_relative_pdf_url: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly link_resolve_file: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly link_scheme_name: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
@@ -491,6 +542,7 @@ export interface InitOutput {
     readonly nameindex_new: (a: bigint) => number;
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
+    readonly namespace_ancestors: (a: number, b: number) => [number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
@@ -527,6 +579,8 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
+    readonly tag_member_key: (a: number, b: number) => [number, number];
+    readonly tag_members: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
     readonly with_own_numbered: (a: number, b: number, c: number, d: number) => [number, number, number, number];

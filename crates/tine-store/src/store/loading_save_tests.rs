@@ -9,7 +9,6 @@ use crate::test_host_writer::HostWriter;
 use crate::transaction::WriteEngine;
 use std::time::Duration;
 use tine_core::model::{BlockDto, PageDto};
-use tine_names::Request;
 
 fn old() -> SystemTime {
     SystemTime::now() - Duration::from_secs(3600)
@@ -61,8 +60,8 @@ fn go(root: &Path) {
 
 #[test]
 fn failed_capture_rebuilds_days_on_creation_but_retitle_waits_for_recovery() {
-    let a = Day(20261213);
-    let b = Day(20261214);
+    let a = Day::from_ordinal(20261213).unwrap();
+    let b = Day::from_ordinal(20261214).unwrap();
     for create in [false, true] {
         let root = graph();
         let name = "pages/Outside.md";
@@ -98,13 +97,15 @@ fn failed_capture_rebuilds_days_on_creation_but_retitle_waits_for_recovery() {
             if create { vec![b] } else { original }
         );
         assert_eq!(
-            store.journal_id(if create { b } else { a }, false).as_str(),
+            store
+                .day_file_or_proposal(if create { b } else { a })
+                .as_str(),
             name
         );
         assert_ne!(store.refresh(Depth::Bytes).unwrap(), before);
         assert_eq!(store.journal_days(), [b]);
-        assert_eq!(store.journal_id(b, false).as_str(), name);
-        assert_ne!(store.journal_id(a, false).as_str(), name);
+        assert_eq!(store.day_file_or_proposal(b).as_str(), name);
+        assert_ne!(store.day_file_or_proposal(a).as_str(), name);
         store.close();
     }
 }
@@ -163,7 +164,13 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         let hook = pause();
         *store.graph.discovery_walk_pause.lock().unwrap() = Some(Arc::clone(&hook));
         let lookup = Arc::clone(&store);
-        let lookup = std::thread::spawn(move || lookup.page_named(Request::legacy(name, kind)));
+        let lookup = std::thread::spawn(move || {
+            let address = match kind {
+                PageKind::Page => tine_names::persisted_page(name),
+                PageKind::Journal => tine_names::persisted_journal(name),
+            };
+            lookup.page_named(&address)
+        });
         wait_hook(&hook);
         *store.graph.discovery_walk_pause.lock().unwrap() = None;
         let mut config = (*store.graph.current_config()).clone();
@@ -272,10 +279,7 @@ fn assert_once(store: &Store, name: &str, text: &str) {
         found[0].document.roots[0].raw().contains(text),
         "{name} holds the saved bytes"
     );
-    assert!(matches!(
-        view.resolve(Request::legacy(name, PageKind::Page)),
-        Resolved::Existing { .. }
-    ));
+    assert!((view.resolve(&tine_names::persisted_page(name))).is_existing());
     assert_eq!(
         view.inventory(crate::InventoryScope::All)
             .0
@@ -503,19 +507,36 @@ fn day_answers(store: &Store) -> Vec<String> {
     let mut days = store.journal_days();
     days.sort();
     let mut out = vec![format!("indexed days {days:?}")];
-    for day in [Day(20261102), Day(20261103)] {
+    for day in [
+        Day::from_ordinal(20261102).unwrap(),
+        Day::from_ordinal(20261103).unwrap(),
+    ] {
         out.push(format!(
             "{day:?}: active {}, index {}",
-            store.journal_id(day, true).as_str(),
-            store.journal_id(day, false).as_str()
+            store.journal_feed_file(day).unwrap().as_str(),
+            store.day_file_or_proposal(day).as_str()
         ));
     }
     for name in ["Nov 2nd, 2026", "Nov 3rd, 2026"] {
         for is_journal in [false, true] {
-            out.push(format!(
-                "{name} ({is_journal}): {:?}",
-                view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))
-            ));
+            let target = view.resolve(&if is_journal {
+                tine_names::persisted_journal(name)
+            } else {
+                tine_names::persisted_page(name)
+            });
+            let image = if let Some(id) = target.claimant() {
+                format!(
+                    "Existing {{ id: {id:?}, alternates: {:?} }}",
+                    target.alternates()
+                )
+            } else if target.is_alias() {
+                format!("Alias {{ owners: {:?} }}", target.alias_owners())
+            } else if let Some(proposal) = target.proposal() {
+                format!("Absent {{ id: {:?} }}", proposal.path())
+            } else {
+                "Absent".to_owned()
+            };
+            out.push(format!("{name} ({is_journal}): {image}"));
         }
     }
     out
@@ -823,7 +844,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     );
     let today = tine_config::date::JournalDate::today().title();
     assert!(store
-        .page_named(Request::legacy(&today, PageKind::Journal))
+        .page_named(&tine_names::persisted_journal(&today))
         .unwrap()
         .is_none());
     fs::remove_file(&held).unwrap();

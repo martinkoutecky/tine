@@ -80,7 +80,7 @@ fn sample(root: &Path) -> Vec<String> {
                     continue;
                 }
                 let entry = seen
-                    .entry(tine_names::page_key(&r.name))
+                    .entry(tine_names::page_key(&r.name).into_string())
                     .or_insert_with(|| (r.name.clone(), BTreeSet::new(), true));
                 entry.1.insert(i);
                 entry.2 &= r.rule == "explicit_tag";

@@ -1,5 +1,5 @@
 import { backend } from "../backend";
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -125,7 +125,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       const crumb = after.root.querySelector(".ref-breadcrumb")!;
       expect(crumb.textContent).not.toContain("**");
       expect(crumb.querySelector(".page-ref")?.textContent).toContain("Work");
-      mainPaneRouter.openPageTarget(pageTarget({ name: "Tasks", pageKind: "page" }));
+      mainPaneRouter.openPageTarget(fromRow({ name: "Tasks", pageKind: "page" }));
       const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
         id: "pages/Work.md", name: "Work", title: "Work", kind: "page", pre_block: null, blocks: [], read_only: false, guide: false,
       });

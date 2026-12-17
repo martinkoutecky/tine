@@ -9,7 +9,8 @@ import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
-import { pageTarget, open as openAt, whereOf, type Where } from "../navigation";
+import { fromRow } from "../names";
+import { open as openAt, whereOf, type Where } from "../navigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -61,7 +62,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   // today's journal beside the current page. The grid applies it to its day,
   // and the trigger's plain click toggles the picker instead.
   const pickDate = (date: Date, where: Exclude<Where, "tab">) => {
-    openAt(pageTarget({ name: journalTitle(date), pageKind: "journal" }), where);
+    openAt(fromRow({ name: journalTitle(date), pageKind: "journal" }), where);
     setOpen(false);
   };
   const matches = journalClock.matches;

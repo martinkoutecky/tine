@@ -3,12 +3,11 @@
 //! References panel lists ([`crate::query::page_counts`]).
 use crate::store::WholeGraph;
 use tine_names::PageKind;
-use tine_names::Request;
 
 impl WholeGraph {
     /// The counts All pages shows, unfiltered (A14), as `(files, references)`:
     /// - `files`: one row per file that owns its name (the first claimant of
-    ///   its kind, [`WholeGraph::resolve`]'s `id`), by graph-relative path. A
+    ///   its kind, [`WholeGraph::resolve`]'s claimant), by graph-relative path. A
     ///   non-owner twin has no row, so All pages shows a dash for it
     ///   (D-20261102-CM4 A13): its name opens the owner's panel.
     /// - `references`: one row per reference-only page (`inventory(All)`'s
@@ -22,17 +21,18 @@ impl WholeGraph {
         let counts = crate::query::page_counts::referring_block_counts(&self.graph);
         let count = |name: &str, journal: bool| {
             counts
-                .get(&(journal, tine_names::page_key(name)))
+                .get(&(journal, tine_names::page_key(name).into_string()))
                 .map_or(0, |&n| n as usize)
         };
         let mut files = Vec::new();
+        let inv = self.names();
         for entry in self.list.iter() {
             let Some(path) = entry.rel_path.as_ref() else {
                 continue;
             };
-            let owner = match self.resolve(Request::legacy(&entry.name, entry.kind)) {
-                tine_names::Resolved::Existing { id, .. } => id,
-                _ => continue,
+            let target = inv.resolve(&tine_names::subject(entry));
+            let Some(owner) = target.claimant() else {
+                continue;
             };
             if owner.as_str() != path.as_str() {
                 continue;
@@ -609,11 +609,11 @@ mod tests {
             .inventory(crate::InventoryScope::All)
             .0
             .iter()
-            .filter_map(|entry| match &entry.target {
-                tine_names::Resolved::Existing { id, .. } => {
-                    Some((id.as_str().to_owned(), entry.name.clone()))
-                }
-                _ => None,
+            .filter_map(|entry| {
+                entry
+                    .target
+                    .claimant()
+                    .map(|id| (id.as_str().to_owned(), entry.name.clone()))
             })
             .collect();
         let mut seen = 0;
@@ -642,7 +642,7 @@ mod tests {
             let key = tine_names::page_key(&names[path]);
             assert_eq!(
                 counts
-                    .get(&(path.starts_with("journals/"), key.clone()))
+                    .get(&(path.starts_with("journals/"), key.as_str().to_owned()))
                     .copied()
                     .unwrap_or(0) as usize,
                 *count,

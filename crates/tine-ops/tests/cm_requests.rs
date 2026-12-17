@@ -585,10 +585,12 @@ fn o3_renaming_a_page_to_its_own_alias_is_one_step() {
     assert!(!after.contains_key("pages/source.md"));
     assert_eq!(after["pages/Short.md"], "alias:: Short, Other\n\n- body\n");
     assert_eq!(after["pages/r.md"], "- [[Short]] [[Short]]\n");
-    match resolve(&store, "Short") {
-        Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/Short.md"),
-        other => panic!("Short is the page now: {other:?}"),
-    }
+    let target = resolve(&store, "Short");
+    assert_eq!(
+        target.claimant().map(tine_names::PageId::as_str),
+        Some("pages/Short.md"),
+        "Short is the page now: {target:?}"
+    );
 }
 
 /// O4: "a moved file with conflict markers needs no rewrite (it moves

@@ -196,11 +196,12 @@ export function readWriterSiteCounts(root) {
   // simulated external edits, out of transaction.rs. Transfer their allowance.
   baseline["crates/tine-store/src/transaction.rs"] -= 5;
   baseline["crates/tine-store/src/transaction/read_checks.rs"] = 5;
-  // The refused-link-scheme list is compiled into tine-core, which answers
-  // membership; its generated-source write moved from the app's build script.
-  // A build output, not a persisted format.
+  // The refused-link-scheme list and export scheme partitions moved into
+  // tine-names, while style_properties.rs stays in tine-core. Both build
+  // scripts write generated Rust into OUT_DIR — build outputs, not persisted formats.
   baseline["src-tauri/build.rs"] -= 1;
   baseline["crates/tine-core/build.rs"] = 1;
+  baseline["crates/tine-names/build.rs"] = 1;
   // The window's twelve localStorage writes moved into the preference door, which writes through one site.
   for (const [file, sites] of [["src/ui.ts", 2], ["src/sidebarSizing.ts", 2], ["src/zoom.ts", 1], ["src/graph.ts", 1],
     ["src/references/view/ExportModal.tsx", 1], ["src/references/view/LinkedReferences.tsx", 1], ["src/components/Macro.tsx", 1],

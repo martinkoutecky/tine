@@ -9,7 +9,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, openBlockInSidebar, rightSidebar, setRightSidebar, type SidebarItem } from "../ui";
 import { RightSidebar } from "./RightSidebar";
@@ -78,10 +78,10 @@ it("reopens and searches each parked spelling even when collection keys collide"
   const { root, dispose } = mount([], dto("Foo"));
   vi.spyOn(ui, "sidebarItemKey").mockReturnValue("collision");
   try {
-    ui.openPageInSidebar("foo");
-    ui.openPageInSidebar("Foo");
+    ui.openSidebarTarget(fromRow({ name: "foo", pageKind: "page" }));
+    ui.openSidebarTarget(fromRow({ name: "Foo", pageKind: "page" }));
     for (const [first, second] of [["foo", "Foo"], ["Foo", "foo"]]) {
-      ui.openPageInSidebar(first);
+      ui.openSidebarTarget(fromRow({ name: first, pageKind: "page" }));
       await Promise.resolve();
       const rows = [...root.querySelectorAll<HTMLElement>("[data-sidebar-surface]")];
       const ids = [first, second].map(name => `sidebar:page:page:${name}`);
@@ -150,7 +150,7 @@ describe("reopening a sidebar block", () => {
     ]);
 
     try {
-      open(pageTarget({ name: openedPage, pageKind: "page", block: uuid }), "sidebar");
+      open(fromRow({ name: openedPage, pageKind: "page", block: uuid }), "sidebar");
       const content = await vi.waitFor(() => {
         const found = root.querySelector<HTMLElement>(".rs-item-body .block-content-wrapper");
         expect(found?.textContent).toBe(openedText);
@@ -188,11 +188,11 @@ describe("reopening a sidebar block", () => {
     const body = () => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent;
     try {
       await indexTwins(name, owner.id, held.id);
-      open(pageTarget({ ...target, path: held.id }), "sidebar");
+      open(fromRow({ ...target, path: held.id }), "sidebar");
       await expect.poll(body).toBe(held.blocks[0].raw);
       expect(getPage).not.toHaveBeenCalled();
 
-      open(pageTarget({ ...target, path: undefined }), "sidebar");
+      open(fromRow({ ...target, path: undefined }), "sidebar");
       await expect.poll(body).toBe(owner.blocks[0].raw);
 
       expect(loadSingle(held)).toBeNull();
@@ -213,7 +213,7 @@ describe("reopening a sidebar block", () => {
     try {
       await indexTwins(name, winner.id, other.id);
       startEditing(other.blocks[0].id, 0);
-      open(pageTarget({ name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
+      open(fromRow({ name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
       await expect.poll(() => getPage.mock.calls).toEqual([[name, "page"]]);
       await expect.poll(() => root.textContent).toContain("This block is no longer available.");
       expect(root.textContent).not.toContain(winner.blocks[0].raw);
@@ -231,7 +231,7 @@ describe("reopening a sidebar block", () => {
     const getPage = vi.spyOn(backend(), "getPage");
     const { root, dispose } = mount([], held);
     try {
-      open(pageTarget({ name: held.name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
+      open(fromRow({ name: held.name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
       await expect.poll(() => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent).toBe(held.blocks[0].raw);
       expect(getPage).not.toHaveBeenCalled();
     } finally {
@@ -248,7 +248,7 @@ describe("reopening a sidebar block", () => {
     ], { ...page, name: "Other page", title: "Other page", blocks: [] });
     try {
       expect(rightSidebar()[0]).toMatchObject({ blockPos: [0] });
-      open(pageTarget({ name: page.name, pageKind: "page", block: "sidebar-second", path: file }), "sidebar");
+      open(fromRow({ name: page.name, pageKind: "page", block: "sidebar-second", path: file }), "sidebar");
       await expect.poll(() => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent).toBe("Second block");
       expect(rightSidebar()).toHaveLength(1);
     } finally {

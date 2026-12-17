@@ -165,7 +165,9 @@ fn l8_03_watcher_arrival_protects_the_asset_and_removal_releases_it() {
         .collect();
     assert_eq!(after, before);
     assert_eq!(
-        store.journal_id(tine_store::Day(20261002), false).as_str(),
+        store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20261002).unwrap())
+            .as_str(),
         KEEPER
     );
     assert_eq!(

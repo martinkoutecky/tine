@@ -54,7 +54,6 @@ mod inventory_adapter_tests {
         page_inventory_wire, page_modified_wire, resolve_name, PageInventoryWire, ResolvedWire,
     };
     use tine_names::PageId;
-    use tine_names::{PageKind, Request};
     use tine_store::SaveBase;
     use tine_store::WholeGraph;
 
@@ -422,7 +421,7 @@ mod inventory_adapter_tests {
             let entries: Vec<_> = wire.entries.iter().filter(|e| e.key == key).collect();
             assert_eq!(entries.len(), 1, "one entry for {key}");
             let resolved =
-                ResolvedWire::from(view.resolve(Request::legacy(&entries[0].name, PageKind::Page)));
+                ResolvedWire::from(&view.resolve(&tine_names::persisted_page(&entries[0].name)));
             assert_eq!(
                 serde_json::to_string(&entries[0].target).unwrap(),
                 serde_json::to_string(&resolved).unwrap(),

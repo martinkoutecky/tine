@@ -18,7 +18,10 @@ fn detached_export_hydration_carries_comment_roots_and_replies() {
     let whole = store.whole_graph().unwrap();
     let mut membership = Vec::new();
     for (id, query) in [("comment-id", "(task TODO)"), ("reply-id", "(task DONE)")] {
-        let preview = whole.preview_block(id, 100).unwrap().unwrap();
+        let preview = whole
+            .preview_block(&tine_text::authored::IdOperand::exact(id), 100)
+            .unwrap()
+            .unwrap();
         let batch = whole
             .export_query_subtrees(&[tine_core::query::QueryExportSpec {
                 key: id.into(),
@@ -49,7 +52,10 @@ fn detached_export_hydration_carries_comment_roots_and_replies() {
     let body = whole.corpus(Some("Source"), true).pages[0].document.roots[0]
         .uuid
         .to_string();
-    let preview = whole.preview_block(&body, 100).unwrap().unwrap();
+    let preview = whole
+        .preview_block(&tine_text::authored::IdOperand::exact(&body), 100)
+        .unwrap()
+        .unwrap();
     assert_ne!(
         serde_json::to_value(&preview.group.blocks[0]).unwrap()["comment"],
         true
@@ -353,7 +359,9 @@ fn a_query_home_with_comments_off_contains_only_the_published_body_and_its_ids()
     assert!(!rows.is_empty());
     while let Some(row) = rows.pop() {
         assert!(
-            core.preview_block(row.id.as_str(), 100).unwrap().is_some(),
+            core.preview_block(&tine_text::authored::IdOperand::exact(row.id.as_str()), 100)
+                .unwrap()
+                .is_some(),
             "live query row resolves to the published body"
         );
         rows.extend(&row.children);

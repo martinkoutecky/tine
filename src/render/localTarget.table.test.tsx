@@ -11,7 +11,10 @@ import table from "../../fixtures/local-target-cases.json";
 import { InlineText } from "./inline";
 import { initParser, parseBlock } from "./parse";
 import { urlDest } from "./urlDest";
-import { filePathUrl, resolvedFilePath } from "./relativeFileLink";
+import {
+  filePathUrl, localTarget, resolveFileTarget,
+  type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin,
+} from "../names";
 import type { Inline } from "./ast";
 import { backend } from "../backend";
 import * as panes from "../navigation/panes";
@@ -23,7 +26,6 @@ import { pageIdentityKey } from "../pageIdentity";
 import { iconImage } from "../pageIconImage";
 import { rawHtmlPresentation } from "./htmlSanitize";
 import { mediaKind, type MediaKind } from "../media";
-import { localTarget, type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin } from "../localTarget";
 
 interface Row {
   id: string;
@@ -121,8 +123,8 @@ function mediaOf(t: LocalTarget): MediaKind | null {
 
 function resolved(r: LocalRoute): string {
   if (r.kind === "drive") return r.path;
-  if (r.kind === "outside_file") return resolvedFilePath({ kind: "outside", reason: r.reason, path: r.path }, ROOT);
-  if (r.kind === "graph_file") return resolvedFilePath({ kind: "graph", path: r.path }, ROOT);
+  if (r.kind === "outside_file") return resolveFileTarget({ kind: "outside", reason: r.reason, path: r.path }, ROOT);
+  if (r.kind === "graph_file") return resolveFileTarget({ kind: "graph", path: r.path }, ROOT);
   throw new Error(`not a file route: ${r.kind}`);
 }
 

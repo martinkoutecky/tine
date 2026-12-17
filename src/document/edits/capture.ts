@@ -1,6 +1,7 @@
 import { localDayKey } from "../../journal";
+import { operation, type CaptureCommand } from "../../names";
 import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
-import { type Format, type PageKind } from "../../types";
+import { type Format } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
 import { loadedPage, formatForPage, doc } from "../model";
 import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
@@ -59,7 +60,7 @@ export async function appendToJournalDay(
   arm: (before: string | null) => Promise<boolean>,
   inserted?: (ids: string[]) => void,
 ): Promise<boolean> {
-  return captureOutlineInto(owner => namedCaptureTarget(day, "journal", owner, false), parseOutline(markdown), inserted, async () => {
+  return captureOutlineInto(owner => admitCaptureCommand(operation("capture-legacy-journal", day), owner), parseOutline(markdown), inserted, async () => {
     let before = baseRevFor(day);
     for (let attempt = 0; before !== undefined && attempt < 3; attempt++) {
       if (!(await arm(before))) return false;
@@ -87,7 +88,7 @@ export async function captureToPage(
   const name = title.trim();
   if (!name) return false;
   const nodes = parseOutline(markdown);
-  return captureOutlineInto(owner => namedCaptureTarget(name, "page", owner, true),
+  return captureOutlineInto(owner => admitCaptureCommand(operation("capture-typed", name), owner),
     shape ? shape(nodes) : nodes, (ids, page) => inserted?.(page, ids));
 }
 
@@ -105,21 +106,22 @@ export async function appendQueryBlock(
   const name = page.trim();
   if (!name || !query.trim()) return false;
   // The same definition already at the root is not added twice: re-sharing an unchanged selection to the same folder.
-  return captureOutlineInto(owner => namedCaptureTarget(name, "page", owner, false), (format, roots) => {
+  return captureOutlineInto(owner => admitCaptureCommand(operation("capture-computed", name), owner), (format, roots) => {
     const raw = queryBlockRaw(query, properties, format);
     return roots.includes(raw) ? null : [{ raw, children: [] }];
   });
 }
 
-async function namedCaptureTarget(name: string, kind: PageKind, owner: Owner, typed: boolean): Promise<AdmittedPage | null> {
-  const admitted = await admitPageFile(name, kind, owner, captureEmptyPage(name, kind));
+async function admitCaptureCommand(command: CaptureCommand, owner: Owner): Promise<AdmittedPage | null> {
+  const { name, pageKind, followAdmitted } = command;
+  const admitted = await admitPageFile(name, pageKind, owner, captureEmptyPage(name, pageKind));
   if (admitted.kind === "stale") return null;
   if (admitted.kind === "refused") {
     reportPageLoadRefusal(admitted.refusal, "Nothing was captured into it.");
     return null;
   }
-  // Computed names still address their own slot after named admission.
-  return typed || admitted.target.name === name ? admitted.target : { name, file: null };
+  // Computed names and legacy journal labels retain their own slot after admission.
+  return followAdmitted || admitted.target.name === name ? admitted.target : { name, file: null };
 }
 
 /** Append outline nodes to an admitted page and flush immediately. `inserted`

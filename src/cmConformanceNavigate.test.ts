@@ -73,6 +73,7 @@ async function runCase(c: Case): Promise<string[]> {
   // graph.ts: setJournalFormats(meta.journal_page_title_format, meta.journal_file_name_format).
   journal.setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
   const index = await import("./pageIndex");
+  const names = await import("./names");
   // Each graph gets fresh inventory state without reinitializing the module tree.
   index.resetPageIndex();
   index.installPageIndex();
@@ -88,10 +89,10 @@ async function runCase(c: Case): Promise<string[]> {
       diffs.push(`frontend date [[${s}]]: native ${showWant(want.day)}, frontend ${showDay(day)}`);
     }
     if (conflicts.has(want.model[1])) continue;
-    // PageRef: link = linkTarget(name); openPage(link.name, link.kind) -> the
-    // router's openPageTarget: a page-kind route opens navigationTarget(name).
-    const link = index.linkTarget(s);
-    const route = link.kind === "page" ? index.navigationTarget(link.name) : link;
+    // PageRef: link = writtenDestination(name); openPage(link.name, link.kind) -> the
+    // router's openPageTarget: a page-kind route opens canonicalLink(name).
+    const link = names.writtenDestination(s);
+    const route = link.kind === "page" ? names.canonicalLink(link.name) : link;
     const kind = route.kind;
     const routed = route.name;
     const opened = c.open[routed]?.[kind];
@@ -122,14 +123,14 @@ async function runCase(c: Case): Promise<string[]> {
       const want = at[kind];
       const target = index.resolvedTarget(name, kind);
       if (!target || target.kind === "absent") continue;
-      const first = index.ownerPath(target);
+      const first = names.ownerFileOf(target);
       if (first !== want) {
         diffs.push(`frontend owner ownerPath ${kind} [[${name}]]: backend opens ${want}, ownerPath gives ${first}`);
       }
     }
     const want = at.page;
     if (!want || index.resolvedTarget(name, "page")?.kind === "absent") continue;
-    const named = index.navigationName(name);
+    const named = names.canonicalDisplay(name);
     const wantName = index.pageNameForPath(want);
     if (named !== wantName) {
       diffs.push(`frontend owner navigationName [[${name}]]: backend opens ${want} (${wantName}), frontend names ${named}`);

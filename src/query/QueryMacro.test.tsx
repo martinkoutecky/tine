@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1633,7 +1633,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       // No routed page and no configured home: OG falls back to today.
       await vi.waitFor(() => expect(run).toHaveBeenCalled());
       expect(run.mock.calls.at(-1)![2]?.current_page).toBe(journalTitle(new Date()));
-      currentRouter().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      currentRouter().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       await vi.waitFor(() => expect(run.mock.calls.at(-1)![2]?.current_page).toBe("Elsewhere"));
       expect(run.mock.calls.map((call) => call[2]?.current_page)).not.toContain("Sheet");
     } finally {

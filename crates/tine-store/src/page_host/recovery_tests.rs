@@ -4,8 +4,7 @@ use super::*;
 use crate::{PageHost, Store};
 use std::fs;
 use std::sync::Condvar;
-use tine_names::Resolved;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 struct Pause(crate::store::TestPause);
 
@@ -138,14 +137,14 @@ fn recovered_page_at_depth(depth: Option<crate::Depth>, cold: bool) {
         },
     };
     read.join().unwrap();
-    let resolved = view.resolve(Request::legacy("Old", PageKind::Page));
+    let resolved = view.resolve(&tine_names::persisted_page("Old"));
     let after = store.diagnostics();
     // Clean up before asserting, including the fail-before path.
     *store.host_publication_pause.lock().unwrap() = None;
     host.stop();
     store.close();
     assert!(
-        matches!(resolved, Resolved::Existing { .. }),
+        (resolved).is_existing(),
         "{depth:?} cold={cold}: recovered page missing: {resolved:?}"
     );
     assert_eq!(
@@ -274,19 +273,26 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
     }
     pause.resume();
     let (view, released) = read.join().unwrap();
-    let resolved = view.resolve(Request::legacy("Recovered", PageKind::Page));
+    let resolved = view.resolve(&tine_names::persisted_page("Recovered"));
     if check {
         let format = store.graph.current_journal_format();
         let title = format.title(format.parse_stem("2026_06_26").unwrap());
-        assert!(
-            matches!(view.resolve(Request::legacy(&title, PageKind::Journal)), Resolved::Existing { id, others, .. }
-            if id.as_str() == "journals/2026_06_26.md"
-            && others.iter().any(|id| id.as_str() == "journals/2026_06_26.org"))
-        );
+        {
+            let target = view.resolve(&tine_names::persisted_journal(&title));
+            assert_eq!(
+                target.claimant().map(PageId::as_str),
+                Some("journals/2026_06_26.md")
+            );
+            assert!(target
+                .alternates()
+                .iter()
+                .any(|id| id.as_str() == "journals/2026_06_26.org"));
+        }
     }
     store.close();
-    assert!(
-        matches!(&resolved, Resolved::Existing { id, .. } if *id == page),
+    assert_eq!(
+        resolved.claimant(),
+        Some(&page),
         "recovered page missing: {resolved:?}"
     );
     // Rescan lists once to build and once to recheck stamps before swapping.
@@ -382,13 +388,11 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
             None => drop(store.plan_view().unwrap()),
         }
         assert!(
-            matches!(
-                store
-                    .whole_graph()
-                    .unwrap()
-                    .resolve(Request::legacy(&title, PageKind::Page)),
-                Resolved::Existing { .. }
-            ),
+            (store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page(&title)))
+            .is_existing(),
             "{depth:?}: external title is published before return"
         );
     }

@@ -11,7 +11,6 @@ use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tine_names::Request;
 use tine_names::{FileId, PageId, PageKind};
 use tine_text::doc::page_parse_calls;
 
@@ -197,11 +196,11 @@ fn a_config_change_applies() {
     assert_eq!(
         format!(
             "{:?}",
-            view.resolve(Request::legacy("Nov 23rd, 2026", PageKind::Journal))
+            view.resolve(&tine_names::persisted_journal("Nov 23rd, 2026"))
         ),
         format!(
             "{:?}",
-            open(&files).resolve(Request::legacy("Nov 23rd, 2026", PageKind::Journal))
+            open(&files).resolve(&tine_names::persisted_journal("Nov 23rd, 2026"))
         )
     );
     assert_opens_alike(&view, &files);

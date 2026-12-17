@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -170,7 +170,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       });
       expect(middleDefaultPrevented(header)).toBe(true);
 
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(header);
       expect(tabsCount()).toBe(before + 1);
@@ -210,7 +210,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
       expect(middleDefaultPrevented(header)).toBe(true);
 
       vi.useFakeTimers();
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       header.dispatchEvent(touch("pointerdown"));
       vi.advanceTimersByTime(LONG_PRESS_DELAY);
       expect(contextMenu()).toMatchObject({ kind: "page", name: "Backlink Owner" });
@@ -273,7 +273,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         return el!;
       });
       expect(head.getAttribute("data-ref")).toBe("ns");
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(head);
       expect(tabsCount()).toBe(before + 1);
@@ -306,7 +306,7 @@ describe("namespace links follow the gesture contract (GH #207)", () => {
         expect(found.length).toBe(3);
         return found;
       });
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(links[0]);
       expect(tabsCount()).toBe(before + 1);
@@ -416,7 +416,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(title);
       expect(tabsCount()).toBe(before + 1);
@@ -460,7 +460,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Body hit");
         return el!;
       });
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);
@@ -499,7 +499,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
         expect(el?.textContent).toContain("Twin");
         return el!;
       });
-      current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
+      current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
       let before = tabsCount();
       auxMiddle(row);
       expect(tabsCount()).toBe(before + 1);
@@ -603,7 +603,7 @@ describe("page title ctrl-click matches the contract (GH #207)", () => {
       pre_block: null,
       blocks: [{ id: "twin-b", raw: "Body", collapsed: false, children: [] }],
     });
-    paneRouter("main").openPageTarget(pageTarget({ name: "Twin", pageKind: "page" }), { inPlace: true });
+    paneRouter("main").openPageTarget(fromRow({ name: "Twin", pageKind: "page" }), { inPlace: true });
     const m = mount(() => <PageView />);
     try {
       const title = await vi.waitFor(() => {

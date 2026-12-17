@@ -2,7 +2,7 @@
 //! OG `merge-pages!`), and namespaced `title::` pages rebind on rename (GH #451).
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::Store;
 
@@ -108,10 +108,7 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
         "the merged source stays recoverable in graph trash"
     );
     let graph = store.whole_graph().unwrap();
-    assert!(matches!(
-        graph.resolve(Request::legacy("Old", PageKind::Page)),
-        tine_names::Resolved::Absent { .. }
-    ));
+    assert!((graph.resolve(&tine_names::persisted_page("Old"))).is_absent());
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
@@ -151,13 +148,11 @@ fn rename_merge_keeps_survivor_identity_and_joins_aliases() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
-        match graph.resolve(Request::legacy(name, PageKind::Page)) {
-            tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
-            tine_names::Resolved::Alias { owners, .. } => {
-                assert_eq!(owners[0].as_str(), "pages/New.md", "{name}")
-            }
-            tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),
-        }
+        let target = graph.resolve(&tine_names::persisted_page(name));
+        let owner = target
+            .file()
+            .unwrap_or_else(|| panic!("{name} lost its page"));
+        assert_eq!(owner.as_str(), "pages/New.md", "{name}");
     }
     assert_eq!(
         read(&root, "pages/Ref.md"),
@@ -259,10 +254,7 @@ fn namespaced_title_pages_rebind_their_own_title_on_rename() {
     let graph = store.whole_graph().unwrap();
     for name in ["Arch", "Arch/Sub", "Arch/Loose"] {
         assert!(
-            matches!(
-                graph.resolve(Request::legacy(name, PageKind::Page)),
-                tine_names::Resolved::Existing { .. }
-            ),
+            (graph.resolve(&tine_names::persisted_page(name))).is_existing(),
             "{name}"
         );
     }
@@ -288,10 +280,7 @@ fn plain_merge_never_carries_the_source_title_into_the_survivor_header() {
     assert!(merged.starts_with("note:: kept\n"), "{merged}");
     assert!(merged.contains("-\n  title:: Source"), "{merged}");
     let graph = store.whole_graph().unwrap();
-    assert!(matches!(
-        graph.resolve(Request::legacy("dst", PageKind::Page)),
-        tine_names::Resolved::Existing { .. }
-    ));
+    assert!((graph.resolve(&tine_names::persisted_page("dst"))).is_existing());
     drop(host);
     drop(store);
     fs::remove_dir_all(root).unwrap();
@@ -447,11 +436,10 @@ fn org_merge_keeps_the_source_directives() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept"] {
-        let owner = match graph.resolve(Request::legacy(name, PageKind::Page)) {
-            tine_names::Resolved::Existing { id, .. } => id,
-            tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
-            tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),
-        };
+        let target = graph.resolve(&tine_names::persisted_page(name));
+        let owner = target
+            .file()
+            .unwrap_or_else(|| panic!("{name} lost its page"));
         assert_eq!(owner.as_str(), "pages/New.org", "{name}");
     }
     drop(store);

@@ -576,41 +576,27 @@ impl ChangeFeed {
         // `candidate.path != path`, so the stale claimant outlived every
         // edit and the journal reconcile read `""` (ENOENT) as unreadable.
         let root = &self.graph.root;
-        let claimants = Arc::new(
-            claimants
-                .iter()
-                .map(|(key, entries)| {
-                    let entries = entries
-                        .iter()
-                        .cloned()
-                        .map(|mut entry| {
-                            if entry.rel_path.is_some() {
-                                entry.path = root.join(entry.rel_path_str());
-                            }
-                            entry
-                        })
-                        .collect();
-                    (key.clone(), entries)
-                })
-                .collect(),
-        );
         let config = self.config.read().unwrap().clone();
+        let physical = Arc::new(tine_names::PhysicalClaims::from_checkpoint_maps(
+            root,
+            &claimants,
+            &name_by_path,
+        ));
         let (evaluator, list) = self
             .graph
             .checkpoint_install(graph, (*config.config).clone())?;
         let journal_format = self.graph.current_journal_format();
-        let names = tine_names::NameClaims::new(
+        let names = tine_names::Claims::new(
             root.clone(),
             Arc::clone(&config.config),
             Arc::clone(&journal_format),
-            claimants,
-            name_by_path,
+            physical,
             evaluator.real_page_owners(),
             evaluator.alias_relation().claims().clone(),
             Arc::default(),
         );
         *self.journal_ids.lock().unwrap() =
-            journal_ids_from_entries(&config.config.journals_dir, list.iter());
+            tine_names::DayIndex::from_entries(&config.config.journals_dir, list.iter(), false);
         let mut state = self.state.lock().unwrap();
         state.rev += 1;
         let mut snapshot = Snapshot {
@@ -1102,11 +1088,12 @@ impl Publisher {
             }
         }
         racy.sort();
+        let (claimants, name_by_path) = snapshot.names.physical().checkpoint_maps();
         Ok((
             Body {
                 graph,
-                claimants: Arc::clone(snapshot.names.claimants()),
-                name_by_path: Arc::clone(snapshot.names.name_by_path()),
+                claimants: Arc::new(claimants),
+                name_by_path: Arc::new(name_by_path),
                 stamps,
                 racy,
             },

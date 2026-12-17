@@ -44,7 +44,7 @@
 //! installed.
 
 use super::entry_identity::{fold_leaf, Identity, Memo, Spellings};
-use super::page_identity::{list_graph_pages, list_graph_pages_kind, listed_entry, page_claimants};
+use super::page_identity::{list_graph_pages, list_graph_pages_kind, listed_entry};
 use super::*;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -326,7 +326,7 @@ impl Graph {
         entry: &PageEntry,
         except: Option<&Path>,
     ) -> Option<PathBuf> {
-        let claim = |e: &PageEntry| claimant_key(&(e.kind, tine_names::page_key(&e.name)));
+        let claim = |e: &PageEntry| (e.kind == PageKind::Journal, tine_names::page_key(&e.name));
         self.unindexed_held_keys().into_iter().find_map(|key| {
             let path = self.root.join(self.held.spellings().spelling(&key));
             if path == entry.path || except == Some(path.as_path()) {

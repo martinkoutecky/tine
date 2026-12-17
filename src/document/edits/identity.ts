@@ -1,5 +1,6 @@
 import { type BlockDto, type Format, type PageKind } from "../../types";
-import { authoredBlockClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
+import { bindPageClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
+import { authored, exactAuthoredId, exactClaims } from "../../names";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
@@ -10,7 +11,7 @@ import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../render/parse";
 
 export { existingBlockId } from "../../blockIdentity";
-import { blockDtoExternalId, existingBlockId, isBlockRefUuid } from "../../blockIdentity";
+import { existingBlockId, isBlockRefUuid } from "../../blockIdentity";
 
 /** The identity other blocks and persisted UI state must use for a loaded node.
  * A freshly-created node keeps its transient `b…` store key for the whole live
@@ -101,10 +102,13 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
     return id && node && node.page === ref.page && existingBlockId(node.raw, formatForBlock(id)) === null ? id : null;
   }
 
-  const claims = authoredBlockClaims(ref.page, ref.uuid);
+  const bound = bindPageClaims(ref.page, ref.pageKind, ref.path);
+  if (!bound) return null;
+  const claims = exactClaims(bound, exactAuthoredId(ref.uuid))();
   // A second authored claimant is ambiguous. Never guess, and never rewrite
   // either block merely because a route exposed the conflict.
-  if (claims?.size) return claims.size === 1 ? claims.values().next().value! : null;
+  if (claims.kind === "one") return claims.block;
+  if (claims.kind === "many") return null;
 
   const runtime = doc.byId[ref.uuid];
   if (!runtime || runtime.page !== ref.page) return null;
@@ -117,7 +121,7 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
  * reference or embed row (GH #748), shared by the mounted row and the fold
  * commands (GH #1032). */
 export function liveDtoBlock(dto: Pick<BlockDto, "id" | "properties">, source: { page: string; kind: PageKind; path?: string }): string | null {
-  const id = resolveBlockRef({ uuid: blockDtoExternalId(dto), page: source.page, pageKind: source.kind, ...(source.path ? { path: source.path } : {}) }, { navigation: true });
+  const id = resolveBlockRef({ uuid: authored(dto).external, page: source.page, pageKind: source.kind, ...(source.path ? { path: source.path } : {}) }, { navigation: true });
   return id === dto.id ? id : null;
 }
 

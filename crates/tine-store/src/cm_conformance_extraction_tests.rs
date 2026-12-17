@@ -364,7 +364,7 @@ fn evidence(text: &str, is_org: bool) -> (Vec<Occ>, BTreeSet<String>) {
                 continue;
             }
             out.push(Occ {
-                key,
+                key: key.into_string(),
                 form: form(raw, at, end),
                 rule: r.rule,
             });
@@ -460,7 +460,9 @@ fn harvest(text: &str, out: &mut BTreeSet<String>) {
 fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> {
     let mut by_key: BTreeMap<String, String> = BTreeMap::new();
     for c in candidates {
-        by_key.entry(page_key(c)).or_insert_with(|| c.clone());
+        by_key
+            .entry(page_key(c).into_string())
+            .or_insert_with(|| c.clone());
     }
     by_key.retain(|k, _| !k.is_empty());
     let keys: Vec<String> = by_key.keys().cloned().collect();
@@ -529,7 +531,11 @@ fn compare(text: &str, is_org: bool, show: bool) -> PageResult {
     let rn = renamed(text, is_org, &candidates);
     let referrer: BTreeSet<String> = names
         .iter()
-        .flat_map(|n| namespace_refs(n).map(page_key).collect::<Vec<_>>())
+        .flat_map(|n| {
+            namespace_refs(n)
+                .map(|s| page_key(s).into_string())
+                .collect::<Vec<_>>()
+        })
         .collect();
     let rewrites: BTreeSet<String> = rn.iter().map(|o| o.key.clone()).collect();
     let mut left: BTreeMap<(String, String), Vec<&'static str>> = BTreeMap::new();
@@ -601,7 +607,7 @@ fn rename_scanner_vs_reference_evidence() {
                     .reference_source()
                     .explicit
                     .iter()
-                    .map(|r| page_key(&r.name))
+                    .map(|r| page_key(&r.name).into_string())
                     .collect();
                 out.push(json!({"raw": b.raw(), "refs": keys}));
                 walk(&b.children, out);

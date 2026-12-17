@@ -501,7 +501,7 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
             &|| {},
         )
         .unwrap();
-        assert!(first.single(&store).unwrap().is_none());
+        assert!(first.single_target(&store).unwrap().is_none());
         let mut first = Some(first);
         Attempt::run(Attempt::RENAME, |a| {
             multi_rename(
@@ -977,7 +977,7 @@ fn a_hosted_rename_routes_by_the_plan_shape() {
             &|| {},
         )
         .unwrap();
-        let single = plan.single(&store).unwrap();
+        let single = plan.single_target(&store).unwrap();
         let single = single.map(|source| source.as_str().to_owned());
         (single, plan.input())
     };
@@ -1817,9 +1817,9 @@ fn reference_only_source_renames_referrers_using_proposed_md_leaf() {
         &|| {},
     )
     .unwrap();
-    // Exercises the reference-only single-page proposal path in RenamePlan::single.
+    // Exercises the reference-only single-page proposal path in RenamePlan::single_target.
     assert_eq!(
-        plan.single(&store).unwrap(),
+        plan.single_target(&store).unwrap(),
         Some(PageId::from("pages/Missing.md"))
     );
     hosted(&store, |host| {

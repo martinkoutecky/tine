@@ -60,10 +60,6 @@ export function assetKey(filename: string): string {
   return readAssetKey(filename);
 }
 
-export function hlsPageName(filename: string): string {
-  return `hls__${assetKey(filename)}`;
-}
-
 export const HL_COLOR_BG: Record<string, string> = {
   yellow: "rgba(255, 226, 86, 0.45)",
   green: "rgba(116, 226, 130, 0.45)",

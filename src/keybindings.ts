@@ -1,4 +1,4 @@
-import { pageTarget } from "./routeTypes";
+import { fromRow } from "./names";
 import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
@@ -83,7 +83,7 @@ export function goAdjacentJournal(dir: 1 | -1): void {
   const anchor = current.kind === "page" && current.pageKind === "journal"
     ? parseJournalTitle(current.name) ?? journalClock.now()
     : journalClock.now();
-  open(pageTarget({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
+  open(fromRow({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();

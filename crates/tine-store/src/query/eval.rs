@@ -566,12 +566,10 @@ pub(crate) fn eval_page(filter: &Filter, ctx: &EvalCtx) -> bool {
                     // operand is normalized the same way (case, NFC): `Ünï`
                     // must find `ünï/child` as every other page-name compare.
                     match (op, value.as_text(), parent.as_deref()) {
-                        (CmpOp::Eq, Some(text), actual) => {
-                            actual.is_some_and(|actual| actual == tine_names::page_key(text))
-                        }
-                        (CmpOp::NotEq, Some(text), actual) => {
-                            actual.is_some_and(|actual| actual != tine_names::page_key(text))
-                        }
+                        (CmpOp::Eq, Some(text), actual) => actual
+                            .is_some_and(|actual| actual == tine_names::page_key(text).as_str()),
+                        (CmpOp::NotEq, Some(text), actual) => actual
+                            .is_some_and(|actual| actual != tine_names::page_key(text).as_str()),
                         _ => eval_optional_text(*op, value, parent.as_deref(), ctx),
                     }
                 }
@@ -754,7 +752,7 @@ fn eval_ref_element(pred: &Filter, name: &str, ctx: &EvalCtx) -> bool {
                     value: Value::Text { text },
                 },
         } => match ctx.ref_classes.class(text) {
-            Some(class) => class.holds(&tine_names::page_key(name), |key| {
+            Some(class) => class.holds(tine_names::page_key(name).as_str(), |key| {
                 ctx.cache.reference_day(key, ctx.config)
             }),
             None => tine_names::page_key(name) == tine_names::page_key(text),
@@ -1144,7 +1142,7 @@ fn eval_page_name(op: CmpOp, value: &Value, page_name: &str, ctx: &EvalCtx) -> b
     let text = value.as_text();
     let names = |text: &str| {
         let requested = tine_names::page_key(text);
-        if ctx.ref_classes.ordinary_claim(&requested) {
+        if ctx.ref_classes.ordinary_claim(requested.as_str()) {
             return !ctx.is_journal && key == requested;
         }
         key == requested
@@ -1160,14 +1158,16 @@ fn eval_page_name(op: CmpOp, value: &Value, page_name: &str, ctx: &EvalCtx) -> b
     match op {
         CmpOp::Eq => text.is_some_and(names),
         CmpOp::NotEq => text.is_some_and(|text| !names(text)),
-        CmpOp::StartsWith => text.is_some_and(|text| key.starts_with(&page_prefix_key(text))),
+        CmpOp::StartsWith => {
+            text.is_some_and(|text| key.as_str().starts_with(&page_prefix_key(text)))
+        }
         // A LIKE pattern keeps its boundary slashes: they are pattern text.
         // Declared different question (I-12, census Q1): this folds a PATTERN
         // to match against the page_key, it does not name a page, so it keeps
         // edge whitespace and slashes that page_key would strip.
         CmpOp::Like => text.is_some_and(|text| {
             ctx.cache
-                .like(&key, &text.to_lowercase().nfc().collect::<String>())
+                .like(key.as_str(), &text.to_lowercase().nfc().collect::<String>())
         }),
         CmpOp::In => listed().unwrap_or(false),
         CmpOp::NotIn => listed().is_some_and(|hit| !hit),
@@ -1180,7 +1180,7 @@ fn eval_page_name(op: CmpOp, value: &Value, page_name: &str, ctx: &EvalCtx) -> b
 fn page_prefix_key(text: &str) -> String {
     match text.strip_suffix('/') {
         Some(head) => format!("{}/", tine_names::page_key(head)),
-        None => tine_names::page_key(text),
+        None => tine_names::page_key(text).into_string(),
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::transaction::WriteEngine;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 #[cfg(unix)]
 use crate::LoadError;
@@ -391,7 +391,7 @@ fn own_config_commit_reloads_format_and_sets_config_changed() {
     assert_eq!(graph.store.config().preferred_format.ext(), "org");
     assert!(graph
         .store
-        .journal_id(crate::Day(20260925), false)
+        .day_file_or_proposal(tine_names::Day::from_ordinal(20260925).unwrap())
         .as_str()
         .ends_with(".org"));
 }
@@ -522,12 +522,18 @@ fn scan_refresh_keeps_journal_day_index_current() {
     graph.write("journals/2026_09_25.org", "* day\n");
     graph.changes();
     assert_eq!(
-        graph.store.journal_id(crate::Day(20260925), false).as_str(),
+        graph
+            .store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20260925).unwrap())
+            .as_str(),
         "journals/2026_09_25.org"
     );
     let view = graph.store.whole_graph().unwrap();
-    assert!(
-        matches!(view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal)), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
+    assert_eq!(
+        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
+            .claimant()
+            .map(tine_names::PageId::as_str),
+        Some("journals/2026_09_25.org")
     );
     assert!(view
         .inventory(crate::InventoryScope::All)
@@ -582,7 +588,9 @@ fn notify_with_one_missing_directory_falls_back_to_polling() {
         "missing notify directory must be recovered by polling"
     );
     assert_eq!(
-        store.journal_id(crate::Day(20260925), false).as_str(),
+        store
+            .day_file_or_proposal(tine_names::Day::from_ordinal(20260925).unwrap())
+            .as_str(),
         "journals/2026_09_25.org"
     );
     store.close();
@@ -610,10 +618,7 @@ fn unreadable_subdirectory_keeps_its_pages_until_access_returns() {
             id.as_str() == "pages/nested/Kept.md" && *kind == ChangeKind::Removed
         }));
     let view = graph.store.whole_graph().unwrap();
-    assert!(matches!(
-        view.resolve(Request::legacy("Kept", PageKind::Page)),
-        tine_names::Resolved::Existing { .. }
-    ));
+    assert!((view.resolve(&tine_names::persisted_page("Kept"))).is_existing());
     assert!(view
         .unreadable_files()
         .iter()

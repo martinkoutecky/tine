@@ -17,12 +17,12 @@
 
 use std::collections::HashSet;
 
-use crate::local_target::{before_suffix, local_target, Destination, LocalTarget, Origin, Pdf};
+use tine_names::link::{
+    before_suffix, classify, is_pdf, percent_decode, push_segments, Destination, Link, Origin, Pdf,
+};
 use tine_text::doc::{DocBlock, Document};
-
-pub use crate::local_target::percent_decode;
-use tine_outline::page_filename::decode_escapes_keeping_malformed as lenient_decode;
 use tine_text::editor_text::{is_js_whitespace, js_trim};
+use tine_text::page_filename::decode_escapes_keeping_malformed as lenient_decode;
 
 #[cfg(test)]
 thread_local! {
@@ -40,29 +40,37 @@ macro_rules! count {
     };
 }
 
-/// Asset liveness combines parser-accepted targets with conservative plaintext
-/// mentions. The latter may retain extra files (including literal code), but
-/// cannot shorten or replace an accepted target. Parsing is skipped entirely
-/// when there is no asset mention.
+/// Asset collection combines the link owner's actual attachment dependencies
+/// with conservative plaintext mentions. The latter may retain extra files
+/// (including literal code), but cannot shorten or replace an accepted target.
+/// Parsing is skipped when no case-insensitive `assets` folder appears.
 pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
-    if !text.contains("assets/") {
+    if !names_assets_folder(text) {
         return;
     }
-    collect(text, Some(into), None, None);
+    let mut targets = HashSet::new();
+    collect(text, Some(&mut targets), None);
+    for name in targets {
+        if let Some((folder, _)) = name.split_once('/') {
+            into.insert(folder.to_owned());
+        }
+        into.insert(name);
+    }
+    conservative_asset_mentions(text, into);
 }
 
-/// Liveness (orphan listing, trash recheck): L' = L ∪ W. L is
-/// [`collect_asset_refs`] plus the owner's attachments (with the first folder
-/// of each nested one), kept as written. W adds PDF reader asset names
-/// (including fallbacks) and the widening rule
-/// ([`widen_one`]) over every destination the parsers report, every
-/// `file-path` pointer and every `assets` mention in the text and its decoded
-/// views. `into` receives L, the [`live_key`] of every name in L', and each
-/// name whose key is empty as written, so a directory entry is live when
-/// [`is_live`] says so. O(text bytes): one inline parse per format serving
-/// all three answers for texts with an `assets` folder, a dot, a percent
-/// sign or a Hiccup escape. Text widening also covers HTML entities. One block parse
-/// per format when the text holds `file-path` in any case.
+/// Liveness (orphan listing, trash recheck): L' = L ∪ W. L is the link owner's
+/// attachments (with the first folder of each nested one) plus develop's
+/// conservative plaintext mentions, kept as written. W adds PDF reader asset
+/// names (including fallbacks) and the widening rule ([`widen_one`]) over
+/// every destination the parsers report, every `file-path` pointer and every
+/// `assets` mention in the text and its decoded views. `into` receives L, the
+/// [`live_key`] of every name in L', and each name whose key is empty as
+/// written, so a directory entry is live when [`is_live`] says so. O(text
+/// bytes): one inline parse per format serving all answers for texts with an
+/// `assets` folder, a dot, a percent sign or a Hiccup escape. Text widening
+/// also covers HTML entities. One block parse per format when the text holds
+/// `file-path` in any case.
 pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
     let has = |needle: &str| memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some();
     let folder = names_assets_folder(text);
@@ -80,15 +88,15 @@ pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
     let mut wide = HashSet::new();
     if parse {
         let mut targets = HashSet::new();
-        // The collector's own answer keeps its own prefilter (`assets/`, which
-        // implies the owner's).
-        let collected = text.contains("assets/").then_some(&mut live);
-        collect(text, collected, Some(&mut targets), Some(&mut wide));
+        collect(text, Some(&mut targets), Some(&mut wide));
         for name in targets {
             if let Some((folder, _)) = name.split_once('/') {
                 live.insert(folder.to_owned());
             }
             live.insert(name);
+        }
+        if folder {
+            conservative_asset_mentions(text, &mut live);
         }
     }
     widen_text(text, property, &mut wide);
@@ -101,6 +109,7 @@ pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
         };
     }
     into.extend(live);
+    into.extend(wide);
 }
 
 /// The key liveness compares a directory entry by: the file-name fold
@@ -127,21 +136,17 @@ pub fn is_live(name: &str, holds: impl Fn(&str) -> bool) -> bool {
 #[cfg(test)]
 pub(crate) fn collect_asset_targets(text: &str, into: &mut HashSet<String>) {
     if names_assets_folder(text) {
-        collect(text, None, Some(into), None);
+        collect(text, Some(into), None);
     }
 }
 
-/// One parse per format serves both answers. `collected`, when given,
-/// receives the collector's own answer: parser-accepted targets split after
-/// `assets/` under raw and decoded spellings, and the loose plaintext
-/// mentions. `targets`, when given, receives the owner's attachments.
-/// `widened`, when given, receives W of every destination the parser
-/// reports: each link's, each macro argument and its whitespace-separated
-/// pieces, and the `assets` mentions of each Hiccup vector's strings
-/// when it holds an escape. The callers apply the prefilters.
+/// One parse per format serves both answers. `targets`, when given, receives
+/// the link owner's attachments. `widened`, when given, receives W of every
+/// destination the parser reports: each link's, each macro argument and its
+/// whitespace-separated pieces, and the `assets` mentions of each Hiccup
+/// vector's strings when it holds an escape.
 fn collect(
     text: &str,
-    mut collected: Option<&mut HashSet<String>>,
     mut targets: Option<&mut HashSet<String>>,
     mut widened: Option<&mut HashSet<String>>,
 ) {
@@ -197,30 +202,7 @@ fn collect(
             }
         }
     }
-    fn links(nodes: &[Inline], into: &mut HashSet<String>) {
-        for node in nodes {
-            match node {
-                Inline::Link { url, label, .. } => {
-                    let target = match url {
-                        Url::Search { v } | Url::File { v } => Some(v.as_str()),
-                        Url::Complex { link, .. } => link.as_deref(),
-                        _ => None,
-                    };
-                    if let Some((_, name)) = target.and_then(|t| t.split_once("assets/")) {
-                        insert_asset_path(into, name);
-                    }
-                    links(label, into);
-                }
-                Inline::Emphasis { children, .. }
-                | Inline::Subscript { children, .. }
-                | Inline::Superscript { children, .. }
-                | Inline::Tag { children, .. } => links(children, into),
-                Inline::Fnref { definition, .. } => links(definition, into),
-                _ => (),
-            }
-        }
-    }
-    fn owner(nodes: &[Inline], md: bool, keep: &mut impl FnMut(LocalTarget)) {
+    fn owner(nodes: &[Inline], md: bool, keep: &mut impl FnMut(Link)) {
         for node in nodes {
             match node {
                 Inline::Link {
@@ -233,7 +215,7 @@ fn collect(
                         (false, _) if label.is_empty() => Origin::OrgBare,
                         (false, _) => Origin::OrgLink,
                     };
-                    keep(local_target(Destination::Link { url }, origin));
+                    keep(classify(Destination::Link { url }, origin));
                     owner(label, md, keep);
                 }
                 // The macro's URL is the first token of the parser's first argument.
@@ -241,7 +223,7 @@ fn collect(
                     if tine_text::render::builtin_macro(name) == "img" =>
                 {
                     let url = args.first().map_or("", String::as_str);
-                    keep(local_target(Destination::Text(url), Origin::ImgMacro));
+                    keep(classify(Destination::Text(url), Origin::ImgMacro));
                 }
                 Inline::Emphasis { children, .. }
                 | Inline::Subscript { children, .. }
@@ -262,9 +244,6 @@ fn collect(
             counts.set(n);
         });
         if let Some(nodes) = tine_text::bound::parse_inline_bounded(text, format) {
-            if let Some(into) = collected.as_deref_mut() {
-                links(&nodes, into);
-            }
             if let Some(into) = targets.as_deref_mut() {
                 owner(&nodes, format == "md", &mut |target| {
                     if let Some(name) = target.attachment().filter(|n| !n.as_str().is_empty()) {
@@ -287,9 +266,6 @@ fn collect(
                 destinations(&nodes, into);
             }
         }
-    }
-    if let Some(into) = collected {
-        conservative_asset_mentions(text, into);
     }
 }
 
@@ -445,7 +421,7 @@ fn widen_one(candidate: &str, basename: bool, decode: bool, into: &mut HashSet<S
     let pdf = suffix
         .rmatch_indices(['?', '#'])
         .map(|(i, _)| &candidate[..prefix.len() + i])
-        .find(|p| crate::local_target::is_pdf(p));
+        .find(|p| is_pdf(p));
     for whole in [candidate, prefix].into_iter().chain(pdf) {
         push(&mut spellings, Cow::Borrowed(whole));
         if decode && whole.contains('%') {
@@ -496,7 +472,7 @@ fn widen_one(candidate: &str, basename: bool, decode: bool, into: &mut HashSet<S
         // The openers apply `..` to the whole path before they look for the
         // graph's `assets` folder (`assets/../assets/x` opens `assets/x`).
         let mut resolved = Vec::new();
-        crate::local_target::push_segments(&mut resolved, path, true);
+        push_segments(&mut resolved, path, true);
         let graph_assets = resolved
             .iter()
             .position(|s| s.eq_ignore_ascii_case("assets"));
@@ -529,7 +505,7 @@ fn insert_tail(tail: &str, into: &mut HashSet<String>) {
     }
     for parents in [false, true] {
         let mut segments = Vec::new();
-        crate::local_target::push_segments(&mut segments, tail, parents);
+        push_segments(&mut segments, tail, parents);
         match segments.as_slice() {
             [] => (),
             [only] => insert(only, into),
@@ -664,3 +640,7 @@ fn find_assets(b: &[u8], from: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "asset_refs_tests.rs"]
+mod tests;

@@ -1,10 +1,10 @@
 import { createSignal } from "solid-js";
 import {
-  createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  reusableTab, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  createPaneRouter, findReusableTab, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
+  tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import { resolvePageTarget } from "../pageTargetResolution";
-import { blockPageTarget, pageTarget, stored, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
+import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
+import type { Route, PageFollower, PageLocation, PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { setCellSel } from "../sheet/selection";
@@ -313,7 +313,7 @@ function routeForJournalsDuplicate(anchor: string | null): Route {
   const name =
     (selectedDay && feedNames().includes(selectedDay) ? selectedDay : undefined) ??
     (feedNames().includes(today) ? today : feedNames()[0] ?? today);
-  return { kind: "page", name, pageKind: pageByName(name)?.kind ?? "journal" };
+  return duplicateFeedRoute(name, pageByName(name));
 }
 
 function splitSnapshotForNewPane(source: PaneRouter): PaneSnapshot {
@@ -658,13 +658,13 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     else if (route.block) {
       // A block route means zoom, whereas openPageAtBlock is a whole-page
       // search-result scroll. Keep the same route semantics as an existing pane.
-      router.openPageTarget(stored(route), { inPlace: true });
+      router.openPageTarget(fromRow(route), { inPlace: true });
       router.replaceActiveRoute(route);
     }
-    else router.openPageTarget(stored(route));
+    else router.openPageTarget(fromRow(route));
   } else {
     // A page (no block) carries the name it resolves to, as a created pane's open does.
-    router.openInNewTab(route.kind === "page" && !route.block ? { kind: "page", ...resolvePageTarget(stored(route)) } : route, true);
+    router.openInNewTab(route.kind === "page" && !route.block ? { kind: "page", ...resolveForPlacement(fromRow(route)) } : route, true);
   }
   setFocusedPaneId(sourcePaneId);
   return target;
@@ -674,7 +674,7 @@ function pdfTab(filename: string): { paneId: string; tabId: string; route: PdfRo
   // A plain open reuses a view of the file in any window; views of one PDF
   // share its highlights, so any of them is the file's editor.
   for (const paneId of allPaneIds()) {
-    const tab = reusableTab(paneRouter(paneId).tabs(), { pdfFile: filename });
+    const tab = findReusableTab(paneRouter(paneId).tabs(), { pdfFile: filename });
     if (!tab) continue;
     const route = tabRoute(tab);
     if (route.kind === "pdf") return { paneId, tabId: tab.id, route };
@@ -749,17 +749,17 @@ export function openPdf(filename: string, label: string, page?: number,
 export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: string): string | null {
   if (pdfTakesOverPane()) {
     const router = paneRouter(sourcePaneId);
-    if (block) router.openPageAtBlock(pageTarget({ name: notesPage, pageKind: "page", block }));
-    else router.openPageTarget(pageTarget({ name: notesPage, pageKind: "page" }));
+    if (block) router.openPageAtBlock(fromRow({ name: notesPage, pageKind: "page", block }));
+    else router.openPageTarget(fromRow({ name: notesPage, pageKind: "page" }));
     return sourcePaneId;
   }
   const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
   if (targetPaneId) {
     const router = paneRouter(targetPaneId);
-    const existing = reusableTab(router.tabs(), { notesPage });
+    const existing = findReusableTab(router.tabs(), { notesPage });
     if (existing) {
       router.setActiveTab(existing.id);
-      if (block) router.openPageAtBlock({ ...blockPageTarget({ page: notesPage, pageKind: "page" }), block });
+      if (block) router.openPageAtBlock(fromRow({ name: notesPage, pageKind: "page", block }));
       focusPane(sourcePaneId);
       return targetPaneId;
     }

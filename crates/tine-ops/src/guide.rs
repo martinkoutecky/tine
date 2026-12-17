@@ -5,16 +5,13 @@
 //! graph path, name encoding, or transaction details.
 
 use std::io;
-use tine_names::{PageKind, Request};
 use tine_store::WriteEngine;
 
-use tine_base::format::Format;
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
 use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
     GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
 };
-use tine_names::Resolved;
 use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Why};
 
 use tine_store::io_error::{load_error, store_error, tx_error, why_error};
@@ -47,10 +44,17 @@ pub fn create_demo_graph(
             QUICK_CAPTURE_PNG.to_vec(),
         ),
     ];
+    let format = config.journal_format();
     for template in GUIDE_TEMPLATES {
         seed.push((
             Area::Pages,
-            tine_names::proposed_page_leaf(&config, template.title, Format::Md),
+            tine_names::propose(
+                &config,
+                &format,
+                tine_names::ProposalOp::Guide(template.title),
+            )
+            .leaf()
+            .to_owned(),
             template.markdown.as_bytes().to_vec(),
         ));
     }
@@ -145,14 +149,19 @@ pub fn copy_guide_into_graph(
     for template in GUIDE_TEMPLATES {
         let graph = store.plan_view().map_err(load_error)?;
         let name = guide_copy_page_name(template.title);
-        if matches!(
-            graph.resolve(Request::legacy(&name, PageKind::Page)),
-            Resolved::Existing { .. }
-        ) {
+        let dest = graph
+            .names()
+            .destination(&tine_names::Operation::GeneratedGuide { title: &name })
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.to_string()))?;
+        if dest.claimant().is_some() {
             skipped_pages.push(name);
             continue;
         }
-        let rel = tine_names::proposed_page_leaf(graph.config(), &name, Format::Md);
+        let rel = dest
+            .proposal()
+            .expect("absent guide has proposal")
+            .leaf()
+            .to_owned();
         let markdown = rewrite_bundled_guide_links(template.markdown, &renames);
         let markdown = markdown
             .strip_prefix(&format!("title:: {}\n", template.title))

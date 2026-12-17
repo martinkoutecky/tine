@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tine_store::{Area, Day, Store};
+use tine_names::Day;
+use tine_store::{Area, Store};
 
 fn put(root: &std::path::Path, rel: &str, bytes: &[u8]) {
     static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -114,13 +115,13 @@ fn journal_scan_and_canonical_id_follow_configured_format() {
         .iter()
         .find(|entry| entry.rel == "2026_06_18.md")
         .unwrap();
-    assert_eq!(dated.day, Some(Day(20260618)));
+    assert_eq!(dated.day, Some(Day::from_ordinal(20260618).unwrap()));
     let titled = listing
         .files
         .iter()
         .find(|entry| entry.rel == "Jun 18th, 2026.org")
         .unwrap();
-    assert_eq!(titled.day, Some(Day(20260618)));
+    assert_eq!(titled.day, Some(Day::from_ordinal(20260618).unwrap()));
     assert_eq!(
         listing
             .files
@@ -135,7 +136,9 @@ fn journal_scan_and_canonical_id_follow_configured_format() {
         None
     );
     assert_eq!(
-        store.journal_id(Day(20260618), false).as_str(),
+        store
+            .day_file_or_proposal(Day::from_ordinal(20260618).unwrap())
+            .as_str(),
         "journals/2026_06_18.md"
     );
 
@@ -148,7 +151,9 @@ fn journal_scan_and_canonical_id_follow_configured_format() {
     put(&root, "journals/Jun 19th, 2026.md", b"- title\n");
     let custom = Store::open(&root, Default::default()).unwrap().0;
     assert_eq!(
-        custom.journal_id(Day(20260619), false).as_str(),
+        custom
+            .day_file_or_proposal(Day::from_ordinal(20260619).unwrap())
+            .as_str(),
         "journals/2026-06-19.org"
     );
 }
@@ -163,13 +168,17 @@ fn journal_equal_rank_uses_extension_then_byte_order() {
     }
     let store = Store::open(&root, Default::default()).unwrap().0;
     assert_eq!(
-        store.journal_id(Day(20260618), false).as_str(),
+        store
+            .day_file_or_proposal(Day::from_ordinal(20260618).unwrap())
+            .as_str(),
         "journals/2026-06-18.md"
     );
     fs::remove_file(root.join("journals/2026-06-18.md")).unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
     assert_eq!(
-        store.journal_id(Day(20260618), false).as_str(),
+        store
+            .day_file_or_proposal(Day::from_ordinal(20260618).unwrap())
+            .as_str(),
         "journals/Jun 18th, 2026.md"
     );
 }

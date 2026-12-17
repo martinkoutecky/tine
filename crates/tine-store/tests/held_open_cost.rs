@@ -8,7 +8,6 @@
 use std::fs;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, SystemTime};
-use tine_names::Request;
 
 use tine_base::cost_counters::{self, Counts};
 use tine_names::{PageId, PageKind};
@@ -185,7 +184,7 @@ fn an_absent_day_stats_each_candidate_once_and_reads_only_existing_files() {
     cost_counters::reset();
     assert!(held
         .store
-        .page_named(Request::legacy(&format.title(day), PageKind::Journal))
+        .page_named(&tine_names::persisted_journal(&format.title(day)))
         .unwrap()
         .is_none());
     let absent = cost_counters::snapshot();
@@ -213,7 +212,7 @@ fn an_absent_day_stats_each_candidate_once_and_reads_only_existing_files() {
     cost_counters::reset();
     let read = held
         .store
-        .page_named(Request::legacy(&format.title(day), PageKind::Journal))
+        .page_named(&tine_names::persisted_journal(&format.title(day)))
         .unwrap()
         .unwrap();
     let existing = cost_counters::snapshot();

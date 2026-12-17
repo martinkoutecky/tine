@@ -56,14 +56,15 @@ import {
   createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
   installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
 } from "./navigation";
-import { pageTarget, type PdfRoute, type QueryRoute } from "./routeTypes";
+import { fromRow, highlight } from "./names";
+import type { PdfRoute, QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
 
-installAliasDraftRouteHandler((name, kind) => open(pageTarget({ name, pageKind: kind })));
+installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
@@ -83,7 +84,7 @@ import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { anchorDecision } from "./linkSchemePolicy";
+import { anchorDecision } from "./names";
 import { parserFailed } from "./render/parse";
 import { warnIfSoftwareRendering } from "./gpu";
 import { initSmoothScroll } from "./smoothScroll";
@@ -111,7 +112,7 @@ import { endEdit } from "./editorController";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
-import { currentPdfOwnership, drainPdfWork, hlsPageName } from "./pdf";
+import { assetKey, currentPdfOwnership, drainPdfWork } from "./pdf";
 import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { gitLifecycleEdge } from "./gitLifecycle";
@@ -414,7 +415,7 @@ function PaneRouteBody(props: { paneId: string; router: PaneRouter; scrollerClas
             onClose={() => { void props.router.closePdf(); }}
             onOpenNotes={(block) => {
               const current = props.router.route();
-              if (current.kind === "pdf") openPdfNotes(props.paneId, hlsPageName(current.filename), block);
+              if (current.kind === "pdf") openPdfNotes(props.paneId, highlight(assetKey(current.filename)), block);
             }}
             onViewState={(state) => props.router.updateActivePdfViewState(state)}
             onAnotherView={(state) => {

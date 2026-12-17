@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -134,7 +134,7 @@ describe("GH #824: touch hold on a page link or tag", () => {
   it.each(["[[Tine]]", "#Tine"])("%s: off → the hold opens the page context menu, previews nothing and does not navigate", async (raw) => {
     touch.primary = true;
     meta(false);
-    current().openPageTarget(pageTarget({ name: "Before", pageKind: "page" }));
+    current().openPageTarget(fromRow({ name: "Before", pageKind: "page" }));
     const { root, dispose } = mount(raw);
     try {
       const link = root.querySelector("a")!;

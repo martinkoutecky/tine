@@ -78,17 +78,18 @@ fn scan(graph: &ReadSnapshot, uuid: &str) -> Vec<String> {
     })
 }
 
-/// `block_pages` on the current generation, checked against the full walk,
+/// `authored_id_pages` on the current generation, checked against the full walk,
 /// with the number of pages it walked.
 fn pages_of(store: &Store, uuid: &str) -> (Vec<String>, usize) {
     let view = store.whole_graph().unwrap();
     let before = crate::query::block_pages_walked();
-    let got = crate::query::block_pages(&view.graph, uuid);
+    let got =
+        crate::query::authored_id_pages(&view.graph, &tine_text::authored::IdOperand::handle(uuid));
     let walked = crate::query::block_pages_walked() - before;
     assert_eq!(
         got,
         scan(&view.graph, uuid),
-        "block_pages must answer as the whole-graph walk did ({uuid})"
+        "authored_id_pages must answer as the whole-graph walk did ({uuid})"
     );
     (got, walked)
 }
@@ -273,14 +274,20 @@ fn realistic_graph_costs() {
     let walked = crate::query::block_pages_walked();
     let t = std::time::Instant::now();
     for id in &sample {
-        let got = crate::query::block_pages(&view.graph, id);
+        let got = crate::query::authored_id_pages(
+            &view.graph,
+            &tine_text::authored::IdOperand::handle(*id),
+        );
         std::hint::black_box(got);
     }
     let new = t.elapsed() / sample.len() as u32;
     let walked = crate::query::block_pages_walked() - walked;
     for id in &sample {
         assert_eq!(
-            crate::query::block_pages(&view.graph, id),
+            crate::query::authored_id_pages(
+                &view.graph,
+                &tine_text::authored::IdOperand::handle(*id)
+            ),
             scan(&view.graph, id)
         );
     }

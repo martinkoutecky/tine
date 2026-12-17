@@ -9,8 +9,7 @@ use tine_graph_features::publish_query::{
     plan_query, publish_live, publish_query, publish_static, QueryExportRequest,
 };
 use tine_graph_features::quick_share;
-use tine_names::Resolved;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_store::Store;
 
 use crate::quick_share::snapshot_graph;
@@ -250,10 +249,11 @@ fn files(private: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'stati
 /// exported ones, so the closure test is not vacuous.
 fn assert_private_pages_matter(store: &Store) {
     let view = store.whole_graph().unwrap();
-    match view.resolve(Request::legacy("Topic", PageKind::Page)) {
-        tine_names::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
-        other => panic!("Topic resolves to {other:?}"),
-    }
+    let topic = view.resolve(&tine_names::persisted_page("Topic"));
+    assert!(
+        topic.is_existing() && !topic.alternates().is_empty(),
+        "Topic resolves to {topic:?}"
+    );
     let group = tine_interface::inventory_wire::alias_group_wire(&view, "Alpha");
     assert!(group.pages.iter().any(|name| name == "Gamma"), "{group:?}");
     let inventory = view.inventory(tine_store::InventoryScope::All);
@@ -262,7 +262,7 @@ fn assert_private_pages_matter(store: &Store) {
         .iter()
         .find(|row| row.name == "Empty Name")
         .unwrap();
-    assert!(!empty.empty_alias && empty.link.is_none(), "{empty:?}");
+    assert!(empty.link.is_none(), "{empty:?}");
 }
 
 /// The request selecting the exported pages by name; `host` is the page the
@@ -365,14 +365,17 @@ fn source_snapshots_are_closed_by_the_exported_documents() {
     // The exported empty file stays itself: no exported page declares its
     // name (the private declarer would make it an empty alias live).
     let browser = snapshot_graph(&doc_b["snapshot"]);
-    assert!(
-        matches!(browser.resolve(Request::legacy("Empty Name", PageKind::Page)), Resolved::Existing { id, .. }
-        if id.as_str() == "pages/Empty Name.md")
+    assert_eq!(
+        browser
+            .resolve(&tine_names::persisted_page("Empty Name"))
+            .claimant()
+            .map(tine_names::PageId::as_str),
+        Some("pages/Empty Name.md")
     );
-    assert!(
-        matches!(browser.resolve(Request::legacy("Topic", PageKind::Page)), Resolved::Existing { others, .. }
-        if others.is_empty())
-    );
+    {
+        let topic = browser.resolve(&tine_names::persisted_page("Topic"));
+        assert!(topic.is_existing() && topic.alternates().is_empty());
+    }
 
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let ((static_a, site_a), (static_b, site_b)) = (
@@ -458,9 +461,10 @@ fn a_generated_home_never_shadows_an_answered_name() {
         let (snapshot, _) = query_export(root.path(), CLASH, &clash_request(name));
         let graph = snapshot_graph(&snapshot);
         assert_eq!(graph.config().default_home.as_deref(), Some(renamed));
-        assert!(
-            matches!(graph.resolve(Request::legacy(renamed, PageKind::Page)), Resolved::Existing { id, .. } if !id.as_str().is_empty())
-        );
+        assert!(graph
+            .resolve(&tine_names::persisted_page(renamed))
+            .claimant()
+            .is_some_and(|id| !id.as_str().is_empty()));
         let target = graph.link_target(name);
         let expected = match name {
             "Shared" => "Alpha",
@@ -480,10 +484,7 @@ fn a_generated_home_never_shadows_an_answered_name() {
     let doc = share_document(root.path(), CLASH, &clash_request("Nowhere")).unwrap();
     let graph = snapshot_graph(&doc["snapshot"]);
     assert_eq!(graph.config().default_home.as_deref(), Some("Nowhere"));
-    assert!(matches!(
-        graph.resolve(Request::legacy("Nowhere", PageKind::Page)),
-        Resolved::Existing { .. }
-    ));
+    assert!((graph.resolve(&tine_names::persisted_page("Nowhere"))).is_existing());
     let root = tempfile::tempdir().unwrap();
     let (snapshot, _) = query_export(root.path(), CLASH, &clash_request("Nowhere"));
     assert_eq!(

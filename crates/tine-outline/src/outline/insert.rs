@@ -223,7 +223,7 @@ pub(super) fn insert_outline(
             block.remove_held(&live);
         } else if source == Source::Move
             && block.ids.iter().any(|id| {
-                !crate::removal_refs::is_block_uuid(id)
+                tine_text::authored::AuthoredId::parse(id).is_none()
                     || live.contains(id)
                     || !moved.insert(id.clone())
             })

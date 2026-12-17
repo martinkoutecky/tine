@@ -62,10 +62,8 @@ openPdf
 openPdfNotes
 openTodayInSidebar  # why: handle the journal shortcut; batch-crate-wnavigation-7b
 pageLink  # why: copy and report page links; batch-navigation
-pageTarget  # why: brand the addresses accepted by navigation; batch-names-interface
 pageTargetFromFeedPage
 pageTargetFromRoute
-pageTargetMatchesLoaded
 paneRouter
 parseAppRoute  # why: recognize app routes; batch-navigation
 parsePersistedSession  # why: validate parked workspaces; batch-navigation
@@ -76,7 +74,6 @@ removePageTargetAcrossPanes
 requestAppQuit  # why: dispatch the quit command; batch-crate-wnavigation-7b
 resetPaneLayoutToSingle
 resetTabsToJournals
-resolvePageTarget
 resolveRouteBlock
 restorePaneLayout
 restoreSession

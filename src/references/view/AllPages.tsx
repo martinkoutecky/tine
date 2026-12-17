@@ -2,10 +2,10 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } fro
 import { t } from "../../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
-import { file, pageTarget } from "../../routeTypes";
+import { fromFile, fromRow, rowOpening } from "../../names";
 import type { PageEntry } from "../../types";
 import { allPages, pageListLabels } from "../../pages";
-import { entityOpening, installPageIndex, referenceOnlyPages } from "../../pageIndex";
+import { installPageIndex, referenceOnlyPages } from "../../pageIndex";
 import { hidden_from_all_pages } from "../../render/wasm/lsdoc_wasm";
 import { openPageContextMenu } from "../../ui";
 import { pageIcon } from "../../pageIconBatch";
@@ -94,9 +94,10 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
   const arrow = (key: AllPagesSortKey) => (sort().key !== key ? "" : sort().desc ? " ▾" : " ▴");
 
   const targetFor = (entry: PageEntry) => {
-    // A reference-only page has no file: it opens by name (path `""`).
-    const opening = entry.path ? { name: entry.name, kind: entry.kind } : entityOpening(entry.name, entry.kind);
-    return entry.path ? file(entry.path, opening.name, opening.kind) : pageTarget({ name: opening.name, pageKind: opening.kind });
+    const path = entry.path?.trim() ? entry.path : undefined;
+    if (path) return fromFile(path, entry.name, entry.kind);
+    const open = rowOpening(entry.name, entry.kind);
+    return fromRow({ name: open.name, pageKind: open.kind });
   };
 
   return (

@@ -85,7 +85,7 @@ fn upcoming_days(graph: &crate::WholeGraph, today: JournalDate) -> BTreeSet<i64>
         .0
         .iter()
         .filter_map(|entry| entry.day)
-        .map(|day| day.0)
+        .map(|day| day.ordinal())
         .filter(|day| *day > today.ordinal_key())
         .collect()
 }

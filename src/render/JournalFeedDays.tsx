@@ -1,4 +1,5 @@
-import { pageTargetMatchesLoaded, readJournalTarget } from "../navigation";
+import { matches } from "../names";
+import { readJournalTarget } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
 import { topSelected } from "../actions";
@@ -117,7 +118,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   const page = () => {
     const loaded = loadedPage(props.name);
     const target = journalFeedTarget(props.name);
-    return target && !pageTargetMatchesLoaded(target, loaded) ? undefined : loaded;
+    return target && !matches(loaded, target) ? undefined : loaded;
   };
   const releaseReserveIfFilled = () => {
     const body = el.firstElementChild;

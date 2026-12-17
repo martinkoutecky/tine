@@ -8,9 +8,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
-use tine_names::Resolved;
 use tine_ops::pages;
 use tine_pagehost::{conflicts, journals};
 use tine_store::{Store, WatchMode};
@@ -55,17 +54,16 @@ impl Graph {
         self.store.plan_view().unwrap();
     }
     fn published(&self, name: &str) -> Vec<String> {
-        match self
-            .store
-            .whole_graph()
-            .unwrap()
-            .resolve(Request::legacy(name, PageKind::Page))
-        {
-            Resolved::Existing { id, others, .. } => std::iter::once(id)
-                .chain(others)
+        let view = self.store.whole_graph().unwrap();
+        let target = view.resolve(&tine_names::persisted_page(name));
+        if target.is_existing() {
+            target
+                .all_claimants()
+                .into_iter()
                 .map(|id| id.as_str().to_owned())
-                .collect(),
-            _ => Vec::new(),
+                .collect()
+        } else {
+            Vec::new()
         }
     }
     fn config(&self) -> String {
@@ -90,7 +88,7 @@ fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
     // The case-only rename maps the child to `foo/Kid`, so a stuck page
     // holding `[[foo/kid]]` would be rewritten: the window refuses at once.
     assert_eq!(
-        pages::rename_would_change(&graph.store, "Foo", "foo", &[text]).unwrap(),
+        pages::rename_affects_texts(&graph.store, "Foo", "foo", &[text]).unwrap(),
         vec![true]
     );
 }

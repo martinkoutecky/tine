@@ -5,8 +5,6 @@
 //! and the unlinked-references time.
 use std::path::Path;
 use std::time::Instant;
-use tine_names::Resolved;
-use tine_names::{PageKind, Request};
 use tine_store::{OpenOptions, Store};
 
 fn main() {
@@ -22,10 +20,10 @@ fn main() {
     for target in &targets {
         for run in 1..=3 {
             let t = Instant::now();
-            let id = match view.resolve(Request::legacy(target, PageKind::Page)) {
-                Resolved::Existing { id, .. } => Some(id),
-                _ => None,
-            };
+            let id = view
+                .resolve(&tine_names::persisted_page(target))
+                .claimant()
+                .cloned();
             let resolve = t.elapsed();
             let t = Instant::now();
             let page = id.as_ref().map(|id| store.page(id).expect("read page"));

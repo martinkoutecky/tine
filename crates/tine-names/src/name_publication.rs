@@ -1,19 +1,20 @@
-use crate::name_claims::{ClaimantMap, OrdinaryClaims};
-use crate::{
-    compare_page_claimants, page_key, AliasClaims, FileId, Inventory, NameClaims, PageEntry,
-    PageId, PageKind, Request, Resolved,
-};
+use crate::claims::{claim_lookup, written_lookup, Claims, PhysicalClaims};
+use crate::identity::{Day, FileId, PageEntry, PageId, PageKind};
+use crate::name_claims::OrdinaryClaims;
+use crate::target::Inventory;
+use crate::AliasClaims;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_base::{format::Format, persistent::Map};
+use tine_base::format::Format;
+use tine_base::key_fold::page_key;
 use tine_config::{Config, FileNameFormat};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-struct Claim(String, bool, Option<i64>, PageId);
+struct ClaimWire(String, bool, Option<i64>, PageId);
 
-impl Claim {
+impl ClaimWire {
     fn of(entry: &PageEntry) -> Option<Self> {
         Some(Self(
             entry.name.clone(),
@@ -27,11 +28,7 @@ impl Claim {
         let Self(name, journal, date_key, id) = self;
         PageEntry {
             name,
-            kind: if journal {
-                PageKind::Journal
-            } else {
-                PageKind::Page
-            },
+            kind: PageKind::from_journal(journal),
             date_key,
             path: PathBuf::from(id.as_str()),
             rel_path: Some(id),
@@ -87,7 +84,7 @@ pub struct NameSnapshot {
     binding: u64,
     sequence: u64,
     settings: Settings,
-    claims: Vec<Claim>,
+    claims: Vec<ClaimWire>,
     ordinary: Vec<String>,
     owners: Vec<OwnerMembership>,
     days: Vec<DayMembership>,
@@ -95,109 +92,70 @@ pub struct NameSnapshot {
     unreadable: Vec<(FileId, String)>,
 }
 
-impl NameClaims {
+impl Claims {
     /// O(files + alias memberships + day edges), for bind and reset only.
     pub fn snapshot(&self, binding: u64, sequence: u64) -> NameSnapshot {
+        let claims = self
+            .physical
+            .all_entries()
+            .filter_map(ClaimWire::of)
+            .collect();
+        let ordinary = match &self.ordinary {
+            OrdinaryClaims::Parsed(owners) => owners.ordinary_keys().cloned().collect(),
+            OrdinaryClaims::Mask(mask) => mask.iter().map(|(k, ())| k.clone()).collect(),
+        };
+        let owners = self
+            .aliases
+            .owner_rows()
+            .flat_map(|(k, o)| o.values().map(move |(p, c)| (k.clone(), p.clone(), *c)))
+            .collect();
+        let days = self
+            .aliases
+            .by_day
+            .iter()
+            .flat_map(|(d, ks)| ks.iter().map(move |(k, c)| (*d, k.clone(), *c)))
+            .collect();
+        let dates = self
+            .aliases
+            .dates
+            .iter()
+            .map(|(k, (d, c))| (k.clone(), *d, *c))
+            .collect();
         NameSnapshot {
             binding,
             sequence,
             settings: Settings::of(&self.config),
-            claims: self
-                .claimants
-                .values()
-                .flatten()
-                .filter_map(Claim::of)
-                .collect(),
-            ordinary: match &self.ordinary {
-                OrdinaryClaims::Parsed(owners) => owners.ordinary_keys().cloned().collect(),
-                OrdinaryClaims::Mask(mask) => mask.iter().map(|(key, ())| key.clone()).collect(),
-            },
-            owners: self
-                .aliases
-                .owner_rows()
-                .flat_map(|(key, owners)| {
-                    owners
-                        .values()
-                        .map(move |(path, count)| (key.clone(), path.clone(), *count))
-                })
-                .collect(),
-            days: self
-                .aliases
-                .by_day
-                .iter()
-                .flat_map(|(day, keys)| {
-                    keys.iter()
-                        .map(move |(key, count)| (*day, key.clone(), *count))
-                })
-                .collect(),
-            dates: self
-                .aliases
-                .dates
-                .iter()
-                .map(|(key, (day, count))| (key.clone(), *day, *count))
-                .collect(),
+            claims,
+            ordinary,
+            owners,
+            days,
+            dates,
             unreadable: self.unreadable.as_ref().clone(),
         }
     }
 
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
-        let (answer, day) = Inventory::Captured(self, None)
-            .resolve(Request::legacy(name, PageKind::from_journal(journal)))
-            .into_named()
-            .expect("captured typed request");
-        let destination = |id: &PageId| {
-            let entry = self.claimant_at(&self.root.join(id.as_str()))?;
-            let diagnostic = self
-                .unreadable
-                .binary_search_by(|(file, _)| file.as_str().cmp(id.as_str()))
-                .ok()
-                .map(|i| self.unreadable[i].1.clone());
-            Some(NameDestination {
-                path: id.clone(),
-                title: entry.name.clone(),
-                kind: entry.kind,
-                day: entry.date_key,
-                diagnostic,
-            })
-        };
-        match answer {
-            Resolved::Existing { id, others } => ResolvedWire::Existing {
-                destination: destination(&id),
-                id,
-                others,
-                day,
-            },
-            Resolved::Alias { owners } => ResolvedWire::Alias {
-                destination: owners.first().and_then(destination),
-                owners,
-                day,
-            },
-            Resolved::Absent { id } => ResolvedWire::Absent { id, day },
-        }
+        let lookup = claim_lookup(self.format(), name, PageKind::from_journal(journal));
+        Inventory::new(self)
+            .resolve_lookup(&lookup, name, journal)
+            .to_wire_in(self)
     }
 }
 
 impl NameSnapshot {
-    fn into_claims(self) -> Option<NameClaims> {
+    fn into_claims(self) -> Option<Claims> {
         let config = self.settings.into_config();
         let format = Arc::new(config.journal_format());
-        let mut by_bucket: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        let mut paths = BTreeMap::new();
-        for claim in self.claims {
-            let entry = claim.into_entry();
-            if entry.path.as_os_str().is_empty()
-                || paths
-                    .insert(entry.path.clone(), (entry.kind, entry.name.clone()))
-                    .is_some()
-            {
+        let mut physical = PhysicalClaims::default();
+        for wire in self.claims {
+            let entry = wire.into_entry();
+            if entry.path.as_os_str().is_empty() || physical.contains_path(&entry.path) {
                 return None;
             }
-            by_bucket
-                .entry((entry.kind == PageKind::Journal, page_key(&entry.name)))
-                .or_default()
-                .push(entry);
+            physical.patch_buckets(&config.journals_dir, true, &entry);
         }
+        let physical = Arc::new(physical);
         let mut aliases = AliasClaims::default();
         for (key, path, count) in self.owners {
             aliases.set_owner(key, path, count);
@@ -210,12 +168,11 @@ impl NameSnapshot {
             .into_iter()
             .map(|(key, day, count)| (key, (day, count)))
             .collect();
-        Some(NameClaims {
+        Some(Claims {
             root: PathBuf::new(),
             config: Arc::new(config),
             format,
-            claimants: Arc::new(Map::from_sorted_unique(by_bucket.into_iter().collect())),
-            paths: Arc::new(Map::from_sorted_unique(paths.into_iter().collect())),
+            physical,
             ordinary: OrdinaryClaims::Mask(
                 self.ordinary.into_iter().map(|key| (key, ())).collect(),
             ),
@@ -230,7 +187,7 @@ pub struct NameEdits {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remove: Vec<PageId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    set: Vec<Claim>,
+    set: Vec<ClaimWire>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ordinary: Vec<(String, bool)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -245,20 +202,20 @@ pub struct NameEdits {
 
 impl NameEdits {
     /// Compare only files whose discovery claim may have changed.
-    pub fn physical(&mut self, before: &NameClaims, after: &NameClaims, path: &Path) {
-        let was = before.claimant_at(path).and_then(Claim::of);
-        let now = after.claimant_at(path).and_then(Claim::of);
+    pub fn physical(&mut self, before: &Claims, after: &Claims, path: &Path) {
+        let was = before.physical.claimant_at(path).and_then(ClaimWire::of);
+        let now = after.physical.claimant_at(path).and_then(ClaimWire::of);
         if was == now {
             return;
         }
         if let Some(claim) = now {
             self.set.push(claim);
-        } else if let Some(Claim(_, _, _, id)) = was {
+        } else if let Some(ClaimWire(_, _, _, id)) = was {
             self.remove.push(id);
         }
     }
 
-    pub fn ordinary(&mut self, before: &NameClaims, after: &NameClaims, keys: BTreeSet<String>) {
+    pub fn ordinary(&mut self, before: &Claims, after: &Claims, keys: BTreeSet<String>) {
         self.ordinary.extend(keys.into_iter().filter_map(|key| {
             let now = after.is_ordinary(&key);
             (before.is_ordinary(&key) != now).then_some((key, now))
@@ -268,19 +225,18 @@ impl NameEdits {
     /// One member in an alias bucket. A hot key never copies the rest of its owners.
     pub fn alias_owner(
         &mut self,
-        before: &NameClaims,
-        after: &NameClaims,
+        before: &Claims,
+        after: &Claims,
         key: String,
         path: &Path,
         rel: &str,
     ) {
-        let count = |claims: &NameClaims| {
-            claims
-                .aliases
+        let count = |c: &Claims| {
+            c.aliases
                 .owners
                 .get(&key)
-                .and_then(|owners| owners.get(path))
-                .map_or(0, |(_, count)| *count)
+                .and_then(|o| o.get(path))
+                .map_or(0, |(_, n)| *n)
         };
         let now = count(after);
         if count(before) != now {
@@ -288,13 +244,12 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_day(&mut self, before: &NameClaims, after: &NameClaims, day: i64, key: String) {
-        let count = |claims: &NameClaims| {
-            claims
-                .aliases
+    pub fn alias_day(&mut self, before: &Claims, after: &Claims, day: i64, key: String) {
+        let count = |c: &Claims| {
+            c.aliases
                 .by_day
                 .get(&day)
-                .and_then(|keys| keys.get(&key))
+                .and_then(|ks| ks.get(&key))
                 .copied()
                 .unwrap_or_default()
         };
@@ -304,7 +259,7 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_date(&mut self, before: &NameClaims, after: &NameClaims, key: String) {
+    pub fn alias_date(&mut self, before: &Claims, after: &Claims, key: String) {
         let was = before.aliases.dates.get(&key);
         let now = after.aliases.dates.get(&key);
         if was != now {
@@ -313,7 +268,7 @@ impl NameEdits {
         }
     }
 
-    pub fn diagnostics(&mut self, before: &NameClaims, after: &NameClaims) {
+    pub fn diagnostics(&mut self, before: &Claims, after: &Claims) {
         if before.unreadable != after.unreadable {
             self.unreadable = Some(after.unreadable.as_ref().clone());
         }
@@ -329,23 +284,20 @@ impl NameEdits {
             && self.unreadable.is_none()
     }
 
-    fn apply(self, claims: &mut NameClaims) {
-        let paths = Arc::make_mut(&mut claims.paths);
-        let buckets = Arc::make_mut(&mut claims.claimants);
-        for id in self.remove {
-            remove_claim(buckets, paths, Path::new(id.as_str()));
-        }
-        for claim in self.set {
-            let entry = claim.into_entry();
-            remove_claim(buckets, paths, &entry.path);
-            paths.insert(entry.path.clone(), (entry.kind, entry.name.clone()));
-            let key = (entry.kind == PageKind::Journal, page_key(&entry.name));
-            let mut bucket = buckets.get(&key).cloned().unwrap_or_default();
-            let index = bucket.partition_point(|other| {
-                compare_page_claimants(&claims.config.journals_dir, other, &entry).is_lt()
-            });
-            bucket.insert(index, entry);
-            buckets.insert(key, bucket);
+    fn apply(self, claims: &mut Claims) {
+        if !self.remove.is_empty() || !self.set.is_empty() {
+            let physical = Arc::make_mut(&mut claims.physical);
+            let journals_dir = &claims.config.journals_dir;
+            for id in self.remove {
+                let path = PathBuf::from(id.as_str());
+                if let Some(existing) = physical.claimant_at(&path).cloned() {
+                    physical.patch_buckets(journals_dir, false, &existing);
+                }
+            }
+            for claim in self.set {
+                let entry = claim.into_entry();
+                physical.patch_buckets(journals_dir, true, &entry);
+            }
         }
         let OrdinaryClaims::Mask(mask) = &mut claims.ordinary else {
             unreachable!()
@@ -376,20 +328,6 @@ impl NameEdits {
     }
 }
 
-fn remove_claim(buckets: &mut ClaimantMap, paths: &mut crate::ClaimantPaths, path: &Path) {
-    let Some((kind, name)) = paths.get(path) else {
-        return;
-    };
-    let key = (*kind == PageKind::Journal, page_key(name));
-    paths.remove(path);
-    if let Some(bucket) = buckets.get_mut(&key) {
-        bucket.retain(|entry| entry.path != path);
-        if bucket.is_empty() {
-            buckets.remove(&key);
-        }
-    }
-}
-
 /// One ordered update or a request to replace the index from a fresh snapshot.
 #[derive(Deserialize, Serialize)]
 pub struct NameDelta {
@@ -413,12 +351,12 @@ impl NameDelta {
 /// Exact-path presentation is independent of the written name's requested day.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct NameDestination {
-    path: PageId,
-    title: String,
-    kind: PageKind,
-    day: Option<i64>,
+    pub(crate) path: PageId,
+    pub(crate) title: String,
+    pub(crate) kind: PageKind,
+    pub(crate) day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    diagnostic: Option<String>,
+    pub(crate) diagnostic: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -442,11 +380,66 @@ pub enum ResolvedWire {
     Unknown,
 }
 
+/// What written text opens: the identity (`day:<n>` or `page:<key>`), the
+/// file or proposed path, the shown title, the kind and the day.
+#[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WrittenTarget {
+    pub identity: String,
+    pub existing: bool,
+    pub path: PageId,
+    pub title: String,
+    pub kind: PageKind,
+    pub day: Option<i64>,
+}
+
+fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::written_name_request();
+    let lookup = written_lookup(claims.format(), text);
+    let target = Inventory::new(claims).resolve_lookup(&lookup, text, lookup.day.is_some());
+    let opened = target.opened_entry(claims);
+    let title = opened
+        .map(|e| e.name.as_str())
+        .or_else(|| target.proposal().map(|p| p.name()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| text.trim())
+        .to_owned();
+    let kind = opened
+        .map(|e| e.kind)
+        .or_else(|| target.proposal().map(|p| p.kind()))
+        .unwrap_or_else(|| PageKind::from_journal(target.day().is_some()));
+    let day = if target.file().is_some() {
+        opened.and_then(|e| e.date_key)
+    } else {
+        target
+            .proposal()
+            .and_then(|p| p.day())
+            .or_else(|| target.day())
+            .map(Day::ordinal)
+    };
+    let identity = day.map_or_else(
+        || format!("page:{}", page_key(&title)),
+        |d| format!("day:{d}"),
+    );
+    WrittenTarget {
+        identity,
+        existing: target.is_existing() || target.is_alias(),
+        path: target
+            .file_or_proposed_path()
+            .cloned()
+            .expect("written target always has a file or proposal"),
+        title,
+        kind,
+        day,
+    }
+}
+
 /// A window's copy of one binding, with a high-water mark for gap recovery.
 pub struct NameIndex {
     binding: u64,
     sequence: u64,
-    claims: Option<NameClaims>,
+    claims: Option<Claims>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -458,8 +451,8 @@ pub enum Install {
 
 impl NameIndex {
     /// The held snapshot's answer to written text; `None` before a snapshot.
-    pub fn resolve_written(&self, text: &str) -> Option<crate::WrittenTarget> {
-        Some(crate::resolve_written(self.claims.as_ref()?, text))
+    pub fn resolve_written(&self, text: &str) -> Option<WrittenTarget> {
+        Some(resolve_written(self.claims.as_ref()?, text))
     }
 
     pub fn new(binding: u64) -> Self {

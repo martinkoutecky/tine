@@ -378,8 +378,15 @@ impl crate::Store {
                 out.push_str(&format!(
                     "preview {:?} {}\n",
                     block.uuid,
-                    serde_json::to_string(&view.preview_block(&block.uuid.text(), 10000).unwrap())
-                        .unwrap()
+                    serde_json::to_string(
+                        &view
+                            .preview_block(
+                                &tine_text::authored::IdOperand::exact(&*block.uuid.text()),
+                                10000,
+                            )
+                            .unwrap(),
+                    )
+                    .unwrap()
                 ));
                 previews(view, out, &block.children);
             }
@@ -416,7 +423,7 @@ impl crate::Store {
         let mut days: Vec<_> = view
             .journal_content_days()
             .iter()
-            .map(|day| day.0)
+            .map(|day| day.ordinal())
             .collect();
         days.sort();
         image.push_str(&format!("journal_days {days:?}\n"));

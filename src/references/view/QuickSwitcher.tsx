@@ -12,7 +12,7 @@ import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, whereOf,
   type Where,
 } from "../../navigation";
-import { blockPageTarget, file, pageTarget } from "../../routeTypes";
+import { authored, fromFile as file, fromRow } from "../../names";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -28,7 +28,6 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { blockDtoExternalId } from "../../blockIdentity";
 import { readOr } from "../../resourceRead";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { queryAllWindows } from "../../windowRealm";
@@ -259,7 +258,7 @@ export function QuickSwitcher(): JSX.Element {
           page: hit.page,
           pageKind: hit.kind,
           path: hit.path || undefined,
-          blockId: blockDtoExternalId(hit.block),
+          blockId: authored(hit.block).external,
           pageHeader: !!(hit.block.page_property || hit.block.page_preamble),
           text: hit.display_text,
           isComment: hit.is_comment,
@@ -361,9 +360,9 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   const pageHitTarget = (it: Extract<Item, { t: "page" }>, emptyPath?: string) =>
-    it.path ? file(it.path, it.name, it.pageKind) : pageTarget({ name: it.name, pageKind: it.pageKind, path: emptyPath });
+    it.path ? file(it.path, it.name, it.pageKind) : fromRow({ name: it.name, pageKind: it.pageKind, path: emptyPath });
   const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
-    ? pageHitTarget(it, it.path) : blockPageTarget(it, it.pageHeader ? undefined : it.blockId);
+    ? pageHitTarget(it, it.path) : fromRow({ name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId });
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;

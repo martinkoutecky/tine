@@ -15,19 +15,18 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
-use tine_names::{PageId, Resolved};
+use tine_names::{PageId, Target};
 use tine_store::{
-    feature_refusal, host_write, ApplyRefusal, EditKind, HostExpected, HostReadError, Input,
-    Refusal, SaveBase, StoreError, WholeGraph, Why,
+    feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
+    StoreError, WholeGraph, Why,
 };
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
-use crate::claimants::{named_page, resolve_write_page};
+use crate::claimants::{resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
 use crate::handles::{
-    block_at, block_at_mut, handle, handle_of, is_org, parse_handle, resolve_on, stale, walk,
-    Handle,
+    block_at, block_at_mut, handle, handle_of, is_org, resolve_on, stale, walk, Handle,
 };
 use crate::op_counts::{count, Op};
 use crate::verbs::{internal, parse, whole_graph, Binding, Diag, Log};
@@ -136,7 +135,10 @@ pub(crate) fn handle_page(
         Handle::At { page, .. } => resolve_write_page(slot, graph, page),
         // Graph-wide: an id on two pages is `ambiguous`, never the first match
         // (ambiguous block id).
-        Handle::Uuid(uuid) => match graph.block_pages(uuid).as_slice() {
+        Handle::Uuid(uuid) => match graph
+            .authored_id_pages(&tine_text::authored::IdOperand::handle(uuid))
+            .as_slice()
+        {
             [page] => resolve_write_page(slot, graph, page),
             [] => Err(ErrorBody::new(
                 "not-found",
@@ -426,13 +428,22 @@ pub(crate) fn creation_turn(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<(Resolved, Option<PageTurn<'static>>), ErrorBody> {
-    let named = named_page(slot, graph, name);
-    if !matches!(named, Resolved::Absent { .. }) {
+) -> Result<
+    (
+        Result<Target, tine_names::Refusal>,
+        Option<PageTurn<'static>>,
+    ),
+    ErrorBody,
+> {
+    let named = resolve_write_or_create(slot, graph, name);
+    if !named.as_ref().is_ok_and(Target::is_absent) {
         return Ok((named, None));
     }
     let turn = graph_turn(slot)?;
-    Ok((named_page(slot, &whole_graph(slot)?, name), Some(turn)))
+    Ok((
+        resolve_write_or_create(slot, &whole_graph(slot)?, name),
+        Some(turn),
+    ))
 }
 
 /// One write: wait for the page's turn, flush, read through the host, compute,
@@ -800,7 +811,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
         rev,
         author_property,
     } = parse(args)?;
-    let handle = parse_handle(&text)?;
+    let handle = Handle::parse(&text)?;
     let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
     // Clock-only changes leave a visible-text fingerprint unchanged. A
     // full-buffer replacement must therefore carry the read's file revision.
@@ -911,8 +922,8 @@ pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
         at,
         rev,
     } = parse(args)?;
-    let handle = parse_handle(&text)?;
-    let target = parse_handle(&to_text)?;
+    let handle = Handle::parse(&text)?;
+    let target = Handle::parse(&to_text)?;
     let graph = whole_graph(slot)?;
     let page = handle_page(slot, &graph, &handle)?;
     if handle_page(slot, &graph, &target)? != page {
@@ -1019,7 +1030,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
         rev,
         yes,
     } = parse(args)?;
-    let handle = parse_handle(&text)?;
+    let handle = Handle::parse(&text)?;
     let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut deleted = (String::new(), 0usize);
     let mut removed = (String::new(), 0usize);

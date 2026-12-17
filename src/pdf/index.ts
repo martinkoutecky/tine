@@ -1,7 +1,7 @@
 import { lazy } from "solid-js";
 
 export { openAnnotationPdf } from "./openAnnotationPdf";
-export { HL_COLOR_BG, HL_COLOR_SOLID, hlsPageName } from "./pdf";
+export { HL_COLOR_BG, HL_COLOR_SOLID, assetKey } from "./pdf";
 export type { PdfAssetSource } from "./pdfAssetSource";
 export { currentPdfOwnership, drainPdfWork } from "./pdfOwnership";
 export { PdfAreaImage } from "./view/PdfAreaImage";

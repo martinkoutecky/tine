@@ -1,5 +1,5 @@
 import { persistedCard } from "../ui";
-import { isGuideRouteName } from "../pageTargetResolution";
+import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../backend";
@@ -202,7 +202,7 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
       ...(o.scale !== undefined ? { scale: Number(o.scale) } : {}) };
   }
   if (o.kind === "written") {
-    if (typeof o.text !== "string" || !o.text.trim() || o.text.length > 4096 || isGuideRouteName(o.text)
+    if (typeof o.text !== "string" || !o.text.trim() || o.text.length > 4096 || isGuide(o.text)
       || o.path !== undefined || o.block !== undefined || o.blockPos !== undefined) return null;
     return { kind: "written", text: o.text };
   }

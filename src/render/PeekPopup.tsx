@@ -1,5 +1,6 @@
 import { For, Show, children, createContext, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { pageTarget, open } from "../navigation";
+import { fromRow } from "../names";
+import { open } from "../navigation";
 import { t } from "../i18n";
 import { contextMenu, openPageContextMenu } from "../ui";
 import { PagePropertyValue } from "./PagePropertyValue";
@@ -142,7 +143,7 @@ export function PeekPopup(props: {
   });
   const openSource = (block?: string) => {
     if (!props.page) return;
-    open(pageTarget({ name: props.page, pageKind: props.pageKind ?? "page", block }), "tab");
+    open(fromRow({ name: props.page, pageKind: props.pageKind ?? "page", block }), "tab");
     props.onDismiss();
   };
 

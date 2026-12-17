@@ -11,7 +11,8 @@
 // parses. A miss happens only for a raw the backend hasn't seen yet (the block being
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
-import { blockRegions, parseBlock, parsedOwnNumbered, renderPlanningOf, visibleTagsOf } from "./parse";
+import { tags as namesTags } from "../names";
+import { blockRegions, parseBlock, parsedOwnNumbered, renderPlanningOf } from "./parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
@@ -188,21 +189,8 @@ function deriveFacets(raw: string, format: Format): Facets {
   };
 }
 
-export function tagIdentityKey(tag: string): string {
-  return tag.trim().toLowerCase();
-}
-
 function tagsOf(blocks: Block[]): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const [name] of visibleTagsOf(blocks)) {
-    const tag = name.trim();
-    const key = tagIdentityKey(tag);
-    if (!tag || seen.has(key)) continue;
-    seen.add(key);
-    out.push(tag);
-  }
-  return out;
+  return [...namesTags(blocks).list];
 }
 
 const isBreak = (i: Inline | undefined) => i?.k === "break" || i?.k === "hardbreak";

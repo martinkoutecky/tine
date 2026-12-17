@@ -6,7 +6,7 @@ import { errorMessage, MAX_PDF_BYTES } from "./pdfViewerPrimitives";
 import { createPdfRangeTransport, PDF_RANGE_CHUNK_SIZE } from "./pdfRangeTransport";
 import type { OpenPdfDocument } from "./pdfDocumentShare";
 import { pdfjsAssetOptions } from "./pdfjsAssets";
-import { isExternalPdf, externalPdfPath } from "../../render/externalPdfPath";
+import { isExternalPdf, classifyExternalPdf } from "../../names";
 import { t } from "../../i18n";
 import type { ExternalPdfRead } from "../externalPdfSource";
 
@@ -36,7 +36,7 @@ function outsideReadError(error: unknown, filename: string): string {
 export function openPdfDocument(api: Backend, filename: string, generation: number,
   current: WriteOwner, externalRead?: ExternalPdfRead): OpenPdfDocument {
   const loadOwner = bindingOwner(current);
-  const outside = externalPdfPath(filename);
+  const outside = classifyExternalPdf(filename);
   const errorPath = outside.kind === "pdf" ? outside.path : filename;
   return async (adopt) => {
     let input: Parameters<typeof pdfjs.getDocument>[0];

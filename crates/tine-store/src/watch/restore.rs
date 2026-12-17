@@ -4,7 +4,7 @@
 use std::fs;
 
 use super::{byte_change, collect_with_revs, stamp, Core, RestoreBaseline, WatchHandle};
-use crate::store::{journal_ids_from_entries, LoadStatus, Origin};
+use crate::store::{LoadStatus, Origin};
 
 fn collect_restore(core: &Core) -> RestoreBaseline {
     let mut files = collect_with_revs(&core.graph.root, &core.graph.current_config());
@@ -111,9 +111,10 @@ impl WatchHandle {
             *self.core.load.status.lock().unwrap(),
             LoadStatus::Failed(_)
         ) {
-            *self.core.journal_ids.lock().unwrap() = journal_ids_from_entries(
+            *self.core.journal_ids.lock().unwrap() = tine_names::DayIndex::from_entries(
                 &self.core.graph.current_config().journals_dir,
                 self.core.graph.list_pages_shared().as_ref(),
+                false,
             );
             self.core.changes.rev()
         } else {

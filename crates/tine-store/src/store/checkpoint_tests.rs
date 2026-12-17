@@ -184,12 +184,19 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
     .unwrap();
     let legacy = open_cp(root.path(), &cp);
     let legacy_view = legacy.whole_graph_reconciled().unwrap();
-    assert!(matches!(
-        legacy_view.resolve(Request::legacy("26-11-02", PageKind::Journal)),
-        Resolved::Existing { id, .. } if id.as_str() == "journals/26_11_02.md"
-    ));
-    assert!(legacy.journal_days().contains(&Day(261102)));
-    assert!(legacy.journal_days().contains(&Day(261103)));
+    assert_eq!(
+        legacy_view
+            .resolve(&tine_names::persisted_journal("26-11-02"))
+            .claimant()
+            .map(PageId::as_str),
+        Some("journals/26_11_02.md")
+    );
+    assert!(legacy
+        .journal_days()
+        .contains(&Day::from_ordinal(261102).unwrap()));
+    assert!(legacy
+        .journal_days()
+        .contains(&Day::from_ordinal(261103).unwrap()));
     let (body, _) = publisher(&legacy).capture().unwrap();
     legacy.close();
     fs::write(&config, &unchanged).unwrap();
@@ -200,18 +207,19 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
 
     let identities = |store: &Store| {
         let view = store.whole_graph_reconciled().unwrap();
-        for day in [Day(261102), Day(261103)] {
+        for day in [
+            Day::from_ordinal(261102).unwrap(),
+            Day::from_ordinal(261103).unwrap(),
+        ] {
             assert!(!store.journal_days().contains(&day));
         }
         for (rel, text, kind, name) in files {
             let id = PageId::from(rel);
-            assert!(
-                matches!(
-                    view.resolve(Request::legacy(name, kind)),
-                    Resolved::Existing { id: found, .. } if found == id
-                ),
-                "{rel}"
-            );
+            let address = match kind {
+                PageKind::Page => tine_names::persisted_page(name),
+                PageKind::Journal => tine_names::persisted_journal(name),
+            };
+            assert_eq!(view.resolve(&address).claimant(), Some(&id), "{rel}");
             let read = store.page(&id).unwrap();
             assert_eq!(
                 (read.doc.kind, read.doc.name.as_str()),
@@ -398,7 +406,7 @@ fn pre_reference_only_checkpoints_are_rebuilt() {
         .inventory(crate::InventoryScope::All)
         .0
         .iter()
-        .filter(|entry| matches!(entry.target, tine_names::Resolved::Absent { .. }))
+        .filter(|entry| (entry.target).is_absent())
         .map(|entry| entry.name.to_lowercase())
         .collect();
     for key in ["todo", "later", "rating"] {
@@ -509,10 +517,11 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
-        match graph.resolve(Request::legacy(name, PageKind::Page)) {
-            tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), path),
-            _ => panic!("{name} does not name {path}"),
-        }
+        let resolved = graph.resolve(&tine_names::persisted_page(name));
+        let id = resolved
+            .claimant()
+            .unwrap_or_else(|| panic!("{name} does not name {path}"));
+        assert_eq!(id.as_str(), path);
     }
     store.close();
 }
@@ -2377,7 +2386,7 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     assert_eq!(load_outcome(&store), "loaded");
     let snapshot = store.changes.snapshot.read().unwrap().clone().unwrap();
     let mut restored = 0;
-    for (_, entries) in snapshot.names.claimants().iter() {
+    for (_, entries) in snapshot.names.physical().checkpoint_maps().0.iter() {
         for entry in entries.iter().filter(|entry| entry.rel_path.is_some()) {
             assert_eq!(
                 entry.path,
@@ -2400,9 +2409,8 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
         snapshot.names.unreadable()
     );
     assert!(store.graph.unreadable_pages().is_empty());
-    let day_claimants: Vec<_> = snapshot
-        .names
-        .claimants()
+    let (claimants, _) = snapshot.names.physical().checkpoint_maps();
+    let day_claimants: Vec<_> = claimants
         .iter()
         .flat_map(|(_, entries)| entries.iter())
         .filter(|entry| entry.rel_path_str() == day)

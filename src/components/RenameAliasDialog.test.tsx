@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -92,7 +92,7 @@ it("clicking a request is the decision: the merge runs with no second question",
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(offer({ merges: [{ ...offer().merges[0], tags: null }] }));
   const confirm = vi.spyOn(backend(), "confirm");
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
-  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
+  const done = renameOrMergePage("ML notes", "ML", fromRow({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   (dialog()!.querySelector('[data-choice="merge"]') as HTMLButtonElement).click();
   expect(await done).toBe("merged");
@@ -108,7 +108,7 @@ it("offers the merge into every component page, and a refused one says why", asy
     mergesRefused: [{ name: "Org Page", path: "pages/Org Page.org", reason: { kind: "conflictMarkers", file: "pages/ML notes.md" } }],
   }));
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "ML notes", to: "Stats", path: "pages/ML notes.md" }], touched: [] });
-  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
+  const done = renameOrMergePage("ML notes", "ML", fromRow({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   expect(dialog()!.querySelector('[data-component-page="Org Page"]')).not.toBeNull();
   expect(dialog()!.querySelectorAll('[data-choice="merge"]')).toHaveLength(2);

@@ -684,7 +684,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
             for r in block.projection().reference_source().explicit {
                 if !matches!(r.rule, "explicit_task_marker" | "explicit_priority") {
                     *counts
-                        .entry((r.rule, tine_names::page_key(&r.name)))
+                        .entry((r.rule, tine_names::page_key(&r.name).into_string()))
                         .or_default() += 1;
                 }
             }

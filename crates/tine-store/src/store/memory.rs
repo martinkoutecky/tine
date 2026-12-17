@@ -281,7 +281,7 @@ impl WholeGraph {
         graph.adopt_name_index(
             Some(old.cache_generation),
             snapshot.cache_generation,
-            (&snapshot.list, snapshot.names.claimants()),
+            (&snapshot.list, snapshot.names.physical()),
         );
         let change = Change {
             graph_rev: snapshot.rev,

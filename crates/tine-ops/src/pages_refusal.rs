@@ -65,6 +65,26 @@ impl std::fmt::Display for RewriteBlocked {
 }
 impl std::error::Error for RewriteBlocked {}
 
+pub(super) fn rewrite_refusal(refusal: tine_names::Refusal) -> io::Error {
+    match refusal {
+        tine_names::Refusal::AmbiguousClaimants(ids) => {
+            let mut files: Vec<_> = ids.into_iter().map(|id| id.as_str().to_owned()).collect();
+            files.sort_unstable();
+            RewriteBlocked::DuplicateFiles { files }.error()
+        }
+        tine_names::Refusal::StaleExpectedPath { expected, actual } => {
+            RewriteBlocked::StaleSource {
+                file: expected
+                    .or(actual)
+                    .map(|id| id.as_str().to_owned())
+                    .unwrap_or_default(),
+            }
+            .error()
+        }
+        other => error(io::ErrorKind::InvalidInput, &other.to_string()),
+    }
+}
+
 pub(super) fn realization_refused(
     failure: merge_payload::RealizationFailure,
     src: &PageId,
