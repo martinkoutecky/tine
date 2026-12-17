@@ -1,7 +1,7 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../render/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
+import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
@@ -155,7 +155,7 @@ type PropertyPart = { kind: "preBlock"; text: string } | { kind: "root"; id: str
 function pagePropertyParts(page: ReadonlyFeedPage, exclude: string | null, first: Node | null = pageHeaderRoot(page)): PropertyPart[] {
   const root = first && first.id !== exclude ? first : null;
   // A header draft's leading blank lines (Enter at its start) are not part of
-  // it, as the save drops them (`canonicalPageHeaderDraft`, GH #210 F1).
+  // it, as the save drops them (`headerForFold`, GH #210 F1).
   const text = root?.originatedFromPageHeader ? withoutLeadingBlankLines(root.raw) : root?.raw ?? "";
   const rootPart: PropertyPart[] = root ? [{ kind: "root", id: root.id, text }] : [];
   // A header editor's pre-block is the opening text after it, never a header.
@@ -319,23 +319,6 @@ function dropHeaderLeadingBlankLines(id: string): void {
   if (raw !== node.raw) setDoc("byId", id, "raw", raw);
 }
 
-/** Why a marked header root cannot be written as the page's preamble, or null
- * when it can: the one rule `pageToDto` refuses a draft by and the exit toast
- * explains, so the toast never says less than the refusal (GH #210). Enter's
- * terminal newlines are an authoring artifact the disk firewall tolerates. */
-export type PageHeaderDraftProblem =
-  | { kind: "children" }
-  | { kind: "line"; line: number; text: string; afterBlank: boolean }
-  | { kind: "invalid" };
-export function pageHeaderDraftProblem(node: Node): PageHeaderDraftProblem | null {
-  if (node.children.length > 0) return { kind: "children" };
-  if (node.raw === "") return null;
-  const canonicalRaw = canonicalPageHeaderDraft(node.raw);
-  if (isPageHeaderPropertiesOnly(canonicalRaw)) return null;
-  const bad = pageHeaderBadLine(canonicalRaw);
-  return bad ? { kind: "line", ...bad } : { kind: "invalid" };
-}
-
 const BAD_LINE_SHOWN = 60;
 
 /** The header toast each page currently shows: its text (as a key) and toast id. */
@@ -355,9 +338,9 @@ clearOnBindingInvalidated(() => headerToasts.clear());
 export function reportInvalidPageHeaderOnExit(id: string): void {
   const node = doc.byId[id];
   if (!node?.originatedFromPageHeader) return;
-  const problem = loadedPage(node.page)?.roots[0] === id ? pageHeaderDraftProblem(node) : null;
+  const problem = loadedPage(node.page)?.roots[0] === id ? headerForFold(node) : null;
   const shown = headerToasts.get(node.page);
-  if (!problem) {
+  if (problem === null || typeof problem === "string") {
     if (shown) dismissToast(shown.id);
     headerToasts.delete(node.page);
     return;
