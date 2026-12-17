@@ -58,19 +58,39 @@ function leadingWs(line: string): number {
   return i;
 }
 
-function bullet(line: string, format: Format): { col: number; contentStart: number; content: string } | null {
-  const col = leadingWs(line);
-  const rest = line.slice(col);
-  // An Org headline's level is its stars, not its indentation (OG parses the
-  // paste with mldoc). Level 1 falls through to the shared marker below.
-  const stars = format === "org" ? /^\*{2,}(?:\s+|$)/.exec(rest) : null;
-  if (stars) {
-    const level = stars[0].trimEnd().length;
-    return { col: col + level - 1, contentStart: col + stars[0].length, content: rest.slice(stars[0].length) };
-  }
-  const marker = /^(?:[-+*]|\d+[.)])(?:\s+|$)/.exec(rest);
-  if (marker) return { col, contentStart: col + marker[0].length, content: rest.slice(marker[0].length) };
-  return null;
+// The outline reader. One marker definition per format serves both roles: a plain paste opens an outline at a
+// whitespace-terminated marker (OG paste.cljs:101-107), and inside an outline an item may also be numbered or end
+// at its marker. Markdown hash runs only open (headings stay text); Org minus and plus only list.
+function reader(common: string, openOnly: string, listOnly: string) {
+  return {
+    opening: new RegExp(`^\\s*(?:${common}${openOnly})\\s+`, "gm"),
+    item: new RegExp(`^(?:${common}${listOnly}|\\d+[.)])(?:\\s+|$)`),
+  };
+}
+const READERS = { md: reader("[-+*]", "|#+", ""), org: reader("\\*+", "", "|[-+]") };
+// Both global expressions are shared: each scan sets lastIndex before its first exec.
+const PARAGRAPH_BREAK = /(?:\r?\n){2,}/g;
+
+/** The reader's one literal query: the literal source (lsdoc's sorted, merged ranges) holding UTF-16 offset `at`
+ *  of `text`, as a half-open span, or undefined. Spans are converted only as far as the queries reach; a smaller
+ *  offset than the last starts a new pass over the converted ones. `trimEnds` ends each span at its last non-blank
+ *  character. Null when there is no literal; the parser is asked first either way, so a cold parser refuses. */
+function literalSource(text: string, format: Format, trimEnds: boolean) {
+  const ranges = blockRegions(text, format).literals;
+  if (!ranges.length) return null;
+  const at = utf8ToUtf16Cursor(text);
+  const spans: [number, number][] = [];
+  let i = 0, last = 0;
+  return (offset: number): [number, number] | undefined => {
+    if (offset < last) i = 0;
+    for (last = offset; i < ranges.length; i++) {
+      if (i === spans.length) {
+        const start = at(ranges[i][0]), end = at(ranges[i][1]);
+        spans.push([start, trimEnds ? start + text.slice(start, end).trimEnd().length : end]);
+      }
+      if (spans[i][1] > offset) return spans[i][0] <= offset ? spans[i] : undefined;
+    }
+  };
 }
 
 function tableDelimiter(line: string): boolean {
@@ -101,16 +121,10 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
   if (text.length > OUTLINE_MAX_SOURCE_CHARS) return [];
   const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const lines = normalized.split("\n");
-  const literals = blockRegions(normalized, format).literals;
+  const literalAt = literalSource(normalized, format, false);
   const starts = [0];
-  const utf8 = new TextEncoder();
-  for (const line of lines) starts.push(starts.at(-1)! + utf8.encode(line).length + 1);
-  let literalIndex = 0;
-  const literalAt = (at: number) => {
-    while (literalIndex < literals.length && literals[literalIndex][1] <= at) literalIndex++;
-    const range = literals[literalIndex];
-    return range && range[0] <= at && at < range[1] ? range : null;
-  };
+  if (literalAt) for (const line of lines) starts.push(starts.at(-1)! + line.length + 1);
+  const items = READERS[format === "org" ? "org" : "md"].item;
   const roots: OutlineNode[] = [];
   const stack: Frame[] = [];
   let sawBlank = false;
@@ -125,14 +139,14 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex];
-    // Test the first content byte, so an inline literal after a list marker
+    // Test the first content character, so an inline literal after a list marker
     // does not hide that marker. Extents, including blank lines, are parser-owned.
-    const literal = literalAt(starts[lineIndex] + leadingWs(line));
+    const indent = leadingWs(line);
+    const literal = literalAt?.(starts[lineIndex] + indent);
     if (literal) {
       let next = lineIndex + 1;
       while (next < lines.length && starts[next] < literal[1]) next++;
       const raw = lines.slice(lineIndex, next).join("\n");
-      const indent = leadingWs(line);
       const top = stack.at(-1);
       if (top?.kind === "bullet" && !sawBlank && indent >= top.contentStart) {
         top.node.raw += "\n" + raw;
@@ -149,10 +163,9 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
     // single block prevents the generic line parser from turning every row into
     // unrelated sibling blocks (GH #58).
     if (tableRow(line) && lineIndex + 1 < lines.length && tableDelimiter(lines[lineIndex + 1])) {
-      const indent = leadingWs(line);
       const table = [line.trim()];
       let next = lineIndex + 1;
-      while (next < lines.length && !literalAt(starts[next] + leadingWs(lines[next])) && tableRow(lines[next])) {
+      while (next < lines.length && !literalAt?.(starts[next] + leadingWs(lines[next])) && tableRow(lines[next])) {
         table.push(lines[next].trim());
         next += 1;
       }
@@ -163,11 +176,14 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
       sawBlank = false;
       continue;
     }
-    const b = bullet(line, format);
-    if (b) {
-      const node: OutlineNode = { raw: b.content, children: [] };
-      place(b.col, node);
-      stack.push({ col: b.col, contentStart: b.contentStart, kind: "bullet", node });
+    const mark = items.exec(line.slice(indent));
+    if (mark) {
+      // An Org headline's level is its stars, not its indentation (OG parses the paste with mldoc).
+      const col = mark[0][1] === "*" && format === "org" ? indent + mark[0].trimEnd().length - 1 : indent;
+      const contentStart = indent + mark[0].length;
+      const node: OutlineNode = { raw: line.slice(contentStart), children: [] };
+      place(col, node);
+      stack.push({ col, contentStart, kind: "bullet", node });
       sawBlank = false;
       continue;
     }
@@ -175,7 +191,6 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
       sawBlank = true;
       continue;
     }
-    const indent = leadingWs(line);
     const top = stack.length ? stack[stack.length - 1] : null;
     // Continuation of the current bullet: indented into its body, no blank gap.
     if (top && top.kind === "bullet" && !sawBlank && indent >= top.contentStart) {
@@ -199,35 +214,26 @@ export function parseOutline(text: string, format: Format = "md"): OutlineNode[]
 // paragraphs split on blank lines and trimmed, paste.cljs:34-47,173-174. NAMED OG DIVERGENCE: OG applies
 // both to the raw text; here a line or break inside literal source (lsdoc's answer) is not counted.
 
-const BLOCKS_MD = /^\s*(?:[-+*]|#+)\s+/gm;
-const BLOCKS_ORG = /^\s*\*+\s+/gm;
-const PARAGRAPH_BREAK = /(?:\r?\n){2,}/g;
-
-/** UTF-16 ranges of literal source in `text`, each ending at its last non-blank character. */
-function literalSpans(text: string, format: Format): [number, number][] {
-  const at = utf8ToUtf16Cursor(text);
-  return blockRegions(text, format).literals.map(([a, b]) => {
-    const start = at(a);
-    return [start, start + text.slice(start, at(b)).trimEnd().length];
-  });
-}
-
 /** The blocks pasted plain text makes, or null when it should be inserted as text: an outline when a
  *  non-literal line starts a bullet/heading, else the blank-line-separated paragraphs when a break
  *  lies outside literal source, else null. At most `OUTLINE_MAX_SOURCE_CHARS` is considered. */
 export function pastedPlainBlocks(text: string, format: Format): OutlineNode[] | null {
-  const spans = literalSpans(text, format);
-  const literalAt = (at: number) => spans.some(([a, b]) => a <= at && at < b);
-  const marker = format === "org" ? BLOCKS_ORG : BLOCKS_MD;
-  for (const hit of text.matchAll(marker)) {
-    if (!literalAt(hit.index + hit[0].length - hit[0].trimStart().length)) return parseOutline(text, format);
+  const literalAt = literalSource(text, format, true);
+  const opening = READERS[format === "org" ? "org" : "md"].opening;
+  opening.lastIndex = PARAGRAPH_BREAK.lastIndex = 0;
+  // A protected marker resumes the search at the end of its literal: no marker inside it is matched again.
+  for (let hit = opening.exec(text); hit; hit = opening.exec(text)) {
+    const literal = literalAt?.(hit.index + hit[0].length - hit[0].trimStart().length);
+    if (!literal) return parseOutline(text, format);
+    opening.lastIndex = literal[1];
   }
   const paragraphs: OutlineNode[] = [];
   let from = 0;
-  for (const hit of text.matchAll(PARAGRAPH_BREAK)) {
-    if (spans.some(([a, b]) => a < hit.index && hit.index < b)) continue;
+  for (let hit = PARAGRAPH_BREAK.exec(text); hit; hit = PARAGRAPH_BREAK.exec(text)) {
+    const literal = literalAt?.(hit.index);
+    if (literal && literal[0] < hit.index) continue;
     paragraphs.push({ raw: text.slice(from, hit.index).trim(), children: [] });
-    from = hit.index + hit[0].length;
+    from = PARAGRAPH_BREAK.lastIndex;
   }
   if (!paragraphs.length) return null;
   paragraphs.push({ raw: text.slice(from).trim(), children: [] });
