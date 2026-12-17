@@ -93,15 +93,38 @@ export function propertyOccurrences(raw: string, format: Format): readonly Prope
   });
 }
 
-function normalizedPair(key: string, value: string): string {
-  return `${key.trim().toLowerCase()}\0${value.trim()}`;
+// Rename guards authored spans. Unlike column identity, case variants
+// conflict under JS lowercase, but separators remain distinct.
+function renameCase(key: string): string {
+  return key.toLowerCase();
 }
 
-function recognizedOccurrences(source: RenameSource): PropertyOccurrence[] | string {
-  const occurrences = [...propertyOccurrences(source.raw, source.format)];
-  const actual = occurrences.map((item) => normalizedPair(item.key, item.value));
-  const recognized = source.recognizedProperties.map(([key, value]) => normalizedPair(key, value));
-  if (actual.length !== recognized.length || actual.some((item, index) => item !== recognized[index])) {
+function agreesWithFacets(located: readonly PropertyOccurrence[], pairs: RenameSource["recognizedProperties"]): boolean {
+  return located.length === pairs.length && located.every(({ key, value }, i) =>
+    renameCase(key.trim()) === renameCase(pairs[i][0].trim()) && value.trim() === pairs[i][1].trim());
+}
+
+type Match = number | "ambiguous" | undefined;
+
+// Only a single exact spelling authorizes a splice. A case variant alone
+// also blocks it, including in an unrecognized schema segment.
+function includeSpelling(found: Match, name: string, key: string, index: number): Match {
+  if (key === name) return found === undefined ? index : "ambiguous";
+  return renameCase(key) === renameCase(name) ? "ambiguous" : found;
+}
+
+function rowMatch(items: readonly PropertyOccurrence[], name: string): Match {
+  let found: Match;
+  for (let i = 0; i < items.length; i++) {
+    found = includeSpelling(found, name, items[i].key, i);
+    if (found === "ambiguous") break;
+  }
+  return found;
+}
+
+function recognizedOccurrences(source: RenameSource): readonly PropertyOccurrence[] | string {
+  const occurrences = propertyOccurrences(source.raw, source.format);
+  if (!agreesWithFacets(occurrences, source.recognizedProperties)) {
     return `Cannot safely locate the canonical properties in ${source.id}; no changes were made.`;
   }
   return occurrences;
@@ -123,16 +146,11 @@ export function renameCanonicalPropertyKey(
   newName: string,
 ): { ok: true; raw: string; count: number } | { ok: false; error: string } {
   const occurrences = propertyOccurrences(raw, format);
-  const matches = occurrences.filter((item) => item.key === oldName);
-  const variants = occurrences.filter((item) => item.key.toLowerCase() === oldName.toLowerCase());
-  if (variants.length !== matches.length || matches.length > 1) {
-    return { ok: false, error: `The property ${oldName} is duplicated or has ambiguous casing.` };
-  }
-  return {
-    ok: true,
-    count: matches.length,
-    raw: replaceAll(raw, matches.map((item) => ({ start: item.keyStart, end: item.keyEnd, value: newName }))),
-  };
+  const match = rowMatch(occurrences, oldName);
+  if (match === "ambiguous") return { ok: false, error: `The property ${oldName} is duplicated or has ambiguous casing.` };
+  if (match === undefined) return { ok: true, count: 0, raw };
+  const { keyStart, keyEnd } = occurrences[match];
+  return { ok: true, count: 1, raw: raw.slice(0, keyStart) + newName + raw.slice(keyEnd) };
 }
 
 function sameSpecsExceptRename(before: readonly FieldSpec[], after: readonly FieldSpec[], oldField: string, newField: string): boolean {
@@ -149,21 +167,16 @@ export function rewriteSchemaValueLosslessly(
   newName: string,
 ): { ok: true; value: string } | { ok: false; error: string } {
   const segments = value.split(";");
-  const matches: { index: number; start: number; end: number }[] = [];
-  const variants: string[] = [];
-  visitFieldSchema(segments, (_segment, index, name, start) => {
-    if (name.toLowerCase() !== oldName.toLowerCase()) return;
-    variants.push(name);
-    if (name === oldName) {
-      matches.push({ index, start, end: start + name.length });
-    }
+  let match: Match;
+  let start = 0;
+  visitFieldSchema(segments, (_segment, index, name, offset) => {
+    match = includeSpelling(match, oldName, name, index);
+    if (match === index) start = offset;
   });
-  if (variants.length !== 1 || matches.length !== 1) {
+  if (typeof match !== "number") {
     return { ok: false, error: `The declared field ${oldName} is missing, duplicated, or has ambiguous casing.` };
   }
-  const match = matches[0];
-  segments[match.index] =
-    segments[match.index].slice(0, match.start) + newName + segments[match.index].slice(match.end);
+  segments[match] = segments[match].slice(0, start) + newName + segments[match].slice(start + oldName.length);
   const candidate = segments.join(";");
   if (!sameSpecsExceptRename(parseAuthoredFields(value), parseAuthoredFields(candidate), `prop:${oldName}`, `prop:${newName}`)) {
     return { ok: false, error: "The field schema could not be renamed losslessly." };
@@ -253,7 +266,7 @@ function replaceTrimmedValue(original: string, value: string): string {
  *  to a name that no longer exists, and this helper cannot tell where the key
  *  ends inside it — so the rename refuses instead of guessing. */
 function mentionsRenamedField(segment: string, oldName: string): boolean {
-  return segment.toLowerCase().includes(`prop:${oldName.toLowerCase()}`);
+  return renameCase(segment).includes(`prop:${renameCase(oldName)}`);
 }
 
 /** Rename exact prop:<oldName> keys in the stored aggregate union, O(value
@@ -282,7 +295,7 @@ export function rewriteAggregateValue(
     const key = segment.slice(shape.keyStart, shape.keyEnd);
     if (key === oldKey) {
       after[i] = segment.slice(0, shape.keyStart) + newKey + segment.slice(shape.keyEnd);
-    } else if (key.toLowerCase() === oldKey.toLowerCase()) {
+    } else if (renameCase(key) === renameCase(oldKey)) {
       return { ok: false, error: "The column aggregate configuration has ambiguous field casing." };
     }
   }
@@ -309,11 +322,11 @@ function formulaEntriesFromOccurrences(
 ): { entries: Map<string, PropertyOccurrence>; error?: string } {
   const entries = new Map<string, PropertyOccurrence>();
   for (const occurrence of occurrences) {
-    const lower = occurrence.key.toLowerCase();
+    const lower = renameCase(occurrence.key);
     if (!lower.startsWith(FORMULA_PREFIX)) continue;
     const name = occurrence.key.slice(FORMULA_PREFIX.length).trim();
     if (!formulaNameValid(name)) continue;
-    const identity = name.toLowerCase();
+    const identity = renameCase(name);
     if (entries.has(identity)) return { entries, error: `Formula ${name} is duplicated or has ambiguous casing.` };
     entries.set(identity, occurrence);
   }
@@ -326,10 +339,10 @@ function pageFormulaEntries(
   const entries = new Map<string, string>();
   for (const [rawKey, rawValue] of props) {
     const key = rawKey.trim();
-    if (!key.toLowerCase().startsWith(FORMULA_PREFIX)) continue;
+    if (!renameCase(key).startsWith(FORMULA_PREFIX)) continue;
     const name = key.slice(FORMULA_PREFIX.length).trim();
     if (!formulaNameValid(name)) continue;
-    const identity = name.toLowerCase();
+    const identity = renameCase(name);
     if (entries.has(identity)) return { entries, error: `Page formula ${name} is duplicated or has ambiguous casing.` };
     entries.set(identity, rawValue);
   }
@@ -341,7 +354,7 @@ function uniqueConfigOccurrences(occurrences: readonly PropertyOccurrence[]):
   | { ok: false; error: string } {
   const byKey = new Map<string, PropertyOccurrence>();
   for (const occurrence of occurrences) {
-    const key = occurrence.key.toLowerCase();
+    const key = renameCase(occurrence.key);
     if (!PARTICIPATING_KEYS.has(key) && !key.startsWith(FORMULA_PREFIX)) continue;
     if (byKey.has(key)) return { ok: false, error: `The owner has duplicate ${occurrence.key} properties.` };
     byKey.set(key, occurrence);
@@ -374,7 +387,7 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   }
   if (FORMULA_LITERAL_NAMES.has(newName)) return fail(`${newName} is reserved by the formula language.`);
   if (newName === oldName) return fail("Enter a different field name.");
-  if (isSheetBuiltinField(newName.toLowerCase())) return fail(`${newName} is a built-in field name.`);
+  if (isSheetBuiltinField(renameCase(newName))) return fail(`${newName} is a built-in field name.`);
   if (input.rows.some((row) => row.page !== input.owner.page)) {
     return fail("All direct rows must belong to the table owner's page.");
   }
@@ -394,24 +407,22 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   for (const spec of declared) {
     if (spec.field === input.oldField) continue;
     const name = spec.field.startsWith("prop:") ? spec.field.slice(5) : spec.field;
-    if (name.toLowerCase() === newName.toLowerCase()) return fail(`A declared field already uses ${newName}.`);
+    if (renameCase(name) === renameCase(newName)) return fail(`A declared field already uses ${newName}.`);
   }
   let schemaCollision = false;
   visitFieldSchema(fieldsOccurrence.value, (_segment, _index, name) => {
-    if (name !== oldName && name.toLowerCase() === newName.toLowerCase()) schemaCollision = true;
+    if (name !== oldName && renameCase(name) === renameCase(newName)) schemaCollision = true;
   });
   if (schemaCollision) return fail(`The field schema already contains ${newName}, including in an unrecognized segment.`);
 
-  const rowOccurrences = new Map<string, PropertyOccurrence[]>();
+  const rowOccurrences = new Map<string, readonly PropertyOccurrence[]>();
   for (const row of input.rows) {
     const result = recognizedOccurrences(row);
     if (typeof result === "string") return fail(result);
-    const oldVariants = result.filter((item) => item.key.toLowerCase() === oldName.toLowerCase());
-    const exactOld = oldVariants.filter((item) => item.key === oldName);
-    if (oldVariants.length !== exactOld.length || exactOld.length > 1) {
+    if (rowMatch(result, oldName) === "ambiguous") {
       return fail(`Row ${row.id} has a duplicated or ambiguously-cased ${oldName} property.`);
     }
-    if (result.some((item) => item.key !== oldName && item.key.toLowerCase() === newName.toLowerCase())) {
+    if (result.some((item) => item.key !== oldName && renameCase(item.key) === renameCase(newName))) {
       return fail(`Row ${row.id} already has a ${newName} property.`);
     }
     rowOccurrences.set(row.id, result);
@@ -468,14 +479,10 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   const ownerRaw = replaceAll(input.owner.raw, replacements);
   const ownerAfter = propertyOccurrences(ownerRaw, input.owner.format);
   if (ownerAfter.length !== ownerOccurrences.length) return fail("The owner rewrite did not preserve its property region.");
-  if (input.recognizeProperties) {
-    const parsed = input.recognizeProperties(ownerRaw, input.owner.format).map(([key, value]) => normalizedPair(key, value));
-    const located = ownerAfter.map((item) => normalizedPair(item.key, item.value));
-    if (parsed.length !== located.length || parsed.some((item, index) => item !== located[index])) {
-      return fail("The renamed owner does not round-trip through the canonical property parser.");
-    }
+  if (input.recognizeProperties && !agreesWithFacets(ownerAfter, input.recognizeProperties(ownerRaw, input.owner.format))) {
+    return fail("The renamed owner does not round-trip through the canonical property parser.");
   }
-  const fieldsAfter = ownerAfter.find((item) => item.key.toLowerCase() === "tine.fields");
+  const fieldsAfter = ownerAfter.find((item) => renameCase(item.key) === "tine.fields");
   if (!fieldsAfter || !sameSpecsExceptRename(declared, parseAuthoredFields(fieldsAfter.value), input.oldField, `prop:${newName}`)) {
     return fail("The owner rewrite changed more than the requested field identity.");
   }
@@ -490,12 +497,8 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
     if (!exactPropertyDelta(before, after, oldName, newName)) {
       return fail(`The row ${row.id} rewrite changed more than its property key.`);
     }
-    if (input.recognizeProperties) {
-      const parsed = input.recognizeProperties(renamed.raw, row.format).map(([key, value]) => normalizedPair(key, value));
-      const located = after.map((item) => normalizedPair(item.key, item.value));
-      if (parsed.length !== located.length || parsed.some((item, index) => item !== located[index])) {
-        return fail(`The renamed row ${row.id} does not round-trip through the canonical property parser.`);
-      }
+    if (input.recognizeProperties && !agreesWithFacets(after, input.recognizeProperties(renamed.raw, row.format))) {
+      return fail(`The renamed row ${row.id} does not round-trip through the canonical property parser.`);
     }
     rows.push({ id: row.id, raw: renamed.raw });
   }
