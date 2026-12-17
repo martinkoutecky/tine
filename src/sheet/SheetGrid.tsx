@@ -333,11 +333,6 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     reveal: ensureSelectionVisible,
     bounds: () => ({ rows: rowIds().length, cols: rowIds().length ? fullColumnCount() : 0 }),
     blockIdAt: (row, col) => blockChildren(rowIds()[row] ?? "")[col] ?? null,
-    cellForBlock: (blockId) => {
-      const rowId = docNode(blockId)?.parent, row = rowId ? rowIds().indexOf(rowId) : -1;
-      const col = row >= 0 ? blockChildren(rowId!).indexOf(blockId) : -1;
-      return col >= 0 ? { kind: "cell", gridId: props.id, surfaceId, row, col } : null;
-    },
   }, surfaceId));
 
   const captureStableColumns = () => {
@@ -726,12 +721,12 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
   const openCellMenu = (e: MouseEvent) => {
     const blockId = props.cell.blockId;
     if (!blockId) return;
-    sheetCellMenu(e, () => setCellSel(sel()), blockId, removeCtx());
+    sheetCellMenu(e, () => setCellSel(sel()), blockId, props.surfaceId, removeCtx());
   };
   const openCellMenuFromHandle = (e: MouseEvent) => {
     const blockId = props.cell.blockId;
     if (!blockId) return;
-    sheetCellMenu(e, () => setCellSel(sel()), blockId, removeCtx(), true);
+    sheetCellMenu(e, () => setCellSel(sel()), blockId, props.surfaceId, removeCtx(), true);
   };
 
   return (

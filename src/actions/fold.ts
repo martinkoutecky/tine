@@ -67,9 +67,9 @@ function makeCopy(view: FoldView | null, id: string, ro: boolean, page: string):
 }
 
 export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy(view, id, blockPageReadOnly(id), node(id)?.page ?? "");
-export function copiesIn(view: FoldView | null): (id: string, page: string) => FoldCopy {
+export function copiesIn(view: FoldView | null): (id: string, page?: string) => FoldCopy {
   const roByPage = new Map<string, boolean>();
-  return (id, page) => { let ro = roByPage.get(page); if (ro === undefined) roByPage.set(page, ro = blockPageReadOnly(id)); return makeCopy(view, id, ro, page); };
+  return (id, page = node(id)?.page ?? "") => { let ro = roByPage.get(page); if (ro === undefined) roByPage.set(page, ro = blockPageReadOnly(id)); return makeCopy(view, id, ro, page); };
 }
 
 export function folded(copy: FoldCopy): boolean {
@@ -79,25 +79,40 @@ export function folded(copy: FoldCopy): boolean {
   return c.home === "result" ? readSession(c.key) ?? c.view.defaultFold(c.id, storedFold(c.id)) : storedFold(c.id);
 }
 
-export function setFolds(copies: readonly FoldCopy[], value: boolean, tag: string): boolean {
+export function setFolds(copies: readonly FoldCopy[], value: boolean, tag: string): boolean;
+export function setFolds(changes: readonly (readonly [FoldCopy, boolean])[], tag: string): boolean;
+export function setFolds(
+  input: readonly FoldCopy[] | readonly (readonly [FoldCopy, boolean])[],
+  valueOrTag: boolean | string,
+  maybeTag?: string,
+): boolean {
   if (graphRewriteFrozen()) return false;
-  const fileIds: string[] = [], hosts: { hostId: string; page: string }[] = [], sessions: Extract<CopyImpl, { home: "ro" | "result" }>[] = [], seen = new Set<string>();
-  for (const raw of copies) {
+  const uniform = typeof valueOrTag === "boolean", tag = uniform ? maybeTag! : valueOrTag;
+  const fileOpen: string[] = [], fileClose: string[] = [], hosts: { hostId: string; page: string; value: boolean }[] = [];
+  const sessions: { copy: Extract<CopyImpl, { home: "ro" | "result" }>; value: boolean }[] = [], seen = new Set<string>();
+  for (const entry of input) {
+    const raw = uniform ? (entry as FoldCopy) : (entry as readonly [FoldCopy, boolean])[0];
+    const value = uniform ? valueOrTag : (entry as readonly [FoldCopy, boolean])[1];
     const c = raw as unknown as CopyImpl;
     const dedup = c.home === "host" ? `h:${c.hostId}` : c.home === "file" ? `f:${c.id}` : `s:${c.key}`;
     if (seen.has(dedup) || folded(raw) === value) continue;
     seen.add(dedup);
-    if (c.home === "file") fileIds.push(c.id); else if (c.home === "host") hosts.push(c); else sessions.push(c);
+    if (c.home === "file") (value ? fileClose : fileOpen).push(c.id);
+    else if (c.home === "host") hosts.push({ hostId: c.hostId, page: c.page, value });
+    else sessions.push({ copy: c, value });
   }
-  if (!fileIds.length && !hosts.length && !sessions.length) return false;
-  const pages = [...new Set([...fileIds.map(id => node(id)?.page).filter((p): p is string => !!p), ...hosts.map(h => h.page).filter(Boolean)])];
-  const writeSessions = () => batch(() => { for (const s of sessions) { if (s.home === "result") s.view.written.add(s.id); writeSession(s.key, value); } });
+  if (!fileOpen.length && !fileClose.length && !hosts.length && !sessions.length) return false;
+  const pages = [...new Set([...fileOpen, ...fileClose].map(id => node(id)?.page).filter((p): p is string => !!p).concat(hosts.map(h => h.page).filter(Boolean)))];
+  const writeSessions = () => batch(() => { for (const { copy: s, value } of sessions) { if (s.home === "result") s.view.written.add(s.id); writeSession(s.key, value); } });
   if (!pages.length) { writeSessions(); return true; }
-  if (!hosts.length && !sessions.length) return writeFoldBatch(fileIds, value, tag);
-  if (hosts.length === 1 && !fileIds.length && !sessions.length) { setEmbedRootFold(hosts[0].hostId, value); return true; }
+  if (!hosts.length && !sessions.length && (!fileOpen.length || !fileClose.length)) {
+    return writeFoldBatch(fileOpen.length ? fileOpen : fileClose, !fileOpen.length, tag);
+  }
+  if (hosts.length === 1 && !fileOpen.length && !fileClose.length && !sessions.length) { setEmbedRootFold(hosts[0].hostId, hosts[0].value); return true; }
   return withUndoUnit(tag, pages, () => {
-    if (fileIds.length) writeFoldBatch(fileIds, value, tag);
-    for (const h of hosts) setEmbedRootFold(h.hostId, value);
+    if (fileOpen.length) writeFoldBatch(fileOpen, false, tag);
+    if (fileClose.length) writeFoldBatch(fileClose, true, tag);
+    for (const h of hosts) setEmbedRootFold(h.hostId, h.value);
     if (sessions.length) writeSessions();
     return true;
   }) === true;

@@ -12,6 +12,7 @@ import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
+import { containingGridCell } from "./gridNeighbour";
 import type { SheetCellCtx } from "./context";
 import {
   clearSheetSelection,
@@ -336,20 +337,16 @@ export function cellBlockId(sel: CellSelInput): string | null {
   return cellAt(sel)?.blockId ?? null;
 }
 
-export function cellForBlockId(blockId: string, preferredSurfaceId?: string): CellSel | null {
-  if (preferredSurfaceId !== undefined) {
-    const rowId = docNode(blockId)?.parent ?? null;
-    const gridId = rowId ? docNode(rowId)?.parent ?? null : null;
-    if (gridId && blockIsGridView(gridId)) {
-      const row = docNode(gridId)?.children.indexOf(rowId!) ?? -1;
-      const col = docNode(rowId!)?.children.indexOf(blockId) ?? -1;
-      if (row >= 0 && col >= 0) return withCellMeta({ kind: "cell", gridId, row, col } as CellSel, preferredSurfaceId);
-    }
+export function cellForBlockId(blockId: string, surfaceId: string): CellSel | null {
+  if (!surfaceId) return null;
+  const cell = containingGridCell(blockId, surfaceId);
+  if (cell && cellAt(cell)?.blockId === blockId) {
+    return withCellMeta({ kind: "cell", gridId: cell.gridId, row: cell.row, col: cell.col } as CellSel, surfaceId);
   }
   for (const [key, adapter] of adapters) {
-    if (preferredSurfaceId !== undefined && !key.startsWith(`${preferredSurfaceId}\0`)) continue;
-    const cell = adapter.cellForBlock?.(blockId);
-    if (cell) return cell;
+    if (!key.startsWith(`${surfaceId}\0`)) continue;
+    const match = adapter.cellForBlock?.(blockId);
+    if (match) return match;
   }
   return null;
 }

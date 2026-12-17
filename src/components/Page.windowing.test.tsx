@@ -46,10 +46,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function mount(count = 2000, nested = false, branched = false, collapse?: FoldView) {
+async function mount(count = 2000, nested = false, branched = false, collapse?: FoldView, allFoldable = false) {
   vi.stubGlobal("IntersectionObserver", WindowObserver);
   const blocks = Array.from({ length: count }, (_, i) => ({
-    id: `window-${i}`, has_id: false, raw: `Row ${i} unique content`, children: i === 0 ? [{ id: "child", has_id: false, raw: "Child", children: [], collapsed: false }] : [], collapsed: false,
+    id: `window-${i}`, has_id: false, raw: `Row ${i} unique content`,
+    children: allFoldable || i === 0 ? [{ id: i === 0 ? "child" : `child-${i}`, has_id: false, raw: `Child ${i}`, children: [], collapsed: false }] : [],
+    collapsed: false,
   }));
   const dto = {
     id: "pages/Window.md", name: "Window", title: "Window", kind: "page" as const, pre_block: null,
@@ -106,6 +108,16 @@ it.each([false, true])("BIGLOAD-090: opening a 2,000-block page (read-only: %s) 
   try {
     expect(host.querySelector('[data-block-id="window-0"]')).not.toBeNull();
     expect(readOnlyAsks.mock.calls.length).toBeLessThan(400);
+  } finally { dispose(); }
+});
+
+it("opening a 2,000-child foldable page keeps blockPageReadOnly bounded by drawn rows, not foldable descendants", async () => {
+  const readOnlyAsks = vi.spyOn(documentApi, "blockPageReadOnly");
+  const { host, dispose } = await mount(2000, true, false, undefined, true);
+  try {
+    const drawn = host.querySelectorAll(".ls-block").length;
+    expect(drawn).toBeLessThan(100);
+    expect(readOnlyAsks.mock.calls.length).toBeLessThan(345);
   } finally { dispose(); }
 });
 

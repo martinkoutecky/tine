@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../backend";
 import { initParser } from "./parse";
-import { blockProperty, liveDtoBlock, pageByName, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -147,6 +147,32 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
       expect(blockProperty("h2", "collapsed")).toBe("false");
       expect(root.textContent).toContain("Child of one");
       expect(doc.byId.s1.raw).toBe("Source one");
+    } finally { dispose(); }
+  });
+
+  it("Set depth mixed fold (opening embed root on host page + closing source child) undoes and redoes in one step", async () => {
+    const deep = block("s1", "Source one", [block("s1c", "Child of one", [block("s1g", "Grandchild of one")])]);
+    loadParent([{ ...block("h1", "{{embed ((s1))}}\ncollapsed:: true"), collapsed: true, properties: [["collapsed", "true"]] }], [deep]);
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(blockProperty("s1c", "collapsed")).toBeNull();
+      selectBlock("h1");
+      runGlobalCommand("editor/set-depth-1");
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("false");
+      expect(blockProperty("s1c", "collapsed")).toBe("true");
+      expect(root.textContent).toContain("Child of one");
+      expect(root.textContent).not.toContain("Grandchild of one");
+      undo();
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(blockProperty("s1c", "collapsed")).toBeNull();
+      redo();
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("false");
+      expect(blockProperty("s1c", "collapsed")).toBe("true");
     } finally { dispose(); }
   });
 

@@ -642,10 +642,12 @@ export function writeFoldBatch(ids: readonly string[], value: boolean, tag: stri
   if (!changes.length) return false;
   const pages = [...new Set(changes.map(change => change.page))];
   commitBlockEdit(tag, pages, () => {
-    editPages(pages, (state) => {
+    // Field-only writes in one Solid batch: folding never alters tree structure
+    // and must not advance the structural results epoch (QuerySetDepth).
+    batch(() => {
       for (const change of changes) {
-        state.byId[change.id].collapsed = value;
-        writeRaw(state, change.id, change.raw);
+        setDoc("byId", change.id, "collapsed", value);
+        if (change.raw !== doc.byId[change.id]?.raw) setDoc("byId", change.id, "raw", change.raw);
       }
     });
     bumpCollapseEpochs(changes.map(change => change.id));

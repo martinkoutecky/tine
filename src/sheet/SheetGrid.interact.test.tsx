@@ -13,7 +13,7 @@ import { clearSelection, exitPaneSelect, hasSelection, isSelected, selectBlock, 
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, editingOwner, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
@@ -582,6 +582,36 @@ describe("SheetGrid interaction", () => {
     const editors = editorsIn(root);
     expect(editors).toHaveLength(1);
     expect(editors[0].element.closest('[data-sheet-surface-id="pane:right"]')).not.toBeNull();
+    endEdit("select-block");
+    dispose();
+  });
+
+  it("cell context menu Add child selects and edits the copy the user clicked even when another pane registered first", async () => {
+    loadSheetDoc();
+    // Mount sidebar first so it is first in the adapter map, then main second.
+    const { root, dispose } = mount(() => <>
+      <SurfaceContext.Provider value="sidebar:k1"><SheetGrid id="grid" /></SurfaceContext.Provider>
+      <SurfaceContext.Provider value="main"><SheetGrid id="grid" /></SurfaceContext.Provider>
+      <ContextMenu />
+    </>);
+    const mainCell = root.querySelector<HTMLElement>(
+      '.sheet-cell[data-sheet-grid-id="grid"][data-sheet-surface-id="main"][data-row="0"][data-col="1"]'
+    )!;
+    expect(mainCell).not.toBeNull();
+    mainCell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    await tick();
+    // Drop active cell selection while the menu is open (F3 path).
+    resetCellSelectionForTests();
+    const addChild = [...root.querySelectorAll<HTMLElement>(".ctx-item")].find((el) => /add child/i.test(el.textContent ?? ""));
+    expect(addChild).toBeDefined();
+    addChild!.click();
+    await tick();
+
+    expect(cellSel()?.surfaceId).toBe("main");
+    expect(editingOwner()).toBe("sheet:main:grid:0:1");
+    const editors = editorsIn(root);
+    expect(editors).toHaveLength(1);
+    expect(editors[0].element.closest('[data-sheet-surface-id="main"]')).not.toBeNull();
     endEdit("select-block");
     dispose();
   });

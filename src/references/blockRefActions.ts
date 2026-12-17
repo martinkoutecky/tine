@@ -306,15 +306,10 @@ export function setTargetDepth(depth: number): boolean {
   }
   visit(level, true);
   if (!openIds.length && !closeIds.length) return false;
-  const openCopies = openIds.map(copyOf), closeCopies = closeIds.map(copyOf);
-  let applied = false;
-  if (!openCopies.length) applied = setFolds(closeCopies, true, "set-depth");
-  else if (!closeCopies.length) applied = setFolds(openCopies, false, "set-depth");
-  else {
-    const pages = [...new Set([...openIds, ...closeIds].filter(blockWritable).map((id) => docNode(id)!.page))];
-    const apply = () => { setFolds(openCopies, false, "set-depth"); setFolds(closeCopies, true, "set-depth"); return true; };
-    applied = pages.length ? withUndoUnit("set-depth", pages, apply) === true : apply();
-  }
+  const applied = setFolds(
+    [...openIds.map((id): [FoldCopy, boolean] => [copyOf(id), false]), ...closeIds.map((id): [FoldCopy, boolean] => [copyOf(id), true])],
+    "set-depth",
+  );
   if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.resultFold = undefined;
   return true;
 }
