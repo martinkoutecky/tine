@@ -2,11 +2,11 @@ import { type BlockDto, type Format, type PageDto, type RefGroup } from "../type
 import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
 import { facetsFromDto } from "../render/facets";
 import { acquireSeededFacets } from "../render/seededFacets";
-import { trimBlockTrailingSpace, BLOCK_SCOPED_PROPERTY_KEYS, canonicalPageHeaderDraft, hides, isPropertiesOnly, commentEditorHide } from "../text";
+import { trimBlockTrailingSpace, BLOCK_SCOPED_PROPERTY_KEYS, headerForFold, hides, commentEditorHide } from "../text";
 import { blockRegions } from "../render/parse";
 import { utf8ByteLength } from "../render/spans";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
-import { pageHeaderDraftProblem, rawWithCollapsed } from "./edits/properties";
+import { rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content. */
@@ -248,38 +248,23 @@ function toDto(id: string): BlockDto {
 /** Re-exported from `text/properties` (the shared predicate's home). */
 export { BLOCK_SCOPED_PROPERTY_KEYS };
 
-/** Mirror of Rust `first_root_is_promotable_page_header` (model.rs): a childless
- *  first root whose raw is exactly canonical page-header properties and carries
- *  no block-scoped property (an `id::` block is a real referenced outline block,
- *  an empty numbered item a list item; the Rust promote branch/firewall both
- *  leave them as bullets). */
-function isPromotablePageHeaderRoot(node: Node): boolean {
-  const canonicalRaw = node.raw.replace(/\n+$/, "");
-  return node.children.length === 0 && isPropertiesOnly(canonicalRaw);
-}
-
 /** The root a projection folded into the page's pre-block, and the text it
  *  contributed there. Evidence of that one projection, never of a later text. */
 export interface Fold { id: string; text: string }
 
-/** Page `p`'s pre-block and outline roots as its file holds them: a marked
- *  page-header root (`beginPageHeaderEdit`) folds back into the pre-block,
- *  with the terminal newlines Enter leaves in the live editor removed. Null
- *  for an invalid header draft, which never reaches the disk. O(1). */
-export function foldMarkedPageHeader(p: ReadonlyFeedPage):
+/** Compare and carry below a marked header only. For a save, also promote
+ * a property-only bullet when there is no preamble (GH #198). Use the exact
+ * accepted text for both the DTO and its fold evidence. O(first root bytes). */
+export function foldMarkedPageHeader(p: ReadonlyFeedPage, promoteBullet = false):
   { preBlock: string | null; rootIds: readonly string[]; fold: Fold | null } | null {
   const first = doc.byId[p.roots[0]];
-  if (!first?.originatedFromPageHeader) return { preBlock: p.preBlock, rootIds: p.roots, fold: null };
-  // Tolerate only Enter's authoring artifacts (blank edge lines) at the disk firewall; keep the
-  // strict shared display predicate and live raw intact. The exit toast reports
-  // this same predicate (`pageHeaderDraftProblem`).
-  if (pageHeaderDraftProblem(first)) return null;
-  const canonicalRaw = canonicalPageHeaderDraft(first.raw);
-  // Exact raw is authoritative here: ordinary toDto trimming must never eat a
-  // page-header value or its separator trivia. An empty draft deletes the
-  // header and emits no stray outline bullet.
-  return { preBlock: canonicalRaw ? canonicalRaw + (p.preBlock ?? "") : p.preBlock, rootIds: p.roots.slice(1),
-    fold: canonicalRaw ? { id: first.id, text: canonicalRaw } : null };
+  const text = first && (first.originatedFromPageHeader || (promoteBullet && !p.preBlock))
+    ? headerForFold(first) : null;
+  if (text === null) return { preBlock: p.preBlock, rootIds: p.roots, fold: null };
+  if (typeof text !== "string") return null;
+  // Empty draft deletes only the header. Never reconsider the next root.
+  return { preBlock: text ? text + (p.preBlock ?? "") : p.preBlock, rootIds: p.roots.slice(1),
+    fold: text ? { id: first.id, text } : null };
 }
 
 /** The blank placeholder of a page body `rootIds`: its one root when that is a
@@ -309,24 +294,9 @@ export function pageToDto(pageName: string): PageDto | null {
 export function projectPage(pageName: string): { dto: PageDto; fold: Fold | null } | null {
   const p = loadedPage(pageName);
   if (!p) return null;
-  const folded = foldMarkedPageHeader(p);
+  const folded = foldMarkedPageHeader(p, true);
   if (!folded) return null;
-  let { rootIds, preBlock, fold } = folded;
-  const first = doc.byId[p.roots[0]];
-  if (first && !first.originatedFromPageHeader && !p.preBlock && isPromotablePageHeaderRoot(first)) {
-    // GH #198: a flagless "properties-only first bullet" (empty preBlock) IS the
-    // page header — the same shape setPageProperty/beginPageHeaderEdit already
-    // treat as the header. Fold it into pre_block so the DTO is honest, instead
-    // of leaning on the Rust promote branch: once disk already carries the
-    // promoted preamble, the GH #163 preservation firewall refuses the
-    // pre_block=None + first-root-properties DTO and jams the save queue with a
-    // "will retry" toast forever. Folding here emits pre_block=properties, so
-    // the firewall precondition (empty pre_block) is false and the save writes
-    // the identical canonical preamble. Mirrors Rust's promotability rule.
-    preBlock = first.raw.replace(/\n+$/, "");
-    rootIds = rootIds.slice(1);
-    fold = { id: first.id, text: preBlock };
-  }
+  const { rootIds, preBlock, fold } = folded;
   const blocks = (lonePlaceholder(rootIds) ? [] : rootIds).map(toDto);
   return { fold, dto: {
     name: p.name,

@@ -19,7 +19,6 @@ QUERY_MACRO_NAMES
 RepMode
 SHEET_CELL_HIDE
 acceptedPropertyLine
-canonicalPageHeaderDraft
 caretInDisplayMath
 caretInFence
 caretOnOpeningFence
@@ -32,6 +31,7 @@ formFamilyForMacroName
 formatMacroLiteral  # why: project parser-supplied macro arguments into literal text; batch-query
 formatQueryMacro  # why: fill the native query writer's envelope; batch-query
 hasLogbookDrawer
+headerForFold  # why: project first-root text or refusal once for save and exit; batch-crate-wdocument
 hideKeys
 hides
 insertLink
@@ -54,7 +54,6 @@ offsetInLiteral
 openingSegments
 outlineDepth
 outlineMaxDepth
-pageHeaderBadLine
 pagePartsWithProperty
 pagePropertyEntries
 parseOutline

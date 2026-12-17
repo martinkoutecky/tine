@@ -113,7 +113,7 @@ export function isPageHeaderPropertiesOnly(raw: string): boolean {
  * what that predicate refused. Unread (no `::`, or no parser) it is the first non-blank line.
  * `afterBlank`: the line is itself a `key:: value` property, kept out only by the blank line
  * before it, which ends the page properties. */
-export function pageHeaderBadLine(raw: string): { line: number; text: string; afterBlank: boolean } | null {
+function pageHeaderBadLine(raw: string): { line: number; text: string; afterBlank: boolean } | null {
   const header = pageHeader(raw);
   if (header.whole) return null;
   const lines = raw.split("\n");
@@ -163,36 +163,39 @@ export const BLOCK_SCOPED_PROPERTY_KEYS: readonly string[] = [
 /** The ONE predicate for "this first root's raw is a page header" (Rust twin:
  * `is_page_header_candidate`, tine-text page_header.rs). Display (`firstPropertiesId`, Block),
  * edit (`pagePropertyParts`, `beginPageHeaderEdit`, `setRaw` title intent) and
- * save-time promotion (`isPromotablePageHeaderRoot`) all call it, so a block
+ * save-time promotion (`headerForFold`) all call it, so a block
  * cannot be hidden as the header in one place and edited as ordinary text in
  * another: canonical page-header properties and no block-scoped key. */
 export function isPropertiesOnly(raw: string): boolean {
   return isPageHeaderPropertiesOnly(raw) && !pageHeaderKeys(raw).some((key) => BLOCK_SCOPED_PROPERTY_KEYS.includes(key));
 }
 
-/** Whether a first root renders as the page header. A marked root IS the preamble
- * (`beginPageHeaderEdit`), so the draft rule decides, scoped keys included (`id::`,
- * page-level `tine.table-widths::`); only an unmarked first bullet goes through
- * `isPropertiesOnly`, which keeps block-scoped keys out of the header (GH #210 F4). */
+type HeaderResult = string | null | { kind: "children" | "invalid" }
+  | { kind: "line"; line: number; text: string; afterBlank: boolean };
+
+/** A string is the header text, null leaves a bullet. Only a fold can refuse a marked draft or erase it with the exact empty string.
+ * Enter's edge blanks belong to the editor. An unmarked bullet loses terminal
+ * newlines only for projection, never for display. O(raw bytes). */
+function firstHeader(raw: string, marked: boolean, fold = false): HeaderResult {
+  if (marked && raw === "" && fold) return "";
+  let text = marked ? withoutLeadingBlankLines(raw) : raw;
+  if ((marked || fold) && text.endsWith("\n")) text = text.replace(/\n+$/, "");
+  if (marked ? isPageHeaderPropertiesOnly(text) : isPropertiesOnly(text)) return text;
+  if (!marked || !fold) return null;
+  const bad = pageHeaderBadLine(text);
+  return bad ? { kind: "line", ...bad } : { kind: "invalid" };
+}
+
 export function rendersAsPageHeader(raw: string, originatedFromPageHeader: boolean | undefined): boolean {
-  return originatedFromPageHeader ? isPageHeaderPropertiesOnly(canonicalPageHeaderDraft(raw)) : isPropertiesOnly(raw);
+  return typeof firstHeader(raw, !!originatedFromPageHeader) === "string";
 }
 
-/** A marked page-header draft (`beginPageHeaderEdit`) as the file holds it: the
- * blank lines Enter leaves at its edges dropped. Trailing ones come from Enter
- * after the last property; leading ones from Enter (or a pasted or IME newline)
- * at the very start, which OG's page-properties editor also takes as a newline
- * (`dwim-in-properties`) and its save then drops (`wrap-parse-block`,
- * `string/triml`, `handler/editor.cljs:298`). GH #210 F1: without the leading
- * trim that draft was invalid and the page stopped saving. Inner text, inner
- * blank lines and a first line's own indentation are kept. O(raw). */
-export function canonicalPageHeaderDraft(raw: string): string {
-  return withoutLeadingBlankLines(raw).replace(/\n+$/, "");
+export function headerForFold(root: { raw: string; originatedFromPageHeader?: boolean; children: readonly string[] }): HeaderResult {
+  if (root.children.length) return root.originatedFromPageHeader ? { kind: "children" } : null;
+  return firstHeader(root.raw, !!root.originatedFromPageHeader, true);
 }
 
-/** `raw` without its leading blank lines: the part of
- * {@link canonicalPageHeaderDraft} a header's live text may lose on exit or
- * be read through, while its trailing newline is still the caret's line. */
+/** Keep the trailing caret line while reading or leaving a live draft. */
 export function withoutLeadingBlankLines(raw: string): string {
   return raw.replace(/^(?:[ \t]*\r?\n)+/, "");
 }
@@ -498,7 +501,7 @@ export function pagePropertyEntries(text: string | null | undefined, format: Pro
 /** The lowercased keys of a Markdown page header text, in file order (the parser's header, see
  *  {@link pagePropertyEntries}). */
 export function pageHeaderKeys(raw: string): string[] {
-  return pagePropertyEntries(raw, "md").map((e) => e.key.toLowerCase());
+  return pageHeader(raw).entries.map((e) => e.key.toLowerCase());
 }
 
 /** Set (or, for a null/blank value, remove) page property `key` across `parts`

@@ -114,15 +114,41 @@ it.each(["tags:: work", "plain"])("projectPage reports a flagless first root onl
   expect(result.dto.pre_block).toBe(raw === "plain" ? null : raw);
 });
 
-it("projectPage canonicalizes a marked header as often as develop's pageToDto", () => {
+it("projectPage canonicalizes a marked header once per projection", () => {
   markedHeader();
-  // Validation and projection each canonicalize the marked text once.
-  const canonicalize = vi.spyOn(text, "canonicalPageHeaderDraft");
+  const canonicalize = vi.spyOn(text, "headerForFold");
   try {
     expect(pageToDto("Test")?.pre_block).toBe("tags:: old\n\nPreamble");
-    expect(canonicalize).toHaveBeenCalledTimes(2);
+    expect(canonicalize).toHaveBeenCalledTimes(1);
     canonicalize.mockClear();
     expect(projectPage("Test")?.fold?.text).toBe("tags:: old");
-    expect(canonicalize).toHaveBeenCalledTimes(2);
+    expect(canonicalize).toHaveBeenCalledTimes(1);
   } finally { canonicalize.mockRestore(); }
+});
+
+it.each([false, true])("uses the fold owner's exact text once, marked=%s", marked => {
+  const id = marked ? markedHeader() : "first";
+  if (!marked) loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: null, format: "md",
+    blocks: [{ id, raw: "ordinary", collapsed: false, children: [] }] });
+  const reply = "title:: 📚  ";
+  const owner = vi.spyOn(text, "headerForFold").mockReturnValue(reply);
+  try {
+    expect(projectPage("Test")).toMatchObject({
+      fold: { id, text: reply },
+      dto: { pre_block: reply + (marked ? "\n\nPreamble" : ""), blocks: [] },
+    });
+    expect(owner).toHaveBeenCalledTimes(1);
+  } finally { owner.mockRestore(); }
+});
+
+it("distinguishes live bullet text, draft display and the exact empty draft", () => {
+  expect(text.rendersAsPageHeader("tags:: x\n", false)).toBe(false);
+  expect(text.rendersAsPageHeader("tags:: x\n", true)).toBe(true);
+  expect(text.rendersAsPageHeader("id:: x", false)).toBe(false);
+  expect(text.rendersAsPageHeader("id:: x", true)).toBe(true);
+  const id = markedHeader();
+  setRaw(id, "\n");
+  expect(projectPage("Test")).toBeNull();
+  setRaw(id, "");
+  expect(projectPage("Test")?.dto.pre_block).toBe("\n\nPreamble");
 });
