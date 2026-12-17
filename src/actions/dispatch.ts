@@ -21,7 +21,7 @@ import { paneSel, rememberBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
   topSelected, releaseBlankSelection } from "./selection";
-import { cellSel, outlinedGridSelectionId } from "./cellSelection";
+import { cellSel } from "./cellSelection";
 import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isMac, isModifierKey,
   isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
 
@@ -90,7 +90,7 @@ function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell, cmd: Claim |
   if (cmd?.rank === 0) return false;
   if (e.key === "Enter" || e.key === "ArrowRight") {
     const ids = topSelected();
-    const gridId = ids.length === 1 && blockIsGridView(ids[0]) ? ids[0] : ids.length === 0 ? outlinedGridSelectionId() : null;
+    const gridId = ids.length === 1 && blockIsGridView(ids[0]) ? ids[0] : null;
     if (gridId) {
       const surface = focusedGridSurface(gridId);
       if (surface !== null && enterGridEdit(gridId, surface)) return true;

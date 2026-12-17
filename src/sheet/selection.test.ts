@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { editingId, startEditing, endEdit } from "../editorController";
 import { resetStore } from "../document";
-import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, outlinedGridSelectionId, selectBlock } from "../actions";
+import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, selectBlock, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { initParser } from "../render/parse";
@@ -93,16 +93,17 @@ function press(key: string, init: Partial<KeyboardEvent> = {}) {
 }
 
 describe("cell selection state", () => {
-  it("a graph switch clears the cell selection, the outlined grid and the grid memory", () => {
+  it("a graph switch clears the cell selection, block selection and grid memory", () => {
     loadGrid();
     selectBlock("grid");
+    expect(topSelected()).toEqual(["grid"]);
     setCellSel({ gridId: "grid", row: 0, col: 1, surfaceId: "S" });
     setAggregateFooterPinned("grid", true);
     addEmptyTagColumn("grid", "t");
-    expect([outlinedGridSelectionId(), lastCellFor("grid", "S")]).toEqual(["grid", { row: 0, col: 1 }]);
+    expect([hasSelection(), lastCellFor("grid", "S")]).toEqual([false, { row: 0, col: 1 }]);
     resetStore();
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
+    expect(hasSelection()).toBe(false);
     expect(lastCellFor("grid", "S")).toBeNull();
     expect(aggregateFooterPinned("grid")).toBe(false);
     expect(emptyTagColumnsForBoard("grid")).toEqual([]);
@@ -164,23 +165,23 @@ describe("cell selection state", () => {
     expect(lastCellFor("grid-b", "main")).toEqual({ row: 0, col: 0 });
   });
 
-  it("outline selection clears cell selection and names an outlined grid", () => {
+  it("outline selection clears cell selection and selects the grid root", () => {
     setDoc({ byId: { "outline-block": node("outline-block", "Plain", null), grid: node("grid", "Grid\ntine.view:: grid", null) }, pages: [page(["outline-block", "grid"])], feed: ["Sheet"], loaded: true });
     setCellSel({ gridId: "grid-a", surfaceId: "main", row: 0, col: 1 });
 
     selectBlock("outline-block");
 
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
+    expect(topSelected()).toEqual(["outline-block"]);
     setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     selectBlock("grid");
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBe("grid");
+    expect(topSelected()).toEqual(["grid"]);
     setCellSel({ gridId: "grid-a", surfaceId: "main", row: 0, col: 1 });
     selectBlock("outline-block");
     expect(isSelected("outline-block")).toBe(true);
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
+    expect(topSelected()).toEqual(["outline-block"]);
   });
 
   it("non-cell editing clears cell selection, while sheet-cell editing keeps it", () => {
@@ -401,8 +402,9 @@ describe("cell selection state", () => {
     press("Delete");
     expect(doc.byId["inner-row"].children).toEqual([]);
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBe("host");
-    expect(isSelected("host")).toBe(false); // The nested grid has no root in page order.
+    expect(topSelected()).toEqual(["host"]);
+    expect(hasSelection()).toBe(true);
+    expect(isSelected("host")).toBe(true);
   });
 
   it("Escape from nested grid seams walks up to the containing outer cell", () => {

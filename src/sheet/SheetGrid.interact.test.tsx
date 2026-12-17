@@ -9,7 +9,7 @@ import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
-import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";
+import { clearSelection, exitPaneSelect, hasSelection, isSelected, selectBlock, topSelected, cellSel } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
@@ -522,6 +522,37 @@ describe("SheetGrid interaction", () => {
     expect(editingId()).toBe("n11");
     expect(editorsIn(root)).toHaveLength(1);
     endEdit("select-block");
+    dispose();
+  });
+
+  it("clearing or escaping a selected nested grid stops a later Enter from re-entering it", async () => {
+    loadSheetDocWithSubgrid();
+    disposeKeys = installKeybindings();
+    const { dispose } = mount(() => (
+      <div data-pane-id="main">
+        <SurfaceContext.Provider value="main"><SheetGrid id="grid" /></SurfaceContext.Provider>
+      </div>
+    ));
+    selectBlock("c2");
+    expect(hasSelection()).toBe(true);
+    expect(topSelected()).toEqual(["c2"]);
+
+    clearSelection();
+    expect(hasSelection()).toBe(false);
+    expect(topSelected()).toEqual([]);
+    keydown(window, "Enter");
+    await tick();
+    expect(cellSel()).toBeNull();
+    expect(editingId()).toBeNull();
+
+    selectBlock("c2");
+    keydown(window, "Escape");
+    expect(hasSelection()).toBe(false);
+    exitPaneSelect();
+    keydown(window, "Enter");
+    await tick();
+    expect(cellSel()).toBeNull();
+    expect(editingId()).toBeNull();
     dispose();
   });
 

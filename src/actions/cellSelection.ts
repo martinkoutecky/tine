@@ -1,10 +1,9 @@
-/** The cell selection: which grid cells are selected, and which grid the block selection last landed on.
+/** The cell selection: which grid cells are selected.
  * The value's shape (`SheetSel`) and the grid geometry stay in src/sheet; installing a cell selection, with the
  * block selection and the edit yielding, is `selectCells` in ./selection. An edit that starts under an owner without
  * the `sheet:` prefix of `cellOwner` clears it; a graph switch resets it with the block selection (./selection). */
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { blockIsGridView } from "../document";
 import type { SheetCellCtx, CellSel, RangeSel, SheetSel } from "../sheet";
 
 const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
@@ -20,12 +19,6 @@ createRoot(() => {
     previous = next;
   });
 });
-let outlinedGridId: string | null = null;
-
-/** The grid block the block selection last started on, or null. */
-export function outlinedGridSelectionId(): string | null {
-  return outlinedGridId;
-}
 
 export function cellSel(gridId?: string): SheetSel | null {
   if (gridId === undefined) return activeCellSel();
@@ -43,15 +36,8 @@ export function clearCellSelection(): void {
   writeCellSel(null);
 }
 
-/** Graph switch and test isolation: no cell selection and no outlined grid. */
+/** Graph switch and test isolation: no cell selection. */
 export function resetCellSelection(): void {
-  outlinedGridId = null;
-  writeCellSel(null);
-}
-
-/** The block selection starts on `id`: the cell selection yields. Called by ./selection only. */
-export function blockSelectionStarted(id: string): void {
-  outlinedGridId = blockIsGridView(id) ? id : null;
   writeCellSel(null);
 }
 

@@ -34,8 +34,7 @@
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
  * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
  * first. `replaceCellSelection` re-anchors it with no transition, `clearCellSelection` and `resetCellSelection`
- * (also forgets the outlined grid) clear it. A block selection clears it; `outlinedGridSelectionId()` is the grid
- * block the block selection last started on. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
+ * clear it. A block selection clears it. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
  * cells a grid draws as selected; each wakes only that grid's readers.
  * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
@@ -60,7 +59,7 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
   setSelectionHeading, headingTargets, commandTargetIds, menuTargetIds, paneSurface, surfacePane, selectCells } from "./selection";
-export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
+export { cellSel, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { installBindings, commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,

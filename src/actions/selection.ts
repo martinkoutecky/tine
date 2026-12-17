@@ -1,11 +1,11 @@
 import { msg } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
-import { blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
+import { blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, editingId, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
-import { blockSelectionStarted, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
+import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
 import type { SheetSel } from "../sheet";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
@@ -109,6 +109,16 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
     duplicates: index.size !== order.length };
 }));
 
+function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: OutlineScope | null): boolean {
+  if (!blockIsGridView(id)) return false;
+  for (let p = node(id)?.parent; p; p = node(p)?.parent) {
+    if (!index.has(p)) continue;
+    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? !!node(p)?.collapsed);
+    return !folded && blockIsOpaqueSheetView(p);
+  }
+  return false;
+}
+
 // An ordinary outline selection is one interval in visible preorder.
 // Keep that interval, rather than enumerating its old contents on every key.
 // Repeated query rows need an explicit union of their subtrees; distinct query
@@ -136,6 +146,10 @@ const selectionState = createRoot(() => createMemo(() => {
       last = parent;
     }
     hi = end[index.get(last)!];
+  } else if (a !== null && a === f && nestedGridRoot(a, index, selectionView()?.scope ?? null)) {
+    // A nested grid sits inside an opaque sheet, so page/outline order stops at its
+    // enclosing sheet; carry it as a real root of the snapshot in O(1) cached reads.
+    return { topology, lo, hi, exact: { roots: [a], rootSet: new Set([a]) } };
   }
   if (!duplicates) return { topology, lo, hi, exact: null };
   // O(view rows in range): keep the selected roots only. Membership is an
@@ -293,7 +307,7 @@ let keyboardTopology: number | null = null;
 export function selectBlock(id: string, scope: OutlineScope | null = null, surface = activeSurface() ?? "main") {
   const owner = selectionSurfaces.get(surface);
   endEdit("select-block");
-  blockSelectionStarted(id);
+  clearCellSelection();
   if (owner && selectionSurfaces.get(surface) !== owner) return;
   selectedSurfaces = owner ? new Set() : undefined;
   selectedSurfaceKey = owner ? surface : undefined;
@@ -328,7 +342,7 @@ export function selectCells(sel: SheetSel): void {
 /** Extend the current block selection's focus to `id` (mouse-drag / shift-click).
  *  Starts a fresh selection anchored at `id` if none is active. */
 export function extendSelectionTo(id: string, scope: OutlineScope | null = activeSelectionScope) {
-  blockSelectionStarted(id);
+  clearCellSelection();
   if (selAnchor() === null) {
     activeSelectionScope = scope;
     setSelectionView({ id, scope });

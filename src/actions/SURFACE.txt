@@ -67,7 +67,6 @@ movedPastOutlinePress  # why: outline edit drags and blank hits use the same mov
 nearestPane  # why: choose a nearby pane; batch-crate-wactions-7b
 nearestPaneInDirection  # why: choose a pane in the requested direction; batch-crate-wactions-7b
 outdentSelection
-outlinedGridSelectionId  # why: the grid block the block selection last started on, moved from src/sheet/selection.ts; batch-crate-wactions-2
 ownSelectionSurface
 paneSel  # why: read the active pane target; batch-crate-wactions-7b
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
