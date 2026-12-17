@@ -83,7 +83,7 @@ fn save_preparation_parses_old_document_once() {
         .split("fn prepare_page_content(")
         .nth(1)
         .unwrap()
-        .split("fn first_root_is_promotable_page_header(")
+        .split("fn newly_reclassified_page_property_line(")
         .next()
         .unwrap();
     assert!(

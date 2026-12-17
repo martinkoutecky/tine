@@ -47,7 +47,7 @@ fn rust_save_matches_shared_page_header_golden() {
         } else {
             assert_eq!(
                 case["expected"], actual,
-                "I-12: Rust save must match the shared page-header golden; exemplar tine_core::model::first_root_is_promotable_page_header, fixture {index}"
+                "I-12: Rust save must match the shared page-header golden; exemplar tine_text::page_header::promotable_first_root, fixture {index}"
             );
         }
     }

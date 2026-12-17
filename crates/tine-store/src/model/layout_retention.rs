@@ -680,8 +680,7 @@ impl Emitter<'_> {
                 .filter(|old| j < old.len)
                 .map(|old| old.start + j)
         };
-        let mut lines = raw.split('\n');
-        let first = lines.next().unwrap_or("");
+        let first = raw.split('\n').next().unwrap_or("");
         // A changed unbulleted heading stays unbulleted while lsdoc still
         // reads its first line, at this column, as one (OG writes a leading
         // heading so: og@6e7afa8 file/core.cljs `transform-content`).
@@ -699,21 +698,13 @@ impl Emitter<'_> {
             self.out.extend(emitted);
             return;
         }
-        let first = if first.is_empty() {
-            format!("{prefix}-")
-        } else {
-            format!("{prefix}- {first}")
-        };
         let untouched = self.untouched_lines(raw, prefix, hint);
-        let mut emitted = vec![(first, origin(0))];
-        for (j, line) in lines.enumerate() {
-            let j = j + 1;
-            emitted.push(match untouched.get(&j) {
+        let emitted = tine_text::doc::block_lines(raw, prefix)
+            .enumerate()
+            .map(|(j, line)| match untouched.get(&j) {
                 Some(&i) => (self.lines[i].to_string(), Some(i)),
-                None if line.is_empty() => (String::new(), origin(j)),
-                None => (format!("{prefix}  {line}"), origin(j)),
+                None => (line, origin(j)),
             });
-        }
         self.out.extend(emitted);
     }
 

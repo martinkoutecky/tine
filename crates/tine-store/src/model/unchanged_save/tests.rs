@@ -254,3 +254,74 @@ fn the_pure_function_parses_and_serializes_once() {
         assert_eq!(work(), (3, 1), "{text:?}");
     }
 }
+
+/// Acceptance 3h (U2): dropping an existing preamble while presenting an
+/// untrimmed, childless header candidate is refused (Markdown and Org) with
+/// the exact message and disk bytes unchanged; a trailing newline (`title:: X\n`)
+/// is not an untrimmed candidate and is written as develop writes it.
+#[test]
+fn preamble_drop_refusal_keeps_develop_untrimmed_any_format_set() {
+    let expected_msg =
+        "refusing to drop an existing page preamble while authoring page-header properties";
+    let run = |rel: &str, disk: &str, first_raw: &str| -> (Result<(), String>, String) {
+        let dir = crate::test_support::fresh_dir("tine-refusal-3h-");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::write(dir.join(rel), disk).unwrap();
+        let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
+        let id = PageId::from(rel);
+        let read = store.page(&id).unwrap();
+        let mut dto = read.doc.clone();
+        dto.pre_block = None;
+        dto.blocks = vec![
+            tine_core::model::BlockDto {
+                id: "b1".into(),
+                raw: first_raw.into(),
+                ..Default::default()
+            },
+            tine_core::model::BlockDto {
+                id: "b2".into(),
+                raw: "after".into(),
+                ..Default::default()
+            },
+        ];
+        let res = HostWriter::start(&store)
+            .save(
+                EditKind::ReplacePage,
+                &id,
+                SaveBase::Existing(read.rev),
+                &dto,
+            )
+            .map(|_| ())
+            .map_err(|e| format!("{e:?}"));
+        let on_disk = fs::read_to_string(dir.join(rel)).unwrap();
+        store.close();
+        let _ = fs::remove_dir_all(&dir);
+        (res, on_disk)
+    };
+
+    // Markdown `title:: X` refused, disk bytes unchanged.
+    let (res, disk) = run("pages/case.md", "alias:: a\n\n- body\n", "title:: X");
+    assert!(
+        res.as_ref().is_err_and(|m| m.contains(expected_msg)),
+        "{res:?}"
+    );
+    assert_eq!(disk, "alias:: a\n\n- body\n");
+
+    // Org `* title:: X` refused, disk bytes unchanged.
+    let (res, disk) = run("pages/case.org", "#+alias: a\n* body\n", "title:: X");
+    assert!(
+        res.as_ref().is_err_and(|m| m.contains(expected_msg)),
+        "{res:?}"
+    );
+    assert_eq!(disk, "#+alias: a\n* body\n");
+
+    // Org `title:: X\n` is NOT refused (untrimmed candidate is false) and writes as develop writes it.
+    let (res, disk) = run("pages/case.org", "#+alias: a\n* body\n", "title:: X\n");
+    assert_eq!(res, Ok(()));
+    assert_eq!(disk, "* title:: X\n\n* after\n");
+
+    // Markdown prose preamble + `title:: X\n` is NOT refused by preamble-drop and writes as develop writes it.
+    let (res, disk) = run("pages/case.md", "Intro prose\n\n- body\n", "title:: X\n");
+    assert_eq!(res, Ok(()));
+    assert_eq!(disk, "- title:: X\n\n- after\n");
+}

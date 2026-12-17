@@ -3,6 +3,7 @@
 //! properties primary, OG's rule); these functions only read it.
 
 use crate::block_regions::{parse_document, BlockRegions, Range};
+use crate::page_header::BLOCK_SCOPED_PROPERTY_KEYS;
 use lsdoc::ast::Block;
 use serde::Serialize;
 
@@ -30,6 +31,9 @@ pub struct PageHeader {
     /// The 0-based index of the first non-blank line that is no such entry:
     /// the line an incomplete header names.
     pub stray: Option<usize>,
+    /// `whole` and no block-scoped key (ASCII case): the untrimmed header
+    /// candidate flag, serialized into `page_header_json` for the window.
+    pub(crate) candidate: bool,
 }
 
 /// The page header of a Markdown page preamble or first root block: its page
@@ -84,6 +88,12 @@ pub fn page_header_in(raw: &str, regions: &BlockRegions) -> PageHeader {
         && !header.entries.is_empty()
         && header.end == raw.len()
         && header.entries.iter().enumerate().all(|(i, e)| e.line == i);
+    header.candidate = header.whole
+        && !header.entries.iter().any(|e| {
+            BLOCK_SCOPED_PROPERTY_KEYS
+                .iter()
+                .any(|k| e.key.eq_ignore_ascii_case(k))
+        });
     header
 }
 

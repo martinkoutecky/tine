@@ -26,9 +26,9 @@ pub fn title_property_in(
 /// empty title line, so the key itself must decide (GH #540). `id` marks a
 /// referenced outline block. `tine.view` is a Tine table/grid/board block whose
 /// title is typed after its view is chosen (GH #210): its rows are children and
-/// its first line is text, so it is never page properties. Mirrored by
-/// `BLOCK_SCOPED_PROPERTY_KEYS` in `src/document/convert.ts`; `src/i12PageHeader.test.ts` keeps them equal
-/// (it reads this file).
+/// its first line is text, so it is never page properties. The window's
+/// `isPropertiesOnly` reads `PageHeader::candidate` from `page_header_json`
+/// instead of keeping a JS copy of this list.
 pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
     "id",
     "heading",
@@ -51,19 +51,29 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
 ];
 
 /// The ONE predicate for "this first root's raw is a page header" (TS twin:
-/// `isPropertiesOnly`, `src/text/properties.ts`): canonical page-header
-/// properties (the parser's `page_header_only`, I-12) and no block-scoped key.
-/// Save-time promotion and alias reading both call it, so a block cannot be
-/// promoted/read as the header in one place and kept an outline block in
-/// another. O(raw bytes).
-pub fn is_page_header_candidate(raw: &str) -> bool {
-    crate::block_regions::page_header_only(raw).is_some_and(|header| {
-        !header.entries.iter().any(|entry| {
-            BLOCK_SCOPED_PROPERTY_KEYS
-                .iter()
-                .any(|scoped| entry.key.eq_ignore_ascii_case(scoped))
-        })
-    })
+/// `isPropertiesOnly`, `src/text/properties.ts`, reading `PageHeader::candidate`):
+/// canonical page-header properties and no block-scoped key, untrimmed. O(raw bytes).
+pub(crate) fn is_page_header_candidate(raw: &str) -> bool {
+    crate::block_regions::page_header(raw).candidate
+}
+
+/// Whether a first root (raw as given, and whether it has children) is a
+/// childless page-header candidate.
+pub fn header_root(first: Option<(&str, bool)>) -> bool {
+    first.is_some_and(|(raw, kids)| !kids && is_page_header_candidate(raw))
+}
+
+/// Whether a page's first root promotes to the page preamble on save:
+/// Markdown, no preamble, and a childless header candidate after trimming
+/// trailing line breaks.
+pub fn promotable_first_root(
+    pre_block: Option<&str>,
+    first: Option<(&str, bool)>,
+    is_org: bool,
+) -> bool {
+    !is_org
+        && pre_block.is_none_or(str::is_empty)
+        && header_root(first.map(|(raw, kids)| (raw.trim_end_matches(['\n', '\r']), kids)))
 }
 
 /// The text a page's own properties, aliases included, are read from: the

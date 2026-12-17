@@ -426,8 +426,10 @@ pub fn propose<'f>(
     }
     // A childless first-root header would promote on the next ordinary save:
     // realize it as a native preamble now (P4: header position is free).
+    let d = &headers[0].document;
+    let first = d.roots.first().map(|b| (b.raw(), !b.children.is_empty()));
     let normalize_target =
-        !org && headers[0].first_root && headers[0].document.roots[0].children.is_empty();
+        tine_text::page_header::promotable_first_root(d.pre_block.as_deref(), first, org);
     let target_end = join_end(&headers[0]);
     let mut trace = TextTrace::default();
     let mut unrealized = Vec::new();

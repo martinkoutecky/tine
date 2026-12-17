@@ -4,7 +4,7 @@ import { initParser } from "./render/parse";
 import { resetStore, setRaw } from "./document";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
-import { BLOCK_SCOPED_PROPERTY_KEYS, pageToDto } from "./document/convert";
+import { pageToDto } from "./document/convert";
 import type { PageDto } from "./types";
 
 interface GoldenCase {
@@ -16,7 +16,7 @@ const cases = (JSON.parse(readFileSync("tests/fixtures/i12-page-header-golden.js
 
 function assertDifferential(expected: unknown, js: unknown): void {
   try { expect(js).toEqual(expected); }
-  catch { throw new Error(`I-12: JS pageToDto must match the shared Rust save golden; exemplar tine_core::model::first_root_is_promotable_page_header. Expected=${JSON.stringify(expected)} JS=${JSON.stringify(js)}`); }
+  catch { throw new Error(`I-12: JS pageToDto must match the shared Rust save golden; exemplar tine_text::page_header::promotable_first_root. Expected=${JSON.stringify(expected)} JS=${JSON.stringify(js)}`); }
 }
 
 describe("I-12 JS and Rust page-header save boundary", () => {
@@ -48,15 +48,7 @@ describe("I-12 JS and Rust page-header save boundary", () => {
   it("fails a planted divergent header answer", () => {
     const expected = { pre_block: "tags:: books", blocks: [] };
     const planted = { pre_block: null, blocks: ["tags:: books"] };
-    expect(() => assertDifferential(expected, planted)).toThrow(/I-12:.*exemplar tine_core::model/s);
-  });
-
-  it("keeps the block-scoped property list identical to the Rust promotion rule (GH #540)", () => {
-    const rust = readFileSync("crates/tine-text/src/page_header.rs", "utf8");
-    const body = /BLOCK_SCOPED_PROPERTY_KEYS: &\[&str\] = &\[([^\]]*)\]/.exec(rust)?.[1] ?? "";
-    const rustKeys = [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    expect(rustKeys.length).toBeGreaterThan(0);
-    expect([...BLOCK_SCOPED_PROPERTY_KEYS]).toEqual(rustKeys);
+    expect(() => assertDifferential(expected, planted)).toThrow(/I-12:.*exemplar tine_text::page_header::promotable_first_root/s);
   });
 
   it("keeps an empty numbered first bullet a list item once its text is typed (GH #540)", () => {

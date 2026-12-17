@@ -926,7 +926,7 @@ impl BlockRegions {
         Err("Drawer reattachment refused: metadata ownership would change".into())
     }
 
-    fn remove_properties(
+    pub(crate) fn remove_properties(
         &self,
         raw: &str,
         org: bool,
