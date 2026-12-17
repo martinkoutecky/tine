@@ -1603,3 +1603,21 @@ it("All Pages opens pages/Collision.md and the colliding journal to their own fi
   expect(current().route()).toMatchObject({ path: "journals/2026_11_09.md" });
   expect(root.textContent).not.toContain("Ordinary collision");
 });
+
+it("pathless page target for colliding title opens pages/Collision.md", async () => {
+  const { root, api } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
+  expect(current().route()).toMatchObject({ kind: "page", name: "Nov 9th, 2026/", pageKind: "page" });
+  expect(pageByName("Nov 9th, 2026/")?.id).toBe("pages/Collision.md");
+  expect(root.textContent).not.toContain("November ninth");
+  await edit(root, "Ordinary collision", "pages/Collision.md", api);
+  expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");
+});
