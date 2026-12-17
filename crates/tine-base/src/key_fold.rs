@@ -157,9 +157,7 @@ fn fold_case_into(text: &str, stack: &mut [u8]) -> Result<usize, String> {
             fold_ascii_into(text.as_bytes(), stack);
             return Ok(text.len());
         }
-        let mut bytes = vec![0u8; text.len()];
-        fold_ascii_into(text.as_bytes(), &mut bytes);
-        return Err(String::from_utf8(bytes).expect("ASCII is valid UTF-8"));
+        return Err(text.to_ascii_lowercase());
     }
     Err(text.to_lowercase().nfc().collect())
 }
