@@ -55,10 +55,10 @@ pub fn tine_interface::inventory_wire::ResolvedWire::clone(&self) -> tine_interf
 impl core::cmp::Eq for tine_interface::inventory_wire::ResolvedWire
 impl core::cmp::PartialEq for tine_interface::inventory_wire::ResolvedWire
 pub fn tine_interface::inventory_wire::ResolvedWire::eq(&self, &tine_interface::inventory_wire::ResolvedWire) -> bool
-impl core::convert::From<&tine_names::target::Target<'_>> for tine_interface::inventory_wire::ResolvedWire
-pub fn tine_interface::inventory_wire::ResolvedWire::from(&tine_names::target::Target<'_>) -> Self
-impl core::convert::From<tine_names::target::Target<'_>> for tine_interface::inventory_wire::ResolvedWire
-pub fn tine_interface::inventory_wire::ResolvedWire::from(tine_names::target::Target<'_>) -> Self
+impl core::convert::From<&tine_names::target::Target> for tine_interface::inventory_wire::ResolvedWire
+pub fn tine_interface::inventory_wire::ResolvedWire::from(&tine_names::target::Target) -> Self
+impl core::convert::From<tine_names::target::Target> for tine_interface::inventory_wire::ResolvedWire
+pub fn tine_interface::inventory_wire::ResolvedWire::from(tine_names::target::Target) -> Self
 impl core::fmt::Debug for tine_interface::inventory_wire::ResolvedWire
 pub fn tine_interface::inventory_wire::ResolvedWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_interface::inventory_wire::ResolvedWire

@@ -430,7 +430,7 @@ pub(crate) fn creation_turn(
     name: &str,
 ) -> Result<
     (
-        Result<Target<'static>, tine_names::Refusal>,
+        Result<Target, tine_names::Refusal>,
         Option<PageTurn<'static>>,
     ),
     ErrorBody,

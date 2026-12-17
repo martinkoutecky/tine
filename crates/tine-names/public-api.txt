@@ -786,15 +786,16 @@ pub fn tine_names::target::Subject<'g>::fmt(&self, &mut core::fmt::Formatter<'_>
 impl<'g> core::marker::Copy for tine_names::target::Subject<'g>
 pub struct tine_names::target::Inventory<'g>
 impl<'g> tine_names::Inventory<'g>
-pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target<'g>, tine_names::target::Refusal>
-pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target<'g>, tine_names::target::Refusal>
-pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row<'g>
+pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
 pub fn tine_names::Inventory<'g>::new(&'g tine_names::Claims) -> Self
-pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target<'g>
-pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'g>
-pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row<'g>
+pub fn tine_names::Inventory<'g>::opened_entry(&self, &tine_names::target::Target) -> core::option::Option<&'g tine_names::identity::PageEntry>
+pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target
+pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target
+pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 pub fn tine_names::Inventory<'g>::with_indexed(&'g tine_names::Claims, &'g dyn tine_names::target::IndexedEntries) -> Self
 impl<'g> core::clone::Clone for tine_names::Inventory<'g>
@@ -866,7 +867,7 @@ pub fn tine_names::target::PublishedTitle<'a>::clone(&self) -> tine_names::targe
 impl<'a> core::fmt::Debug for tine_names::target::PublishedTitle<'a>
 pub fn tine_names::target::PublishedTitle<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_names::target::PublishedTitle<'a>
-pub struct tine_names::target::Row<'g>
+pub struct tine_names::target::Row
 pub tine_names::target::Row::day: core::option::Option<tine_names::identity::Day>
 pub tine_names::target::Row::is_journal: bool
 pub tine_names::target::Row::link: core::option::Option<tine_names::target::LinkDestination>
@@ -874,43 +875,39 @@ pub tine_names::target::Row::name: alloc::string::String
 pub tine_names::target::Row::namespace_day: bool
 pub tine_names::target::Row::namespace_parent: bool
 pub tine_names::target::Row::parent: core::option::Option<tine_names::target::LinkDestination>
-pub tine_names::target::Row::target: tine_names::target::Target<'g>
-impl<'g> tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::into_owned(self) -> tine_names::target::Row<'static>
-impl<'g> core::clone::Clone for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::clone(&self) -> tine_names::target::Row<'g>
-impl<'g> core::cmp::Eq for tine_names::target::Row<'g>
-impl<'g> core::cmp::PartialEq for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::eq(&self, &tine_names::target::Row<'g>) -> bool
-impl<'g> core::fmt::Debug for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'g> core::marker::StructuralPartialEq for tine_names::target::Row<'g>
-pub struct tine_names::target::Target<'g>
-impl<'g> tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::alias_owners(&self) -> &[tine_names::identity::PageId]
-pub fn tine_names::target::Target<'g>::all_claimants(&self) -> alloc::vec::Vec<tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::alternates(&self) -> &[tine_names::identity::PageId]
-pub fn tine_names::target::Target<'g>::asks_journal(&self) -> bool
-pub fn tine_names::target::Target<'g>::claimant(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::day(&self) -> core::option::Option<tine_names::identity::Day>
-pub fn tine_names::target::Target<'g>::diagnostic(&self) -> core::option::Option<&str>
-pub fn tine_names::target::Target<'g>::entry(&self) -> core::option::Option<&'g tine_names::identity::PageEntry>
-pub fn tine_names::target::Target<'g>::file(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::file_or_proposed_path(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::into_owned(self) -> tine_names::target::Target<'static>
-pub fn tine_names::target::Target<'g>::is_absent(&self) -> bool
-pub fn tine_names::target::Target<'g>::is_alias(&self) -> bool
-pub fn tine_names::target::Target<'g>::is_existing(&self) -> bool
-pub fn tine_names::target::Target<'g>::proposal(&self) -> core::option::Option<&tine_names::target::Proposal>
-pub fn tine_names::target::Target<'g>::unindexed_day(&self) -> core::option::Option<tine_names::identity::Day>
-impl<'g> core::clone::Clone for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::clone(&self) -> tine_names::target::Target<'g>
-impl<'g> core::cmp::Eq for tine_names::target::Target<'g>
-impl<'g> core::cmp::PartialEq for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::eq(&self, &tine_names::target::Target<'g>) -> bool
-impl<'g> core::fmt::Debug for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'g> core::marker::StructuralPartialEq for tine_names::target::Target<'g>
+pub tine_names::target::Row::target: tine_names::target::Target
+impl core::clone::Clone for tine_names::target::Row
+pub fn tine_names::target::Row::clone(&self) -> tine_names::target::Row
+impl core::cmp::Eq for tine_names::target::Row
+impl core::cmp::PartialEq for tine_names::target::Row
+pub fn tine_names::target::Row::eq(&self, &tine_names::target::Row) -> bool
+impl core::fmt::Debug for tine_names::target::Row
+pub fn tine_names::target::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::target::Row
+pub struct tine_names::target::Target
+impl tine_names::target::Target
+pub fn tine_names::target::Target::alias_owners(&self) -> &[tine_names::identity::PageId]
+pub fn tine_names::target::Target::all_claimants(&self) -> alloc::vec::Vec<tine_names::identity::PageId>
+pub fn tine_names::target::Target::alternates(&self) -> &[tine_names::identity::PageId]
+pub fn tine_names::target::Target::asks_journal(&self) -> bool
+pub fn tine_names::target::Target::claimant(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::day(&self) -> core::option::Option<tine_names::identity::Day>
+pub fn tine_names::target::Target::diagnostic(&self) -> core::option::Option<&str>
+pub fn tine_names::target::Target::file(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::file_or_proposed_path(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::is_absent(&self) -> bool
+pub fn tine_names::target::Target::is_alias(&self) -> bool
+pub fn tine_names::target::Target::is_existing(&self) -> bool
+pub fn tine_names::target::Target::proposal(&self) -> core::option::Option<&tine_names::target::Proposal>
+pub fn tine_names::target::Target::unindexed_day(&self) -> core::option::Option<tine_names::identity::Day>
+impl core::clone::Clone for tine_names::target::Target
+pub fn tine_names::target::Target::clone(&self) -> tine_names::target::Target
+impl core::cmp::Eq for tine_names::target::Target
+impl core::cmp::PartialEq for tine_names::target::Target
+pub fn tine_names::target::Target::eq(&self, &tine_names::target::Target) -> bool
+impl core::fmt::Debug for tine_names::target::Target
+pub fn tine_names::target::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::target::Target
 pub trait tine_names::target::IndexedEntries
 pub fn tine_names::target::IndexedEntries::by_day(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::target::IndexedEntries::by_file(&self, &tine_names::identity::PageId) -> core::option::Option<&tine_names::identity::PageEntry>
@@ -1233,15 +1230,16 @@ pub fn tine_names::identity::Invalid::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::StructuralPartialEq for tine_names::identity::Invalid
 pub struct tine_names::Inventory<'g>
 impl<'g> tine_names::Inventory<'g>
-pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target<'g>, tine_names::target::Refusal>
-pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target<'g>, tine_names::target::Refusal>
-pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row<'g>
+pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
 pub fn tine_names::Inventory<'g>::new(&'g tine_names::Claims) -> Self
-pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target<'g>
-pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'g>
-pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row<'g>
+pub fn tine_names::Inventory<'g>::opened_entry(&self, &tine_names::target::Target) -> core::option::Option<&'g tine_names::identity::PageEntry>
+pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target
+pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target
+pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 pub fn tine_names::Inventory<'g>::with_indexed(&'g tine_names::Claims, &'g dyn tine_names::target::IndexedEntries) -> Self
 impl<'g> core::clone::Clone for tine_names::Inventory<'g>
@@ -1473,7 +1471,7 @@ pub fn tine_names::RealPageOwners::opening_entry(&self, &str) -> core::option::O
 pub fn tine_names::RealPageOwners::under<'a>(&'a self, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_names::identity::PageEntry> + 'a
 impl core::clone::Clone for tine_names::RealPageOwners
 pub fn tine_names::RealPageOwners::clone(&self) -> tine_names::RealPageOwners
-pub struct tine_names::Row<'g>
+pub struct tine_names::Row
 pub tine_names::Row::day: core::option::Option<tine_names::identity::Day>
 pub tine_names::Row::is_journal: bool
 pub tine_names::Row::link: core::option::Option<tine_names::target::LinkDestination>
@@ -1481,43 +1479,39 @@ pub tine_names::Row::name: alloc::string::String
 pub tine_names::Row::namespace_day: bool
 pub tine_names::Row::namespace_parent: bool
 pub tine_names::Row::parent: core::option::Option<tine_names::target::LinkDestination>
-pub tine_names::Row::target: tine_names::target::Target<'g>
-impl<'g> tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::into_owned(self) -> tine_names::target::Row<'static>
-impl<'g> core::clone::Clone for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::clone(&self) -> tine_names::target::Row<'g>
-impl<'g> core::cmp::Eq for tine_names::target::Row<'g>
-impl<'g> core::cmp::PartialEq for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::eq(&self, &tine_names::target::Row<'g>) -> bool
-impl<'g> core::fmt::Debug for tine_names::target::Row<'g>
-pub fn tine_names::target::Row<'g>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'g> core::marker::StructuralPartialEq for tine_names::target::Row<'g>
-pub struct tine_names::Target<'g>
-impl<'g> tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::alias_owners(&self) -> &[tine_names::identity::PageId]
-pub fn tine_names::target::Target<'g>::all_claimants(&self) -> alloc::vec::Vec<tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::alternates(&self) -> &[tine_names::identity::PageId]
-pub fn tine_names::target::Target<'g>::asks_journal(&self) -> bool
-pub fn tine_names::target::Target<'g>::claimant(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::day(&self) -> core::option::Option<tine_names::identity::Day>
-pub fn tine_names::target::Target<'g>::diagnostic(&self) -> core::option::Option<&str>
-pub fn tine_names::target::Target<'g>::entry(&self) -> core::option::Option<&'g tine_names::identity::PageEntry>
-pub fn tine_names::target::Target<'g>::file(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::file_or_proposed_path(&self) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_names::target::Target<'g>::into_owned(self) -> tine_names::target::Target<'static>
-pub fn tine_names::target::Target<'g>::is_absent(&self) -> bool
-pub fn tine_names::target::Target<'g>::is_alias(&self) -> bool
-pub fn tine_names::target::Target<'g>::is_existing(&self) -> bool
-pub fn tine_names::target::Target<'g>::proposal(&self) -> core::option::Option<&tine_names::target::Proposal>
-pub fn tine_names::target::Target<'g>::unindexed_day(&self) -> core::option::Option<tine_names::identity::Day>
-impl<'g> core::clone::Clone for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::clone(&self) -> tine_names::target::Target<'g>
-impl<'g> core::cmp::Eq for tine_names::target::Target<'g>
-impl<'g> core::cmp::PartialEq for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::eq(&self, &tine_names::target::Target<'g>) -> bool
-impl<'g> core::fmt::Debug for tine_names::target::Target<'g>
-pub fn tine_names::target::Target<'g>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'g> core::marker::StructuralPartialEq for tine_names::target::Target<'g>
+pub tine_names::Row::target: tine_names::target::Target
+impl core::clone::Clone for tine_names::target::Row
+pub fn tine_names::target::Row::clone(&self) -> tine_names::target::Row
+impl core::cmp::Eq for tine_names::target::Row
+impl core::cmp::PartialEq for tine_names::target::Row
+pub fn tine_names::target::Row::eq(&self, &tine_names::target::Row) -> bool
+impl core::fmt::Debug for tine_names::target::Row
+pub fn tine_names::target::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::target::Row
+pub struct tine_names::Target
+impl tine_names::target::Target
+pub fn tine_names::target::Target::alias_owners(&self) -> &[tine_names::identity::PageId]
+pub fn tine_names::target::Target::all_claimants(&self) -> alloc::vec::Vec<tine_names::identity::PageId>
+pub fn tine_names::target::Target::alternates(&self) -> &[tine_names::identity::PageId]
+pub fn tine_names::target::Target::asks_journal(&self) -> bool
+pub fn tine_names::target::Target::claimant(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::day(&self) -> core::option::Option<tine_names::identity::Day>
+pub fn tine_names::target::Target::diagnostic(&self) -> core::option::Option<&str>
+pub fn tine_names::target::Target::file(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::file_or_proposed_path(&self) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_names::target::Target::is_absent(&self) -> bool
+pub fn tine_names::target::Target::is_alias(&self) -> bool
+pub fn tine_names::target::Target::is_existing(&self) -> bool
+pub fn tine_names::target::Target::proposal(&self) -> core::option::Option<&tine_names::target::Proposal>
+pub fn tine_names::target::Target::unindexed_day(&self) -> core::option::Option<tine_names::identity::Day>
+impl core::clone::Clone for tine_names::target::Target
+pub fn tine_names::target::Target::clone(&self) -> tine_names::target::Target
+impl core::cmp::Eq for tine_names::target::Target
+impl core::cmp::PartialEq for tine_names::target::Target
+pub fn tine_names::target::Target::eq(&self, &tine_names::target::Target) -> bool
+impl core::fmt::Debug for tine_names::target::Target
+pub fn tine_names::target::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::target::Target
 #[non_exhaustive] pub struct tine_names::WrittenTarget
 pub tine_names::WrittenTarget::day: core::option::Option<i64>
 pub tine_names::WrittenTarget::existing: bool

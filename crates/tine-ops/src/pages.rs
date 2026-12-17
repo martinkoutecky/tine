@@ -144,7 +144,7 @@ fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result
     }))
 }
 
-fn existing(target: Target<'_>) -> Vec<PageId> {
+fn existing(target: Target) -> Vec<PageId> {
     target.all_claimants()
 }
 
@@ -285,7 +285,7 @@ pub fn rename_affects_texts(
         .collect())
 }
 
-fn physical(target: &Target<'_>) -> Vec<PageId> {
+fn physical(target: &Target) -> Vec<PageId> {
     target.all_claimants()
 }
 

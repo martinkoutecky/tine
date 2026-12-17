@@ -1097,7 +1097,7 @@ fn tine_block_ids(view: &WholeGraph) -> BTreeMap<String, BlockId> {
 
 /// The wire form of a resolution (`src-tauri` `ResolvedWire`, the
 /// frontend's `ResolvedPage`).
-fn resolved_wire(r: &tine_names::Target<'_>) -> Value {
+fn resolved_wire(r: &tine_names::Target) -> Value {
     if let Some(id) = r.claimant() {
         json!({
             "kind": "existing",

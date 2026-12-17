@@ -234,7 +234,7 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
     }
 }
 
-fn resolved(resolved: tine_names::Target<'_>) -> String {
+fn resolved(resolved: tine_names::Target) -> String {
     let ids = |ids: &[PageId]| ids.iter().map(PageId::as_str).collect::<Vec<_>>().join(",");
     if let Some(id) = resolved.claimant() {
         format!(

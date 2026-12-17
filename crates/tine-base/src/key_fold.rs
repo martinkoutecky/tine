@@ -78,28 +78,90 @@ pub fn page_key(name: &str) -> PageKey {
     // Preserve Tine's historical surrounding-whitespace tolerance. Otherwise
     // this is OG page-name-sanity-lc: lowercase, remove one slash at each
     // boundary, then NFC (never NFKC or accent folding).
-    PageKey(fold_case(key_boundary(name)))
+    PageKey(match fold_page_key_into(name, &mut []) {
+        Ok(0) => String::new(),
+        Ok(_) => unreachable!(),
+        Err(folded) => folded,
+    })
 }
 
 /// Unicode lowercase followed by NFC, preserving whitespace and slashes.
 /// Linear in the input bytes. ASCII is already NFC.
 pub fn fold_case(text: &str) -> String {
-    if text.is_ascii() {
-        return text.to_ascii_lowercase();
+    match fold_case_into(text, &mut []) {
+        Ok(0) => String::new(),
+        Ok(_) => unreachable!(),
+        Err(folded) => folded,
     }
-    text.to_lowercase().nfc().collect()
 }
 
-/// Borrow the folded page key of `name`, writing ASCII into `scratch` without allocating.
-pub fn fold_into<'a>(name: &str, scratch: &'a mut String) -> std::borrow::Cow<'a, str> {
-    let kept = key_boundary(name);
-    if kept.is_ascii() {
-        scratch.clear();
-        scratch.extend(kept.bytes().map(|b| b.to_ascii_lowercase() as char));
-        std::borrow::Cow::Borrowed(scratch.as_str())
-    } else {
-        std::borrow::Cow::Owned(fold_case(kept))
+/// Folded page key without heap allocation for ASCII inputs up to 128 bytes.
+/// Constructed only through [`page_key`]'s single fold body.
+pub struct FoldedKey(FoldedKeyInner);
+
+enum FoldedKeyInner {
+    Inline([u8; 128], u8),
+    Heap(PageKey),
+}
+
+impl FoldedKey {
+    /// Fold `name` through the one [`page_key`] computation, storing ASCII keys
+    /// up to 128 bytes inline without allocating.
+    #[inline(never)]
+    pub fn new(name: &str) -> Self {
+        let mut buf = [0u8; 128];
+        match fold_page_key_into(name, &mut buf) {
+            Ok(len) => Self(FoldedKeyInner::Inline(buf, len as u8)),
+            Err(folded) => Self(FoldedKeyInner::Heap(PageKey(folded))),
+        }
     }
+
+    /// Borrow the folded key bytes for indexed lookup.
+    #[inline]
+    pub fn as_str(&self) -> &str {
+        match &self.0 {
+            FoldedKeyInner::Inline(buf, len) => {
+                std::str::from_utf8(&buf[..usize::from(*len)]).expect("ASCII is valid UTF-8")
+            }
+            FoldedKeyInner::Heap(key) => key.as_str(),
+        }
+    }
+
+    /// Consume into an owned [`PageKey`] (allocates only for inline keys).
+    pub fn into_page_key(self) -> PageKey {
+        match self.0 {
+            FoldedKeyInner::Inline(buf, len) => PageKey(
+                String::from_utf8(buf[..usize::from(len)].to_vec()).expect("ASCII is valid UTF-8"),
+            ),
+            FoldedKeyInner::Heap(key) => key,
+        }
+    }
+}
+
+#[inline]
+fn fold_page_key_into(name: &str, stack: &mut [u8]) -> Result<usize, String> {
+    fold_case_into(key_boundary(name), stack)
+}
+
+#[inline]
+fn fold_ascii_into(src: &[u8], dst: &mut [u8]) {
+    for (d, &s) in dst.iter_mut().zip(src) {
+        *d = s.to_ascii_lowercase();
+    }
+}
+
+#[inline]
+fn fold_case_into(text: &str, stack: &mut [u8]) -> Result<usize, String> {
+    if text.is_ascii() {
+        if text.len() <= stack.len() {
+            fold_ascii_into(text.as_bytes(), stack);
+            return Ok(text.len());
+        }
+        let mut bytes = vec![0u8; text.len()];
+        fold_ascii_into(text.as_bytes(), &mut bytes);
+        return Err(String::from_utf8(bytes).expect("ASCII is valid UTF-8"));
+    }
+    Err(text.to_lowercase().nfc().collect())
 }
 
 /// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
@@ -131,6 +193,14 @@ mod tests {
 
         for name in fold_inputs::fold_inputs() {
             assert_eq!(page_key(&name).as_str(), original(&name), "{name:?}");
+            assert_eq!(
+                FoldedKey::new(&name).as_str(),
+                page_key(&name).as_str(),
+                "{name:?}"
+            );
         }
+        let long = "A".repeat(200);
+        assert_eq!(FoldedKey::new(&long).as_str(), page_key(&long).as_str());
+        assert_eq!(FoldedKey::new(&long).into_page_key(), page_key(&long));
     }
 }

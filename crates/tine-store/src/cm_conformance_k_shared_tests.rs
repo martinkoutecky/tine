@@ -183,7 +183,7 @@ fn entry_page(journal: &JournalFormat, e: &super::super::store_crate::InventoryE
 pub fn resolved_page(
     view: &WholeGraph,
     journal: &JournalFormat,
-    r: &tine_names::Target<'_>,
+    r: &tine_names::Target,
     name: &str,
     journal_kind: bool,
 ) -> Page {

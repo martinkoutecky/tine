@@ -43,7 +43,7 @@ fn bytes(root: &Path, files: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn existing(target: &Target<'_>) -> Vec<String> {
+fn existing(target: &Target) -> Vec<String> {
     let Some(_) = target.claimant() else {
         panic!("expected an existing page, got {target:?}");
     };

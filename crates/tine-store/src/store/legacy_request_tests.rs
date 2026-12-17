@@ -75,7 +75,7 @@ fn develop_typed(
     ("absent", vec![proposal])
 }
 
-fn answer(resolved: Target<'_>) -> (&'static str, Vec<String>) {
+fn answer(resolved: Target) -> (&'static str, Vec<String>) {
     let paths = |ids: Vec<&PageId>| ids.iter().map(|id| id.as_str().to_owned()).collect();
     if resolved.is_existing() {
         let all = resolved.all_claimants();

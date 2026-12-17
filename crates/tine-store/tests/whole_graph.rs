@@ -599,7 +599,7 @@ fn inventory_targets_agree_with_resolve_for_case_twins() {
         "one inventory entry per stored spelling"
     );
     for entry in twins {
-        let existing = |target: &Target<'_>| {
+        let existing = |target: &Target| {
             target.claimant().map(|id| {
                 (
                     id.as_str().to_string(),

@@ -238,13 +238,16 @@ fn day_uses_one_index_visit_and_keeps_the_borrowed_winner() {
     let claims = claims_for(Config::default(), &[], AliasClaims::default());
     let inventory = Inventory::with_indexed(&claims, &rows);
     let target = inventory.resolve(&day(d));
-    assert!(std::ptr::eq(target.entry().unwrap(), &rows.winner));
+    assert_eq!(
+        target.claimant().map(PageId::as_str),
+        Some("journals/2026_11_02.md")
+    );
     assert!(target.proposal().is_none());
     assert_eq!(rows.day_reads.get(), 1);
 
     let next_day = Day::from_ordinal(20261103).unwrap();
     let absent = inventory.resolve(&day(next_day));
-    assert!(absent.entry().is_none());
+    assert!(absent.claimant().is_none());
     assert_eq!(
         absent.proposal().unwrap().path().as_str(),
         "journals/2026_11_03.md"

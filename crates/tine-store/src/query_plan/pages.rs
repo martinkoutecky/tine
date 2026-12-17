@@ -19,12 +19,63 @@ pub(super) struct ScoredPage {
     pub(super) content_text: Option<String>,
 }
 
+/// The ONE ordering key for [`ScoredPage`]: max-heap root is the WORST retained
+/// candidate, ready for eviction; "greater" means "worse" and ascending order is
+/// the result order (name matches before content matches, then match class,
+/// score higher-is-better, tie key).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct ScoreKey<'a> {
+    pub(super) from_content: bool,
+    pub(super) match_class: ObjectiveMatchClass,
+    pub(super) score: i32,
+    pub(super) tie_key: &'a str,
+}
+
+impl PartialOrd for ScoreKey<'_> {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+
+    #[inline(always)]
+    fn lt(&self, other: &Self) -> bool {
+        self.cmp(other).is_lt()
+    }
+}
+
+impl Ord for ScoreKey<'_> {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        (
+            self.from_content,
+            std::cmp::Reverse(self.match_class.rank()),
+            std::cmp::Reverse(self.score),
+            self.tie_key,
+        )
+            .cmp(&(
+                other.from_content,
+                std::cmp::Reverse(other.match_class.rank()),
+                std::cmp::Reverse(other.score),
+                other.tie_key,
+            ))
+    }
+}
+
+impl ScoredPage {
+    #[inline(always)]
+    pub(super) fn key(&self) -> ScoreKey<'_> {
+        ScoreKey {
+            from_content: self.from_content,
+            match_class: self.match_class,
+            score: self.score,
+            tie_key: &self.tie_key,
+        }
+    }
+}
+
 impl PartialEq for ScoredPage {
     fn eq(&self, other: &Self) -> bool {
-        self.from_content == other.from_content
-            && self.match_class == other.match_class
-            && self.score == other.score
-            && self.tie_key == other.tie_key
+        self.key() == other.key()
     }
 }
 impl Eq for ScoredPage {}
@@ -35,15 +86,7 @@ impl PartialOrd for ScoredPage {
 }
 impl Ord for ScoredPage {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Max-heap root is the WORST retained candidate, ready for eviction;
-        // "greater" therefore means "worse" and the ascending order is the
-        // result order: name matches before content matches, then match
-        // class, score (higher is better), tie key.
-        self.from_content
-            .cmp(&other.from_content)
-            .then_with(|| other.match_class.rank().cmp(&self.match_class.rank()))
-            .then_with(|| other.score.cmp(&self.score))
-            .then_with(|| self.tie_key.cmp(&other.tie_key))
+        self.key().cmp(&other.key())
     }
 }
 
@@ -82,6 +125,9 @@ impl Ord for RankedPage<'_> {
 
 /// Keep the best `limit` of what is pushed.
 pub(super) fn push_page<T: Ord>(heap: &mut BinaryHeap<T>, limit: usize, candidate: T) {
+    if limit == 0 {
+        return;
+    }
     let full = heap.len() >= limit;
     if full && !heap.peek().is_some_and(|worst| candidate < *worst) {
         return;

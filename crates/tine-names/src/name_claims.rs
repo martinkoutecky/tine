@@ -4,45 +4,13 @@ use crate::{AliasClaims, RealPageOwners};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
-use tine_base::key_fold::{key_boundary, page_key, PageKey};
+use tine_base::key_fold::{page_key, FoldedKey};
 use tine_base::persistent::Map;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 
 pub(crate) type ClaimantBuckets = Map<(bool, String), Vec<PageEntry>>;
 pub(crate) type ClaimantByPath = Map<PathBuf, (PageKind, String)>;
-
-/// Folded page key without heap allocation for ASCII inputs up to 128 bytes.
-pub(crate) enum FoldedKey {
-    Inline([u8; 128], u8),
-    Heap(PageKey),
-}
-
-impl FoldedKey {
-    #[inline(never)]
-    pub(crate) fn fold(name: &str) -> Self {
-        let trimmed = key_boundary(name);
-        if trimmed.is_ascii() && trimmed.len() <= 128 {
-            let mut buf = [0u8; 128];
-            for (dst, &src) in buf.iter_mut().zip(trimmed.as_bytes()) {
-                *dst = src.to_ascii_lowercase();
-            }
-            Self::Inline(buf, trimmed.len() as u8)
-        } else {
-            Self::Heap(page_key(name))
-        }
-    }
-
-    #[inline]
-    pub(crate) fn as_str(&self) -> &str {
-        match self {
-            Self::Inline(buf, len) => {
-                std::str::from_utf8(&buf[..usize::from(*len)]).unwrap_or_default()
-            }
-            Self::Heap(key) => key.as_str(),
-        }
-    }
-}
 
 /// Indexed physical winner per journal day, maintained in bulk and per changed
 /// path under [`compare_page_claimants`].
@@ -424,14 +392,14 @@ impl PhysicalClaims {
 
     /// Look up an existing cold-discovery bucket for `(name, kind)`, if present.
     pub fn discovered_bucket(&self, name: &str, kind: PageKind) -> Option<Vec<PageEntry>> {
-        let key = FoldedKey::fold(name);
+        let key = FoldedKey::new(name);
         self.get_bucket(key.as_str(), kind)
             .map(<[PageEntry]>::to_vec)
     }
 
     /// Whether a cold-discovery bucket for `(name, kind)` already holds `path`.
     pub fn has_discovered_entry(&self, name: &str, kind: PageKind, path: &Path) -> bool {
-        let key = FoldedKey::fold(name);
+        let key = FoldedKey::new(name);
         self.get_bucket(key.as_str(), kind)
             .is_some_and(|bucket| bucket.iter().any(|candidate| candidate.path == path))
     }
@@ -484,7 +452,7 @@ impl PhysicalClaims {
     }
 
     pub(crate) fn bucket_raw(&self, name: &str, kind: PageKind) -> &[PageEntry] {
-        let key = FoldedKey::fold(name);
+        let key = FoldedKey::new(name);
         self.bucket_by_key(key.as_str(), kind)
     }
 
@@ -495,7 +463,7 @@ impl PhysicalClaims {
     }
 
     pub(crate) fn both_buckets(&self, journals_dir: &str, name: &str) -> Vec<PageEntry> {
-        let key = FoldedKey::fold(name);
+        let key = FoldedKey::new(name);
         self.both_buckets_by_key(journals_dir, key.as_str())
     }
 

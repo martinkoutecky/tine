@@ -4806,9 +4806,7 @@ mod rev5_tests {
                 let acquired = reader_store.whole_graph().unwrap();
                 let result = (
                     reader_view.backlinks("Target").unwrap().len(),
-                    acquired
-                        .resolve(&tine_names::persisted_page("Source"))
-                        .into_owned(),
+                    acquired.resolve(&tine_names::persisted_page("Source")),
                 );
                 send.send(result).unwrap();
             });

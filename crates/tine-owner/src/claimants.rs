@@ -66,12 +66,11 @@ pub(crate) fn resolve_write_or_create(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<Target<'static>, tine_names::Refusal> {
+) -> Result<Target, tine_names::Refusal> {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
     graph
         .names()
         .destination(&tine_names::Operation::CliWriteOrCreate { name })
-        .map(Target::into_owned)
 }
 
 /// The journal file a write to `day` lands in; a day several files claim

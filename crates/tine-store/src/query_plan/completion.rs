@@ -2,7 +2,7 @@
 //! displayed top-k: an extension can promote a previously hidden candidate.
 //! The ordinary page evaluator remains the differential oracle.
 use super::*;
-use pages::{best_page_match, push_page, PageCandidate, ScoredPage};
+use pages::{best_page_match, push_page, PageCandidate, ScoreKey, ScoredPage};
 use std::sync::{
     atomic::{AtomicBool, Ordering as AtomicOrdering},
     Arc, Mutex, Weak,
@@ -183,16 +183,14 @@ impl CompletionCache {
                 .tie
                 .as_deref()
                 .unwrap_or_else(|| files[candidate.page.unwrap()].rel_path_str());
+            let key = ScoreKey {
+                from_content: false,
+                match_class: class,
+                score,
+                tie_key: tie,
+            };
             if branch.limit > 0
-                && (heap.len() < branch.limit
-                    || heap.peek().is_some_and(|w| {
-                        w.match_class
-                            .rank()
-                            .cmp(&class.rank())
-                            .then_with(|| w.score.cmp(&score))
-                            .then_with(|| tie.cmp(&w.tie_key))
-                            .is_lt()
-                    }))
+                && (heap.len() < branch.limit || heap.peek().is_some_and(|w| key < w.key()))
             {
                 push_page(
                     &mut heap,
@@ -290,18 +288,17 @@ fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, V
             .map(|(page, block, original)| (page.as_str(), block.as_str(), original.as_str())),
     );
     let parents = graph.completion_namespace_parents(&files, &referenced);
-    let mut key_buf = String::new();
     for name in parents
         .iter()
         .copied()
         .chain(referenced.iter().map(|n| n.as_ref()))
     {
-        let key = tine_base::key_fold::fold_into(name, &mut key_buf);
-        if !have.contains(key.as_ref()) {
+        let key = tine_base::key_fold::FoldedKey::new(name);
+        if !have.contains(key.as_str()) {
             pool.push(Candidate {
                 page: None,
                 name: Some(name.to_owned()),
-                tie: Some(key.into_owned()),
+                tie: Some(key.into_page_key().into_string()),
             });
         }
     }

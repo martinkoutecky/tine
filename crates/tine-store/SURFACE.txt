@@ -516,7 +516,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 32)
+## WholeGraph: Names (ceiling: 23)
 # Sealed name-owner inventory over this captured view's claims.
 fn store::WholeGraph::names
 # A published address selects a unique exact title in this graph. page_owner

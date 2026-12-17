@@ -28,7 +28,7 @@ impl<'g> Inventory<'g> {
 
     /// Resolve any [`Address`] to a sealed [`Target`].
     #[inline(never)]
-    pub fn resolve(&self, address: &Address<'_>) -> Target<'g> {
+    pub fn resolve(&self, address: &Address<'_>) -> Target {
         #[cfg(feature = "test-faults")]
         if matches!(address.0, Origin::Written(_)) {
             tine_base::cost_counters::written_name_request();
@@ -63,12 +63,8 @@ impl<'g> Inventory<'g> {
                     Some(entry) => {
                         let day = entry.date_key.and_then(|d| Day::from_ordinal(d).ok());
                         let choice = Choice::Existing {
-                            id: entry
-                                .rel_path
-                                .as_ref()
-                                .map_or_else(|| Cow::Owned(id.clone()), Cow::Borrowed),
+                            id: entry.rel_path.clone().unwrap_or_else(|| id.clone()),
                             others: Vec::new(),
-                            entry: BorrowedEntry(Some(entry)),
                         };
                         Target::of(choice, day, entry.kind == PageKind::Journal)
                     }
@@ -111,7 +107,7 @@ impl<'g> Inventory<'g> {
         }
     }
 
-    fn resolve_day_hit(&self, day: Day, entry: &'g PageEntry) -> Target<'g> {
+    fn resolve_day_hit(&self, day: Day, entry: &'g PageEntry) -> Target {
         let id = entry.rel_path.as_ref().expect("day entry has path");
         let bucket = self
             .claims
@@ -127,9 +123,8 @@ impl<'g> Inventory<'g> {
                 .collect()
         };
         let choice = Choice::Existing {
-            id: Cow::Borrowed(id),
+            id: id.clone(),
             others,
-            entry: BorrowedEntry(Some(entry)),
         };
         Target::of(choice, Some(day), true)
     }
@@ -139,13 +134,13 @@ impl<'g> Inventory<'g> {
         lookup: &ClaimLookup<'_>,
         name: &str,
         asks_journal: bool,
-    ) -> Target<'g> {
+    ) -> Target {
         let day = lookup.day.and_then(|ord| Day::from_ordinal(ord).ok());
         if let Some(choice) = self.resolve_physical_choice(lookup) {
             return Target::of(choice, day, asks_journal);
         }
         if lookup.kind != Some(PageKind::Journal) || lookup.day.is_some() {
-            let key = FoldedKey::fold(name);
+            let key = FoldedKey::new(name);
             let owners = self
                 .claims
                 .alias_declarers_raw(key.as_str(), day.map(Day::date));
@@ -157,8 +152,8 @@ impl<'g> Inventory<'g> {
         Target::of(Choice::Absent { proposal }, day, asks_journal)
     }
 
-    fn resolve_physical_choice(&self, lookup: &ClaimLookup<'_>) -> Option<Choice<'g>> {
-        let folded = FoldedKey::fold(&lookup.name);
+    fn resolve_physical_choice(&self, lookup: &ClaimLookup<'_>) -> Option<Choice> {
+        let folded = FoldedKey::new(&lookup.name);
         let key = folded.as_str();
         let dir = &self.claims.config.journals_dir;
         let phys = &self.claims.physical;
@@ -204,9 +199,8 @@ impl<'g> Inventory<'g> {
                 .collect()
         };
         Some(Choice::Existing {
-            id: Cow::Borrowed(winner_id),
+            id: winner_id.clone(),
             others,
-            entry: BorrowedEntry(Some(winner)),
         })
     }
 
@@ -241,7 +235,7 @@ impl<'g> Inventory<'g> {
     /// Published link target: if exactly one physical claimant has an exact
     /// literal title match across both kinds, select that physical file;
     /// otherwise fall back to written resolution. Never used to choose a write.
-    pub fn published(&self, address: PublishedTitle<'_>) -> Target<'g> {
+    pub fn published(&self, address: PublishedTitle<'_>) -> Target {
         let title = address.as_str();
         if let Some(id) = self.claims.exact_unique_physical_title(title) {
             return self.resolve(&crate::identity::file(id));
@@ -261,13 +255,7 @@ impl<'g> Inventory<'g> {
     /// opening spelling when an absent day's title is masked by another file.
     pub fn link_destination(&self, name: &str) -> LinkDestination {
         let target = self.resolve(&crate::identity::written(name));
-        let entry = target.entry().or_else(|| {
-            target
-                .is_alias()
-                .then(|| target.file().and_then(|id| self.entry_for_owner(id)))
-                .flatten()
-        });
-        if let Some(entry) = entry {
+        if let Some(entry) = self.opened_entry(&target) {
             return LinkDestination {
                 name: entry.name.clone(),
                 is_journal: entry.kind == PageKind::Journal,
@@ -289,6 +277,11 @@ impl<'g> Inventory<'g> {
         }
     }
 
+    /// Look up the indexed physical [`PageEntry`] for `target`'s opened file on demand.
+    pub fn opened_entry(&self, target: &Target) -> Option<&'g PageEntry> {
+        target.file().and_then(|id| self.entry_for_owner(id))
+    }
+
     fn entry_for_owner(&self, id: &PageId) -> Option<&'g PageEntry> {
         match self.indexed {
             Some(rows) => rows.by_file(id).or_else(|| self.claims.claimant_by_id(id)),
@@ -297,24 +290,23 @@ impl<'g> Inventory<'g> {
     }
 
     /// Construct a sealed inventory [`Row`] for `subject` (without link/tree enrichment).
-    pub fn row(&self, subject: Subject<'g>) -> Row<'g> {
+    pub fn row(&self, subject: Subject<'g>) -> Row {
         self.build_row(subject, false)
     }
 
     /// Construct a full inventory [`Row`] with its link redirect and namespace
     /// tree parent candidate computed by the owner.
-    pub fn full_row(&self, subject: Subject<'g>) -> Row<'g> {
+    pub fn full_row(&self, subject: Subject<'g>) -> Row {
         self.build_row(subject, true)
     }
 
-    fn build_row(&self, subject: Subject<'g>, enrich: bool) -> Row<'g> {
+    fn build_row(&self, subject: Subject<'g>, enrich: bool) -> Row {
         let mut row = match subject {
             Subject::Physical(entry) => {
                 let choice = match entry.rel_path.as_ref() {
                     Some(id) => Choice::Existing {
-                        id: Cow::Borrowed(id),
+                        id: id.clone(),
                         others: Vec::new(),
-                        entry: BorrowedEntry(Some(entry)),
                     },
                     None => Choice::Unavailable,
                 };
@@ -334,7 +326,10 @@ impl<'g> Inventory<'g> {
             }
             Subject::ClaimedSpelling { spelling, entry } => {
                 let target = self.resolve(&crate::identity::subject(entry));
-                let opened = target.entry().unwrap_or(entry);
+                let opened = target
+                    .claimant()
+                    .and_then(|id| self.entry_for_owner(id))
+                    .unwrap_or(entry);
                 let is_journal = opened.kind == PageKind::Journal;
                 let day = opened
                     .date_key
@@ -352,17 +347,34 @@ impl<'g> Inventory<'g> {
                 Row::new(name.to_owned(), self.resolve(&addr), day.is_some(), day)
             }
             Subject::DeclaredAlias { spelling, day } => {
-                let key = FoldedKey::fold(spelling);
+                let key = FoldedKey::new(spelling);
+                let resolved_day = day
+                    .or_else(|| {
+                        self.claims
+                            .aliases
+                            .date(key.as_str())
+                            .and_then(|ord| Day::from_ordinal(ord).ok())
+                    })
+                    .or_else(|| self.parse_date_spelling(spelling).map(Day::from_date));
+                let display = resolved_day.map_or_else(
+                    || spelling.to_owned(),
+                    |d| self.claims.format().title(d.date()),
+                );
+                let lookup_key = if resolved_day.is_some() {
+                    FoldedKey::new(&display)
+                } else {
+                    key
+                };
                 let owners = self
                     .claims
-                    .alias_declarers_raw(key.as_str(), day.map(Day::date));
+                    .alias_declarers_raw(lookup_key.as_str(), resolved_day.map(Day::date));
                 let choice = if owners.is_empty() {
                     Choice::Unavailable
                 } else {
                     Choice::Alias { owners }
                 };
-                let target = Target::of(choice, day, day.is_some());
-                Row::new(spelling.to_owned(), target, day.is_some(), day)
+                let target = Target::of(choice, resolved_day, resolved_day.is_some());
+                Row::new(display, target, resolved_day.is_some(), resolved_day)
             }
             Subject::Fileless {
                 spelling,
@@ -403,14 +415,14 @@ impl<'g> Inventory<'g> {
             }
         };
 
-        if enrich {
+        if enrich && !row.target.is_unavailable() {
             self.apply_link(&mut row);
             self.apply_tree_place(&mut row);
         }
         row
     }
 
-    fn apply_link(&self, row: &mut Row<'g>) {
+    fn apply_link(&self, row: &mut Row) {
         if row.target.is_existing() && !row.name.bytes().any(|b| b.is_ascii_digit()) {
             return;
         }
@@ -437,7 +449,7 @@ impl<'g> Inventory<'g> {
         }
     }
 
-    fn apply_tree_place(&self, row: &mut Row<'g>) {
+    fn apply_tree_place(&self, row: &mut Row) {
         let own = page_key(&row.name);
         let mut prefixes = ancestors(&row.name)
             .map(|p| (p, page_key(p)))
@@ -450,8 +462,8 @@ impl<'g> Inventory<'g> {
             .and_then(|(prefix, _)| {
                 let resolved = self.resolve(&crate::identity::written(prefix));
                 let target = resolved
-                    .entry()
-                    .filter(|_| resolved.is_existing())
+                    .claimant()
+                    .and_then(|id| self.entry_for_owner(id))
                     .map(|p| LinkDestination {
                         name: p.name.clone(),
                         is_journal: p.kind == PageKind::Journal,
@@ -473,7 +485,7 @@ impl<'g> Inventory<'g> {
             });
     }
 
-    fn resolve_page_or_journal(&self, name: &str) -> Target<'g> {
+    fn resolve_page_or_journal(&self, name: &str) -> Target {
         let target = self.resolve(&crate::identity::persisted_page(name));
         if target.is_absent() {
             self.resolve(&crate::identity::persisted_journal(name))
@@ -483,7 +495,7 @@ impl<'g> Inventory<'g> {
     }
 
     /// Resolve a typed write/read operation to a sealed [`Target`] or typed [`Refusal`].
-    pub fn destination(&self, op: &Operation<'_>) -> Result<Target<'g>, Refusal> {
+    pub fn destination(&self, op: &Operation<'_>) -> Result<Target, Refusal> {
         match *op {
             Operation::GeneratedGuide { title } => {
                 let target = self.resolve(&crate::identity::generated_guide(title));
@@ -559,7 +571,7 @@ impl<'g> Inventory<'g> {
     }
 
     /// Confirmed named deletion decision.
-    pub fn deletion(&self, op: &Deletion<'_>) -> Result<Target<'g>, Refusal> {
+    pub fn deletion(&self, op: &Deletion<'_>) -> Result<Target, Refusal> {
         let (address, expected_path) = match *op {
             Deletion::ConfirmedPage {
                 name,
@@ -585,7 +597,7 @@ impl<'g> Inventory<'g> {
         }
     }
 
-    fn single_owner_target(&self, target: Target<'g>) -> Result<Target<'g>, Refusal> {
+    fn single_owner_target(&self, target: Target) -> Result<Target, Refusal> {
         if target.is_existing() && !target.alternates().is_empty() {
             return Err(Refusal::AmbiguousClaimants(target.all_claimants()));
         }

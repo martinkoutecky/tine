@@ -12,7 +12,7 @@
 //! ```
 //!
 //! ```compile_fail,E0451
-//! fn fabricate_row(target: tine_names::Target<'static>, name: String) -> tine_names::Row<'static> {
+//! fn fabricate_row(target: tine_names::Target, name: String) -> tine_names::Row {
 //!     tine_names::Row {
 //!         name,
 //!         target,
@@ -35,7 +35,7 @@
 //! ```
 //!
 //! ```compile_fail,E0451
-//! fn fabricate_target() -> tine_names::Target<'static> {
+//! fn fabricate_target() -> tine_names::Target {
 //!     tine_names::Target {
 //!         day: None,
 //!         asks_journal: false,

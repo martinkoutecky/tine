@@ -63,12 +63,11 @@ fn rename(
     rename_page_as(store, &host, old, new, None, choice, &[], &[]).map(|report| report.outcome)
 }
 
-fn resolve(store: &Store, name: &str) -> tine_names::Target<'static> {
+fn resolve(store: &Store, name: &str) -> tine_names::Target {
     store
         .whole_graph()
         .unwrap()
         .resolve(&tine_names::persisted_page(name))
-        .into_owned()
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {

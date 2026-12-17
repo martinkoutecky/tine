@@ -1315,8 +1315,7 @@ mod tests {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("New"))
-            .into_owned();
+            .resolve(&tine_names::persisted_page("New"));
         assert_eq!(
             resolved.claimant().map(tine_names::PageId::as_str),
             Some("pages/New.md")

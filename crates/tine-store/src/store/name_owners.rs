@@ -21,13 +21,13 @@ impl WholeGraph {
     }
 
     /// Resolve a typed [`Address`] in this captured view.
-    pub fn resolve(&self, address: &Address<'_>) -> Target<'_> {
+    pub fn resolve(&self, address: &Address<'_>) -> Target {
         self.names().resolve(address)
     }
 
     /// What written text opens and the day it reads as, even if the day has
     /// no file. Cost as [`Self::resolve`], with no document or disk read.
-    pub fn resolve_written(&self, text: &str) -> Target<'_> {
+    pub fn resolve_written(&self, text: &str) -> Target {
         self.names().resolve(&tine_names::written(text))
     }
 

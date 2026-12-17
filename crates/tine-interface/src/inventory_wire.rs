@@ -16,14 +16,14 @@ pub enum ResolvedWire {
     Absent { id: String },
 }
 
-impl From<Target<'_>> for ResolvedWire {
-    fn from(value: Target<'_>) -> Self {
+impl From<Target> for ResolvedWire {
+    fn from(value: Target) -> Self {
         Self::from(&value)
     }
 }
 
-impl From<&Target<'_>> for ResolvedWire {
-    fn from(value: &Target<'_>) -> Self {
+impl From<&Target> for ResolvedWire {
+    fn from(value: &Target) -> Self {
         let wire = |id: &PageId| id.as_str().to_owned();
         if let Some(id) = value.claimant() {
             Self::Existing {

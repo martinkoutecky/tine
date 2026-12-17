@@ -9,13 +9,12 @@ use crate::identity::{
     ancestors, compare_page_claimants, encode_page_name, Address, Day, Invalid, Origin, PageEntry,
     PageId, PageKind,
 };
-use crate::name_claims::{rank_owner, select_claimants_from, FoldedKey};
+use crate::name_claims::{rank_owner, select_claimants_from};
 use crate::name_publication::{NameDestination, ResolvedWire};
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_base::key_fold::{key_boundary, page_key, PageKey};
+use tine_base::key_fold::{key_boundary, page_key, FoldedKey, PageKey};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 
@@ -177,44 +176,23 @@ fn propose_for_lookup(
 
 /// Sealed resolution answer produced only by [`Inventory`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Target<'g> {
-    choice: Choice<'g>,
+pub struct Target {
+    choice: Choice,
     day: Option<Day>,
     asks_journal: bool,
     diagnostic: Option<String>,
 }
 
-/// Optional borrowed [`PageEntry`] ignored in equality so borrowed and owned
-/// [`Target`] values compare equal by resolved identity.
-#[derive(Clone, Copy, Debug)]
-struct BorrowedEntry<'g>(Option<&'g PageEntry>);
-
-impl PartialEq for BorrowedEntry<'_> {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
-
-impl Eq for BorrowedEntry<'_> {}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Choice<'g> {
-    Existing {
-        id: Cow<'g, PageId>,
-        others: Vec<PageId>,
-        entry: BorrowedEntry<'g>,
-    },
-    Alias {
-        owners: Vec<PageId>,
-    },
-    Absent {
-        proposal: Proposal,
-    },
+enum Choice {
+    Existing { id: PageId, others: Vec<PageId> },
+    Alias { owners: Vec<PageId> },
+    Absent { proposal: Proposal },
     Unavailable,
 }
 
-impl<'g> Target<'g> {
-    fn of(choice: Choice<'g>, day: Option<Day>, asks_journal: bool) -> Self {
+impl Target {
+    fn of(choice: Choice, day: Option<Day>, asks_journal: bool) -> Self {
         Self {
             choice,
             day,
@@ -227,7 +205,7 @@ impl<'g> Target<'g> {
     /// else `None` when absent or unavailable. O(1).
     pub fn file(&self) -> Option<&PageId> {
         match &self.choice {
-            Choice::Existing { id, .. } => Some(id.as_ref()),
+            Choice::Existing { id, .. } => Some(id),
             Choice::Alias { owners } => owners.first(),
             Choice::Absent { .. } | Choice::Unavailable => None,
         }
@@ -236,7 +214,7 @@ impl<'g> Target<'g> {
     /// Winning physical claimant only (`None` for aliases and absences).
     pub fn claimant(&self) -> Option<&PageId> {
         match &self.choice {
-            Choice::Existing { id, .. } => Some(id.as_ref()),
+            Choice::Existing { id, .. } => Some(id),
             _ => None,
         }
     }
@@ -252,9 +230,9 @@ impl<'g> Target<'g> {
     /// All physical claimants (winner first, then alternates). Empty unless existing.
     pub fn all_claimants(&self) -> Vec<PageId> {
         match &self.choice {
-            Choice::Existing { id, others, .. } => {
+            Choice::Existing { id, others } => {
                 let mut out = Vec::with_capacity(1 + others.len());
-                out.push(id.as_ref().clone());
+                out.push(id.clone());
                 out.extend(others.iter().cloned());
                 out
             }
@@ -322,35 +300,13 @@ impl<'g> Target<'g> {
         }
     }
 
-    /// Borrow the indexed physical entry when resolved directly via [`IndexedEntries`].
-    #[inline]
-    pub fn entry(&self) -> Option<&'g PageEntry> {
-        match &self.choice {
-            Choice::Existing { entry, .. } => entry.0,
-            _ => None,
-        }
+    pub(crate) fn is_unavailable(&self) -> bool {
+        matches!(self.choice, Choice::Unavailable)
     }
 
-    /// Physical entry for the opened file (borrowed directly, else looked up in `claims`).
-    pub(crate) fn opened_entry<'a>(&'a self, claims: &'a Claims) -> Option<&'a PageEntry> {
-        self.entry()
-            .or_else(|| self.file().and_then(|id| claims.claimant_by_id(id)))
-    }
-
-    /// Detach the `'g` lifetime for storage in owned inventory rows while
-    /// keeping the sealed `Target` type.
-    pub fn into_owned(self) -> Target<'static> {
-        let choice = match self.choice {
-            Choice::Existing { id, others, .. } => Choice::Existing {
-                id: Cow::Owned(id.into_owned()),
-                others,
-                entry: BorrowedEntry(None),
-            },
-            Choice::Alias { owners } => Choice::Alias { owners },
-            Choice::Absent { proposal } => Choice::Absent { proposal },
-            Choice::Unavailable => Choice::Unavailable,
-        };
-        Target { choice, ..self }
+    /// Physical entry for the opened file, looked up on demand in `claims`.
+    pub(crate) fn opened_entry<'a>(&self, claims: &'a Claims) -> Option<&'a PageEntry> {
+        self.file().and_then(|id| claims.claimant_by_id(id))
     }
 
     pub(crate) fn to_wire_in(&self, claims: &Claims) -> ResolvedWire {
@@ -368,8 +324,8 @@ impl<'g> Target<'g> {
         };
         let day = self.day.map(Day::ordinal);
         match &self.choice {
-            Choice::Existing { id, others, .. } => ResolvedWire::Existing {
-                id: id.as_ref().clone(),
+            Choice::Existing { id, others } => ResolvedWire::Existing {
+                id: id.clone(),
                 others: others.clone(),
                 destination: destination(),
                 day,
@@ -423,11 +379,11 @@ pub enum Subject<'g> {
 
 /// Sealed inventory row produced only by [`Inventory::row`] / [`Inventory::full_row`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Row<'g> {
+pub struct Row {
     /// Decoded file name, alias, or referenced name.
     pub name: String,
     /// Sealed current claimant, alias declarers, or proposed identity.
-    pub target: Target<'g>,
+    pub target: Target,
     /// Whether this entry represents a journal.
     pub is_journal: bool,
     /// Parsed journal day, if any.
@@ -443,8 +399,8 @@ pub struct Row<'g> {
     _sealed: (),
 }
 
-impl<'g> Row<'g> {
-    fn new(name: String, target: Target<'g>, is_journal: bool, day: Option<Day>) -> Self {
+impl Row {
+    fn new(name: String, target: Target, is_journal: bool, day: Option<Day>) -> Self {
         Self {
             name,
             target,
@@ -455,13 +411,6 @@ impl<'g> Row<'g> {
             parent: None,
             namespace_day: false,
             _sealed: (),
-        }
-    }
-
-    pub fn into_owned(self) -> Row<'static> {
-        Row {
-            target: self.target.into_owned(),
-            ..self
         }
     }
 }

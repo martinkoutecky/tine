@@ -41,7 +41,7 @@ fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
     (aliases, pages)
 }
 
-fn ids(target: &Target<'_>) -> Vec<PageId> {
+fn ids(target: &Target) -> Vec<PageId> {
     if target.is_existing() {
         target.all_claimants()
     } else if target.is_alias() {
