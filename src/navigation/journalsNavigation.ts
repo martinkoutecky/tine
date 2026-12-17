@@ -7,7 +7,7 @@ import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "../
 import { reportUiFailure } from "../uiFailure";
 import { captureTyping } from "../editorController";
 import { t } from "../i18n";
-import { fromJournalTitle } from "../names";
+import { fromRow } from "../names";
 import { journalFeedDestination, selectedJournalDay, type DayDestination } from "../routeTypes";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
@@ -54,7 +54,7 @@ export async function readJournalTarget(target: DayDestination, owner: Owner) {
  *  and the Journals Shift-click. Nothing is written here; a day with no file
  *  yet gets one when it is first typed in, as in the Journals feed. */
 export function openTodayInSidebar(): void {
-  open(fromJournalTitle(journalClock.title()), "sidebar");
+  open(fromRow({ name: journalClock.title(), pageKind: "journal" }), "sidebar");
 }
 
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.

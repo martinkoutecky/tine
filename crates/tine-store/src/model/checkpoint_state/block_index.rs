@@ -78,9 +78,7 @@ impl serde::Serialize for BlockIndexState {
                         entry.rel_path_str(),
                         |block, id| {
                             runtime.0.extend_from_slice(id.as_bytes());
-                            if let Some(id) =
-                                tine_text::authored::AuthoredId::of_doc_block(block).primary()
-                            {
+                            if let Some(id) = tine_text::authored::AuthoredId::of_doc_block(block) {
                                 authored.push(id.as_str());
                             }
                         },

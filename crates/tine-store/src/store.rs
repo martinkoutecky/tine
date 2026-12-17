@@ -927,6 +927,7 @@ impl Store {
         let journal_ids = Arc::new(Mutex::new(DayIndex::from_entries(
             &graph.current_config().journals_dir,
             graph.list_pages_shared().as_ref(),
+            false,
         )));
         let config_state = Arc::new(RwLock::new(ConfigState::of(
             &graph,
@@ -1172,7 +1173,8 @@ impl Store {
                 })?;
         graph.install_live_config();
         let journals = graph.scan_journal_names();
-        let journal_ids = DayIndex::from_listing(&graph.current_config().journals_dir, &journals);
+        let journal_ids =
+            DayIndex::from_entries(&graph.current_config().journals_dir, &journals, true);
         let problem = graph.config_read_problem.clone();
         let mut config = ConfigState::of(&graph, Arc::new(graph.config.clone()), problem);
         config.source = graph.config_source.take();

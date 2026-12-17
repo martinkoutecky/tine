@@ -14,20 +14,9 @@ export function registerGuideTitles(titles: readonly string[]): void {
   guideTitles = Object.fromEntries(titles.map((title) => [title.trim().toLowerCase(), title]));
 }
 
-/** Whether `name` addresses a bundled in-app Guide page (`Tine-guide/...`). */
-export function isGuide(name: string | undefined | null): boolean {
-  return !!name && name.startsWith(GUIDE_DISPLAY_PREFIX);
-}
-
-/** Strip the Guide display prefix when present. */
-export function guideTitleFrom(name: string): string {
-  return isGuide(name) ? name.slice(GUIDE_DISPLAY_PREFIX.length) : name;
-}
-
-/** Prefix a bare Guide title with `Tine-guide/` unless already prefixed. */
-export function guideNameFor(title: string): string {
-  return isGuide(title) ? title : `${GUIDE_DISPLAY_PREFIX}${title}`;
-}
+export const isGuide = (name: string | undefined | null): boolean => !!name && name.startsWith(GUIDE_DISPLAY_PREFIX);
+export const guideTitleFrom = (name: string): string => (isGuide(name) ? name.slice(GUIDE_DISPLAY_PREFIX.length) : name);
+export const guideNameFor = (title: string): string => (isGuide(title) ? title : `${GUIDE_DISPLAY_PREFIX}${title}`);
 
 /** Resolve a link written inside a bundled Guide page to its Guide target when one exists. */
 export function resolveGuideLinkName(target: string, sourcePage?: string): string {

@@ -23,8 +23,8 @@ impl WholeGraph {
                 if spellings.iter().any(|spelling| {
                     self._snapshot
                         .names
-                        .physical()
-                        .has_discovered_bucket(spelling, PageKind::Page)
+                        .winner_in_bucket(spelling, PageKind::Page, None)
+                        .is_some()
                         || self
                             .graph
                             .alias_owner_paths(tine_names::page_key(spelling).as_str(), None)

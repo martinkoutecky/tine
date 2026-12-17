@@ -70,7 +70,7 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
-import { authored, fromBlockRef as blockPageTarget } from "../names";
+import { authored, fromRow } from "../names";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../navSettings";
@@ -991,7 +991,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   };
   const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
     ? queryPageTarget(hit.page)
-    : blockPageTarget({ page: hit.page, pageKind: hit.kind, path: hit.path || undefined }, authored(hit.block).external);
+    : fromRow({ name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: authored(hit.block).external });
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
     const where = event ? whereOf(event) : "here";
     // GH #796 (Settings > Search results open in > This tab): the plain gesture

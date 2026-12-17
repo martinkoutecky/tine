@@ -1,4 +1,4 @@
-import { fromFile as fileTarget, fromJournalTitle, fromNamedPage } from "../names";
+import { fromFile as fileTarget, fromRow } from "../names";
 import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
@@ -1082,7 +1082,7 @@ function SectionsPageNote(): JSX.Element {
     <Show when={page()}>
       {(name) => <div class="settings-sections-note">
         {render(msg("settings-sections-page", { page: name() }))}{" "}
-        <button type="button" class="settings-link" onClick={() => { closeSettings(); open(fromNamedPage(name())); }}>{render(msg("settings-sections-open"))}</button>
+        <button type="button" class="settings-link" onClick={() => { closeSettings(); open(fromRow({ name: name(), pageKind: "page" })); }}>{render(msg("settings-sections-open"))}</button>
       </div>}
     </Show>
   );
@@ -1271,7 +1271,7 @@ function JournalConflictsPanel(): JSX.Element {
     closeSettings();
   };
   const openDay = (title: string) => {
-    open(fromJournalTitle(title));
+    open(fromRow({ name: title, pageKind: "journal" }));
     closeSettings();
   };
   return (

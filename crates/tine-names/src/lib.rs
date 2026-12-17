@@ -12,13 +12,17 @@
 //! ```
 //!
 //! ```compile_fail,E0451
-//! fn fabricate_row(id: tine_names::PageId, name: String) -> tine_names::Row {
+//! fn fabricate_row(target: tine_names::Target<'static>, name: String) -> tine_names::Row<'static> {
 //!     tine_names::Row {
-//!         id,
 //!         name,
-//!         kind: tine_names::PageKind::Page,
+//!         target,
+//!         is_journal: false,
 //!         day: None,
-//!         alternates: Vec::new(),
+//!         link: None,
+//!         namespace_parent: false,
+//!         parent: None,
+//!         namespace_day: false,
+//!         _sealed: (),
 //!     }
 //! }
 //! ```
@@ -31,10 +35,14 @@
 //! ```
 //!
 //! ```compile_fail,E0451
-//! fn fabricate_destination(path: tine_names::PageId) -> tine_names::Destination {
-//!     tine_names::Destination {
-//!         path,
-//!         vacant: true,
+//! fn fabricate_target() -> tine_names::Target<'static> {
+//!     tine_names::Target {
+//!         day: None,
+//!         asks_journal: false,
+//!         opened_title: None,
+//!         opened_kind: None,
+//!         opened_day: None,
+//!         diagnostic: None,
 //!     }
 //! }
 //! ```
@@ -63,10 +71,6 @@
 //!         days: None,
 //!     }
 //! }
-//! ```
-//!
-//! ```compile_fail,E0423
-//! let _ = tine_names::UuidSpelling("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
 //! ```
 //!
 //! ```compile_fail,E0423
@@ -99,10 +103,10 @@ pub use name_publication::{
 };
 pub use real_page_names::{RealPageNames, RealPageOwners};
 pub use target::{
-    propose, Deletion, Destination, IndexedEntries, Inventory, LinkDestination, Listing, Operation,
-    Presentation, Proposal, ProposalOp, Provisional, PublishedSet, PublishedTitle, Refusal, Row,
+    propose, validate_claimants, Deletion, IndexedEntries, Inventory, LinkDestination, Listing,
+    Operation, Proposal, ProposalOp, Provisional, PublishedSet, PublishedTitle, Refusal, Row,
     Subject, Target,
 };
 pub use tine_base::key_fold::page_key;
 pub use tine_base::key_fold::PageKey;
-pub use tine_text::authored::{AuthoredId, AuthoredIds, IdOperand, UuidSpelling};
+pub use tine_text::authored::{AuthoredId, IdOperand};

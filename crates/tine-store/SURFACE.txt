@@ -538,31 +538,6 @@ enum store::InventoryScope
 # A bounded inventory window cannot distinguish the queried day from an older one
 # without visiting another day.
 fn store::WholeGraph::journal_file_id
-field store::InventoryEntry.name
-field store::InventoryEntry.target
-field store::InventoryEntry.is_journal
-field store::InventoryEntry.day
-# CM step 2 (Q8, one answerer for what a link opens): `inventory` already
-# answers per name; what that name's link opens is a field on the same entry
-# (sent only when it differs from the entry), not a sibling method. No
-# InventoryScope can carry it: it is a property of every entry, and the
-# frontend routes every rendered link by it. 17 -> 21, and 22 for the
-# test-faults-gated per-name oracle below.
-field store::InventoryEntry.link
-# CM step 2 batch 10 (S8, model rule 1): a namespace parent `n` of a listed
-# name `n/y` is an inventory entry like any reference-only name; why it exists
-# is a flag on the same entry (sent only when true), not a sibling method or
-# scope: every entry carries it and the namespace views nest by it. 22 -> 23.
-field store::InventoryEntry.namespace_parent
-field store::InventoryEntry.parent
-# Whether a day without a tree parent is still a namespace tree top node
-# depends on its folded prefixes, which the views must not test themselves;
-# `parent` (a candidate or none) cannot carry it, so it is a flag on the same
-# entry, sent only when true. 40 -> 41.
-field store::InventoryEntry.namespace_day
-# Retired EMPTY-ALIAS compatibility field: live entries always set false
-# under R13-C4. Frozen published v1 readers retain their stored answer.
-field store::InventoryEntry.empty_alias
 # test-oracle: the conformance harnesses (tine-store, and tine-graph-features sharing them) ask the link answer for names the inventory does not list; production reads InventoryEntry.link.
 fn store::WholeGraph::link_target
 # R13-C4 retires content-dependent owner routing in navigation and rename.
@@ -608,7 +583,7 @@ fn store::WholeGraph::page_modified
 # cannot carry it; `config` is the view's own, read in O(1).
 fn store::WholeGraph::config
 struct store::Inventory
-struct store::InventoryEntry
+type store::InventoryEntry
 struct store::WholeGraph
 
 ## WholeGraph: References (ceiling: 4)

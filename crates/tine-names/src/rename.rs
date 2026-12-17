@@ -14,14 +14,9 @@ use crate::identity::{ancestors, persisted_page, PageId};
 use crate::target::Inventory;
 
 mod members;
-mod plan;
 mod spelling;
 
 pub use members::{merge_members, release_alias_line, AliasLineEdit, TagUnion};
-pub use plan::{
-    plan_effects, released_alias_retarget, summarize_names, Effect, FileSiteSummary,
-    PlanEffectsInput, PlannedIdentity, RenameGraphFacts, Retarget, LISTED_EFFECT_NAMES,
-};
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
     member_spelling, property_key_spelling, propose, propose_query_macro, reads_reference,
@@ -34,7 +29,7 @@ pub use spelling::{
 /// journal days under the captured [`JournalFormat`] (O1, O2).
 #[derive(Clone)]
 pub struct Substitution<'a> {
-    pages: HashMap<String, String>,
+    pages: Cow<'a, HashMap<String, String>>,
     keys: HashMap<String, String>,
     file_name_format: FileNameFormat,
     days: Option<&'a JournalFormat>,
@@ -52,23 +47,33 @@ impl<'a> Substitution<'a> {
             .map(|(old, to)| (fold_property_key(old), to.clone()))
             .collect();
         Self {
-            pages,
+            pages: Cow::Owned(pages),
             keys,
             file_name_format,
             days,
         }
     }
 
-    /// Construct the namespace substitution for `old -> new` over the owned
-    /// ordinary page names at or under `old` (shared by rename planning and
-    /// stuck-page text probes).
-    pub fn for_namespace<'n>(
+    /// Borrow a pre-keyed substitution map without building property-key folds.
+    pub fn from_borrowed(
+        pages: &'a HashMap<String, String>,
+        days: Option<&'a JournalFormat>,
+    ) -> Self {
+        Self {
+            pages: Cow::Borrowed(pages),
+            keys: HashMap::new(),
+            file_name_format: FileNameFormat::TripleLowbar,
+            days,
+        }
+    }
+
+    /// Build the keyed namespace map (`page_key(old) -> new`) for `old -> new`
+    /// over the owned ordinary page names at or under `old`.
+    pub fn namespace_map<'n>(
         old: &str,
         new: &str,
         owned_ordinary_names: impl IntoIterator<Item = &'n str>,
-        file_name_format: FileNameFormat,
-        days: Option<&'a JournalFormat>,
-    ) -> Self {
+    ) -> HashMap<String, String> {
         let old_key = page_key(old).into_string();
         let mut pages = HashMap::new();
         for name in owned_ordinary_names {
@@ -76,7 +81,7 @@ impl<'a> Substitution<'a> {
             pages.insert(page_key(name).into_string(), format!("{new}{suffix}"));
         }
         pages.insert(old_key, new.to_owned());
-        Self::from_keyed(pages, file_name_format, days)
+        pages
     }
 
     pub fn is_empty(&self) -> bool {
@@ -87,14 +92,6 @@ impl<'a> Substitution<'a> {
         self.file_name_format
     }
 
-    pub fn days(&self) -> Option<&'a JournalFormat> {
-        self.days
-    }
-
-    pub fn pages(&self) -> &HashMap<String, String> {
-        &self.pages
-    }
-
     /// Map `name` (exact or namespace prefix) without the day pin.
     pub fn map_name<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
         map_page_name(name, &self.pages)
@@ -102,50 +99,29 @@ impl<'a> Substitution<'a> {
 
     /// Map one site `name`, keeping any day spelling pinned (O2).
     pub fn map_site<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
-        pinned_site(name, self.days, || self.map_name(name))
+        self.pin(name, || self.map_name(name))
     }
 
     /// Byte length of the substituted prefix of `name`, or 0 when unmapped or
     /// pinned as a day (shared by title parts and retained inner sites).
     pub fn map_prefix(&self, name: &str) -> usize {
-        pinned_site(name, self.days, || map_destination(name, &self.pages))
+        self.pin(name, || map_destination(name, &self.pages))
             .map_or(0, |(_, prefix)| prefix)
     }
 
     /// Map a property key site (property-key fold boundary, day-pinned).
     pub fn map_property_key<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
-        pinned_site(name, self.days, || {
+        self.pin(name, || {
             map_page_name(&fold_property_key(page_key(name).as_str()), &self.keys)
         })
     }
+
+    fn pin<T>(&self, name: &str, rename: impl FnOnce() -> Option<T>) -> Option<T> {
+        rename().filter(|_| self.days.is_none_or(|days| days.parse_stem(name).is_none()))
+    }
 }
 
-/// The day pin, the single answer for every site a rename writes (O2, O4):
-/// a site spelled as a day keeps its spelling.
-pub fn pinned_site<T>(
-    name: &str,
-    days: Option<&JournalFormat>,
-    rename: impl FnOnce() -> Option<T>,
-) -> Option<T> {
-    rename().filter(|_| days.is_none_or(|days| days.parse_stem(name).is_none()))
-}
-
-/// Map one name site through `pages` (`page_key(old) -> new`), keeping any
-/// day spelling pinned under `days` (O1, O2).
-pub fn map_site_in<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a HashMap<String, V>,
-    days: Option<&JournalFormat>,
-) -> Option<Cow<'a, str>> {
-    pinned_site(name, days, || map_page_name(name, pages))
-}
-
-/// Map a page name through `pages` (`page_key(old) -> new`), including
-/// unclaimed namespace members. O(namespace depth).
-pub fn map_page_name<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a HashMap<String, V>,
-) -> Option<Cow<'a, str>> {
+fn map_page_name<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option<Cow<'a, str>> {
     map_destination(name, pages).map(|(to, prefix)| {
         if prefix == name.len() {
             Cow::Borrowed(to)
@@ -155,18 +131,15 @@ pub fn map_page_name<'a, V: AsRef<str>>(
     })
 }
 
-fn map_destination<'a, V: AsRef<str>>(
-    name: &str,
-    pages: &'a HashMap<String, V>,
-) -> Option<(&'a str, usize)> {
+fn map_destination<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option<(&'a str, usize)> {
     if let Some(to) = pages.get(page_key(name).as_str()) {
-        return Some((to.as_ref(), name.len()));
+        return Some((to.as_str(), name.len()));
     }
     ancestors(name)
         .filter(|prefix| prefix.len() < name.len())
         .filter_map(|prefix| pages.get(page_key(prefix).as_str()).map(|to| (prefix, to)))
         .last()
-        .map(|(prefix, to)| (to.as_ref(), prefix.len()))
+        .map(|(prefix, to)| (to.as_str(), prefix.len()))
 }
 
 /// Namespace suffix of `name` past `parent_key`, preserving original suffix bytes.
@@ -187,17 +160,7 @@ pub fn select_source(
     expected_path: Option<&str>,
 ) -> Result<Option<PageId>, crate::target::Refusal> {
     let ids = inventory.resolve(&persisted_page(old)).all_claimants();
-    if ids.len() > 1 {
-        return Err(crate::target::Refusal::AmbiguousClaimants(ids));
-    }
-    if let Some(expected) = expected_path.filter(|path| !path.trim().is_empty()) {
-        if ids.first().is_none_or(|id| id.as_str() != expected) {
-            return Err(crate::target::Refusal::StaleExpectedPath {
-                expected: Some(PageId::from(expected)),
-                actual: ids.into_iter().next(),
-            });
-        }
-    }
+    crate::target::validate_claimants(&ids, expected_path)?;
     Ok(ids.into_iter().next())
 }
 

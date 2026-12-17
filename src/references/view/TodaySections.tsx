@@ -13,7 +13,7 @@ import { errorFamily } from "../../errorFamily";
 import { formatQueryMacro } from "../../text";
 import { readOr } from "../../resourceRead";
 import { agendaQuery, agendaTql } from "../../ui";
-import { fromGuide, fromNamedPage } from "../../names";
+import { fromRow, guideNameFor } from "../../names";
 import { open } from "../../navigation";
 import { ensureGuidePagesLoaded } from "../../guide";
 import { createPage } from "../../document";
@@ -62,7 +62,7 @@ export function JournalSectionsHeader(): JSX.Element {
     const owner = graphOwner();
     try {
       await ensureGuidePagesLoaded();
-      if (owner()) open(fromGuide("Reference/Journals, tasks, and scheduling"), "sidebar");
+      if (owner()) open(fromRow({ name: guideNameFor("Reference/Journals, tasks, and scheduling"), pageKind: "page" }), "sidebar");
     } catch (error) {
       if (owner()) pushToast(t("guide-couldn-t-open-the-guide", { error: String(error) }), "error");
     }
@@ -102,7 +102,7 @@ export async function customizeTodaySections(): Promise<void> {
       pushToast(t("journal-sections-create-failed", { page: name, error: String(error) }), "error");
       return;
     }
-    if (bindingCurrent(binding)) open(fromNamedPage(name));
+    if (bindingCurrent(binding)) open(fromRow({ name, pageKind: "page" }));
     return;
   }
 }

@@ -7,7 +7,7 @@ import { focusedSurfaceOwner } from "../../actions/focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";
 import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../../types";
-import { authored, fromBlockRef as blockPageTarget } from "../../names";
+import { authored, fromRow } from "../../names";
 import { EmojiText } from "../../render/emoji";
 import { buildSearchExcerpt, type Segment } from "./SearchResultRow";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../text";
@@ -32,7 +32,7 @@ function focusMainOccurrence(
   span: MatchSpan,
   path?: string,
 ) {
-  open(blockPageTarget({ page, pageKind: kind, path: path || undefined }, blockId), "here", { show: "in-page" });
+  open(fromRow({ name: page, pageKind: kind, path: path || undefined, block: blockId }), "here", { show: "in-page" });
   // The retry loop below waits for the target page to load. It belongs to the
   // surface the click opened, so a later navigation, tab or pane change, or a
   // graph switch, ends it instead of grabbing the editor from wherever the user
@@ -150,7 +150,7 @@ export function ReferenceExcerptBlocks(props: {
           const index = spans().findIndex((candidate) => candidate.start === span.start && candidate.end === span.end);
           return index < 0 ? 1 : index + 1;
         };
-        const source = () => blockPageTarget({ page: props.page, pageKind: props.kind, path: props.path }, authored(block).external);
+        const source = () => fromRow({ name: props.page, pageKind: props.kind, path: props.path, block: authored(block).external });
         const jumpTo = (span: MatchSpan) => focusMainOccurrence(props.page, props.kind, authored(block).external, span, props.path);
         return (
           <div

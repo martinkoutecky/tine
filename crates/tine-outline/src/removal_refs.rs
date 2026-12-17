@@ -22,8 +22,7 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
         .filter_map(|(raw, is_org)| {
             let regions = tine_text::block_regions::parse(raw, *is_org);
             tine_text::authored::AuthoredId::of_regions(&regions)
-                .first_trimmed()
-                .and_then(tine_text::authored::AuthoredId::parse)
+                .and_then(|id| tine_text::authored::AuthoredId::parse(id.as_str()))
                 .map(|uuid| uuid.as_str().to_owned())
         })
         .collect();

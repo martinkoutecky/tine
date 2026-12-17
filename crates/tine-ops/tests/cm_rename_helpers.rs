@@ -667,7 +667,7 @@ fn resolved_name(store: &Store, name: &str) -> String {
     id.as_str().to_owned()
 }
 
-fn retargets(effect: &tine_names::rename::Effect) -> Vec<(String, String, String, Vec<String>)> {
+fn retargets(effect: &tine_ops::pages::Effect) -> Vec<(String, String, String, Vec<String>)> {
     effect
         .retargeted
         .iter()
@@ -1244,7 +1244,7 @@ const CASES: &[Case] = &[
 ];
 
 /// The effect the dialog shows for the case's request.
-fn case_effect(store: &Store, case: &Case) -> tine_names::rename::Effect {
+fn case_effect(store: &Store, case: &Case) -> tine_ops::pages::Effect {
     let dialog = alias_dialog(store, case.old, case.typed);
     match case.into {
         Some(into) => {

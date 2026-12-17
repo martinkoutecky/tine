@@ -134,7 +134,7 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
             kind: if parent.is_journal { "journal" } else { "page" },
         }),
         namespace_day: entry.namespace_day,
-        empty_alias: entry.empty_alias,
+        empty_alias: false,
         not_namespace: entry.name.contains('/') && !tine_names::is_namespace_name(&entry.name),
         namespace_excluded: entry.target.is_alias(),
     }

@@ -127,7 +127,7 @@ impl Handle {
     pub(crate) fn parse(text: &str) -> Result<Self, ErrorBody> {
         let text = text.trim();
         if let Some(uuid) = tine_text::authored::AuthoredId::parse(text) {
-            return Ok(Self::Uuid(uuid.folded()));
+            return Ok(Self::Uuid(uuid.folded_key()));
         }
         let (page, address) = text.rsplit_once('/').ok_or_else(|| bad_handle(text))?;
         let (pos, fp) = match address.split_once('~') {
@@ -191,7 +191,9 @@ pub(crate) fn resolve_on(
             let mut found = Vec::new();
             walk(&doc.blocks, &mut Vec::new(), &mut |path, block| {
                 let regions = tine_text::block_regions::parse(&block.raw, org);
-                if tine_text::authored::AuthoredId::of_regions(&regions).matches(&operand) {
+                if tine_text::authored::AuthoredId::of_regions(&regions)
+                    .is_some_and(|id| id.matches(&operand))
+                {
                     found.push(path.to_vec());
                 }
             });

@@ -6,6 +6,18 @@
 import schemes from "../../src-tauri/external-link-schemes.json";
 import {
   link_anchor_route,
+  link_asset_destination,
+  link_browser_handoff,
+  link_external_pdf_path,
+  link_file_path_url,
+  link_file_target,
+  link_has_web_prefix,
+  link_media_http_allowed,
+  link_preview_resource,
+  link_published_asset_url,
+  link_relative_pdf_url,
+  link_resolve_file,
+  link_scheme_name,
   link_scheme_prefix_bytes,
   local_target_json,
 } from "../render/wasm/lsdoc_wasm.js";
@@ -75,10 +87,6 @@ function head(dest: string): string {
   return dest.length > prefixBytes ? dest.slice(0, prefixBytes) : dest;
 }
 
-function fileTargetCode(target: FileLinkTarget): number {
-  return target.kind === "graph" ? 0 : target.reason === "absolute" ? 2 : 1;
-}
-
 export function mediaSource(route: LocalRoute): MediaSource {
   return route.kind === "attachment" ? { asset: route.name } : route.kind === "web" ? { web: route.url } : null;
 }
@@ -105,45 +113,15 @@ export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref
 }
 
 /** The lowercased URL scheme for consent, reserving single letters for drives. */
-export function linkScheme(dest: string): string | null {
-  return local_target_json(20, head(dest), undefined, undefined, 0) || null;
-}
-
-export function refusedLinkScheme(scheme: string): boolean {
-  return schemes.refused.includes(scheme);
-}
-
-/** Saved consent is for valid registered app scheme names. */
-export function rememberableLinkScheme(scheme: string): boolean {
-  return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer"
-    && !NATIVE_SCHEMES.includes(scheme);
-}
-
-export function anchorDecision(dest: string): AnchorDecision {
-  return ROUTES[link_anchor_route(head(dest))];
-}
-
-export function isSchemeLess(decision: AnchorDecision): boolean {
-  return decision === "relative" || decision === "drive";
-}
-
-export function anchorKeepsHref(decision: AnchorDecision): boolean {
-  return decision === "relative" || decision === "web" || decision === "mail";
-}
-
-export function previewResourceDecision(dest: string): "local-candidate" | "browser" | "drop" {
-  return PREVIEWS[Number(local_target_json(19, head(dest), undefined, undefined, 0))];
-}
-
-/** Write a PDF pointer or crop destination, escaping literal percent signs. */
-export function assetDestination(name: string): string {
-  return local_target_json(21, name, undefined, undefined, 0);
-}
-
-/** Literal HTTP(S) URL prefix check (owned in Rust). */
-export function webUrlPrefix(dest: string): boolean {
-  return local_target_json(10, dest, undefined, undefined, 0) !== "";
-}
+export function linkScheme(dest: string): string | null { return link_scheme_name(head(dest)) ?? null; }
+export function refusedLinkScheme(scheme: string): boolean { return schemes.refused.includes(scheme); }
+export function rememberableLinkScheme(scheme: string): boolean { return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer" && !NATIVE_SCHEMES.includes(scheme); }
+export function anchorDecision(dest: string): AnchorDecision { return ROUTES[link_anchor_route(head(dest))]; }
+export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }
+export function anchorKeepsHref(decision: AnchorDecision): boolean { return decision === "relative" || decision === "web" || decision === "mail"; }
+export function previewResourceDecision(dest: string): "local-candidate" | "browser" | "drop" { return PREVIEWS[link_preview_resource(head(dest))]; }
+export function assetDestination(name: string): string { return link_asset_destination(name); }
+export function webUrlPrefix(dest: string): boolean { return link_has_web_prefix(dest); }
 
 /** Media-macro HTTP(S) URL admission: browser supplies URL parse facts, Rust decides. */
 export function mediaHttpUrl(value: string): string | undefined {
@@ -152,27 +130,28 @@ export function mediaHttpUrl(value: string): string | undefined {
     parsed = new URL(value);
   } catch { /* invalid URL */ }
   if (!parsed) return undefined;
-  return local_target_json(11, value, parsed.protocol, undefined, parsed.hostname ? 1 : 0) !== "" ? value : undefined;
+  return link_media_http_allowed(value, parsed.protocol, Boolean(parsed.hostname)) ? value : undefined;
 }
 
 /** Browser handoff gate: browser supplies URL-base facts, Rust decides policy. */
 export function verifyBrowserHandoff(dest: string, confirmedScheme: string | undefined, base: string): void {
-  let flags = 0;
+  let sameOrigin = false;
+  let validUrl = false;
   let resolvedHref: string | undefined;
   if (anchorDecision(dest) === "relative") {
     try {
       const here = new URL(base);
       const there = new URL(dest, here);
-      if (there.protocol === here.protocol && there.host === here.host) flags |= 1;
+      sameOrigin = there.protocol === here.protocol && there.host === here.host;
       resolvedHref = there.href;
     } catch { /* invalid URL */ }
   } else {
     try {
       new URL(dest);
-      flags |= 2;
+      validUrl = true;
     } catch { /* invalid URL */ }
   }
-  const error = local_target_json(12, dest, confirmedScheme, resolvedHref, flags);
+  const error = link_browser_handoff(dest, confirmedScheme, sameOrigin, resolvedHref, validUrl);
   if (error) throw new Error(error);
 }
 
@@ -184,7 +163,7 @@ export function rawHtmlLocalImagePath(src: string): string | null {
 
 /** Classify a graph-relative or outside local file link (owned in Rust). */
 export function classifyFileLink(dest: string): FileLinkTarget | null {
-  const raw = local_target_json(14, dest, undefined, undefined, 0);
+  const raw = link_file_target(dest);
   if (!raw) return null;
   const path = raw.slice(1);
   if (raw[0] === "g") return { kind: "graph", path };
@@ -192,32 +171,25 @@ export function classifyFileLink(dest: string): FileLinkTarget | null {
 }
 
 /** Resolve a local file target against a graph root (owned in Rust). */
-export function resolveFileTarget(target: FileLinkTarget, root: string): string {
-  return local_target_json(15, target.path, undefined, root, fileTargetCode(target));
-}
+export const resolveFileTarget = (target: FileLinkTarget, root: string): string =>
+  link_resolve_file(target.kind === "graph" ? "graph" : target.reason, target.path, root);
 
 /** Turn a resolved local/UNC path into a `file:` URL (owned in Rust). */
-export function filePathUrl(path: string): string {
-  return local_target_json(16, path, undefined, undefined, 0);
-}
+export const filePathUrl = (path: string): string => link_file_path_url(path);
 
 /** Classify an absolute `file://` PDF URL (owned in Rust). */
 export function classifyExternalPdf(dest: string): { kind: "pdf"; path: string } | { kind: "other" } {
-  const path = local_target_json(17, dest, undefined, undefined, 0);
+  const path = link_external_pdf_path(dest);
   return path ? { kind: "pdf", path } : { kind: "other" };
 }
 
 /** Resolve a relative PDF file target into an absolute `file:` URL (owned in Rust). */
-export function resolveRelativePdfUrl(dest: string, target: FileLinkTarget, root: string): string | null {
-  return local_target_json(18, dest, target.path, root, fileTargetCode(target)) || null;
-}
+export const resolveRelativePdfUrl = (dest: string, target: FileLinkTarget, root: string): string | null =>
+  link_relative_pdf_url(dest, target.kind === "outside" && target.reason === "absolute", target.path, root) ?? null;
 
 /** Whether a PDF viewer filename routes through the outside-file reader. */
-export function isExternalPdf(filename: string): boolean {
-  return anchorDecision(filename) === "file" && !/^\s/.test(filename);
-}
+export const isExternalPdf = (filename: string): boolean =>
+  anchorDecision(filename) === "file" && !/^\s/.test(filename);
 
 /** Published browser asset URL (`../assets/<encoded>`), owned in Rust. */
-export function publishedAssetUrl(name: string): string | null {
-  return local_target_json(13, name, undefined, undefined, 0) || null;
-}
+export const publishedAssetUrl = (name: string): string | null => link_published_asset_url(name) ?? null;

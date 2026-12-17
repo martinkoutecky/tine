@@ -1,24 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { parseBlock } from "../render/parse";
 import {
-  adopt, adoptsPathRead, authored, externalReloadPath, filters, fromFile, fromGuide,
-  fromJournalTitle, fromNamedPage, fromRow, hasTagMember, highlight, highlightAssetOrName,
-  isGuide, matches, namespaceAncestors, open, operation, presentPageRead, restore,
+  adoptsPathRead, authored, externalReloadPath, filters, fromFile, fromRow,
+  guideNameFor, hasTagMember, highlight, highlightAssetOrName,
+  isGuide, matches, namespaceAncestors, operation, presentPageRead,
   tagMemberKey, tags,
-  type AdmittedSlot, type BoundPage, type BrandedPageTarget, type CaptureCommand,
+  type BoundPage, type BrandedPageTarget, type CaptureCommand,
   type ExactAuthoredId, type FileTarget, type FilterAddress,
-  type PageKey, type WrittenIntent,
+  type PageKey,
 } from "./index";
 
 describe("src/names private brands and negative construction checks", () => {
   it("rejects forged object literals at compile time", () => {
     const consumeTarget = (_target: BrandedPageTarget) => {};
     const consumeFile = (_target: FileTarget) => {};
-    const consumeWritten = (_intent: WrittenIntent) => {};
     const consumeKey = (_key: PageKey) => {};
     const consumeFilter = (_addr: FilterAddress) => {};
     const consumeCmd = (_cmd: CaptureCommand) => {};
-    const consumeAdmitted = (_slot: AdmittedSlot) => {};
     const consumeBound = (_page: BoundPage) => {};
     const consumeExactId = (_id: ExactAuthoredId) => {};
 
@@ -26,8 +24,6 @@ describe("src/names private brands and negative construction checks", () => {
     consumeTarget({ name: "Alpha", pageKind: "page" });
     // @ts-expect-error forged FileTarget literal lacks private fileBrand/intentBrand
     consumeFile({ name: "Alpha", pageKind: "page", path: "pages/Alpha.md" });
-    // @ts-expect-error forged WrittenIntent literal lacks private intentBrand
-    consumeWritten({ origin: "written", text: "Alpha" });
     // @ts-expect-error raw string is not a branded PageKey
     consumeKey("alpha");
     // @ts-expect-error forged FilterAddress lacks private filterBrand
@@ -38,8 +34,6 @@ describe("src/names private brands and negative construction checks", () => {
     consumeBound({ page: "Alpha", pageKind: "page", postings: { read: () => undefined } });
     // @ts-expect-error raw string is not a branded ExactAuthoredId
     consumeExactId("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
-    // @ts-expect-error forged AdmittedSlot lacks private admittedBrand
-    consumeAdmitted({ name: "Alpha", kind: "page", path: "pages/Alpha.md" });
     // @ts-expect-error literal empty path is forbidden on fromFile
     expect(() => fromFile("", "Alpha", "page")).toThrow(/blank/);
 
@@ -64,33 +58,6 @@ describe("src/names private brands and negative construction checks", () => {
     });
   });
 
-  it("decodes persisted records with explicit Keep/Clear/Set path semantics and strips card-only state", () => {
-    const kept = restore({ name: "Notes", pageKind: "page", collapsed: true });
-    expect(kept.ok).toBe(true);
-    if (kept.ok) {
-      expect(kept.pathUpdate).toEqual({ op: "keep" });
-      expect("collapsed" in kept.target).toBe(false);
-      expect(kept.target.path).toBeUndefined();
-    }
-
-    const clearedEmpty = restore({ name: "Notes", pageKind: "page", path: "" });
-    expect(clearedEmpty.ok && clearedEmpty.pathUpdate).toEqual({ op: "clear" });
-    if (clearedEmpty.ok) expect(clearedEmpty.target.path).toBeUndefined();
-
-    const clearedUndef = restore({ name: "Notes", pageKind: "page", path: undefined });
-    expect(clearedUndef.ok && clearedUndef.pathUpdate).toEqual({ op: "clear" });
-
-    const setPath = restore({ name: "Notes", pageKind: "page", path: "pages/Notes.md", collapsed: true });
-    expect(setPath.ok && setPath.pathUpdate).toEqual({ op: "set", path: "pages/Notes.md" });
-    if (setPath.ok) {
-      expect(setPath.target.path).toBe("pages/Notes.md");
-      expect("collapsed" in setPath.target).toBe(false);
-    }
-
-    expect(restore({ pageKind: "page" })).toEqual({ ok: false, reason: "missing-identity" });
-    expect(restore({ name: "Notes", pageKind: "page", path: 42 })).toEqual({ ok: false, reason: "invalid-path" });
-  });
-
   it("preserves N1 operation semantics for capture commands and filter storage keys", () => {
     expect(operation("capture-typed", "Inbox")).toMatchObject({ pageKind: "page", followAdmitted: true });
     expect(operation("capture-computed", "exports")).toMatchObject({ pageKind: "page", followAdmitted: false });
@@ -100,24 +67,10 @@ describe("src/names private brands and negative construction checks", () => {
     expect(filters("Alpha", true).storageKey).toBe("unlinked\0Alpha");
   });
 
-  it("keeps placement port, read adoption, slot matching, and Guide fallback coherent", () => {
-    const placed: unknown[] = [];
-    open(fromGuide("Tine Guide"), "tab", {
-      place: (resolved, where) => { placed.push([resolved, where]); },
-    });
-    expect(placed).toEqual([[expect.objectContaining({ name: "Tine-guide/Tine Guide", pageKind: "page" }), "tab"]]);
-
+  it("keeps slot matching, read adoption, and Guide fallback coherent", () => {
     const exact = fromFile("pages/Alpha.md", "Alpha", "page");
     expect(matches({ name: "Alpha", kind: "page", id: "pages/Alpha.md" }, exact)).toBe(true);
     expect(matches({ name: "Alpha", kind: "page", id: "pages/Other.md" }, exact)).toBe(false);
-
-    const adopted = adopt(exact, {
-      id: "pages/Alpha.md", name: "Alpha", title: "Alpha", kind: "page", pre_block: null, blocks: [],
-    });
-    expect("kind" in adopted && adopted.kind === "page").toBe(true);
-    expect(adopt(exact, {
-      id: "pages/Other.md", name: "Other", title: "Other", kind: "page", pre_block: null, blocks: [],
-    })).toEqual({ kind: "refused", reason: "path-mismatch" });
 
     expect(adoptsPathRead(
       { kind: "page", name: "Alpha", pageKind: "page", path: "pages/alpha.md" },
@@ -131,9 +84,9 @@ describe("src/names private brands and negative construction checks", () => {
     expect(externalReloadPath({ name: "Alpha", path: "pages/Alpha.md" }, "Alpha", {}, false)).toBeNull();
     expect(externalReloadPath({ name: "Alpha", path: "pages/Alpha.md" }, "Alpha", {}, true)).toBe("pages/Alpha.md");
 
-    expect(isGuide(fromGuide("Intro").name)).toBe(true);
-    expect(fromNamedPage("Welcome").pageKind).toBe("page");
-    expect(fromJournalTitle("Oct 26th, 2026").pageKind).toBe("journal");
+    expect(isGuide(guideNameFor("Intro"))).toBe(true);
+    expect(fromRow({ name: "Welcome", pageKind: "page" }).pageKind).toBe("page");
+    expect(fromRow({ name: "Oct 26th, 2026", pageKind: "journal" }).pageKind).toBe("journal");
   });
 
   it("owns facet tag membership, PDF highlight names, DTO authored IDs, and namespace ancestors (Phase E)", () => {

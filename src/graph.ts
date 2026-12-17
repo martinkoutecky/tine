@@ -21,7 +21,7 @@ import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open, hasRestoredSession,
 } from "./navigation";
-import { fromNamedPage } from "./names";
+import { fromRow } from "./names";
 import { selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./routeTypes";
 import { localDayKey, setJournalFormats } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
@@ -1016,7 +1016,7 @@ export async function createNewGraph(): Promise<LoadGraphPathOutcome> {
   const loadedOwner = bindingOwner();
   await seedTodayJournal();
   if (!loadedOwner()) return { kind: "aborted" };
-  open(fromNamedPage("Welcome to Tine")); // land on the tour, not the empty journal feed
+  open(fromRow({ name: "Welcome to Tine", pageKind: "page" })); // land on the tour, not the empty journal feed
   return loaded;
 }
 

@@ -460,7 +460,7 @@ pub tine_ops::pages::DayMove::reason: tine_ops::pages::RenameBlocked
 pub tine_ops::pages::DayMove::reference_count: usize
 pub tine_ops::pages::DayMove::references: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::pages::DayMove::release: core::option::Option<tine_ops::pages::AliasEdit>
-pub tine_ops::pages::DayMove::retargeted: core::option::Option<tine_names::rename::plan::Retarget>
+pub tine_ops::pages::DayMove::retargeted: core::option::Option<tine_ops::pages::Retarget>
 impl core::clone::Clone for tine_ops::pages::DayMove
 pub fn tine_ops::pages::DayMove::clone(&self) -> tine_ops::pages::DayMove
 impl core::cmp::Eq for tine_ops::pages::DayMove
@@ -471,6 +471,20 @@ pub fn tine_ops::pages::DayMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::StructuralPartialEq for tine_ops::pages::DayMove
 impl serde_core::ser::Serialize for tine_ops::pages::DayMove
 pub fn tine_ops::pages::DayMove::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::Effect
+pub tine_ops::pages::Effect::page_count: usize
+pub tine_ops::pages::Effect::pages: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::pages::Effect::retargeted: alloc::vec::Vec<tine_ops::pages::Retarget>
+impl core::clone::Clone for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::clone(&self) -> tine_ops::pages::Effect
+impl core::cmp::Eq for tine_ops::pages::Effect
+impl core::cmp::PartialEq for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::eq(&self, &tine_ops::pages::Effect) -> bool
+impl core::fmt::Debug for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::Effect
+impl serde_core::ser::Serialize for tine_ops::pages::Effect
+pub fn tine_ops::pages::Effect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_ops::pages::IdentityFollow
 pub tine_ops::pages::IdentityFollow::config_skipped: core::option::Option<alloc::string::String>
 pub tine_ops::pages::IdentityFollow::favorites: core::option::Option<tine_ops::config::FavoritesAfter>
@@ -549,6 +563,22 @@ pub fn tine_ops::pages::RenamedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for tine_ops::pages::RenamedPage
 impl serde_core::ser::Serialize for tine_ops::pages::RenamedPage
 pub fn tine_ops::pages::RenamedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::Retarget
+pub tine_ops::pages::Retarget::after: alloc::string::String
+pub tine_ops::pages::Retarget::before: alloc::string::String
+pub tine_ops::pages::Retarget::name: alloc::string::String
+pub tine_ops::pages::Retarget::page_count: usize
+pub tine_ops::pages::Retarget::pages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::clone(&self) -> tine_ops::pages::Retarget
+impl core::cmp::Eq for tine_ops::pages::Retarget
+impl core::cmp::PartialEq for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::eq(&self, &tine_ops::pages::Retarget) -> bool
+impl core::fmt::Debug for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_ops::pages::Retarget
+impl serde_core::ser::Serialize for tine_ops::pages::Retarget
+pub fn tine_ops::pages::Retarget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_ops::pages::SiteException
 pub tine_ops::pages::SiteException::disposition: tine_ops::pages::Disposition
 pub tine_ops::pages::SiteException::end: usize

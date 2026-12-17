@@ -11,7 +11,7 @@ import { backend, isTauri } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { loadGraphPath } from "./graph";
 import { graphMeta } from "./graphSession";
-import { fromFile as file, fromJournalTitle } from "./names";
+import { fromFile as file, fromRow } from "./names";
 import { focusedPaneId, current as currentRouter, open, parseTineLink, parseAppRoute, type AppRoute } from "./navigation";
 import { pushToast } from "./toasts";
 import { admitPageFile, captureEmptyPage, loadedPage, reportPageLoadRefusal } from "./document";
@@ -116,7 +116,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     open(file(read.value.id, read.value.name, read.value.kind), "tab", { router });
     return;
   }
-  open(fromJournalTitle(today), "here", { router });
+  open(fromRow({ name: today, pageKind: "journal" }), "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

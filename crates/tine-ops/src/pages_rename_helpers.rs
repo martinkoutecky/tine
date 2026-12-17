@@ -1,20 +1,48 @@
-//! Thin store/I/O adapter for rename dialog helpers (D-20261115-HELP,
-//! D-20261116-TAGH). All member union, alias-line release, retarget overlay,
-//! and effect calculation logic lives in `tine_names::rename`.
-use std::collections::HashSet;
+//! Rename dialog helpers: header member union, alias-line release, and the
+//! single-answerer preview/retarget effect planner (`plan_effects`) over
+//! `WholeGraph` and `tine_names::Claims::simulate_owners`.
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
 use tine_store::io_error::store_error;
 
 use tine_base::format::Format;
+use tine_base::key_fold::{page_key, PageKey};
 use tine_core::cm_check;
-use tine_names::rename::{
-    merge_members, plan_effects, release_alias_line, Effect, FileSiteSummary, PlanEffectsInput,
-    PlannedIdentity, RenameGraphFacts, TagUnion,
-};
+use tine_names::rename::{merge_members, release_alias_line, Substitution, TagUnion};
 use tine_names::PageId;
 use tine_store::{Store, WholeGraph};
 
 use super::rename_plan::{name_of, RenamePlan};
+
+/// How many page names an effect or reference list displays; `*_count` carries
+/// the full total.
+pub const LISTED_EFFECT_NAMES: usize = 8;
+
+/// What one request changes, from its plan: the pages whose text changes
+/// (the moved or merged files and the pages whose links are rewritten), and
+/// the links that open another page with their text unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Effect {
+    pub pages: Vec<String>,
+    pub page_count: usize,
+    pub retargeted: Vec<Retarget>,
+}
+
+/// Links to `name` in `pages` open `after` instead of `before`; their text
+/// stays.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Retarget {
+    pub name: String,
+    pub before: String,
+    pub after: String,
+    pub pages: Vec<String>,
+    pub page_count: usize,
+}
 
 /// One page edit of the alias dialog's "use the name for this page": the
 /// `key` line of `page` drops the alias, reading `after` (None: the line
@@ -40,6 +68,24 @@ fn read_text(store: &Store, id: &PageId) -> io::Result<Option<String>> {
 
 fn is_org(id: &PageId) -> bool {
     Format::from_path(id.as_str().as_ref()) == Format::Org
+}
+
+fn name_or_id(graph: &WholeGraph, id: &PageId) -> String {
+    name_of(graph, id).unwrap_or_else(|| id.as_str().to_owned())
+}
+
+/// Cap a list of displayed page names to [`LISTED_EFFECT_NAMES`] while counting
+/// all of them.
+pub(super) fn summarize_names(shown: impl Iterator<Item = String>) -> (Vec<String>, usize) {
+    let mut count = 0;
+    let mut listed = Vec::new();
+    for name in shown {
+        count += 1;
+        if listed.len() < LISTED_EFFECT_NAMES {
+            listed.push(name);
+        }
+    }
+    (listed, count)
 }
 
 /// D-20261116-TAGH: when both merged files have a `tags::` line, delegate the
@@ -94,102 +140,218 @@ thread_local! {
     static SITE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-pub(super) struct GraphFacts<'a> {
-    graph: &'a WholeGraph,
-    plan: Option<(&'a Store, &'a RenamePlan)>,
-}
-
-impl<'a> GraphFacts<'a> {
-    pub(super) fn for_graph(graph: &'a WholeGraph) -> Self {
-        Self { graph, plan: None }
-    }
-}
-
-impl RenameGraphFacts for GraphFacts<'_> {
-    fn name_of(&self, id: &PageId) -> Option<String> {
-        name_of(self.graph, id)
-    }
-
-    fn aliases_of(&self, id: &PageId) -> Vec<String> {
-        self.graph
-            .inventory(tine_store::InventoryScope::AliasesOf(id))
-            .0
-            .iter()
-            .map(|entry| entry.name.clone())
-            .collect()
-    }
-
-    fn explicit_referrers(&self, spellings: &[String]) -> Vec<PageId> {
-        self.graph.explicit_referrers(spellings)
-    }
-
-    fn file_sites(&mut self, id: &PageId) -> io::Result<FileSiteSummary> {
-        let Some((store, plan)) = self.plan else {
-            return Ok(FileSiteSummary::default());
-        };
-        #[cfg(test)]
-        SITE_READS.with(|n| n.set(n.get() + 1));
-        let mut keys = HashSet::new();
-        let mut skipped = false;
-        if let Some(text) = read_text(store, id)? {
-            skipped = plan.skips(id, &text);
-            let format = Format::from_path(id.as_str().as_ref());
-            let content = cm_check::observe(&text, format, plan.config.file_name_format);
-            let headers = (content.header.iter())
-                .filter(|header| header.role != cm_check::HeaderRole::Aliases)
-                .map(|header| &header.text);
-            for atom in headers
-                .chain(content.blocks.iter().map(|block| &block.body))
-                .flatten()
-            {
-                match atom {
-                    cm_check::Atom::Text(_) => {}
-                    cm_check::Atom::Site(s) => site_keys(s, &mut keys),
-                    cm_check::Atom::Title(s, parts) => {
-                        site_keys(s, &mut keys);
-                        for part in parts {
-                            if let cm_check::Part::Site(s) = part {
-                                site_keys(s, &mut keys);
+fn cached_sites<'a>(
+    cache: &'a mut HashMap<PageId, (HashSet<String>, bool)>,
+    store: &Store,
+    plan: &RenamePlan,
+    id: &PageId,
+) -> io::Result<&'a (HashSet<String>, bool)> {
+    match cache.entry(id.clone()) {
+        Entry::Occupied(entry) => Ok(entry.into_mut()),
+        Entry::Vacant(entry) => {
+            #[cfg(test)]
+            SITE_READS.with(|n| n.set(n.get() + 1));
+            let mut keys = HashSet::new();
+            let mut skipped = false;
+            if let Some(text) = read_text(store, id)? {
+                skipped = plan.skips(id, &text);
+                let format = Format::from_path(id.as_str().as_ref());
+                let content = cm_check::observe(&text, format, plan.config.file_name_format);
+                let headers = (content.header.iter())
+                    .filter(|header| header.role != cm_check::HeaderRole::Aliases)
+                    .map(|header| &header.text);
+                for atom in headers
+                    .chain(content.blocks.iter().map(|block| &block.body))
+                    .flatten()
+                {
+                    match atom {
+                        cm_check::Atom::Text(_) => {}
+                        cm_check::Atom::Site(s) => site_keys(s, &mut keys),
+                        cm_check::Atom::Title(s, parts) => {
+                            site_keys(s, &mut keys);
+                            for part in parts {
+                                if let cm_check::Part::Site(s) = part {
+                                    site_keys(s, &mut keys);
+                                }
                             }
                         }
                     }
                 }
             }
+            Ok(entry.insert((keys, skipped)))
         }
-        Ok(FileSiteSummary { keys, skipped })
     }
 }
 
-/// Compute the complete preview [`Effect`] of `plan` via
-/// `tine_names::rename::plan_effects`.
+/// Compute the complete preview [`Effect`] of `plan`: the changed pages and
+/// every link retarget produced by overlaying dropped, moved, respelled and
+/// released claims onto the same `tine_names::Claims::simulate_owners` resolver.
 pub(super) fn plan_effect(
     store: &Store,
     plan: &RenamePlan,
     typed: &str,
     released: &[PageId],
 ) -> io::Result<Effect> {
-    let renamed: Vec<PlannedIdentity<'_>> = plan
+    let retargeted = compute_retargets(store, plan, typed, released)?;
+    let mut ids: Vec<&PageId> = plan
+        .moves
+        .keys()
+        .chain(&plan.candidates)
+        .chain(&plan.moved_titles_to_rebind)
+        .chain(plan.merge.as_ref().into_iter().flat_map(|(a, b)| [a, b]))
+        .collect();
+    ids.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
+    ids.dedup();
+    let (pages, page_count) =
+        summarize_names(ids.into_iter().map(|id| name_or_id(&plan.graph, id)));
+    Ok(Effect {
+        pages,
+        page_count,
+        retargeted,
+    })
+}
+
+fn compute_retargets(
+    store: &Store,
+    plan: &RenamePlan,
+    typed: &str,
+    released: &[PageId],
+) -> io::Result<Vec<Retarget>> {
+    let graph = &plan.graph;
+    let subst = Substitution::from_borrowed(&plan.lookup, None);
+    let (source, survivor) = plan.merge.as_ref().map(|(a, b)| (a, b)).unzip();
+    let moved = |id: &PageId| plan.moves.get(id).map(|to| PageId::from(to.as_str()));
+    let lands = |id: &PageId| match survivor.filter(|_| Some(id) == source) {
+        Some(survivor) => survivor.clone(),
+        None => moved(id).unwrap_or_else(|| id.clone()),
+    };
+    let shown = |id: &PageId| {
+        plan.renamed
+            .iter()
+            .find(|p| {
+                p.path
+                    .as_deref()
+                    .is_some_and(|path| moved(&PageId::from(path)).as_ref() == Some(id))
+            })
+            .map_or_else(|| name_or_id(graph, id), |page| page.to.clone())
+    };
+    let gained: Vec<(&str, PageId)> = plan
         .renamed
         .iter()
-        .map(|page| PlannedIdentity {
-            from: &page.from,
-            to: &page.to,
-            path: page.path.as_deref(),
+        .filter_map(|page| {
+            Some((
+                page.to.as_str(),
+                moved(&PageId::from(page.path.as_deref()?))?,
+            ))
         })
         .collect();
-    let input = PlanEffectsInput {
-        moves: &plan.moves,
-        candidates: &plan.candidates,
-        moved_titles_to_rebind: &plan.moved_titles_to_rebind,
-        merge: plan.merge.as_ref().map(|(a, b)| (a, b)),
-        renamed: &renamed,
-        lookup: &plan.lookup,
-    };
-    let mut facts = GraphFacts {
-        graph: &plan.graph,
-        plan: Some((store, plan)),
-    };
-    plan_effects(&plan.graph.names(), &input, typed, released, &mut facts)
+    let mut given: HashMap<PageKey, Vec<&str>> = HashMap::new();
+    for page in &plan.renamed {
+        given
+            .entry(page_key(&page.to))
+            .or_default()
+            .push(&page.from);
+    }
+    let affected: Vec<String> = plan
+        .moves
+        .keys()
+        .chain(source)
+        .flat_map(|id| {
+            graph
+                .inventory(tine_store::InventoryScope::AliasesOf(id))
+                .0
+                .iter()
+                .map(|entry| entry.name.clone())
+                .collect::<Vec<_>>()
+        })
+        .chain(plan.renamed.iter().map(|page| page.to.clone()))
+        .chain((!released.is_empty()).then(|| typed.to_owned()))
+        .collect();
+    let (mut seen, mut rows, mut site_cache) = (HashSet::new(), Vec::new(), HashMap::new());
+    for name in affected {
+        if subst.map_name(&name).is_some() {
+            continue;
+        }
+        let before = graph.name_owners(&name);
+        if !seen.insert(before.spellings()[0].clone()) {
+            continue;
+        }
+        let mut after = before.clone();
+        after.retain_claimants(|entry| {
+            entry
+                .rel_path
+                .as_ref()
+                .is_none_or(|id| !plan.moves.contains_key(id) && Some(id) != source)
+        });
+        let name_key = page_key(&name);
+        for (to, id) in gained.iter().filter(|(to, _)| page_key(to) == name_key) {
+            after.add_moved_page_claim((*to).to_owned(), id.clone());
+        }
+        let dropped = name_key == page_key(typed);
+        let mut respelled = Vec::new();
+        for from in given.get(&name_key).into_iter().flatten() {
+            for id in graph.name_owners(from).declarers() {
+                if !cached_sites(&mut site_cache, store, plan, id)?.1 {
+                    respelled.push(id.clone());
+                }
+            }
+        }
+        after.retain_declarers(|id| !(dropped && released.contains(id)));
+        for id in respelled {
+            after.add_declarer(id);
+        }
+        after.remap_declarers(|id| lands(id));
+        let Some(was) = before.opens() else {
+            continue;
+        };
+        let will = after.opens();
+        if will.is_some_and(|will| moved(was).as_ref().unwrap_or(was) == will) {
+            continue;
+        }
+        let mut pages = BTreeSet::new();
+        for id in graph.explicit_referrers(before.spellings()) {
+            let declares = before.declarers().contains(&id) || Some(&id) == source;
+            if !declares || {
+                let (keys, _) = cached_sites(&mut site_cache, store, plan, &id)?;
+                before.spellings().iter().any(|k| keys.contains(k))
+            } {
+                pages.insert(lands(&id));
+            }
+        }
+        let (listed, page_count) = summarize_names(pages.iter().map(shown));
+        if page_count > 0 {
+            rows.push(Retarget {
+                before: name_or_id(graph, was),
+                after: will.map_or_else(|| name.clone(), shown),
+                name,
+                pages: listed,
+                page_count,
+            });
+        }
+    }
+    Ok(rows)
+}
+
+/// The day move's released-alias retarget row (D-20261111-MOA).
+pub(super) fn released_alias_retarget(
+    graph: &WholeGraph,
+    name: &str,
+    day: &PageId,
+) -> Option<Retarget> {
+    let before = graph.name_owners(name);
+    if before.opens() != Some(day) {
+        return None;
+    }
+    let mut referrers = graph.explicit_referrers(before.spellings());
+    referrers.retain(|id| id != day);
+    let (pages, page_count) = summarize_names(referrers.iter().map(|id| name_or_id(graph, id)));
+    (page_count > 0).then(|| Retarget {
+        name: name.to_owned(),
+        before: name_or_id(graph, day),
+        after: name.to_owned(),
+        pages,
+        page_count,
+    })
 }
 
 /// A site's page key and those of the sites the parser reads inside it.

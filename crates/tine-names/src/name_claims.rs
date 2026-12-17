@@ -12,77 +12,6 @@ use tine_config::Config;
 pub(crate) type ClaimantBuckets = Map<(bool, String), Vec<PageEntry>>;
 pub(crate) type ClaimantByPath = Map<PathBuf, (PageKind, String)>;
 
-/// In-place O(N log N) introsort (median-of-3 quicksort with heapsort fallback)
-/// keeping `wasm-core` within its byte ceiling without sacrificing sort speed.
-fn introsort<T, F: Fn(&T, &T) -> std::cmp::Ordering>(a: &mut [T], cmp: &F) {
-    fn sift<T, F: Fn(&T, &T) -> std::cmp::Ordering>(a: &mut [T], mut root: usize, cmp: &F) {
-        while 2 * root + 1 < a.len() {
-            let mut child = 2 * root + 1;
-            if child + 1 < a.len() && cmp(&a[child], &a[child + 1]).is_lt() {
-                child += 1;
-            }
-            if cmp(&a[root], &a[child]).is_lt() {
-                a.swap(root, child);
-                root = child;
-            } else {
-                break;
-            }
-        }
-    }
-    fn sort<T, F: Fn(&T, &T) -> std::cmp::Ordering>(mut a: &mut [T], mut depth: u32, cmp: &F) {
-        while a.len() > 16 {
-            if depth == 0 {
-                for start in (0..a.len() / 2).rev() {
-                    sift(a, start, cmp);
-                }
-                for end in (1..a.len()).rev() {
-                    a.swap(0, end);
-                    sift(&mut a[..end], 0, cmp);
-                }
-                return;
-            }
-            depth -= 1;
-            let (mid, last) = (a.len() / 2, a.len() - 1);
-            if cmp(&a[mid], &a[0]).is_lt() {
-                a.swap(0, mid);
-            }
-            if cmp(&a[last], &a[0]).is_lt() {
-                a.swap(0, last);
-            }
-            if cmp(&a[last], &a[mid]).is_lt() {
-                a.swap(mid, last);
-            }
-            a.swap(mid, last);
-            let mut store = 0;
-            for i in 0..last {
-                if cmp(&a[i], &a[last]).is_lt() {
-                    a.swap(i, store);
-                    store += 1;
-                }
-            }
-            a.swap(store, last);
-            let (left, right) = a.split_at_mut(store);
-            let right = &mut right[1..];
-            if left.len() < right.len() {
-                sort(left, depth, cmp);
-                a = right;
-            } else {
-                sort(right, depth, cmp);
-                a = left;
-            }
-        }
-        for i in 1..a.len() {
-            let mut j = i;
-            while j > 0 && cmp(&a[j], &a[j - 1]).is_lt() {
-                a.swap(j, j - 1);
-                j -= 1;
-            }
-        }
-    }
-    let depth = 2 * (usize::BITS - a.len().leading_zeros());
-    sort(a, depth, cmp);
-}
-
 /// Folded page key without heap allocation for ASCII inputs up to 128 bytes.
 pub(crate) enum FoldedKey {
     Inline([u8; 128], u8),
@@ -124,22 +53,19 @@ pub struct DayIndex {
 }
 
 impl DayIndex {
-    /// Build a day index from discovered or published entries.
+    /// Build a day index from discovered or published entries; when `track_outside`
+    /// is true (pre-Ready listing), also record the O(1) out-of-directory withdrawal set.
     pub fn from_entries<'a>(
         journals_dir: &str,
         entries: impl IntoIterator<Item = &'a PageEntry>,
+        track_outside: bool,
     ) -> Self {
-        let items: Vec<(Day, &'a PageEntry)> = entries
+        let mut items: Vec<(Day, &'a PageEntry)> = entries
             .into_iter()
             .filter(|e| e.kind == PageKind::Journal && e.rel_path.is_some())
             .filter_map(|e| Some((Day::from_ordinal(e.date_key?).ok()?, e)))
             .collect();
-        Self::finalize_days(journals_dir, items)
-    }
-
-    #[inline(never)]
-    fn finalize_days(journals_dir: &str, mut items: Vec<(Day, &PageEntry)>) -> Self {
-        introsort(&mut items, &|(da, a), (db, b)| {
+        items.sort_unstable_by(|(da, a), (db, b)| {
             da.cmp(db)
                 .then_with(|| compare_page_claimants(journals_dir, a, b))
         });
@@ -149,45 +75,37 @@ impl DayIndex {
                 days.push((d, e.clone()));
             }
         }
+        let outside = track_outside.then(|| {
+            let paths = days
+                .iter()
+                .filter_map(|(_, entry)| entry.rel_path.as_ref())
+                .filter(|id| !tine_config::layout::contains(journals_dir, id.as_str()))
+                .map(|id| id.as_str().to_owned())
+                .collect();
+            (journals_dir.to_owned(), paths)
+        });
         Self {
             days: Arc::new(days),
-            outside: None,
+            outside,
         }
-    }
-
-    /// Build a pre-Ready listing day index with its out-of-directory withdrawal set.
-    pub fn from_listing(journals_dir: &str, entries: &[PageEntry]) -> Self {
-        let mut index = Self::from_entries(journals_dir, entries.iter());
-        let paths = index
-            .days
-            .iter()
-            .filter_map(|(_, entry)| entry.rel_path.as_ref())
-            .filter(|id| !tine_config::layout::contains(journals_dir, id.as_str()))
-            .map(|id| id.as_str().to_owned())
-            .collect();
-        index.outside = Some((journals_dir.to_owned(), paths));
-        index
     }
 
     /// Collapse duplicate-day journal entries to one winner per day, preserving
     /// non-journal entries and input order.
     pub fn dedup_entries(journals_dir: &str, entries: Vec<PageEntry>) -> Vec<PageEntry> {
         let mut idx_of: HashMap<i64, usize> = HashMap::new();
-        let mut out: Vec<PageEntry> = Vec::new();
+        let mut out: Vec<PageEntry> = Vec::with_capacity(entries.len());
         for e in entries {
-            match e.date_key {
-                Some(k) if e.kind == PageKind::Journal => {
-                    if let Some(&i) = idx_of.get(&k) {
-                        if compare_page_claimants(journals_dir, &e, &out[i]).is_lt() {
-                            out[i] = e;
-                        }
-                    } else {
-                        idx_of.insert(k, out.len());
-                        out.push(e);
+            if let Some(k) = e.date_key.filter(|_| e.kind == PageKind::Journal) {
+                if let Some(&i) = idx_of.get(&k) {
+                    if compare_page_claimants(journals_dir, &e, &out[i]).is_lt() {
+                        out[i] = e;
                     }
+                    continue;
                 }
-                _ => out.push(e),
+                idx_of.insert(k, out.len());
             }
+            out.push(e);
         }
         out
     }
@@ -221,19 +139,16 @@ impl DayIndex {
     /// Whether `id` is currently a day winner in this index.
     /// Uses the O(1) out-of-directory set during pre-Ready listing when available.
     pub fn includes_path(&self, id: &FileId) -> bool {
-        self.includes_path_counting(id, &mut || {})
-    }
-
-    /// Same as [`Self::includes_path`], invoking `on_probe` once per lookup or scan step.
-    pub fn includes_path_counting(&self, id: &FileId, on_probe: &mut dyn FnMut()) -> bool {
         if let Some((dir, paths)) = &self.outside {
             if !tine_config::layout::contains(dir, id.as_str()) {
-                on_probe();
+                #[cfg(feature = "test-faults")]
+                tine_base::cost_counters::journal_day_visit();
                 return paths.contains(id.as_str());
             }
         }
         self.days.iter().any(|(_, entry)| {
-            on_probe();
+            #[cfg(feature = "test-faults")]
+            tine_base::cost_counters::journal_day_visit();
             entry.rel_path_str() == id.as_str()
         })
     }
@@ -297,17 +212,6 @@ impl PhysicalClaims {
         Self::build_from_iter(journals_dir, &mut entries.iter(), entries.len())
     }
 
-    pub(crate) fn build_unique_buckets(journals_dir: &str, entries: &[PageEntry]) -> Option<Self> {
-        let mut built = Self::default();
-        for entry in entries {
-            if entry.path.as_os_str().is_empty() || built.contains_path(&entry.path) {
-                return None;
-            }
-            built.patch_buckets(journals_dir, true, entry);
-        }
-        Some(built)
-    }
-
     #[inline(never)]
     fn build_from_iter<'a>(
         journals_dir: &str,
@@ -322,7 +226,7 @@ impl PhysicalClaims {
                 entry,
             ));
         }
-        introsort(&mut keyed, &|a, b| {
+        keyed.sort_unstable_by(|a, b| {
             (a.0, a.1.as_str())
                 .cmp(&(b.0, b.1.as_str()))
                 .then_with(|| compare_page_claimants(journals_dir, a.2, b.2))
@@ -518,10 +422,18 @@ impl PhysicalClaims {
         self.bucket_raw(name, kind).to_vec()
     }
 
-    /// Whether a cold-discovery cache already holds a bucket for `(name, kind)`.
-    pub fn has_discovered_bucket(&self, name: &str, kind: PageKind) -> bool {
+    /// Look up an existing cold-discovery bucket for `(name, kind)`, if present.
+    pub fn discovered_bucket(&self, name: &str, kind: PageKind) -> Option<Vec<PageEntry>> {
         let key = FoldedKey::fold(name);
-        self.get_bucket(key.as_str(), kind).is_some()
+        self.get_bucket(key.as_str(), kind)
+            .map(<[PageEntry]>::to_vec)
+    }
+
+    /// Whether a cold-discovery bucket for `(name, kind)` already holds `path`.
+    pub fn has_discovered_entry(&self, name: &str, kind: PageKind, path: &Path) -> bool {
+        let key = FoldedKey::fold(name);
+        self.get_bucket(key.as_str(), kind)
+            .is_some_and(|bucket| bucket.iter().any(|candidate| candidate.path == path))
     }
 
     /// Persistent map clones for launch-checkpoint serialization (FORMAT 47).

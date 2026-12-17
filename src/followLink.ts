@@ -14,7 +14,7 @@ import { node as docNode, pageByName } from "./document";
 import { editingId } from "./editorController";
 import type { Format } from "./render/ast";
 import { open } from "./navigation";
-import { fromBlockRef as blockPageTarget, fromNamedPage } from "./names";
+import { fromRow } from "./names";
 import { pushToast } from "./toasts";
 import { openOutboundLink } from "./render/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
@@ -95,13 +95,13 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
       if (g === undefined) return;
       if (!g) { pushToast(msg("follow-link-couldn-t-find-the-referenced-block"), "error"); return; }
       const ref = blockRefTarget(uuid, g);
-      open(blockPageTarget(ref, ref.uuid), where, { show: "in-page" });
+      open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), where, { show: "in-page" });
     });
     return true;
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  const target = fromNamedPage(link.value);
+  const target = fromRow({ name: link.value, pageKind: "page" });
   if (link.file) open(target, where);
   else open(target, where, { written: link.value });
   return true;

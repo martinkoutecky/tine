@@ -1729,27 +1729,21 @@ impl ReadSnapshot {
     }
 
     pub(crate) fn page_alias_spellings_with_owners(&self) -> Vec<(String, String, String)> {
-        let index = self.alias_spelling_index();
+        let relation = self.alias_relation();
         let mut owned = Vec::new();
-        for (entry, _) in self.pages.iter() {
+        let index = self.alias_spelling_index();
+        for (path, name, rel) in relation.rows() {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::alias_page_probe();
-            if let Some(projection) = index.get(&entry.path) {
+            if let Some(projection) = index.get(path) {
+                let start = owned.len();
                 for alias in projection {
-                    owned.push((
-                        entry.path.clone(),
-                        alias.clone(),
-                        entry.name.clone(),
-                        entry.rel_path_str().to_owned(),
-                    ));
+                    owned.push((alias.clone(), name.to_owned(), rel.to_owned()));
                 }
+                owned[start..].sort_by(|a, b| a.0.cmp(&b.0));
             }
         }
-        owned.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         owned
-            .into_iter()
-            .map(|(_, alias, owner, path)| (alias, owner, path))
-            .collect()
     }
     /// The pages that may hold a block matching `needle`, in page order:
     /// a superset of the pages a whole-graph walk would find, from keyed
@@ -3286,74 +3280,71 @@ impl Graph {
         self.load_observed_page(entry).map(|(doc, _)| doc)
     }
 
+    pub(crate) fn read_eligible_page(
+        &self,
+        path: &Path,
+    ) -> io::Result<Option<std::borrow::Cow<'_, str>>> {
+        if !graph_text_eligible(&self.root, path, &self.current_config()) {
+            return Ok(None);
+        }
+        self.read_parse_input(path).map(Some)
+    }
+
     pub(crate) fn load_observed_page(
         &self,
         entry: &PageEntry,
     ) -> io::Result<(PageDto, Option<i64>)> {
-        // Reconcile any external change into the cache FIRST. Otherwise a stale
-        // cache (an edit the 3s watcher hasn't folded in yet) would be served as
-        // the editor's content while the rev below reflects the NEW disk bytes —
-        // and the editor's save would then clobber the external edit with the rev
-        // matching. sync_file is a no-op when the cache already matches disk.
-        // Read the file ONCE: reconcile the cache against it, derive the save
-        // baseline (rev) from the SAME bytes (so rev and the served content can't
-        // disagree via a write landing between two reads), and — on a cache miss —
-        // parse it below.
         let read = self.read_parse_input(&entry.path);
-        // A held page's installed row is its owner's ((G)): a direct read
-        // neither reconciles nor serves it.
-        let cache_ready = self.cache_built() && self.disk_sourced(&entry.path);
-        if let Ok(content) = &read {
-            if cache_ready {
-                self.sync_file_content(&entry.path, content, false)?;
-            }
-        } else if read
+        if read
             .as_ref()
             .err()
             .is_some_and(|e| e.kind() == io::ErrorKind::NotFound)
         {
-            // The file is gone (external delete) but may still sit in the warm
-            // cache. Serving that cached copy below — with rev = None — would make
-            // it a null-baseline page, so a later edit + save would treat it as
-            // brand-new and silently RESURRECT the externally-deleted file. Evict
-            // the stale entry and report NotFound; callers treat the page as
-            // absent (the feed skips it, get_page returns None).
             self.forget_file_internal(&entry.path);
             return Err(read.unwrap_err());
         }
-        // A failed read must not fall through to a stale cached DTO.
         let content = read?;
-        // Serve from the cache if it's ALREADY built, but never trigger a build
-        // here: a cold-cache `with_pages` would synchronously parse the entire
-        // graph just to return one page, making first paint scale with graph size
-        // (and defeating the background warm). On a cold cache, parse only this
-        // file; `warm_cache_async` builds the rest. (Non-ref blocks then get fresh
-        // uuids that may differ from the warm cache until the page is reloaded —
-        // benign: id:: ref targets are stable, and live-ref views fall back to a
-        // read-only render for an unmatched uuid, never losing edits.)
+        self.load_observed_content(entry, &content, false)
+    }
+
+    pub(crate) fn load_observed_content(
+        &self,
+        entry: &PageEntry,
+        content: &str,
+        entry_observed: bool,
+    ) -> io::Result<(PageDto, Option<i64>)> {
+        // A held page's installed row is its owner's ((G)): a direct read
+        // neither reconciles nor serves it.
+        let cache_ready = self.cache_built() && self.disk_sourced(&entry.path);
+        let disk_rev = content_rev(content);
         if cache_ready {
+            let already_settled = entry_observed
+                && !path_is_sync_conflict(&entry.path)
+                && self.row_settled(&entry.path, &disk_rev);
+            if !already_settled {
+                self.sync_file_content(&entry.path, content, false)?;
+            }
             if let Some((mut dto, day)) = self
                 .with_cached(&entry.path, |row| {
                     row.map(|(entry, document)| (page_dto(entry, document), entry.date_key))
                 })
                 .flatten()
             {
-                dto.read_only = read_only_org(&entry.path, &content);
-                dto.rev = Some(content_rev(&content));
+                dto.read_only = read_only_org(&entry.path, content);
+                dto.rev = Some(disk_rev);
                 return Ok((dto, day));
             }
         }
-        // Cache miss: parse the bytes we already read (propagate the original read
-        // error if it failed).
+        // Cache miss: parse the bytes we already read.
         let entry = self
-            .page_entry_in(&entry.path, Some(&content))
+            .page_entry_in(&entry.path, Some(content))
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidInput,
                     "page path is no longer eligible",
                 )
             })?;
-        Ok((Self::dto_of(&entry, &content), entry.date_key))
+        Ok((Self::dto_of(&entry, content), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3409,7 +3400,7 @@ impl Graph {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
     }
 
-    fn dto_of(entry: &PageEntry, content: &str) -> PageDto {
+    pub(crate) fn dto_of(entry: &PageEntry, content: &str) -> PageDto {
         let (doc, observed) = parse_page_content(entry, content);
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(&entry.path, content);
@@ -3803,6 +3794,13 @@ impl Graph {
     pub(crate) fn entry_for_path_in(&self, path: &Path, text: Option<&str>) -> Option<PageEntry> {
         let entry = self.page_entry_in(path, text)?;
         self.observe_name_entry(&entry, text != Some(""));
+        Some(entry)
+    }
+
+    /// Name and observe an on-disk page whose real bytes are already in `text`.
+    pub(crate) fn observe_entry_from_text(&self, path: &Path, text: &str) -> Option<PageEntry> {
+        let entry = self.page_entry_in(path, Some(text))?;
+        self.observe_name_entry(&entry, true);
         Some(entry)
     }
 

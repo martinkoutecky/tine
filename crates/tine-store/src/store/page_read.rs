@@ -155,9 +155,16 @@ impl Store {
         if let Some(((doc, day), source)) = self.held_page(&path)? {
             return self.page_read(id, doc, source, day);
         }
-        let entry = self.page_entry(&id, &path)?;
+        let text = self.graph.read_eligible_page(&path).ok().flatten();
+        let entry = match text.as_deref() {
+            Some(text) => self
+                .graph
+                .observe_entry_from_text(&path, text)
+                .ok_or_else(|| StoreError::InvalidTarget(id.as_str().to_owned()))?,
+            None => self.page_entry(&id, &path)?,
+        };
         let canonical = self.is_canonical_page_claim(&entry);
-        let (doc, day) = self.parse_page(&path, &entry, canonical)?;
+        let (doc, day) = self.parse_page_in(&path, &entry, canonical, text.as_deref())?;
         let read = self.page_read(id, doc, PageReadSource::Disk, day)?;
         if self.graph.moved_since(before)
             && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
@@ -603,17 +610,35 @@ impl Store {
         entry: &PageEntry,
         canonical: bool,
     ) -> Result<(PageDto, Option<i64>), StoreError> {
+        self.parse_page_in(path, entry, canonical, None)
+    }
+
+    fn parse_page_in(
+        &self,
+        path: &Path,
+        entry: &PageEntry,
+        canonical: bool,
+        text: Option<&str>,
+    ) -> Result<(PageDto, Option<i64>), StoreError> {
         page_dto(|| {
             #[cfg(test)]
-            if fs::read_to_string(path)
-                .is_ok_and(|text| text.contains("__TINE_TEST_PAGE_PARSE_PANIC__"))
-            {
+            if text.map_or_else(
+                || {
+                    fs::read_to_string(path)
+                        .is_ok_and(|s| s.contains("__TINE_TEST_PAGE_PARSE_PANIC__"))
+                },
+                |s| s.contains("__TINE_TEST_PAGE_PARSE_PANIC__"),
+            ) {
                 panic!("deterministic test page parser panic");
             }
-            if canonical {
-                self.graph.load_observed_page(entry).map(Some)
-            } else {
-                self.graph.load_by_validated_path(path)
+            match (canonical, text) {
+                (true, Some(text)) => self
+                    .graph
+                    .load_observed_content(entry, text, true)
+                    .map(Some),
+                (false, Some(text)) => Ok(Some((Graph::dto_of(entry, text), entry.date_key))),
+                (true, None) => self.graph.load_observed_page(entry).map(Some),
+                (false, None) => self.graph.load_by_validated_path(path),
             }
         })
     }

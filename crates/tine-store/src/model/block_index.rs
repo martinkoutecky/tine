@@ -53,7 +53,7 @@ impl SnapshotBlockIndex {
                 } else if let Some(id) = block.uuid.unpacked_text() {
                     visit(BlockKey::of(id));
                 }
-                if let Some(id) = tine_text::authored::AuthoredId::of_doc_block(block).primary() {
+                if let Some(id) = tine_text::authored::AuthoredId::of_doc_block(block) {
                     visit(BlockKey::of(id.as_str()));
                 }
                 walk(&block.children, visit);

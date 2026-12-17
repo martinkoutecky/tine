@@ -2,8 +2,8 @@
 //! restricted publication answers.
 //!
 //! All choice enums and fields stay private so only [`Inventory`] and
-//! [`Listing`] can construct [`Target`], [`Row`], [`Proposal`],
-//! [`Destination`], and [`Provisional`].
+//! [`Listing`] can construct [`Target`], [`Row`], [`Proposal`], and
+//! [`Provisional`].
 use crate::claims::{day_lookup, named_lookup, ClaimLookup, Claims};
 use crate::identity::{
     ancestors, compare_page_claimants, encode_page_name, Address, Day, Invalid, Origin, PageEntry,
@@ -11,6 +11,7 @@ use crate::identity::{
 };
 use crate::name_claims::{rank_owner, select_claimants_from, FoldedKey};
 use crate::name_publication::{NameDestination, ResolvedWire};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tine_base::format::Format;
@@ -29,10 +30,7 @@ pub trait IndexedEntries {
 /// Never a [`PageId`] directly: callers explicitly project [`Self::path`] or
 /// [`Self::leaf`] at the boundary, keeping proposals distinct from existing files.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Proposal(ProposedPath);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ProposedPath {
+pub struct Proposal {
     path: PageId,
     leaf: String,
     name: String,
@@ -43,32 +41,32 @@ struct ProposedPath {
 impl Proposal {
     /// Graph-relative proposed path (e.g. `pages/Foo.md` or `journals/2026_11_02.md`).
     pub fn path(&self) -> &PageId {
-        &self.0.path
+        &self.path
     }
 
     /// Consume this proposal and return its graph-relative path.
     pub fn into_path(self) -> PageId {
-        self.0.path
+        self.path
     }
 
     /// Encoded filename leaf (e.g. `Foo.md`), without directory prefix.
     pub fn leaf(&self) -> &str {
-        &self.0.leaf
+        &self.leaf
     }
 
     /// Proposed display name or journal title.
     pub fn name(&self) -> &str {
-        &self.0.name
+        &self.name
     }
 
     /// Proposed page kind.
     pub fn kind(&self) -> PageKind {
-        self.0.kind
+        self.kind
     }
 
     /// Calendar day if this proposal is for a journal day.
     pub fn day(&self) -> Option<Day> {
-        self.0.day
+        self.day
     }
 }
 
@@ -112,13 +110,13 @@ pub fn propose(config: &Config, format: &JournalFormat, op: ProposalOp<'_>) -> P
         } => {
             let leaf = encode_leaf(config, name, fmt);
             let rel = parent.map_or_else(|| leaf.clone(), |dir| format!("{dir}/{leaf}"));
-            Proposal(ProposedPath {
+            Proposal {
                 path: PageId::from(rel),
                 leaf,
                 name: name.to_owned(),
                 kind: PageKind::Page,
                 day: None,
-            })
+            }
         }
         ProposalOp::UndatedJournal(name) => propose_undated_journal(config, name),
     }
@@ -134,34 +132,32 @@ fn encode_leaf(config: &Config, name: &str, format: Format) -> String {
 
 fn propose_page(config: &Config, name: &str, format: Format) -> Proposal {
     let leaf = encode_leaf(config, name, format);
-    let path = PageId::from(format!("{}/{leaf}", config.pages_dir));
-    Proposal(ProposedPath {
-        path,
+    Proposal {
+        path: PageId::from(format!("{}/{leaf}", config.pages_dir)),
         leaf,
         name: name.to_owned(),
         kind: PageKind::Page,
         day: None,
-    })
+    }
 }
 
 fn propose_day(config: &Config, format: &JournalFormat, day: Day) -> Proposal {
     let date = day.date();
     let mut proposal = propose_undated_journal(config, &format.file_stem(date));
-    proposal.0.name = format.title(date);
-    proposal.0.day = Some(day);
+    proposal.name = format.title(date);
+    proposal.day = Some(day);
     proposal
 }
 
 fn propose_undated_journal(config: &Config, stem: &str) -> Proposal {
     let leaf = format!("{stem}.{}", config.preferred_format.ext());
-    let path = PageId::from(format!("{}/{leaf}", config.journals_dir));
-    Proposal(ProposedPath {
-        path,
+    Proposal {
+        path: PageId::from(format!("{}/{leaf}", config.journals_dir)),
         leaf,
         name: stem.to_owned(),
         kind: PageKind::Journal,
         day: None,
-    })
+    }
 }
 
 fn propose_for_lookup(
@@ -185,18 +181,28 @@ pub struct Target<'g> {
     choice: Choice<'g>,
     day: Option<Day>,
     asks_journal: bool,
-    opened_title: Option<String>,
-    opened_kind: Option<PageKind>,
-    opened_day: Option<Day>,
     diagnostic: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+/// Optional borrowed [`PageEntry`] ignored in equality so borrowed and owned
+/// [`Target`] values compare equal by resolved identity.
+#[derive(Clone, Copy, Debug)]
+struct BorrowedEntry<'g>(Option<&'g PageEntry>);
+
+impl PartialEq for BorrowedEntry<'_> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for BorrowedEntry<'_> {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Choice<'g> {
     Existing {
-        id: Option<PageId>,
+        id: Cow<'g, PageId>,
         others: Vec<PageId>,
-        entry: Option<&'g PageEntry>,
+        entry: BorrowedEntry<'g>,
     },
     Alias {
         owners: Vec<PageId>,
@@ -207,67 +213,12 @@ enum Choice<'g> {
     Unavailable,
 }
 
-impl Choice<'_> {
-    fn existing_id(&self) -> Option<&PageId> {
-        match self {
-            Self::Existing { id, entry, .. } => id
-                .as_ref()
-                .or_else(|| entry.and_then(|e| e.rel_path.as_ref())),
-            _ => None,
-        }
-    }
-}
-
-impl PartialEq for Choice<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        use Choice::*;
-        match (self, other) {
-            (Existing { others: ao, .. }, Existing { others: bo, .. }) => {
-                self.existing_id() == other.existing_id() && ao == bo
-            }
-            (Alias { owners: a }, Alias { owners: b }) => a == b,
-            (Absent { proposal: a }, Absent { proposal: b }) => a == b,
-            (Unavailable, Unavailable) => true,
-            _ => false,
-        }
-    }
-}
-
-impl Eq for Choice<'_> {}
-
 impl<'g> Target<'g> {
-    fn from_claims_choice(
-        claims: &'g Claims,
-        choice: Choice<'g>,
-        day: Option<Day>,
-        asks_journal: bool,
-    ) -> Self {
-        let (entry, owned_title) = match &choice {
-            Choice::Existing {
-                entry: Some(entry), ..
-            } => (Some(*entry), false),
-            Choice::Existing { id: Some(id), .. } => (claims.claimant_by_id(id), true),
-            Choice::Alias { owners } => (
-                owners.first().and_then(|id| claims.claimant_by_id(id)),
-                true,
-            ),
-            _ => (None, false),
-        };
-        let (opened_title, opened_kind, opened_day) = match entry {
-            Some(e) => (
-                owned_title.then(|| e.name.clone()),
-                Some(e.kind),
-                e.date_key.and_then(|d| Day::from_ordinal(d).ok()),
-            ),
-            None => (None, None, None),
-        };
+    fn of(choice: Choice<'g>, day: Option<Day>, asks_journal: bool) -> Self {
         Self {
             choice,
             day,
             asks_journal,
-            opened_title,
-            opened_kind,
-            opened_day,
             diagnostic: None,
         }
     }
@@ -276,7 +227,7 @@ impl<'g> Target<'g> {
     /// else `None` when absent or unavailable. O(1).
     pub fn file(&self) -> Option<&PageId> {
         match &self.choice {
-            Choice::Existing { .. } => self.choice.existing_id(),
+            Choice::Existing { id, .. } => Some(id.as_ref()),
             Choice::Alias { owners } => owners.first(),
             Choice::Absent { .. } | Choice::Unavailable => None,
         }
@@ -284,7 +235,10 @@ impl<'g> Target<'g> {
 
     /// Winning physical claimant only (`None` for aliases and absences).
     pub fn claimant(&self) -> Option<&PageId> {
-        self.choice.existing_id()
+        match &self.choice {
+            Choice::Existing { id, .. } => Some(id.as_ref()),
+            _ => None,
+        }
     }
 
     /// Losing physical claimants (`others`), empty unless existing with twins.
@@ -298,11 +252,9 @@ impl<'g> Target<'g> {
     /// All physical claimants (winner first, then alternates). Empty unless existing.
     pub fn all_claimants(&self) -> Vec<PageId> {
         match &self.choice {
-            Choice::Existing { others, .. } => {
+            Choice::Existing { id, others, .. } => {
                 let mut out = Vec::with_capacity(1 + others.len());
-                if let Some(id) = self.choice.existing_id() {
-                    out.push(id.clone());
-                }
+                out.push(id.as_ref().clone());
                 out.extend(others.iter().cloned());
                 out
             }
@@ -351,23 +303,6 @@ impl<'g> Target<'g> {
         self.day
     }
 
-    /// Display title of the opened file, if resolved to a known physical entry.
-    pub fn opened_title(&self) -> Option<&str> {
-        self.opened_title
-            .as_deref()
-            .or_else(|| self.entry().map(|e| e.name.as_str()))
-    }
-
-    /// Kind of the opened file, if resolved to a known physical entry.
-    pub fn opened_kind(&self) -> Option<PageKind> {
-        self.opened_kind
-    }
-
-    /// Calendar day of the opened file, if resolved to a dated physical entry.
-    pub fn opened_day(&self) -> Option<Day> {
-        self.opened_day
-    }
-
     /// Unreadable diagnostic of the opened file, if any.
     pub fn diagnostic(&self) -> Option<&str> {
         self.diagnostic.as_deref()
@@ -391,48 +326,50 @@ impl<'g> Target<'g> {
     #[inline]
     pub fn entry(&self) -> Option<&'g PageEntry> {
         match &self.choice {
-            Choice::Existing { entry, .. } => *entry,
+            Choice::Existing { entry, .. } => entry.0,
             _ => None,
         }
+    }
+
+    /// Physical entry for the opened file (borrowed directly, else looked up in `claims`).
+    pub(crate) fn opened_entry<'a>(&'a self, claims: &'a Claims) -> Option<&'a PageEntry> {
+        self.entry()
+            .or_else(|| self.file().and_then(|id| claims.claimant_by_id(id)))
     }
 
     /// Detach the `'g` lifetime for storage in owned inventory rows while
     /// keeping the sealed `Target` type.
     pub fn into_owned(self) -> Target<'static> {
-        let opened_title = self.opened_title().map(str::to_owned);
         let choice = match self.choice {
-            Choice::Existing { id, others, entry } => Choice::Existing {
-                id: id.or_else(|| entry.and_then(|e| e.rel_path.clone())),
+            Choice::Existing { id, others, .. } => Choice::Existing {
+                id: Cow::Owned(id.into_owned()),
                 others,
-                entry: None,
+                entry: BorrowedEntry(None),
             },
             Choice::Alias { owners } => Choice::Alias { owners },
             Choice::Absent { proposal } => Choice::Absent { proposal },
             Choice::Unavailable => Choice::Unavailable,
         };
-        Target {
-            choice,
-            opened_title,
-            ..self
-        }
+        Target { choice, ..self }
     }
 
     pub(crate) fn to_wire_in(&self, claims: &Claims) -> ResolvedWire {
         let destination = || {
             let path = self.file()?;
+            let entry = self.opened_entry(claims)?;
             let extra = claims.unreadable_reason(path.as_str()).map(str::to_owned);
             Some(NameDestination {
                 path: path.clone(),
-                title: self.opened_title()?.to_owned(),
-                kind: self.opened_kind?,
-                day: self.opened_day.map(Day::ordinal),
+                title: entry.name.clone(),
+                kind: entry.kind,
+                day: entry.date_key,
                 diagnostic: self.diagnostic.clone().or(extra),
             })
         };
         let day = self.day.map(Day::ordinal);
         match &self.choice {
-            Choice::Existing { others, .. } => ResolvedWire::Existing {
-                id: self.choice.existing_id().cloned().expect("existing id"),
+            Choice::Existing { id, others, .. } => ResolvedWire::Existing {
+                id: id.as_ref().clone(),
                 others: others.clone(),
                 destination: destination(),
                 day,
@@ -463,12 +400,16 @@ pub struct LinkDestination {
 pub enum Subject<'g> {
     /// One exact physical file (e.g. `ActiveFilesUnder` or `ConflictingFiles`).
     Physical(&'g PageEntry),
+    /// One exact physical file whose target is its subject resolution (`InventoryScope::File`).
+    FileEntry(&'g PageEntry),
     /// A claimed spelling belonging to `entry`'s bucket (`All`, `FilesAtOrUnder`,
-    /// `JournalFilesBefore`, `JournalFile`, `File`).
+    /// `JournalFilesBefore`, `JournalFile`).
     ClaimedSpelling {
         spelling: &'g str,
         entry: &'g PageEntry,
     },
+    /// A persisted page or journal name resolved directly (`AliasGroup`, `FilelessUnder`, `AliasesOf`).
+    Named(&'g str),
     /// An alias-only spelling with its optional day.
     DeclaredAlias { spelling: &'g str, day: Option<Day> },
     /// A reference-only or namespace-parent spelling.
@@ -480,25 +421,31 @@ pub enum Subject<'g> {
     ReferencedDay(Day),
 }
 
-/// Sealed inventory row produced only by [`Inventory::row`].
+/// Sealed inventory row produced only by [`Inventory::row`] / [`Inventory::full_row`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Row<'g>(ListingRow<'g>);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ListingRow<'g> {
-    name: String,
-    target: Target<'g>,
-    is_journal: bool,
-    day: Option<Day>,
-    link: Option<LinkDestination>,
-    namespace_parent: bool,
-    parent: Option<LinkDestination>,
-    namespace_day: bool,
+pub struct Row<'g> {
+    /// Decoded file name, alias, or referenced name.
+    pub name: String,
+    /// Sealed current claimant, alias declarers, or proposed identity.
+    pub target: Target<'g>,
+    /// Whether this entry represents a journal.
+    pub is_journal: bool,
+    /// Parsed journal day, if any.
+    pub day: Option<Day>,
+    /// What a `[[name]]` link opens, only when it differs from this entry's own `(name, kind)`.
+    pub link: Option<LinkDestination>,
+    /// Listed only because a listed name lies under it.
+    pub namespace_parent: bool,
+    /// The namespace tree parent candidate as an entity target.
+    pub parent: Option<LinkDestination>,
+    /// A day whose title has a nonempty namespace prefix.
+    pub namespace_day: bool,
+    _sealed: (),
 }
 
 impl<'g> Row<'g> {
     fn new(name: String, target: Target<'g>, is_journal: bool, day: Option<Day>) -> Self {
-        Self(ListingRow {
+        Self {
             name,
             target,
             is_journal,
@@ -507,73 +454,15 @@ impl<'g> Row<'g> {
             namespace_parent: false,
             parent: None,
             namespace_day: false,
-        })
-    }
-
-    pub fn name(&self) -> &str {
-        &self.0.name
-    }
-
-    pub fn target(&self) -> &Target<'g> {
-        &self.0.target
-    }
-
-    pub fn is_journal(&self) -> bool {
-        self.0.is_journal
-    }
-
-    pub fn day(&self) -> Option<Day> {
-        self.0.day
-    }
-
-    pub fn link(&self) -> Option<&LinkDestination> {
-        self.0.link.as_ref()
-    }
-
-    pub fn namespace_parent(&self) -> bool {
-        self.0.namespace_parent
-    }
-
-    pub fn parent(&self) -> Option<&LinkDestination> {
-        self.0.parent.as_ref()
-    }
-
-    pub fn namespace_day(&self) -> bool {
-        self.0.namespace_day
+            _sealed: (),
+        }
     }
 
     pub fn into_owned(self) -> Row<'static> {
-        Row(ListingRow {
-            target: self.0.target.into_owned(),
-            ..self.0
-        })
-    }
-}
-
-/// Presentation metadata derived from a resolved [`Target`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Presentation {
-    title: String,
-    kind: PageKind,
-    day: Option<Day>,
-    existing: bool,
-}
-
-impl Presentation {
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    pub fn kind(&self) -> PageKind {
-        self.kind
-    }
-
-    pub fn day(&self) -> Option<Day> {
-        self.day
-    }
-
-    pub fn existing(&self) -> bool {
-        self.existing
+        Row {
+            target: self.target.into_owned(),
+            ..self
+        }
     }
 }
 
@@ -638,8 +527,6 @@ impl PublishedSet {
 pub enum Operation<'a> {
     /// Generated bundled Guide copy: page-first, stem-first; proposes Markdown.
     GeneratedGuide { title: &'a str },
-    /// Generated PDF annotation page: page-first, stem-first.
-    GeneratedPdf { name: &'a str },
     /// Stray rescue to ordinary page: checks unclaimed page, proposes `format`.
     Rescue { name: &'a str, format: Format },
     /// Rename source lookup (preflight): page-first with journal retry on absent;
@@ -651,15 +538,14 @@ pub enum Operation<'a> {
     /// CLI write-page lookup (must exist): page-first, journal retry on absent;
     /// refuses ambiguous files or aliases, returns `NotFound` when absent.
     CliWrite { name: &'a str },
+    /// CLI write-or-create page lookup: page-first, journal retry when absent and
+    /// spelled as a day; refuses ambiguous files or aliases, proposes on absent.
+    CliWriteOrCreate { name: &'a str },
     /// CLI read-page lookup: page-first, journal retry on absent;
     /// refuses ambiguous aliases (returns first claimant on duplicate files).
     CliRead { name: &'a str },
     /// CLI journal day write lookup: refuses ambiguous claimants for `day`.
     CliJournalWrite { day: Day },
-    /// Persisted page lookup (search scope, OS handoff).
-    PersistedPage { name: &'a str },
-    /// Persisted journal lookup (search scope, OS handoff).
-    PersistedJournal { name: &'a str },
 }
 
 /// Deletion operands for [`Inventory::deletion`].
@@ -675,57 +561,6 @@ pub enum Deletion<'a> {
         name: &'a str,
         expected_path: Option<&'a str>,
     },
-}
-
-/// Sealed operation destination produced by [`Inventory::destination`] or
-/// [`Inventory::deletion`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Destination(Selection);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Selection {
-    Existing { id: PageId },
-    Alias { owners: Vec<PageId> },
-    Proposed(Proposal),
-    AbsentNoop,
-}
-
-impl Destination {
-    /// Existing opening file (physical claimant or alias owner), if any.
-    pub fn existing(&self) -> Option<&PageId> {
-        match &self.0 {
-            Selection::Existing { id } => Some(id),
-            Selection::Alias { owners } => owners.first(),
-            Selection::Proposed(_) | Selection::AbsentNoop => None,
-        }
-    }
-
-    /// Physical claimant only (not alias).
-    pub fn claimant(&self) -> Option<&PageId> {
-        match &self.0 {
-            Selection::Existing { id } => Some(id),
-            _ => None,
-        }
-    }
-
-    /// Creation proposal if this destination needs creation.
-    pub fn proposal(&self) -> Option<&Proposal> {
-        match &self.0 {
-            Selection::Proposed(proposal) => Some(proposal),
-            _ => None,
-        }
-    }
-
-    /// Opening file or proposed creation path.
-    pub fn file_or_proposal(&self) -> Option<&PageId> {
-        self.existing()
-            .or_else(|| self.proposal().map(Proposal::path))
-    }
-
-    /// Whether this destination is an absent deletion no-op.
-    pub fn is_absent_noop(&self) -> bool {
-        matches!(self.0, Selection::AbsentNoop)
-    }
 }
 
 /// Typed domain refusal from [`Inventory::destination`] or [`Inventory::deletion`].
@@ -775,4 +610,4 @@ impl std::error::Error for Refusal {}
 
 #[path = "target_inventory.rs"]
 mod inventory;
-pub use inventory::{Inventory, Listing, Provisional};
+pub use inventory::{validate_claimants, Inventory, Listing, Provisional};

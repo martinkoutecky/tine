@@ -9,7 +9,7 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, fromStoredRoute, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
+import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
 import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -35,7 +35,7 @@ type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = fromStoredRoute(route);
+  const { block: _block, blockPos: _blockPos, ...target } = fromRow(route);
   return target;
 }
 

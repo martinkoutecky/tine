@@ -1165,9 +1165,6 @@ pub fn frontend_case(
             if e.namespace_day {
                 wire["namespace_day"] = json!(true);
             }
-            if e.empty_alias {
-                wire["empty_alias"] = json!(true);
-            }
             if (e.target).is_alias() {
                 wire["namespace_excluded"] = json!(true);
             }

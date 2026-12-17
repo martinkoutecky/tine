@@ -177,7 +177,7 @@ fn image(entries: &[InventoryEntry]) -> BTreeMap<(bool, String, String), String>
                 // whether an empty file yields its name (EMPTY-ALIAS), and its
                 // namespace tree parent (absence is an answer).
                 format!(
-                    "{} {:?} {:?} up {:?}{}{}{}",
+                    "{} {:?} {:?} up {:?}{}{}",
                     if let Some(id) = entry.target.claimant() {
                         format!(
                             "Existing {{ id: {id:?}, others: {:?} }}",
@@ -196,11 +196,6 @@ fn image(entries: &[InventoryEntry]) -> BTreeMap<(bool, String, String), String>
                     if entry.namespace_day { " day" } else { "" },
                     if entry.namespace_parent {
                         " parent"
-                    } else {
-                        ""
-                    },
-                    if entry.empty_alias {
-                        " empty-alias"
                     } else {
                         ""
                     }
@@ -1486,8 +1481,8 @@ fn names_table_resident_probe() {
 }
 
 /// What `[[name]]` opens, as the window reads it: the `All` entry's `link`,
-/// else the entry itself; with the entry's `empty_alias` bit.
-fn window_link(store: &Store, name: &str) -> (String, bool, bool) {
+/// else the entry itself.
+fn window_link(store: &Store, name: &str) -> (String, bool) {
     let key = tine_names::page_key(name);
     let view = store.whole_graph().unwrap();
     let inventory = view.inventory(InventoryScope::All);
@@ -1507,7 +1502,7 @@ fn window_link(store: &Store, name: &str) -> (String, bool, bool) {
         link,
         "link_target({name}) vs inventory"
     );
-    (link.name, link.is_journal, entry.empty_alias)
+    (link.name, link.is_journal)
 }
 
 /// R13-C4: Machine Learning's `alias:: ML` never redirects the real ML file,
@@ -1529,13 +1524,12 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
     ];
     for (what, text) in cases {
         let (_dir, store) = fixture(&[owner, notes, ("pages/ML.md", text)]);
-        let (name, journal, empty_alias) = window_link(&store, "ML");
+        let (name, journal) = window_link(&store, "ML");
         assert_eq!(
             (name.as_str(), journal),
             ("ML", false),
             "{what}: [[ML]] opens"
         );
-        assert!(!empty_alias, "{what}: retired empty_alias flag");
         // Still a real page: listed with its own file.
         let view = store.whole_graph().unwrap();
         assert_eq!(
@@ -1549,14 +1543,14 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
     }
     // No page declares the name: the empty file opens itself.
     let (_dir, store) = fixture(&[notes, ("pages/ML.md", "")]);
-    assert_eq!(window_link(&store, "ML"), ("ML".into(), false, false));
+    assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     store.close();
     // A journal declarer cannot displace an empty ordinary file either.
     let (_dir, store) = fixture(&[
         ("journals/2026_10_27.md", "alias:: n/y\n\n- see [[A]]\n"),
         ("pages/N%2Fy.md", ""),
     ]);
-    assert_eq!(window_link(&store, "N/y"), ("N/y".into(), false, false));
+    assert_eq!(window_link(&store, "N/y"), ("N/y".into(), false));
     store.close();
 }
 
@@ -1594,23 +1588,23 @@ fn real_file_opening_is_independent_of_content_and_alias_edits() {
         !step(&store, "pages/ML.md", &typed("m")),
         "first character does not change the inventory"
     );
-    assert_eq!(window_link(&store, "ML"), ("ML".into(), false, false));
+    assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     assert!(
         !step(&store, "pages/ML.md", &typed("")),
         "clearing does not change the inventory"
     );
-    assert_eq!(window_link(&store, "ML"), ("ML".into(), false, false));
+    assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     let pre = |text: Option<&'static str>| {
         move |doc: &mut tine_core::model::PageDto| doc.pre_block = text.map(str::to_owned)
     };
     assert!(!step(&store, "pages/Machine Learning.md", &pre(None)));
-    assert_eq!(window_link(&store, "ML"), ("ML".into(), false, false));
+    assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     assert!(!step(
         &store,
         "pages/Machine Learning.md",
         &pre(Some("alias:: ML"))
     ));
-    assert_eq!(window_link(&store, "ML"), ("ML".into(), false, false));
+    assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     store.close();
 }
 

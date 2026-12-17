@@ -603,24 +603,6 @@ pub fn tine_store::Inventory::default() -> tine_store::Inventory
 impl core::fmt::Debug for tine_store::Inventory
 pub fn tine_store::Inventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::Inventory
-pub struct tine_store::store::InventoryEntry
-pub tine_store::store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
-pub tine_store::store::InventoryEntry::empty_alias: bool
-pub tine_store::store::InventoryEntry::is_journal: bool
-pub tine_store::store::InventoryEntry::link: core::option::Option<tine_names::target::LinkDestination>
-pub tine_store::store::InventoryEntry::name: alloc::string::String
-pub tine_store::store::InventoryEntry::namespace_day: bool
-pub tine_store::store::InventoryEntry::namespace_parent: bool
-pub tine_store::store::InventoryEntry::parent: core::option::Option<tine_names::target::LinkDestination>
-pub tine_store::store::InventoryEntry::target: tine_names::target::Target<'static>
-impl core::clone::Clone for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
-impl core::cmp::Eq for tine_store::InventoryEntry
-impl core::cmp::PartialEq for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::eq(&self, &tine_store::InventoryEntry) -> bool
-impl core::fmt::Debug for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
 pub struct tine_store::store::Listing
 pub tine_store::store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
@@ -801,6 +783,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::template_names(&self) -> alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
+pub type tine_store::store::InventoryEntry = tine_names::target::Row<'static>
 pub mod tine_store::transaction
 pub enum tine_store::transaction::Content
 pub tine_store::transaction::Content::Bytes(alloc::vec::Vec<u8>)
@@ -1747,24 +1730,6 @@ pub fn tine_store::Inventory::default() -> tine_store::Inventory
 impl core::fmt::Debug for tine_store::Inventory
 pub fn tine_store::Inventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::Inventory
-pub struct tine_store::InventoryEntry
-pub tine_store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
-pub tine_store::InventoryEntry::empty_alias: bool
-pub tine_store::InventoryEntry::is_journal: bool
-pub tine_store::InventoryEntry::link: core::option::Option<tine_names::target::LinkDestination>
-pub tine_store::InventoryEntry::name: alloc::string::String
-pub tine_store::InventoryEntry::namespace_day: bool
-pub tine_store::InventoryEntry::namespace_parent: bool
-pub tine_store::InventoryEntry::parent: core::option::Option<tine_names::target::LinkDestination>
-pub tine_store::InventoryEntry::target: tine_names::target::Target<'static>
-impl core::clone::Clone for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
-impl core::cmp::Eq for tine_store::InventoryEntry
-impl core::cmp::PartialEq for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::eq(&self, &tine_store::InventoryEntry) -> bool
-impl core::fmt::Debug for tine_store::InventoryEntry
-pub fn tine_store::InventoryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
 pub struct tine_store::Listing
 pub tine_store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
@@ -2120,3 +2085,4 @@ pub fn tine_store::is_asset_sidecar(&tine_names::identity::FileId) -> bool
 pub fn tine_store::is_graph_text(&tine_names::identity::FileId) -> bool
 pub fn tine_store::not_utf8() -> std::io::error::Error
 pub fn tine_store::parse_input_depth_within_limit(&str) -> bool
+pub type tine_store::InventoryEntry = tine_names::target::Row<'static>

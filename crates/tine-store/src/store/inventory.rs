@@ -3,65 +3,11 @@
 //! members of one alias group. All row construction, link destinations, and
 //! namespace tree parents come from `tine_names::Inventory`.
 use super::*;
-use tine_names::{Day, LinkDestination, Subject, Target};
+use tine_names::{Day, Subject};
 
 /// Physical names, aliases, and names that occur only in references. Inventory
 /// scopes order by page identity key, except descending journal-day windows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InventoryEntry {
-    /// Decoded file name, alias, or referenced name.
-    pub name: String,
-    /// Sealed current claimant, alias declarers, or proposed identity.
-    pub target: Target<'static>,
-    /// Whether this entry represents a journal.
-    pub is_journal: bool,
-    /// Parsed journal day, if any.
-    pub day: Option<Day>,
-    /// What a `[[name]]` link opens, only when it differs from this entry's own `(name, kind)`.
-    pub link: Option<LinkDestination>,
-    /// Listed only because a listed name lies under it.
-    pub namespace_parent: bool,
-    /// The namespace tree parent candidate as an entity target.
-    pub parent: Option<LinkDestination>,
-    /// A day whose title has a nonempty namespace prefix.
-    pub namespace_day: bool,
-    /// Retired live answer, always false (R13-C4).
-    pub empty_alias: bool,
-}
-
-fn plain_entry(
-    name: String,
-    target: Target<'static>,
-    is_journal: bool,
-    day: Option<Day>,
-) -> InventoryEntry {
-    InventoryEntry {
-        name,
-        target,
-        is_journal,
-        day,
-        link: None,
-        namespace_parent: false,
-        parent: None,
-        namespace_day: false,
-        empty_alias: false,
-    }
-}
-
-fn row_entry(row: tine_names::Row<'_>) -> InventoryEntry {
-    let owned = row.into_owned();
-    InventoryEntry {
-        name: owned.name().to_owned(),
-        target: owned.target().clone(),
-        is_journal: owned.is_journal(),
-        day: owned.day(),
-        link: owned.link().cloned(),
-        namespace_parent: owned.namespace_parent(),
-        parent: owned.parent().cloned(),
-        namespace_day: owned.namespace_day(),
-        empty_alias: false,
-    }
-}
+pub type InventoryEntry = tine_names::Row<'static>;
 
 /// Graph inventory entries in the requested scope's order: page keys, or
 /// descending days for a bounded journal window.
@@ -128,7 +74,7 @@ impl WholeGraph {
                     owners
                         .under(&prefix)
                         .filter(|entry| entry.rel_path.is_some())
-                        .map(|entry| row_entry(inv.row(Subject::Physical(entry))))
+                        .map(|entry| inv.row(Subject::Physical(entry)).into_owned())
                         .collect(),
                 ))
             }
@@ -157,25 +103,17 @@ impl WholeGraph {
                     let entry = resolved
                         .entry()
                         .or_else(|| self._snapshot.names.claimant_by_id(id))?;
-                    (resolved.opened_kind() == Some(PageKind::Journal)
-                        && resolved.claimant() == Some(id))
-                    .then(|| self.claimed_entries(entry, false))?
-                    .into_iter()
-                    .next()
+                    (entry.kind == PageKind::Journal && resolved.claimant() == Some(id))
+                        .then(|| self.claimed_entries(entry, false))?
+                        .into_iter()
+                        .next()
                 });
                 Arc::new(Inventory(entry.into_iter().collect()))
             }
             InventoryScope::File(id) => Arc::new(Inventory(
                 inv.resolve(&tine_names::file(id))
                     .entry()
-                    .map(|entry| {
-                        plain_entry(
-                            entry.name.clone(),
-                            inv.resolve(&tine_names::subject(entry)).into_owned(),
-                            entry.kind == PageKind::Journal,
-                            entry.date_key.and_then(|d| Day::from_ordinal(d).ok()),
-                        )
-                    })
+                    .map(|entry| inv.row(Subject::FileEntry(entry)).into_owned())
                     .into_iter()
                     .collect(),
             )),
@@ -187,14 +125,14 @@ impl WholeGraph {
                     .into_iter()
                     .flatten()
                     .filter(|entry| entry.rel_path.is_some())
-                    .map(|entry| row_entry(inv.row(Subject::Physical(&entry))))
+                    .map(|entry| inv.row(Subject::Physical(&entry)).into_owned())
                     .collect(),
             )),
             InventoryScope::ReferencedJournals => {
                 let mut entries: Vec<_> = self
                     .referenced_journal_days()
                     .into_iter()
-                    .map(|day| row_entry(inv.row(Subject::ReferencedDay(day))))
+                    .map(|day| inv.row(Subject::ReferencedDay(day)).into_owned())
                     .collect();
                 sort_inventory(&mut entries);
                 Arc::new(Inventory(entries))
@@ -249,7 +187,7 @@ impl WholeGraph {
 
     /// What a `[[name]]` link opens in this view (conformance oracle).
     #[cfg(any(test, feature = "test-faults"))]
-    pub fn link_target(&self, name: &str) -> LinkDestination {
+    pub fn link_target(&self, name: &str) -> tine_names::LinkDestination {
         self.names().link_destination(name)
     }
 
@@ -282,15 +220,9 @@ impl WholeGraph {
                 .graph
                 .alias_edges()
                 .date(&key)
-                .and_then(|d| Day::from_ordinal(d).ok())
-                .or_else(|| {
-                    alias
-                        .bytes()
-                        .any(|b| b.is_ascii_digit())
-                        .then(|| self.journal_format.parse_stem(&alias))
-                        .flatten()
-                        .map(Day::from_date)
-                });
+                .map(JournalDate::from_ordinal)
+                .or_else(|| parse_day(&self.journal_format, &alias))
+                .map(Day::from_date);
             let display = day.map_or(alias, |d| self.journal_format.title(d.date()));
             let canonical_key = tine_names::page_key(&display).into_string();
             if day.is_some()
@@ -319,8 +251,8 @@ impl WholeGraph {
                 spelling: &spelling,
                 day,
             });
-            if row.target().is_alias() {
-                entries.push(row_entry(row));
+            if row.target.is_alias() {
+                entries.push(row.into_owned());
             }
         }
         for fileless in self.graph.reference_only_pages() {
@@ -329,7 +261,7 @@ impl WholeGraph {
                 spelling,
                 namespace_parent: fileless.namespace_parent,
             });
-            entries.push(row_entry(row));
+            entries.push(row.into_owned());
         }
         sort_inventory(&mut entries);
         #[cfg(feature = "test-faults")]
@@ -384,24 +316,7 @@ impl WholeGraph {
     }
 
     fn named_entry(&self, name: &str) -> InventoryEntry {
-        let inv = self.names();
-        let day = name
-            .bytes()
-            .any(|b| b.is_ascii_digit())
-            .then(|| self.journal_format.parse_stem(name))
-            .flatten()
-            .map(Day::from_date);
-        let addr = if day.is_some() {
-            tine_names::persisted_journal(name)
-        } else {
-            tine_names::persisted_page(name)
-        };
-        plain_entry(
-            name.to_owned(),
-            inv.resolve(&addr).into_owned(),
-            day.is_some(),
-            day,
-        )
+        self.names().row(Subject::Named(name)).into_owned()
     }
 
     fn fileless_under(&self, key: &str) -> Vec<InventoryEntry> {
@@ -467,7 +382,7 @@ impl WholeGraph {
                         entry: page,
                     })
                 };
-                row.target().is_existing().then(|| row_entry(row))
+                row.target.is_existing().then(|| row.into_owned())
             })
             .collect()
     }
@@ -488,14 +403,15 @@ impl Snapshot {
             .real_page_owners()
             .opening_entry(key)
             .is_some_and(|entry| entry.kind == PageKind::Journal);
-        let page_claimed = inv.resolve(&tine_names::persisted_page(key)).is_existing();
-        let journal_claimed = inv
-            .resolve(&tine_names::persisted_journal(key))
-            .is_existing();
-        if day.is_none() && (page_claimed || journal_claimed) || day.is_some() && active_journal {
+        let claimed = inv.resolve(&tine_names::persisted_page(key)).is_existing()
+            || inv
+                .resolve(&tine_names::persisted_journal(key))
+                .is_existing();
+        if day.is_none() && claimed || day.is_some() && active_journal {
             return None;
         }
         let spelling = table.get(key).map(|referrers| referrers.spelling.as_str());
+        let parsed_day = day.or_else(|| parse_day(&self.journal_format, spelling.unwrap_or(key)));
         if self.graph.alias_owner_paths(key, day).is_some() {
             let resolved_day = day
                 .or_else(|| {
@@ -504,67 +420,59 @@ impl Snapshot {
                         .date(key)
                         .map(JournalDate::from_ordinal)
                 })
-                .or_else(|| {
-                    let s = spelling.unwrap_or(key);
-                    s.bytes()
-                        .any(|b| b.is_ascii_digit())
-                        .then(|| self.journal_format.parse_stem(s))
-                        .flatten()
-                })
+                .or(parsed_day)
                 .map(Day::from_date);
-            let display_name = match resolved_day {
-                Some(d) => self.journal_format.title(d.date()),
-                None => spelling.unwrap_or(key).to_owned(),
-            };
-            if resolved_day.is_some() && tine_names::page_key(&display_name).as_str() != key {
+            let display = resolved_day.map_or_else(
+                || spelling.unwrap_or(key).to_owned(),
+                |d| self.journal_format.title(d.date()),
+            );
+            if resolved_day.is_some() && tine_names::page_key(&display).as_str() != key {
                 return None;
             }
             let row = inv.full_row(Subject::DeclaredAlias {
-                spelling: &display_name,
+                spelling: &display,
                 day: resolved_day,
             });
-            return row.target().is_alias().then(|| row_entry(row));
+            return row.target.is_alias().then(|| row.into_owned());
         }
-        let parsed_day = day.or_else(|| {
-            let s = spelling.unwrap_or(key);
-            s.bytes()
-                .any(|b| b.is_ascii_digit())
-                .then(|| self.journal_format.parse_stem(s))
-                .flatten()
-        });
-        if let Some(day) = parsed_day {
+        let fileless = if let Some(day) = parsed_day {
             if tine_names::page_key(&self.journal_format.title(day)).as_str() != key {
                 return None;
             }
-            let fileless = self.graph.fileless_page_for_day(day)?;
-            let src = fileless.spelling.as_deref().unwrap_or(&fileless.name);
-            let row = inv.full_row(Subject::Fileless {
+            self.graph.fileless_page_for_day(day)?
+        } else {
+            let (name, namespace_parent) = match spelling {
+                Some(spelling) => (spelling, false),
+                None => (
+                    self.graph
+                        .resident_namespace_seed(key)
+                        .unwrap_or_else(|| self.graph.namespace_seed(table, key))?,
+                    true,
+                ),
+            };
+            let mut answer = self.graph.fileless_name(&self.journal_format, name)?;
+            if answer.day.is_some() {
+                return None;
+            }
+            answer.namespace_parent = namespace_parent;
+            answer
+        };
+        let src = fileless.spelling.as_deref().unwrap_or(&fileless.name);
+        Some(
+            inv.full_row(Subject::Fileless {
                 spelling: src,
                 namespace_parent: fileless.namespace_parent,
-            });
-            return Some(row_entry(row));
-        }
-        let (name, namespace_parent) = match spelling {
-            Some(spelling) => (spelling, false),
-            None => (
-                self.graph
-                    .resident_namespace_seed(key)
-                    .unwrap_or_else(|| self.graph.namespace_seed(table, key))?,
-                true,
-            ),
-        };
-        let mut answer = self.graph.fileless_name(&self.journal_format, name)?;
-        if answer.day.is_some() {
-            return None;
-        }
-        answer.namespace_parent = namespace_parent;
-        let src = answer.spelling.as_deref().unwrap_or(&answer.name);
-        let row = inv.full_row(Subject::Fileless {
-            spelling: src,
-            namespace_parent: answer.namespace_parent,
-        });
-        Some(row_entry(row))
+            })
+            .into_owned(),
+        )
     }
+}
+
+fn parse_day(format: &JournalFormat, s: &str) -> Option<JournalDate> {
+    s.bytes()
+        .any(|b| b.is_ascii_digit())
+        .then(|| format.parse_stem(s))
+        .flatten()
 }
 
 fn sort_inventory(entries: &mut [InventoryEntry]) {

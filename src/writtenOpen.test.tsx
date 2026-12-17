@@ -16,6 +16,7 @@ import { buildPersistedSession, parsePersistedSession } from "./navigation/sessi
 import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
+import { AllPages } from "./references/view/AllPages";
 import { PaneTree } from "./App";
 import { backend } from "./backend";
 import { invalidateBinding } from "./binding";
@@ -71,7 +72,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean } = {}) {
+async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean; extra?: [string, string][] } = {}) {
   const api = backend();
   const names = [text, "Keep Spelling"];
   const settings = options.crossed ? ':journal/page-title-format "yyyy_dd_MM" :journal/file-name-format "yyyy_MM_dd"' : "";
@@ -82,6 +83,7 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
   ]);
   if (!options.absent) files.set(journal, "alias:: Journal Alias\n\n- Journal body");
   if (options.crossed && !options.noApril) files.set("journals/2026_04_11.md", "- April body");
+  for (const [path, body] of options.extra ?? []) files.set(path, body);
   const disk = openMockGraph(files);
   const host = mockPageHost(disk, () => "Refused");
   const stop = await host.onPageMail(mail => receive(mail));
@@ -1568,4 +1570,36 @@ it("a matching physical tab still wins over a stale name tab", async () => {
   await settle();
   expect(router.activeId()).toBe(exact.id);
   expect(root.textContent).toContain("Desired body");
+});
+
+it("All Pages opens pages/Collision.md and the colliding journal to their own files", async () => {
+  const { root } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["journals/2026_11_09.org", "* November ninth duplicate\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
+      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+    ],
+  });
+  const listHost = document.createElement("div");
+  document.body.append(listHost);
+  const dispose = render(() => <AllPages router={current()} />, listHost);
+  cleanup.push(() => { dispose(); listHost.remove(); });
+  await vi.waitFor(() => expect(listHost.querySelector('.all-pages-open[title="pages/Collision.md"]')).not.toBeNull());
+
+  const showJournals = listHost.querySelector<HTMLInputElement>('.all-pages-journals input[type="checkbox"]')!;
+  showJournals.click();
+  await vi.waitFor(() => expect(listHost.querySelector('.all-pages-open[title="journals/2026_11_09.md"]')).not.toBeNull());
+
+  const collisionRow = listHost.querySelector<HTMLButtonElement>('.all-pages-open[title="pages/Collision.md"]')!;
+  collisionRow.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
+  expect(current().route()).toMatchObject({ path: "pages/Collision.md" });
+  expect(root.textContent).not.toContain("November ninth");
+
+  const journalRow = listHost.querySelector<HTMLButtonElement>('.all-pages-open[title="journals/2026_11_09.md"]')!;
+  journalRow.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("November ninth"));
+  expect(current().route()).toMatchObject({ path: "journals/2026_11_09.md" });
+  expect(root.textContent).not.toContain("Ordinary collision");
 });

@@ -262,7 +262,7 @@ fn assert_private_pages_matter(store: &Store) {
         .iter()
         .find(|row| row.name == "Empty Name")
         .unwrap();
-    assert!(!empty.empty_alias && empty.link.is_none(), "{empty:?}");
+    assert!(empty.link.is_none(), "{empty:?}");
 }
 
 /// The request selecting the exported pages by name; `host` is the page the

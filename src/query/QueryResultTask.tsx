@@ -1,6 +1,6 @@
 import type { JSX } from "solid-js";
 import { blockExternalId, pageByName } from "../document";
-import { authored, fromBlockRef as blockPageTarget } from "../names";
+import { authored, fromRow } from "../names";
 import { recordFacets } from "../sheet";
 import type { FormulaEvalRow } from "../sheet";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
@@ -15,7 +15,7 @@ export function queryResultTarget(row: FormulaEvalRow) {
 export function openQueryResult(row: FormulaEvalRow, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "stopPropagation">): void {
   event.stopPropagation();
   const target = queryResultTarget(row);
-  open(blockPageTarget(target, row.dto?.page_preamble ? undefined : target.uuid),
+  open(fromRow({ name: target.page, pageKind: target.pageKind, path: target.path, block: row.dto?.page_preamble ? undefined : target.uuid }),
     whereOf(event), { show: "in-page" });
 }
 

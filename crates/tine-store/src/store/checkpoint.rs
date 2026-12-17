@@ -596,7 +596,7 @@ impl ChangeFeed {
             Arc::default(),
         );
         *self.journal_ids.lock().unwrap() =
-            tine_names::DayIndex::from_entries(&config.config.journals_dir, list.iter());
+            tine_names::DayIndex::from_entries(&config.config.journals_dir, list.iter(), false);
         let mut state = self.state.lock().unwrap();
         state.rev += 1;
         let mut snapshot = Snapshot {

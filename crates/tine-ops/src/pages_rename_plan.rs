@@ -420,8 +420,10 @@ impl<'a> Touched<'a> {
         }
         // O1's one map: `old` and everything under it, days pinned.
         let lookup = HashMap::from([(old_key.to_owned(), destination.to_owned())]);
+        let subst = tine_names::rename::Substitution::from_borrowed(&lookup, Some(journal_format));
         let image = |name: &str| {
-            tine_names::rename::map_site_in(name, &lookup, Some(journal_format))
+            subst
+                .map_site(name)
                 .map_or_else(|| name.to_owned(), std::borrow::Cow::into_owned)
         };
         for at in 0..touched.len() {
@@ -665,10 +667,14 @@ pub(super) fn report_rewritten_names(
             let destination = if prefix == from {
                 to.clone()
             } else {
-                let Some(destination) = tine_names::rename::map_page_name(prefix, lookup) else {
+                let Some(destination) =
+                    tine_names::rename::Substitution::from_borrowed(lookup, None)
+                        .map_name(prefix)
+                        .map(std::borrow::Cow::into_owned)
+                else {
                     continue;
                 };
-                destination.into_owned()
+                destination
             };
             renamed.push(RenamedPage {
                 from: prefix.to_owned(),
@@ -943,7 +949,7 @@ fn plan_request(
                 tine_names::rename::namespace_suffix(&entry.name, &old_key)
             )
         };
-        validate_target(&ids, None)?;
+        tine_names::validate_claimants(&ids, None).map_err(rewrite_refusal)?;
         let id = ids[0].clone();
         // O3 decides the source's own destination here: a journal day is
         // taken by its journal (M-Q7); an alias holder was decided above

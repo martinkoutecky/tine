@@ -68,6 +68,7 @@ impl Store {
         let found = DayIndex::from_entries(
             &self.graph.current_config().journals_dir,
             self.graph.list_pages_shared().as_ref(),
+            false,
         );
         *self.journal_ids.lock().unwrap() = found;
     }
@@ -100,28 +101,18 @@ impl ChangeFeed {
             (&graph.current_journal_format(), &graph.current_config()),
             &graph.root,
             &graph.root.join(id.as_str()),
-        ) || (kind != Some(ChangeKind::Created) && {
-            let guard = self.journal_ids.lock().unwrap();
-            #[cfg(test)]
-            {
-                guard.includes_path_counting(id, &mut || {
-                    DAY_PROBES.set(DAY_PROBES.get() + 1);
-                })
-            }
-            #[cfg(not(test))]
-            {
-                guard.includes_path(id)
-            }
-        })
+        ) || (kind != Some(ChangeKind::Created)
+            && self.journal_ids.lock().unwrap().includes_path(id))
     }
 
     /// The day index from the journal listing: a walk of the graph's
     /// folders that opens no page outside the journals folder unless its
     /// file name is a date.
     pub(super) fn refresh_journal_names(&self) {
-        *self.journal_ids.lock().unwrap() = DayIndex::from_listing(
+        *self.journal_ids.lock().unwrap() = DayIndex::from_entries(
             &self.graph.current_config().journals_dir,
             &self.graph.scan_journal_names(),
+            true,
         );
     }
 
@@ -240,12 +231,6 @@ impl ChangeFeed {
     }
 }
 
-#[cfg(test)]
-thread_local! {
-    // One probe per set lookup or per day inspected in a scan.
-    static DAY_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 /// Run a publication that builds the graph-wide indexes from the whole page
 /// cache (`publish`: the initial load's first publication, which sets
 /// Ready; a failed load's recovery in `refresh()`; a Settings rescan) as a
@@ -315,16 +300,16 @@ mod day_tests {
             })
             .collect();
         entries.push(entry(20261214, "pages/Held.md"));
-        let ids = DayIndex::from_listing("journals", &entries);
+        let ids = DayIndex::from_entries("journals", &entries, true);
         assert_eq!(ids.len(), 10_001);
         assert!(ids.includes_path(&FileId::from("pages/Held.md".to_owned())));
         *store.journal_ids.lock().unwrap() = ids;
         for (path, expected) in [("pages/Unrelated.md", false), ("pages/Held.md", true)] {
             let id = FileId::from(path.to_owned());
             for kind in [None, Some(ChangeKind::Removed)] {
-                DAY_PROBES.set(0);
+                let before = tine_base::cost_counters::journal_work().0;
                 assert_eq!(store.changes.listing_may_change(&id, kind, false), expected);
-                assert_eq!(DAY_PROBES.get(), 1);
+                assert_eq!(tine_base::cost_counters::journal_work().0 - before, 1);
             }
         }
         store.close();
@@ -339,7 +324,7 @@ mod day_tests {
         let last = entry(day_ord, "custom/月.md");
         let mut entries = [other.clone(), last, first];
         for _ in 0..2 {
-            let mut ids = DayIndex::from_listing("custom", &entries);
+            let mut ids = DayIndex::from_entries("custom", &entries, true);
             assert_eq!(ids.winner(day).unwrap().as_str(), "custom/日.md");
             let ordinary = FileId::from("pages/A.md".to_owned());
             assert!(!ids.includes_path(&ordinary));

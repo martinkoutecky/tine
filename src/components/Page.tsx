@@ -8,7 +8,7 @@ import {
   PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
   createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal,
 } from "../render";
-import { adoptsPathRead, fromFile, fromNamedPage, fromStoredRoute, isGuide, matches, resolveMissingTarget } from "../names";
+import { adoptsPathRead, fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
@@ -541,7 +541,7 @@ export function PageView(): JSX.Element {
             });
             if (result.kind === "stale") return;
           }
-        } else if (!router.admitting(r) || !untrack(() => matches(loadedPage(r.name), fromStoredRoute(r)))) {
+        } else if (!router.admitting(r) || !untrack(() => matches(loadedPage(r.name), fromRow(r)))) {
           if (isGuide(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
@@ -587,7 +587,7 @@ export function PageView(): JSX.Element {
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
               const to = { name: dto.name, pageKind: dto.kind };
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(fromStoredRoute(r), to);
+              rewritePageTargetAcrossPanes(fromRow(r), to);
               return;
             }
             // Core page identity is Unicode-case-insensitive while display names
@@ -602,7 +602,7 @@ export function PageView(): JSX.Element {
               return;
             }
             const page: Parameters<typeof loadRoutedPage>[0] | null = dto ?? resolveMissingTarget(
-              fromStoredRoute(r),
+              fromRow(r),
               emptyPage,
               (target) => batch(() => { removePageTargetAcrossPanes(target); removeDeletedFileFromNavigation(target, { pathlessOnly: true }); }),
             );
@@ -617,7 +617,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), fromStoredRoute(r))) return;
+          if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), fromRow(r))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -1107,7 +1107,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open(fromNamedPage(next), "here", { router });
+        if (stillOnRenameTab()) open(fromRow({ name: next, pageKind: "page" }), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {

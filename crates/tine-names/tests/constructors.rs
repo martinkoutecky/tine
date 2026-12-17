@@ -375,33 +375,36 @@ fn ordinary_trailing_slash_collision_keeps_one_resolve_answer_for_journal_and_ro
         spelling: "Nov 9th, 2026",
         entry: &journal_md,
     });
-    assert!(journal_row.is_journal());
+    assert!(journal_row.is_journal);
     assert_eq!(
-        journal_row.target().claimant().map(PageId::as_str),
+        journal_row.target.claimant().map(PageId::as_str),
         Some("journals/2026_11_09.md")
     );
     assert_eq!(
         journal_row
-            .target()
+            .target
             .alternates()
             .iter()
             .map(PageId::as_str)
             .collect::<Vec<_>>(),
         ["journals/2026_11_09.org"]
     );
-    assert!(journal_row.link().is_none());
+    assert!(journal_row.link.is_none());
 
     let collision_row = inv.full_row(tine_names::Subject::ClaimedSpelling {
         spelling: "Nov 9th, 2026/",
         entry: &collision,
     });
-    assert!(!collision_row.is_journal());
+    assert!(!collision_row.is_journal);
     assert_eq!(
-        collision_row.target().claimant().map(PageId::as_str),
+        collision_row.target.claimant().map(PageId::as_str),
         Some("pages/Collision.md")
     );
-    assert!(collision_row.target().alternates().is_empty());
-    let redirect = collision_row.link().expect("written link redirects to day");
+    assert!(collision_row.target.alternates().is_empty());
+    let redirect = collision_row
+        .link
+        .as_ref()
+        .expect("written link redirects to day");
     assert_eq!(redirect.name, "Nov 9th, 2026");
     assert!(redirect.is_journal);
 
@@ -409,7 +412,10 @@ fn ordinary_trailing_slash_collision_keeps_one_resolve_answer_for_journal_and_ro
         spelling: "Nov 9th, 2026/Child",
         entry: &child,
     });
-    let parent = child_row.parent().expect("child attaches under journal");
+    let parent = child_row
+        .parent
+        .as_ref()
+        .expect("child attaches under journal");
     assert_eq!(parent.name, "Nov 9th, 2026");
     assert!(parent.is_journal);
 }

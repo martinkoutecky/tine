@@ -22,15 +22,13 @@ export {
   replacementHome, resolveGuideLinkName, rowOpening, writtenDestination,
 } from "./inventory";
 export {
-  adopt, adoptsPathRead, duplicateFeedRoute, externalReloadPath, filters,
-  fromBlockRef, fromEntityRow, fromFile, fromGuide, fromJournalTitle,
-  fromNamedPage, fromRow, fromStoredRoute, isObsoleteJournal, isObsoletePlaceholder,
-  matches, missingTargetDisposition, open, operation, resolveForPlacement,
-  resolveMissingTarget, restore, sameDestination,
+  adoptsPathRead, duplicateFeedRoute, externalReloadPath, filters,
+  fromFile, fromRow, isObsoleteJournal, isObsoletePlaceholder,
+  matches, missingTargetDisposition, operation, resolveForPlacement,
+  resolveMissingTarget, sameDestination,
 } from "./selection";
 export type {
-  AdmittedSlot, BrandedPageTarget, CaptureAction, CaptureCommand,
+  BrandedPageTarget, CaptureAction, CaptureCommand,
   Description, FileTarget, FilterAddress, LoadedSlotLike, MissingTargetDisposition,
-  NamedPageLocation, NameIntent, NameRefusal, NonEmptyPath, PageKey, PageRouteLike,
-  PathUpdate, PlacementPort, PlacementWhere, RestoredRecord, RowInput, WrittenIntent,
+  NamedPageLocation, NonEmptyPath, PageKey, PageRouteLike, RowInput,
 } from "./types";

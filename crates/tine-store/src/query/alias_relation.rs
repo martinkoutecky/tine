@@ -285,6 +285,12 @@ impl AliasRelation {
         self.rows.get(path).map(Arc::as_ref)
     }
 
+    pub(crate) fn rows(&self) -> impl Iterator<Item = (&PathBuf, &str, &str)> {
+        self.rows
+            .iter()
+            .map(|(path, row)| (path, row.name.as_str(), row.rel.as_str()))
+    }
+
     /// The relation of `rows`, built in one pass: O(rows).
     pub(crate) fn build(rows: impl IntoIterator<Item = (PathBuf, AliasRow)>) -> Self {
         use std::collections::{BTreeMap, HashMap};

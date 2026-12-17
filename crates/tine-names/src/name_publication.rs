@@ -147,12 +147,15 @@ impl NameSnapshot {
     fn into_claims(self) -> Option<Claims> {
         let config = self.settings.into_config();
         let format = Arc::new(config.journal_format());
-        let all_entries: Vec<PageEntry> =
-            self.claims.into_iter().map(ClaimWire::into_entry).collect();
-        let physical = Arc::new(PhysicalClaims::build_unique_buckets(
-            &config.journals_dir,
-            &all_entries,
-        )?);
+        let mut physical = PhysicalClaims::default();
+        for wire in self.claims {
+            let entry = wire.into_entry();
+            if entry.path.as_os_str().is_empty() || physical.contains_path(&entry.path) {
+                return None;
+            }
+            physical.patch_buckets(&config.journals_dir, true, &entry);
+        }
+        let physical = Arc::new(physical);
         let mut aliases = AliasClaims::default();
         for (key, path, count) in self.owners {
             aliases.set_owner(key, path, count);
@@ -394,29 +397,40 @@ fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::written_name_request();
     let lookup = written_lookup(claims.format(), text);
-    let inv = Inventory::new(claims);
-    let target = inv.resolve_lookup(&lookup, text, lookup.day.is_some());
-    let pres = inv.presentation(&target);
-    let title = if pres.title().is_empty() {
-        text.trim()
+    let target = Inventory::new(claims).resolve_lookup(&lookup, text, lookup.day.is_some());
+    let opened = target.opened_entry(claims);
+    let title = opened
+        .map(|e| e.name.as_str())
+        .or_else(|| target.proposal().map(|p| p.name()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| text.trim())
+        .to_owned();
+    let kind = opened
+        .map(|e| e.kind)
+        .or_else(|| target.proposal().map(|p| p.kind()))
+        .unwrap_or_else(|| PageKind::from_journal(target.day().is_some()));
+    let day = if target.file().is_some() {
+        opened.and_then(|e| e.date_key)
     } else {
-        pres.title()
-    }
-    .to_owned();
-    let day = pres.day().map(Day::ordinal);
+        target
+            .proposal()
+            .and_then(|p| p.day())
+            .or_else(|| target.day())
+            .map(Day::ordinal)
+    };
     let identity = day.map_or_else(
         || format!("page:{}", page_key(&title)),
         |d| format!("day:{d}"),
     );
     WrittenTarget {
         identity,
-        existing: pres.existing(),
+        existing: target.is_existing() || target.is_alias(),
         path: target
             .file_or_proposed_path()
             .cloned()
             .expect("written target always has a file or proposal"),
         title,
-        kind: pres.kind(),
+        kind,
         day,
     }
 }

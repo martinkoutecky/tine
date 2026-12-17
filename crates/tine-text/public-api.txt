@@ -6,11 +6,10 @@ pub fn tine_text::authored::AuthoredId<'a>::as_str(&self) -> &'a str
 pub fn tine_text::authored::AuthoredId<'a>::folded_key(&self) -> alloc::string::String
 pub fn tine_text::authored::AuthoredId<'a>::matches(&self, &tine_text::authored::IdOperand) -> bool
 pub fn tine_text::authored::AuthoredId<'a>::matches_doc_block(&'a tine_text::doc::DocBlock, &tine_text::authored::IdOperand) -> bool
-pub fn tine_text::authored::AuthoredId<'a>::of_doc_block(&'a tine_text::doc::DocBlock) -> tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredId<'a>::of_flat_properties(&'a [alloc::string::String]) -> tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredId<'a>::of_properties(&'a [(alloc::string::String, alloc::string::String)]) -> tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredId<'a>::of_regions(&'a tine_text::block_regions::BlockRegions) -> tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredId<'a>::parse(&'a str) -> core::option::Option<tine_text::authored::UuidSpelling<'a>>
+pub fn tine_text::authored::AuthoredId<'a>::of_doc_block(&'a tine_text::doc::DocBlock) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::of_flat_properties(&'a [alloc::string::String]) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::of_regions(&'a tine_text::block_regions::BlockRegions) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::parse(&'a str) -> core::option::Option<Self>
 impl<'a> core::clone::Clone for tine_text::authored::AuthoredId<'a>
 pub fn tine_text::authored::AuthoredId<'a>::clone(&self) -> tine_text::authored::AuthoredId<'a>
 impl<'a> core::cmp::Eq for tine_text::authored::AuthoredId<'a>
@@ -22,21 +21,6 @@ impl<'a> core::hash::Hash for tine_text::authored::AuthoredId<'a>
 pub fn tine_text::authored::AuthoredId<'a>::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl<'a> core::marker::Copy for tine_text::authored::AuthoredId<'a>
 impl<'a> core::marker::StructuralPartialEq for tine_text::authored::AuthoredId<'a>
-pub struct tine_text::authored::AuthoredIds<'a>
-impl<'a> tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredIds<'a>::first_trimmed(&self) -> core::option::Option<&'a str>
-pub fn tine_text::authored::AuthoredIds<'a>::matches(&self, &tine_text::authored::IdOperand) -> bool
-pub fn tine_text::authored::AuthoredIds<'a>::primary(&self) -> core::option::Option<tine_text::authored::AuthoredId<'a>>
-pub fn tine_text::authored::AuthoredIds<'a>::raw_present(&self) -> core::option::Option<&'a str>
-impl<'a> core::clone::Clone for tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredIds<'a>::clone(&self) -> tine_text::authored::AuthoredIds<'a>
-impl<'a> core::cmp::Eq for tine_text::authored::AuthoredIds<'a>
-impl<'a> core::cmp::PartialEq for tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredIds<'a>::eq(&self, &tine_text::authored::AuthoredIds<'a>) -> bool
-impl<'a> core::fmt::Debug for tine_text::authored::AuthoredIds<'a>
-pub fn tine_text::authored::AuthoredIds<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for tine_text::authored::AuthoredIds<'a>
-impl<'a> core::marker::StructuralPartialEq for tine_text::authored::AuthoredIds<'a>
 pub struct tine_text::authored::IdOperand
 impl tine_text::authored::IdOperand
 pub fn tine_text::authored::IdOperand::allows_runtime(&self) -> bool
@@ -45,7 +29,6 @@ pub fn tine_text::authored::IdOperand::folded_key(&self) -> alloc::string::Strin
 pub fn tine_text::authored::IdOperand::handle(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn tine_text::authored::IdOperand::is_case_insensitive(&self) -> bool
 pub fn tine_text::authored::IdOperand::matches_authored(&self, &str) -> bool
-pub fn tine_text::authored::IdOperand::matches_runtime(&self, &str) -> bool
 pub fn tine_text::authored::IdOperand::raw(&self) -> &str
 impl core::clone::Clone for tine_text::authored::IdOperand
 pub fn tine_text::authored::IdOperand::clone(&self) -> tine_text::authored::IdOperand
@@ -55,21 +38,6 @@ pub fn tine_text::authored::IdOperand::eq(&self, &tine_text::authored::IdOperand
 impl core::fmt::Debug for tine_text::authored::IdOperand
 pub fn tine_text::authored::IdOperand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_text::authored::IdOperand
-pub struct tine_text::authored::UuidSpelling<'a>(_)
-impl<'a> tine_text::authored::UuidSpelling<'a>
-pub fn tine_text::authored::UuidSpelling<'a>::as_str(&self) -> &'a str
-pub fn tine_text::authored::UuidSpelling<'a>::folded(&self) -> alloc::string::String
-impl<'a> core::clone::Clone for tine_text::authored::UuidSpelling<'a>
-pub fn tine_text::authored::UuidSpelling<'a>::clone(&self) -> tine_text::authored::UuidSpelling<'a>
-impl<'a> core::cmp::Eq for tine_text::authored::UuidSpelling<'a>
-impl<'a> core::cmp::PartialEq for tine_text::authored::UuidSpelling<'a>
-pub fn tine_text::authored::UuidSpelling<'a>::eq(&self, &tine_text::authored::UuidSpelling<'a>) -> bool
-impl<'a> core::fmt::Debug for tine_text::authored::UuidSpelling<'a>
-pub fn tine_text::authored::UuidSpelling<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::hash::Hash for tine_text::authored::UuidSpelling<'a>
-pub fn tine_text::authored::UuidSpelling<'a>::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl<'a> core::marker::Copy for tine_text::authored::UuidSpelling<'a>
-impl<'a> core::marker::StructuralPartialEq for tine_text::authored::UuidSpelling<'a>
 pub mod tine_text::block_id
 pub enum tine_text::block_id::BlockIdText<'a>
 pub tine_text::block_id::BlockIdText::Borrowed(&'a str)

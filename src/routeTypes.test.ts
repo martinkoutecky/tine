@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fromFile as file, fromStoredRoute as stored } from "./names";
+import { fromFile as file, fromRow } from "./names";
 import type { Route } from "./routeTypes";
 
 if (false) {
-  // @ts-expect-error A fresh name and kind do not constitute a stored route.
-  stored({ name: "Notes", pageKind: "page" });
   // @ts-expect-error A file target requires a path.
   file(undefined, "Notes", "page");
   // @ts-expect-error Omitting the path leaves too few arguments.
@@ -14,9 +12,9 @@ if (false) {
 }
 
 describe("page route inputs", () => {
-  it("keeps the existing route and its saved block position", () => {
+  it("keeps the existing route identity and its saved block position", () => {
     const route = { kind: "page", name: "Notes", pageKind: "page", blockPos: [0, 1] } satisfies Route;
-    expect(stored(route)).toBe(route);
+    expect(fromRow(route)).toEqual({ name: "Notes", pageKind: "page", blockPos: [0, 1] });
   });
 
   it("keeps the selected file and block", () => {

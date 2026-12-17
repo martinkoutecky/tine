@@ -197,14 +197,13 @@ fn run_graph_search_after_scope(
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
         None => {
-            let op = match scope.kind {
-                PageKind::Page => tine_names::Operation::PersistedPage { name: &scope.name },
-                PageKind::Journal => tine_names::Operation::PersistedJournal { name: &scope.name },
+            let addr = match scope.kind {
+                PageKind::Page => tine_names::persisted_page(&scope.name),
+                PageKind::Journal => tine_names::persisted_journal(&scope.name),
             };
-            view.names()
-                .destination(&op)
-                .ok()
-                .and_then(|dest| dest.file_or_proposal().cloned())
+            view.resolve(&addr)
+                .file_or_proposed_path()
+                .cloned()
                 .expect("resolved page has an owner or proposal")
         }
     });

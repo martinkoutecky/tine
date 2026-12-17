@@ -470,7 +470,7 @@ pub(crate) fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody
 /// Runtime block ids change every open.
 pub(crate) fn parse_uuid_arg<'a>(
     uuid: &'a str,
-) -> Result<tine_text::authored::UuidSpelling<'a>, ErrorBody> {
+) -> Result<tine_text::authored::AuthoredId<'a>, ErrorBody> {
     tine_text::authored::AuthoredId::parse(uuid).ok_or_else(|| {
         ErrorBody::new(
             "bad-args",
@@ -490,7 +490,7 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
         .destination(&tine_names::Operation::CliRead { name })
     {
         Ok(dest) => dest
-            .existing()
+            .file()
             .cloned()
             .ok_or_else(|| not_found(format!("no page is named `{name}`"))),
         Err(tine_names::Refusal::AmbiguousAliases(owners)) => {

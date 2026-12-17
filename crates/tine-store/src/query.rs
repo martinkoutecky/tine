@@ -2488,7 +2488,8 @@ pub(crate) fn authored_id_pages(
         let mut here = false;
         walk(&doc.roots, &mut |block| {
             // Persisted `id::` only via AuthoredId: a runtime uuid never matches a handle.
-            here |= tine_text::authored::AuthoredId::of_doc_block(block).matches(needle);
+            here |= tine_text::authored::AuthoredId::of_doc_block(block)
+                .is_some_and(|id| id.matches(needle));
         });
         if here {
             found.push(entry.name.clone());
@@ -2535,9 +2536,7 @@ fn resolve_ids_in_page<'a>(
     walk(&doc.roots, &mut |b| {
         // A block's identity is its uuid AND its persisted `id::`: one block
         // can answer two requested ids. O(1) lookups, no per-id rescan.
-        let authored = tine_text::authored::AuthoredId::of_doc_block(b)
-            .primary()
-            .map(|id| id.as_str());
+        let authored = tine_text::authored::AuthoredId::of_doc_block(b).map(|id| id.as_str());
         let uuid = b.uuid.text();
         for key in [Some(&*uuid), authored].into_iter().flatten() {
             let Some(&id) = want.get(key) else {

@@ -169,6 +169,30 @@ export function last_panic(): string;
  */
 export function link_anchor_route(dest: string): number;
 
+export function link_asset_destination(name: string): string;
+
+export function link_browser_handoff(dest: string, confirmed_scheme: string | null | undefined, same_origin: boolean, resolved_href: string | null | undefined, valid_url: boolean): string;
+
+export function link_external_pdf_path(dest: string): string | undefined;
+
+export function link_file_path_url(path: string): string;
+
+export function link_file_target(dest: string): string | undefined;
+
+export function link_has_web_prefix(dest: string): boolean;
+
+export function link_media_http_allowed(value: string, protocol: string, has_host: boolean): boolean;
+
+export function link_preview_resource(dest: string): number;
+
+export function link_published_asset_url(name: string): string | undefined;
+
+export function link_relative_pdf_url(dest: string, is_absolute: boolean, target_path: string, root: string): string | undefined;
+
+export function link_resolve_file(kind: string, path: string, root: string): string;
+
+export function link_scheme_name(dest: string): string | undefined;
+
 /**
  * The one scheme-route rule's bound (`tine_names::link`): callers pass
  * at most this many leading bytes, as every answer depends only on them.
@@ -188,9 +212,7 @@ export function linkable_property_names(value: string, is_org: boolean): string[
  * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
  * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
  * the owner in `link` without a protocol, returning a name or empty string.
- * Modes 10–21 multiplex the remaining `tine_names::link` operations over the
- * same ABI (`v`, optional `protocol`, optional `link`, `origin` flags) so the
- * wasm export surface stays compact. Invalid requests return `null`.
+ * Invalid requests return `null`.
  */
 export function local_target_json(url_type: number, v: string, protocol: string | null | undefined, link: string | null | undefined, origin: number): string;
 
@@ -496,6 +518,18 @@ export interface InitOutput {
     readonly journal_day_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly last_panic: () => [number, number];
     readonly link_anchor_route: (a: number, b: number) => number;
+    readonly link_asset_destination: (a: number, b: number) => [number, number];
+    readonly link_browser_handoff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly link_external_pdf_path: (a: number, b: number) => [number, number];
+    readonly link_file_path_url: (a: number, b: number) => [number, number];
+    readonly link_file_target: (a: number, b: number) => [number, number];
+    readonly link_has_web_prefix: (a: number, b: number) => number;
+    readonly link_media_http_allowed: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly link_preview_resource: (a: number, b: number) => number;
+    readonly link_published_asset_url: (a: number, b: number) => [number, number];
+    readonly link_relative_pdf_url: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly link_resolve_file: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly link_scheme_name: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];

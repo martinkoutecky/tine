@@ -22,9 +22,7 @@ use std::sync::Arc;
 
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_names::rename::{
-    propose, retained_inner, tag_for, SiteKind as OwnerSiteKind, SiteSpec, Substitution,
-};
+use tine_names::rename::{propose, retained_inner, tag_for, SiteSpec, Substitution};
 use tine_query::{macro_dialect, print::respell_page_operand};
 
 mod observe;
@@ -53,26 +51,8 @@ fn step() {
     STEPS.with(|n| n.set(n.get() + 1));
 }
 
-/// Lean `SiteKind`, all of them: every reference rule the evidence walk names
-/// and every rewrite target the rename writer respells has one (pinned by
-/// `site_tests::every_rewriter_rule_has_an_observed_kind`). `Query` is a
-/// query macro's page-name argument, `MacroArg` a page link inside another
-/// macro's argument, `OrgFile` the stem of an Org `file:` link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SiteKind {
-    Link,
-    Tag,
-    Embed,
-    PropertyKey,
-    PropertyValue,
-    Task,
-    Priority,
-    Query,
-    MacroArg,
-    OrgFile,
-    Title,
-    AliasName,
-}
+/// Lean `SiteKind`, owned by `tine_names::rename::SiteKind`.
+pub type SiteKind = tine_names::rename::SiteKind;
 
 /// Lean `Context`, the contexts [`observe`] produces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -197,6 +177,7 @@ pub struct Semantic {
 /// `Plan.destination`, backed by `tine_names::rename::Substitution`.
 pub struct Rename<'a> {
     destination: &'a str,
+    days: Option<&'a tine_config::date::JournalFormat>,
     substitution: Substitution<'a>,
     /// Each query macro read so far ([`Self::macro_legal`]), held by its
     /// observation (the `Arc` keeps the address from being reused).
@@ -216,6 +197,7 @@ impl<'a> Rename<'a> {
         )]);
         Self {
             destination,
+            days,
             substitution: Substitution::from_keyed(pages, names, days),
             macros: Default::default(),
         }
@@ -226,6 +208,7 @@ impl<'a> Rename<'a> {
     pub fn none(days: Option<&'a tine_config::date::JournalFormat>, names: FileNameFormat) -> Self {
         Self {
             destination: "",
+            days,
             substitution: Substitution::from_keyed(Default::default(), names, days),
             macros: Default::default(),
         }
@@ -272,8 +255,7 @@ impl<'a> Rename<'a> {
 
     /// Lean `Date13.target P D [] s`: a day, else the page key.
     fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
-        self.substitution
-            .days()
+        self.days
             .and_then(|days| days.parse_stem(name))
             .ok_or_else(|| tine_names::page_key(name).into_string())
     }
@@ -311,23 +293,6 @@ fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
         .then(|| respell_page_operand(family, &site.native, name, tag_for))
 }
 
-fn owner_site_kind(site: &Site) -> Option<OwnerSiteKind> {
-    if site.context == Context::OrgHeadlineTag {
-        return Some(OwnerSiteKind::Tag);
-    }
-    match site.kind {
-        SiteKind::Link => Some(OwnerSiteKind::Link),
-        SiteKind::Tag => Some(OwnerSiteKind::Tag),
-        SiteKind::Embed | SiteKind::Title => Some(OwnerSiteKind::Embed),
-        SiteKind::PropertyKey => Some(OwnerSiteKind::PropertyKey),
-        SiteKind::PropertyValue => Some(OwnerSiteKind::PropertyValue),
-        SiteKind::AliasName => Some(OwnerSiteKind::AliasName),
-        SiteKind::MacroArg => Some(OwnerSiteKind::MacroArg),
-        SiteKind::OrgFile => Some(OwnerSiteKind::OrgFile),
-        SiteKind::Task | SiteKind::Priority | SiteKind::Query => None,
-    }
-}
-
 /// Lean `siteResult` (the site only; dispositions are reports, not P2).
 /// Delegates every site spelling decision to `tine_names::rename::propose`.
 fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
@@ -341,7 +306,12 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
     }
     let proposed = if s.kind == SiteKind::Query {
         query_spelling(rename, &s, &n).map(|raw| (n.into_owned(), raw))
-    } else if let Some(owner_kind) = owner_site_kind(&s) {
+    } else {
+        let owner_kind = if s.context == Context::OrgHeadlineTag {
+            SiteKind::Tag
+        } else {
+            s.kind
+        };
         fn flatten<'a>(site: &'a Site, out: &mut Vec<(&'a str, &'a str)>) {
             out.push((&site.name, &site.native));
             for (_, child) in &site.inner {
@@ -351,10 +321,7 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
         let mut inner = Vec::new();
         if matches!(
             owner_kind,
-            OwnerSiteKind::Link
-                | OwnerSiteKind::MacroArg
-                | OwnerSiteKind::PropertyValue
-                | OwnerSiteKind::AliasName
+            SiteKind::Link | SiteKind::MacroArg | SiteKind::PropertyValue | SiteKind::AliasName
         ) {
             for child in kept_inner(rename, &s) {
                 flatten(child, &mut inner);
@@ -384,8 +351,6 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
                 };
                 (name, edit.native)
             })
-    } else {
-        None
     };
     match proposed {
         Some((k, raw)) => Site {

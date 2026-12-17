@@ -9,36 +9,11 @@
 use crate::block_regions::BlockRegions;
 use crate::DocBlock;
 
-/// A validated strict UUID spelling (`8-4-4-4-12` ASCII hex, either case).
-/// Constructed only by [`AuthoredId::parse`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct UuidSpelling<'a>(&'a str);
-
-impl<'a> UuidSpelling<'a> {
-    /// The original validated spelling without case folding.
-    pub fn as_str(&self) -> &'a str {
-        self.0
-    }
-
-    /// ASCII-lowercased spelling for case-insensitive handles.
-    pub fn folded(&self) -> String {
-        self.0.to_ascii_lowercase()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum OperandKind {
-    /// Exact authored or runtime spelling (IPC/preview/exact lookups).
-    Exact,
-    /// Trimmed ASCII-insensitive authored-only handle (CLI handle / block-pages).
-    Handle,
-}
-
 /// Typed lookup operand distinguishing exact authored/runtime spelling from
 /// ASCII-insensitive authored-only handle lookup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdOperand {
-    kind: OperandKind,
+    exact: bool,
     raw: String,
 }
 
@@ -46,7 +21,7 @@ impl IdOperand {
     /// Exact spelling lookup (authored or runtime, case-sensitive).
     pub fn exact(raw: impl Into<String>) -> Self {
         Self {
-            kind: OperandKind::Exact,
+            exact: true,
             raw: raw.into(),
         }
     }
@@ -55,7 +30,7 @@ impl IdOperand {
     /// A runtime block UUID alone never satisfies a handle operand.
     pub fn handle(raw: impl Into<String>) -> Self {
         Self {
-            kind: OperandKind::Handle,
+            exact: false,
             raw: raw.into(),
         }
     }
@@ -72,127 +47,61 @@ impl IdOperand {
 
     /// Whether candidate lookup scans the folded case-insensitive range.
     pub fn is_case_insensitive(&self) -> bool {
-        self.kind == OperandKind::Handle
+        !self.exact
     }
 
     /// Whether a runtime block UUID may satisfy this operand.
     pub fn allows_runtime(&self) -> bool {
-        self.kind == OperandKind::Exact
+        self.exact
     }
 
     /// Whether `authored` satisfies this operand's authored-ID relation.
     pub fn matches_authored(&self, authored: &str) -> bool {
-        match self.kind {
-            OperandKind::Exact => authored == self.raw,
-            OperandKind::Handle => authored.trim().eq_ignore_ascii_case(self.raw.trim()),
+        if self.exact {
+            authored == self.raw
+        } else {
+            authored.trim().eq_ignore_ascii_case(self.raw.trim())
         }
-    }
-
-    /// Whether a runtime `BlockId` text satisfies this operand.
-    pub fn matches_runtime(&self, runtime: &str) -> bool {
-        self.allows_runtime() && runtime == self.raw
     }
 }
 
-/// One projected authored block ID value, preserving exact bytes.
+/// One projected authored block ID value or validated strict UUID spelling.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AuthoredId<'a>(&'a str);
 
-/// Projected authored ID facts from one parsed block record, preserving
-/// first-empty vs absent alongside the primary non-empty claim.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AuthoredIds<'a> {
-    raw_present: Option<&'a str>,
-    primary: Option<AuthoredId<'a>>,
-    first_trimmed: Option<&'a str>,
-}
-
-impl<'a> AuthoredIds<'a> {
-    /// Primary non-empty authored ID (exact bytes for `DocBlock`, trimmed for DTO/regions).
-    pub fn primary(&self) -> Option<AuthoredId<'a>> {
-        self.primary
-    }
-
-    /// First trimmed non-empty authored ID spelling.
-    pub fn first_trimmed(&self) -> Option<&'a str> {
-        self.first_trimmed
-    }
-
-    /// First declared `id` property value, preserving `Some("")` vs `None`.
-    pub fn raw_present(&self) -> Option<&'a str> {
-        self.raw_present
-    }
-
-    /// Whether this record's primary authored ID satisfies `needle`.
-    pub fn matches(&self, needle: &IdOperand) -> bool {
-        self.primary.is_some_and(|id| id.matches(needle))
-    }
-}
-
 impl<'a> AuthoredId<'a> {
-    /// Project authored ID facts from a parsed [`DocBlock`].
-    /// Preserves exact bytes and first-empty vs absent.
-    pub fn of_doc_block(block: &'a DocBlock) -> AuthoredIds<'a> {
-        let raw_present = block.property_value("id");
-        let primary = raw_present.filter(|id| !id.is_empty()).map(Self);
-        let first_trimmed = raw_present.map(str::trim).filter(|id| !id.is_empty());
-        AuthoredIds {
-            raw_present,
-            primary,
-            first_trimmed,
-        }
+    /// Project primary non-empty authored ID from a parsed [`DocBlock`], preserving exact bytes.
+    pub fn of_doc_block(block: &'a DocBlock) -> Option<Self> {
+        block
+            .property_value("id")
+            .filter(|id| !id.is_empty())
+            .map(Self)
     }
 
-    /// Project authored ID facts from parsed [`BlockRegions`].
-    pub fn of_regions(regions: &'a BlockRegions) -> AuthoredIds<'a> {
-        let raw_present = regions.id.as_ref().map(|p| p.value.as_str());
-        let first_trimmed = raw_present.map(str::trim).filter(|id| !id.is_empty());
-        let primary = first_trimmed.map(Self);
-        AuthoredIds {
-            raw_present,
-            primary,
-            first_trimmed,
-        }
+    /// Project trimmed non-empty authored ID from parsed [`BlockRegions`].
+    pub fn of_regions(regions: &'a BlockRegions) -> Option<Self> {
+        regions
+            .id
+            .as_ref()
+            .map(|p| p.value.trim())
+            .filter(|id| !id.is_empty())
+            .map(Self)
     }
 
-    fn of_pairs(pairs: impl Iterator<Item = (&'a str, &'a str)>) -> AuthoredIds<'a> {
-        let mut raw_present = None;
-        let mut first_trimmed = None;
-        for (key, value) in pairs {
-            if !key.trim().eq_ignore_ascii_case("id") {
-                continue;
-            }
-            raw_present.get_or_insert(value);
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                first_trimmed = Some(trimmed);
-                break;
-            }
-        }
-        AuthoredIds {
-            raw_present,
-            primary: first_trimmed.map(Self),
-            first_trimmed,
-        }
-    }
-
-    /// Project authored ID facts from DTO `(key, value)` property pairs.
-    /// Finds the first trimmed non-empty value whose trimmed ASCII-folded key is `"id"`.
-    pub fn of_properties(properties: &'a [(String, String)]) -> AuthoredIds<'a> {
-        Self::of_pairs(properties.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-    }
-
-    /// Project authored ID facts from a flat `[key0, val0, key1, val1, ...]` property slice.
-    pub fn of_flat_properties(entries: &'a [String]) -> AuthoredIds<'a> {
-        Self::of_pairs(
-            entries
-                .chunks_exact(2)
-                .map(|pair| (pair[0].as_str(), pair[1].as_str())),
-        )
+    /// Project first trimmed non-empty authored ID from a flat `[key0, val0, ...]` slice.
+    pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
+        entries.chunks_exact(2).find_map(|pair| {
+            pair[0]
+                .trim()
+                .eq_ignore_ascii_case("id")
+                .then(|| pair[1].trim())
+                .filter(|v| !v.is_empty())
+                .map(Self)
+        })
     }
 
     /// Strict UUID shape check: `8-4-4-4-12` ASCII hexadecimal digits, either case.
-    pub fn parse(raw: &'a str) -> Option<UuidSpelling<'a>> {
+    pub fn parse(raw: &'a str) -> Option<Self> {
         let valid = raw.len() == 36
             && raw.bytes().enumerate().all(|(i, b)| {
                 if matches!(i, 8 | 13 | 18 | 23) {
@@ -201,7 +110,7 @@ impl<'a> AuthoredId<'a> {
                     b.is_ascii_hexdigit()
                 }
             });
-        valid.then_some(UuidSpelling(raw))
+        valid.then_some(Self(raw))
     }
 
     /// Exact projected spelling.
@@ -222,7 +131,7 @@ impl<'a> AuthoredId<'a> {
     /// Whether `block` satisfies `needle` (authored ID, plus runtime UUID when
     /// `needle` permits runtime matching).
     pub fn matches_doc_block(block: &'a DocBlock, needle: &IdOperand) -> bool {
-        Self::of_doc_block(block).matches(needle)
+        Self::of_doc_block(block).is_some_and(|id| id.matches(needle))
             || (needle.allows_runtime() && block.uuid == needle.raw())
     }
 }
@@ -239,7 +148,7 @@ mod tests {
         assert_eq!(AuthoredId::parse(LOWER).map(|u| u.as_str()), Some(LOWER));
         assert_eq!(AuthoredId::parse(UPPER).map(|u| u.as_str()), Some(UPPER));
         assert_eq!(
-            AuthoredId::parse(UPPER).map(|u| u.folded()),
+            AuthoredId::parse(UPPER).map(|u| u.folded_key()),
             Some(LOWER.to_string())
         );
         for bad in [
@@ -262,23 +171,18 @@ mod tests {
         assert!(id.matches(&IdOperand::handle(LOWER)));
         assert!(id.matches(&IdOperand::handle(format!("  {LOWER}  "))));
         assert!(!IdOperand::handle(LOWER).allows_runtime());
-        assert!(!IdOperand::handle(LOWER).matches_runtime(LOWER));
-        assert!(IdOperand::exact(LOWER).matches_runtime(LOWER));
+        assert!(IdOperand::exact(LOWER).allows_runtime());
     }
 
     #[test]
-    fn of_properties_skips_blank_id_rows_and_preserves_present_empty() {
-        let props = vec![
-            ("Id".into(), "   ".into()),
-            ("ID".into(), "  real-id  ".into()),
-        ];
-        let ids = AuthoredId::of_properties(&props);
-        assert_eq!(ids.raw_present(), Some("   "));
-        assert_eq!(ids.first_trimmed(), Some("real-id"));
+    fn of_flat_properties_skips_blank_id_rows() {
+        let props = vec!["Id".into(), "   ".into(), "ID".into(), "  real-id  ".into()];
+        assert_eq!(
+            AuthoredId::of_flat_properties(&props).map(|id| id.as_str()),
+            Some("real-id")
+        );
 
-        let blank_only = vec![("id".into(), "".into())];
-        let ids_blank = AuthoredId::of_properties(&blank_only);
-        assert_eq!(ids_blank.raw_present(), Some(""));
-        assert_eq!(ids_blank.primary(), None);
+        let blank_only = vec!["id".into(), "".into()];
+        assert_eq!(AuthoredId::of_flat_properties(&blank_only), None);
     }
 }

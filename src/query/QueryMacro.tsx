@@ -63,7 +63,7 @@ import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
-import { authored, fromBlockRef as blockPageTarget } from "../names";
+import { authored, fromRow } from "../names";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay, journalClock } from "../journal";
@@ -1335,7 +1335,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  open(blockPageTarget({ page: bh.page, pageKind: bh.kind, path: bh.path }, bh.block.page_preamble ? undefined : authored(bh.block).external), "background");
+                                  open(fromRow({ name: bh.page, pageKind: bh.kind, path: bh.path, block: bh.block.page_preamble ? undefined : authored(bh.block).external }), "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

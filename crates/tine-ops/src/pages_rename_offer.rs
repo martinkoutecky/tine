@@ -6,13 +6,13 @@
 use std::io;
 use tine_store::io_error::load_error;
 
-use tine_names::rename::{
-    released_alias_retarget, select_source, summarize_names, Effect, Retarget, TagUnion,
-};
+use tine_names::rename::{select_source, TagUnion};
 use tine_names::PageId;
 use tine_store::{PageHost, Store};
 
-use super::rename_helpers::{self, AliasEdit, GraphFacts};
+use super::rename_helpers::{
+    self, released_alias_retarget, summarize_names, AliasEdit, Effect, Retarget,
+};
 use super::rename_plan::{name_of, plan_released_rename, plan_rename, RenameBlocked, RenameChoice};
 use super::{error, existing, rename_page_after_inventory, rewrite_refusal, RenameReport};
 
@@ -504,12 +504,7 @@ fn day_move(
                     Some(edit) => release = Some(edit),
                     None => return Ok(refused(reason)),
                 }
-                retargeted = released_alias_retarget(
-                    &graph.names(),
-                    new,
-                    &day_id,
-                    &GraphFacts::for_graph(graph),
-                );
+                retargeted = released_alias_retarget(graph, new, &day_id);
                 None
             }
             Some(first) => Some(dialog_page(graph, first)),

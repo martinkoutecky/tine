@@ -94,30 +94,6 @@ pub fn tine_core::cm_check::Part::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::hash::Hash for tine_core::cm_check::Part
 pub fn tine_core::cm_check::Part::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for tine_core::cm_check::Part
-pub enum tine_core::cm_check::SiteKind
-pub tine_core::cm_check::SiteKind::AliasName
-pub tine_core::cm_check::SiteKind::Embed
-pub tine_core::cm_check::SiteKind::Link
-pub tine_core::cm_check::SiteKind::MacroArg
-pub tine_core::cm_check::SiteKind::OrgFile
-pub tine_core::cm_check::SiteKind::Priority
-pub tine_core::cm_check::SiteKind::PropertyKey
-pub tine_core::cm_check::SiteKind::PropertyValue
-pub tine_core::cm_check::SiteKind::Query
-pub tine_core::cm_check::SiteKind::Tag
-pub tine_core::cm_check::SiteKind::Task
-pub tine_core::cm_check::SiteKind::Title
-impl core::clone::Clone for tine_core::cm_check::SiteKind
-pub fn tine_core::cm_check::SiteKind::clone(&self) -> tine_core::cm_check::SiteKind
-impl core::cmp::Eq for tine_core::cm_check::SiteKind
-impl core::cmp::PartialEq for tine_core::cm_check::SiteKind
-pub fn tine_core::cm_check::SiteKind::eq(&self, &tine_core::cm_check::SiteKind) -> bool
-impl core::fmt::Debug for tine_core::cm_check::SiteKind
-pub fn tine_core::cm_check::SiteKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::cm_check::SiteKind
-pub fn tine_core::cm_check::SiteKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for tine_core::cm_check::SiteKind
-impl core::marker::StructuralPartialEq for tine_core::cm_check::SiteKind
 pub struct tine_core::cm_check::Block
 pub tine_core::cm_check::Block::body: alloc::vec::Vec<tine_core::cm_check::Atom>
 pub tine_core::cm_check::Block::depth: usize
@@ -214,6 +190,7 @@ pub fn tine_core::cm_check::matches(&tine_core::cm_check::Semantic, &tine_core::
 pub fn tine_core::cm_check::observe(&str, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
 pub fn tine_core::cm_check::observe_parsed(&tine_text::doc::Document, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
 pub fn tine_core::cm_check::skip_file(&str, tine_base::format::Format, &str, &str) -> bool
+pub type tine_core::cm_check::SiteKind = tine_names::rename::spelling::SiteKind
 pub mod tine_core::corpus
 pub struct tine_core::corpus::Corpus
 pub tine_core::corpus::Corpus::pages: alloc::vec::Vec<tine_core::corpus::CorpusPage>
@@ -1265,23 +1242,6 @@ impl core::marker::Copy for tine_core::refs::SiteKind
 impl core::marker::StructuralPartialEq for tine_core::refs::SiteKind
 impl serde_core::ser::Serialize for tine_core::refs::SiteKind
 pub fn tine_core::refs::SiteKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub enum tine_core::refs::Unrealized
-pub tine_core::refs::Unrealized::CrossPiece
-pub tine_core::refs::Unrealized::HeadlineTag
-pub tine_core::refs::Unrealized::KeySpelling
-pub tine_core::refs::Unrealized::LinkLabel
-pub tine_core::refs::Unrealized::MacroLink
-pub tine_core::refs::Unrealized::NativeSpelling
-pub tine_core::refs::Unrealized::PropertyKey
-pub tine_core::refs::Unrealized::StoredQuery
-impl core::clone::Clone for tine_core::refs::Unrealized
-pub fn tine_core::refs::Unrealized::clone(&self) -> tine_core::refs::Unrealized
-impl core::cmp::Eq for tine_core::refs::Unrealized
-impl core::cmp::PartialEq for tine_core::refs::Unrealized
-pub fn tine_core::refs::Unrealized::eq(&self, &tine_core::refs::Unrealized) -> bool
-impl core::fmt::Debug for tine_core::refs::Unrealized
-pub fn tine_core::refs::Unrealized::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::refs::Unrealized
 pub struct tine_core::refs::RenameFormat<'a>
 pub tine_core::refs::RenameFormat::days: core::option::Option<&'a tine_config::date::JournalFormat>
 pub tine_core::refs::RenameFormat::names: tine_config::FileNameFormat
@@ -1327,6 +1287,7 @@ pub fn tine_core::refs::rename_rewrite_keyed<'f>(&str, bool, &std::collections::
 pub fn tine_core::refs::rename_rewrite_recording<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
 pub fn tine_core::refs::rename_target_needs_report_or_write(&str, bool, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_core::refs::RenameFormat<'_>) -> bool
 pub fn tine_core::refs::same_page(&str, &str) -> bool
+pub type tine_core::refs::Unrealized = tine_names::rename::spelling::SiteRefusal
 pub mod tine_core::render_facets
 pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool

@@ -681,6 +681,7 @@ impl ChangeFeed {
                 *self.journal_ids.lock().unwrap() = tine_names::DayIndex::from_entries(
                     &journals_dir,
                     self.graph.list_pages_shared().as_ref(),
+                    false,
                 );
             }
             // Under the writer, so a panic that reached it would poison every
@@ -704,7 +705,7 @@ impl ChangeFeed {
             }
             _ => {
                 *self.journal_ids.lock().unwrap() =
-                    tine_names::DayIndex::from_entries(&journals_dir, snapshot.list.iter())
+                    tine_names::DayIndex::from_entries(&journals_dir, snapshot.list.iter(), false)
             }
         }
         self.graph.adopt_name_index(

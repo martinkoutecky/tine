@@ -5,7 +5,7 @@ import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { InlineText } from "../render";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { fromBlockRef as blockPageTarget } from "../names";
+import { fromRow } from "../names";
 import { cellText, type Row } from "./queryMacroSupport";
 
 /** The legacy `:table? true` list view of a query's block results (OG `query-table`): a
@@ -47,18 +47,18 @@ export function QueryLegacyTable(props: {
                       class="qt-page"
                       onClick={(e) => {
                         e.stopPropagation();
-                        open(blockPageTarget({ page: r.page, pageKind: r.kind, path: r.path }), whereOf(e));
+                        open(fromRow({ name: r.page, pageKind: r.kind, path: r.path }), whereOf(e));
                       }}
                       onMouseDown={linkMouseDown}
                       onAuxClick={(e) => {
                         e.stopPropagation();
-                        linkAuxClick(e, () => open(blockPageTarget({ page: r.page, pageKind: r.kind, path: r.path }), "background"));
+                        linkAuxClick(e, () => open(fromRow({ name: r.page, pageKind: r.kind, path: r.path }), "background"));
                       }}
                       onContextMenu={(e) => {
                         if (!shouldOpenTextContextMenu(e.target)) return;
                         e.preventDefault();
                         e.stopPropagation();
-                        openPageContextMenu(e.clientX, e.clientY, blockPageTarget({ page: r.page, pageKind: r.kind, path: r.path || undefined }));
+                        openPageContextMenu(e.clientX, e.clientY, fromRow({ name: r.page, pageKind: r.kind, path: r.path || undefined }));
                       }}
                     >
                       {r.page}

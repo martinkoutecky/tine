@@ -4,7 +4,7 @@ import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
-import { fromBlockRef, fromStoredRoute, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
+import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
@@ -237,6 +237,7 @@ function useEnsurePage(
   enabled: () => boolean,
   followInventory = false,
   promote?: (card: SidebarPage) => void,
+  pendingCard?: () => SidebarPage,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
@@ -277,8 +278,9 @@ function useEnsurePage(
           : "Could not load this sidebar page. Collapse and expand to retry.");
       };
       if (pending) {
-        if (!promote) return failed();
-        untrack(() => void admitWrittenRoute(n, live, promote, wait, card => claimSidebarSlot(selection as SidebarPage, card)).catch(failed));
+        if (!promote || !pendingCard) return failed();
+        const pendingItem = pendingCard();
+        untrack(() => void admitWrittenRoute(n, live, promote, wait, card => claimSidebarSlot(pendingItem, card)).catch(failed));
         return;
       }
       const read = (): Promise<Parameters<typeof ensurePageLoaded>[0] | null> => {
@@ -416,7 +418,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(fromStoredRoute(p())))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(fromRow(p())))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>
@@ -435,7 +437,7 @@ function PageItem(props: {
 }): JSX.Element {
   let toggle: HTMLButtonElement | undefined;
   const { page, loadError } = useEnsurePage(
-    () => fromStoredRoute(props.item),
+    () => fromRow(props.item),
     () => !props.collapsed,
     true,
     (card) => {
@@ -444,6 +446,7 @@ function PageItem(props: {
       placeSidebarPage(card, props.item);
       if (focused) focusDisclosure(sidebarSurface(card), doc, true);
     },
+    () => props.item,
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -456,8 +459,8 @@ function PageItem(props: {
           if (props.item.written || rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          openAt(fromStoredRoute(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
-        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(fromStoredRoute(props.item), "background"); })}>
+          openAt(fromRow(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
+        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(fromRow(props.item), "background"); })}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item.written ? undefined : props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -503,7 +506,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => fromBlockRef(props.item),
+    () => fromRow({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path }),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so
@@ -536,7 +539,7 @@ function BlockItem(props: {
     const ref = blockPositionRef(blockRef(aid));
     const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
     if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
-    else openAt({ ...fromBlockRef(ref, ref.uuid), ...at }, where);
+    else openAt({ ...fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), ...at }, where);
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -547,7 +550,7 @@ function BlockItem(props: {
         </button>
         <a
           class="rs-item-title"
-          onClick={() => rowReorderClickSuppressed() || openAt(fromBlockRef(props.item, props.item.uuid), "here", { show: "in-page" })}
+          onClick={() => rowReorderClickSuppressed() || openAt(fromRow({ name: props.item.page, pageKind: props.item.pageKind, path: props.item.path, block: props.item.uuid }), "here", { show: "in-page" })}
           title={t("right-sidebar-on", { page: String(props.item.page) })}
         >
           {title()}

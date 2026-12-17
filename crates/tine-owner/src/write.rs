@@ -23,7 +23,7 @@ use tine_store::{
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
-use crate::claimants::{named_page, resolve_write_page};
+use crate::claimants::{resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
 use crate::handles::{
     block_at, block_at_mut, handle, handle_of, is_org, resolve_on, stale, walk, Handle,
@@ -428,13 +428,22 @@ pub(crate) fn creation_turn(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<(Target<'static>, Option<PageTurn<'static>>), ErrorBody> {
-    let named = named_page(slot, graph, name);
-    if !named.is_absent() {
+) -> Result<
+    (
+        Result<Target<'static>, tine_names::Refusal>,
+        Option<PageTurn<'static>>,
+    ),
+    ErrorBody,
+> {
+    let named = resolve_write_or_create(slot, graph, name);
+    if !named.as_ref().is_ok_and(Target::is_absent) {
         return Ok((named, None));
     }
     let turn = graph_turn(slot)?;
-    Ok((named_page(slot, &whole_graph(slot)?, name), Some(turn)))
+    Ok((
+        resolve_write_or_create(slot, &whole_graph(slot)?, name),
+        Some(turn),
+    ))
 }
 
 /// One write: wait for the page's turn, flush, read through the host, compute,

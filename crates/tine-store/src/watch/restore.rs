@@ -114,6 +114,7 @@ impl WatchHandle {
             *self.core.journal_ids.lock().unwrap() = tine_names::DayIndex::from_entries(
                 &self.core.graph.current_config().journals_dir,
                 self.core.graph.list_pages_shared().as_ref(),
+                false,
             );
             self.core.changes.rev()
         } else {

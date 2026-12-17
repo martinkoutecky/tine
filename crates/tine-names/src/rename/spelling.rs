@@ -81,7 +81,7 @@ impl TagForm {
     }
 }
 
-/// The kind of a non-query rename site presented to [`propose`].
+/// The kind of a rename site (shared by the spelling owner and P2 observation).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SiteKind {
     Link,
@@ -89,9 +89,13 @@ pub enum SiteKind {
     Embed,
     PropertyKey,
     PropertyValue,
-    AliasName,
+    Task,
+    Priority,
+    Query,
     MacroArg,
     OrgFile,
+    Title,
+    AliasName,
 }
 
 /// A parsed rename site described by its reader-supplied coordinates and context.
@@ -153,12 +157,16 @@ impl ProposedEdit {
     }
 }
 
-/// Why [`propose`] refused to rewrite a covered site (O7).
+/// Why a covered substitution could not be faithfully realized in native syntax,
+/// or (`KeySpelling`) was written in key spelling (O7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SiteRefusal {
     HeadlineTag,
     PropertyKey,
+    StoredQuery,
+    CrossPiece,
     MacroLink,
+    KeySpelling,
     LinkLabel,
     NativeSpelling,
 }
@@ -223,7 +231,8 @@ pub fn propose(
                 })
             }
         }
-        SiteKind::Embed => Ok(ProposedEdit::at(site, to.to_owned())),
+        SiteKind::Embed | SiteKind::Title => Ok(ProposedEdit::at(site, to.to_owned())),
+        SiteKind::Task | SiteKind::Priority | SiteKind::Query => Err(SiteRefusal::NativeSpelling),
     }
 }
 

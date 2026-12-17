@@ -37,7 +37,7 @@ import { type Paint, shownInline, timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { PageRefCue, describeWritten, fromBlockRef, fromRow, isGuide, resolveGuideLinkName } from "../names";
+import { PageRefCue, describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -1246,7 +1246,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(id, g);
-          linkAuxClick(e, () => open(fromBlockRef(ref, ref.uuid), "background"));
+          linkAuxClick(e, () => open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1284,7 +1284,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          open(fromBlockRef(ref, ref.uuid), where, { source: pane?.paneId, show: "ref" });
+          open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({id}))</>}>

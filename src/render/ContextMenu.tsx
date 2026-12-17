@@ -18,7 +18,7 @@ import { pushToast } from "../toasts";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
-import { fromBlockRef, fromFile, fromRow, isGuide, matches } from "../names";
+import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
 import { loadedDayDestination, type PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
@@ -657,7 +657,7 @@ function BlockRefMenu(props: {
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
-  const block = () => fromBlockRef(props, props.uuid);
+  const block = () => fromRow({ name: props.page, pageKind: props.pageKind, path: props.path, block: props.uuid });
   const items = [
     { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(block(), "sidebar") },
     { label: msg("context-menu-ui-go-to-block"), run: () => open(block(), "here", { show: "in-page" }) },

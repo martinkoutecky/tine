@@ -32,7 +32,7 @@
 import { blockRef, node } from "../document";
 import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
-import { fromBlockRef as blockPageTarget, fromRow, isGuide, resolveForPlacement } from "../names";
+import { fromRow, isGuide, resolveForPlacement } from "../names";
 import type { PaneRouter } from "./router";
 import type { PageTarget, Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
@@ -176,7 +176,7 @@ async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where
 function loadedBlock(id: string): OpenTarget | null {
   if (!node(id)) return null;
   const ref = blockRef(id);
-  return blockPageTarget(ref, ref.uuid);
+  return fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid });
 }
 
 /** The page route of the focused pane, or of a route snapshot the caller already read. O(1), no I/O. */

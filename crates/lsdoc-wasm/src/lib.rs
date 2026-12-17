@@ -1221,9 +1221,7 @@ pub fn link_anchor_route(dest: &str) -> u32 {
 /// orders are `src/names/link.ts`'s. These modes return `Link` JSON.
 /// PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
 /// the owner in `link` without a protocol, returning a name or empty string.
-/// Modes 10–21 multiplex the remaining `tine_names::link` operations over the
-/// same ABI (`v`, optional `protocol`, optional `link`, `origin` flags) so the
-/// wasm export surface stays compact. Invalid requests return `null`.
+/// Invalid requests return `null`.
 #[wasm_bindgen]
 pub fn local_target_json(
     url_type: u32,
@@ -1234,79 +1232,7 @@ pub fn local_target_json(
 ) -> String {
     use lsdoc::ast::Url;
     use std::mem::take;
-    use tine_names::link::{
-        asset_destination, browser_handoff, classify, external_pdf_path, file_link_target,
-        file_path_url, has_web_url_prefix, link_scheme, media_http_allowed, preview_resource,
-        relative_pdf_url_parts, resolve_file, AssetName, Destination, FileTarget, Origin,
-        OutsideReason, Route,
-    };
-    if url_type >= 10 {
-        #[inline(never)]
-        fn tagged(tag: char, s: &str) -> String {
-            let mut out = String::with_capacity(1 + s.len());
-            out.push(tag);
-            out.push_str(s);
-            out
-        }
-        let proto = protocol.as_deref().unwrap_or("");
-        let lnk = link.as_deref().unwrap_or("");
-        let flag = |b: bool| if b { "1" } else { "" }.into();
-        return match url_type {
-            10 => flag(has_web_url_prefix(&v)),
-            11 => flag(media_http_allowed(&v, proto, origin != 0)),
-            12 => browser_handoff(
-                &v,
-                protocol.as_deref(),
-                origin & 1 != 0,
-                link.as_deref(),
-                origin & 2 != 0,
-            )
-            .err()
-            .unwrap_or_default(),
-            13 => AssetName::export_url(&v).unwrap_or_default(),
-            14 => file_link_target(&v)
-                .map(|t| {
-                    let (tag, path) = match t {
-                        FileTarget::Graph { path } => ('g', path),
-                        FileTarget::Outside {
-                            reason: OutsideReason::Absolute,
-                            path,
-                        } => ('a', path),
-                        FileTarget::Outside {
-                            reason: OutsideReason::Escapes,
-                            path,
-                        } => ('e', path),
-                    };
-                    tagged(tag, &path)
-                })
-                .unwrap_or_default(),
-            15 => {
-                let route = match origin {
-                    2 => Route::OutsideFile {
-                        path: v,
-                        reason: OutsideReason::Absolute,
-                    },
-                    1 => Route::OutsideFile {
-                        path: v,
-                        reason: OutsideReason::Escapes,
-                    },
-                    _ => Route::GraphFile { path: v },
-                };
-                resolve_file(&route, lnk).unwrap_or_default()
-            }
-            16 => file_path_url(&v),
-            17 => external_pdf_path(&v).unwrap_or_default(),
-            18 => relative_pdf_url_parts(&v, origin == 2, proto, lnk).unwrap_or_default(),
-            19 => match preview_resource(&v) as u32 {
-                0 => "0".into(),
-                1 => "1".into(),
-                _ => "2".into(),
-            },
-            20 => link_scheme(&v).unwrap_or_default(),
-            21 => asset_destination(&v),
-            _ => "null".into(),
-        };
-    }
+    use tine_names::link::{classify, Destination, Origin};
     // The order `src/names/link.ts` sends.
     const ORIGINS: [Origin; 7] = [
         Origin::MdLink,
@@ -1345,6 +1271,108 @@ pub fn local_target_json(
     classify(dest, origin).to_json()
 }
 
+#[wasm_bindgen]
+pub fn link_has_web_prefix(dest: &str) -> bool {
+    tine_names::link::has_web_url_prefix(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_media_http_allowed(value: &str, protocol: &str, has_host: bool) -> bool {
+    tine_names::link::media_http_allowed(value, protocol, has_host)
+}
+
+#[wasm_bindgen]
+pub fn link_browser_handoff(
+    dest: &str,
+    confirmed_scheme: Option<String>,
+    same_origin: bool,
+    resolved_href: Option<String>,
+    valid_url: bool,
+) -> String {
+    tine_names::link::browser_handoff(
+        dest,
+        confirmed_scheme.as_deref(),
+        same_origin,
+        resolved_href.as_deref(),
+        valid_url,
+    )
+    .err()
+    .unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn link_published_asset_url(name: &str) -> Option<String> {
+    tine_names::link::AssetName::export_url(name)
+}
+
+#[wasm_bindgen]
+pub fn link_file_target(dest: &str) -> Option<String> {
+    use tine_names::link::{FileTarget, OutsideReason};
+    tine_names::link::file_link_target(dest).map(|t| match t {
+        FileTarget::Graph { path } => format!("g{path}"),
+        FileTarget::Outside { reason, path } => format!(
+            "{}{path}",
+            if reason == OutsideReason::Absolute {
+                'a'
+            } else {
+                'e'
+            }
+        ),
+    })
+}
+
+#[wasm_bindgen]
+pub fn link_resolve_file(kind: &str, path: String, root: &str) -> String {
+    use tine_names::link::{OutsideReason, Route};
+    let route = match kind {
+        "absolute" => Route::OutsideFile {
+            path,
+            reason: OutsideReason::Absolute,
+        },
+        "escapes" => Route::OutsideFile {
+            path,
+            reason: OutsideReason::Escapes,
+        },
+        _ => Route::GraphFile { path },
+    };
+    tine_names::link::resolve_file(&route, root).unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn link_file_path_url(path: &str) -> String {
+    tine_names::link::file_path_url(path)
+}
+
+#[wasm_bindgen]
+pub fn link_external_pdf_path(dest: &str) -> Option<String> {
+    tine_names::link::external_pdf_path(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_relative_pdf_url(
+    dest: &str,
+    is_absolute: bool,
+    target_path: &str,
+    root: &str,
+) -> Option<String> {
+    tine_names::link::relative_pdf_url_parts(dest, is_absolute, target_path, root)
+}
+
+#[wasm_bindgen]
+pub fn link_preview_resource(dest: &str) -> u32 {
+    tine_names::link::preview_resource(dest) as u32
+}
+
+#[wasm_bindgen]
+pub fn link_scheme_name(dest: &str) -> Option<String> {
+    tine_names::link::link_scheme(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_asset_destination(name: &str) -> String {
+    tine_names::link::asset_destination(name)
+}
+
 /// Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
 #[wasm_bindgen]
 pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
@@ -1354,12 +1382,13 @@ pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
 /// PDF identity with the existing preview/native suffix policy. O(filename bytes).
 #[wasm_bindgen]
 pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
+    use tine_ops::pdf_key::PdfSuffix;
     tine_ops::pdf_key::asset_key(
         filename,
         if preview {
-            tine_ops::pdf_key::PdfSuffix::Preview
+            PdfSuffix::Preview
         } else {
-            tine_ops::pdf_key::PdfSuffix::Native
+            PdfSuffix::Native
         },
     )
 }
@@ -1379,9 +1408,7 @@ pub fn tag_member_key(trimmed: &str) -> String {
 /// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
 #[wasm_bindgen]
 pub fn dto_authored_id(entries: Vec<String>) -> Option<String> {
-    tine_text::authored::AuthoredId::of_flat_properties(&entries)
-        .first_trimmed()
-        .map(str::to_owned)
+    tine_text::authored::AuthoredId::of_flat_properties(&entries).map(|id| id.as_str().to_owned())
 }
 
 /// Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.

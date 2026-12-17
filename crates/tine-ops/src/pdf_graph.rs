@@ -137,12 +137,8 @@ fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, Fil
     }
     // A page found by name under another file name (an encoded one: `%`,
     // `#`, ...) is written over its current text, not created.
-    let dest = store
-        .plan_view()
-        .map_err(load_error)?
-        .names()
-        .destination(&tine_names::Operation::GeneratedPdf { name })
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.to_string()))?;
+    let view = store.plan_view().map_err(load_error)?;
+    let dest = view.resolve(&tine_names::generated_pdf(name));
     if let Some(id) = dest.claimant() {
         let existing = optional(store, &id.file())?;
         Ok((id.clone(), existing))

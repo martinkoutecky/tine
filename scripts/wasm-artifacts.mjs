@@ -46,7 +46,8 @@ export const wasmArtifacts = [
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
   // Outline paste identity measured 4,977,785 core bytes on the merge.
   // Shared authored lines and native breadcrumb labels measured 4,985,018 core bytes on the merge.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_960_844 },
+  // Replacing hand-written introsort in PhysicalClaims/DayIndex with slice::sort_unstable_by measured 4,964,845 core bytes.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_966_845 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

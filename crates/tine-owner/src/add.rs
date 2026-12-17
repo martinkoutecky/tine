@@ -75,7 +75,12 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
         let (named, held) = creation_turn(slot, &graph, name)?;
-        (crate::claimants::write_target(named, name)?, held)
+        let target = named.map_err(|r| crate::claimants::destination_error(name, r))?;
+        let id = target
+            .file_or_proposed_path()
+            .cloned()
+            .ok_or_else(|| crate::verbs::not_found(format!("no page is named `{name}`")))?;
+        (id, held)
     } else {
         let day = parse_journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
         (journal_write_page(slot, &graph, day)?, None)

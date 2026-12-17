@@ -84,8 +84,14 @@ impl Graph {
     ) -> Option<Vec<PageEntry>> {
         let cache = self.derived.find_entry_cache.read().unwrap();
         let (g, index) = cache.as_ref()?;
-        (*g == gen && (index.has_kind(kind) || index.entries.has_discovered_bucket(name, kind)))
-            .then(|| index.entries.discovered_claimants(name, kind))
+        if *g != gen {
+            return None;
+        }
+        if index.has_kind(kind) {
+            Some(index.entries.discovered_claimants(name, kind))
+        } else {
+            index.entries.discovered_bucket(name, kind)
+        }
     }
 
     #[cfg(test)]
@@ -407,12 +413,9 @@ impl Graph {
             let Some((g, index)) = cache.as_mut() else {
                 return;
             };
-            let known = index.entries.has_discovered_bucket(&entry.name, entry.kind)
-                && index
-                    .entries
-                    .discovered_claimants(&entry.name, entry.kind)
-                    .iter()
-                    .any(|candidate| candidate.path == entry.path);
+            let known = index
+                .entries
+                .has_discovered_entry(&entry.name, entry.kind, &entry.path);
             if *g != gen
                 || known
                 || !fs::symlink_metadata(&entry.path).is_ok_and(|meta| meta.is_file())

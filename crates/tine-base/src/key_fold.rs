@@ -90,6 +90,18 @@ pub fn fold_case(text: &str) -> String {
     text.to_lowercase().nfc().collect()
 }
 
+/// Borrow the folded page key of `name`, writing ASCII into `scratch` without allocating.
+pub fn fold_into<'a>(name: &str, scratch: &'a mut String) -> std::borrow::Cow<'a, str> {
+    let kept = key_boundary(name);
+    if kept.is_ascii() {
+        scratch.clear();
+        scratch.extend(kept.bytes().map(|b| b.to_ascii_lowercase() as char));
+        std::borrow::Cow::Borrowed(scratch.as_str())
+    } else {
+        std::borrow::Cow::Owned(fold_case(kept))
+    }
+}
+
 /// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
 /// then one slash at each end go. The written date reader reads this, so a
 /// date reading factors through the key. Borrows a subslice without allocating.

@@ -70,24 +70,8 @@ pub struct Site {
 }
 
 /// Why a covered substitution did not have a faithful native spelling, or
-/// (`KeySpelling`) had one only in key spelling.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Unrealized {
-    HeadlineTag,
-    /// A property key cannot hold the new name (left as it is).
-    PropertyKey,
-    StoredQuery,
-    CrossPiece,
-    MacroLink,
-    /// O7: "a property key is written in key spelling (lower-cased,
-    /// whitespace hyphenated), reported when that differs from the new name".
-    /// The key is rewritten.
-    KeySpelling,
-    /// No faithful label spelling or contiguous name run; left and reported (O7).
-    LinkLabel,
-    /// O7: this reference's native syntax cannot spell the new name.
-    NativeSpelling,
-}
+/// (`KeySpelling`) had one only in key spelling. Owned by `tine_names::rename::SiteRefusal`.
+pub type Unrealized = SiteRefusal;
 
 /// The kind of a reported name site (the model's `SiteKind`, the kinds a
 /// report can carry: task markers and priorities are fixed sites, O2).
@@ -326,7 +310,7 @@ impl<'a> Renames<'a> {
                 Some(proposed.replacement)
             }
             Err(refusal) => {
-                self.miss(miss_range, unrealized_for(refusal), kind);
+                self.miss(miss_range, refusal, kind);
                 None
             }
         }
@@ -802,16 +786,6 @@ fn property_edits(
         .collect()
 }
 
-fn unrealized_for(refusal: SiteRefusal) -> Unrealized {
-    match refusal {
-        SiteRefusal::HeadlineTag => Unrealized::HeadlineTag,
-        SiteRefusal::PropertyKey => Unrealized::PropertyKey,
-        SiteRefusal::MacroLink => Unrealized::MacroLink,
-        SiteRefusal::LinkLabel => Unrealized::LinkLabel,
-        SiteRefusal::NativeSpelling => Unrealized::NativeSpelling,
-    }
-}
-
 /// The edits of one block, in its raw offsets (unsettled).
 /// Every site spelling and read-back decision delegates to
 /// `tine_names::rename::propose` and `tine_names::rename::propose_query_macro`.
@@ -1078,7 +1052,7 @@ fn propose_link_site<'a>(
             }
             Err(refusal) => renames.miss(
                 range.start + label.label.start..range.start + label.label.end,
-                unrealized_for(refusal),
+                refusal,
                 report_kind,
             ),
         }
@@ -1630,7 +1604,7 @@ mod tests {
     #[test]
     fn proposal_reports_each_unrealized_covered_site() {
         use super::SiteKind as K;
-        use super::Unrealized::*;
+        use tine_names::rename::SiteRefusal::*;
         // Model r6 O7: a key respelled into key spelling is reported as such
         // (slice 2; it was `PropertyKey`, which now means a key that cannot
         // hold the new name), and every site carries its kind.

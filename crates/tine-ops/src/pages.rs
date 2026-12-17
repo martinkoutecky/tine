@@ -23,7 +23,7 @@ pub use rename_offer::{
 };
 #[path = "pages_rename_helpers.rs"]
 mod rename_helpers;
-pub use rename_helpers::AliasEdit;
+pub use rename_helpers::{AliasEdit, Effect, Retarget};
 #[path = "pages_refusal.rs"]
 mod refusal;
 #[path = "pages_rename_report.rs"]
@@ -84,17 +84,16 @@ pub fn source_path_for_os_handoff(
             PageReadError::Store(StoreError::InvalidTarget("invalid page path".into()))
         })?
     } else {
-        let op = match kind {
-            PageKind::Page => tine_names::Operation::PersistedPage { name },
-            PageKind::Journal => tine_names::Operation::PersistedJournal { name },
+        let addr = match kind {
+            PageKind::Page => tine_names::persisted_page(name),
+            PageKind::Journal => tine_names::persisted_journal(name),
         };
         store
             .whole_graph()
             .map_err(PageReadError::Load)?
-            .names()
-            .destination(&op)
-            .ok()
-            .and_then(|dest| dest.file_or_proposal().cloned())
+            .resolve(&addr)
+            .file_or_proposed_path()
+            .cloned()
             .expect("resolved page has an owner or proposal")
     };
     store
@@ -263,7 +262,7 @@ pub fn rename_affects_texts(
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     let config = store.config();
     let days = config.config.journal_format();
-    let substitution = tine_names::rename::Substitution::for_namespace(
+    let map = tine_names::rename::Substitution::namespace_map(
         old,
         new,
         owned
@@ -271,17 +270,15 @@ pub fn rename_affects_texts(
             .iter()
             .filter(|entry| !entry.is_journal)
             .map(|entry| entry.name.as_str()),
-        config.file_name_format,
-        Some(&days),
     );
     let format = refs::RenameFormat::new(config.file_name_format, &days);
     Ok(texts
         .iter()
         .map(|text| {
             let after = if text.pre_block {
-                refs::rename_pre_block(&text.raw, text.org, substitution.pages(), format, None)
+                refs::rename_pre_block(&text.raw, text.org, &map, format, None)
             } else {
-                refs::rename_block_raw(&text.raw, text.org, substitution.pages(), format, None)
+                refs::rename_block_raw(&text.raw, text.org, &map, format, None)
             };
             after != text.raw
         })
@@ -290,23 +287,6 @@ pub fn rename_affects_texts(
 
 fn physical(target: &Target<'_>) -> Vec<PageId> {
     target.all_claimants()
-}
-
-fn validate_target(ids: &[PageId], expected_path: Option<&str>) -> io::Result<()> {
-    if ids.len() > 1 {
-        let mut paths: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
-        paths.sort_unstable();
-        return Err(RewriteBlocked::DuplicateFiles { files: paths }.error());
-    }
-    if let Some(expected) = expected_path.filter(|path| !path.trim().is_empty()) {
-        if ids.first().is_none_or(|id| id.as_str() != expected) {
-            return Err(RewriteBlocked::StaleSource {
-                file: expected.into(),
-            }
-            .error());
-        }
-    }
-    Ok(())
 }
 
 fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
@@ -780,7 +760,8 @@ fn rename_transaction<'s>(
             && (org || marked)
             && std::panic::catch_unwind(|| {
                 tine_core::model::page_title_from_header(&content, syntax).is_some_and(|title| {
-                    tine_names::rename::map_site_in(&title, &lookup, Some(&days))
+                    tine_names::rename::Substitution::from_borrowed(&lookup, Some(&days))
+                        .map_site(&title)
                         .is_some_and(|new| org || new != title)
                 })
             })
@@ -991,9 +972,8 @@ fn commit_config_after(
     // O8: settings follow O1, the rename's one name map (namespace prefix,
     // days pinned), so a name under the source that only a setting holds
     // follows too.
-    let renamed = |name: &str| {
-        tine_names::rename::map_site_in(name, lookup, Some(days)).map(std::borrow::Cow::into_owned)
-    };
+    let subst = tine_names::rename::Substitution::from_borrowed(lookup, Some(days));
+    let renamed = |name: &str| subst.map_site(name).map(std::borrow::Cow::into_owned);
     match commit_config(store, &renamed, merged_old, merged_old.map(|_| days)) {
         Ok(step) => {
             report.home_page = step.home;

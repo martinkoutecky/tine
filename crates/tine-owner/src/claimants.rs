@@ -19,6 +19,15 @@ pub fn plan_view(slot: &impl Binding) -> Result<tine_store::PlanView, ErrorBody>
         .map_err(|e| graph_load_failed(slot.log(), e))
 }
 
+pub(crate) fn destination_error(name: &str, refusal: tine_names::Refusal) -> ErrorBody {
+    match refusal {
+        tine_names::Refusal::AmbiguousClaimants(ids) => several_claimants(name, &ids, false),
+        tine_names::Refusal::AmbiguousAliases(owners) => several_claimants(name, &owners, true),
+        tine_names::Refusal::NotFound => not_found(format!("no page is named `{name}`")),
+        other => refused("store", None, other.to_string()),
+    }
+}
+
 /// The claimant of a name for a write that needs an existing page. Unlike a
 /// read's preferred claimant, a write never chooses among twins. Several files
 /// claiming `name` (or several pages declaring it as an alias) refuse
@@ -29,23 +38,13 @@ pub fn resolve_write_page(
     name: &str,
 ) -> Result<PageId, ErrorBody> {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-    match graph
+    let dest = graph
         .names()
         .destination(&tine_names::Operation::CliWrite { name })
-    {
-        Ok(dest) => dest
-            .existing()
-            .cloned()
-            .ok_or_else(|| not_found(format!("no page is named `{name}`"))),
-        Err(tine_names::Refusal::AmbiguousClaimants(ids)) => {
-            Err(several_claimants(name, &ids, false))
-        }
-        Err(tine_names::Refusal::AmbiguousAliases(owners)) => {
-            Err(several_claimants(name, &owners, true))
-        }
-        Err(tine_names::Refusal::NotFound) => Err(not_found(format!("no page is named `{name}`"))),
-        Err(other) => Err(refused("store", None, other.to_string())),
-    }
+        .map_err(|r| destination_error(name, r))?;
+    dest.file()
+        .cloned()
+        .ok_or_else(|| not_found(format!("no page is named `{name}`")))
 }
 
 /// The rewrite owner's file selection in the CLI's reply vocabulary.
@@ -62,41 +61,17 @@ pub fn named_rewrite_page(graph: &WholeGraph, name: &str) -> Result<Option<PageI
     Err(body)
 }
 
-/// Admit the name resolver's sole owner or proposed file for a write.
-pub(crate) fn write_target(target: Target<'_>, name: &str) -> Result<PageId, ErrorBody> {
-    if target.is_existing() && !target.alternates().is_empty() {
-        return Err(several_claimants(name, &target.all_claimants(), false));
-    }
-    if target.is_alias() {
-        let owners = target.alias_owners();
-        if owners.len() > 1 {
-            return Err(several_claimants(name, owners, true));
-        }
-        return Ok(owners[0].clone());
-    }
-    target
-        .file_or_proposed_path()
-        .cloned()
-        .ok_or_else(|| not_found(format!("no page is named `{name}`")))
-}
-
 /// What `name` names for a command that creates its page when nothing claims it.
-pub(crate) fn named_page(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Target<'static> {
+pub(crate) fn resolve_write_or_create(
+    slot: &impl Binding,
+    graph: &WholeGraph,
+    name: &str,
+) -> Result<Target<'static>, tine_names::Refusal> {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-    let resolved = graph.resolve(&tine_names::persisted_page(name));
-    if resolved.is_absent()
-        && slot
-            .store()
-            .config()
-            .journal_format()
-            .absent_link_is_journal(name)
-    {
-        crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-        return graph
-            .resolve(&tine_names::persisted_journal(name))
-            .into_owned();
-    }
-    resolved.into_owned()
+    graph
+        .names()
+        .destination(&tine_names::Operation::CliWriteOrCreate { name })
+        .map(Target::into_owned)
 }
 
 /// The journal file a write to `day` lands in; a day several files claim
