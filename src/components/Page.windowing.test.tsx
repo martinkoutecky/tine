@@ -111,7 +111,7 @@ it.each([false, true])("BIGLOAD-090: opening a 2,000-block page (read-only: %s) 
   } finally { dispose(); }
 });
 
-it("opening a 2,000-child foldable page keeps blockPageReadOnly bounded by drawn rows, not foldable descendants", async () => {
+it("opening a 2,000-child foldable page asks blockPageReadOnly fewer times than develop did (345)", async () => {
   const readOnlyAsks = vi.spyOn(documentApi, "blockPageReadOnly");
   const { host, dispose } = await mount(2000, true, false, undefined, true);
   try {
