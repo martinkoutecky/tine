@@ -5,7 +5,7 @@ import { commentFromEditor } from "../comments";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
 import type { CollapseSurfaceApi } from "../render";
-import { rowPosition, selectAtPosition } from "../render/block/embedRowHost";
+import { rowPosition, rowPositionOf, selectAtPosition } from "../render/block/embedRowHost";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";
@@ -101,10 +101,12 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     "editor/select-block-down": () => t.atEdge(1) && select(selectBlock),
     "editor/select-embedding-block": () => {
       if (!t.embedExit) return false;
-      publish();
       // Selection belongs to the embed's containing outline (a nested embed's host included).
       const host = t.element().closest(".embed-block, .embed-page")?.closest<HTMLElement>(".ls-block");
-      selectBlock(t.embedExit.hostBlockId, null, t.embedExit.hostSurface);
+      const pos = rowPositionOf(host);
+      if (!pos) return false;
+      publish();
+      selectAtPosition(pos);
       host?.querySelector<HTMLElement>(":scope > .block-main")?.scrollIntoView?.({ block: "nearest" });
       return true;
     },

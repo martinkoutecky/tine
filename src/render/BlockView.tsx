@@ -39,7 +39,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
+import { isSelected, registerOutlineBlankZone, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -1366,7 +1366,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         // right-sidebar copies must never synthesize it.
         if (
           !prev && !outlineScope
-          && (surfaceKey === "main" || surfaceKey.startsWith("pane:"))
+          && surfacePane(surfaceKey) !== null
           && pageByName(node().page)?.roots[0] === props.id
         ) {
           prev = beginPageHeaderEdit(node().page);

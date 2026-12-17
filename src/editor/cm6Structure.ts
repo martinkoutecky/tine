@@ -3,7 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
 import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
-import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
+import { isPermittedTabGesture, isTabLikeEvent, surfacePane } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import type { Edit } from "../text";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
@@ -119,7 +119,7 @@ export function cm6Structure(ctx: StructureContext) {
     let target = forward ? ctx.viewNext() : ctx.viewPrev();
     const exiting = !forward && ctx.embedExit !== null && (!target || ctx.embedExit.firstRoot() === ctx.id);
     if (exiting) target = prevVisible(ctx.embedExit!.hostBlockId);
-    if (!forward && !target && !ctx.scope && (ctx.surface === "main" || ctx.surface.startsWith("pane:"))
+    if (!forward && !target && !ctx.scope && surfacePane(ctx.surface) !== null
       && pageByName(node(ctx.id).page)?.roots[0] === ctx.id) target = beginPageHeaderEdit(node(ctx.id).page);
     const fromBelow = !forward && !exiting && target ? gridEntry(target, "below", col, ctx.surface) : null;
     if (fromBelow) { ctx.commit(v.state.doc.toString()); openGridTarget(fromBelow, navSurface() ?? undefined); }

@@ -87,6 +87,7 @@ shortcutValue  # why: store recorded shortcut choices; batch-crate-wactions-7b
 sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
 startEdgeAutoscroll  # why: drive scrolling during a drag; batch-crate-wactions-7a
+surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions
 swipeDisabledByTags  # why: respect swipe exclusions on tagged rows; batch-crate-wactions-7a
 takeBlockSelectionForPaneReturn  # why: restore the block on pane return; batch-crate-wactions-7b
 takeBulletPress  # why: routes a bullet press to an outline drag or holds it for zoom; batch-crate-wactions-G

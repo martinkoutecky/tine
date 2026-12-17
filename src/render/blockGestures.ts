@@ -14,7 +14,7 @@
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
 import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope } from "../document";
-import { clearSelection, extendSelectionTo, hasSelection, movedPastOutlinePress, selectionScope, selectBlock, topSelected,
+import { clearSelection, extendSelectionTo, hasSelection, movedPastOutlinePress, selectionScope, topSelected,
   dropSelection, setDragSelectionSuppressed, EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
@@ -23,7 +23,7 @@ import { blockDropPosition, type BlockDropPosition } from "../editor/blockDrag";
 import { isRtlContext } from "./textDirection";
 import { textareaCaretPoints } from "../editor/caretRows";
 import { documentOf, isElementTag } from "../windowRealm";
-import { rowHostOf, rowPositionOf, type RowHost } from "./block/embedRowHost";
+import { rowHostOf, rowPositionOf, selectAtPosition } from "./block/embedRowHost";
 import { bodyScopeOf } from "../document";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).
@@ -175,13 +175,13 @@ export function beginEditGesture(
   blockId: string,
   offset: number,
   owner: string | null,
-  outlineScope: OutlineScope | null,
+  _outlineScope: OutlineScope | null,
 ): void {
   // A selection over a whole-block embed's root row selects its host, and never
   // extends from there into the source rows inside it (D-20261030-EMB).
   const startRow = (e.target as Element | null)?.closest?.(".ls-block");
   const startHost = rowHostOf(startRow);
-  const anchor: RowHost = startHost ?? rowPositionOf(startRow) ?? { id: blockId, scope: outlineScope };
+  const anchor = rowPositionOf(startRow);
   if (e.shiftKey) {
     const editing = editingId();
     if (!editing && !hasSelection()) return;
@@ -192,13 +192,13 @@ export function beginEditGesture(
     if (editing) {
       // The editing row's own outline (an embed's rows sit in the embed's scope),
       // so a click outside that outline cannot extend across it.
-      const row = documentOf(e).activeElement?.closest(".ls-block");
-      const from: RowHost = rowPositionOf(row) ?? { id: editing, scope: outlineScope };
-      selectBlock(from.id, from.scope, from.surface);
+      const from = rowPositionOf(documentOf(e).activeElement?.closest(".ls-block"));
+      if (!from) return;
+      selectAtPosition(from);
     }
     // Never across an outline boundary: an unscoped selection must not run into an
     // embed's rows (it would take the source parent with it), nor out of one.
-    if (selectionScope() !== anchor.scope) return;
+    if (!anchor || selectionScope() !== anchor.scope) return;
     extendSelectionTo(anchor.id, anchor.scope);
     return;
   }
@@ -230,7 +230,7 @@ export function beginEditGesture(
     const over = row?.getAttribute("data-block-id") ?? null;
     const overSelection = startHost && row !== startRow && startRow?.contains(row) ? null : rowHostOf(row)?.id ?? over;
     if (g.escalated) {
-      if (overSelection) extendSelectionTo(overSelection, anchor.scope);
+      if (overSelection && anchor) extendSelectionTo(overSelection, anchor.scope);
       return;
     }
     if (over === g.blockId) {
@@ -269,14 +269,14 @@ export function beginEditGesture(
       }
       return;
     }
-    if (over && over !== g.blockId && overSelection) {
+    if (anchor && over && over !== g.blockId && overSelection) {
       // Crossed into another block: escalate to block selection for the rest of
       // the gesture (never de-escalate — flipping modes mid-drag is jarring).
       g.escalated = true;
       endEdit("select-block");
       doc.getSelection()?.removeAllRanges();
-      selectBlock(anchor.id, anchor.scope, anchor.surface);
-      extendSelectionTo(overSelection!, anchor.scope);
+      selectAtPosition(anchor);
+      extendSelectionTo(overSelection, anchor.scope);
     }
   };
   const onMove = (ev: MouseEvent) => {
