@@ -207,8 +207,8 @@ pub(crate) fn around_delete(
         done => done.map_err(Err),
     })
     .or_else(|failed| failed);
-    use PageOperation::{Refused, Stale, Waiting};
-    if !matches!(deleted, Ok(Refused | Stale | Waiting) | Err(_)) {
+    use PageOperation::{Applied, Pending, Superseded, Uncertain};
+    if matches!(deleted, Ok(Applied | Pending | Superseded | Uncertain)) {
         gone();
     }
     deleted
@@ -345,14 +345,10 @@ pub(crate) async fn page_wait(
         };
         match outcome {
             PageOperation::Applied => Some(PublishedWait::Published(revisions)),
-            // `wait_published` answers only Applied, Pending or Refused.
-            PageOperation::Pending
-            | PageOperation::Waiting
-            | PageOperation::Stale
-            | PageOperation::Uncertain
-            | PageOperation::Superseded => None,
             PageOperation::Refused if stuck.is_empty() => Some(PublishedWait::Unavailable),
             PageOperation::Refused => Some(PublishedWait::Refused { refused: stuck }),
+            // `wait_published` answers only Applied, Pending or Refused.
+            _ => None,
         }
     })
     .await

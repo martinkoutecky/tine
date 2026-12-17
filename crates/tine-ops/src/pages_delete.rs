@@ -5,7 +5,7 @@
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
 
-use tine_names::{PageId, PageKind};
+use tine_names::{Deletion, Operation, PageId, PageKind};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
 use super::{error, rewrite_refusal, RewriteBlocked};
@@ -33,11 +33,17 @@ pub fn delete_page_expected(
     expected_path: Option<&str>,
 ) -> io::Result<PageOperation> {
     let graph = store.plan_view().map_err(load_error)?;
-    let target = delete_target(&graph, name, kind, expected_path);
-    if let Err(Some(StaleSource { .. })) = target.as_ref().map_err(RewriteBlocked::of) {
-        return Ok(PageOperation::Stale);
-    }
-    let Some(id) = target? else {
+    let target = match delete_target(&graph, name, kind, expected_path) {
+        Ok(id) => id,
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+            return Ok(PageOperation::ReadOnly)
+        }
+        Err(e) if matches!(RewriteBlocked::of(&e), Some(StaleSource { .. })) => {
+            return Ok(PageOperation::Stale)
+        }
+        Err(e) => return Err(e),
+    };
+    let Some(id) = target else {
         if let Some(path) = expected_path.filter(|path| !path.trim().is_empty()) {
             let file = text_file(store, path)?;
             match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
@@ -68,21 +74,34 @@ pub fn delete_page_expected(
 pub fn delete_target(
     graph: &WholeGraph,
     name: &str,
-    kind: PageKind,
+    kind: impl Into<Option<PageKind>>,
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
+    // GUIDE_COPY_PREFIX stands for the case-folded Guide namespace.
+    let prefix = tine_guide::GUIDE_COPY_PREFIX;
+    if tine_names::page_key(name).as_str().starts_with(prefix) && !name.trim().starts_with(prefix) {
+        return Err(error(
+            io::ErrorKind::PermissionDenied,
+            "this page is read-only; nothing changed",
+        ));
+    }
     let expected_path = expected_path.filter(|path| !path.trim().is_empty());
-    let op = match kind {
-        PageKind::Page => tine_names::Deletion::ConfirmedPage {
+    let names = graph.names();
+    let dest = match kind.into() {
+        Some(PageKind::Page) => names.deletion(&Deletion::ConfirmedPage {
             name,
             expected_path,
-        },
-        PageKind::Journal => tine_names::Deletion::ConfirmedJournal {
+        }),
+        Some(PageKind::Journal) => names.deletion(&Deletion::ConfirmedJournal {
             name,
             expected_path,
-        },
-    };
-    let dest = graph.names().deletion(&op).map_err(rewrite_refusal)?;
+        }),
+        None => names.destination(&Operation::RenameSource {
+            name,
+            expected_path: None,
+        }),
+    }
+    .map_err(rewrite_refusal)?;
     Ok(dest.claimant().cloned())
 }
 

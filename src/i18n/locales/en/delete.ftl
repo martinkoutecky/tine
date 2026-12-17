@@ -7,3 +7,4 @@ delete-reason-pending = “{ $name }” is deleted once its file can be written;
 delete-reason-uncertain = Tine couldn't confirm that “{ $name }” was deleted; it keeps trying.
 delete-reason-superseded = “{ $name }” was changed by a later edit, so it was not deleted.
 delete-reason-refused = Storage refused the delete without providing a reason.
+delete-reason-owner-lock = This window does not hold the graph's owner lock, so Tine cannot delete the page.
