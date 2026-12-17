@@ -10,7 +10,6 @@ pub fn tine_core::asset_refs::collect_document_live_asset_refs(&tine_text::doc::
 pub fn tine_core::asset_refs::collect_live_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
 pub fn tine_core::asset_refs::is_live(&str, impl core::ops::function::Fn(&str) -> bool) -> bool
 pub fn tine_core::asset_refs::live_key(&str) -> alloc::string::String
-pub fn tine_core::asset_refs::percent_decode(&str) -> alloc::string::String
 pub mod tine_core::cm_check
 pub enum tine_core::cm_check::Atom
 pub tine_core::cm_check::Atom::Site(tine_core::cm_check::Site)
@@ -191,7 +190,7 @@ pub tine_core::cm_check::Site::context: tine_core::cm_check::Context
 pub tine_core::cm_check::Site::file_link: core::option::Option<alloc::sync::Arc<str>>
 pub tine_core::cm_check::Site::inner: alloc::vec::Vec<(core::ops::range::Range<usize>, tine_core::cm_check::Site)>
 pub tine_core::cm_check::Site::kind: tine_core::cm_check::SiteKind
-pub tine_core::cm_check::Site::label: core::option::Option<alloc::sync::Arc<tine_core::refs::FileLabel>>
+pub tine_core::cm_check::Site::label: core::option::Option<alloc::sync::Arc<tine_names::rename::spelling::FileLabel>>
 pub tine_core::cm_check::Site::name: alloc::string::String
 pub tine_core::cm_check::Site::native: alloc::string::String
 pub tine_core::cm_check::Site::nested: bool
@@ -240,179 +239,6 @@ pub mod tine_core::html_sanitize
 pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
 pub fn tine_core::html_sanitize::sanitize(&str) -> alloc::string::String
-pub mod tine_core::link_scheme
-pub enum tine_core::link_scheme::PreviewResource
-pub tine_core::link_scheme::PreviewResource::Browser
-pub tine_core::link_scheme::PreviewResource::Drop
-pub tine_core::link_scheme::PreviewResource::LocalCandidate
-impl core::clone::Clone for tine_core::link_scheme::PreviewResource
-pub fn tine_core::link_scheme::PreviewResource::clone(&self) -> tine_core::link_scheme::PreviewResource
-impl core::cmp::Eq for tine_core::link_scheme::PreviewResource
-impl core::cmp::PartialEq for tine_core::link_scheme::PreviewResource
-pub fn tine_core::link_scheme::PreviewResource::eq(&self, &tine_core::link_scheme::PreviewResource) -> bool
-impl core::fmt::Debug for tine_core::link_scheme::PreviewResource
-pub fn tine_core::link_scheme::PreviewResource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::link_scheme::PreviewResource
-impl core::marker::StructuralPartialEq for tine_core::link_scheme::PreviewResource
-pub enum tine_core::link_scheme::SchemeRoute
-pub tine_core::link_scheme::SchemeRoute::Defer(alloc::string::String)
-pub tine_core::link_scheme::SchemeRoute::Drive
-pub tine_core::link_scheme::SchemeRoute::Drop
-pub tine_core::link_scheme::SchemeRoute::File
-pub tine_core::link_scheme::SchemeRoute::Mail
-pub tine_core::link_scheme::SchemeRoute::Relative
-pub tine_core::link_scheme::SchemeRoute::Web
-impl core::clone::Clone for tine_core::link_scheme::SchemeRoute
-pub fn tine_core::link_scheme::SchemeRoute::clone(&self) -> tine_core::link_scheme::SchemeRoute
-impl core::cmp::Eq for tine_core::link_scheme::SchemeRoute
-impl core::cmp::PartialEq for tine_core::link_scheme::SchemeRoute
-pub fn tine_core::link_scheme::SchemeRoute::eq(&self, &tine_core::link_scheme::SchemeRoute) -> bool
-impl core::fmt::Debug for tine_core::link_scheme::SchemeRoute
-pub fn tine_core::link_scheme::SchemeRoute::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::link_scheme::SchemeRoute
-pub struct tine_core::link_scheme::ExportUrl<'a>
-impl<'a> tine_core::link_scheme::ExportUrl<'a>
-pub fn tine_core::link_scheme::ExportUrl<'a>::media(self) -> core::option::Option<&'a str>
-pub fn tine_core::link_scheme::ExportUrl<'a>::read(&'a str) -> core::option::Option<Self>
-pub const tine_core::link_scheme::ROUTE_PREFIX_BYTES: usize
-pub fn tine_core::link_scheme::anchor_route_code(&str) -> u32
-pub fn tine_core::link_scheme::link_scheme(&str) -> core::option::Option<alloc::string::String>
-pub fn tine_core::link_scheme::preview_resource(&str) -> tine_core::link_scheme::PreviewResource
-pub fn tine_core::link_scheme::preview_resource_code(&str) -> u32
-pub fn tine_core::link_scheme::refused_scheme(&str) -> bool
-pub fn tine_core::link_scheme::scheme_route(&str) -> tine_core::link_scheme::SchemeRoute
-pub mod tine_core::local_target
-pub enum tine_core::local_target::Destination<'a>
-pub tine_core::local_target::Destination::Link
-pub tine_core::local_target::Destination::Link::url: &'a lsdoc::projection::Url
-pub tine_core::local_target::Destination::Text(&'a str)
-impl<'a> core::clone::Clone for tine_core::local_target::Destination<'a>
-pub fn tine_core::local_target::Destination<'a>::clone(&self) -> tine_core::local_target::Destination<'a>
-impl<'a> core::fmt::Debug for tine_core::local_target::Destination<'a>
-pub fn tine_core::local_target::Destination<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for tine_core::local_target::Destination<'a>
-pub enum tine_core::local_target::Origin
-pub tine_core::local_target::Origin::HtmlResource
-pub tine_core::local_target::Origin::ImgMacro
-pub tine_core::local_target::Origin::MdEmbed
-pub tine_core::local_target::Origin::MdLink
-pub tine_core::local_target::Origin::OrgBare
-pub tine_core::local_target::Origin::OrgLink
-pub tine_core::local_target::Origin::PageIcon
-impl tine_core::local_target::Origin
-pub fn tine_core::local_target::Origin::parse(&str) -> core::option::Option<tine_core::local_target::Origin>
-impl core::clone::Clone for tine_core::local_target::Origin
-pub fn tine_core::local_target::Origin::clone(&self) -> tine_core::local_target::Origin
-impl core::cmp::Eq for tine_core::local_target::Origin
-impl core::cmp::PartialEq for tine_core::local_target::Origin
-pub fn tine_core::local_target::Origin::eq(&self, &tine_core::local_target::Origin) -> bool
-impl core::fmt::Debug for tine_core::local_target::Origin
-pub fn tine_core::local_target::Origin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::local_target::Origin
-impl core::marker::StructuralPartialEq for tine_core::local_target::Origin
-pub enum tine_core::local_target::OutsideReason
-pub tine_core::local_target::OutsideReason::Absolute
-pub tine_core::local_target::OutsideReason::Escapes
-impl core::clone::Clone for tine_core::local_target::OutsideReason
-pub fn tine_core::local_target::OutsideReason::clone(&self) -> tine_core::local_target::OutsideReason
-impl core::cmp::Eq for tine_core::local_target::OutsideReason
-impl core::cmp::PartialEq for tine_core::local_target::OutsideReason
-pub fn tine_core::local_target::OutsideReason::eq(&self, &tine_core::local_target::OutsideReason) -> bool
-impl core::fmt::Debug for tine_core::local_target::OutsideReason
-pub fn tine_core::local_target::OutsideReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::local_target::OutsideReason
-impl core::marker::StructuralPartialEq for tine_core::local_target::OutsideReason
-pub enum tine_core::local_target::Pdf
-pub tine_core::local_target::Pdf::AssetReader
-pub tine_core::local_target::Pdf::AssetReader::label: alloc::string::String
-pub tine_core::local_target::Pdf::AssetReader::name: tine_core::local_target::AssetName
-pub tine_core::local_target::Pdf::AssetReader::page: core::option::Option<u32>
-pub tine_core::local_target::Pdf::OutsideReader
-pub tine_core::local_target::Pdf::OutsideReader::fallback: core::option::Option<tine_core::local_target::AssetName>
-pub tine_core::local_target::Pdf::OutsideReader::label: alloc::string::String
-pub tine_core::local_target::Pdf::OutsideReader::page: core::option::Option<u32>
-impl core::clone::Clone for tine_core::local_target::Pdf
-pub fn tine_core::local_target::Pdf::clone(&self) -> tine_core::local_target::Pdf
-impl core::cmp::Eq for tine_core::local_target::Pdf
-impl core::cmp::PartialEq for tine_core::local_target::Pdf
-pub fn tine_core::local_target::Pdf::eq(&self, &tine_core::local_target::Pdf) -> bool
-impl core::fmt::Debug for tine_core::local_target::Pdf
-pub fn tine_core::local_target::Pdf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::local_target::Pdf
-impl serde_core::ser::Serialize for tine_core::local_target::Pdf
-pub fn tine_core::local_target::Pdf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub enum tine_core::local_target::Route
-pub tine_core::local_target::Route::AppScheme
-pub tine_core::local_target::Route::AppScheme::scheme: alloc::string::String
-pub tine_core::local_target::Route::Attachment
-pub tine_core::local_target::Route::Attachment::name: tine_core::local_target::AssetName
-pub tine_core::local_target::Route::BlockRef
-pub tine_core::local_target::Route::BlockRef::id: alloc::string::String
-pub tine_core::local_target::Route::Drive
-pub tine_core::local_target::Route::Drive::path: alloc::string::String
-pub tine_core::local_target::Route::FileUrl
-pub tine_core::local_target::Route::FileUrl::url: alloc::string::String
-pub tine_core::local_target::Route::Fragment
-pub tine_core::local_target::Route::Fragment::href: alloc::string::String
-pub tine_core::local_target::Route::GraphFile
-pub tine_core::local_target::Route::GraphFile::path: alloc::string::String
-pub tine_core::local_target::Route::Mail
-pub tine_core::local_target::Route::OutsideFile
-pub tine_core::local_target::Route::OutsideFile::path: alloc::string::String
-pub tine_core::local_target::Route::OutsideFile::reason: tine_core::local_target::OutsideReason
-pub tine_core::local_target::Route::PageRef
-pub tine_core::local_target::Route::PageRef::name: alloc::string::String
-pub tine_core::local_target::Route::PageRelative
-pub tine_core::local_target::Route::PageRelative::path: alloc::string::String
-pub tine_core::local_target::Route::Refused
-pub tine_core::local_target::Route::RefusedMalformed
-pub tine_core::local_target::Route::Web
-pub tine_core::local_target::Route::Web::path: alloc::string::String
-pub tine_core::local_target::Route::Web::url: alloc::string::String
-impl core::clone::Clone for tine_core::local_target::Route
-pub fn tine_core::local_target::Route::clone(&self) -> tine_core::local_target::Route
-impl core::cmp::Eq for tine_core::local_target::Route
-impl core::cmp::PartialEq for tine_core::local_target::Route
-pub fn tine_core::local_target::Route::eq(&self, &tine_core::local_target::Route) -> bool
-impl core::fmt::Debug for tine_core::local_target::Route
-pub fn tine_core::local_target::Route::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::local_target::Route
-pub struct tine_core::local_target::AssetName(_)
-impl tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::as_str(&self) -> &str
-impl core::clone::Clone for tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::clone(&self) -> tine_core::local_target::AssetName
-impl core::cmp::Eq for tine_core::local_target::AssetName
-impl core::cmp::PartialEq for tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::eq(&self, &tine_core::local_target::AssetName) -> bool
-impl core::fmt::Debug for tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::local_target::AssetName
-impl serde_core::ser::Serialize for tine_core::local_target::AssetName
-pub fn tine_core::local_target::AssetName::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_core::local_target::LocalTarget
-impl tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::LocalTarget::attachment(&self) -> core::option::Option<&tine_core::local_target::AssetName>
-pub fn tine_core::local_target::LocalTarget::pdf(&self) -> core::option::Option<&tine_core::local_target::Pdf>
-pub fn tine_core::local_target::LocalTarget::route(&self) -> &tine_core::local_target::Route
-pub fn tine_core::local_target::LocalTarget::to_json(&self) -> alloc::string::String
-impl core::clone::Clone for tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::LocalTarget::clone(&self) -> tine_core::local_target::LocalTarget
-impl core::cmp::Eq for tine_core::local_target::LocalTarget
-impl core::cmp::PartialEq for tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::LocalTarget::eq(&self, &tine_core::local_target::LocalTarget) -> bool
-impl core::fmt::Debug for tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::LocalTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::asset_destination(&str) -> alloc::string::String
-pub fn tine_core::local_target::complex_destination(&str, &str) -> alloc::string::String
-pub fn tine_core::local_target::icon_asset(&str, &str, bool) -> core::option::Option<alloc::string::String>
-pub fn tine_core::local_target::local_target(tine_core::local_target::Destination<'_>, tine_core::local_target::Origin) -> tine_core::local_target::LocalTarget
-pub fn tine_core::local_target::pdf_asset_file(&str) -> alloc::string::String
-pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String
-pub fn tine_core::local_target::resolve_file(&tine_core::local_target::Route, &str) -> core::option::Option<alloc::string::String>
 pub mod tine_core::model
 pub enum tine_core::model::PreambleRead
 pub tine_core::model::PreambleRead::More
@@ -751,7 +577,6 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::TrashStats
 pub fn tine_core::model::TrashStats::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_core::model::block_dto_estimated_bytes(&tine_core::model::BlockDto) -> usize
 pub fn tine_core::model::is_sync_conflict(&str) -> bool
-pub fn tine_core::model::org_file_link_stem(&str) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::model::own_title_span(&str, tine_base::format::Format, &str) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::model::page_title_from_header(&str, tine_base::format::Format) -> core::option::Option<alloc::string::String>
 pub fn tine_core::model::page_title_from_preamble(&str, tine_base::format::Format) -> core::option::Option<alloc::string::String>
@@ -1457,23 +1282,6 @@ pub fn tine_core::refs::Unrealized::eq(&self, &tine_core::refs::Unrealized) -> b
 impl core::fmt::Debug for tine_core::refs::Unrealized
 pub fn tine_core::refs::Unrealized::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::refs::Unrealized
-pub struct tine_core::refs::FileLabel
-pub tine_core::refs::FileLabel::label: core::ops::range::Range<usize>
-pub tine_core::refs::FileLabel::node: alloc::string::String
-pub tine_core::refs::FileLabel::run: core::option::Option<core::ops::range::Range<usize>>
-impl tine_core::refs::FileLabel
-pub fn tine_core::refs::FileLabel::read(&str, &tine_text::reference_evidence::walk::SlottedPageRef, bool) -> core::option::Option<Self>
-pub fn tine_core::refs::FileLabel::spelling(&self, &str) -> core::option::Option<alloc::string::String>
-impl core::clone::Clone for tine_core::refs::FileLabel
-pub fn tine_core::refs::FileLabel::clone(&self) -> tine_core::refs::FileLabel
-impl core::cmp::Eq for tine_core::refs::FileLabel
-impl core::cmp::PartialEq for tine_core::refs::FileLabel
-pub fn tine_core::refs::FileLabel::eq(&self, &tine_core::refs::FileLabel) -> bool
-impl core::fmt::Debug for tine_core::refs::FileLabel
-pub fn tine_core::refs::FileLabel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::refs::FileLabel
-pub fn tine_core::refs::FileLabel::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::refs::FileLabel
 pub struct tine_core::refs::RenameFormat<'a>
 pub tine_core::refs::RenameFormat::days: core::option::Option<&'a tine_config::date::JournalFormat>
 pub tine_core::refs::RenameFormat::names: tine_config::FileNameFormat
@@ -1509,7 +1317,6 @@ impl core::fmt::Debug for tine_core::refs::Site
 pub fn tine_core::refs::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::refs::Site
 pub fn tine_core::refs::is_namespace_name(&str) -> bool
-pub fn tine_core::refs::markdown_page_link(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_core::refs::namespace_refs(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn tine_core::refs::normalize(&str) -> alloc::string::String
 pub fn tine_core::refs::pinned_site<T>(&str, core::option::Option<&tine_config::date::JournalFormat>, impl core::ops::function::FnOnce() -> core::option::Option<T>) -> core::option::Option<T>
@@ -1521,7 +1328,6 @@ pub fn tine_core::refs::rename_rewrite<'f>(&str, bool, &[(alloc::string::String,
 pub fn tine_core::refs::rename_rewrite_keyed<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
 pub fn tine_core::refs::rename_rewrite_recording<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
 pub fn tine_core::refs::rename_target_needs_report_or_write(&str, bool, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_core::refs::RenameFormat<'_>) -> bool
-pub fn tine_core::refs::renamed_page_name<'a, V: core::convert::AsRef<str>>(&str, &'a std::collections::hash::map::HashMap<alloc::string::String, V>) -> core::option::Option<alloc::borrow::Cow<'a, str>>
 pub fn tine_core::refs::renamed_site_name<'a>(&str, &'a std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, core::option::Option<&tine_config::date::JournalFormat>) -> core::option::Option<alloc::borrow::Cow<'a, str>>
 pub fn tine_core::refs::same_page(&str, &str) -> bool
 pub fn tine_core::refs::url_has_origin(&str) -> bool

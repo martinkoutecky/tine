@@ -9,7 +9,7 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { GUIDE_DISPLAY_PREFIX, fromRow, isGuide, resolveForPlacement, sameDestination } from "../names";
+import { GUIDE_DISPLAY_PREFIX, fromRow, isGuide, parseHighlight, resolveForPlacement, sameDestination } from "../names";
 import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
@@ -170,7 +170,8 @@ export function routeTitle(r: Route): string {
     const source = r.source.trim().replace(/\s+/g, " ");
     return source ? translate("navigation-prose-search-source", { source: source.slice(0, 36) + (source.length > 36 ? "…" : "") }) : translate("navigation-prose-search");
   }
-  if (r.name.startsWith("hls__")) return r.name.slice(5);
+  const hl = parseHighlight(r.name);
+  if (hl) return hl.asset;
   if (r.name === `${GUIDE_DISPLAY_PREFIX}Tine Guide`) return translate("navigation-prose-guide");
   if (isGuide(r.name)) return r.name.slice(GUIDE_DISPLAY_PREFIX.length);
   return r.name;

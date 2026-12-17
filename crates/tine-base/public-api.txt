@@ -216,9 +216,38 @@ impl core::fmt::Display for tine_base::io_error::IoError
 pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_base::io_error::IoError
 pub mod tine_base::key_fold
+pub struct tine_base::key_fold::PageKey(_)
+impl tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::as_str(&self) -> &str
+pub fn tine_base::key_fold::PageKey::into_string(self) -> alloc::string::String
+pub fn tine_base::key_fold::PageKey::is_ascii(&self) -> bool
+pub fn tine_base::key_fold::PageKey::is_empty(&self) -> bool
+pub fn tine_base::key_fold::PageKey::len(&self) -> usize
+impl core::borrow::Borrow<str> for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::borrow(&self) -> &str
+impl core::clone::Clone for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::clone(&self) -> tine_base::key_fold::PageKey
+impl core::cmp::Eq for tine_base::key_fold::PageKey
+impl core::cmp::Ord for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::cmp(&self, &tine_base::key_fold::PageKey) -> core::cmp::Ordering
+impl core::cmp::PartialEq for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::eq(&self, &tine_base::key_fold::PageKey) -> bool
+impl core::cmp::PartialOrd for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::partial_cmp(&self, &tine_base::key_fold::PageKey) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::AsRef<str> for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::as_ref(&self) -> &str
+impl core::fmt::Debug for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_base::key_fold::PageKey
+impl serde_core::ser::Serialize for tine_base::key_fold::PageKey
+pub fn tine_base::key_fold::PageKey::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_base::key_fold::fold_case(&str) -> alloc::string::String
 pub fn tine_base::key_fold::key_boundary(&str) -> &str
-pub fn tine_base::key_fold::page_key(&str) -> alloc::string::String
+pub fn tine_base::key_fold::page_key(&str) -> tine_base::key_fold::PageKey
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist

@@ -4,7 +4,8 @@ import { backend } from "../../backend";
 import { errorFamily } from "../../errorFamily";
 import { flushPage, isConflicted, isDirty, trackAssetWrite } from "../../document";
 import { bindingOwner, latestOwner, readOwned, serializeOwned, writeOwned, type Owner } from "../../owned";
-import { hlsPageName } from "../pdf";
+import { highlight } from "../../names";
+import { assetKey } from "../pdf";
 import { isPdfOwnershipCurrent, pdfOwnershipKey, registerPdfParticipant, trackPdfMutation, type PdfOwnership } from "../pdfOwnership";
 import { pushToast } from "../../toasts";
 import type { Highlight } from "../../ipc.gen";
@@ -171,7 +172,7 @@ export function createPdfHighlightState(options: PdfHighlightStateOptions) {
 
   const persistOwned = async (landingOwner: Owner): Promise<boolean> => {
     if (conflict() || cleanupPending()) return false;
-    const hlsName = hlsPageName(filename);
+    const hlsName = highlight(assetKey(filename)).pageName;
     if (isDirty(hlsName) || isConflicted(hlsName)) {
       if (!(await flushPage(hlsName))) {
         if (landingOwner()) pushToast(msg("pdf-couldn-t-save-notes-highlight-not-written-resolve-the-conflict-and-retry"), "error");

@@ -6,8 +6,6 @@ use tine_config::FileNameFormat;
 
 use tine_names::page_key;
 
-pub use tine_names::rename::{markdown_page_link, FileLabel};
-
 /// Comparison form for page identity. NFC composition requires allocation; this
 /// deliberately delegates to the canonical key so cache scans cannot drift.
 pub fn same_page(a: &str, b: &str) -> bool {

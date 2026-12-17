@@ -5,7 +5,7 @@ vi.mock("../backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
   pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));
-import { buildNamespaceTree, namespaceTreeFor } from "./view/Namespace";
+import { namespaceTreeFor } from "./view/Namespace";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { ordinaryRows } from "../namespaceInventory.test.support";
 import {
@@ -54,7 +54,7 @@ async function listed(names: string[]): Promise<string[]> {
   return names;
 }
 beforeEach(() => listed(NAMES));
-const index = () => indexNamespaces(buildNamespaceTree(NAMES));
+const index = () => indexNamespaces(namespaceTreeFor(NAMES));
 const fulls = (entries: ReturnType<typeof index>, rows: number[]) => rows.map((i) => entries[i].node.full);
 
 describe("indexNamespaces", () => {
@@ -87,7 +87,7 @@ describe("indexNamespaces", () => {
 
   it("is iterative: a thousand-level name does not overflow the stack", async () => {
     const deep = Array.from({ length: 2000 }, (_, i) => `s${i}`).join("/");
-    const entries = indexNamespaces(buildNamespaceTree(await listed(withParents([deep]))));
+    const entries = indexNamespaces(namespaceTreeFor(await listed(withParents([deep]))));
     expect(entries).toHaveLength(2000);
     expect(entries[1999].depth).toBe(1999);
     expect(entries[0].end).toBe(2000);
@@ -160,7 +160,7 @@ describe("cost on a 30k-page graph", () => {
   it("indexes, filters and re-walks 30,000 namespaced pages", async () => {
     const all = await listed(withParents(names));
     const t0 = performance.now();
-    const entries = indexNamespaces(buildNamespaceTree(all));
+    const entries = indexNamespaces(namespaceTreeFor(all));
     const t1 = performance.now();
     const hits = matchingEntries(entries, "topic 7/note 1");
     const t2 = performance.now();

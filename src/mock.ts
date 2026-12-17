@@ -207,7 +207,11 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async setDefaultJournalTemplate() {},
     async setStartOfWeek() {},
     async openExternal(url, confirmedScheme) {
-      const { verifyBrowserHandoff } = await import("./names");
+      const [{ initParser }, { verifyBrowserHandoff }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
       verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       try {
         window.open(url, "_blank", "noreferrer");

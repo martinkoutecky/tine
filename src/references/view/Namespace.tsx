@@ -5,16 +5,15 @@ import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../../pageIdentity";
 import { pageIcon } from "../../pageIconBatch";
-import { fromEntityRow, namespaceEntryRow, namespaceEntryTarget, rowOpening, writtenDestination } from "../../names";
+import { fromEntityRow, namespaceAncestors, namespaceEntryRow, namespaceEntryTarget, namespaceTree, rowOpening, writtenDestination, type NamespaceNode } from "../../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { allPageNames, comparePageListNames } from "../../pages";
-import { allPageNameKeys, isNamespaceName, isNamespacePage } from "../../pageIndex";
+import { isNamespaceName, isNamespacePage } from "../../pageIndex";
 import { isPublishedExport } from "../../publishedBackend";
 import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
 import { SidebarTitle } from "../../components/SidebarTitle";
 import type { PageKind } from "../../types";
-import type { PageInventoryEntryWire } from "../../ipc.gen";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 
 // Namespace hierarchy for a page named `a/b/c`: a clickable breadcrumb of the
@@ -42,19 +41,24 @@ export function nsLink(name: string, after?: () => void, stop = false, kind: Pag
 }
 
 export function NamespaceCrumb(props: { name: string }): JSX.Element {
-  // `./x` or a URL is no namespace name (the store's answer): no crumb.
-  const parts = () => (isNamespaceName(props.name) ? props.name.split("/") : [props.name]);
+  // `./x` or a URL is no namespace name (tine_names::identity::ancestors): no crumb.
+  const ancestors = () => (isPublishedExport()
+    ? (isNamespaceName(props.name) ? props.name.split("/").slice(0, -1).map((_, i, arr) => arr.slice(0, i + 1).join("/")) : [])
+    : namespaceAncestors(props.name));
   return (
-    <Show when={parts().length > 1}>
+    <Show when={ancestors().length > 0}>
       <div class="ns-crumb">
-        <For each={parts().slice(0, -1)}>
-          {(_, i) => {
-            const prefix = () => parts().slice(0, i() + 1).join("/");
-            const target = () => isPublishedExport() ? { name: prefix(), kind: "page" as const } : writtenDestination(prefix());
+        <For each={ancestors()}>
+          {(prefix, i) => {
+            const label = () => {
+              const prev = i() > 0 ? ancestors()[i() - 1] : "";
+              return prev ? prefix.slice(prev.length + 1) : prefix;
+            };
+            const target = () => isPublishedExport() ? { name: prefix, kind: "page" as const } : writtenDestination(prefix);
             return (
               <>
                 <span class="ns-crumb-item" {...nsLink(target().name, undefined, false, target().kind)}>
-                  {parts()[i()]}
+                  {label()}
                 </span>
                 <span class="ns-crumb-sep">/</span>
               </>
@@ -68,12 +72,7 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
 
 // --- Sidebar namespace tree -------------------------------------------------
 
-export interface NsNode {
-  seg: string;
-  full: string;
-  children: NsNode[];
-  kind?: PageKind;
-}
+export type NsNode = NamespaceNode;
 
 /** The typed page a tree row's actions target: the row's inventory kind, an
  *  absent day by its safe opening spelling (`entityOpening`). Every
@@ -82,115 +81,19 @@ export function nsNodeTarget(node: NsNode): { name: string; kind: PageKind } {
   return rowOpening(node.full, node.kind ?? "page");
 }
 
-/** The namespace tree of the inventory's names (CM step 2 batch 10, model rule 1):
- *  every node is a listed page, nested under its row's parent candidate
- *  (`InventoryEntry::parent`) exactly when that typed page is a node. Rust
- *  excludes alias-only names from this universe.
- *  The backend lists every namespace parent
- *  (`InventoryEntry.namespace_parent`), so no level is synthesized here; a name
- *  without a parent is a top node, shown when something lies below it or
- *  when its row is a day the store marks (`InventoryEntry::namespace_day`). `seg` is
- *  the part of the name below its parent. Names that are not
- *  namespace names (no `/`, or the store's `not_namespace`: `./x`, a URL; model
- *  round 10, S15) and have no listed name below them have no node.
- *  O(names x length) when the list holds each name's immediate prefix, as the
- *  inventory does. */
-export function buildNamespaceTree(names: readonly string[]): NsNode[] {
-  // Published answers v1 is frozen (ANSWERS-V2): keep its former namespace
-  // interpretation until the publication format can carry the live answers.
-  const legacy = isPublishedExport();
-  const identity = (name: string) => legacy ? { name, kind: "page" as const } : namespaceEntryTarget(name)!;
-  const typedKey = (name: string, kind: PageKind = "page") => `${kind}:${pageIdentityKey(name)}`;
-  // Every namespace name is a node. A name without `/` can only be a first
-  // segment, so only first-segment keys are wanted from plain names.
-  const nodes = new Map<string, NsNode>();
-  const slashed: [NsNode, string[], PageInventoryEntryWire | undefined][] = [];
-  const wanted = new Set<string>();
-  for (const name of names) {
-    if (!name.includes("/")) continue;
-    const rawKey = pageIdentityKey(name);
-    const target = identity(name);
-    const key = typedKey(target.name, target.kind);
-    if (nodes.has(key) || !isNamespaceName(name, rawKey) || !isNamespacePage(name, rawKey)) continue;
-    const node: NsNode = { seg: name, full: name, children: [], ...(target.kind === "journal" ? { kind: target.kind } : {}) };
-    nodes.set(key, node);
-    const segs = name.split("/");
-    const row = legacy ? undefined : namespaceEntryRow(name);
-    slashed.push([node, segs, row]);
-    const parent = legacy ? { name: segs[0], kind: "page" as const } : row?.parent;
-    if (parent) wanted.add(typedKey(parent.name, parent.kind));
-  }
-  // `allPageNames()` already holds every name's key (`allPageNameKeys`); any
-  // other list pays one key call per plain name.
-  const known = allPageNameKeys(names);
-  names.forEach((name, at) => {
-    if (name.includes("/")) return;
-    const rawKey = known?.[at] ?? pageIdentityKey(name);
-    if (!wanted.has(`page:${rawKey}`) && !wanted.has(`journal:${rawKey}`)) return;
-    const targets = legacy ? [identity(name)] : [namespaceEntryTarget(name, "page"), namespaceEntryTarget(name, "journal")];
-    for (const target of targets) {
-      if (!target) continue;
-      const key = typedKey(target.name, target.kind);
-      if (wanted.has(key) && !nodes.has(key) && isNamespacePage(name, rawKey)) nodes.set(key, { seg: name, full: name, children: [], ...(target.kind === "journal" ? { kind: target.kind } : {}) });
-    }
-  });
-  // The live tree attaches each node below its row's parent candidate when
-  // that typed page is a node, and keeps a childless top node only when the
-  // row is a `namespace_day`; nothing else is checked, so no node gains a
-  // more distant ancestor.
-  const roots: NsNode[] = [];
-  const placed = new Set<NsNode>();
-  const kept = new Set<NsNode>();
-  for (const [node, segs, row] of slashed) {
-    let parent: NsNode | undefined;
-    // The label is the part below the parent.
-    let depth = segs.length - 1;
-    if (legacy) {
-      while (depth > 0 && !segs.slice(0, depth).join("/")) depth--;
-      const candidate = nodes.get(typedKey(segs.slice(0, depth).join("/")));
-      if (depth > 0 && candidate !== node) parent = candidate;
-      if (!parent) {
-        for (depth--; depth > 0; depth--) {
-          const ancestor = nodes.get(typedKey(segs.slice(0, depth).join("/")));
-          if (ancestor && ancestor !== node) { parent = ancestor; break; }
-        }
-      }
-    } else if (row?.parent) {
-      parent = nodes.get(typedKey(row.parent.name, row.parent.kind));
-    }
-    // A trailing `/` folds away (`a/b/` lies below `a`): label it `b/`.
-    node.seg = parent ? segs.slice(depth).join("/") || segs.slice(depth - 1).join("/") : node.full;
-    if (parent) {
-      parent.children.push(node);
-      if (!placed.has(parent) && !parent.full.includes("/")) {
-        placed.add(parent);
-        roots.push(parent);
-      }
-    } else {
-      roots.push(node);
-      if (row?.namespace_day) kept.add(node);
-    }
-  }
-  const pending = [roots];
-  while (pending.length) {
-    const level = pending.pop()!;
-    for (const node of level.sort((a, b) => comparePageListNames(a.seg, b.seg))) {
-      if (node.children.length) pending.push(node.children);
-    }
-  }
-  return legacy ? roots : roots.filter((node) => node.children.length > 0 || kept.has(node));
-}
-
 const treeOfNames = new WeakMap<readonly string[], NsNode[]>();
 
-/** `buildNamespaceTree` for a name list, built once per list object. The shared
- *  inventory (`allPageNames()`) hands out the same array until the graph's page set
- *  changes, so the sidebar tree and the full Namespaces view share one build instead
- *  of each paying O(names x depth) identity-key calls. Callers must not mutate it. */
+/** The namespace tree for a name list, built once per list object via the
+ *  names owner (`namespaceTree`). The shared inventory (`allPageNames()`) hands
+ *  out the same array until the graph's page set changes, so the sidebar tree
+ *  and the full Namespaces view share one build. Callers must not mutate it. */
 export function namespaceTreeFor(names: readonly string[]): NsNode[] {
   let tree = treeOfNames.get(names);
   if (!tree) {
-    tree = buildNamespaceTree(names);
+    tree = namespaceTree(names, {
+      legacy: isPublishedExport(),
+      compare: comparePageListNames,
+    });
     treeOfNames.set(names, tree);
   }
   return tree;

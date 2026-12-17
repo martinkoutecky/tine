@@ -47,10 +47,11 @@ impl WholeGraph {
         let name = match scope.into() {
             CorpusScope::Page(name) => name,
             CorpusScope::BlockIdCandidates(uuid) => {
+                let operand = tine_text::authored::IdOperand::handle(uuid);
                 return tine_core::Corpus {
                     pages: self
                         .graph
-                        .block_id_candidate_pages(uuid)
+                        .block_id_candidate_pages(&operand)
                         .into_iter()
                         .filter(|(entry, _)| {
                             !active_only

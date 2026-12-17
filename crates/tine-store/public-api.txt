@@ -15,7 +15,7 @@ pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
 pub fn tine_store::file_kind::graph_text_file_stem(&tine_names::identity::FileId) -> core::option::Option<&str>
 pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
-pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
+pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_names::identity::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
 pub struct tine_store::host_write::Attempt(_)
 impl tine_store::host_write::Attempt
@@ -284,7 +284,7 @@ pub tine_store::store::InventoryScope::FilelessUnder(&'a str)
 pub tine_store::store::InventoryScope::FilesAtOrUnder(&'a str)
 pub tine_store::store::InventoryScope::JournalFile(&'a tine_names::identity::PageId)
 pub tine_store::store::InventoryScope::JournalFilesBefore
-pub tine_store::store::InventoryScope::JournalFilesBefore::before: tine_store::store::Day
+pub tine_store::store::InventoryScope::JournalFilesBefore::before: i64
 pub tine_store::store::InventoryScope::JournalFilesBefore::limit: usize
 pub tine_store::store::InventoryScope::ReferencedJournals
 impl<'a> core::clone::Clone for tine_store::InventoryScope<'a>
@@ -531,32 +531,12 @@ pub fn tine_store::store::ConfigState::clone(&self) -> tine_store::store::Config
 impl core::ops::deref::Deref for tine_store::store::ConfigState
 pub type tine_store::store::ConfigState::Target = tine_config::Config
 pub fn tine_store::store::ConfigState::deref(&self) -> &Self::Target
-pub struct tine_store::store::Day(pub i64)
-impl core::clone::Clone for tine_store::store::Day
-pub fn tine_store::store::Day::clone(&self) -> tine_store::store::Day
-impl core::cmp::Eq for tine_store::store::Day
-impl core::cmp::Ord for tine_store::store::Day
-pub fn tine_store::store::Day::cmp(&self, &tine_store::store::Day) -> core::cmp::Ordering
-impl core::cmp::PartialEq for tine_store::store::Day
-pub fn tine_store::store::Day::eq(&self, &tine_store::store::Day) -> bool
-impl core::cmp::PartialOrd for tine_store::store::Day
-pub fn tine_store::store::Day::partial_cmp(&self, &tine_store::store::Day) -> core::option::Option<core::cmp::Ordering>
-impl core::fmt::Debug for tine_store::store::Day
-pub fn tine_store::store::Day::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_store::store::Day
-pub fn tine_store::store::Day::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for tine_store::store::Day
-impl core::marker::StructuralPartialEq for tine_store::store::Day
-impl serde_core::ser::Serialize for tine_store::store::Day
-pub fn tine_store::store::Day::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_store::store::Day
-pub fn tine_store::store::Day::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_store::store::DayDestination
 impl tine_store::store::DayDestination
-pub fn tine_store::store::DayDestination::into_selection(self) -> (tine_store::store::Day, tine_store::store::DaySelection)
+pub fn tine_store::store::DayDestination::into_selection(self) -> (tine_names::identity::Day, tine_store::store::DaySelection)
 pub struct tine_store::store::FileEntry
 pub tine_store::store::FileEntry::area: tine_store::store::Area
-pub tine_store::store::FileEntry::day: core::option::Option<tine_store::store::Day>
+pub tine_store::store::FileEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::store::FileEntry::id: tine_names::identity::FileId
 pub tine_store::store::FileEntry::meta: core::option::Option<tine_store::store::FileMeta>
 pub tine_store::store::FileEntry::page: core::option::Option<tine_names::identity::PageId>
@@ -624,7 +604,7 @@ impl core::fmt::Debug for tine_store::Inventory
 pub fn tine_store::Inventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::Inventory
 pub struct tine_store::store::InventoryEntry
-pub tine_store::store::InventoryEntry::day: core::option::Option<tine_store::store::Day>
+pub tine_store::store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::store::InventoryEntry::empty_alias: bool
 pub tine_store::store::InventoryEntry::is_journal: bool
 pub tine_store::store::InventoryEntry::link: core::option::Option<tine_store::LinkTarget>
@@ -632,7 +612,7 @@ pub tine_store::store::InventoryEntry::name: alloc::string::String
 pub tine_store::store::InventoryEntry::namespace_day: bool
 pub tine_store::store::InventoryEntry::namespace_parent: bool
 pub tine_store::store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
-pub tine_store::store::InventoryEntry::target: tine_names::Resolved
+pub tine_store::store::InventoryEntry::target: tine_names::target::Target<'static>
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
 impl core::cmp::Eq for tine_store::InventoryEntry
@@ -706,13 +686,13 @@ pub fn tine_store::store::Store::canonical_root(&std::path::Path) -> core::resul
 pub fn tine_store::store::Store::close(&self)
 pub fn tine_store::store::Store::config(&self) -> tine_store::store::ConfigState
 pub fn tine_store::store::Store::create_graph(&std::path::Path, &str, &[(tine_store::store::Area, alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
+pub fn tine_store::store::Store::day_file_or_proposal(&self, tine_names::identity::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::Store::file_id(&self, tine_store::store::Area, &str) -> core::result::Result<tine_names::identity::FileId, tine_store::store::StoreError>
 pub fn tine_store::store::Store::inspect(&std::path::Path) -> core::result::Result<tine_store::store::GraphAccessInspection, tine_store::store::OpenError>
-pub fn tine_store::store::Store::journal_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
-pub fn tine_store::store::Store::journal_id(&self, tine_store::store::Day, bool) -> tine_names::identity::PageId
+pub fn tine_store::store::Store::journal_days(&self) -> alloc::vec::Vec<tine_names::identity::Day>
 pub fn tine_store::store::Store::open(&std::path::Path, tine_store::store::OpenOptions) -> core::result::Result<(Self, tine_core::model::GraphMeta, tine_store::store::ConfigState), tine_store::store::OpenError>
 pub fn tine_store::store::Store::open_read(&self, &tine_names::identity::FileId) -> core::result::Result<(std::fs::File, u64), tine_store::store::StoreError>
-pub fn tine_store::store::Store::page_named(&self, tine_names::target::Request<'_>) -> core::result::Result<core::option::Option<tine_store::PageRead>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::page_named(&self, &tine_names::identity::Address<'_>) -> core::result::Result<core::option::Option<tine_store::PageRead>, tine_store::store::StoreError>
 pub fn tine_store::store::Store::purge_asset_trash(&self) -> core::result::Result<(u64, u64), (tine_store::store::StoreError, u64, u64)>
 pub fn tine_store::store::Store::read(&self, &tine_names::identity::FileId, core::option::Option<u64>) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::FileRev), tine_store::store::StoreError>
 pub fn tine_store::store::Store::refresh(&self, tine_store::store::Depth) -> core::result::Result<tine_store::store::GraphRev, tine_store::store::LoadError>
@@ -731,11 +711,11 @@ pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_fil
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
+pub fn tine_store::store::Store::journal_destination(&self, tine_names::identity::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_feed_file(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
+pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
@@ -778,9 +758,9 @@ impl core::marker::Copy for tine_store::store::WatchBatch
 impl core::marker::StructuralPartialEq for tine_store::store::WatchBatch
 pub struct tine_store::store::WholeGraph
 impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::authored_id_pages(&self, &tine_text::authored::IdOperand) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::backlink_filter_context(&self, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::backlinks(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
-pub fn tine_store::store::WholeGraph::block_pages(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::block_ref_counts(&self) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
 pub fn tine_store::store::WholeGraph::block_referrers(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::blocks(&self, &[alloc::string::String], bool) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, tine_store::store::QueryError>
@@ -788,10 +768,10 @@ pub fn tine_store::store::WholeGraph::config(&self) -> &tine_store::store::Confi
 pub fn tine_store::store::WholeGraph::explicit_referrers(&self, &[alloc::string::String]) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::export_query_subtrees(&self, &[tine_core::query::QueryExportSpec]) -> core::result::Result<tine_core::query::QueryExportBatch, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::find_blocks(&self, &str, usize, &tine_store::store::Cancel) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
-pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
+pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_names::identity::Day>
 pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
-pub fn tine_store::store::WholeGraph::preview_block(&self, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::preview_block(&self, &tine_text::authored::IdOperand, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
@@ -815,26 +795,23 @@ pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::st
 pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
-pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
-pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::journal_title(&self, tine_names::identity::Day) -> alloc::string::String
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::name_claims::ClaimsOverlay
+pub fn tine_store::store::WholeGraph::page_owner(&self, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
-pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
-pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::vacant_page_path(&self, &tine_names::identity::PageId) -> bool
+pub fn tine_store::store::WholeGraph::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'_>
+pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> tine_names::target::Target<'_>
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
+impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::names(&self) -> tine_names::target::inventory::Inventory<'_>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::template_names(&self) -> alloc::vec::Vec<alloc::string::String>
-impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::unreadable_file_reason(&self, &str) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
 pub mod tine_store::transaction
@@ -1203,7 +1180,7 @@ pub tine_store::InventoryScope::FilelessUnder(&'a str)
 pub tine_store::InventoryScope::FilesAtOrUnder(&'a str)
 pub tine_store::InventoryScope::JournalFile(&'a tine_names::identity::PageId)
 pub tine_store::InventoryScope::JournalFilesBefore
-pub tine_store::InventoryScope::JournalFilesBefore::before: tine_store::store::Day
+pub tine_store::InventoryScope::JournalFilesBefore::before: i64
 pub tine_store::InventoryScope::JournalFilesBefore::limit: usize
 pub tine_store::InventoryScope::ReferencedJournals
 impl<'a> core::clone::Clone for tine_store::InventoryScope<'a>
@@ -1594,6 +1571,15 @@ impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefus
 pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
 impl core::fmt::Debug for tine_store::transaction::Why
 pub fn tine_store::transaction::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_store::Admission
+impl core::clone::Clone for tine_store::Admission
+pub fn tine_store::Admission::clone(&self) -> tine_store::Admission
+impl core::cmp::Eq for tine_store::Admission
+impl core::cmp::PartialEq for tine_store::Admission
+pub fn tine_store::Admission::eq(&self, &tine_store::Admission) -> bool
+impl core::fmt::Debug for tine_store::Admission
+pub fn tine_store::Admission::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_store::Admission
 pub struct tine_store::BoundDirectory
 impl tine_store::BoundDirectory
 pub fn tine_store::BoundDirectory::check(&self) -> std::io::error::Result<()>
@@ -1642,26 +1628,6 @@ pub fn tine_store::store::ConfigState::clone(&self) -> tine_store::store::Config
 impl core::ops::deref::Deref for tine_store::store::ConfigState
 pub type tine_store::store::ConfigState::Target = tine_config::Config
 pub fn tine_store::store::ConfigState::deref(&self) -> &Self::Target
-pub struct tine_store::Day(pub i64)
-impl core::clone::Clone for tine_store::store::Day
-pub fn tine_store::store::Day::clone(&self) -> tine_store::store::Day
-impl core::cmp::Eq for tine_store::store::Day
-impl core::cmp::Ord for tine_store::store::Day
-pub fn tine_store::store::Day::cmp(&self, &tine_store::store::Day) -> core::cmp::Ordering
-impl core::cmp::PartialEq for tine_store::store::Day
-pub fn tine_store::store::Day::eq(&self, &tine_store::store::Day) -> bool
-impl core::cmp::PartialOrd for tine_store::store::Day
-pub fn tine_store::store::Day::partial_cmp(&self, &tine_store::store::Day) -> core::option::Option<core::cmp::Ordering>
-impl core::fmt::Debug for tine_store::store::Day
-pub fn tine_store::store::Day::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_store::store::Day
-pub fn tine_store::store::Day::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for tine_store::store::Day
-impl core::marker::StructuralPartialEq for tine_store::store::Day
-impl serde_core::ser::Serialize for tine_store::store::Day
-pub fn tine_store::store::Day::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_store::store::Day
-pub fn tine_store::store::Day::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_store::DestinationOccupied(_)
 impl tine_store::publish::DestinationOccupied
 pub fn tine_store::publish::DestinationOccupied::refuse(bool, bool) -> core::result::Result<(), Self>
@@ -1682,7 +1648,7 @@ impl serde_core::ser::Serialize for tine_store::DraftStatus
 pub fn tine_store::DraftStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::FileEntry
 pub tine_store::FileEntry::area: tine_store::store::Area
-pub tine_store::FileEntry::day: core::option::Option<tine_store::store::Day>
+pub tine_store::FileEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::FileEntry::id: tine_names::identity::FileId
 pub tine_store::FileEntry::meta: core::option::Option<tine_store::store::FileMeta>
 pub tine_store::FileEntry::page: core::option::Option<tine_names::identity::PageId>
@@ -1752,7 +1718,7 @@ pub fn tine_store::HostInputs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for tine_store::HostInputs
 pub struct tine_store::HostOp
 pub tine_store::HostOp::inputs: core::option::Option<tine_store::HostInputs>
-pub tine_store::HostOp::journal_create: core::option::Option<(tine_names::identity::PageId, tine_store::store::Day)>
+pub tine_store::HostOp::journal_create: core::option::Option<(tine_names::identity::PageId, tine_names::identity::Day)>
 pub tine_store::HostOp::kinds: alloc::vec::Vec<tine_outline::edit_kind::EditKind>
 pub tine_store::HostOp::moves: alloc::vec::Vec<(tine_names::identity::PageId, tine_names::identity::PageId)>
 pub tine_store::HostOp::pages: alloc::vec::Vec<(tine_names::identity::PageId, tine_store::HostEffect, tine_store::HostExpected)>
@@ -1795,7 +1761,7 @@ impl core::fmt::Debug for tine_store::Inventory
 pub fn tine_store::Inventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::Inventory
 pub struct tine_store::InventoryEntry
-pub tine_store::InventoryEntry::day: core::option::Option<tine_store::store::Day>
+pub tine_store::InventoryEntry::day: core::option::Option<tine_names::identity::Day>
 pub tine_store::InventoryEntry::empty_alias: bool
 pub tine_store::InventoryEntry::is_journal: bool
 pub tine_store::InventoryEntry::link: core::option::Option<tine_store::LinkTarget>
@@ -1803,7 +1769,7 @@ pub tine_store::InventoryEntry::name: alloc::string::String
 pub tine_store::InventoryEntry::namespace_day: bool
 pub tine_store::InventoryEntry::namespace_parent: bool
 pub tine_store::InventoryEntry::parent: core::option::Option<tine_store::LinkTarget>
-pub tine_store::InventoryEntry::target: tine_names::Resolved
+pub tine_store::InventoryEntry::target: tine_names::target::Target<'static>
 impl core::clone::Clone for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::clone(&self) -> tine_store::InventoryEntry
 impl core::cmp::Eq for tine_store::InventoryEntry
@@ -1851,17 +1817,18 @@ impl serde_core::ser::Serialize for tine_store::Opened
 pub fn tine_store::Opened::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::PageHost
 impl tine_store::PageHost
-pub fn tine_store::PageHost::apply(&self, tine_store::HostOp) -> core::result::Result<(), tine_store::ApplyRefusal>
-pub fn tine_store::PageHost::flush_input(&self, &[tine_names::identity::PageId]) -> core::result::Result<(), tine_store::ApplyRefusal>
-pub fn tine_store::PageHost::inputs(&self) -> core::result::Result<tine_store::HostInputs, tine_store::ApplyRefusal>
-impl tine_store::PageHost
+pub fn tine_store::PageHost::admitted(&self, u64, &str) -> core::result::Result<tine_store::Admission, tine_store::PageRefusal>
 pub fn tine_store::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::PageRefusal>
 pub fn tine_store::PageHost::discard(&self, u64, u64, &str) -> core::result::Result<(), tine_store::PageRefusal>
 pub fn tine_store::PageHost::move_blocks(&self, u64, u64, (&str, &tine_core::model::PageDto, u64), (&str, &tine_core::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::PageRefusal>
 pub fn tine_store::PageHost::open(&self, u64, u64, &tine_names::identity::PageId, &str) -> core::result::Result<tine_store::Opened, tine_store::PageRefusal>
-pub fn tine_store::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_store::store::Day) -> core::result::Result<tine_store::Opened, tine_store::PageRefusal>
-pub fn tine_store::PageHost::submit(&self, u64, u64, &str, &tine_core::model::PageDto, u64, core::option::Option<&tine_store::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::PageRefusal>
+pub fn tine_store::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_store::Opened, tine_store::PageRefusal>
+pub fn tine_store::PageHost::submit_admitted(&self, &tine_store::Admission, u64, &tine_core::model::PageDto, u64, core::option::Option<&tine_store::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::PageRefusal>
 pub fn tine_store::PageHost::window_reloaded(&self) -> tine_store::Reloaded
+impl tine_store::PageHost
+pub fn tine_store::PageHost::apply(&self, tine_store::HostOp) -> core::result::Result<(), tine_store::ApplyRefusal>
+pub fn tine_store::PageHost::flush_input(&self, &[tine_names::identity::PageId]) -> core::result::Result<(), tine_store::ApplyRefusal>
+pub fn tine_store::PageHost::inputs(&self) -> core::result::Result<tine_store::HostInputs, tine_store::ApplyRefusal>
 impl tine_store::PageHost
 pub fn tine_store::PageHost::delete(&self, impl core::convert::Into<core::option::Option<u64>>, &tine_names::identity::PageId, core::option::Option<&[u8]>) -> tine_store::PageOperation
 impl tine_store::PageHost
@@ -2029,13 +1996,13 @@ pub fn tine_store::store::Store::canonical_root(&std::path::Path) -> core::resul
 pub fn tine_store::store::Store::close(&self)
 pub fn tine_store::store::Store::config(&self) -> tine_store::store::ConfigState
 pub fn tine_store::store::Store::create_graph(&std::path::Path, &str, &[(tine_store::store::Area, alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
+pub fn tine_store::store::Store::day_file_or_proposal(&self, tine_names::identity::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::Store::file_id(&self, tine_store::store::Area, &str) -> core::result::Result<tine_names::identity::FileId, tine_store::store::StoreError>
 pub fn tine_store::store::Store::inspect(&std::path::Path) -> core::result::Result<tine_store::store::GraphAccessInspection, tine_store::store::OpenError>
-pub fn tine_store::store::Store::journal_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
-pub fn tine_store::store::Store::journal_id(&self, tine_store::store::Day, bool) -> tine_names::identity::PageId
+pub fn tine_store::store::Store::journal_days(&self) -> alloc::vec::Vec<tine_names::identity::Day>
 pub fn tine_store::store::Store::open(&std::path::Path, tine_store::store::OpenOptions) -> core::result::Result<(Self, tine_core::model::GraphMeta, tine_store::store::ConfigState), tine_store::store::OpenError>
 pub fn tine_store::store::Store::open_read(&self, &tine_names::identity::FileId) -> core::result::Result<(std::fs::File, u64), tine_store::store::StoreError>
-pub fn tine_store::store::Store::page_named(&self, tine_names::target::Request<'_>) -> core::result::Result<core::option::Option<tine_store::PageRead>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::page_named(&self, &tine_names::identity::Address<'_>) -> core::result::Result<core::option::Option<tine_store::PageRead>, tine_store::store::StoreError>
 pub fn tine_store::store::Store::purge_asset_trash(&self) -> core::result::Result<(u64, u64), (tine_store::store::StoreError, u64, u64)>
 pub fn tine_store::store::Store::read(&self, &tine_names::identity::FileId, core::option::Option<u64>) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::FileRev), tine_store::store::StoreError>
 pub fn tine_store::store::Store::refresh(&self, tine_store::store::Depth) -> core::result::Result<tine_store::store::GraphRev, tine_store::store::LoadError>
@@ -2054,11 +2021,11 @@ pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_fil
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_destination(&self, tine_store::store::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
+pub fn tine_store::store::Store::journal_destination(&self, tine_names::identity::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page(&self, &tine_names::identity::PageId) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &[u8]) -> core::result::Result<tine_store::PageRead, tine_store::store::StoreError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::journal_feed_file(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
+pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
@@ -2110,9 +2077,9 @@ impl core::marker::Copy for tine_store::store::WatchBatch
 impl core::marker::StructuralPartialEq for tine_store::store::WatchBatch
 pub struct tine_store::WholeGraph
 impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::authored_id_pages(&self, &tine_text::authored::IdOperand) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::backlink_filter_context(&self, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::backlinks(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
-pub fn tine_store::store::WholeGraph::block_pages(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::block_ref_counts(&self) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
 pub fn tine_store::store::WholeGraph::block_referrers(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::blocks(&self, &[alloc::string::String], bool) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, tine_store::store::QueryError>
@@ -2120,10 +2087,10 @@ pub fn tine_store::store::WholeGraph::config(&self) -> &tine_store::store::Confi
 pub fn tine_store::store::WholeGraph::explicit_referrers(&self, &[alloc::string::String]) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::export_query_subtrees(&self, &[tine_core::query::QueryExportSpec]) -> core::result::Result<tine_core::query::QueryExportBatch, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::find_blocks(&self, &str, usize, &tine_store::store::Cancel) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
-pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_store::store::Day>
+pub fn tine_store::store::WholeGraph::journal_content_days(&self) -> alloc::vec::Vec<tine_names::identity::Day>
 pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
-pub fn tine_store::store::WholeGraph::preview_block(&self, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::preview_block(&self, &tine_text::authored::IdOperand, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
@@ -2147,26 +2114,23 @@ pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::st
 pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
-pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
+pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
-pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
-pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
-pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::journal_title(&self, tine_names::identity::Day) -> alloc::string::String
+pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::name_claims::ClaimsOverlay
+pub fn tine_store::store::WholeGraph::page_owner(&self, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
-pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
-pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
-pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::vacant_page_path(&self, &tine_names::identity::PageId) -> bool
+pub fn tine_store::store::WholeGraph::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target<'_>
+pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> tine_names::target::Target<'_>
+pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
+impl tine_store::store::WholeGraph
+pub fn tine_store::store::WholeGraph::names(&self) -> tine_names::target::inventory::Inventory<'_>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::page_backlink_counts(&self) -> (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::template_names(&self) -> alloc::vec::Vec<alloc::string::String>
-impl tine_store::store::WholeGraph
-pub fn tine_store::store::WholeGraph::unreadable_file_reason(&self, &str) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
 pub const tine_store::PARSE_INPUT_MAX_BYTES: u64

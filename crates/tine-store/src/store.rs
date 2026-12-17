@@ -3042,11 +3042,11 @@ impl WholeGraph {
         }
     }
 
-    /// The pages holding the block with this persisted `id::`, at
+    /// The pages holding a block whose authored `id::` matches `needle`, at
     /// most two: one means the id names one page's block, two means it is
-    /// duplicated across pages. Walks every page: O(B).
-    pub fn block_pages(&self, uuid: &str) -> Vec<String> {
-        crate::query::block_pages(&self.graph, uuid)
+    /// duplicated across pages.
+    pub fn authored_id_pages(&self, needle: &tine_text::authored::IdOperand) -> Vec<String> {
+        crate::query::authored_id_pages(&self.graph, needle)
     }
 
     /// Bounded subtree preview. `max_nodes` is clamped to 1..=2,000 and
@@ -3055,12 +3055,12 @@ impl WholeGraph {
     /// Cost: one index lookup and one walk of the answering page; see [`Self::blocks`].
     pub fn preview_block(
         &self,
-        uuid: &str,
+        needle: &tine_text::authored::IdOperand,
         max_nodes: usize,
     ) -> Result<Option<BlockPreview>, QueryError> {
         let preview = crate::query::preview_block_with_budget(
             &self.graph,
-            uuid,
+            needle,
             max_nodes.clamp(1, MAX_PREVIEW_NODES),
             PREVIEW_MAX_BYTES,
         );
@@ -5098,7 +5098,11 @@ mod rev5_tests {
             ),
             (
                 "preview_block",
-                format!("{:?}", view.preview_block("d3-block", 10).unwrap()),
+                format!(
+                    "{:?}",
+                    view.preview_block(&tine_text::authored::IdOperand::exact("d3-block"), 10)
+                        .unwrap()
+                ),
             ),
             (
                 "block_referrers",

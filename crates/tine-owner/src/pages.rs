@@ -9,8 +9,8 @@ use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};
 use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::{named_rewrite_page, plan_view};
-use crate::handles::{block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{check_uuid, not_found, parse, whole_graph, Binding};
+use crate::handles::{block_at_mut, resolve_on, Handle};
+use crate::verbs::{not_found, parse, parse_uuid_arg, whole_graph, Binding};
 use crate::wire::{ok, ErrorBody};
 use crate::write::{self, apply_refused, flush_window, refused, store_refused, Planned};
 
@@ -98,12 +98,10 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         Err(tine_names::Refusal::AmbiguousClaimants(ids)) => {
             let mut files: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
             files.sort_unstable();
-            let message = format!(
-                "{} files claim the page `{}` ({}); resolve the duplicate in the app (merge them, or rename or remove one file), then retry",
-                files.len(),
-                args.name,
-                files.join(", ")
-            );
+            let message = tine_ops::pages::RewriteBlocked::DuplicateFiles {
+                files: files.clone(),
+            }
+            .to_string();
             let mut body = ErrorBody::new("ambiguous", message, false);
             body.detail = Some(json!({ "admitted": false, "candidates": files }));
             return Err(body);
@@ -330,7 +328,7 @@ pub(crate) fn block_reference(
     embed: bool,
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
-    let handle = parse_handle(&args.handle)?;
+    let handle = Handle::parse(&args.handle)?;
     let page = write::handle_page(slot, &whole_graph(slot)?, &handle)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
@@ -349,8 +347,9 @@ pub(crate) fn block_reference(
             uuid = existing
                 .clone()
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-            check_uuid(&uuid)?;
-            let owners = whole_graph(slot)?.block_pages(&uuid);
+            parse_uuid_arg(&uuid)?;
+            let owners = whole_graph(slot)?
+                .authored_id_pages(&tine_text::authored::IdOperand::handle(&uuid));
             if owners.len() > 1 {
                 return Err(ErrorBody::new(
                     "ambiguous",
@@ -370,7 +369,7 @@ pub(crate) fn block_reference(
                 )
                 .map_err(|e| refused("kernel", Some(page), e))?;
             } else {
-                resolve_on(doc, page, &parse_handle(&uuid)?, &uuid, true)?;
+                resolve_on(doc, page, &Handle::parse(&uuid)?, &uuid, true)?;
             }
             Ok(Planned {
                 doc: next,

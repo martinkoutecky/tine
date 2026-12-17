@@ -83,7 +83,8 @@ pub fn preview_block(
     uuid: &str,
     max_nodes: usize,
 ) -> Result<Option<BlockPreview>, String> {
-    view.preview_block(uuid, max_nodes).map_err(query_error)
+    let operand = tine_names::IdOperand::exact(uuid);
+    view.preview_block(&operand, max_nodes).map_err(query_error)
 }
 
 /// Property completion asks for the keys, or one key's values.

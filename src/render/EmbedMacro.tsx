@@ -5,7 +5,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
-import { blockDtoExternalId } from "../blockIdentity";
+import { authored } from "../names";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext } from "./BlockView";
@@ -108,7 +108,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
   const sourceTrail = () => {
     const e = embedded();
     const dto = e?.embedId ? e.blocks[0] : undefined;
-    const id = e && dto ? resolveBlockRef({ uuid: blockDtoExternalId(dto), page: e.page, pageKind: e.kind, ...(e.path ? { path: e.path } : {}) }) : null;
+    const id = e && dto ? resolveBlockRef({ uuid: authored(dto).external, page: e.page, pageKind: e.kind, ...(e.path ? { path: e.path } : {}) }) : null;
     return id && docNode(id) ? nearestAncestors(id) : null;
   };
   const outlineOwner = createOutlineOwner();

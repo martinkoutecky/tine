@@ -1354,6 +1354,50 @@ pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
         },
     )
 }
+
+/// Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.
+#[wasm_bindgen]
+pub fn tag_members(candidates: Vec<String>) -> Vec<String> {
+    tine_text::tags::members(candidates.iter().map(String::as_str))
+}
+
+/// Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
+#[wasm_bindgen]
+pub fn tag_member_key(trimmed: &str) -> String {
+    tine_text::tags::fold(trimmed)
+}
+
+/// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
+#[wasm_bindgen]
+pub fn dto_authored_id(entries: Vec<String>) -> Option<String> {
+    tine_text::authored::AuthoredId::of_flat_properties(&entries)
+        .first_trimmed()
+        .map(str::to_owned)
+}
+
+/// Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
+#[wasm_bindgen]
+pub fn highlight_page_name(asset_key: &str) -> String {
+    tine_names::HighlightName::from_asset(asset_key).into_string()
+}
+
+/// Strip the `hls__` prefix from a highlight page name, or return `None`.
+#[wasm_bindgen]
+pub fn highlight_page_asset(page_name: &str) -> Option<String> {
+    tine_names::HighlightName::parse(page_name).map(|h| h.asset().to_owned())
+}
+
+/// Non-empty namespace ancestor prefixes of `name` in ascending length order
+/// (`tine_names::namespace_prefixes`), given store-owned `is_namespace` eligibility.
+#[wasm_bindgen]
+pub fn namespace_ancestors(name: &str, is_namespace: bool) -> Vec<String> {
+    if !is_namespace {
+        return Vec::new();
+    }
+    tine_names::namespace_prefixes(name)
+        .map(str::to_owned)
+        .collect()
+}
 #[cfg(feature = "core")]
 mod browser_graph;
 #[cfg(feature = "core")]

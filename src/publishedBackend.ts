@@ -134,7 +134,11 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     // file and blanks a PDF or image with no cause. The live backend rejects the same way.
     async readAsset(name, maxBytes) {
       await load();
-      const { publishedAssetUrl } = await import("./names");
+      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
       const url = publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       const response = await fetch(url);
@@ -143,18 +147,30 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     },
     async streamAsset(name) {
       await load();
-      const { publishedAssetUrl } = await import("./names");
+      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
       const url = publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       return url;
     },
     async openExternal(url, confirmedScheme?) {
-      const { verifyBrowserHandoff } = await import("./names");
+      const [{ initParser }, { verifyBrowserHandoff }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
       verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       window.open(url, "_blank", "noopener");
     },
     async openAsset(name) {
-      const { publishedAssetUrl } = await import("./names");
+      const [{ initParser }, { publishedAssetUrl }] = await Promise.all([
+        import("./render/parse"),
+        import("./names"),
+      ]);
+      await initParser();
       const url = publishedAssetUrl(name);
       if (url) await answered.openExternal(url);
     },

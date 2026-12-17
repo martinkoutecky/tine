@@ -64,6 +64,14 @@
 //!     }
 //! }
 //! ```
+//!
+//! ```compile_fail,E0423
+//! let _ = tine_names::UuidSpelling("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
+//! ```
+//!
+//! ```compile_fail,E0423
+//! let _ = tine_names::AuthoredId("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
+//! ```
 mod alias_claims;
 pub mod claims;
 pub mod identity;
@@ -78,10 +86,11 @@ pub mod target;
 pub use alias_claims::AliasClaims;
 pub use claims::{Claim, Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
 pub use identity::{
-    ancestors, collision_paths, compare_page_claimants, day, decode_page_name, encode_page_name,
-    file, generated_guide, generated_pdf, is_namespace_name, journal_argument, persisted_journal,
-    persisted_page, read, read_journal_argument, stored_share_label, subject, url_has_origin,
-    written, Address, Day, FileId, HighlightName, Identity, Invalid, PageEntry, PageId, PageKind,
+    ancestors, cli_handle, collision_paths, compare_page_claimants, day, decode_page_name,
+    encode_page_name, facet, file, generated_guide, generated_pdf, is_namespace_name,
+    journal_argument, namespace_prefixes, persisted_journal, persisted_page, read,
+    read_journal_argument, stored_share_label, subject, url_has_origin, written, Address, Day,
+    FileId, HighlightName, Identity, Invalid, PageEntry, PageId, PageKind,
 };
 pub use key_fold::fold_file_name;
 pub use name_publication::{
@@ -96,3 +105,4 @@ pub use target::{
 };
 pub use tine_base::key_fold::page_key;
 pub use tine_base::key_fold::PageKey;
+pub use tine_text::authored::{AuthoredId, AuthoredIds, IdOperand, UuidSpelling};

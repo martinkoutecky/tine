@@ -45,10 +45,6 @@ impl SnapshotBlockIndex {
     // Persistent roots share untouched ids; folding N/8 changed ids into the
     // base updates those tree paths without copying all N base entries.
 
-    pub(super) fn authored_id(block: &DocBlock) -> Option<&str> {
-        block.property_value("id").filter(|id| !id.is_empty())
-    }
-
     pub(super) fn for_each_block_id<'a>(doc: &'a Document, mut visit: impl FnMut(BlockKey<'a>)) {
         pub(super) fn walk<'a>(blocks: &'a [DocBlock], visit: &mut dyn FnMut(BlockKey<'a>)) {
             for block in blocks {
@@ -57,8 +53,8 @@ impl SnapshotBlockIndex {
                 } else if let Some(id) = block.uuid.unpacked_text() {
                     visit(BlockKey::of(id));
                 }
-                if let Some(id) = SnapshotBlockIndex::authored_id(block) {
-                    visit(BlockKey::of(id));
+                if let Some(id) = tine_text::authored::AuthoredId::of_doc_block(block).primary() {
+                    visit(BlockKey::of(id.as_str()));
                 }
                 walk(&block.children, visit);
             }
@@ -270,12 +266,17 @@ impl SnapshotBlockIndex {
         self.owners(id).map(|owners| owners.slots()[0])
     }
 
-    /// Case-insensitive candidate owners from one keyed UUID probe and one
-    /// range of the existing string tree, ordered by (folded ID, exact ID).
-    /// Exact spelling remains available to ordinary block resolution.
+    /// Candidate owner slots for `needle`. Exact operands probe the exact key;
+    /// case-insensitive operands probe the folded UUID plus matching `(folded, exact)`
+    /// string range. Callers verify each candidate against the current block row.
     /// Cost O(log I + matching string spellings + candidate owner slots).
-    pub(super) fn owners_ignoring_case(&self, id: &str) -> Vec<usize> {
-        let lower = id.trim().to_ascii_lowercase();
+    pub(super) fn candidates(&self, needle: &tine_text::authored::IdOperand) -> Vec<usize> {
+        if !needle.is_case_insensitive() {
+            return self
+                .owners(needle.raw())
+                .map_or_else(Vec::new, |owners| owners.slots().to_vec());
+        }
+        let lower = needle.folded_key();
         let mut slots: Vec<usize> = self
             .owners(&lower)
             .map_or_else(Vec::new, |owners| owners.slots().to_vec());
@@ -293,7 +294,7 @@ impl SnapshotBlockIndex {
             );
         for ((_, exact), owners) in strings {
             #[cfg(feature = "test-faults")]
-            tine_base::cost_counters::query_uuid_index_key(id);
+            tine_base::cost_counters::query_uuid_index_key(needle.raw());
             if exact != &lower {
                 slots.extend_from_slice(owners.slots());
             }

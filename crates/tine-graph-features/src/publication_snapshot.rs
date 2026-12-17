@@ -115,7 +115,7 @@ impl HomePage {
             text.push('\n');
         } else {
             for page in pages {
-                let link = tine_core::refs::markdown_page_link(&page.name).ok_or_else(|| {
+                let link = tine_names::rename::markdown_page_link(&page.name).ok_or_else(|| {
                     refusal("a published page title could not be written as a link")
                 })?;
                 writeln!(text, "- {link}").unwrap();

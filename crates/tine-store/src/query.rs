@@ -1329,22 +1329,20 @@ fn backlink_filter_entry(
     let max_text = BACKLINK_FILTER_MAX_TEXT_BYTES.min(remaining_bytes);
     let mut text = String::new();
     let mut facets = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = std::collections::HashSet::<tine_names::PageKey>::new();
     let mut facets_truncated = false;
 
-    let mut add_facet = |name: &str| {
-        let name = name.trim();
-        if name.is_empty() {
+    let mut push_facet = |name: &str| {
+        let Some((display, key)) = tine_names::facet(name) else {
             return;
-        }
-        let key = refs::normalize(name);
-        if excluded_refs.contains(&key) || !seen.insert(key) {
+        };
+        if excluded_refs.contains(key.as_str()) || !seen.insert(key) {
             return;
         }
         if facets.len() >= BACKLINK_FILTER_MAX_FACETS {
             facets_truncated = true;
         } else {
-            facets.push(name.to_string());
+            facets.push(display.to_string());
         }
     };
 
@@ -1352,16 +1350,16 @@ fn backlink_filter_entry(
         block: &DocBlock,
         text: &mut String,
         max_text: usize,
-        add_facet: &mut impl FnMut(&str),
+        push_facet: &mut impl FnMut(&str),
         truncated: &mut bool,
     ) {
         *truncated |= append_bounded_text(text, block.visible_text(), max_text);
         let projection = block.projection();
         for name in projection.refs_page() {
-            add_facet(name);
+            push_facet(name);
         }
         if let Some(marker) = projection.marker().as_deref() {
-            add_facet(marker);
+            push_facet(marker);
         }
         // OG treats tags::/alias:: property values as page references too. The
         // property boundary and explicit reference tokens are parser-owned;
@@ -1375,11 +1373,11 @@ fn backlink_filter_entry(
                 continue;
             }
             for name in tine_text::property_refs::linkable_names(value, block.is_org()) {
-                add_facet(&name);
+                push_facet(&name);
             }
         }
         for child in &block.children {
-            visit(child, text, max_text, add_facet, truncated);
+            visit(child, text, max_text, push_facet, truncated);
         }
     }
 
@@ -1388,7 +1386,7 @@ fn backlink_filter_entry(
         block,
         &mut text,
         max_text,
-        &mut add_facet,
+        &mut push_facet,
         &mut text_truncated,
     );
     BacklinkFilterEntry {
@@ -2437,17 +2435,17 @@ pub(crate) fn export_query_subtrees(
 /// "block not found".
 pub(crate) fn preview_block_with_budget(
     graph: &ReadSnapshot,
-    uuid: &str,
+    needle: &tine_text::authored::IdOperand,
     max_nodes: usize,
     max_bytes: usize,
 ) -> Option<BlockPreview> {
     let max_nodes = max_nodes.max(1);
     let max_bytes = max_bytes.max(1);
     // The exact block index names the answering page (see `resolve_blocks`).
-    let (_, (entry, doc)) = graph.block_owner_page(uuid, true)?;
+    let (_, (entry, doc)) = graph.block_owner_page(needle.raw(), true)?;
     touch_page();
     let (block, comment) = export_hydration::blocks_with_comment_context(&doc.roots)
-        .find(|(block, _)| block.uuid == uuid || block.property("id").as_deref() == Some(uuid))?;
+        .find(|(block, _)| tine_text::authored::AuthoredId::matches_doc_block(block, needle))?;
     let total = subtree_node_count(block);
     let mut remaining_nodes = max_nodes;
     let mut remaining_bytes = max_bytes;
@@ -2471,26 +2469,26 @@ pub(crate) fn preview_block_with_budget(
     })
 }
 
-/// The pages holding a block whose persisted `id::` is `uuid`, in page
-/// order, compared case-insensitively, stopping at the second: a writer needs
-/// to know the id names exactly one block's page. The block-id index of this
-/// same snapshot names every page that can hold the id (exact per generation,
-/// I-13); each candidate is then walked with the writer's own predicate, so a
-/// runtime id never counts and a duplicate `id::` on two pages is still seen.
+/// The pages holding a block whose persisted `id::` matches `needle`, in page
+/// order, stopping at the second: a writer needs to know the id names exactly
+/// one block's page. The block-id index of this same snapshot names every page
+/// that can hold the id (exact per generation, I-13); each candidate is then
+/// walked with `AuthoredId::matches`, so a runtime id never counts for a handle
+/// and a duplicate `id::` on two pages is still seen.
 /// Cost O(log I + S + candidate pages' blocks), not O(B) (cost audit
 /// 2026-11-02 row 9b); S as in `block_id_candidate_pages`.
-pub(crate) fn block_pages(graph: &ReadSnapshot, uuid: &str) -> Vec<String> {
+pub(crate) fn authored_id_pages(
+    graph: &ReadSnapshot,
+    needle: &tine_text::authored::IdOperand,
+) -> Vec<String> {
     let mut found = Vec::new();
-    let wanted = uuid.trim();
-    for (entry, doc) in graph.block_id_candidate_pages(uuid) {
+    for (entry, doc) in graph.block_id_candidate_pages(needle) {
         #[cfg(test)]
         BLOCK_PAGES_WALKED.with(|count| count.set(count.get() + 1));
         let mut here = false;
         walk(&doc.roots, &mut |block| {
-            // The persisted `id::` only: a runtime uuid is not a handle.
-            here |= block
-                .property("id")
-                .is_some_and(|id| id.trim().eq_ignore_ascii_case(wanted));
+            // Persisted `id::` only via AuthoredId: a runtime uuid never matches a handle.
+            here |= tine_text::authored::AuthoredId::of_doc_block(block).matches(needle);
         });
         if here {
             found.push(entry.name.clone());
@@ -2537,9 +2535,11 @@ fn resolve_ids_in_page<'a>(
     walk(&doc.roots, &mut |b| {
         // A block's identity is its uuid AND its persisted `id::`: one block
         // can answer two requested ids. O(1) lookups, no per-id rescan.
-        let property = b.property("id");
+        let authored = tine_text::authored::AuthoredId::of_doc_block(b)
+            .primary()
+            .map(|id| id.as_str());
         let uuid = b.uuid.text();
-        for key in [Some(&*uuid), property.as_deref()].into_iter().flatten() {
+        for key in [Some(&*uuid), authored].into_iter().flatten() {
             let Some(&id) = want.get(key) else {
                 continue;
             };
@@ -4939,11 +4939,12 @@ mod tests {
             "N requested nested ids must produce N DTO nodes, not N(N+1)/2"
         );
 
-        let preview = preview_block_with_budget(&graph, &ids[0], 50, usize::MAX).unwrap();
+        let root_operand = tine_text::authored::IdOperand::exact(&ids[0]);
+        let preview = preview_block_with_budget(&graph, &root_operand, 50, usize::MAX).unwrap();
         assert_eq!(dto_nodes(&preview.group.blocks), 50);
         assert_eq!(preview.truncated, DEPTH - 50);
 
-        let byte_bounded = preview_block_with_budget(&graph, &ids[0], DEPTH, 512).unwrap();
+        let byte_bounded = preview_block_with_budget(&graph, &root_operand, DEPTH, 512).unwrap();
         assert!(
             byte_bounded
                 .group
@@ -4955,7 +4956,7 @@ mod tests {
         );
         assert!(byte_bounded.truncated > 0);
 
-        let root_too_large = preview_block_with_budget(&graph, &ids[0], DEPTH, 64).unwrap();
+        let root_too_large = preview_block_with_budget(&graph, &root_operand, DEPTH, 64).unwrap();
         assert!(root_too_large.group.blocks.is_empty());
         assert_eq!(root_too_large.truncated, DEPTH);
 

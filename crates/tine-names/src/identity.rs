@@ -139,6 +139,7 @@ pub(crate) enum Origin<'a> {
     StoredShareLabel(&'a str),
     GeneratedGuide(&'a str),
     GeneratedPdf(&'a str),
+    CliHandle(&'a str),
     JournalArg { arg: Option<&'a str>, today: Day },
 }
 
@@ -195,6 +196,18 @@ pub fn generated_pdf(name: &str) -> Address<'_> {
     Address(Origin::GeneratedPdf(name))
 }
 
+/// A CLI block-handle page operand (`PAGE/POS~FP`). Rejects blank page text.
+pub fn cli_handle(page: &str) -> Address<'_> {
+    Address(Origin::CliHandle(page))
+}
+
+/// Query/filter facet spelling: trimmed non-empty display text paired with its
+/// folded [`PageKey`].
+pub fn facet(name: &str) -> Option<(&str, PageKey)> {
+    let trimmed = name.trim();
+    (!trimmed.is_empty()).then(|| (trimmed, page_key(trimmed)))
+}
+
 /// A CLI journal date argument: trimmed `"today"` / `None` -> `today`, else
 /// `YYYY-MM-DD`/`YYYY_MM_DD` before the configured stem parser.
 pub fn journal_argument(arg: Option<&str>, today: Day) -> Address<'_> {
@@ -231,6 +244,16 @@ pub fn read(input: &Address<'_>, fmt: &JournalFormat) -> Result<Identity, Invali
                 Ok(Identity::day_key(Day::from_date(d)))
             } else {
                 Ok(Identity::page(page_key(name)))
+            }
+        }
+        Origin::CliHandle(page) => {
+            if page.trim().is_empty() {
+                return Err(Invalid::new("CLI handle page operand is empty"));
+            }
+            if let Some(d) = fmt.parse_written(key_boundary(page)) {
+                Ok(Identity::day_key(Day::from_date(d)))
+            } else {
+                Ok(Identity::page(page_key(page)))
             }
         }
         Origin::JournalArg { arg, today } => {
@@ -284,6 +307,11 @@ impl HighlightName {
         &self.0
     }
 
+    /// Consume the highlight name into its owned page-name string.
+    pub fn into_string(self) -> String {
+        self.0
+    }
+
     /// The asset key / display title without the `hls__` prefix.
     pub fn asset(&self) -> &str {
         &self.0[HLS_PREFIX.len()..]
@@ -312,14 +340,20 @@ pub fn is_namespace_name(name: &str) -> bool {
         && !url_has_origin(name)
 }
 
+/// Proper nonempty slash-delimited prefixes of `name` in ascending length order.
+/// Callers supply `is_namespace` (e.g. from [`is_namespace_name`] or a store
+/// inventory's `not_namespace` flag) so Wasm callers need not link WHATWG IDNA tables.
+pub fn namespace_prefixes(name: &str) -> impl Iterator<Item = &str> {
+    name.match_indices('/')
+        .map(move |(at, _)| &name[..at])
+        .filter(|prefix| !prefix.is_empty())
+}
+
 /// Proper nonempty namespace ancestor prefixes of `name` in ascending length
 /// order. Empty when `name` is not a namespace name.
 pub fn ancestors(name: &str) -> impl Iterator<Item = &str> {
-    let prefixes = if is_namespace_name(name) { name } else { "" };
-    prefixes
-        .match_indices('/')
-        .map(move |(at, _)| &name[..at])
-        .filter(|prefix| !prefix.is_empty())
+    let eligible = if is_namespace_name(name) { name } else { "" };
+    namespace_prefixes(eligible)
 }
 
 /// Alternate-extension sibling paths that can obstruct creation of `path`

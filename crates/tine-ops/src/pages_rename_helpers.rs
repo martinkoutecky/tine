@@ -16,7 +16,7 @@ use tine_store::{Store, WholeGraph};
 
 use super::rename_plan::{name_of, RenamePlan};
 
-pub use tine_names::rename::{Effect, Retarget, TagUnion};
+pub(crate) use tine_names::rename::{Effect, Retarget, TagUnion};
 
 /// One page edit of the alias dialog's "use the name for this page": the
 /// `key` line of `page` drops the alias, reading `after` (None: the line

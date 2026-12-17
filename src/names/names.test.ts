@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { parseBlock } from "../render/parse";
 import {
-  adopt, adoptsPathRead, externalReloadPath, filters, fromFile, fromGuide, fromJournalTitle,
-  fromNamedPage, fromRow, matches, names, open, operation, presentPageRead, restore,
-  type AdmittedSlot, type BrandedPageTarget, type CaptureCommand, type FileTarget,
-  type FilterAddress, type PageKey, type WrittenIntent,
+  adopt, adoptsPathRead, authored, externalReloadPath, filters, fromFile, fromGuide,
+  fromJournalTitle, fromNamedPage, fromRow, hasTagMember, highlight, highlightAssetOrName,
+  matches, names, namespaceAncestors, open, operation, parseHighlight, presentPageRead, restore,
+  tagMemberKey, tags,
+  type AdmittedSlot, type BoundPage, type BrandedPageTarget, type CaptureCommand,
+  type ExactAuthoredId, type FileTarget, type FilterAddress, type HighlightName,
+  type PageKey, type WrittenIntent,
 } from "./index";
 
 describe("src/names private brands and negative construction checks", () => {
@@ -15,6 +19,9 @@ describe("src/names private brands and negative construction checks", () => {
     const consumeFilter = (_addr: FilterAddress) => {};
     const consumeCmd = (_cmd: CaptureCommand) => {};
     const consumeAdmitted = (_slot: AdmittedSlot) => {};
+    const consumeBound = (_page: BoundPage) => {};
+    const consumeExactId = (_id: ExactAuthoredId) => {};
+    const consumeHighlight = (_hl: HighlightName) => {};
 
     // @ts-expect-error forged PageTarget literal lacks private intentBrand
     consumeTarget({ name: "Alpha", pageKind: "page" });
@@ -28,6 +35,12 @@ describe("src/names private brands and negative construction checks", () => {
     consumeFilter({ storageKey: "Alpha", canonical: (s: string) => s, resolveMap: (m) => m });
     // @ts-expect-error forged CaptureCommand lacks private commandBrand
     consumeCmd({ action: "capture-typed", name: "Alpha", pageKind: "page", followAdmitted: true });
+    // @ts-expect-error forged BoundPage literal lacks private boundPageBrand
+    consumeBound({ page: "Alpha", pageKind: "page", isCurrent: () => true, postings: { read: () => undefined } });
+    // @ts-expect-error raw string is not a branded ExactAuthoredId
+    consumeExactId("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
+    // @ts-expect-error forged HighlightName literal lacks private highlightBrand
+    consumeHighlight({ pageName: "hls__paper", asset: "paper" });
     // @ts-expect-error forged AdmittedSlot lacks private admittedBrand
     consumeAdmitted({ name: "Alpha", kind: "page", path: "pages/Alpha.md" });
     // @ts-expect-error literal empty path is forbidden on fromFile
@@ -124,5 +137,39 @@ describe("src/names private brands and negative construction checks", () => {
     expect(names.isGuide(fromGuide("Intro").name)).toBe(true);
     expect(fromNamedPage("Welcome").pageKind).toBe("page");
     expect(fromJournalTitle("Oct 26th, 2026").pageKind).toBe("journal");
+  });
+
+  it("owns facet tag membership, PDF highlight names, DTO authored IDs, and namespace ancestors (Phase E)", () => {
+    // N1: tag membership folds case only (no NFC, no slash removal), preserving first spelling.
+    const parsed = parseBlock("#Alpha #alpha #Café #Cafe\u0301 #[[/a/b/]] #a/b", false);
+    const members = tags(parsed);
+    expect(members.list).toEqual(["Alpha", "Café", "Cafe\u0301", "/a/b/", "a/b"]);
+    expect(members.has("ALPHA")).toBe(true);
+    expect(hasTagMember(members.list, "café")).toBe(true);
+    expect(tagMemberKey("Café")).not.toBe(tagMemberKey("Cafe\u0301"));
+    expect(tagMemberKey("/a/b/")).not.toBe(tagMemberKey("a/b"));
+
+    // T15: HighlightName round-trip via Rust tine_names::HighlightName.
+    const hl = highlight("paper_1");
+    expect(hl.pageName).toBe("hls__paper_1");
+    expect(hl.asset).toBe("paper_1");
+    expect(parseHighlight("hls__paper_1")?.asset).toBe("paper_1");
+    expect(parseHighlight("regular")).toBeNull();
+    expect(highlightAssetOrName("hls__paper_1")).toBe("paper_1");
+    expect(highlightAssetOrName("regular")).toBe("regular");
+
+    // T11: Authored DTO projection via Rust tine_text::authored.
+    expect(authored({ id: "rt", properties: [["Id", "  "], ["ID", " custom-id "]] })).toEqual({
+      primary: "custom-id",
+      external: "custom-id",
+    });
+    expect(authored({ id: "rt", properties: undefined })).toEqual({
+      primary: null,
+      external: "rt",
+    });
+
+    // T16: namespace ancestors via Rust tine_names::namespace_prefixes.
+    expect(namespaceAncestors("a/b/c")).toEqual(["a", "a/b"]);
+    expect(namespaceAncestors("plain")).toEqual([]);
   });
 });

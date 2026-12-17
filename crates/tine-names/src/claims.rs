@@ -102,7 +102,7 @@ pub(crate) fn named_lookup<'a>(
     address: &Address<'a>,
 ) -> Option<(ClaimLookup<'a>, &'a str, bool)> {
     match address.0 {
-        Origin::Written(text) => {
+        Origin::Written(text) | Origin::CliHandle(text) => {
             let lookup = written_lookup(format, text);
             let journal = lookup.day.is_some();
             Some((lookup, text, journal))

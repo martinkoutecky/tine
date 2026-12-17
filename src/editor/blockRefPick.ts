@@ -1,5 +1,5 @@
 import { node as docNode, pageByName, persistBlockRefTarget } from "../document";
-import { blockDtoExternalId } from "../blockIdentity";
+import { authored } from "../names";
 import { firstBlockSourceLine } from "../render/block";
 import { HIDE_ALL } from "../text";
 import { msg } from "../i18n";
@@ -66,7 +66,7 @@ export function blockPickItems(groups: RefGroup[], editingId: string): AcItem[] 
       items.push({
         label: firstBlockSourceLine(b.raw, pageByName(g.page)?.format ?? "md", HIDE_ALL) || g.page,
         sub: g.page,
-        blockRef: { uuid: b.id, externalId: blockDtoExternalId(b), page: g.page, kind: g.kind },
+        blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind },
       });
     }
   }

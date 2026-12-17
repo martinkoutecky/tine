@@ -224,6 +224,11 @@ export function color_only_styles(values: string, lengths: Uint32Array, kept_len
  */
 export function comment_quote(properties: string): string | undefined;
 
+/**
+ * First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
+ */
+export function dto_authored_id(entries: string[]): string | undefined;
+
 export function edit_block_regions_json(raw: string, is_org: boolean, regions: any, request: any): string;
 
 /**
@@ -272,6 +277,16 @@ export function hidden_from_all_pages(name: string): boolean;
  * Whether hide `policy` hides property `key` (`HidePolicy::hides`).
  */
 export function hide_policy_hides(policy: string, key: string, properties: string): boolean;
+
+/**
+ * Strip the `hls__` prefix from a highlight page name, or return `None`.
+ */
+export function highlight_page_asset(page_name: string): string | undefined;
+
+/**
+ * Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
+ */
+export function highlight_page_name(asset_key: string): string;
 
 export function install_panic_hook(): void;
 
@@ -347,6 +362,12 @@ export function lsdoc_tag(): string;
  * Unknown extensions return application/octet-stream. Shared with native media.
  */
 export function mime_from_path(path: string): string;
+
+/**
+ * Non-empty namespace ancestor prefixes of `name` in ascending length order
+ * (`tine_names::namespace_prefixes`), given store-owned `is_namespace` eligibility.
+ */
+export function namespace_ancestors(name: string, is_namespace: boolean): string[];
 
 /**
  * Names inside an accepted NestedLink node; O(node bytes).
@@ -573,6 +594,16 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
+ * Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
+ */
+export function tag_member_key(trimmed: string): string;
+
+/**
+ * Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.
+ */
+export function tag_members(candidates: string[]): string[];
+
+/**
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
@@ -644,6 +675,7 @@ export interface InitOutput {
     readonly canonical_group_field: (a: number, b: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];
     readonly comment_quote: (a: number, b: number) => [number, number, number, number];
+    readonly dto_authored_id: (a: number, b: number) => [number, number];
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
@@ -653,6 +685,8 @@ export interface InitOutput {
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];
     readonly hidden_from_all_pages: (a: number, b: number) => number;
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly highlight_page_asset: (a: number, b: number) => [number, number];
+    readonly highlight_page_name: (a: number, b: number) => [number, number];
     readonly install_panic_hook: () => void;
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
@@ -673,6 +707,7 @@ export interface InitOutput {
     readonly nameindex_new: (a: bigint) => number;
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
+    readonly namespace_ancestors: (a: number, b: number, c: number) => [number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
@@ -709,6 +744,8 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
+    readonly tag_member_key: (a: number, b: number) => [number, number];
+    readonly tag_members: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
     readonly with_own_numbered: (a: number, b: number, c: number, d: number) => [number, number, number, number];

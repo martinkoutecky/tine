@@ -137,19 +137,15 @@ pub(crate) async fn graph_link_identity(
         .await
         .map_err(|e| e.to_string())?
 }
-fn valid_id(text: &str) -> bool {
-    text.len() == 36
-        && text.bytes().enumerate().all(|(i, b)| {
-            if [8, 13, 18, 23].contains(&i) {
-                b == b'-'
-            } else {
-                b.is_ascii_hexdigit()
-            }
-        })
-}
 fn validate(request: &LinkRequest) -> Result<(), String> {
-    if request.graph.as_deref().is_some_and(|id| !valid_id(id))
-        || request.block.as_deref().is_some_and(|id| !valid_id(id))
+    if request
+        .graph
+        .as_deref()
+        .is_some_and(|id| tine_text::authored::AuthoredId::parse(id).is_none())
+        || request
+            .block
+            .as_deref()
+            .is_some_and(|id| tine_text::authored::AuthoredId::parse(id).is_none())
         || request
             .page
             .as_ref()
@@ -1147,10 +1143,16 @@ mod tests {
         let cases: serde_json::Value =
             serde_json::from_str(include_str!("../../tests/fixtures/deep-link-ids.json")).unwrap();
         for id in cases["valid"].as_array().unwrap() {
-            assert!(valid_id(id.as_str().unwrap()), "{id}");
+            assert!(
+                tine_text::authored::AuthoredId::parse(id.as_str().unwrap()).is_some(),
+                "{id}"
+            );
         }
         for id in cases["invalid"].as_array().unwrap() {
-            assert!(!valid_id(id.as_str().unwrap()), "{id}");
+            assert!(
+                tine_text::authored::AuthoredId::parse(id.as_str().unwrap()).is_none(),
+                "{id}"
+            );
         }
     }
 }

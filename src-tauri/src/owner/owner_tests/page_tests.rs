@@ -853,7 +853,13 @@ fn a_cli_delete_of_an_id_duplicated_while_closed_is_refused_right_after_launch()
     let launch = held_launch(
         &[("pages/a.md", page_a.as_str())],
         |root| std::fs::write(root.join("pages/c.md"), format!("- copy\n  id:: {ID}\n")).unwrap(),
-        |view| assert_eq!(view.block_pages(ID).len(), 1),
+        |view| {
+            assert_eq!(
+                view.authored_id_pages(&tine_text::authored::IdOperand::handle(ID))
+                    .len(),
+                1
+            )
+        },
     );
     let refused = launch
         .verb("block.delete", json!({"handle": ID}))

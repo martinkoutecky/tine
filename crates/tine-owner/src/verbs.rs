@@ -174,10 +174,11 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
         }
         Verb::BlockShow => {
             let BlockArgs { uuid, max_nodes } = parse(args)?;
-            check_uuid(&uuid)?;
+            parse_uuid_arg(&uuid)?;
             let graph = whole_graph(b)?;
             let max_nodes = max_nodes.unwrap_or(PREVIEW_NODES).clamp(1, PREVIEW_NODES);
-            match graph.preview_block(&uuid, max_nodes) {
+            let operand = tine_text::authored::IdOperand::exact(&uuid);
+            match graph.preview_block(&operand, max_nodes) {
                 Ok(Some(mut preview)) => {
                     let page = resolve_read_page(&graph, &preview.group.page)?;
                     // One host read gives the content, positions and
@@ -204,7 +205,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             let RefsArgs { target, block } = parse(args)?;
             let graph = whole_graph(b)?;
             let groups = if block {
-                check_uuid(&target)?;
+                parse_uuid_arg(&target)?;
                 graph.block_referrers(&target)
             } else {
                 graph.backlinks(&target)
@@ -465,22 +466,18 @@ pub(crate) fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody
     internal(log, Diag::GraphLoad, format!("graph load failed: {e:?}"))
 }
 
-/// A persisted `id::` value. Runtime block ids change every open.
-pub(crate) fn check_uuid(uuid: &str) -> Result<(), ErrorBody> {
-    let groups: Vec<&str> = uuid.split('-').collect();
-    let shaped = groups.iter().map(|g| g.len()).eq([8, 4, 4, 4, 12])
-        && groups
-            .iter()
-            .all(|g| g.bytes().all(|b| b.is_ascii_hexdigit()));
-    if shaped {
-        Ok(())
-    } else {
-        Err(ErrorBody::new(
+/// Validate a persisted `id::` UUID argument through `tine_text::authored`.
+/// Runtime block ids change every open.
+pub(crate) fn parse_uuid_arg<'a>(
+    uuid: &'a str,
+) -> Result<tine_text::authored::UuidSpelling<'a>, ErrorBody> {
+    tine_text::authored::AuthoredId::parse(uuid).ok_or_else(|| {
+        ErrorBody::new(
             "bad-args",
             format!("`{uuid}` is not a block's id:: UUID"),
             false,
-        ))
-    }
+        )
+    })
 }
 
 /// The page a name names: a file claimant (the claimant order's winner, as the

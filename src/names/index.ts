@@ -1,5 +1,21 @@
 export { PageRefCue, type PageRefCueProps } from "./cue";
 export {
+  authored, authoredOfProperties, bindLivePage, exactAuthoredId, exactClaims,
+  type AuthoredIds, type BoundPage, type ExactAuthoredId, type LiveClaims, type LivePagePostings,
+} from "./authored";
+export {
+  highlight, highlightAssetOrName, parseHighlight,
+  type HighlightName,
+} from "./highlight";
+export {
+  namespaceAncestors, namespaceTree,
+  type NamespaceNode,
+} from "./namespace";
+export {
+  hasTagMember, tagMemberKey, tags, tagsFromVisible,
+  type TagMembers,
+} from "./tags";
+export {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, classifyExternalPdf,
   classifyFileLink, filePathUrl, iconName, isExternalPdf, isSchemeLess, linkScheme, localTarget,
   mediaHttpUrl, mediaSource, previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
@@ -29,6 +45,10 @@ export type {
   PlacementPort, PlacementWhere, RestoredRecord, RowInput, WrittenIntent,
 } from "./types";
 
+import { authored, exactClaims } from "./authored";
+import { highlight, highlightAssetOrName, parseHighlight } from "./highlight";
+import { namespaceAncestors, namespaceTree } from "./namespace";
+import { hasTagMember, tagMemberKey, tags } from "./tags";
 import {
   anchorDecision, anchorKeepsHref, assetDestination, classifyExternalPdf, classifyFileLink,
   filePathUrl, iconName, isExternalPdf, isSchemeLess, linkScheme, localTarget, mediaHttpUrl,
@@ -119,4 +139,14 @@ export const names = {
   resolveRelativePdfUrl,
   isExternalPdf,
   publishedAssetUrl,
+  tags,
+  tagMemberKey,
+  hasTagMember,
+  highlight,
+  parseHighlight,
+  highlightAssetOrName,
+  authored,
+  exactClaims,
+  ancestors: namespaceAncestors,
+  namespaceTree,
 } as const;

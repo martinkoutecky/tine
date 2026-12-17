@@ -56,7 +56,7 @@ import {
   createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
   installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
 } from "./navigation";
-import { fromRow } from "./names";
+import { fromRow, highlight } from "./names";
 import type { PdfRoute, QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
@@ -112,7 +112,7 @@ import { endEdit } from "./editorController";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
-import { currentPdfOwnership, drainPdfWork, hlsPageName } from "./pdf";
+import { assetKey, currentPdfOwnership, drainPdfWork } from "./pdf";
 import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { gitLifecycleEdge } from "./gitLifecycle";
@@ -415,7 +415,7 @@ function PaneRouteBody(props: { paneId: string; router: PaneRouter; scrollerClas
             onClose={() => { void props.router.closePdf(); }}
             onOpenNotes={(block) => {
               const current = props.router.route();
-              if (current.kind === "pdf") openPdfNotes(props.paneId, hlsPageName(current.filename), block);
+              if (current.kind === "pdf") openPdfNotes(props.paneId, highlight(assetKey(current.filename)).pageName, block);
             }}
             onViewState={(state) => props.router.updateActivePdfViewState(state)}
             onAnotherView={(state) => {

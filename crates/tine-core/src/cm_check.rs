@@ -106,7 +106,7 @@ pub struct Site {
     pub within: Option<(Arc<QueryMacro>, usize)>,
     /// A file label's original parsing context and name run. Like `within`,
     /// this is input to the spelling rule, erased before comparison.
-    pub label: Option<Arc<crate::refs::FileLabel>>,
+    pub label: Option<Arc<tine_names::rename::FileLabel>>,
     /// Syntax and complete Org file-link context used only for spelling.
     pub org: bool,
     pub file_link: Option<Arc<str>>,

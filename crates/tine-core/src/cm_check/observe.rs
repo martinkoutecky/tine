@@ -393,7 +393,7 @@ fn label_site(
     p: &SlottedPageRef,
     r: Reader<'_>,
 ) -> Option<(Range<usize>, Site)> {
-    let label = crate::refs::FileLabel::read(raw, p, r.org)?;
+    let label = tine_names::rename::FileLabel::read(raw, p, r.org)?;
     let node = &raw[p.range.clone()];
     let extent = if r.org && kind != SiteKind::MacroArg {
         label.label.clone()

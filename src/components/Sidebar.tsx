@@ -5,7 +5,7 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { configuredHomePage, goHome, openHomeBackground, isHomeRouteName } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { fromRow, replacementHome, resolveForPlacement } from "../names";
+import { fromRow, highlightAssetOrName, replacementHome, resolveForPlacement } from "../names";
 import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick } from "../navigation";
 import { file, type PageTarget } from "../routeTypes";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
@@ -189,7 +189,7 @@ export function Sidebar(props: {
                           openPageContextMenu(e.clientX, e.clientY, target());
                         }}
                       >
-                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} fullTitle={r.name.startsWith("hls__") ? r.name.slice(5) : r.name} />
+                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={highlightAssetOrName(r.name)} fullTitle={highlightAssetOrName(r.name)} />
                       </div>
                     );
                   }}

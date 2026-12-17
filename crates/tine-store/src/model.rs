@@ -1751,16 +1751,18 @@ impl ReadSnapshot {
             .map(|(_, alias, owner, path)| (alias, owner, path))
             .collect()
     }
-    /// The pages that may hold a block whose id (runtime or persisted) is
-    /// `uuid` ignoring ASCII case and surrounding whitespace, in page order:
+    /// The pages that may hold a block matching `needle`, in page order:
     /// a superset of the pages a whole-graph walk would find, from keyed
-    /// lookups plus the matching non-canonical key range. Callers verify
-    /// their own predicate on these pages only (I-13: no whole-graph scan).
-    pub(crate) fn block_id_candidate_pages(&self, uuid: &str) -> Vec<&(PageEntry, Arc<Document>)> {
+    /// lookups plus any matching folded key range. Callers verify their own
+    /// predicate via `tine_text::authored` on these pages only (I-13: no whole-graph scan).
+    pub(crate) fn block_id_candidate_pages(
+        &self,
+        needle: &tine_text::authored::IdOperand,
+    ) -> Vec<&(PageEntry, Arc<Document>)> {
         self.block_index
             .get()
             .expect("published generations hold the exact block index")
-            .owners_ignoring_case(uuid)
+            .candidates(needle)
             .into_iter()
             .filter_map(|slot| self.physical_pages.get(slot))
             .collect()
@@ -6714,7 +6716,7 @@ mod tests {
         assert_eq!(
             crate::query::preview_block_with_budget(
                 &published_snapshot(&store),
-                "moved-id",
+                &tine_text::authored::IdOperand::exact("moved-id"),
                 10,
                 4096
             )
@@ -6730,7 +6732,7 @@ mod tests {
         assert_eq!(
             crate::query::preview_block_with_budget(
                 &published_snapshot(&store),
-                "moved-id",
+                &tine_text::authored::IdOperand::exact("moved-id"),
                 10,
                 4096
             )

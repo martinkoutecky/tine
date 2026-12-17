@@ -29,7 +29,7 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { blockDtoExternalId } from "../../blockIdentity";
+import { authored } from "../../names";
 import { readOr } from "../../resourceRead";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { queryAllWindows } from "../../windowRealm";
@@ -260,7 +260,7 @@ export function QuickSwitcher(): JSX.Element {
           page: hit.page,
           pageKind: hit.kind,
           path: hit.path || undefined,
-          blockId: blockDtoExternalId(hit.block),
+          blockId: authored(hit.block).external,
           pageHeader: !!(hit.block.page_property || hit.block.page_preamble),
           text: hit.display_text,
           isComment: hit.is_comment,

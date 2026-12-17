@@ -2,9 +2,9 @@ import { t } from "../../i18n";
 import { DiskOrMineChoice } from "../../render";
 import { For, Show, type Accessor, type JSX, type Setter } from "solid-js";
 import { isMac } from "../../nativeChrome";
-import { fromNamedPage } from "../../names";
+import { fromNamedPage, highlight } from "../../names";
 import { open } from "../../navigation";
-import { hlsPageName } from "../pdf";
+import { assetKey } from "../pdf";
 import { pdfTakesOverPane } from "../../viewportClass";
 import type { PdfOutlineItem } from "./pdfOutline";
 import { PdfOutlineTree } from "./PdfOutlineTree";
@@ -186,7 +186,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
           <button
             class="pdf-notes-btn pdf-overflow-action"
             title={t("pdf-open-highlights-notes-page")}
-            onClick={() => props.onOpenNotes ? props.onOpenNotes() : open(fromNamedPage(hlsPageName(props.filename)))}
+            onClick={() => props.onOpenNotes ? props.onOpenNotes() : open(fromNamedPage(highlight(assetKey(props.filename)).pageName))}
           >
             {t("pdf-notes")}</button>
           </Show>
@@ -253,7 +253,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
               onClick={() => { setAreaMode((v) => !v); setSettingsOpen(false); }}
             >
               {t("pdf-area-highlight")}</button>
-            <button type="button" onClick={() => { if (props.onOpenNotes) props.onOpenNotes(); else open(fromNamedPage(hlsPageName(props.filename))); setSettingsOpen(false); }}>{t("pdf-notes")}</button>
+            <button type="button" onClick={() => { if (props.onOpenNotes) props.onOpenNotes(); else open(fromNamedPage(highlight(assetKey(props.filename)).pageName)); setSettingsOpen(false); }}>{t("pdf-notes")}</button>
             </Show>
             <button type="button" onClick={() => { setSettingsOpen(false); setOutlineOpen(true); }}>{t("pdf-outline")}</button>
           </div>

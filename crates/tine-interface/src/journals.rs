@@ -192,8 +192,7 @@ pub(crate) fn select_day(
                 let unreadable = page
                     .is_none()
                     .then(|| {
-                        view.names()
-                            .resolve(&tine_names::file(id))
+                        view.resolve(&tine_names::file(id))
                             .diagnostic()
                             .map(|reason| (id.clone(), reason.to_owned()))
                     })

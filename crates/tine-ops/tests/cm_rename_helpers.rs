@@ -15,7 +15,7 @@ use tine_names::PageKind;
 
 use tine_ops::pages::{
     rename_offer, rename_page_as, AliasDialog, DayMove, OwnRefusal, RenameBlocked, RenameChoice,
-    RenameOffer, RenameOutcome, TagUnion,
+    RenameOffer, RenameOutcome,
 };
 use tine_store::Store;
 
@@ -344,7 +344,7 @@ fn a_merge_of_two_tagged_pages_offers_the_tag_union() {
         };
         assert_eq!(
             tags,
-            expected.map(|(survivor, source, united)| TagUnion {
+            expected.map(|(survivor, source, united)| tine_names::rename::TagUnion {
                 survivor: survivor.into(),
                 source: source.into(),
                 united: united.into(),
@@ -667,7 +667,7 @@ fn resolved_name(store: &Store, name: &str) -> String {
     id.as_str().to_owned()
 }
 
-fn retargets(effect: &tine_ops::pages::Effect) -> Vec<(String, String, String, Vec<String>)> {
+fn retargets(effect: &tine_names::rename::Effect) -> Vec<(String, String, String, Vec<String>)> {
     effect
         .retargeted
         .iter()
@@ -1244,7 +1244,7 @@ const CASES: &[Case] = &[
 ];
 
 /// The effect the dialog shows for the case's request.
-fn case_effect(store: &Store, case: &Case) -> tine_ops::pages::Effect {
+fn case_effect(store: &Store, case: &Case) -> tine_names::rename::Effect {
     let dialog = alias_dialog(store, case.old, case.typed);
     match case.into {
         Some(into) => {

@@ -453,7 +453,7 @@ pub fn legacy_asset_key(pdf_filename: &str) -> String {
 }
 
 pub fn hls_page_name(key: &str) -> String {
-    format!("hls__{key}")
+    tine_names::HighlightName::from_asset(key).into_string()
 }
 
 /// Build the `hls__<key>` index page document for a set of highlights.

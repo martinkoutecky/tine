@@ -121,39 +121,46 @@ fn bad_handle(text: &str) -> ErrorBody {
     )
 }
 
-/// Parse a handle. The page is everything before the last `/`, since page
-/// names hold `/` (namespaces).
-pub(crate) fn parse_handle(text: &str) -> Result<Handle, ErrorBody> {
-    let text = text.trim();
-    if crate::verbs::check_uuid(text).is_ok() {
-        return Ok(Handle::Uuid(text.to_ascii_lowercase()));
-    }
-    let (page, address) = text.rsplit_once('/').ok_or_else(|| bad_handle(text))?;
-    let (pos, fp) = match address.split_once('~') {
-        Some((pos, fp)) => (pos, Some(fp.to_ascii_lowercase())),
-        None => (address, None),
-    };
-    let pos: Vec<usize> = pos
-        .split('.')
-        .map(|part| {
-            part.parse::<usize>()
-                .ok()
-                .filter(|n| *n >= 1)
-                .map(|n| n - 1)
+impl Handle {
+    /// Parse a handle. The page is everything before the last `/`, since page
+    /// names hold `/` (namespaces).
+    pub(crate) fn parse(text: &str) -> Result<Self, ErrorBody> {
+        let text = text.trim();
+        if let Some(uuid) = tine_text::authored::AuthoredId::parse(text) {
+            return Ok(Self::Uuid(uuid.folded()));
+        }
+        let (page, address) = text.rsplit_once('/').ok_or_else(|| bad_handle(text))?;
+        let (pos, fp) = match address.split_once('~') {
+            Some((pos, fp)) => (pos, Some(fp.to_ascii_lowercase())),
+            None => (address, None),
+        };
+        let pos: Vec<usize> = pos
+            .split('.')
+            .map(|part| {
+                part.parse::<usize>()
+                    .ok()
+                    .filter(|n| *n >= 1)
+                    .map(|n| n - 1)
+            })
+            .collect::<Option<_>>()
+            .ok_or_else(|| bad_handle(text))?;
+        let fp_ok = fp.as_deref().map_or(true, |fp| {
+            fp.len() == 6 && fp.bytes().all(|b| BASE32.contains(&b))
+        });
+        tine_names::read(
+            &tine_names::cli_handle(page),
+            &tine_config::date::JournalFormat::default(),
+        )
+        .map_err(|_| bad_handle(text))?;
+        if pos.is_empty() || !fp_ok {
+            return Err(bad_handle(text));
+        }
+        Ok(Self::At {
+            page: page.to_string(),
+            pos,
+            fp,
         })
-        .collect::<Option<_>>()
-        .ok_or_else(|| bad_handle(text))?;
-    let fp_ok = fp.as_deref().map_or(true, |fp| {
-        fp.len() == 6 && fp.bytes().all(|b| BASE32.contains(&b))
-    });
-    if page.trim().is_empty() || pos.is_empty() || !fp_ok {
-        return Err(bad_handle(text));
     }
-    Ok(Handle::At {
-        page: page.to_string(),
-        pos,
-        fp,
-    })
 }
 
 pub fn stale(page: &PageId, message: impl Into<String>, extra: Value) -> ErrorBody {
@@ -180,14 +187,11 @@ pub(crate) fn resolve_on(
     let org = is_org(doc);
     match handle {
         Handle::Uuid(uuid) => {
+            let operand = tine_text::authored::IdOperand::handle(uuid);
             let mut found = Vec::new();
             walk(&doc.blocks, &mut Vec::new(), &mut |path, block| {
                 let regions = tine_text::block_regions::parse(&block.raw, org);
-                if regions
-                    .id
-                    .as_ref()
-                    .is_some_and(|id| id.value.trim().eq_ignore_ascii_case(uuid))
-                {
+                if tine_text::authored::AuthoredId::of_regions(&regions).matches(&operand) {
                     found.push(path.to_vec());
                 }
             });
@@ -263,7 +267,7 @@ mod tests {
     #[test]
     fn handles_parse_page_names_with_slashes() {
         assert_eq!(
-            parse_handle("Projects/Tine/3.1~abc234").unwrap(),
+            Handle::parse("Projects/Tine/3.1~abc234").unwrap(),
             Handle::At {
                 page: "Projects/Tine".into(),
                 pos: vec![2, 0],
@@ -271,7 +275,7 @@ mod tests {
             }
         );
         assert_eq!(
-            parse_handle("6512BD43-D9CA-4C95-B0B4-1C2D3E4F5A6B").unwrap(),
+            Handle::parse("6512BD43-D9CA-4C95-B0B4-1C2D3E4F5A6B").unwrap(),
             Handle::Uuid("6512bd43-d9ca-4c95-b0b4-1c2d3e4f5a6b".into())
         );
         for bad in [
@@ -282,7 +286,7 @@ mod tests {
             "/1~abcdef",
             "P/1..2",
         ] {
-            assert!(parse_handle(bad).is_err(), "{bad}");
+            assert!(Handle::parse(bad).is_err(), "{bad}");
         }
     }
 

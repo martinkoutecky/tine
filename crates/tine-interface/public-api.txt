@@ -55,10 +55,10 @@ pub fn tine_interface::inventory_wire::ResolvedWire::clone(&self) -> tine_interf
 impl core::cmp::Eq for tine_interface::inventory_wire::ResolvedWire
 impl core::cmp::PartialEq for tine_interface::inventory_wire::ResolvedWire
 pub fn tine_interface::inventory_wire::ResolvedWire::eq(&self, &tine_interface::inventory_wire::ResolvedWire) -> bool
-impl core::convert::From<&tine_names::Resolved> for tine_interface::inventory_wire::ResolvedWire
-pub fn tine_interface::inventory_wire::ResolvedWire::from(&tine_names::Resolved) -> Self
-impl core::convert::From<tine_names::Resolved> for tine_interface::inventory_wire::ResolvedWire
-pub fn tine_interface::inventory_wire::ResolvedWire::from(tine_names::Resolved) -> Self
+impl core::convert::From<&tine_names::target::Target<'_>> for tine_interface::inventory_wire::ResolvedWire
+pub fn tine_interface::inventory_wire::ResolvedWire::from(&tine_names::target::Target<'_>) -> Self
+impl core::convert::From<tine_names::target::Target<'_>> for tine_interface::inventory_wire::ResolvedWire
+pub fn tine_interface::inventory_wire::ResolvedWire::from(tine_names::target::Target<'_>) -> Self
 impl core::fmt::Debug for tine_interface::inventory_wire::ResolvedWire
 pub fn tine_interface::inventory_wire::ResolvedWire::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_interface::inventory_wire::ResolvedWire
@@ -175,12 +175,12 @@ pub tine_interface::page_read_wire::PageWire::doc: tine_core::model::PageDto
 pub tine_interface::page_read_wire::PageWire::id: tine_names::identity::PageId
 pub tine_interface::page_read_wire::PageWire::proposed: core::option::Option<tine_interface::journals::DayProposal>
 impl tine_interface::page_read_wire::PageWire
-pub fn tine_interface::page_read_wire::PageWire::from_proposal(tine_names::identity::PageId, core::option::Option<tine_store::store::Day>, tine_core::model::PageDto) -> Self
+pub fn tine_interface::page_read_wire::PageWire::from_proposal(tine_names::identity::PageId, core::option::Option<tine_names::identity::Day>, tine_core::model::PageDto) -> Self
 impl core::convert::From<tine_store::store::page_read::PageRead> for tine_interface::page_read_wire::PageWire
 pub fn tine_interface::page_read_wire::PageWire::from(tine_store::store::page_read::PageRead) -> Self
 impl serde_core::ser::Serialize for tine_interface::page_read_wire::PageWire
 pub fn tine_interface::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_interface::page_read_wire::get_journal_day(tine_interface::page_read_wire::PageSource<'_>, tine_store::store::Day) -> core::result::Result<tine_interface::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
+pub fn tine_interface::page_read_wire::get_journal_day(tine_interface::page_read_wire::PageSource<'_>, tine_names::identity::Day) -> core::result::Result<tine_interface::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_interface::page_read_wire::get_page(tine_interface::page_read_wire::PageSource<'_>, &str, core::option::Option<tine_names::identity::PageKind>) -> core::result::Result<core::option::Option<tine_interface::page_read_wire::PageWire>, tine_store::store::StoreError>
 pub fn tine_interface::page_read_wire::get_page_by_path(tine_interface::page_read_wire::PageSource<'_>, tine_names::identity::PageId) -> core::result::Result<tine_interface::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_interface::page_read_wire::journal_feed_page(tine_interface::page_read_wire::PageSource<'_>, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> std::io::error::Result<tine_interface::journals::FeedPage<tine_interface::page_read_wire::PageWire>>

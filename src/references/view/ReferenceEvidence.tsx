@@ -8,7 +8,7 @@ import { focusedSurfaceOwner } from "../../actions/focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";
 import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../../types";
-import { blockDtoExternalId } from "../../blockIdentity";
+import { authored } from "../../names";
 import { EmojiText } from "../../render/emoji";
 import { buildSearchExcerpt, type Segment } from "./SearchResultRow";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../text";
@@ -151,8 +151,8 @@ export function ReferenceExcerptBlocks(props: {
           const index = spans().findIndex((candidate) => candidate.start === span.start && candidate.end === span.end);
           return index < 0 ? 1 : index + 1;
         };
-        const source = () => blockPageTarget({ page: props.page, pageKind: props.kind, path: props.path }, blockDtoExternalId(block));
-        const jumpTo = (span: MatchSpan) => focusMainOccurrence(props.page, props.kind, blockDtoExternalId(block), span, props.path);
+        const source = () => blockPageTarget({ page: props.page, pageKind: props.kind, path: props.path }, authored(block).external);
+        const jumpTo = (span: MatchSpan) => focusMainOccurrence(props.page, props.kind, authored(block).external, span, props.path);
         return (
           <div
             class="reference-excerpt-row"
@@ -160,7 +160,7 @@ export function ReferenceExcerptBlocks(props: {
             onContextMenu={(event) => {
               // The block's own context menu, once its page is loaded (the row
               // is a bounded excerpt until then and has no runtime block).
-              const id = resolveBlockRef({ uuid: blockDtoExternalId(block), page: props.page, pageKind: props.kind, ...(props.path ? { path: props.path } : {}) });
+              const id = resolveBlockRef({ uuid: authored(block).external, page: props.page, pageKind: props.kind, ...(props.path ? { path: props.path } : {}) });
               if (!id || !shouldOpenBlockContextMenu(event.target)) return;
               event.preventDefault();
               openContextMenu(event.clientX, event.clientY, id);

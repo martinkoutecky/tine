@@ -118,7 +118,10 @@ fn all_whole_graph_questions_use_the_public_view() {
         .unwrap();
     assert!(!context.truncated);
     assert!(!context.entries.is_empty());
-    assert!(view.preview_block(&source_id, 20).unwrap().is_some());
+    assert!(view
+        .preview_block(&tine_text::authored::IdOperand::exact(&source_id), 20)
+        .unwrap()
+        .is_some());
     assert!(!view.block_referrers(&source_id).unwrap().is_empty());
     assert!(
         view.block_ref_counts()

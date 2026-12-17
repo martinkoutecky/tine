@@ -19,9 +19,13 @@ pub struct RemovalRefs {
 pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs {
     let mut targets: Vec<String> = removed
         .iter()
-        .filter_map(|(raw, is_org)| tine_text::block_regions::parse(raw, *is_org).id)
-        .map(|property| property.value.trim().to_string())
-        .filter(|id| is_block_uuid(id))
+        .filter_map(|(raw, is_org)| {
+            let regions = tine_text::block_regions::parse(raw, *is_org);
+            tine_text::authored::AuthoredId::of_regions(&regions)
+                .first_trimmed()
+                .and_then(tine_text::authored::AuthoredId::parse)
+                .map(|uuid| uuid.as_str().to_owned())
+        })
         .collect();
     targets.sort();
     targets.dedup();
@@ -58,11 +62,6 @@ pub fn refs_broken_by_removing(counts: &HashMap<String, usize>, removed: &[(&str
         .map(|t| counts.get(t).copied().unwrap_or(0))
         .sum();
     referrers.saturating_sub(refs.removed_with)
-}
-
-pub(crate) fn is_block_uuid(id: &str) -> bool {
-    id.split('-').map(str::len).eq([8, 4, 4, 4, 12])
-        && id.bytes().all(|b| b == b'-' || b.is_ascii_hexdigit())
 }
 
 #[cfg(test)]

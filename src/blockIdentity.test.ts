@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { blockDtoExternalId } from "./blockIdentity";
+import { authored } from "./names";
 
-describe("blockDtoExternalId", () => {
+describe("names.authored external ID", () => {
   const cases: Array<[string, [string, string][] | undefined, string]> = [
     ["Markdown id::", [["id", "markdown-authored"]], "markdown-authored"],
     ["Org :id:", [["id", "org-authored"]], "org-authored"],
@@ -11,6 +11,6 @@ describe("blockDtoExternalId", () => {
   ];
 
   it.each(cases)("uses %s when available", (_case, properties, expected) => {
-    expect(blockDtoExternalId({ id: "runtime-id", properties })).toBe(expected);
+    expect(authored({ id: "runtime-id", properties }).external).toBe(expected);
   });
 });
