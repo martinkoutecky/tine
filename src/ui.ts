@@ -586,13 +586,6 @@ export function followPagesInNavigation(follow: PageFollower): void {
     setRightSidebar(nextSidebar);
   }
 }
-/** A load resolved the requested page name `from` to the backend's page `to`
- * (a case variant, or an alias's owner). Only the views (Recent, sidebar)
- * follow; opening a page never rewrites the favorites config (D11), and a case
- * variant is already the same favorite by `favoriteKey`. */
-export function adoptResolvedPageName(from: string, to: string): void {
-  renamePageInNavigation(from, to);
-}
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
 export interface RecentItem {
@@ -917,14 +910,22 @@ export function openWrittenSidebar(name: string) {
 /** Place an already-resolved branded target in the right sidebar (W11: raw name/path resolution stays in `src/names`). */
 export function openSidebarTarget(target: PageTarget): void {
   setRightSidebarOpen(true);
-  placeSidebarPage({ kind: "page", ...target });
+  placeSidebarCard({ kind: "page", ...target });
   focusOpenedSidebarItem();
 }
 
-function conflicts(item: SidebarItem, card: SidebarPage) {
-  if (item.pageKind !== card.pageKind) return false;
-  return item.kind === "page" ? !item.written && item.name === card.name
-    : item.page === card.name && item.path !== card.path;
+function sameSlot(item: SidebarItem, card: SidebarPage | SidebarBlock) {
+  return card.kind === "block"
+    ? item.kind === "block" && item.uuid === card.uuid
+    : item.kind === "page" && !item.written && item.pageKind === card.pageKind && item.name === card.name;
+}
+
+function conflicts(item: SidebarItem, card: SidebarPage | SidebarBlock) {
+  if (item.kind === "page" && item.written) return false;
+  if (sameSlot(item, card)) return true;
+  const itemName = item.kind === "page" ? item.name : item.page;
+  const cardName = card.kind === "page" ? card.name : card.page;
+  return item.pageKind === card.pageKind && itemName === cardName && item.path !== card.path;
 }
 
 /** Check before the read can change the working set, including on retries. */
@@ -937,21 +938,20 @@ export function claimSidebarSlot(pending: SidebarPage, card: SidebarPage): boole
   return false;
 }
 
-/** One name slot across page, block and query cards. Promotion replaces
- * only the pending card, without jumping ahead of more recent gestures. */
-export function placeSidebarPage(card: SidebarPage, pending?: SidebarPage) {
+/** One name slot across page, block and query cards: the working set holds one
+ * file per page name. Promotion replaces only the pending card, without jumping
+ * ahead of more recent gestures. */
+export function placeSidebarCard(card: SidebarPage | SidebarBlock, pending?: SidebarPage) {
   const items = rightSidebar();
   if (pending && !items.includes(pending)) return;
-  const { name, pageKind } = card;
   const compatible = items.filter(item => item === pending || !conflicts(item, card));
   if (pending) {
     setRightSidebar(compatible.map(i => i === pending ? copyCard(pending, card) : i));
-  }
-  else {
-    const existing = items.some(i => i.kind === "page" && !i.written && i.name === name && i.pageKind === pageKind);
-    setRightSidebar([existing ? { ...card, collapsed: false } : card, ...compatible]);
+  } else {
+    setRightSidebar([items.some(i => sameSlot(i, card)) ? { ...card, collapsed: false } : card, ...compatible]);
   }
 }
+
 export function openBlockInSidebar(ref: {
   uuid: string;
   page: string;
@@ -960,24 +960,11 @@ export function openBlockInSidebar(ref: {
   blockPos?: readonly number[];
 }) {
   setRightSidebarOpen(true);
-  const items = rightSidebar();
-  const existing = items.findIndex((item) => item.kind === "block" && item.uuid === ref.uuid);
-  const card: SidebarBlock = {
+  placeSidebarCard({
     kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind,
     ...(ref.path ? { path: ref.path } : {}),
     ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}),
-    ...(existing >= 0 ? { collapsed: false } : {}),
-  };
-  // The working set holds one file per page name.
-  const compatible = items.filter((item, index) => {
-    if (index === existing) return false;
-    if (item.kind === "page" && item.written) return true;
-    const sameOwnerName = item.kind === "page"
-      ? item.name === card.page && item.pageKind === card.pageKind
-      : item.page === card.page && item.pageKind === card.pageKind;
-    return !sameOwnerName || item.path === card.path;
   });
-  setRightSidebar([card, ...compatible]);
   focusOpenedSidebarItem();
 }
 
