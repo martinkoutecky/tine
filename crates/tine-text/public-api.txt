@@ -303,7 +303,7 @@ pub fn tine_text::block_regions::Range::serialize<__S>(&self, __S) -> core::resu
 impl<'de> serde_core::de::Deserialize<'de> for tine_text::block_regions::Range
 pub fn tine_text::block_regions::Range::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_text::block_regions::RenderPlanning
-pub tine_text::block_regions::RenderPlanning::canonical_keyword: bool
+pub tine_text::block_regions::RenderPlanning::facet: bool
 pub tine_text::block_regions::RenderPlanning::has_trailing_body: bool
 pub tine_text::block_regions::RenderPlanning::kind: &'static str
 pub tine_text::block_regions::RenderPlanning::line_start: usize

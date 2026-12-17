@@ -167,13 +167,7 @@ function deriveFacets(raw: string, format: Format): Facets {
   }
   const headingProperty = headingPropertyState(properties);
   if (headingLevel == null) headingLevel = headingProperty.level;
-  let scheduled: string | null = null;
-  let deadline: string | null = null;
-  for (const p of renderPlanningOf(blocks)) {
-    if (!p.top_level) continue;
-    if (p.kind === "Scheduled") scheduled ??= p.value;
-    else deadline ??= p.value;
-  }
+  const facet = (kind: "Scheduled" | "Deadline") => renderPlanningOf(blocks).find((p) => p.facet && p.kind === kind)?.value ?? null;
   return {
     ownNumbered: parsedOwnNumbered(blocks),
     marker,
@@ -181,8 +175,8 @@ function deriveFacets(raw: string, format: Format): Facets {
     priority,
     headingLevel,
     headingAuto: headingProperty.auto,
-    scheduled,
-    deadline,
+    scheduled: facet("Scheduled"),
+    deadline: facet("Deadline"),
     tags: tagsOf(blocks),
     properties,
   };

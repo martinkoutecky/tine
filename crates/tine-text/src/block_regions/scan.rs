@@ -19,9 +19,8 @@ pub struct RenderPlanning {
     pub value: Option<String>,
     pub has_trailing_body: bool,
     pub top_level: bool,
-    /// The native date facets use uppercase source keywords.
-    #[serde(skip)]
-    pub canonical_keyword: bool,
+    /// The one token per kind whose value is the block's date facet.
+    pub facet: bool,
 }
 
 /// Collect top-level display planning from a block's existing AST.
@@ -242,6 +241,7 @@ fn visit_items(
 pub(super) struct PlanningScan {
     last_line: Option<(Range, usize)>,
     render: Option<Vec<RenderPlanning>>,
+    shown: [bool; 2],
 }
 
 impl PlanningScan {
@@ -369,6 +369,10 @@ fn visit_inline(
                             .split_once('<')
                             .and_then(|(_, rest)| rest.split_once('>'))
                             .map(|(value, _)| value.to_owned());
+                        let shown = &mut planning.shown[usize::from(kind == "Deadline")];
+                        let facet =
+                            top_level && value.is_some() && text.starts_with(keyword) && !*shown;
+                        *shown |= facet;
                         render.push(RenderPlanning {
                             kind,
                             span_start: r.0,
@@ -376,7 +380,7 @@ fn visit_inline(
                             value,
                             has_trailing_body: false,
                             top_level,
-                            canonical_keyword: text.starts_with(keyword),
+                            facet,
                         });
                         run.end = r.1;
                         run.line.1 = run.line.1.max(line.1);
