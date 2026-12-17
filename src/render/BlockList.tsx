@@ -12,7 +12,6 @@
  */
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { node } from "../document";
-import { pageFoldSurfaces } from "./block/readOnlyFold";
 import { isEditingId } from "../editorController";
 import { clearOnBindingInvalidated } from "../binding";
 import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../outlineViewport";
@@ -24,7 +23,7 @@ import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
 import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";
-import { registerOutlineBlankZone } from "../actions";
+import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;
 const WINDOW_AT = 80;
@@ -124,11 +123,11 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
     if (ids.length <= 1) return plain(ids);
     // A shallow list can still own thousands of expanded descendants. Weight
     // groups by rendered subtree size, capped at the small-list threshold.
-    const foldSurface = pageFoldSurfaces(collapseSurface);
+    const copyOf = copiesIn(collapseSurface);
     const size = (id: string): number => {
       const n = node(id);
       let count = 1;
-      if (n && !(foldSurface(id, n.page)?.collapsed(id, n.collapsed) ?? n.collapsed)) for (const child of n.children) {
+      if (n && !folded(copyOf(id, n.page))) for (const child of n.children) {
         count += size(child);
         if (count > WINDOW_AT) break;
       }
@@ -192,8 +191,8 @@ function BlockWindow(props: { ids: () => readonly string[]; first: boolean; widt
   const surface = useContext(SurfaceContext);
   const collapseSurface = useContext(CollapseSurfaceContext);
   const folds = () => {
-    const foldSurface = pageFoldSurfaces(collapseSurface);
-    return (id: string, page: string, stored: boolean) => foldSurface(id, page)?.collapsed(id, stored) ?? stored;
+    const copyOf = copiesIn(collapseSurface);
+    return (id: string, page: string) => folded(copyOf(id, page));
   };
   const cacheKey = () => `${surface}\0${props.width}\0${props.font}\0${props.ids()[0]}`;
   let host!: HTMLDivElement;

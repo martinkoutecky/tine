@@ -3,11 +3,10 @@ import type { EditorView } from "@codemirror/view";
 import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
 import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
-import { isPermittedTabGesture, isTabLikeEvent, surfacePane } from "../actions";
+import { isPermittedTabGesture, isTabLikeEvent, surfacePane, type FoldView } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import type { Edit } from "../text";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
-import { type CollapseSurfaceApi } from "../render";
 import { rowPosition, selectAtPosition, type RowHost } from "../render/block/embedRowHost";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
@@ -38,7 +37,7 @@ interface StructureContext {
   viewPrev(): string | null;
   viewNext(): string | null;
   embedExit: { hostBlockId: string; hostSurface: string; firstRoot(): string | undefined; rowHost?(id: string): RowHost | null } | null;
-  collapse: CollapseSurfaceApi | null;
+  collapse: FoldView | null;
   /** The writers this editor's deleting keys may call (`structuralWriters`). */
   writers: StructuralWriters;
 }

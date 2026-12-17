@@ -176,10 +176,11 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #1040 macOS Option keys stay 
     expect(routeName()).toBe("Earlier page");
   });
 
-  it("Forward saved on Option+Left, Back on its default: Option+Left goes Back (Back is asked first, as before)", () => {
+  // K-TABLE (c10): saved Forward (rank 0) beats default Back (rank 1).
+  it("Forward saved on Option+Left, Back on its default: Option+Left goes Forward (saved beats default)", () => {
     const editor = mount({ "go/forward": "alt+left" });
     expect(editor.keydown(optionLeft).defaultPrevented).toBe(true);
-    expect(routeName()).toBe("Earlier page");
+    expect(routeName()).toBe("Later page");
   });
 
   it("Back saved on F8: Option+Left is no history key, Option+Right (Forward's default) stays with the editor", () => {
@@ -294,13 +295,14 @@ describe("GH #1040 macOS Option+Left/Right outside a block editor", () => {
     expect(editingId()).toBeNull();
   });
 
+  // K-TABLE (c10): saved binding (rank 0) beats the other command's default (rank 1).
   it.each([
-    ["Back saved on Option+Right", { "go/backward": "alt+right" }, optionRight],
-    ["Forward saved on Option+Left", { "go/forward": "alt+left" }, optionLeft],
-  ] as const)("%s: in a text field the saved chord goes Back", (_name, overrides, key) => {
+    ["Back saved on Option+Right", { "go/backward": "alt+right" }, optionRight, "Earlier page"],
+    ["Forward saved on Option+Left", { "go/forward": "alt+left" }, optionLeft, "Later page"],
+  ] as const)("%s: in a text field the saved chord navigates", (_name, overrides, key, target) => {
     install({ ...overrides });
     expect(press(field("text"), key).defaultPrevented).toBe(true);
-    expect(routeName()).toBe("Earlier page");
+    expect(routeName()).toBe(target);
   });
 
   it("Back saved on F8: in a text field Option+Right (Forward's default) is the field's and Option+Left nobody's", () => {

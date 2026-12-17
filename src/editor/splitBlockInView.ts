@@ -1,6 +1,6 @@
 import { node, splitBlock, type OutlineScope, type PendingEdit } from "../document";
+import { copyIn, setFolds, type FoldView } from "../actions";
 import { editingId } from "../editorController";
-import type { CollapseSurfaceApi } from "../render";
 import type { HidePolicy } from "../text";
 
 /** Enter's shared view policy for both editors. Splits after text in a result root insert a child
@@ -10,12 +10,12 @@ import type { HidePolicy } from "../text";
  * `surface` is the editor's existing navigation scope, null on a primary view.
  * `occurrenceCollapsed` carries the active embed's fold. */
 export function splitBlockInView(id: string, offset: number, scope: OutlineScope | null,
-  surface: string | null, hidden: HidePolicy, pending: PendingEdit | undefined, collapse: CollapseSurfaceApi | null,
+  surface: string | null, hidden: HidePolicy, pending: PendingEdit | undefined, collapse: FoldView | null,
   occurrenceCollapsed: boolean | undefined, editorText: string): void {
   const zoom = scope?.forceExpandedRoot === id;
   const result = !!scope?.splitAsChild?.(id);
   splitBlock(id, offset, zoom || result, zoom, surface, hidden, pending, occurrenceCollapsed, undefined, editorText);
   // A result group folds descendants locally (default disclosure), so a split that
   // lands under any of its rows, root or descendant, must be revealed there.
-  if (scope?.splitAsChild && node(editingId() ?? "")?.parent === id) collapse?.setMany([id], false);
+  if (scope?.splitAsChild && node(editingId() ?? "")?.parent === id && collapse) setFolds([copyIn(collapse, id)], false, "collapse");
 }

@@ -34,6 +34,7 @@ const modalSelectors: string[] = [];
 const unregisteredModals: string[] = [];
 const fieldClassifiers: string[] = [];
 const blockedCommandSets: string[] = [];
+const bindingTableBreaches: string[] = [];
 
 for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }).sort()) {
   const file = path.replaceAll("\\", "/");
@@ -63,6 +64,10 @@ for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }
         fieldClassifiers.push(file);
       }
     }
+    if (file !== "actions/keys.ts" && ts.isCallExpression(node)) {
+      const name = callName(node.expression);
+      if (name === "chordEq" || name === "parseBinding") bindingTableBreaches.push(file);
+    }
     if (file !== "sheet/gridEditMove.ts" && ts.isNewExpression(node) && callName(node.expression) === "Set") {
       const values = node.arguments?.[0];
       if (values && ts.isArrayLiteralExpression(values) && values.elements.some(value => literal(value) === "editor/indent")) {
@@ -83,3 +88,4 @@ it("takes modal ownership from the layer registry", () => expect([...new Set(mod
 it("registers every modal overlay", () => expect(unregisteredModals).toEqual([]));
 it("classifies text fields in actions/keys", () => expect([...new Set(fieldClassifiers)]).toEqual([]));
 it("keeps the structural command set in gridEditMove", () => expect(blockedCommandSets).toEqual([]));
+it("keeps chord comparison and binding parsing in actions/keys", () => expect([...new Set(bindingTableBreaches)]).toEqual([]));

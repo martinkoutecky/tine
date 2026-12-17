@@ -269,7 +269,7 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
     } finally { dispose(); }
   });
 
-  it("on a read-only page, a query with an ordinary leaf child is still refused", async () => {
+  it("on a read-only page, a query with an ordinary leaf child folds its results in session state (B8)", async () => {
     loadSingle(page("Tasks", [block("src", "Holder", [block("todo", "TODO Result row", [block("kid", "Kid row")])])]));
     loadSingle(page("Locked", [block("query", "{{query (task TODO)}}", [block("x", "Leaf child")])], "md", true));
     answer([{ page: "Tasks", kind: "page", blocks: [{ id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
@@ -282,7 +282,9 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
       const before = undoTopTag();
       selectBlock("query");
       runGlobalCommand("editor/collapse-children"); await tick();
-      expect(shownKid()).toBe(true);
+      // B8: leaf child x is not foldable (and Locked is read-only), so one-level collapse folds query result todo
+      // in session state without writing Locked or pushing an undo entry.
+      expect(shownKid()).toBe(false);
       expect(doc.byId.query.raw).toBe("{{query (task TODO)}}");
       expect(undoTopTag()).toBe(before);
     } finally { dispose(); }

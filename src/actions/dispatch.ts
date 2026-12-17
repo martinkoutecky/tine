@@ -6,7 +6,6 @@
  * of the layers above this module (the shell's drawer, focus mode, pane select and router, the sheet's keys and paste,
  * the editor's handoff) are handed in by the shell as a `DispatchShell`. */
 import { imeOwnsKey, shortcutKey } from "../shortcutKey";
-import type { ShortcutBinding } from "../ipc.gen";
 import { isTauri } from "../backend";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
@@ -23,8 +22,8 @@ import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cyc
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
   topSelected, releaseBlankSelection } from "./selection";
 import { cellSel, outlinedGridSelectionId } from "./cellSelection";
-import { chordEq, eventToChord, isMac, isModifierKey, isPermittedTabGesture, isWebviewReloadChord, matchesCommand,
-  hasTextCaret, releaseSuperKey, textFieldOf, trackSuperKey, type Chord } from "./keys";
+import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isMac, isModifierKey,
+  isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
 
 /** What the shell hands the dispatcher: the handlers of the layers above src/actions, each called where the ladder
  * reaches it. */
@@ -54,8 +53,6 @@ export function setKeybindingsSuspended(b: boolean) {
   suspended = b;
 }
 
-const HISTORY_COMMANDS = ["go/backward", "go/forward"];
-
 function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   return el?.tagName === "TEXTAREA" && el.classList?.contains?.("block-editor") === true
@@ -80,18 +77,17 @@ function writeSelectionToClipboard(cut: boolean, blank: object | null = null): v
 }
 
 // Keyboard handling while in block-selection mode (no editor focused).
-function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell): boolean {
+function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell, cmd: Claim | null): boolean {
   const { editSelectedBlock, editSelectedGridChild, focusedGridSurface, enterGridEdit } = shell;
-  if (matchesCommand(e, "editor/edit-selected-block")) return editSelectedBlock();
+  const cmdId = cmd?.id ?? null;
+  if (cmdId === "editor/edit-selected-block") return editSelectedBlock();
   if (e.key === "Escape") return clearSelection(), true;
-  // Resolve the configured command before generic Enter handling. This keeps
-  // Ctrl/Cmd+Enter (and user remaps) in block-selection mode instead of opening
-  // the last selected block's editor.
-  if (matchesCommand(e, "editor/cycle-todo")) return cycleSelectionTasks(), true;
-  if (matchesCommand(e, "editor/outdent")) return outdentSelection(), true;
-  if (matchesCommand(e, "editor/indent")) return indentSelection(), true;
-  if (matchesCommand(e, "editor/move-block-down")) return moveSelectionItems(1), true;
-  if (matchesCommand(e, "editor/move-block-up")) return moveSelectionItems(-1), true;
+  if (cmdId === "editor/cycle-todo") return cycleSelectionTasks(), true;
+  if (cmdId === "editor/outdent") return outdentSelection(), true;
+  if (cmdId === "editor/indent") return indentSelection(), true;
+  if (cmdId === "editor/move-block-down") return moveSelectionItems(1), true;
+  if (cmdId === "editor/move-block-up") return moveSelectionItems(-1), true;
+  if (cmd?.rank === 0) return false;
   if (e.key === "Enter" || e.key === "ArrowRight") {
     const ids = topSelected();
     const gridId = ids.length === 1 && blockIsGridView(ids[0]) ? ids[0] : ids.length === 0 ? outlinedGridSelectionId() : null;
@@ -118,15 +114,14 @@ function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell): boolean {
   return false;
 }
 
-/** Install the dispatcher on every Tine window: `commands` is the global dispatch list `installBindings` returned,
- * `overrides` the user's bindings it was built from. Returns a disposer. */
-export function installDispatch(commands: { id: string; chords: Chord[]; hidden?: () => boolean; run?: () => void }[],
-  overrides: Record<string, ShortcutBinding>, shell: DispatchShell): () => void {
+/** Install the dispatcher on every Tine window over the ranked binding table installed in `keys.ts`. Returns a disposer. */
+export function installDispatch(shell: DispatchShell): () => void {
   const { swallowHeldHandoffRepeat, openRenderedSelectionInEditor, dismissMobileDrawer, restoreDrawerFocus,
     handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode, handleCellSelectionKey, handleSheetPasteEvent,
     editSelectedBlock, currentRouter } = shell;
   let seq: Chord[] = [];
   let seqTimer: ReturnType<typeof setTimeout> | null = null;
+  const single: [Chord] = [{ mod: false, ctrl: false, shift: false, alt: false, meta: false, key: "" }];
   const outlines = createOutlinePresses(() => !paneSel());
   const resetSeq = () => {
     seq = [];
@@ -151,6 +146,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     const modKey = chord.mod && !chord.shift && !chord.alt && !chord.ctrl && !chord.meta ? chord.key : "";
     const doc = documentOf(e);
     const selectionKeys = !modalOpenIn(doc) && !editing;
+    const ctx: KeyContext = editing ? "editor" : selectionKeys && hasSelection() ? "selection" : "window";
     const hit = outlines.take(doc, modKey === "a");
     const blank = blankOutlineSelection();
     const blankClipboard = modKey === "c" || modKey === "x";
@@ -196,7 +192,7 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
         return;
       }
       if (hasSelection()) {
-        if (matchesCommand(e, "editor/edit-selected-block") && editSelectedBlock()) {
+        if (commandFor(e, ctx) === "editor/edit-selected-block" && editSelectedBlock()) {
           e.preventDefault(); resetSeq(); return;
         }
         const previous = topSelected().at(-1) ?? null;
@@ -235,33 +231,16 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
       return;
     }
 
-    // GH #1040: on macOS Option+Left/Right is a text field's word motion. Back
-    // and Forward's default keys leave a field with a text caret alone, before
-    // either dispatch path below (this test, the global list) can take them. A
-    // chord the user saved for Back or Forward still navigates, also when it is
-    // the other one's default key. The Cmd+[ / ] aliases are not touched here.
-    if (isMac && hasTextCaret(e.target)
-        && HISTORY_COMMANDS.some((id) => matchesCommand(e, id))
-        && !HISTORY_COMMANDS.some((id) => id in overrides && matchesCommand(e, id))) {
-      resetSeq();
-      return;
+    if (editing && typingChord(chord) && !hasTypingHistory) {
+      if (isOutlineBlockEditorTarget(e.target) && isPermittedTabGesture(e, chord)) e.preventDefault();
+      resetSeq(); return;
     }
-
-    // Browser-style history nav, handled BEFORE the while-editing guard so
-    // Alt+Left / Alt+Right work from inside a block too (like a browser navigating
-    // from a focused field). preventDefault stops the textarea's own alt-arrow.
-    if (matchesCommand(e, "go/backward")) {
-      e.preventDefault();
-      resetSeq();
-      currentRouter().goBack();
-      return;
-    }
-    if (matchesCommand(e, "go/forward")) {
-      e.preventDefault();
-      resetSeq();
-      currentRouter().goForward();
-      return;
-    }
+    single[0] = chord;
+    const one = commandAt(ctx, single), history = typeof one === "object" && one && HISTORY_COMMANDS.has(one.id) ? one : null;
+    // GH #1040: on macOS Option+Left/Right (default rank 1) is text-field word motion; saved keys (rank 0) and
+    // Cmd+[ / ] aliases (rank 2) still navigate.
+    if (history && isMac && history.rank === 1 && hasTextCaret(e.target)) { resetSeq(); return; }
+    if (history) { e.preventDefault(); resetSeq(); history.run!(); return; }
 
     // Cell-selection mode keys (no editor focused).
     if (selectionKeys && cellSel()) {
@@ -299,12 +278,8 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
     }
 
     // Block-selection mode keys (no editor focused).
-    if (selectionKeys && hasSelection()) {
-      if (handleSelectionKey(e, shell)) {
-        e.preventDefault();
-        resetSeq();
-        return;
-      }
+    if (selectionKeys && hasSelection() && handleSelectionKey(e, shell, typeof one === "object" ? one : null)) {
+      e.preventDefault(); resetSeq(); return;
     }
 
     // Delete/Backspace over a RENDERED (not-editing) text selection opens the
@@ -317,43 +292,22 @@ export function installDispatch(commands: { id: string; chords: Chord[]; hidden?
       return;
     }
 
-    // While typing, only modifier chords are eligible (so "g j" doesn't fire).
-    // Alt counts as a modifier here (GH #461): Chrome and VS Code fire Alt
-    // shortcuts with a text field focused. Only `scope: "global"` commands with
-    // a `run` are matched below, so the editor's own bare-Alt bindings are
-    // untouched, and an Alt chord nothing is bound to still reaches the textarea
-    // unprevented (dead keys and Option-composed characters keep working).
-    if (editing && !chord.mod && !chord.ctrl && !chord.alt) {
-      // Cancel GTK/browser focus traversal on Tab/Shift+Tab in the capture
-      // phase (WebKitGTK grabs it before an outline editor can), but still let
-      // that editor receive its owned gesture. Native form controls retain
-      // their browser focus traversal and blur behavior.
+    if (editing && typingChord(chord)) {
       if (isOutlineBlockEditorTarget(e.target) && isPermittedTabGesture(e, chord)) e.preventDefault();
-      resetSeq();
-      return;
+      resetSeq(); return;
     }
 
     seq.push(chord);
     if (seqTimer) clearTimeout(seqTimer);
     seqTimer = setTimeout(resetSeq, 800);
-
-    for (const cmd of commands) {
-      // A hidden command keeps no live shortcut: Settings and conflict checks omit it (#927).
-      if (cmd.hidden?.()) continue;
-      const cs = cmd.chords;
-      if (cs.length > seq.length) continue;
-      const tail = seq.slice(seq.length - cs.length);
-      if (cs.every((c, i) => chordEq(c, tail[i]))) {
-        if (cmd.id === "go/find-in-page" && currentRouter().route().kind === "pdf") {
-          resetSeq();
-          return;
-        }
-        e.preventDefault();
-        resetSeq();
-        cmd.run!();
-        return;
-      }
-    }
+    const match = seq.length === 1 ? one : commandAt(ctx, seq);
+    if (match === "prefix") return;
+    if (!match) { if (one === "prefix") seq = [chord]; else resetSeq(); return; }
+    if (match.scope !== "global") return void resetSeq();
+    resetSeq();
+    if (match.id === "go/find-in-page" && currentRouter().route().kind === "pdf") return;
+    e.preventDefault();
+    match.run!();
   };
 
   // Track the Super key's held state separately (e.metaKey is unreliable here).

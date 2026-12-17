@@ -1,7 +1,7 @@
 /** Draw blocks, properties, references and ancestor labels. Anchor reading viewports,
  * show journal days and page load recovery, and present conflict review and resolution. */
 export { BlockList } from "./BlockList";
-export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
+export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
 export { BodySourceContext } from "./shown";
 export { AstBody, renderBlocks } from "./body";
 export { AncestorCrumb } from "./AncestorCrumb";

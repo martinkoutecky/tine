@@ -7,7 +7,6 @@ BodySourceContext
 BulletOpenContext
 CaptureApi
 CaptureCtx
-CollapseSurfaceApi
 CollapseSurfaceContext
 ConflictBar  # why: show unresolved saves across panes; batch-crate-wrender-R1b
 ConflictFileRow  # why: let settings display a journal conflict file; batch-crate-wrender-R1b

@@ -40,7 +40,7 @@ import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from ".
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
-import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, matchesCommand } from "./actions";
+import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, commandFor } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
@@ -131,6 +131,8 @@ interface CommandDef {
    *  outlive their choice. Global scope only; it loses every collision with a
    *  primary binding. */
   alias?: string;
+  /** Also live in block-selection context. */
+  select?: boolean;
   /** When false (default), a global command does not fire while typing in an
    *  editor unless its chord includes a modifier. */
   global?: boolean;
@@ -236,7 +238,7 @@ export function handlePaneSelectKey(e: KeyboardEvent): boolean {
   // as typing, for people who reach for Ctrl+K by reflex). On a pane target it
   // falls through to the global handler, which now acts on the selected pane.
   // A mod-chord, so it is a surface command, not nav — handled before decoding.
-  if (matchesCommand(e, "go/search")) {
+  if (commandFor(e, "window") === "go/search") {
     if (target.kind !== "pane") {
       materializePaneSelection("");
       return true;
@@ -294,7 +296,7 @@ const COMMANDS: CommandDef[] = [
   // in its native menu, with no second default handler here.
   { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
   { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", run: () => changeCodeWrapping(!codeWrapping()), global: true },
-  { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", run: () => { editSelectedBlock(); }, global: true },
+  { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", select: true, run: () => { editSelectedBlock(); }, global: true },
   { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", run: () => openSwitcherKeepingSelection({ pluginBlock: pluginFocusedBlock() ?? null }), global: true },
   { id: "go/search-pages", binding: "", label: msg("command-go-search-pages"), scope: "global", run: () => openSwitcher({ mode: "pages" }), global: true },
   { id: "go/search-content", binding: "", label: msg("command-go-search-content"), scope: "global", run: () => openSwitcher({ mode: "content" }), global: true },
@@ -505,13 +507,13 @@ const COMMANDS: CommandDef[] = [
     global: true,
   },
   // Editor commands (resolved in Block.tsx / selection handler).
-  { id: "editor/indent", binding: "tab", label: msg("command-editor-indent"), scope: "editor" },
-  { id: "editor/outdent", binding: "shift+tab", label: msg("command-editor-outdent"), scope: "editor" },
+  { id: "editor/indent", binding: "tab", label: msg("command-editor-indent"), scope: "editor", select: true },
+  { id: "editor/outdent", binding: "shift+tab", label: msg("command-editor-outdent"), scope: "editor", select: true },
   // OG's non-Mac default (alt+shift+arrow). Super+arrow (the old "meta+up"
   // binding) is grabbed by most Linux compositors for window tiling, so it never
   // reached the app.
-  { id: "editor/move-block-up", binding: "alt+shift+up", label: msg("command-editor-move-block-up"), scope: "editor" },
-  { id: "editor/move-block-down", binding: "alt+shift+down", label: msg("command-editor-move-block-down"), scope: "editor" },
+  { id: "editor/move-block-up", binding: "alt+shift+up", label: msg("command-editor-move-block-up"), scope: "editor", select: true },
+  { id: "editor/move-block-down", binding: "alt+shift+down", label: msg("command-editor-move-block-down"), scope: "editor", select: true },
   { id: "editor/collapse", binding: "mod+up", label: msg("command-editor-collapse"), scope: "editor" },
   { id: "editor/expand", binding: "mod+down", label: msg("command-editor-expand"), scope: "editor" },
   { id: "editor/select-block-up", binding: "shift+up", label: msg("command-editor-select-block-up"), scope: "editor" },
@@ -522,7 +524,7 @@ const COMMANDS: CommandDef[] = [
   // GH #818: a new block at this block's level after its whole subtree. Alt+Enter is free in
   // OG and in Tine's block editors (sheet cells keep their own Alt+Enter, "add a child").
   { id: "editor/new-sibling-after-subtree", binding: "alt+enter", label: msg("command-editor-new-sibling-after-subtree"), scope: "editor" },
-  { id: "editor/cycle-todo", binding: "mod+enter", label: msg("command-editor-cycle-todo"), scope: "editor" },
+  { id: "editor/cycle-todo", binding: "mod+enter", label: msg("command-editor-cycle-todo"), scope: "editor", select: true },
   // Quick-capture mini-window only: file the capture to today's journal. Acts
   // only when CaptureCtx is present (Block.tsx); a no-op in the main app. Default
   // mod+shift+enter avoids mod+enter (cycle-todo) and shift+enter (soft newline).
@@ -811,7 +813,7 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
     // entries remain in config.edn/device overrides for inspection and repair.
     console.warn("[shortcuts] Ignoring unknown command ids; check shortcut configuration.");
   }
-  const commands = installBindings(allCommands, overrides);
+  installBindings(allCommands, overrides);
   // The native build says who owns side-button presses (native_mouse_history.rs); a user agent can be changed (#948).
   const mouseHistorySource = (globalThis as { __TINE_MOUSE_HISTORY__?: string }).__TINE_MOUSE_HISTORY__;
   const nativeMainHistory = "__TAURI_INTERNALS__" in window && (mouseHistorySource === "gtk" || mouseHistorySource === "webview2");
@@ -847,7 +849,7 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   // One set of listeners per Tine window (OG-MULTIWINDOW P1): a shortcut typed
   // in a workspace window reaches the same handler, and its window's listeners
   // go away with it. The dispatcher's are registered first, so each window keeps develop's listener order.
-  const uninstallDispatch = installDispatch(commands, overrides, { swallowHeldHandoffRepeat, openRenderedSelectionInEditor,
+  const uninstallDispatch = installDispatch({ swallowHeldHandoffRepeat, openRenderedSelectionInEditor,
     dismissMobileDrawer, restoreDrawerFocus, handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode,
     handleCellSelectionKey, handleSheetPasteEvent, editSelectedBlock, editSelectedGridChild, focusedGridSurface,
     enterGridEdit, currentRouter });

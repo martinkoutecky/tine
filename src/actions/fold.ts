@@ -1,0 +1,104 @@
+import { batch } from "solid-js";
+import { createStore } from "solid-js/store";
+import { clearOnBindingInvalidated } from "../binding";
+import { graphEpoch } from "../graphSession";
+import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
+import { blockFoldState } from "../render/parse";
+
+declare const viewBrand: unique symbol;
+declare const copyBrand: unique symbol;
+export type FoldView = { readonly [viewBrand]: true };
+export type FoldCopy = { readonly id: string; readonly [copyBrand]: true };
+
+type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; written: Set<string> };
+type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView;
+type CopyImpl =
+  | { id: string; home: "ro"; key: string; fallback: () => boolean }
+  | { id: string; home: "host"; hostId: string; page: string }
+  | { id: string; home: "result"; view: ResView; key: string }
+  | { id: string; home: "file"; page: string };
+
+const [session, setSession] = createStore<Record<string, boolean>>({});
+const sessionKeys = new Set<string>();
+let lastEpoch = -1, nextViewId = 0;
+clearOnBindingInvalidated(() => {
+  if (sessionKeys.size) batch(() => { for (const k of sessionKeys) setSession(k, undefined as unknown as boolean); });
+  sessionKeys.clear(); lastEpoch = -1;
+});
+
+const readSession = (key: string): boolean | undefined => session[`${graphEpoch()}\0${key}`];
+function writeSession(key: string, value: boolean | undefined): void {
+  const ep = graphEpoch();
+  if (ep !== lastEpoch) { for (const k of sessionKeys) setSession(k, undefined as unknown as boolean); sessionKeys.clear(); lastEpoch = ep; }
+  const k = `${ep}\0${key}`;
+  if (value === undefined) { if (sessionKeys.delete(k)) setSession(k, undefined as unknown as boolean); }
+  else { sessionKeys.add(k); setSession(k, value); }
+}
+
+/** A whole-block embed root's fold: its host's `collapsed::` override, else the source's fold (GH #360). */
+export function embedRootFold(hostId: string, sourceFold: boolean): boolean {
+  const host = node(hostId);
+  if (!host) return sourceFold;
+  const fold = blockFoldState(host.raw, formatForBlock(hostId));
+  return fold === "collapsed" || (fold !== "expanded" && sourceFold);
+}
+
+export const fileView = { kind: "file" } as unknown as FoldView;
+export const embedView = (hostId: string, rootId: string) => ({ kind: "embed", hostId, rootId }) as unknown as FoldView;
+export const resultView = (o: { defaultFold(id: string, stored: boolean): boolean; dispose?: () => void }) =>
+  ({ kind: "result", id: ++nextViewId, defaultFold: o.defaultFold, written: new Set<string>() }) as unknown as FoldView;
+
+export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
+  const v = view as unknown as ViewImpl;
+  if (v.kind !== "result" || !v.written.size) return;
+  batch(() => { for (const id of [...v.written]) if (!keep?.(id)) { v.written.delete(id); writeSession(`v${v.id}\0${id}`, undefined); } });
+}
+
+function makeCopy(view: FoldView | null, id: string, ro: boolean, page: string): FoldCopy {
+  const v = (view ?? fileView) as unknown as ViewImpl;
+  if (ro) return { id, home: "ro", key: `ro\0${page}\0${id}`, fallback: () => storedFold(id) } as unknown as FoldCopy;
+  if (v.kind === "embed" && id === v.rootId) {
+    const hostPage = node(v.hostId)?.page ?? "";
+    return (blockPageReadOnly(v.hostId)
+      ? { id, home: "ro", key: `ro\0${hostPage}\0${v.hostId}`, fallback: () => embedRootFold(v.hostId, storedFold(id)) }
+      : { id, home: "host", hostId: v.hostId, page: hostPage }) as unknown as FoldCopy;
+  }
+  return (v.kind === "result" ? { id, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, home: "file", page }) as unknown as FoldCopy;
+}
+
+export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy(view, id, blockPageReadOnly(id), node(id)?.page ?? "");
+export function copiesIn(view: FoldView | null): (id: string, page: string) => FoldCopy {
+  const roByPage = new Map<string, boolean>();
+  return (id, page) => { let ro = roByPage.get(page); if (ro === undefined) roByPage.set(page, ro = blockPageReadOnly(id)); return makeCopy(view, id, ro, page); };
+}
+
+export function folded(copy: FoldCopy): boolean {
+  const c = copy as unknown as CopyImpl;
+  if (c.home === "ro") return readSession(c.key) ?? c.fallback();
+  if (c.home === "host") return embedRootFold(c.hostId, storedFold(c.id));
+  return c.home === "result" ? readSession(c.key) ?? c.view.defaultFold(c.id, storedFold(c.id)) : storedFold(c.id);
+}
+
+export function setFolds(copies: readonly FoldCopy[], value: boolean, tag: string): boolean {
+  if (graphRewriteFrozen()) return false;
+  const fileIds: string[] = [], hosts: { hostId: string; page: string }[] = [], sessions: Extract<CopyImpl, { home: "ro" | "result" }>[] = [], seen = new Set<string>();
+  for (const raw of copies) {
+    const c = raw as unknown as CopyImpl;
+    const dedup = c.home === "host" ? `h:${c.hostId}` : c.home === "file" ? `f:${c.id}` : `s:${c.key}`;
+    if (seen.has(dedup) || folded(raw) === value) continue;
+    seen.add(dedup);
+    if (c.home === "file") fileIds.push(c.id); else if (c.home === "host") hosts.push(c); else sessions.push(c);
+  }
+  if (!fileIds.length && !hosts.length && !sessions.length) return false;
+  const pages = [...new Set([...fileIds.map(id => node(id)?.page).filter((p): p is string => !!p), ...hosts.map(h => h.page).filter(Boolean)])];
+  const writeSessions = () => batch(() => { for (const s of sessions) { if (s.home === "result") s.view.written.add(s.id); writeSession(s.key, value); } });
+  if (!pages.length) { writeSessions(); return true; }
+  if (!hosts.length && !sessions.length) return writeFoldBatch(fileIds, value, tag);
+  if (hosts.length === 1 && !fileIds.length && !sessions.length) { setEmbedRootFold(hosts[0].hostId, value); return true; }
+  return withUndoUnit(tag, pages, () => {
+    if (fileIds.length) writeFoldBatch(fileIds, value, tag);
+    for (const h of hosts) setEmbedRootFold(h.hostId, value);
+    if (sessions.length) writeSessions();
+    return true;
+  }) === true;
+}

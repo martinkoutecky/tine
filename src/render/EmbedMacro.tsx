@@ -9,8 +9,7 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext } from "./BlockView";
-import { bindOutlineSelection, createOutlineOwner } from "../actions";
-import { hostFolded } from "../components/macroFold";
+import { bindOutlineSelection, copyIn, createOutlineOwner, folded } from "../actions";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget";
 import { changed, pageChangeKey } from "../changeKeys";
@@ -90,7 +89,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
   const embedded = () => readOr(data, undefined, "embed");
   const foldedPageBody = () => {
     if (!pageTarget() || !props.blockId || !blockHasPageEmbed(props.blockId)) return false;
-    return hostFolded(collapseSurface, props.blockId);
+    return folded(copyIn(collapseSurface, props.blockId));
   };
   // GH #417: actions on this occurrence, in a toolbar above the embed's top-right
   // corner (desktop hover; on touch while a block inside the embed is edited).

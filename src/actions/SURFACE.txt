@@ -1,6 +1,9 @@
 BlockSwipeAction  # why: type the action committed by a row swipe; batch-crate-wactions-7a
 EDGE_ZONE_PX  # why: size the drag scroll zone; batch-crate-wactions-7a
 EdgeAutoscroll  # why: type the active drag scroll handle; batch-crate-wactions-7a
+FoldCopy  # why: branded fold copy constructed only by copyIn/copiesIn; batch-unit-wactions
+FoldView  # why: branded fold view constructed only by fold owner; batch-unit-wactions
+KeyContext  # why: dispatch context parameter for commandFor; batch-unit-wactions
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
 OutlineSelectionTarget
 PRESS_ZONE_PX  # why: size the initial press zone; batch-crate-wactions-7a
@@ -18,8 +21,12 @@ cellIsSelected  # why: which grid cell draws as the focused cell; moved from src
 cellOwner  # why: the edit owner key of a cell, whose edits keep the cell selection; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
+clearResultFolds  # why: drop session fold entries of a disposed or pruned result view; batch-unit-wactions
 clearSelection
+commandFor  # why: single-chord lookup in the ranked binding table, replacing matchesCommand; batch-unit-wactions
 commandTargetIds  # why: block and zoom commands share selection and edit targeting; batch-crate-wactions-4c
+copiesIn  # why: pass-scoped per-page fold copy reader for windowed outline passes; batch-unit-wactions
+copyIn  # why: single fold home decision for every shown copy; batch-unit-wactions
 createCollapsedRevision  # why: freeze collapsed reference revisions; batch-crate-wactions-7b
 createNearBlockMount  # why: defer block and macro rendering until near the viewport; batch-crate-wactions-7a
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
@@ -28,13 +35,16 @@ deleteSelection
 dropSelection  # why: discard native selection during a drag; batch-crate-wactions-7a
 editingInSheet  # why: grids and tables check active edits against the cell owner key; batch-crate-wactions-4k
 editorCommandFor  # why: which editor command a key names, for the two editors and the grid's cell keys; moved from src/keybindings.ts; batch-crate-wactions-3
+embedView  # why: whole-block embed fold view for the fold owner; batch-unit-wactions
 enclosingSheetSurface  # why: Escape returns a nested selection to its enclosing surface; batch-crate-wactions-4k
 enterPaneSelect  # why: start pane selection; batch-crate-wactions-7b
 eventToBindingString  # why: names a key event as a binding string for the shortcut recorder; moved from src/keybindings.ts; batch-crate-wactions-3
 exitPaneSelect  # why: leave pane selection; batch-crate-wactions-7b
 expandBlockSelection
 extendSelectionTo
+fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows; batch-unit-wactions
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
+folded  # why: single fold state read for a shown copy; batch-unit-wactions
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
@@ -48,7 +58,6 @@ isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybind
 isSelected
 isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
 isWebviewReloadChord  # why: the webview's reload chords, which the dispatcher and the editor consume; moved from src/keybindings.ts; batch-crate-wactions-3
-matchesCommand  # why: whether a key names a command; moved from src/keybindings.ts; batch-crate-wactions-3
 menuTargetIds  # why: block menus ask which selected rows the pointer targets; batch-crate-wactions-4c
 mergeSelection
 movePaneSelection  # why: step between pane targets; batch-crate-wactions-7b
@@ -68,6 +77,7 @@ readingOrderPanes  # why: order panes for keyboard navigation; batch-crate-wacti
 registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
 resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
+resultView  # why: local session fold view for reference and query result groups; batch-unit-wactions
 samePaneTarget  # why: compare pane targets; batch-crate-wactions-7b
 scrollHome  # why: find the drag scroll container; batch-crate-wactions-7a
 selectBlock
@@ -78,6 +88,7 @@ selectionClaim
 selectionMarkdown
 selectionScope
 setDragSelectionSuppressed  # why: suppress native selection until drag release; batch-crate-wactions-7a
+setFolds  # why: single fold writer across file, embed-host and session homes; batch-unit-wactions
 setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
 setSelectionHeading
 sheetControlAt  # why: says whether a control inside the receiving sheet host keeps the press with one DOM ancestor query; batch-crate-wactions-G

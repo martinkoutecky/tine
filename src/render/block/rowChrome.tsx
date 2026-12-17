@@ -1,8 +1,7 @@
 import { t } from "../../i18n";
 import { createMemo, type JSX } from "solid-js";
-import { collapsibleDescendantIds, node as docNode, setCollapsedDescendants } from "../../document";
-import { bulkCollapseTarget } from "../../actions";
-import type { CollapseSurfaceApi } from "../BlockView";
+import { collapsibleDescendantIds } from "../../document";
+import { bulkCollapseTarget, copyIn, folded, setFolds, type FoldView } from "../../actions";
 import { acceptsPluginColor, type PluginSettingValue } from "../../plugins";
 
 // Row chrome of `Block` that only some rows need, split out so `Block.tsx` (over
@@ -57,25 +56,17 @@ export function rowDecorationClasses(threadLines: ThreadLineDecoration): Record<
  *  two derivations (the descendant list and whether any of them is folded) live
  *  HERE rather than in `Block`, so a leaf never allocates them and the subtree
  *  walk stays memoized only for containers that render this control. */
-export function CollapseAllBorder(props: { id: string; readOnly: boolean; surface: CollapseSurfaceApi | null }): JSX.Element {
-  const collapseSurface = props.surface;
+export function CollapseAllBorder(props: { id: string; view: FoldView | null }): JSX.Element {
   const collapsibleDescendants = createMemo(() => collapsibleDescendantIds(props.id));
   const hasCollapsedDescendant = createMemo(() =>
-    !bulkCollapseTarget(collapsibleDescendants(), (id) => {
-      const descendant = docNode(id);
-      return descendant
-        ? collapseSurface?.collapsed(id, descendant.collapsed) ?? descendant.collapsed
-        : false;
-    })
+    !bulkCollapseTarget(collapsibleDescendants(), (id) => folded(copyIn(props.view, id)))
   );
   const toggleCollapsedDescendants = () => {
     const ids = collapsibleDescendants();
-    if (!ids.length || (props.readOnly && !collapseSurface)) return;
+    if (!ids.length) return;
     // OG semantics: any folded descendant means “expand all”; only a completely
     // open subtree means “collapse all”. The guide parent itself stays open.
-    const next = !hasCollapsedDescendant();
-    if (collapseSurface) collapseSurface.setMany(ids, next);
-    else setCollapsedDescendants(props.id, next);
+    setFolds(ids.map((id) => copyIn(props.view, id)), !hasCollapsedDescendant(), "collapse-descendants");
   };
   return (
     <button
@@ -83,7 +74,7 @@ export function CollapseAllBorder(props: { id: string; readOnly: boolean; surfac
       class="block-children-left-border"
       aria-label={hasCollapsedDescendant() ? t("row-chrome-expand-all-descendants") : t("row-chrome-collapse-all-descendants")}
       aria-expanded={!hasCollapsedDescendant()}
-      disabled={collapsibleDescendants().length === 0 || (props.readOnly && !collapseSurface)}
+      disabled={collapsibleDescendants().length === 0}
       title={hasCollapsedDescendant() ? t("row-chrome-expand-all-descendants") : t("row-chrome-collapse-all-descendants")}
       onClick={(event) => {
         event.stopPropagation();

@@ -1,12 +1,13 @@
 import { msg } from "../i18n";
 import { isBlockRefSyntax } from "../blockIdentity";
-import { collapseCommandRow, queryResultFolds, queryResultLists, type CommandCollapseSurface } from "../collapseCommandSurface";
+import { collapseCommandRow, queryResultFolds, queryResultLists } from "../collapseCommandSurface";
 import {
   blockHasFoldableBody,
   buildClipboardPayload,
   blockHasPageEmbed,
   blockHasQueryBody,
   blockIsGridView,
+  graphRewriteFrozen,
   insertEmptyChildBlock,
   formatForBlock,
   insertOutlineAfter,
@@ -14,15 +15,13 @@ import {
   loadedPage,
   pasteClipboardPayload,
   setCollapsed,
-  setEmbedRootFold,
-  storedFold,
   withUndoUnit,
   blockProperty,
   blockWritable,
   setBlockProperty,
   node as docNode,
 } from "../document";
-import { commandTargetIds, hasSelection, mergeSelection, selectedIds } from "../actions";
+import { commandTargetIds, copyIn, embedView, folded, hasSelection, mergeSelection, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
@@ -34,7 +33,7 @@ import { isPasteableUrl, wrapLink, type Edit } from "../text";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../render/parse";
 import { isAnnotationBlock } from "../editor/annotation";
-import { embedHostSource, embedRootFold } from "../components/macroFold";
+import { embedHostSource } from "../components/macroFold";
 
 // ---------------------------------------------------------------------------
 // Keyboard block commands (R2 B1). Each acts on the block selection when there
@@ -166,12 +165,9 @@ interface FoldWalk {
   /** The command targets (empty when the command falls back to the page's roots). */
   parents: string[];
   pageRoots: string[] | null;
-  isCollapsed: (id: string) => boolean;
+  copyOf: (id: string) => FoldCopy;
   /** Whether the row has a body a fold hides. */
   foldable: (id: string) => boolean;
-  /** Write the row's fold (a row without a surface). */
-  setFold: (id: string, collapsed: boolean) => void;
-  surfaceOf: (id: string) => CommandCollapseSurface | undefined;
   children: (ids: string[]) => string[];
   /** GH #1004: the query hosts whose result lists the last `children()` call
    *  entered, and every one the walk entered. Transient, per command. */
@@ -190,31 +186,26 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     parents = [];
   }
   const row = parents.length ? collapseCommandRow(parents[0]) : undefined;
-  const surface = row?.surface;
+  const rootView = row?.surface;
   // A selected whole-block embed host folds its visible root row (D-20261030-EMB).
   if (row) parents = parents.map((id, i) => i === 0 ? row.id : id);
   // Result rows answer to the group that shows them, and so do their descendants.
-  const rowSurface = new Map<string, CommandCollapseSurface>();
-  const surfaceOf = (id: string): CommandCollapseSurface | undefined => rowSurface.get(id) ?? surface;
+  const rowView = new Map<string, FoldView>();
+  const viewOf = (id: string): FoldView | undefined => rowView.get(id) ?? rootView;
   // GH #1032: a whole-block embed host listed from an ordinary outline stands
-  // as its source's root row, and answers as that row's arrow does: it folds
-  // when the source has a body, reads `collapsed::` else the source's fold, and
-  // writes its own `collapsed::`. It has no children, so nothing below is walked.
-  // A row some surface answers for (a query result) keeps that surface's answer.
+  // as its source's root row, and answers through embedView as its arrow does.
+  // A row some view answers for (a query result) keeps that view's answer.
   const embedSource = new Map<string, string>();
-  const sourceOf = (id: string) => surfaceOf(id) ? undefined : embedSource.get(id);
+  const sourceOf = (id: string) => viewOf(id) ? undefined : embedSource.get(id);
   const standAsRoot = (id: string) => {
     const source = embedHostSource(id);
     if (source) embedSource.set(id, source);
   };
-  const isCollapsed = (id: string) => {
-    const source = sourceOf(id);
-    if (source) return embedRootFold(id, storedFold(source));
-    const stored = storedFold(id); // `collapsed::`, else a query's authored `:collapsed? true`
-    return surfaceOf(id)?.collapsed(id, stored) ?? stored;
+  const copyOf = (id: string): FoldCopy => {
+    const src = sourceOf(id);
+    return src ? copyIn(embedView(id, src), src) : copyIn(viewOf(id) ?? null, id);
   };
   const foldable = (id: string) => blockHasFoldableBody(sourceOf(id) ?? id);
-  const setFold = (id: string, collapsed: boolean) => sourceOf(id) ? setEmbedRootFold(id, collapsed) : setCollapsed(id, collapsed);
   pageRoots?.forEach(standAsRoot);
   let lastHosts = new Set<string>();
   const walkedHosts = new Set<string>();
@@ -223,48 +214,21 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     lastHosts = new Set();
     for (const id of ids) {
       if (queryResultLists(id)) { lastHosts.add(id); walkedHosts.add(id); }
-      const own = rowSurface.get(id);
+      const own = rowView.get(id);
       for (const child of docNode(id)?.children ?? []) {
-        if (own && !rowSurface.has(child)) rowSurface.set(child, own);
-        if (!surfaceOf(child)) standAsRoot(child);
+        if (own && !rowView.has(child)) rowView.set(child, own);
+        if (!viewOf(child)) standAsRoot(child);
         out.add(child);
       }
       for (const group of queryResultFolds(id)) for (const row of group.roots()) {
         if (!docNode(row)) continue;
-        if (!rowSurface.has(row)) rowSurface.set(row, group.surface);
+        if (!rowView.has(row)) rowView.set(row, group.surface);
         out.add(row);
       }
     }
     return [...out];
   };
-  return { parents, pageRoots, isCollapsed, foldable, setFold, surfaceOf, children, get lastHosts() { return lastHosts; }, walkedHosts };
-}
-
-/** Apply fold changes as ONE undo step through the existing per-block door.
- *  Occurrence toggles own their persistence: an embed root saves its HOST
- *  property (with its own undo); below it a block embed saves the source's
- *  folds (D-20261030-EMB) and other surfaces change local presentation only.
- *  A source-page undo snapshot would suppress and then lose that host undo.
- *  GH #1004: `level` is the value a one-level press gave the level its last
- *  `children()` call returned. Once the changes apply (a refused unit changes
- *  nothing), the result lists of the hosts that call entered take it, and
- *  every other host the walk entered forgets its last press. */
-function commitFolds(walk: FoldWalk, changes: [id: string, collapsed: boolean][], tag: string, level?: boolean): void {
-  const apply = () => {
-    for (const [id, value] of changes) {
-      if (!walk.foldable(id) || walk.isCollapsed(id) === value) continue;
-      const own = walk.surfaceOf(id);
-      if (own) own.toggle(id, walk.isCollapsed(id));
-      else walk.setFold(id, value);
-    }
-    for (const host of walk.walkedHosts) {
-      const value = level !== undefined && walk.lastHosts.has(host) ? level : undefined;
-      for (const list of queryResultLists(host) ?? []) list.resultFold = value;
-    }
-  };
-  const written = [...new Set(changes.filter(([id]) => !walk.surfaceOf(id)).map(([id]) => docNode(id)?.page).filter((p): p is string => !!p))];
-  if (!written.length) apply();
-  else withUndoUnit(tag, written, apply);
+  return { parents, pageRoots, copyOf, foldable, children, get lastHosts() { return lastHosts; }, walkedHosts };
 }
 
 /** GH #525 / #696: collapse immediate children; expand the first level with
@@ -273,11 +237,8 @@ function commitFolds(walk: FoldWalk, changes: [id: string, collapsed: boolean][]
 export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   const walk = foldWalk(true);
   if (!walk) return false;
-  const { parents, pageRoots, isCollapsed, foldable, children } = walk;
-  const folded = (id: string) => {
-    const n = docNode(id);
-    return !!n && foldable(id) && isCollapsed(id);
-  };
+  const { parents, pageRoots, copyOf, foldable, children } = walk;
+  const isFolded = (id: string) => !!docNode(id) && foldable(id) && folded(copyOf(id));
   // GH #696: one level includes the targets themselves. Collapse folds the
   // children first and the targets once no child is left open; it never opens
   // a target. Expand opens a folded target alone before reaching its children.
@@ -287,23 +248,32 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   let levelIsChildren = !collapsed;
   if (pageRoots) level = pageRoots;
   else if (collapsed) {
-    const open = parents.filter((id) => foldable(id) && !isCollapsed(id));
+    const open = parents.filter((id) => foldable(id) && !folded(copyOf(id)));
     const kids = children(open);
-    levelIsChildren = kids.some((id) => foldable(id) && !isCollapsed(id));
+    levelIsChildren = kids.some((id) => foldable(id) && !folded(copyOf(id)));
     level = levelIsChildren ? kids : open;
   } else {
-    opened = parents.filter(folded);
+    opened = parents.filter(isFolded);
     level = opened.length ? [] : children(parents);
   }
   if (!collapsed && !opened.length) {
     // Breadth first: one press changes one depth across every target. Leaves
     // never stop the search; all changes still use the existing undo/save path.
-    while (level.length && !level.some(folded)) level = children(level);
+    while (level.length && !level.some(isFolded)) level = children(level);
   }
   const touched = [...opened, ...level];
   if (!touched.some((id) => docNode(id)?.page)) return false;
-  commitFolds(walk, [...opened.map((id): [string, boolean] => [id, false]), ...level.map((id): [string, boolean] => [id, collapsed])],
-    collapsed ? "collapse-children" : "expand-children", levelIsChildren ? collapsed : undefined);
+  const target = opened.length ? false : collapsed;
+  const tag = collapsed ? "collapse-children" : "expand-children";
+  const copies = (opened.length ? opened : level).filter((id) => foldable(id) && folded(copyOf(id)) !== target).map(copyOf);
+  const applied = copies.length ? setFolds(copies, target, tag) : !graphRewriteFrozen();
+  if (applied) {
+    const resultLevel = levelIsChildren ? collapsed : undefined;
+    for (const host of walk.walkedHosts) {
+      const value = resultLevel !== undefined && walk.lastHosts.has(host) ? resultLevel : undefined;
+      for (const list of queryResultLists(host) ?? []) list.resultFold = value;
+    }
+  }
   return true;
 }
 
@@ -319,15 +289,15 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
 export function setTargetDepth(depth: number): boolean {
   const walk = foldWalk(false);
   if (!walk) return false;
-  const { parents, isCollapsed, foldable, children } = walk;
+  const { parents, copyOf, foldable, children } = walk;
   // A selection holds a block and its visible descendants: depth is relative to
   // the topmost selected blocks, so a nested selected block is not a second root.
   const set = new Set(parents);
   let level = parents.filter((id) => !ancestorsIn(id, set));
-  const changes: [id: string, collapsed: boolean][] = [];
+  const openIds: string[] = [], closeIds: string[] = [];
   const visit = (ids: string[], collapsed: boolean) => {
     for (const id of ids) {
-      if (docNode(id) && foldable(id) && isCollapsed(id) !== collapsed) changes.push([id, collapsed]);
+      if (docNode(id) && foldable(id) && folded(copyOf(id)) !== collapsed) (collapsed ? closeIds : openIds).push(id);
     }
   };
   for (let n = 0; n < depth && level.length; n++) {
@@ -335,8 +305,17 @@ export function setTargetDepth(depth: number): boolean {
     level = children(level);
   }
   visit(level, true);
-  if (!changes.length) return false;
-  commitFolds(walk, changes, "set-depth");
+  if (!openIds.length && !closeIds.length) return false;
+  const openCopies = openIds.map(copyOf), closeCopies = closeIds.map(copyOf);
+  let applied = false;
+  if (!openCopies.length) applied = setFolds(closeCopies, true, "set-depth");
+  else if (!closeCopies.length) applied = setFolds(openCopies, false, "set-depth");
+  else {
+    const pages = [...new Set([...openIds, ...closeIds].filter(blockWritable).map((id) => docNode(id)!.page))];
+    const apply = () => { setFolds(openCopies, false, "set-depth"); setFolds(closeCopies, true, "set-depth"); return true; };
+    applied = pages.length ? withUndoUnit("set-depth", pages, apply) === true : apply();
+  }
+  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.resultFold = undefined;
   return true;
 }
 

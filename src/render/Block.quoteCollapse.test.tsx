@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "./parse";
-import { resetStore, toggleCollapse } from "../document";
+import { resetStore, setCollapsed, storedFold } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { rawWithCollapsed } from "../document/edits/properties";
@@ -18,13 +18,13 @@ it.each(["> quote", "> first\n> second", "> [!TIP]\n> helpful"])("collapse of %j
   document.body.append(host);
   const dispose = render(() => <Block id="quote" />, host);
   try {
-    toggleCollapse("quote");
+    setCollapsed("quote", !storedFold("quote"));
     expect(doc.byId.quote.raw).toBe(`collapsed:: true\n${raw}`);
     expect(host.querySelector(".md-quote, .callout")?.textContent).not.toContain("collapsed::");
     const split = splitProps(doc.byId.quote.raw, BUILTIN_HIDE);
     expect(split.visible).toBe(raw);
     expect(joinProps(split.visible, split.hidden)).toBe(doc.byId.quote.raw);
-    toggleCollapse("quote");
+    setCollapsed("quote", !storedFold("quote"));
     expect(doc.byId.quote.raw).toBe(raw);
     expect(doc.byId.child.raw).toBe("child");
   } finally { dispose(); }

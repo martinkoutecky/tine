@@ -41,14 +41,14 @@
  * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
  * the input. `editingInSheet` checks a view's edit prefix. All three cost O(key length).
  *
- * Which command a key names: `installBindings(commands, overrides)` replaces the binding table and returns the global
- * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
+ * Which command a key names: `installBindings(commands, overrides)` builds the one ranked binding table;
+ * `commandFor(e, ctx)` and `editorCommandFor(e)` resolve a single chord against it,
  * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
  * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event.
  * `textFieldOf(target)` finds a form field or editing host in O(DOM depth); `hasTextCaret(target)`
  * checks for a text caret at the target, with an O(DOM depth) attribute fallback.
  *
- * Which handler a key or a paste goes to: `installDispatch(commands, overrides, shell)` registers the ladder on
+ * Which handler a key or a paste goes to: `installDispatch(shell)` registers the ladder on
  * every window, with the handlers of the layers above this module handed in; `setKeybindingsSuspended` pauses
  * it while Settings records a binding.
  *
@@ -63,8 +63,8 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
-export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret } from "./keys";
+export { installBindings, commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
+  isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret, type KeyContext } from "./keys";
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
 export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
@@ -81,3 +81,4 @@ export { paneSel, samePaneTarget, enterPaneSelect, exitPaneSelect, movePaneSelec
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
+export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";

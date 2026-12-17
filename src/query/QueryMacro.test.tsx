@@ -4,7 +4,8 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
-import { Block, CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
+import { Block, CollapseSurfaceContext } from "../render/BlockView";
+import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
@@ -517,23 +518,18 @@ describe("QueryMacro sheet integration", () => {
   });
   it("in a reference surface the arrow follows that surface's fold and never writes the source (GH #619 Q8)", async () => {
     loadQueryDoc("{{query (task TODO)}}");
-    const [local, setLocal] = createSignal<boolean | undefined>(undefined);
-    const surface: CollapseSurfaceApi = {
-      collapsed: (_id, stored) => local() ?? stored,
-      toggle: (_id, current) => setLocal(!current),
-      setMany: () => {},
-    };
+    const surface = resultView({ defaultFold: (_id, stored) => stored });
     const { root, dispose } = mount(() => <CollapseSurfaceContext.Provider value={surface}><Block id="query" /></CollapseSurfaceContext.Provider>);
     try {
       await settleQuery();
       const row = () => root.querySelector<HTMLElement>(":scope > .ls-block > .block-main")!;
       row().querySelector<HTMLElement>(".query-collapse")!.click();
       await settleQuery();
-      expect(local()).toBe(true);
+      expect(folded(copyIn(surface, "query"))).toBe(true);
       expect(row().querySelector(".bullet-closed")).not.toBeNull();
       expect(row().querySelector(".query-group")).toBeNull();
       expect(doc.byId.query.raw).not.toContain("collapsed::");
-    } finally { dispose(); }
+    } finally { clearResultFolds(surface); dispose(); }
   });
   it("starts a rename with the caret in the title field after one click (GH #619 c6)", async () => {
     // Chromium/WebView2 honours `autofocus` once per document and jsdom never does:
