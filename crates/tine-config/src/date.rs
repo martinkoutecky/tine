@@ -692,8 +692,6 @@ pub struct JournalFormat {
     title_pat: String,
     /// Compiled patterns: `parse_list[0]` is `file_pat`, `parse_list[title_at]` is `title_pat`.
     parse_list: Vec<Format>,
-    /// Boundary-trimmed title pattern for `parse_written` when `title_pat` has edge slashes.
-    written_title: Option<Format>,
     /// The title pattern's place in `parse_list`, which the written reader tries first.
     title_at: usize,
 }
@@ -727,12 +725,8 @@ impl JournalFormat {
             }
         }
         let title_at = pats.iter().position(|p| *p == title_pat).unwrap_or(0);
-        let trimmed_title = tine_base::key_fold::key_boundary(&title_pat);
-        let written_title = (trimmed_title != title_pat && !trimmed_title.is_empty())
-            .then(|| Format::compile(trimmed_title));
         JournalFormat {
             parse_list: pats.into_iter().map(Format::compile).collect(),
-            written_title,
             title_at,
             file_pat,
             title_pat,
@@ -749,31 +743,25 @@ impl JournalFormat {
     /// configured file and title formats, then `MMM do, yyyy`, `yyyy-MM-dd`
     /// and `yyyy_MM_dd`.
     pub fn parse_stem(&self, s: &str) -> Option<JournalDate> {
-        self.parse_from(0, s, false)
+        self.parse_from(0, s)
     }
 
     /// The written reader: text a person wrote, already reduced to its key's
     /// boundary (as `tine_names::page_key` keeps it). The same patterns as
     /// [`Self::parse_stem`], the configured title format first, so a
     /// journal's own title reads back as its own day under any pair of
-    /// formats (including boundary-slashed title patterns). At most one
-    /// attempt per pattern.
+    /// formats. At most one attempt per pattern.
     pub fn parse_written(&self, s: &str) -> Option<JournalDate> {
-        self.parse_from(self.title_at, s, true)
+        self.parse_from(self.title_at, s)
     }
 
     /// The pattern at `first`, then the others in list order.
-    fn parse_from(&self, first: usize, s: &str, written: bool) -> Option<JournalDate> {
+    fn parse_from(&self, first: usize, s: &str) -> Option<JournalDate> {
         let s = s.trim();
         // One pre-sized buffer for every format tried (I-25,
         // tests/og_p10_journal_date_cost.rs).
         let mut cs = Vec::with_capacity(s.len());
         cs.extend(s.chars());
-        if written {
-            if let Some(found) = self.written_title.as_ref().and_then(|f| f.parse_chars(&cs)) {
-                return Some(found);
-            }
-        }
         let rest = (0..self.parse_list.len()).filter(|i| *i != first);
         (std::iter::once(first).chain(rest)).find_map(|i| self.parse_list[i].parse_chars(&cs))
     }
@@ -1056,19 +1044,6 @@ mod fmt_tests {
                 "{text}"
             );
         }
-    }
-
-    #[test]
-    fn written_reader_accepts_boundary_slashed_title_formats() {
-        let eu = JournalFormat::new(Some("yyyy_MM_dd"), Some("/dd.MM.yyyy/"));
-        assert_eq!(eu.parse_written("09.11.2026"), Some(d(2026, 11, 9)));
-        assert_eq!(eu.parse_written("/09.11.2026/"), Some(d(2026, 11, 9)));
-        assert_eq!(eu.parse_stem("09.11.2026"), None);
-
-        let iso = JournalFormat::new(Some("yyyy_MM_dd"), Some("/yyyy/MM/dd/"));
-        assert_eq!(iso.parse_written("2026/11/09"), Some(d(2026, 11, 9)));
-        assert_eq!(iso.parse_written("/2026/11/09/"), Some(d(2026, 11, 9)));
-        assert_eq!(iso.parse_stem("2026/11/09"), None);
     }
 
     #[derive(Debug, serde::Deserialize)]

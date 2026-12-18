@@ -2243,10 +2243,7 @@ pub(crate) fn publish_graph(
     };
     for (name, kind, parsed, _) in &public {
         let key = tine_names::page_key(name);
-        let slug = slugs
-            .get(key.as_str())
-            .cloned()
-            .unwrap_or_else(|| slug(name));
+        let slug = slug_of(name);
         let file = format!("{slug}.html");
         let ctx = Ctx {
             current_page: Some(name),
