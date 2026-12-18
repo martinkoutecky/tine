@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { editingId, startEditing, endEdit } from "../editorController";
 import { resetStore } from "../document";
-import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, outlinedGridSelectionId, selectBlock } from "../actions";
+import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, selectBlock, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { initParser } from "../render/parse";
@@ -93,16 +93,17 @@ function press(key: string, init: Partial<KeyboardEvent> = {}) {
 }
 
 describe("cell selection state", () => {
-  it("a graph switch clears the cell selection, the outlined grid and the grid memory", () => {
+  it("a graph switch clears the cell selection, block selection and grid memory", () => {
     loadGrid();
     selectBlock("grid");
+    expect(topSelected()).toEqual(["grid"]);
     setCellSel({ gridId: "grid", row: 0, col: 1, surfaceId: "S" });
     setAggregateFooterPinned("grid", true);
     addEmptyTagColumn("grid", "t");
-    expect([outlinedGridSelectionId(), lastCellFor("grid", "S")]).toEqual(["grid", { row: 0, col: 1 }]);
+    expect([hasSelection(), lastCellFor("grid", "S")]).toEqual([false, { row: 0, col: 1 }]);
     resetStore();
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
+    expect(hasSelection()).toBe(false);
     expect(lastCellFor("grid", "S")).toBeNull();
     expect(aggregateFooterPinned("grid")).toBe(false);
     expect(emptyTagColumnsForBoard("grid")).toEqual([]);
@@ -124,7 +125,7 @@ describe("cell selection state", () => {
     });
     try {
       selections = footers = columns = 0;
-      setCellSel({ gridId: "own", row: 0, col: 0 });
+      setCellSel({ gridId: "own", surfaceId: "main", row: 0, col: 0 });
       setAggregateFooterPinned("own", true);
       addEmptyTagColumn("own", "fresh");
       expect({ selections, footers, columns }).toEqual({ selections: 0, footers: 0, columns: 0 });
@@ -134,7 +135,7 @@ describe("cell selection state", () => {
       expect(selected).toEqual([undefined, "own"]);
       expect(pinned).toEqual([false, true]);
       expect(tags).toEqual([[], ["fresh"]]);
-      setCellSel({ gridId: "other0", row: 1, col: 0 });
+      setCellSel({ gridId: "other0", surfaceId: "main", row: 1, col: 0 });
       expect(selected.at(-1)).toBeUndefined();
       resetCellSelectionForTests();
       expect(pinned.at(-1)).toBe(false);
@@ -146,46 +147,46 @@ describe("cell selection state", () => {
     selectBlock("outline-block");
     expect(isSelected("outline-block")).toBe(true);
 
-    setCellSel({ gridId: "grid-a", row: 1, col: 2 });
+    setCellSel({ gridId: "grid-a", surfaceId: "main", row: 1, col: 2 });
 
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid-a", row: 1, col: 2 });
-    expect(lastCellFor("grid-a")).toEqual({ row: 1, col: 2 });
+    expect(lastCellFor("grid-a", "main")).toEqual({ row: 1, col: 2 });
     expect(isSelected("outline-block")).toBe(false);
     expect(hasSelection()).toBe(false);
 
     startEditing("outline-block", 0, null);
     expect(editingId()).toBe("outline-block");
-    setCellSel({ gridId: "grid-b", row: 0, col: 0 });
+    setCellSel({ gridId: "grid-b", surfaceId: "main", row: 0, col: 0 });
     expect(editingId()).toBeNull();
     setCellSel(null);
 
     expect(cellSel()).toBeNull();
-    expect(lastCellFor("grid-a")).toEqual({ row: 1, col: 2 });
-    expect(lastCellFor("grid-b")).toEqual({ row: 0, col: 0 });
+    expect(lastCellFor("grid-a", "main")).toEqual({ row: 1, col: 2 });
+    expect(lastCellFor("grid-b", "main")).toEqual({ row: 0, col: 0 });
   });
 
-  it("outline selection clears cell selection and names an outlined grid", () => {
+  it("outline selection clears cell selection and selects the grid root", () => {
     setDoc({ byId: { "outline-block": node("outline-block", "Plain", null), grid: node("grid", "Grid\ntine.view:: grid", null) }, pages: [page(["outline-block", "grid"])], feed: ["Sheet"], loaded: true });
-    setCellSel({ gridId: "grid-a", row: 0, col: 1 });
+    setCellSel({ gridId: "grid-a", surfaceId: "main", row: 0, col: 1 });
 
     selectBlock("outline-block");
 
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    expect(topSelected()).toEqual(["outline-block"]);
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     selectBlock("grid");
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBe("grid");
-    setCellSel({ gridId: "grid-a", row: 0, col: 1 });
+    expect(topSelected()).toEqual(["grid"]);
+    setCellSel({ gridId: "grid-a", surfaceId: "main", row: 0, col: 1 });
     selectBlock("outline-block");
     expect(isSelected("outline-block")).toBe(true);
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBeNull();
+    expect(topSelected()).toEqual(["outline-block"]);
   });
 
   it("non-cell editing clears cell selection, while sheet-cell editing keeps it", () => {
-    setCellSel({ gridId: "grid-a", row: 0, col: 1 });
-    startEditing("cell-block", 0, "sheet:grid-a:0:1");
+    setCellSel({ gridId: "grid-a", surfaceId: "main", row: 0, col: 1 });
+    startEditing("cell-block", 0, "sheet:main:grid-a:0:1");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid-a", row: 0, col: 1 });
 
     startEditing("outline-block", 0, null);
@@ -205,7 +206,7 @@ describe("cell selection state", () => {
 
   it("Shift+Arrow promotes a cell to a range and Escape collapses to the anchor", () => {
     loadGrid();
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
 
     press("ArrowRight", { shiftKey: true });
     expect(cellSel()).toEqual({
@@ -229,7 +230,7 @@ describe("cell selection state", () => {
 
   it("Shift+Arrow from a col-seam straddles the two cells it divides", () => {
     loadGrid();
-    setCellSel(colSeamSel("grid", 1, 0)); // seam between col 0 and col 1, row 0
+    setCellSel(colSeamSel("grid", 1, 0, "main")); // seam between col 0 and col 1, row 0
 
     press("ArrowRight", { shiftKey: true });
     expect(cellSel()).toEqual({
@@ -239,7 +240,7 @@ describe("cell selection state", () => {
       focus: { row: 0, col: 1 },
     });
 
-    setCellSel(colSeamSel("grid", 1, 0));
+    setCellSel(colSeamSel("grid", 1, 0, "main"));
     press("ArrowLeft", { shiftKey: true });
     expect(cellSel()).toEqual({
       kind: "range",
@@ -251,7 +252,7 @@ describe("cell selection state", () => {
 
   it("Shift+Arrow from a row-seam straddles perpendicular, extends along parallel", () => {
     loadGrid();
-    setCellSel(rowSeamSel("grid", 1, 0)); // seam between row 0 and row 1, col 0
+    setCellSel(rowSeamSel("grid", 1, 0, "main")); // seam between row 0 and row 1, col 0
 
     press("ArrowDown", { shiftKey: true });
     expect(cellSel()).toEqual({
@@ -261,7 +262,7 @@ describe("cell selection state", () => {
       focus: { row: 1, col: 0 },
     });
 
-    setCellSel(rowSeamSel("grid", 1, 0));
+    setCellSel(rowSeamSel("grid", 1, 0, "main"));
     press("ArrowRight", { shiftKey: true }); // parallel: resolve to the cell on the seam, extend along
     expect(cellSel()).toEqual({
       kind: "range",
@@ -274,7 +275,7 @@ describe("cell selection state", () => {
   it("Delete on full-row/full-col selection removes structure; on a partial selection clears contents", () => {
     loadGrid(); // 2×2: A,B / C,D
     // Full row (Shift+Space selects the whole row as a range) → Delete removes it.
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     press(" ", { shiftKey: true });
     press("Backspace");
     expect(doc.byId.grid.children).toHaveLength(1);
@@ -282,7 +283,7 @@ describe("cell selection state", () => {
 
     loadGrid();
     // Full column (Ctrl+Space) → Delete removes it.
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     press(" ", { ctrlKey: true });
     press("Delete");
     expect(doc.byId[doc.byId.grid.children[0]].children.map((id) => doc.byId[id].raw)).toEqual(["B"]);
@@ -290,7 +291,7 @@ describe("cell selection state", () => {
 
     loadGrid();
     // A lone cell clears contents, never removes structure.
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     press("Backspace");
     expect(doc.byId.grid.children).toHaveLength(2);
     expect(doc.byId.c1.raw).toBe("");
@@ -299,9 +300,9 @@ describe("cell selection state", () => {
 
   it("mouse range helpers use the same range anchor/focus model as Shift+Arrow", () => {
     loadGrid();
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
 
-    expect(extendCellSelectionTo("grid", { row: 1, col: 0 })).toBe(true);
+    expect(extendCellSelectionTo("grid", { row: 1, col: 0 }, "main")).toBe(true);
     expect(cellSel()).toEqual({
       kind: "range",
       gridId: "grid",
@@ -309,7 +310,7 @@ describe("cell selection state", () => {
       focus: { row: 1, col: 0 },
     });
 
-    expect(extendCellSelectionTo("grid", { row: 1, col: 1 })).toBe(true);
+    expect(extendCellSelectionTo("grid", { row: 1, col: 1 }, "main")).toBe(true);
     expect(cellSel()).toEqual({
       kind: "range",
       gridId: "grid",
@@ -320,59 +321,59 @@ describe("cell selection state", () => {
 
   it("seam selections carry the cell anchor used for movement and insertion", () => {
     loadGrid();
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
 
     press("ArrowRight");
-    expect(cellSel()).toEqual(colSeamSel("grid", 1, 1));
+    expect(cellSel()).toEqual(colSeamSel("grid", 1, 1, "main"));
 
     press("ArrowUp");
-    expect(cellSel()).toEqual(colSeamSel("grid", 1, 0));
+    expect(cellSel()).toEqual(colSeamSel("grid", 1, 0, "main"));
 
     press("ArrowRight");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 1 });
 
     press("ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 1, 1));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 1, 1, "main"));
   });
 
   it("walks the grid seam ladder with visible boundary seams", () => {
     loadGrid();
-    setCellSel({ gridId: "grid", row: 1, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 1 });
 
     press("ArrowLeft");
-    expect(cellSel()).toEqual(colSeamSel("grid", 1, 1));
+    expect(cellSel()).toEqual(colSeamSel("grid", 1, 1, "main"));
 
     press("ArrowLeft");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 1, col: 0 });
 
     press("ArrowLeft");
-    expect(cellSel()).toEqual(colSeamSel("grid", 0, 1));
+    expect(cellSel()).toEqual(colSeamSel("grid", 0, 1, "main"));
 
     press("ArrowLeft");
-    expect(cellSel()).toEqual(colSeamSel("grid", 0, 1));
+    expect(cellSel()).toEqual(colSeamSel("grid", 0, 1, "main"));
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     press("ArrowRight");
-    expect(cellSel()).toEqual(colSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(colSeamSel("grid", 2, 0, "main"));
     press("ArrowRight");
-    expect(cellSel()).toEqual(colSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(colSeamSel("grid", 2, 0, "main"));
 
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
     press("ArrowUp");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0, "main"));
     press("ArrowUp");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 0, 0, "main"));
 
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
     press("ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0, "main"));
     press("ArrowDown");
-    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0));
+    expect(cellSel()).toEqual(rowSeamSel("grid", 2, 0, "main"));
   });
 
   it("Escape from a nested grid cell walks up to the containing outer cell, then to outline selection", () => {
     loadNestedGrid();
-    setCellSel({ gridId: "host", row: 0, col: 0 });
+    setCellSel({ gridId: "host", surfaceId: "main", row: 0, col: 0 });
 
     press("Escape");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "outer", row: 0, col: 0 });
@@ -401,25 +402,26 @@ describe("cell selection state", () => {
     press("Delete");
     expect(doc.byId["inner-row"].children).toEqual([]);
     expect(cellSel()).toBeNull();
-    expect(outlinedGridSelectionId()).toBe("host");
-    expect(isSelected("host")).toBe(false); // The nested grid has no root in page order.
+    expect(topSelected()).toEqual(["host"]);
+    expect(hasSelection()).toBe(true);
+    expect(isSelected("host")).toBe(true);
   });
 
   it("Escape from nested grid seams walks up to the containing outer cell", () => {
     loadNestedGrid();
 
-    setCellSel(colSeamSel("host", 0, 0));
+    setCellSel(colSeamSel("host", 0, 0, "main"));
     press("Escape");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "outer", row: 0, col: 0 });
 
-    setCellSel(rowSeamSel("host", 0, 0));
+    setCellSel(rowSeamSel("host", 0, 0, "main"));
     press("Escape");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "outer", row: 0, col: 0 });
   });
 
   it("selects full rows, columns, and the whole grid from cell mode", () => {
     loadGrid();
-    setCellSel({ gridId: "grid", row: 1, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 1, col: 0 });
 
     press(" ", { code: "Space", shiftKey: true });
     expect(cellSel()).toEqual({
@@ -429,7 +431,7 @@ describe("cell selection state", () => {
       focus: { row: 1, col: 1 },
     });
 
-    setCellSel({ gridId: "grid", row: 0, col: 1 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
     press(" ", { code: "Space", ctrlKey: true });
     expect(cellSel()).toEqual({
       kind: "range",
@@ -448,18 +450,20 @@ describe("cell selection state", () => {
   });
 });
 
-it("preserves legacy focus versus strict table range surface policies", () => {
-  setCellSel({ gridId: "g", row: 1, col: 2 });
+it("isolates cell focus and range highlights by surface", () => {
+  setCellSel({ gridId: "g", surfaceId: "surface", row: 1, col: 2 });
   expect(cellIsSelected("g", 1, 2, "surface")).toBe(true);
+  expect(cellIsSelected("g", 1, 2, "other")).toBe(false);
   expect(cellIsInLegacyRange("g", 1, 2, "surface")).toBe(false);
-  expect(cellIsInRange("g", 1, 2, "surface")).toBe(false);
-  setCellSel({ kind: "range", gridId: "g", anchor: { row: 3, col: 4 }, focus: { row: 1, col: 2 } });
+  expect(cellIsInRange("g", 1, 2, "surface")).toBe(true);
+  expect(cellIsInRange("g", 1, 2, "other")).toBe(false);
+  setCellSel({ kind: "range", gridId: "g", surfaceId: "surface", anchor: { row: 3, col: 4 }, focus: { row: 1, col: 2 } });
   expect(cellIsSelected("g", 1, 2, "surface")).toBe(true);
   expect(cellIsSelected("g", 3, 4, "surface")).toBe(false);
+  expect(cellIsSelected("g", 1, 2, "other")).toBe(false);
   expect(cellIsInLegacyRange("g", 2, 3, "surface")).toBe(true);
   expect(cellIsInLegacyRange("g", 4, 3, "surface")).toBe(false);
-  expect(cellIsInRange("g", 2, 3, "surface")).toBe(false);
-  setCellSel({ kind: "range", gridId: "g", surfaceId: "surface", anchor: { row: 3, col: 4 }, focus: { row: 1, col: 2 } });
-  expect(cellIsInRange("g", 2, 3, "surface")).toBe(true);
   expect(cellIsInLegacyRange("g", 2, 3, "other")).toBe(false);
+  expect(cellIsInRange("g", 2, 3, "surface")).toBe(true);
+  expect(cellIsInRange("g", 2, 3, "other")).toBe(false);
 });

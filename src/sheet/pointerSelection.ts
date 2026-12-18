@@ -10,7 +10,7 @@ export function sheetGridIdFromEventTarget(target: EventTarget | null): string |
   return el?.dataset.sheetGridId ?? null;
 }
 
-export function sheetCellFromEventTarget(target: EventTarget | null, gridId: string): SheetCellCtx | null {
+export function sheetCellFromEventTarget(target: EventTarget | null, gridId: string, surfaceId: string): SheetCellCtx | null {
   if (!isElementNode(target)) return null;
   const cell = target.closest(".sheet-cell[data-sheet-grid-id][data-row][data-col]") as HTMLElement | null;
   if (!cell || cell.dataset.sheetGridId !== gridId) return null;
@@ -19,7 +19,7 @@ export function sheetCellFromEventTarget(target: EventTarget | null, gridId: str
   if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
   return {
     gridId,
-    surfaceId: cell.dataset.sheetSurfaceId,
+    surfaceId: cell.dataset.sheetSurfaceId || surfaceId,
     rowId: cell.dataset.sheetRowId,
     columnId: cell.dataset.sheetColumnId,
     row,
@@ -27,8 +27,8 @@ export function sheetCellFromEventTarget(target: EventTarget | null, gridId: str
   };
 }
 
-export function beginCellPointerSelection(e: PointerEvent, gridId: string, click?: (cell: SheetCellCtx) => void): void {
-  const anchor = sheetCellFromEventTarget(e.target, gridId);
+export function beginCellPointerSelection(e: PointerEvent, gridId: string, surfaceId: string, click?: (cell: SheetCellCtx) => void): void {
+  const anchor = sheetCellFromEventTarget(e.target, gridId, surfaceId);
   if (!anchor) return;
 
   e.preventDefault();
@@ -58,7 +58,7 @@ export function beginCellPointerSelection(e: PointerEvent, gridId: string, click
 
   const focusAt = (ev: PointerEvent): SheetCellCtx | null => {
     const target = dragWindow.document.elementFromPoint(ev.clientX, ev.clientY);
-    return sheetCellFromEventTarget(target, gridId);
+    return sheetCellFromEventTarget(target, gridId, surfaceId);
   };
   const updateFocus = (focus: SheetCellCtx): void => {
     if (focus.row === lastRow && focus.col === lastCol) return;

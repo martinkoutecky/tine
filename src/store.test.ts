@@ -5,9 +5,9 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { clearSeededFacets } from "./render/facets";
-import { resetStore, loadFeed, restoreTodayJournalInFeed, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, toggleCollapse, collapsibleDescendantIds, setCollapsedDescendants, visibleOrder, setRaw, undo, redo, moveBlockFeed, moveBlocksRelative, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
+import { resetStore, loadFeed, restoreTodayJournalInFeed, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, setCollapsed, storedFold, collapsibleDescendantIds, visibleOrder, setRaw, undo, redo, moveBlockFeed, moveBlocksRelative, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
 import { markDirty } from "./document/host/wiring";
-import { selectBlock, selectedIds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, indentSelection, selectionMarkdown } from "./actions";
+import { copyIn, selectBlock, selectedIds, setFolds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, indentSelection, selectionMarkdown } from "./actions";
 import { publishOwnPage } from "./document/ownPublication.test.support";
 import { pasteOutlineInto } from "./tests/pasteOutline";
 import { reloadPage, forgetPage } from "./document/workingSet";
@@ -1563,13 +1563,13 @@ describe("collapse / visible order", () => {
     const p = dto.blocks[0].id;
     const order0 = visibleOrder().map((id) => doc.byId[id].raw.split("\n")[0]);
     expect(order0).toEqual(["p", "c1", "c2", "q"]);
-    toggleCollapse(p);
+    setCollapsed(p, !storedFold(p));
     const order1 = visibleOrder().map((id) => doc.byId[id].raw.split("\n")[0]);
     expect(order1).toEqual(["p", "q"]);
     // Collapse is mirrored into the block's raw so it survives a reload (OG stores
     // it as a block property); expanding again removes the line.
     expect(doc.byId[p].raw).toContain("collapsed:: true");
-    toggleCollapse(p);
+    setCollapsed(p, !storedFold(p));
     expect(doc.byId[p].raw).not.toContain("collapsed::");
   });
 
@@ -1586,7 +1586,7 @@ describe("collapse / visible order", () => {
     const leaf = dto.blocks[0].children[1].id;
 
     expect(collapsibleDescendantIds(root)).toEqual([child, grandchild]);
-    setCollapsedDescendants(root, true);
+    setFolds(collapsibleDescendantIds(root).map((id) => copyIn(null, id)), true, "collapse-descendants");
     expect(doc.byId[root].collapsed).toBe(false);
     expect(doc.byId[child].collapsed).toBe(true);
     expect(doc.byId[grandchild].collapsed).toBe(true);
@@ -1619,7 +1619,7 @@ describe("collapse / visible order", () => {
     });
 
     expect(collapsibleDescendantIds("root")).toHaveLength(2_000);
-    setCollapsedDescendants("root", true);
+    setFolds(collapsibleDescendantIds("root").map((id) => copyIn(null, id)), true, "collapse-descendants");
     expect(doc.byId["branch-1999"].collapsed).toBe(true);
     expect(doc.byId.root.collapsed).toBe(false);
   });
@@ -1639,14 +1639,14 @@ describe("collapse / visible order", () => {
       "plain child",
     ]);
 
-    toggleCollapse(dto.blocks[0].id);
+    setCollapsed(dto.blocks[0].id, !storedFold(dto.blocks[0].id));
     expect(visibleOrder().map((id) => doc.byId[id].raw.split("\n")[0])).toEqual([
       "grid",
       "plain",
       "plain child",
     ]);
 
-    toggleCollapse(dto.blocks[1].id);
+    setCollapsed(dto.blocks[1].id, !storedFold(dto.blocks[1].id));
     expect(visibleOrder().map((id) => doc.byId[id].raw.split("\n")[0])).toEqual(["grid", "plain"]);
   });
 

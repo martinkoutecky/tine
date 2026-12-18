@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { node as docNode } from "./document";
-import { commandTargetIds, paneSurface } from "./actions";
+import { commandTargetIds, paneSurface, surfacePane } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
 import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "./navigation";
 import { pushToast } from "./toasts";
@@ -16,9 +16,8 @@ import { pushToast } from "./toasts";
 /** The pane a zoom acts on: the pane whose surface holds the editor, else the
  *  focused pane (a sidebar occurrence, like its bullet, zooms the focused pane). */
 function zoomRouter(surface: string | null | undefined): PaneRouter {
-  if (surface === "main") return mainRouter();
-  const pane = surface?.startsWith("pane:") ? surface.slice(5) : null;
-  return pane ? paneRouter(pane) : current();
+  const pane = surfacePane(surface);
+  return pane === "main" ? mainRouter() : pane ? paneRouter(pane) : current();
 }
 
 function keepEditing(id: string, context: HistoryEditorContext, router: PaneRouter): void {

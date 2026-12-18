@@ -41,6 +41,7 @@ isPasteableUrl
 isPropertiesOnly
 isQueryMacroName
 joinProps
+joinSession  # why: commit an editor buffer through the text owner; batch-step-text-drawer
 killLineAfter
 killLineBefore
 killWordBackward

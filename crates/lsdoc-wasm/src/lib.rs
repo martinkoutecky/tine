@@ -783,6 +783,23 @@ pub fn editor_text_join(
     editor_text::join_with(visible, hidden, is_org, &r).map_err(|e| JsValue::from_str(&e))
 }
 
+/// One editor-session commit (`editor_text::join_session`), returning JSON
+/// `[raw, replaced, typedDrawer]`.
+#[wasm_bindgen]
+pub fn editor_text_join_session(
+    visible: &str,
+    hidden: &str,
+    is_org: bool,
+    source: &str,
+    policy: &str,
+    replaced: bool,
+) -> Result<String, JsValue> {
+    let hide = hide_policy(policy)?;
+    let joined = editor_text::join_session(visible, hidden, is_org, source, &hide, replaced)
+        .map_err(|e| JsValue::from_str(&e))?;
+    Ok(serde_json::to_string(&joined).unwrap())
+}
+
 /// Whether hide `policy` hides property `key` (`HidePolicy::hides`).
 #[wasm_bindgen]
 pub fn hide_policy_hides(policy: &str, key: &str, properties: &str) -> Result<bool, JsValue> {

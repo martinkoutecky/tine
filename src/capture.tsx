@@ -24,7 +24,7 @@ import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
-import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
@@ -749,7 +749,7 @@ function Capture() {
               // target must do the same rather than falling through to submit,
               // cancellation, or title-to-editor focus movement.
               if (imeOwnsKey(e)) return;
-              if (matchesCommand(e, "editor/quick-capture-file")) {
+              if (commandFor(e, "editor") === "editor/quick-capture-file") {
                 e.preventDefault();
                 submit();
               } else if (e.key === "Escape") {

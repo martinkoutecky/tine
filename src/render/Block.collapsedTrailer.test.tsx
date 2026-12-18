@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "./parse";
-import { resetStore, toggleCollapse } from "../document";
+import { resetStore, setCollapsed, storedFold } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { rawWithCollapsed } from "../document/edits/properties";
@@ -29,7 +29,7 @@ it.each([
   const dispose = render(() => <Block id="p" />, host);
   try {
     for (let i = 0; i < 6; i++) {
-      toggleCollapse("p");
+      setCollapsed("p", !storedFold("p"));
       const collapsed = doc.byId.p.collapsed;
       expect(rows(doc.byId.p.raw)).toBe(collapsed ? 1 : 0);
       expect(splitProps(doc.byId.p.raw, BUILTIN_HIDE).visible).toBe("Outside\n> Something");
@@ -64,13 +64,13 @@ it("the first collapse of a block with a trailing quote row survives a restart",
   document.body.append(host);
   const dispose = render(() => <Block id="p" />, host);
   try {
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.collapsed).toBe(true);
     // What the next load reads: a parser-accepted collapsed property.
     expect(doc.byId.p.raw).toBe("Outside\ncollapsed:: true\n> Something");
     expect(facetsOf(doc.byId.p.raw, "md").properties).toEqual([["collapsed", "true"]]);
     expect(host.textContent).not.toContain("collapsed::");
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.raw).toBe("Outside\n> Something");
   } finally { dispose(); }
 });

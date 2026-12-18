@@ -16,7 +16,7 @@ export function createOutlineWindowModel(ids: () => readonly string[], folds: Fo
     const visit = (id: string, depth: number, visible: boolean) => {
       const n = node(id);
       if (!n) return;
-      const folded = collapsed(id, n.page, n.collapsed);
+      const folded = n.children.length > 0 && collapsed(id, n.page, n.collapsed);
       all.push(id);
       rows.push({ id, depth, visible });
       structure.push(id, String(depth), String(folded));

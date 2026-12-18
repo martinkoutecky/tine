@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
 import { createEffect, onCleanup } from 'solid-js';
 import { installKeybindings, paletteCommands } from '../keybindings';
-import { matchesCommand } from '../actions';
+import { commandFor } from '../actions';
 import { closeSettings, openSettings, setShortcutOverrides, shortcutOverrides } from '../ui';
 import { clearTransientLayersForTest } from '../transientLayers';
 import { Settings } from './Settings';
@@ -19,8 +19,8 @@ describe('independent GH523 visible clear and persistence',()=>{
     dispose=render(()=>{createEffect(()=>{const cleanup=installKeybindings({...shortcutOverrides()});onCleanup(cleanup)});return <Settings/>},root);openSettings('shortcuts');await tick();
     const row=[...root.querySelectorAll<HTMLElement>('.help-shortcut-row')].find(e=>e.querySelector('.help-shortcut-id')?.textContent==='editor/redo')!;
     [...row.querySelectorAll('button')].find(b=>/clear|unbind/i.test(b.textContent??''))!.click();await tick();
-    expect(matchesCommand(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,shiftKey:true}),'editor/redo')).toBe(false);
-    expect(matchesCommand(new KeyboardEvent('keydown',{key:'y',ctrlKey:true}),'editor/redo')).toBe(false);
+    expect(commandFor(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,shiftKey:true}),'window')).not.toBe('editor/redo');
+    expect(commandFor(new KeyboardEvent('keydown',{key:'y',ctrlKey:true}),'window')).not.toBe('editor/redo');
     const action=paletteCommands().find(c=>c.id==='editor/redo');expect(action).toBeDefined();expect(action!.binding).toBe('');
   });
   it('clear during recording ends recording and does not bind the next key',async()=>{

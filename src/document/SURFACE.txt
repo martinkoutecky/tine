@@ -191,9 +191,7 @@ selectionOrder  # why: the visible order a block selection is resolved against, 
 setBlockProperty
 setCellProperty  # why: a table or board cell edits the first authored property line; batch-fix-key-spelling-step1
 setCollapsed
-setCollapsedBlocks  # why: D-20261030-EMB inner block/page embed folds save the source in one undo step (GH #868); batch-fix-embed-look-08
 setCollapsedDeep
-setCollapsedDescendants
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav
 setEmbedRootFold  # why: the embed root arrow and fold commands save the explicit fold on the occurrence's host; batch-block-embed-fold
 setFeedExtender
@@ -212,7 +210,6 @@ subscribeOwnerFlush  # why: the window answers its graph owner's flush before a 
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
 threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
 toggleBlockProperty
-toggleCollapse
 toggleListItemAtIndex
 toggleOwnNumberedList
 toggleUndoRedoMode
@@ -227,3 +224,4 @@ watchCapture  # why: a retried Quick Capture acknowledges only what a save of Ti
 whenPageReplaceable  # why: a refused load retries once the holder is replaceable; batchJ1
 withBlockMoving
 withUndoUnit
+writeFoldBatch  # why: shared batch file fold commit used by setCollapsedTrees, setCollapsed and fold owner; batch-unit-wactions

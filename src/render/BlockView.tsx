@@ -39,7 +39,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
+import { isSelected, registerOutlineBlankZone, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -77,8 +77,6 @@ import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecoration
 import { openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { ResultWriteTargetContext, liveWriteTarget } from "../components/queryResultIdentity";
-import { toggleViewFold, viewFoldSurface } from "./block/readOnlyFold";
-import { hostFolded } from "../components/macroFold";
 import { pushToast } from "../toasts";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { editorAssets } from "../editor/editorAssets";
@@ -88,7 +86,7 @@ import { graphOwner, readOwned } from "../owned";
 import { EditorAutocomplete } from "../components/EditorAutocomplete";
 import { parserReady } from "./parse";
 import { BlockReferences } from "./BlockReferences";
-import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
+import { copiesIn, copyIn, folded, isPermittedTabGesture, isTabLikeEvent, setFolds, type FoldView } from "../actions";
 import { registerTransientLayer } from "../transientLayers";
 import {
   caretAtFirstRow,
@@ -122,7 +120,6 @@ import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { prevVisible, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
-import { setCollapsedBlocks } from "../document";
 import { CommentMessages } from "../comments";
 import { commentKey } from "../editor/commentKeys";
 import {
@@ -178,17 +175,13 @@ export const EmbedNavExitContext = createContext<{ hostBlockId: string; hostSurf
 /** A plain bullet click opens the block here instead of zooming the pane (a
  *  hover preview opens it in a new tab, D-20261023-VQ). */
 export const BulletOpenContext = createContext<((id: string) => void) | null>(null);
-export interface CollapseSurfaceApi {
-  collapsed: (id: string, stored: boolean) => boolean;
-  toggle: (id: string, current: boolean) => void;
-  setMany: (ids: readonly string[], collapsed: boolean) => void;
-}
 // Deliberate Tine divergence from OG Logseq: a block embed's root follows the
 // source until its macro host records an explicit occurrence-owned collapse
 // override; all inner page/block embed folds are the source's (D-20261030-EMB,
 // GH #868). Reference/query results and read-only sources keep presentation
 // folds. Keep the surface contract explicit when changing collapse parity.
-export const CollapseSurfaceContext = createContext<CollapseSurfaceApi | null>(null);
+export const CollapseSurfaceContext = createContext<FoldView | null>(null);
+export const FoldCopiesContext = createContext<{ view: FoldView | null; copyOf: ReturnType<typeof copiesIn> } | null>(null);
 
 /** Render and edit one document block through the document door. Work scales
  * with its visible descendants; a failed structured paste shows fixed text. */
@@ -206,7 +199,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const surfaceKey = useContext(SurfaceContext);
   const outlineScope = useContext(OutlineScopeContext);
   const collapseSurface = useContext(CollapseSurfaceContext);
-  const viewCollapseSurface = () => viewFoldSurface(props.id, collapseSurface);
+  const sharedCopies = (() => { const c = useContext(FoldCopiesContext); return c?.view === collapseSurface ? c.copyOf : undefined; })();
   const bulletOpen = useContext(BulletOpenContext);
   const seenRow = useSeenRow(props.id);
   const seenThread = useSeenThread();
@@ -230,7 +223,9 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const rowHost = () => embedRow?.rowHost(props.id) ?? null;
   const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
   bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
-  const collapsed = () => hostFolded(collapseSurface, props.id);
+  const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
+  const collapsed = () => sharedCopies ? sharedCopies.folded(props.id, node()?.page) : folded(copy());
+  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : blockPageReadOnly(props.id);
   const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
   const blockFacets = createMemo<Facets>(() => {
     const n = node();
@@ -269,7 +264,6 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const orderMarker = () => orderedListMarker(props.id, blockFacets().ownNumbered === true);
   // An org page Tine can't round-trip is shown but NOT editable (Tine must never
   // rewrite it). Clicking a block doesn't enter the editor on such a page.
-  const readOnly = () => blockPageReadOnly(props.id);
   // D-20261030-EMB (0.8): a whole-block `{{embed ((uuid))}}` host shows no
   // controls of its own; the source root's row is its one bullet, standing at
   // the host's position (`rowHost`). Page embeds and hosts with text keep theirs.
@@ -279,19 +273,19 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
     id: () => props.id, neighbours: () => props.authorNeighbors,
     // A thread runs through the rows drawn: the first child shown, and a prior sibling's last row (fold state as this surface draws it).
     firstChild: () => (props.forceExpanded || !collapsed()) && sheet().view === null ? outlineChildren()[0] : undefined,
-    folded: id => hostFolded(collapseSurface, id),
+    folded: id => sharedCopies ? sharedCopies.folded(id) : folded(copyIn(collapseSurface, id)),
   });
   const hasCommentIdentity = createMemo(() => author() !== null || bulletless());
   // GH #893: the author mark is a faint tint behind the row's own text. Comments, replies and the
   // bulletless host of a whole-block embed keep their own presentation; the source block tints itself.
   const authorTinted = () => author() !== null && !bulletless() && !blockEmbedHost() && !authorMarksHidden();
-  let mainEl: HTMLDivElement | undefined; const expandThread = () => { const surface = viewCollapseSurface(); if (surface) surface.setMany([props.id], false); else setCollapsedBlocks([props.id], false); };
+  let mainEl: HTMLDivElement | undefined; const expandThread = () => { setFolds([copy()], false, "collapse-descendants"); };
   const commentPresentation = createMemo(() => hasCommentIdentity() ? {
     quote: <CommentQuoteHeader parentId={node().parent} selector={groupedQuote() || !bulletless() ? null : commentSelector()} />,
-    header: <Show when={bulletless()}><CommentHeader id={props.id} author={author()} folded={collapsed()} toggleFold={() => toggleViewFold(props.id, viewCollapseSurface(), collapsed())} /></Show>,
+    header: <Show when={bulletless()}><CommentHeader id={props.id} author={author()} folded={collapsed()} toggleFold={() => setFolds([copy()], !collapsed(), "collapse")} /></Show>,
     composer: <Show when={commentClasses()["comment-card"]}><CommentMessages id={props.id} collapsed={collapsed()} expand={expandThread} /><CommentComposer id={props.id} surface={surfaceKey} card={() => mainEl?.parentElement} collapsed={collapsed} expand={expandThread} /></Show>,
   } : null);
-  const stickyParent = () => stickyParents() && !bulletless() && (props.forceExpanded || !collapsed()) && (macro() ? blockHasPageEmbed(props.id) && !editing() : hasChildren());
+  const stickyParent = () => stickyParents() && !bulletless() && (macro() ? blockHasPageEmbed(props.id) && !editing() : hasChildren()) && (props.forceExpanded || !collapsed());
   return (
     <div
       class="ls-block"
@@ -356,7 +350,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           <span
             class="collapse-toggle"
             classList={{ "has-children": hasFoldableBody() }}
-            onClick={() => toggleViewFold(props.id, viewCollapseSurface(), collapsed())}
+            onClick={() => { if (hasFoldableBody()) setFolds([copy()], !collapsed(), "collapse"); }}
           >
             <Show when={hasFoldableBody()}>
               <svg viewBox="0 0 24 24" class="triangle">
@@ -364,7 +358,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
               </svg>
             </Show>
           </span>
-          <BlockBullet id={props.id} owner={position().id} closed={collapsed() && hasFoldableBody()}
+          <BlockBullet id={props.id} owner={position().id} closed={hasFoldableBody() && collapsed()}
             order={orderMarker()} open={() => bulletOpen ? bulletOpen(props.id) : open(props.id)} />
         </div>
         </Show>
@@ -378,7 +372,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             // Mousedown anywhere in the row (not on a link/chip) arms the same
             // click-or-drag gesture as block content, with an end-of-block caret
             // (the row padding has no text to map). Read-only org pages don't edit.
-            if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
+            if (!editing() && !blockPageReadOnly(props.id) && takeTextPress(e, "row-padding"))
               beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
           }}
         >
@@ -409,7 +403,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           </Show>
         </div>
         <Show when={node().children.length > 0}><MarginMarker parentId={props.id} comments={marginComments()} source={commentChildren} coverage={quoteCoverage()} />
-        <CommentBelowChip id={props.id} collapsed={collapsed() && !props.forceExpanded && !bulletless()} expand={() => toggleViewFold(props.id, viewCollapseSurface(), true)} /></Show>
+        <CommentBelowChip id={props.id} collapsed={collapsed() && !props.forceExpanded && !bulletless()} expand={() => setFolds([copy()], false, "collapse")} /></Show>
       </div>
       <SeenRemoved first={props.id} />
       <Show when={showRefs()}>
@@ -417,7 +411,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           <BlockReferences id={props.id} />
         </div>
       </Show>
-      <Show when={(props.forceExpanded || !collapsed()) && (hasChildren() || sheet().view === "grid" || sheet().view === "table" || sheet().view === "board")}>
+      <Show when={(hasChildren() || sheet().view === "grid" || sheet().view === "table" || sheet().view === "board") && (props.forceExpanded || !collapsed())}>
         <Switch>
           <Match when={sheet().view === "grid"}>
             <SheetContainer>
@@ -436,7 +430,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           </Match>
           <Match when={true}>
             <div class="block-children-container" ref={registerOutlineBlankZone}>
-              <CollapseAllBorder id={props.id} readOnly={readOnly()} surface={viewCollapseSurface()} />
+              <CollapseAllBorder id={props.id} view={collapseSurface} copyOf={sharedCopies} />
               <div class="block-children" ref={registerOutlineBlankZone}>
                 <For {...blockListProps(outlineChildren, (id, neighbours) => <Block id={id} authorNeighbors={neighbours} />,
                   { head: props.id, index: commentIndex, after: () => { const sides = props.authorNeighbors?.(); return sides?.results ? undefined : sides?.next ?? sides?.after; } })} />
@@ -1366,7 +1360,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         // right-sidebar copies must never synthesize it.
         if (
           !prev && !outlineScope
-          && (surfaceKey === "main" || surfaceKey.startsWith("pane:"))
+          && surfacePane(surfaceKey) !== null
           && pageByName(node().page)?.roots[0] === props.id
         ) {
           prev = beginPageHeaderEdit(node().page);

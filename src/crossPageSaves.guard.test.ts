@@ -20,7 +20,7 @@ const ONE_PAGE = new Map([
 // each entry says why nothing transfers.
 const INDEPENDENT = new Map([
   ["src/document/edits/properties.ts::applyBlockProperty", "rewrites each selected block's properties on its own page"],
-  ["src/document/edits/properties.ts::setCollapsedTrees", "rewrites fold properties in place on each page; no block changes page"],
+  ["src/document/edits/properties.ts::writeFoldBatch", "rewrites fold properties in place on each page; no block changes page (extracted from setCollapsedTrees)"],
   ["src/document/edits/moves.ts::moveRoots", "reorders siblings within each page; no block changes page"],
   ["src/document/edits/manyBlocks.ts::cycleTasks", "rewrites each selected block's marker in place"],
   ["src/document/edits/manyBlocks.ts::deleteRoots", "removes blocks from their own pages; nothing is inserted elsewhere"],

@@ -44,7 +44,7 @@ export async function mockCaptureActions() {
     ...await vi.importActual("../actions/middleClickPaste"),
     ...await vi.importActual("../actions/shortcutBindings"),
     ...await vi.importActual("../actions/textareaPrimarySelection"),
-    matchesCommand: () => false,
+    commandFor: () => null,
     createOutlineOwner: () => ({}),
     bindOutlineSelection: () => {},
     OutlineBlankOwner: createContext(),

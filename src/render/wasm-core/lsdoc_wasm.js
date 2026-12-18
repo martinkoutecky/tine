@@ -1427,6 +1427,44 @@ function __tine_raw_editor_text_join(visible, hidden, is_org, visible_regions, s
 }
 
 /**
+ * One editor-session commit (`editor_text::join_session`), returning JSON
+ * `[raw, replaced, typedDrawer]`.
+ * @param {string} visible
+ * @param {string} hidden
+ * @param {boolean} is_org
+ * @param {string} source
+ * @param {string} policy
+ * @param {boolean} replaced
+ * @returns {string}
+ */
+function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, policy, replaced) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const ptr0 = passStringToWasm0(visible, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(hidden, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(source, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ptr3 = passStringToWasm0(policy, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len3 = WASM_VECTOR_LEN;
+        const ret = wasm.editor_text_join_session(ptr0, len0, ptr1, len1, is_org, ptr2, len2, ptr3, len3, replaced);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * The editor's view of one block (outline kernel `editor_text`, twin 13):
  * `{visible, hidden}` from the window's cached regions for exactly `raw`.
  * `policy` is a kernel `HidePolicy` as JSON. O(block bytes), no parse.
@@ -3495,6 +3533,7 @@ export const dto_authored_id = __tineGuard("dto_authored_id", __tine_raw_dto_aut
 export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __tine_raw_edit_block_regions_json);
 export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_raw_editor_offset_of_raw);
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
+export const editor_text_join_session = __tineGuard("editor_text_join_session", __tine_raw_editor_text_join_session);
 export const editor_text_json = __tineGuard("editor_text_json", __tine_raw_editor_text_json);
 export const fold_property_keys = __tineGuard("fold_property_keys", __tine_raw_fold_property_keys);
 export const format_journal_date = __tineGuard("format_journal_date", __tine_raw_format_journal_date);

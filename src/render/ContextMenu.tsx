@@ -207,6 +207,7 @@ export function ContextMenu(): JSX.Element {
               <Match when={m().kind === "sheet-cell"}>
                 <SheetCellMenu
                   id={(m() as { blockId: string }).blockId}
+                  surfaceId={(m() as { surfaceId?: string }).surfaceId}
                   remove={(m() as { remove?: SheetCellRemoveCtx }).remove}
                   close={close}
                 />
@@ -441,7 +442,7 @@ function ColorPalette(props: { id: string; close: () => void }): JSX.Element {
   );
 }
 
-function SheetCellMenu(props: { id: string; remove?: SheetCellRemoveCtx; close: () => void }): JSX.Element {
+function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCellRemoveCtx; close: () => void }): JSX.Element {
   const canDeleteRow = () => !!props.remove?.rowId && !!docNode(props.remove.rowId);
   const canDeleteColumn = () =>
     props.remove?.gridId != null && props.remove?.col != null && !!docNode(props.remove.gridId);
@@ -458,7 +459,9 @@ function SheetCellMenu(props: { id: string; remove?: SheetCellRemoveCtx; close: 
   const addChild = () => {
     const active = cellSel();
     const activeCell = active && active.kind !== "row-seam" && active.kind !== "col-seam" ? focusCell(active) : null;
-    const sel = activeCell && cellBlockId(activeCell) === props.id ? activeCell : cellForBlockId(props.id);
+    const sel = activeCell && cellBlockId(activeCell) === props.id && (!props.surfaceId || activeCell.surfaceId === props.surfaceId)
+      ? activeCell
+      : props.surfaceId ? cellForBlockId(props.id, props.surfaceId) : null;
     const child = appendSheetCellChild(props.id);
     if (child) {
       if (sel) {

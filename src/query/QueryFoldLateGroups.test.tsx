@@ -10,8 +10,8 @@ import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetStore } from "../document";
-import { selectBlock } from "../actions";
+import { resetStore, tryFreezeGraphRewrite } from "../document";
+import { copyIn, folded, selectBlock } from "../actions";
 import { undoTopTag } from "../document/history";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";
@@ -23,7 +23,6 @@ import { paletteCommands, installKeybindings } from "../keybindings";
 import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
 import { advanceResultsEpoch } from "../queryResultsEpoch";
-import { readOnlyFold } from "../render/block/readOnlyFold";
 import { editorIn } from "../tests/editorDriver";
 import { editingId } from "../editorController";
 import type { BlockDto, RefGroup } from "../types";
@@ -406,7 +405,7 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     const { root, dispose } = mount();
     try {
       await settle();
-      const rSource = JSON.stringify(doc.byId.R), rSession = readOnlyFold.collapsed("R", false);
+      const rSource = JSON.stringify(doc.byId.R), rSession = folded(copyIn(null, "R"));
       selectBlock("query");
       run("editor/collapse-children");
       await settle();
@@ -415,15 +414,15 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
       await settle();
       run("editor/expand-children");
       await settle();
-      // Writable L: Expand reaches k and shows g. Unreadable config: L's arrow addresses its session view, so the
-      // raw fold stays and Expand stops at L (develop's outcome); g stays hidden.
-      expect(root.querySelector('.query-group [data-block-id="g"]') !== null).toBe(!unreadable);
+      // B8: one-level fold commands on read-only result rows use the session read-only home, sharing it with the fold
+      // arrow, so Expand reaches k and shows g under both writable and unreadable-config states.
+      expect(root.querySelector('.query-group [data-block-id="g"]') !== null).toBe(true);
       expect(JSON.stringify(doc.byId.R)).toBe(rSource);
-      expect(readOnlyFold.collapsed("R", false)).toBe(rSession);
+      expect(folded(copyIn(null, "R"))).toBe(rSession);
     } finally { setGraphConfigProblem(null); dispose(); }
   });
 
-  it("a refused mixed commit changes nothing: late results keep their default (host on a read-only page)", async () => {
+  it("on a read-only host page, one-level collapse folds outline and result rows in session state without writing (B8)", async () => {
     loadTree({
       K: ["Tasks", "query", ["k1"]], k1: ["Tasks", "K", []],
       L: ["P0", null, ["l1"]], l1: ["P0", "L", []], R: ["P1", null, ["r1"]], r1: ["P1", "R", []],
@@ -432,13 +431,42 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     const { root, dispose } = mount();
     try {
       await settle();
+      const kBefore = doc.byId.K.collapsed;
       selectBlock("query");
       run("editor/collapse-children");
       await settle();
       await scroll();
+      // B8: K on read-only Tasks uses the session read-only home and L/R use the result session home (no file write),
+      // so collapse-children folds K, L, and late R in session state without mutating Tasks.
+      expect(root.querySelector('[data-block-id="k1"]')).toBeNull();
+      expect(root.querySelector('.query-group [data-block-id="l1"]')).toBeNull();
+      expect(root.querySelector('.query-group [data-block-id="r1"]')).toBeNull();
+      expect(doc.byId.K.collapsed).toBe(kBefore);
+    } finally { dispose(); }
+  });
+
+  it("a refused mixed commit changes nothing: late results keep their default (graph rewrite frozen)", async () => {
+    loadTree({
+      K: ["Tasks", "query", ["k1"]], k1: ["Tasks", "K", []],
+      L: ["P0", null, ["l1"]], l1: ["P0", "L", []], R: ["P1", null, ["r1"]], r1: ["P1", "R", []],
+    }, [["P0", ["L"]], ["P1", ["R"]]], [], ["K"]);
+    gate.near = (index) => index < 1;
+    const { root, dispose } = mount();
+    let thaw: (() => void) | null = null;
+    try {
+      await settle();
+      expect(root.querySelector('[data-block-id="k1"]')).not.toBeNull();
+      expect(root.querySelector('.query-group [data-block-id="l1"]')).not.toBeNull();
+      thaw = tryFreezeGraphRewrite()!;
+      selectBlock("query");
+      run("editor/collapse-children");
+      await settle();
+      thaw(); thaw = null;
+      await scroll();
+      expect(root.querySelector('[data-block-id="k1"]')).not.toBeNull();
       expect(root.querySelector('.query-group [data-block-id="l1"]')).not.toBeNull();
       expect(root.querySelector('.query-group [data-block-id="r1"]')).not.toBeNull();
-    } finally { dispose(); }
+    } finally { thaw?.(); dispose(); }
   });
 
   it.each([["Collapse, then the menu's Expand all", true], ["the menu's Expand all, then Collapse", false]] as const)("%s with the late group cold: the late result opens (develop)", async (_label, pressFirst) => {
