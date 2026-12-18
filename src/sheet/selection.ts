@@ -105,9 +105,11 @@ function withRangeRows(
 
 export type { SheetPoint, SheetRect };
 
+export type SheetBounds = { rows: number; cols: number } | { cols: number; columnRows: (col: number) => number };
+
 export interface SheetViewAdapter {
   reveal?: (sel: SheetSel) => void;
-  bounds: () => { rows: number; cols: number };
+  bounds: () => SheetBounds;
   blockIdAt?: (row: number, col: number, rowId?: string, columnId?: string) => string | null;
   rowIdAt?: (row: number, col?: number) => string | null;
   columnIdAt?: (row: number, col: number) => string | null;
@@ -314,11 +316,27 @@ export function matrixForGrid(gridId: string): SheetMatrix {
   return buildMatrix(rowsForGrid(gridId), { visibleRows: 0, visibleCols: 0 });
 }
 
-function boundsForGrid(gridId: string, surfaceId: string): { rows: number; cols: number } {
+function boundsForGrid(gridId: string, surfaceId: string): SheetBounds {
   const adapter = adapterFor(gridId, surfaceId);
   if (adapter) return adapter.bounds();
   const matrix = matrixForGrid(gridId);
   return { rows: matrix.rows, cols: matrix.rows === 0 ? 0 : matrix.cols };
+}
+
+function columnHeight(bounds: SheetBounds, col: number): number {
+  return col < 0 || col >= bounds.cols ? 0 : "rows" in bounds ? bounds.rows : bounds.columnRows(col);
+}
+
+function rowSpan(bounds: SheetBounds): number {
+  if ("rows" in bounds) return bounds.rows;
+  let max = 0;
+  for (let c = 0; c < bounds.cols; c++) max = Math.max(max, bounds.columnRows(c));
+  return max;
+}
+
+function adjacentPopulatedCol(bounds: SheetBounds, col: number, step: -1 | 1): number {
+  for (let c = col + step; c >= 0 && c < bounds.cols; c += step) if (columnHeight(bounds, c) > 0) return c;
+  return -1;
 }
 
 export function cellAt(sel: CellSelInput): MatrixCell | null {
@@ -361,20 +379,18 @@ export function focusCell(sel: CellSel | RangeSel): CellSel {
   );
 }
 
+function cellSelAt(gridId: string, row: number, col: number, surfaceId: string): CellSel {
+  const adapter = adapterFor(gridId, surfaceId);
+  return withCellMeta({ kind: "cell", gridId, row, col } as CellSel, surfaceId, adapter?.rowIdAt?.(row, col) ?? undefined, adapter?.columnIdAt?.(row, col) ?? undefined);
+}
+
 function clampCell(gridId: string, wanted: { row: number; col: number }, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return null;
-  const row = Math.max(0, Math.min(wanted.row, bounds.rows - 1));
+  if (bounds.cols <= 0) return null;
   const col = Math.max(0, Math.min(wanted.col, bounds.cols - 1));
-  return withCellMeta({
-    kind: "cell",
-    gridId,
-    row,
-    col,
-  } as CellSel,
-  surfaceId,
-  adapterFor(gridId, surfaceId)?.rowIdAt?.(row, col) ?? undefined,
-  adapterFor(gridId, surfaceId)?.columnIdAt?.(row, col) ?? undefined);
+  const rows = columnHeight(bounds, col);
+  if (rows <= 0) return null;
+  return cellSelAt(gridId, Math.max(0, Math.min(wanted.row, rows - 1)), col, surfaceId);
 }
 
 function hasAdapter(gridId: string, surfaceId: string): boolean {
@@ -382,8 +398,10 @@ function hasAdapter(gridId: string, surfaceId: string): boolean {
 }
 
 function clampPoint(gridId: string, wanted: SheetPoint, surfaceId: string): SheetPoint | null {
-  const cell = clampCell(gridId, wanted, surfaceId);
-  return cell ? { row: cell.row, col: cell.col } : null;
+  const bounds = boundsForGrid(gridId, surfaceId);
+  const rows = rowSpan(bounds);
+  if (rows <= 0 || bounds.cols <= 0) return null;
+  return { row: Math.max(0, Math.min(wanted.row, rows - 1)), col: Math.max(0, Math.min(wanted.col, bounds.cols - 1)) };
 }
 
 function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId: string): boolean {
@@ -391,12 +409,7 @@ function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, s
   const f = clampPoint(gridId, focus, surfaceId);
   if (!a || !f) return false;
   if (a.row === f.row && a.col === f.col) {
-    setCellSel(withCellMeta(
-      { kind: "cell", gridId, row: f.row, col: f.col } as CellSel,
-      surfaceId,
-      adapterFor(gridId, surfaceId)?.rowIdAt?.(f.row, f.col) ?? undefined,
-      adapterFor(gridId, surfaceId)?.columnIdAt?.(f.row, f.col) ?? undefined
-    ));
+    setCellSel(cellSelAt(gridId, f.row, f.col, surfaceId));
   }
   else {
     const adapter = adapterFor(gridId, surfaceId);
@@ -428,7 +441,7 @@ export function extendCellSelectionTo(gridId: string, focus: SheetPoint, surface
 
 export function selectTopRowSeam(gridId: string, col: number, surfaceId: string): boolean {
   const bounds = boundsForGrid(gridId, surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
   setCellSel(rowSeamSel(gridId, 0, Math.max(0, Math.min(col, bounds.cols - 1)), surfaceId));
   return true;
 }
@@ -484,14 +497,14 @@ function setClampedCell(gridId: string, row: number, col: number, surfaceId: str
 
 function moveFromRowSeam(sel: RowSeamSel, dir: CellDirection): boolean {
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
 
   if (dir === "up") {
     if (sel.at <= 0) return true;
     return setClampedCell(sel.gridId, sel.at - 1, sel.anchor.col, sel.surfaceId);
   }
   if (dir === "down") {
-    if (sel.at >= bounds.rows) return true;
+    if (sel.at >= rowSpan(bounds)) return true;
     return setClampedCell(sel.gridId, sel.at, sel.anchor.col, sel.surfaceId);
   }
   if (dir === "left") {
@@ -504,7 +517,7 @@ function moveFromRowSeam(sel: RowSeamSel, dir: CellDirection): boolean {
 
 function moveFromColSeam(sel: ColSeamSel, dir: CellDirection): boolean {
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
 
   if (dir === "left") {
     if (sel.at <= 0) return true;
@@ -518,7 +531,7 @@ function moveFromColSeam(sel: ColSeamSel, dir: CellDirection): boolean {
     setCellSel(colSeamSel(sel.gridId, sel.at, Math.max(0, sel.anchor.row - 1), sel.surfaceId));
     return true;
   }
-  setCellSel(colSeamSel(sel.gridId, sel.at, Math.min(bounds.rows - 1, sel.anchor.row + 1), sel.surfaceId));
+  setCellSel(colSeamSel(sel.gridId, sel.at, Math.min(rowSpan(bounds) - 1, sel.anchor.row + 1), sel.surfaceId));
   return true;
 }
 
@@ -528,23 +541,23 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
   if (sel.kind === "range") return moveCellSelectionFrom(focusCell(sel), dir);
 
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (bounds.cols <= 0) return false;
   if (hasAdapter(sel.gridId, sel.surfaceId) && !blockIsGridView(sel.gridId)) {
+    if ("rows" in bounds && bounds.rows <= 0) return false;
     if (dir === "up") {
       if (sel.row <= 0) return exitSheet(sel, prevVisible);
       return setClampedCell(sel.gridId, sel.row - 1, sel.col, sel.surfaceId);
     }
     if (dir === "down") {
-      if (sel.row >= bounds.rows - 1) return exitSheet(sel, nextVisible);
-      return setClampedCell(sel.gridId, sel.row + 1, sel.col, sel.surfaceId);
+      if (sel.row >= columnHeight(bounds, sel.col) - 1) return exitSheet(sel, nextVisible);
+      setCellSel(cellSelAt(sel.gridId, Math.max(0, sel.row + 1), sel.col, sel.surfaceId));
+      return true;
     }
-    if (dir === "left") {
-      if (sel.col <= 0) return exitSheet(sel);
-      return setClampedCell(sel.gridId, sel.row, sel.col - 1, sel.surfaceId);
-    }
-    if (sel.col >= bounds.cols - 1) return true;
-    return setClampedCell(sel.gridId, sel.row, sel.col + 1, sel.surfaceId);
+    const col = adjacentPopulatedCol(bounds, sel.col, dir === "left" ? -1 : 1);
+    if (col < 0) return dir === "left" ? exitSheet(sel) : true;
+    return setClampedCell(sel.gridId, sel.row, col, sel.surfaceId);
   }
+  if (rowSpan(bounds) <= 0) return false;
 
   if (dir === "up") {
     setCellSel(rowSeamSel(sel.gridId, sel.row, sel.col, sel.surfaceId));
@@ -564,12 +577,15 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
 
 function moveCellTab(sel: SheetSel, dir: 1 | -1): boolean {
   if (isSeamSel(sel)) return true;
-  const cell = focusCell(sel);
-  const bounds = boundsForGrid(cell.gridId, cell.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
-  const next = cell.row * bounds.cols + cell.col + dir;
-  if (next < 0 || next >= bounds.rows * bounds.cols) return true;
-  return setClampedCell(cell.gridId, Math.floor(next / bounds.cols), next % bounds.cols, cell.surfaceId);
+  const cell = focusCell(sel), bounds = boundsForGrid(cell.gridId, cell.surfaceId);
+  const heights = "rows" in bounds ? null : Array.from({ length: bounds.cols }, (_, c) => bounds.columnRows(c));
+  const rows = heights ? heights.reduce((m, h) => (h > m ? h : m), 0) : (bounds as { rows: number }).rows;
+  if (rows <= 0 || bounds.cols <= 0) return false;
+  for (let next = cell.row * bounds.cols + cell.col + dir; next >= 0 && next < rows * bounds.cols; next += dir) {
+    const row = Math.floor(next / bounds.cols), col = next % bounds.cols;
+    if (row < (heights ? heights[col] : rows)) { setCellSel(cellSelAt(cell.gridId, row, col, cell.surfaceId)); return true; }
+  }
+  return true;
 }
 
 // Shift+arrow while a seam is selected starts a range from the boundary (the
@@ -617,7 +633,7 @@ function extendCellRange(sel: SheetSel, dir: CellDirection): boolean {
 function selectRows(sel: SheetSel): boolean {
   if (isSeamSel(sel)) return true;
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
   const rect = rectForSheetSelection(sel);
   return setRangeOrCell(
     sel.gridId,
@@ -630,20 +646,20 @@ function selectRows(sel: SheetSel): boolean {
 function selectColumns(sel: SheetSel): boolean {
   if (isSeamSel(sel)) return true;
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
   const rect = rectForSheetSelection(sel);
   return setRangeOrCell(
     sel.gridId,
     { row: 0, col: rect.left },
-    { row: bounds.rows - 1, col: rect.right },
+    { row: rowSpan(bounds) - 1, col: rect.right },
     sel.surfaceId
   );
 }
 
 function selectAllGrid(gridId: string, surfaceId: string): boolean {
   const bounds = boundsForGrid(gridId, surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
-  return setRangeOrCell(gridId, { row: 0, col: 0 }, { row: bounds.rows - 1, col: bounds.cols - 1 }, surfaceId);
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
+  return setRangeOrCell(gridId, { row: 0, col: 0 }, { row: rowSpan(bounds) - 1, col: bounds.cols - 1 }, surfaceId);
 }
 
 export function moveCellAfterEdit(sel: SheetCellCtx, dir: CellDirection | "tab-forward" | "tab-back"): void {
@@ -741,7 +757,7 @@ export function growSheetEdge(gridId: string, edge: "row" | "col", surfaceId: st
   const target =
     edge === "col"
       ? seamInsertTarget(colSeamSel(gridId, b.cols, 0, surfaceId))
-      : seamInsertTarget(rowSeamSel(gridId, b.rows, 0, surfaceId));
+      : seamInsertTarget(rowSeamSel(gridId, rowSpan(b), 0, surfaceId));
   if (!target) return null;
   setCellSel(target);
   return target;
@@ -757,22 +773,22 @@ function editInsertedFromSeam(sel: RowSeamSel | ColSeamSel, text: string | null)
 
 function nearestAfterRowDelete(gridId: string, deletedRow: number, col: number, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return null;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return null;
   return withCellMeta({
     kind: "cell",
     gridId,
-    row: Math.max(0, Math.min(deletedRow, bounds.rows - 1)),
+    row: Math.max(0, Math.min(deletedRow, rowSpan(bounds) - 1)),
     col: Math.max(0, Math.min(col, bounds.cols - 1)),
   } as CellSel, surfaceId);
 }
 
 function nearestAfterColumnDelete(gridId: string, row: number, deletedCol: number, surfaceId: string): CellSel | null {
   const bounds = boundsForGrid(gridId, surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return null;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return null;
   return withCellMeta({
     kind: "cell",
     gridId,
-    row: Math.max(0, Math.min(row, bounds.rows - 1)),
+    row: Math.max(0, Math.min(row, rowSpan(bounds) - 1)),
     col: Math.max(0, Math.min(deletedCol, bounds.cols - 1)),
   } as CellSel, surfaceId);
 }
@@ -790,11 +806,11 @@ function reselectAfterRemoval(sel: SheetSel, next: CellSel | null): boolean {
 // there's no separate "delete row" command to reach for.
 function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
-  if (bounds.rows <= 0 || bounds.cols <= 0) return false;
+  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
   if (sel.kind === "range") {
     const rect = rectForSheetSelection(sel);
     const fullRows = rect.left === 0 && rect.right === bounds.cols - 1;
-    const fullCols = rect.top === 0 && rect.bottom === bounds.rows - 1;
+    const fullCols = rect.top === 0 && rect.bottom === rowSpan(bounds) - 1;
     if (fullRows) {
       deleteRows(sel.gridId, rect.top, rect.bottom);
       return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: rect.top, col: 0 }, sel.surfaceId));

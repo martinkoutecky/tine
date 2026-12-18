@@ -4,7 +4,7 @@ import type { MessageArgs } from "../i18n/messages.gen";
 // The visual builder's model — **over the IR, not over text** (SPEC §7.1, §7.4).
 
 import { MARKERS as TASK_MARKERS } from "../markers";
-import { DATE_PRESETS } from "./dateExpr";
+import { DATE_PRESETS, resolveDateOrdinal } from "./dateExpr";
 import type {
   Anchor,
   Attr,
@@ -869,7 +869,7 @@ function boundWords(token: string): string {
     case "tomorrow": return t("query-prose-tomorrow");
   }
   const relative = /^([+-]?)(\d+)([dwmy])$/i.exec(tokenText);
-  if (!relative) return tokenText;
+  if (!relative || resolveDateOrdinal(tokenText) === undefined) return tokenText;
   const count = parseInt(relative[2], 10);
   if (count === 0) return t("query-prose-today");
   const messages = {

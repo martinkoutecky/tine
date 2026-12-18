@@ -1412,4 +1412,164 @@ describe("SheetBoard", () => {
 
     dispose();
   });
+
+  it.each(["md", "org"] as const)(
+    "navigates ragged %s board columns without ghost cells, preserves ranges, and moves into empty columns",
+    (format) => {
+      const boardRaw = format === "org"
+        ? "Board\n:PROPERTIES:\n:tine.view: board\n:tine.group-by: state\n:END:"
+        : "Board\ntine.view:: board\ntine.group-by:: state";
+      setDoc({
+        byId: {
+          board: node("board", boardRaw, null, ["t1", "t2", "t3", "d1", "n1", "n2"]),
+          t1: node("t1", "TODO One", "board"),
+          t2: node("t2", "TODO Two", "board"),
+          t3: node("t3", "TODO Three", "board"),
+          d1: node("d1", "DOING Four", "board"),
+          n1: node("n1", "Five", "board"),
+          n2: node("n2", "Six", "board"),
+        },
+        pages: [{ ...page(["board"]), format }],
+        feed: ["Sheet"],
+        loaded: true,
+      });
+      const { root, dispose } = mount(() => <Block id="board" />);
+      try {
+        const headers = [...root.querySelectorAll(".sheet-board-header")].map((h) => h.textContent?.trim());
+        expect(headers).toEqual(["TODO3", "DOING1", "DONE0", "(none)2"]);
+
+        const selectedDomIds = () =>
+          [...root.querySelectorAll<HTMLElement>(".sheet-board-card.sheet-cell-selected")].map((el) => el.dataset.blockId);
+
+        // short-down
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "d1" });
+        expect(handleCellSelectionKey(keydown("ArrowDown"))).toBe(true);
+        expect(cellSel()).toBeNull();
+        expect(selectedDomIds()).toEqual([]);
+
+        // tall-right
+        setCellSel({ gridId: "board", surfaceId: "main", row: 2, col: 0, rowId: "t3" });
+        const rightTrace = Array.from({ length: 3 }, () => {
+          expect(handleCellSelectionKey(keydown("ArrowRight"))).toBe(true);
+          const s = cellSel();
+          return s?.kind === "cell" ? [s.row, s.col, s.rowId, selectedDomIds()] : null;
+        });
+        expect(rightTrace).toEqual([
+          [0, 1, "d1", ["d1"]],
+          [0, 3, "n1", ["n1"]],
+          [0, 3, "n1", ["n1"]],
+        ]);
+
+        // none-left
+        setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 3, rowId: "n2" });
+        const leftTrace = Array.from({ length: 3 }, () => {
+          expect(handleCellSelectionKey(keydown("ArrowLeft"))).toBe(true);
+          const s = cellSel();
+          return s?.kind === "cell" ? [s.row, s.col, s.rowId] : null;
+        });
+        expect(leftTrace).toEqual([[0, 1, "d1"], [0, 0, "t1"], null]);
+
+        // tab-walk & shift-tab-walk
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "t1" });
+        const tabIds = Array.from({ length: 7 }, () => {
+          expect(handleCellSelectionKey(keydown("Tab"))).toBe(true);
+          const s = cellSel();
+          return s?.kind === "cell" ? s.rowId : null;
+        });
+        expect(tabIds).toEqual(["d1", "n1", "t2", "n2", "t3", "t3", "t3"]);
+
+        setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 3, rowId: "n2" });
+        const shiftTabIds = Array.from({ length: 6 }, () => {
+          expect(handleCellSelectionKey(keydown("Tab", { shiftKey: true }))).toBe(true);
+          const s = cellSel();
+          return s?.kind === "cell" ? s.rowId : null;
+        });
+        expect(shiftTabIds).toEqual(["t2", "n1", "d1", "t1", "t1", "t1"]);
+
+        // ranges (Ctrl+A, Shift+Right x2)
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "t1" });
+        expect(handleCellSelectionKey(keydown("a", { ctrlKey: true }))).toBe(true);
+        expect(cellSel()).toEqual({ kind: "range", gridId: "board", anchor: { row: 0, col: 0 }, focus: { row: 2, col: 3 } });
+
+        setCellSel({ gridId: "board", surfaceId: "main", row: 2, col: 0, rowId: "t3" });
+        expect(handleCellSelectionKey(keydown("ArrowRight", { shiftKey: true }))).toBe(true);
+        expect(cellSel()).toEqual({ kind: "range", gridId: "board", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 1 } });
+        expect(handleCellSelectionKey(keydown("ArrowRight", { shiftKey: true }))).toBe(true);
+        expect(cellSel()).toEqual({ kind: "range", gridId: "board", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 2 } });
+
+        // Ctrl+Right moves d1 into the empty DONE column and writes only d1
+        const before = Object.fromEntries(Object.entries(doc.byId).map(([k, v]) => [k, v.raw]));
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "d1" });
+        expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
+        expect(doc.byId.d1.raw).toBe("DONE Four");
+        for (const [id, raw] of Object.entries(before)) {
+          if (id !== "d1") expect(doc.byId[id].raw).toBe(raw);
+        }
+        const afterMove = cellSel();
+        expect(afterMove?.kind === "cell" ? [afterMove.row, afterMove.col, afterMove.rowId] : null).toEqual([0, 2, "d1"]);
+      } finally {
+        dispose();
+      }
+    }
+  );
+
+  it("clamps navigation and moves cards on a paginated query board before and after load more", async () => {
+    const byId: Record<string, StoreNode> = {
+      board: node("board", "Board\ntine.view:: board\ntine.group-by:: state", null),
+    };
+    const ids: string[] = [];
+    for (let i = 0; i < 230; i++) {
+      const id = `f${i}`;
+      byId[id] = node(id, `TODO Filler ${i}`, null);
+      ids.push(id);
+    }
+    for (let i = 0; i < 3; i++) {
+      const id = `g${i}`;
+      byId[id] = node(id, `DOING G ${i}`, null);
+      ids.push(id);
+    }
+    setDoc({ byId, pages: [page(["board", ...ids])], feed: ["Sheet"], loaded: true });
+
+    const { root, dispose } = mount(() => (
+      <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={queryGroups(ids)} />
+    ));
+    try {
+      const counts = () => [...root.querySelectorAll(".sheet-board-column")].map((c) => c.querySelectorAll(".sheet-board-card").length);
+      expect(counts()).toEqual([200, 0, 0]);
+
+      // Down at (199, 0) exits
+      setCellSel({ gridId: "board", surfaceId: "main", row: 199, col: 0, rowId: "page\0Sheet\0f199" });
+      expect(handleCellSelectionKey(keydown("ArrowDown"))).toBe(true);
+      expect(cellSel()).toBeNull();
+
+      // (150, 0) Right stays, then Left exits
+      setCellSel({ gridId: "board", surfaceId: "main", row: 150, col: 0, rowId: "page\0Sheet\0f150" });
+      expect(handleCellSelectionKey(keydown("ArrowRight"))).toBe(true);
+      const stayed = cellSel();
+      expect(stayed?.kind === "cell" ? [stayed.row, stayed.col, stayed.rowId] : null).toEqual([150, 0, "page\0Sheet\0f150"]);
+      expect(handleCellSelectionKey(keydown("ArrowLeft"))).toBe(true);
+      expect(cellSel()).toBeNull();
+
+      // Load more -> [230, 3, 0], then (229, 0) Right clamps to g2 and Ctrl+Right moves only g2 to DONE
+      const moreBtn = [...root.querySelectorAll<HTMLButtonElement>("button")].find((b) => /more|all|load/i.test(b.textContent ?? ""));
+      expect(moreBtn).toBeDefined();
+      moreBtn!.click();
+      await tick();
+      expect(counts()).toEqual([230, 3, 0]);
+
+      setCellSel({ gridId: "board", surfaceId: "main", row: 229, col: 0, rowId: "page\0Sheet\0f229" });
+      expect(handleCellSelectionKey(keydown("ArrowRight"))).toBe(true);
+      const onG2 = cellSel();
+      expect(onG2?.kind === "cell" ? [onG2.row, onG2.col, onG2.rowId] : null).toEqual([2, 1, "page\0Sheet\0g2"]);
+
+      const g0Before = doc.byId.g0.raw;
+      const g1Before = doc.byId.g1.raw;
+      expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
+      expect(doc.byId.g2.raw).toBe("DONE G 2");
+      expect(doc.byId.g0.raw).toBe(g0Before);
+      expect(doc.byId.g1.raw).toBe(g1Before);
+    } finally {
+      dispose();
+    }
+  });
 });
