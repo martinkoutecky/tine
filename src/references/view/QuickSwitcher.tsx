@@ -248,7 +248,7 @@ export function QuickSwitcher(): JSX.Element {
 
     // Blocks. Gather every match (backend order), then page the whole set so a
     // user who can't narrow the query can still reach all of it via "Load more".
-    const cur = currentPageScope()?.name ?? routedPage()?.name;
+    const curPath = currentPageScope()?.path ?? routedPage()?.path;
     const all: { item: Item; onCur: boolean }[] = [];
     for (const hit of graphResults()?.hits ?? []) {
       if (pagesOnly() || hit.entity !== "block" || !hit.display_text.trim()) continue;
@@ -268,7 +268,7 @@ export function QuickSwitcher(): JSX.Element {
           adaptiveIdentity: `block:${hit.kind}:${hit.path || hit.page.toLocaleLowerCase()}:${hit.block.id}`,
           adaptiveFavorite: isFavorite(hit.page, hit.kind),
         },
-        onCur: currentPageOnly() || !!(cur && hit.page === cur),
+        onCur: currentPageOnly() || !!(curPath && hit.path === curPath),
       });
     }
     // Reveal the ranked pool in presentation-sized chunks.

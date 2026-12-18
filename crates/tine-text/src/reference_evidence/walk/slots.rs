@@ -66,16 +66,21 @@ pub(super) fn link(
     reference: &ProjectedPageRef,
     url: &Url,
     label: &[Inline],
+    dest_span: Option<lsdoc::ast::DestinationSpan>,
     mapper: SpanMapper,
     org: bool,
 ) -> NameSlot {
     work();
     let range = &reference.range;
-    let node = &raw[range.clone()];
     let label_name = matches!(url, Url::File { .. });
-    let local = if !label_name {
-        crate::property_refs::page_link_run(node, org)
-    } else if org {
+    if !label_name {
+        let extent = dest_span
+            .and_then(|d| mapper.map(&d.span(), raw.len()))
+            .unwrap_or_else(|| range.clone());
+        return NameSlot::whole(extent);
+    }
+    let node = &raw[range.clone()];
+    let local = if org {
         node.find("][").map(|at| at + 2..node.len() - 2)
     } else if node.starts_with("[[") {
         Some(2..node.len() - 2)
@@ -87,9 +92,6 @@ pub(super) fn link(
         return NameSlot::whole(range.clone());
     };
     let extent = range.start + local.start..range.start + local.end;
-    if !label_name {
-        return NameSlot::whole(extent);
-    }
     fn runs(
         nodes: &[Inline],
         name: &str,

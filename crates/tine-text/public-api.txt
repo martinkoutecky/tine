@@ -906,7 +906,6 @@ pub tine_text::property_refs::Reading::nodes: alloc::vec::Vec<lsdoc::projection:
 pub tine_text::property_refs::Reading::string: bool
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
-pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
 pub mod tine_text::reference_evidence
 pub mod tine_text::reference_evidence::reference_rule

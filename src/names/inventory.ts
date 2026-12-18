@@ -96,7 +96,13 @@ export function canonicalLink(name: string): { readonly name: string; readonly k
   if (!hasPageInventory()) return { name, kind: "page" };
   const key = pageIdentityKey(name);
   const answer = readInventoryKey(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
+  const day = parseJournalTitle(name);
+  const pageEntry = answer?.pages.get(key);
+  const pageMatches = pageEntry && (!day || parseJournalTitle(pageEntry.name) !== null);
+  const journalEntry = answer?.journals.get(key);
+  const entry = (day && journalEntry?.target.kind === "existing" ? journalEntry : undefined)
+    ?? (pageMatches ? pageEntry : undefined)
+    ?? journalEntry;
   if (entry?.target.kind === "existing") {
     const id = ownerFileOf(entry.target);
     return {
@@ -106,6 +112,9 @@ export function canonicalLink(name: string): { readonly name: string; readonly k
   }
   if (entry?.target.kind === "alias" && !entry.link) {
     return { name: canonicalDisplay(name), kind: "page" };
+  }
+  if (day && pageEntry && !pageMatches) {
+    return entry?.link ?? { name, kind: "journal" };
   }
   return writtenDestination(name);
 }

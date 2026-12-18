@@ -672,23 +672,6 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
     out
 }
 
-/// The destination string of a link `url` (mirrors the frontend `urlDest`).
-// Native export preserves Some("") protocols; the browser destination policy
-// uses a bare link for empty protocols. Keep synthetic-node behavior explicit.
-fn url_dest(url: &Url) -> String {
-    match url {
-        Url::PageRef { v }
-        | Url::BlockRef { v }
-        | Url::Search { v }
-        | Url::File { v }
-        | Url::EmbedData { v } => v.clone(),
-        Url::Complex { protocol, link } => match (protocol, link) {
-            (Some(p), Some(l)) => format!("{p}://{l}"),
-            (_, l) => l.clone().unwrap_or_default(),
-        },
-    }
-}
-
 /// Flatten an inline run to plain SEARCH text (mirrors lsdoc's `flatten_text` / the
 /// frontend `inlineLabel`): keep plain/code text, emphasis children, `#tag`, page-ref names,
 /// link labels; drop block-ref uuids, timestamps, macros, breaks (noise in an index).
@@ -707,8 +690,17 @@ fn flatten_inlines(inlines: &[Inline], out: &mut String) {
             }
             Inline::Link { url, label, .. } => match url {
                 Url::BlockRef { .. } => {} // opaque uuid reads as noise
-                _ if label.is_empty() => out.push_str(&url_dest(url)),
-                _ => flatten_inlines(label, out),
+                _ if !label.is_empty() => flatten_inlines(label, out),
+                Url::PageRef { v } | Url::Search { v } | Url::File { v } | Url::EmbedData { v } => {
+                    out.push_str(v)
+                }
+                Url::Complex { protocol, link } => match (protocol, link) {
+                    (Some(p), Some(l)) => {
+                        out.push_str(&tine_names::link::complex_destination(p, l))
+                    }
+                    (_, Some(l)) => out.push_str(l),
+                    _ => {}
+                },
             },
             Inline::NestedLink { content, .. } => out.push_str(content),
             Inline::Target { text, .. } => out.push_str(text),
@@ -2116,7 +2108,6 @@ pub(crate) fn publish_graph(
     let order = include_str!("../assets/page-list-names.mjs").trim_start_matches("export ");
     emit("app.js", ["{\n", order, APP_JS, "}\n"].concat().as_bytes())?;
     emit("enhance.js", ENHANCE_JS.as_bytes())?;
-    let favorites: HashSet<&str> = favorites.iter().map(|s| s.as_str()).collect();
 
     let pages = graph.list_pages();
     // Query/reference DTOs currently identify their source by logical page name.
@@ -2238,8 +2229,24 @@ pub(crate) fn publish_graph(
         pages: Some(&page_docs),
         files: Some(&public_files),
     };
+    let favorite_keys: HashSet<&str> = if public.is_empty() {
+        HashSet::new()
+    } else {
+        favorites
+            .iter()
+            .filter_map(|f| {
+                slugs
+                    .get_key_value(tine_base::key_fold::FoldedKey::new(f).as_str())
+                    .map(|(k, _)| k.as_str())
+            })
+            .collect()
+    };
     for (name, kind, parsed, _) in &public {
-        let slug = slug_of(name);
+        let key = tine_names::page_key(name);
+        let slug = slugs
+            .get(key.as_str())
+            .cloned()
+            .unwrap_or_else(|| slug(name));
         let file = format!("{slug}.html");
         let ctx = Ctx {
             current_page: Some(name),
@@ -2254,7 +2261,7 @@ pub(crate) fn publish_graph(
             &mut all_blocks,
             &home_file,
         );
-        if name.eq_ignore_ascii_case("Welcome to Tine") {
+        if key.as_str() == "welcome to tine" {
             welcome_html = Some(html.clone());
         }
         emit(&file, html.as_bytes())?;
@@ -2267,16 +2274,17 @@ pub(crate) fn publish_graph(
         index_list.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}\" data-ref=\"{}\">{}</a>{}</li>",
             file,
-            esc_attr(tine_names::page_key(name).as_str()),
+            esc_attr(key.as_str()),
             esc(name),
             tag
         ));
+        let favorite = favorite_keys.contains(key.as_str());
         sidebar_pages.push(json!({
             "title": *name,
-            "ref": tine_names::page_key(name),
+            "ref": key,
             "slug": slug,
             "journal": journal,
-            "favorite": favorites.contains(*name),
+            "favorite": favorite,
         }));
         count += 1;
     }
@@ -2312,20 +2320,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_destination_preserves_optional_protocol_policy() {
+    fn native_destination_uses_complex_destination_owner() {
+        let flatten = |url: Url| {
+            let mut out = String::new();
+            flatten_inlines(
+                &[Inline::Link {
+                    url,
+                    label: Vec::new(),
+                    full: String::new(),
+                    image: false,
+                    metadata: String::new(),
+                    title: None,
+                    span: None,
+                    dest_span: None,
+                }],
+                &mut out,
+            );
+            out
+        };
         assert_eq!(
-            url_dest(&Url::Complex {
+            flatten(Url::Complex {
                 protocol: Some(String::new()),
-                link: Some("x".into())
+                link: Some("x".into()),
             }),
             "://x"
         );
         assert_eq!(
-            url_dest(&Url::Complex {
+            flatten(Url::Complex {
                 protocol: None,
-                link: Some("x".into())
+                link: Some("x".into()),
             }),
             "x"
+        );
+        assert_eq!(
+            flatten(Url::Complex {
+                protocol: Some("file".into()),
+                link: Some("/tmp/a.pdf".into()),
+            }),
+            "/tmp/a.pdf"
         );
     }
 

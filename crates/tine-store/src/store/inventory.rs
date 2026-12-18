@@ -208,13 +208,19 @@ impl WholeGraph {
             }
         }
         let references = self.graph.referenced_name_table();
+        let owners = self.graph.real_page_owners();
+        let mut seen_aliases: HashSet<String> = HashSet::new();
         let mut alias_entries: BTreeMap<String, InventoryEntry> = BTreeMap::new();
         for (key, alias, _owner) in aliases {
-            if page_claimed_names.contains(&key) {
+            if page_claimed_names.contains(&key) || !seen_aliases.insert(key.clone()) {
                 continue;
             }
+            let spelling = references
+                .get(&key)
+                .map(|r| r.spelling.as_str())
+                .unwrap_or(alias.as_str());
             let mut row = inv.full_row(Subject::DeclaredAlias {
-                spelling: &alias,
+                spelling,
                 day: None,
             });
             if !row.target.is_alias() {
@@ -222,27 +228,20 @@ impl WholeGraph {
             }
             let canonical_key = tine_names::page_key(&row.name).into_string();
             if row.day.is_some()
-                && self
-                    .graph
-                    .real_page_owners()
+                && owners
                     .opening_entry(&canonical_key)
                     .is_some_and(|entry| entry.kind == PageKind::Journal)
             {
                 continue;
             }
-            if row.day.is_none() {
-                if let Some(ref_spelling) = references
-                    .get(&canonical_key)
-                    .map(|r| r.spelling.as_str())
-                    .filter(|s| *s != row.name)
-                {
-                    row = inv.full_row(Subject::DeclaredAlias {
-                        spelling: ref_spelling,
-                        day: None,
-                    });
-                    if !row.target.is_alias() {
-                        continue;
-                    }
+            // A date-shaped alias keeps its canonical day title rather than reference spelling.
+            if row.day.is_some() && spelling != alias {
+                row = inv.full_row(Subject::DeclaredAlias {
+                    spelling: &alias,
+                    day: None,
+                });
+                if !row.target.is_alias() {
+                    continue;
                 }
             }
             alias_entries.entry(canonical_key).or_insert(row);
