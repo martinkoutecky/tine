@@ -45,10 +45,8 @@ const outlineChildren = (id: string, body: boolean): readonly string[] => body
   ? children(id).filter(child => threadRootOf(child) === null) : children(id);
 const parentOf = (id: string): string | null => node(id)?.parent ?? null;
 
-function cellCtx(gridId: string, row: number, col: number, surfaceId?: string): SheetCellCtx {
-  const ctx: SheetCellCtx = { gridId, row, col };
-  if (surfaceId !== undefined) ctx.surfaceId = surfaceId;
-  return ctx;
+function cellCtx(gridId: string, row: number, col: number, surfaceId: string): SheetCellCtx {
+  return { gridId, row, col, surfaceId };
 }
 
 function blockAt(gridId: string, row: number, col: number): string | null {
@@ -65,7 +63,7 @@ function cellBlock(cell: SheetCellCtx): string | null {
  * cell). `null`: the block is an ordinary outline block. `undefined`: it sits inside a
  * table or board, which this module does not walk.
  */
-export function containingGridCell(blockId: string, surfaceId?: string): SheetCellCtx | null | undefined {
+export function containingGridCell(blockId: string, surfaceId: string): SheetCellCtx | null | undefined {
   let cur = blockId;
   for (;;) {
     const row = parentOf(cur);
@@ -82,7 +80,7 @@ export function containingGridCell(blockId: string, surfaceId?: string): SheetCe
 }
 
 /** First / last cell of a grid in reading order, or the first cell of the top / bottom row. */
-function edgeCell(gridId: string, end: "first" | "last", column: "reading" | "first", surfaceId?: string): SheetCellCtx | null {
+function edgeCell(gridId: string, end: "first" | "last", column: "reading" | "first", surfaceId: string): SheetCellCtx | null {
   const rows = children(gridId);
   const order = end === "first" ? rows.map((_, i) => i) : rows.map((_, i) => rows.length - 1 - i);
   for (const r of order) {
@@ -221,7 +219,7 @@ export function gridNeighbour(blockId: string, cell: SheetCellCtx, move: GridMov
  * text lands in the top-left cell; Up from the block below the grid lands on the last
  * block of the bottom-left cell.
  */
-export function gridEntry(gridId: string, from: "above" | "below", col = 0, surfaceId?: string): GridTarget | null {
+export function gridEntry(gridId: string, from: "above" | "below", col: number, surfaceId: string): GridTarget | null {
   // A collapsed grid shows no cells: the caret stays on the grid block's own text.
   if (!blockIsGridView(gridId) || node(gridId)?.collapsed) return null;
   const cell = edgeCell(gridId, from === "above" ? "first" : "last", "first", surfaceId);

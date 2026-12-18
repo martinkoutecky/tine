@@ -271,11 +271,8 @@ export function Settings(): JSX.Element {
       const row = shortcuts().find((row) => row.id === id)!;
       const values = bindingAlternatives(row.effective);
       const index = recordingIndex();
-      if (index === null) {
-        // Adding keeps both the primary default and any built-in alias.
-        if (row.alias && !row.overridden && !(id in graphConfig().shortcuts)) values.push(row.alias);
-        values.push(b);
-      } else values[index] = b;
+      if (index === null) values.push(b);
+      else values[index] = b;
       setShortcutOverride(id, shortcutValue([...new Set(values)]));
       setRecording(null);
     };

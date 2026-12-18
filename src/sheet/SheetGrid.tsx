@@ -392,7 +392,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       e.clientY,
     );
     if (!hit) {
-      beginCellPointerSelection(e, props.id, (cell) => {
+      beginCellPointerSelection(e, props.id, surfaceId, (cell) => {
         const el = cellInGrid(grid, cell.row, cell.col);
         const clickedBody = isElementNode(e.target) ? e.target.closest<HTMLDivElement>(".sheet-cell-body[data-sheet-block-id]") : null;
         const blockId = clickedBody?.dataset.sheetBlockId ?? el?.dataset.blockId;
@@ -721,12 +721,12 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
   const openCellMenu = (e: MouseEvent) => {
     const blockId = props.cell.blockId;
     if (!blockId) return;
-    sheetCellMenu(e, () => setCellSel(sel()), blockId, removeCtx());
+    sheetCellMenu(e, () => setCellSel(sel()), blockId, props.surfaceId, removeCtx());
   };
   const openCellMenuFromHandle = (e: MouseEvent) => {
     const blockId = props.cell.blockId;
     if (!blockId) return;
-    sheetCellMenu(e, () => setCellSel(sel()), blockId, removeCtx(), true);
+    sheetCellMenu(e, () => setCellSel(sel()), blockId, props.surfaceId, removeCtx(), true);
   };
 
   return (

@@ -851,7 +851,7 @@ it.each([
   ["child-only Unlinked References", ".unlinked-references", "Delete"],
   ["child-only block references", ".block-references", "Backspace"],
   ["child-only query results", ".query-group", "Cut"],
-])("reselects the surviving parent after editor Ctrl+A in %s (%s, %s)", async (surface, selector, action) => {
+])("clears selection and never selects the undrawn parent after editor Ctrl+A in %s (%s, %s)", async (surface, selector, action) => {
   const uuid = "1d5ea000-0000-4000-a000-000000000002";
   const leaf = block("scope-leaf", "Last scoped block");
   const tree = block("scope-root", surface === "nested block embed" ? `Scoped tree\nid:: ${uuid}` : "Scoped tree", [leaf]);
@@ -908,9 +908,12 @@ it.each([
   await vi.waitFor(() => expect(node(tree.id)).toBeUndefined());
   if (action === "Cut") expectClipboard(writeRich.mock.lastCall!, [tree]);
   expect(node(leaf.id)).toBeUndefined();
+  // B1 (S-SURV): deleting every row an outline draws clears selection; the undrawn parent is never selected.
+  expect(selectedIds()).toEqual([]);
+  expect(press("Delete").defaultPrevented).toBe(false);
   expect(node(parent.id)?.children).toEqual([sibling.id]);
+  expect(node(sibling.id)?.raw).toBe(sibling.raw);
   expect(node(target.blocks[0].id)?.raw).toBe(target.blocks[0].raw);
-  expect(selectedIds()).toEqual([parent.id, sibling.id]);
 });
 
 it.each(removalKeys)("ends an earlier selection when a blank hit has no live rows, before %s", async action => {

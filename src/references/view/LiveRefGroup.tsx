@@ -2,16 +2,15 @@ import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueI
 import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
-  registerOutlineBlankZone } from "../../actions";
+  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, resultView, type FoldView } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, setCollapsed, setCollapsedBlocks, setEmbedRootFold, sourceFormatForPage, node as docNode } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, type CollapseSurfaceApi } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "../../render";
 import { RefBlocks } from "../../render";
 import { detectMacro } from "../../render";
-import { embedRootFold } from "../../components/macroFold";
 import { inPageFindOpen } from "../../inpageFind";
 import { isBlockEmbedMacro } from "../../render/blockParts";
 import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
@@ -127,11 +126,12 @@ interface LiveRefGroupProps {
 // offscreen group (I-25). Reference owners supply heightKey; queries also retain
 // their outer shell's height. The bounded, graph-scoped cache checks pane width.
 
-interface LocalCollapseRow { v: boolean; bulk?: boolean }
 interface RefOccurrence {
   surface: string;
   initialCollapsed: Map<string, boolean>;
-  localCollapsed: Signal<Record<string, LocalCollapseRow>>;
+  bulkFold: Signal<Record<string, true>>;
+  resultView?: FoldView;
+  setDefaultFold: (fn: (id: string, stored: boolean) => boolean) => void;
   contextRoots: Signal<Record<string, string>>;
   excerptFull: Signal<Record<string, boolean>>;
   pendingEdits: Signal<number>;
@@ -152,16 +152,22 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
   const ownerSurface = useContext(SurfaceContext);
   // Only reference surfaces retire. Queries, embeds and previews keep their
   // existing owners; this state also stays stable across reference retirement.
+  let defaultFoldFn: (id: string, stored: boolean) => boolean = (_id, stored) => stored;
+  const resultFoldView = props.surface === "ref" || props.surface === "query"
+    ? resultView({ defaultFold: (id, stored) => defaultFoldFn(id, stored) })
+    : undefined;
   const occurrence: RefOccurrence = {
     surface: props.surfaceKey ?? (props.surface === "embed" && props.hostBlockId
       ? `embed:${ownerSurface}\u0000${props.hostBlockId}` : `${props.surface === "embed" ? "embed" : "ref"}:` + createUniqueId()),
-    initialCollapsed: new Map(), localCollapsed: createSignal({}), contextRoots: createSignal({}),
+    initialCollapsed: new Map(), bulkFold: createSignal<Record<string, true>>({}), resultView: resultFoldView,
+    setDefaultFold: (fn) => { defaultFoldFn = fn; },
+    contextRoots: createSignal({}),
     excerptFull: createSignal({}), pendingEdits: createSignal(0), geometry: new Map(),
   };
   ownSelectionSurface(occurrence.surface, undefined, ownerSurface);
   let alive = true;
   const [hasViewport, setHasViewport] = createSignal(false);
-  onCleanup(() => { alive = false; });
+  onCleanup(() => { alive = false; if (resultFoldView) clearResultFolds(resultFoldView); });
   const windowed = () => props.surface === "ref" && !props.eager;
   const pinned = () => interaction() || occurrence.pendingEdits[0]() > 0 || (!!editingId() && docNode(editingId()!)?.page === props.page)
     || topSelected().some(id => docNode(id)?.page === props.page);
@@ -579,9 +585,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const initialCollapsed = props.occurrence.initialCollapsed;
   // Only ref/query results own local disclosure here. Writable inner embed folds
   // belong to the source; a block embed's root keeps its host override (GH #360).
-  const [localCollapsed, setLocalCollapsed] = props.occurrence.localCollapsed;
+  const [bulkFold, setBulkFold] = props.occurrence.bulkFold;
   const isEmbed = () => props.surface === "embed";
-  const embedRoot = (id: string) => isEmbed() && id === props.embedId ? props.hostBlockId : undefined;
   const relativeDepth = (id: string): number | null => {
     const roots = resultRootIds();
     if (roots.has(id)) return 0;
@@ -644,36 +649,17 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     initialCollapsed.set(id, value);
     return value;
   };
-  const collapseSurface: CollapseSurfaceApi = {
-    collapsed: (id, stored) => {
-      if (isEmbed()) {
-        const host = embedRoot(id);
-        return host ? embedRootFold(host, stored) : stored;
-      }
-      const local = localCollapsed();
-      // Bulk actions saved the source. Follow it live, including Undo, while
-      // ordinary per-result disclosure keeps its released local semantics.
-      if (local[id]?.bulk) return stored;
-      return Object.prototype.hasOwnProperty.call(local, id) ? local[id].v : defaultCollapsed(id, stored);
-    },
-    toggle: (id, current) => {
-      const host = embedRoot(id);
-      if (host) { setEmbedRootFold(host, !current); return; }
-      if (isEmbed()) { setCollapsed(id, !current); return; }
-      setLocalCollapsed((state) => ({ ...state, [id]: { v: !current } }));
-    },
-    setMany: (ids, collapsed) => isEmbed() ? setCollapsedBlocks(ids, collapsed) : setLocalCollapsed((state) => {
-      const next = { ...state };
-      for (const id of ids) next[id] = { v: collapsed };
-      return next;
-    }),
-  };
+  props.occurrence.setDefaultFold((id, stored) => bulkFold()[id] ? stored : defaultCollapsed(id, stored));
+  const foldView: FoldView | null = props.surface === "preview" ? null
+    : props.surface === "embed" ? (props.hostBlockId && props.embedId ? embedView(props.hostBlockId, props.embedId) : fileView)
+    : props.occurrence.resultView!;
+  const foldCopies = copiesIn(foldView);
   const liveRow = (id: string) => ready() && (!props.excerpt || contextRootIds().has(id)) && liveNode(id);
   const liveRoots = () => ready() ? groupedIds().filter(liveRow) : [];
   const scope: OutlineScope = {
     get roots() { return liveRoots(); },
     collapsed: (id, stored) => props.surface === "preview" ? stored
-      : contextRootIds().has(id) ? false : collapseSurface.collapsed(id, stored),
+      : contextRootIds().has(id) ? false : foldCopies.folded(id),
     navOnly: true,
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   };
@@ -683,7 +669,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   if (props.surface === "query") onCleanup(registerQueryResultFold({
     hostId: () => props.hostBlockId,
     roots: liveRoots,
-    surface: collapseSurface,
+    surface: foldView!,
   }));
   let lastBulkVersion: number | undefined;
   createEffect(() => {
@@ -694,11 +680,13 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       const ids = new Set<string>();
       const visit = (id: string) => { if (ids.has(id)) return; ids.add(id); for (const child of liveNode(id)?.children ?? []) visit(child); };
       for (const id of groupedIds()) if (request.epochs.has(id)) visit(id);
-      setLocalCollapsed(state => {
+      const bulked = new Set<string>();
+      for (const id of ids) if (request.epochs.get(id) === collapseEpochOf(id)) bulked.add(id);
+      if (!bulked.size) return;
+      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => !bulked.has(id));
+      setBulkFold(state => {
         const next = { ...state };
-        for (const id of ids) if (request.epochs.get(id) === collapseEpochOf(id)) {
-          next[id] = { v: request.collapsed, bulk: true };
-        }
+        for (const id of bulked) next[id] = true;
         return next;
       });
     });
@@ -735,11 +723,12 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       for (const id of initialCollapsed.keys()) {
         if (!present.has(id)) initialCollapsed.delete(id);
       }
-      setLocalCollapsed((state) => {
+      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => present.has(id));
+      setBulkFold((state) => {
         let changed = false;
-        const next: Record<string, LocalCollapseRow> = {};
-        for (const [id, value] of Object.entries(state)) {
-          if (present.has(id)) next[id] = value;
+        const next: Record<string, true> = {};
+        for (const id of Object.keys(state)) {
+          if (present.has(id)) next[id] = true;
           else changed = true;
         }
         return changed ? next : state;
@@ -748,7 +737,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   });
   return (
         <BulletOpenContext.Provider value={props.surface === "preview" ? props.onOpenBlock ?? null : null}>
-        <CollapseSurfaceContext.Provider value={props.surface === "preview" ? null : collapseSurface}>
+        <CollapseSurfaceContext.Provider value={foldView}>
         <SurfaceContext.Provider value={surface}>
         <ResultWriteTargetContext.Provider value={(id) => {
           if (props.surface !== "query") return undefined;

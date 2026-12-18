@@ -790,7 +790,7 @@ export function SheetTable(props: {
   };
   const onPointerDown = (e: PointerEvent) => {
     if (sheetGridIdFromEventTarget(e.target) !== props.ownerId || !primaryPress(e) || sheetControlAt(e)) return;
-    beginCellPointerSelection(e, props.ownerId);
+    beginCellPointerSelection(e, props.ownerId, surfaceId);
   };
   const stopSheetMouseDown = (e: MouseEvent) => {
     if (e.button === 0) e.stopPropagation();
@@ -1120,11 +1120,11 @@ function TitleCell(props: {
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;
-    sheetCellMenu(e, () => setCellSel(cell()), props.row.id, undefined);
+    sheetCellMenu(e, () => setCellSel(cell()), props.row.id, props.surfaceId, undefined);
   };
   const openCellMenuFromHandle = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;
-    sheetCellMenu(e, () => setCellSel(cell()), props.row.id, undefined, true);
+    sheetCellMenu(e, () => setCellSel(cell()), props.row.id, props.surfaceId, undefined, true);
   };
 
   return (
@@ -1329,11 +1329,11 @@ function FieldCell(props: {
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!editable()) return;
-    sheetCellMenu(e, select, props.row.id, { rowId: props.row.id });
+    sheetCellMenu(e, select, props.row.id, props.surfaceId, { rowId: props.row.id });
   };
   const openCellMenuFromHandle = (e: MouseEvent) => {
     if (!editable()) return;
-    sheetCellMenu(e, select, props.row.id, { rowId: props.row.id }, true);
+    sheetCellMenu(e, select, props.row.id, props.surfaceId, { rowId: props.row.id }, true);
   };
 
   return (

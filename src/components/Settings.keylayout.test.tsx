@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { installKeybindings } from "../keybindings";
-import { editorCommandFor, eventToBindingString, matchesCommand } from "../actions";
+import { commandFor, editorCommandFor, eventToBindingString } from "../actions";
 import { closeSettings, closeSwitcher, openSettings, setShortcutOverrides, shortcutOverrides, switcherOpen } from "../ui";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { Settings } from "./Settings";
@@ -24,7 +24,7 @@ it("opens search from a Cyrillic-layout editor and matches remapped editor comma
   editor.dispatchEvent(event);
   expect(switcherOpen()).toBe(true);
   expect(event.defaultPrevented).toBe(true);
-  expect(matchesCommand(event, "go/search")).toBe(true);
+  expect(commandFor(event, "window")).toBe("go/search");
   expect(editorCommandFor(key({ key: "Л", code: "KeyK", ctrlKey: true, shiftKey: true }))).toBe("editor/insert-link");
 });
 

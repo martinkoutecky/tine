@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { installKeybindings, paletteCommands } from "./keybindings";
-import { editorCommandFor, matchesCommand, shortcutBindingsConflict } from "./actions";
+import { commandFor, editorCommandFor, shortcutBindingsConflict } from "./actions";
 import { closeSwitcher, switcherOpen } from "./ui";
 import { bindingAlternatives, shortcutValue } from "./actions/shortcutBindings";
 import { shortcutConflicts, type ShortcutSettingRow } from "./components/HelpShortcuts";
@@ -27,17 +27,17 @@ it("dispatches every alternative, including a sequence, without triggering twice
 it("matches each editor and selection binding, while empty vectors disable", () => {
   dispose = installKeybindings({ "editor/insert-link": ["mod+k", "mod+j"], "editor/indent": [], "editor/quick-capture-file": ["mod+shift+enter", "f8"] });
   for (const letter of ["k", "j"]) {
-    expect(matchesCommand(key(letter, true), "editor/insert-link")).toBe(true);
+    expect(commandFor(key(letter, true), "editor")).toBe("editor/insert-link");
     expect(editorCommandFor(key(letter, true))).toBe("editor/insert-link");
   }
-  expect(matchesCommand(key("Tab"), "editor/indent")).toBe(false);
-  expect(matchesCommand(key("F8"), "editor/quick-capture-file")).toBe(true);
+  expect(commandFor(key("Tab"), "editor")).not.toBe("editor/indent");
+  expect(commandFor(key("F8"), "editor")).toBe("editor/quick-capture-file");
 });
 
 it("retains legacy strings and false, and displays all palette alternatives", () => {
   dispose = installKeybindings({ "go/search": "mod+j", "ui/open-settings": ["mod+8", "mod+9"], "editor/redo": "false" });
-  expect(matchesCommand(key("j", true), "go/search")).toBe(true);
-  expect(matchesCommand(key("k", true), "go/search")).toBe(false);
+  expect(commandFor(key("j", true), "window")).toBe("go/search");
+  expect(commandFor(key("k", true), "window")).not.toBe("go/search");
   expect(paletteCommands().find((c) => c.id === "ui/open-settings")?.binding).toBe("mod+8, mod+9");
   expect(paletteCommands().find((c) => c.id === "editor/redo")?.binding).toBe("");
   expect(bindingAlternatives("false")).toEqual([]);

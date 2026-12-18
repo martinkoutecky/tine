@@ -192,7 +192,7 @@ export function gridEditKey(e: KeyboardEvent, ctx: {
 }
 
 /** Caret-only outline entry; block selection continues to see an opaque grid. */
-export function enterGridEdit(gridId: string, surfaceId?: string): boolean {
+export function enterGridEdit(gridId: string, surfaceId: string): boolean {
   const target = gridEntry(gridId, "above", 0, surfaceId);
   if (!target) return false;
   openGridTarget(target, surfaceId);

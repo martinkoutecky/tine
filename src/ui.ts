@@ -1095,7 +1095,7 @@ export type CtxTarget =
       focusOwner?: HTMLElement;
     }
   | { kind: "blockref"; uuid: string; page: string; pageKind: "journal" | "page"; path?: string; occurrence?: OwnedOccurrence }
-  | { kind: "sheet-cell"; blockId: string; remove?: SheetCellRemoveCtx }
+  | { kind: "sheet-cell"; blockId: string; surfaceId: string; remove?: SheetCellRemoveCtx }
   | {
       kind: "sheet";
       ownerId: string;
@@ -1166,8 +1166,8 @@ export function openBlockRefContextMenu(
 ) {
   setContextMenu({ x, y, kind: "blockref", uuid, page, pageKind, path, occurrence });
 }
-export function openSheetCellContextMenu(x: number, y: number, blockId: string, remove?: SheetCellRemoveCtx) {
-  setContextMenu({ x, y, kind: "sheet-cell", blockId, remove });
+export function openSheetCellContextMenu(x: number, y: number, blockId: string, remove: SheetCellRemoveCtx | undefined, surfaceId: string) {
+  setContextMenu({ x, y, kind: "sheet-cell", blockId, surfaceId, remove });
 }
 export function openSheetContextMenu(
   x: number,

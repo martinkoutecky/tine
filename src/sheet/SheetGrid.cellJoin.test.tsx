@@ -77,7 +77,7 @@ function keydown(target: EditorDriver | EventTarget, key: string): void {
 
 /** Edit the cell's own text, caret at its visible end. */
 async function editCellEnd(root: HTMLElement): Promise<EditorDriver> {
-  setCellSel({ gridId: "grid", row: 0, col: 0 });
+  setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
   keydown(window, "Enter");
   await tick();
   const ed = editor(root);

@@ -437,7 +437,7 @@ describe("SheetBoard", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <Block id="board" />);
 
-    setCellSel({ gridId: "board", row: 0, col: 0 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0 });
     const event = keydown("ArrowRight", { ctrlKey: true });
 
     expect(handleCellSelectionKey(event)).toBe(true);
@@ -642,7 +642,7 @@ describe("SheetBoard", () => {
       "true1",
       "false1",
     ]);
-    setCellSel({ gridId: "board", row: 0, col: 0 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0 });
     expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
     expect(doc.byId.high.raw).toBe(before);
 
@@ -1120,7 +1120,7 @@ describe("SheetBoard", () => {
     });
     const { dispose } = mount(() => <Block id="board" />);
 
-    setCellSel({ gridId: "board", row: 1, col: 0 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 0 });
     expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
 
     expect(doc.byId.move.raw).toBe("Read #beta");
@@ -1227,7 +1227,7 @@ describe("SheetBoard", () => {
     };
     const { dispose } = mount(() => <Harness />);
 
-    setCellSel({ gridId: "board", row: 0, col: 0 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0 });
     expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
     expect(toasts()).toHaveLength(0);
 
@@ -1272,7 +1272,7 @@ describe("SheetBoard", () => {
         } finally { document.elementFromPoint = elementFromPoint; }
       } else {
         const col = Number(source.dataset.boardCol);
-        setCellSel({ gridId: "board", row: 0, col });
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col });
         const key = Number(target.dataset.boardCol) < col ? "ArrowLeft" : "ArrowRight";
         expect(handleCellSelectionKey(keydown(key, { ctrlKey: true }))).toBe(true);
       }
@@ -1296,7 +1296,7 @@ describe("SheetBoard", () => {
     };
     const { dispose } = mount(() => <Harness />);
 
-    setCellSel({ gridId: "board", row: 0, col: 0 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0 });
     expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
 
     setGroups(queryGroups(["todo"]));
@@ -1314,7 +1314,7 @@ describe("SheetBoard", () => {
     });
     const { dispose } = mount(() => <Block id="board" />);
 
-    setCellSel({ gridId: "board", row: 0, col: 1 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1 });
     expect(handleCellSelectionKey(keydown("ArrowRight", { ctrlKey: true }))).toBe(true);
     expect(doc.byId.multi.raw).toBe("Read #alpha #beta");
     expect(cellSel()).toEqual({ kind: "cell", gridId: "board", row: 0, col: 1 });
@@ -1326,7 +1326,7 @@ describe("SheetBoard", () => {
     loadTagBoard({ multi: "Read #alpha #beta" });
     const { root, dispose } = mount(() => <Block id="board" />);
 
-    setCellSel({ gridId: "board", row: 0, col: 1 });
+    setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1 });
 
     const cards = [...root.querySelectorAll('[data-block-id="multi"]')] as HTMLElement[];
     expect(cards).toHaveLength(2);
