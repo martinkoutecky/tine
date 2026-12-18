@@ -103,8 +103,14 @@ function resolveExportBlockRef(uuid: string, owned?: ResolvedRefs) {
   return { raw: visibleBody(block.raw, formatForPage(g.page)).join("\n"), format: formatForPage(g.page) };
 }
 
-function resolveExportMacro(name: string, args: string[]) {
-  if (builtin_macro(name)) return null;
+function builtInMacroKind(name: string, kinds: Map<string, string>): string {
+  let kind = kinds.get(name);
+  if (kind === undefined) kinds.set(name, (kind = builtin_macro(name)));
+  return kind;
+}
+
+function resolveExportMacro(name: string, args: string[], kinds: Map<string, string>) {
+  if (builtInMacroKind(name, kinds)) return null;
   const macros = graphMeta()?.macros;
   if (!macros || !Object.prototype.hasOwnProperty.call(macros, name)) return null;
   return { raw: macros[name], templateArgs: args, format: "md" as const };
@@ -171,10 +177,11 @@ async function warmMacro(
   macro: { name: string; args: string[] },
   warmed: Map<string, WarmedMacro>,
   pages: PageReadCache,
+  kinds: Map<string, string>,
   owner: Owner,
 ): Promise<void> {
   const key = macroKey(macro.name, macro.args);
-  const kind = builtin_macro(macro.name);
+  const kind = builtInMacroKind(macro.name, kinds);
   const arg = macroArg(macro.args);
   try {
     if (kind === "embed") {
@@ -268,6 +275,7 @@ async function warmQueryMacros(
 export async function warmExportResolutionsOwned(nodes: ExportNode[], warmed: Map<string, WarmedMacro>, owner: Owner, refsOwned: ResolvedRefs = new Map()): Promise<void> {
   const targets = exportPreviewTargets(nodes, error => reportUiFailure("export-preview", error));
   const pages: PageReadCache = new Map();
+  const kinds = new Map<string, string>();
   const seenRefs = new Set<string>(), seenMacros = new Set<string>();
   // Follow resolved targets too: refs inside refs and embeds share the same
   // graph-owned warming path. Bound work before each native read.
@@ -294,7 +302,7 @@ export async function warmExportResolutionsOwned(nodes: ExportNode[], warmed: Ma
     if (!macros.length) break;
     await warmQueryMacros(macros.map(([,macro]) => macro).filter(macro => isQueryMacroName(macro.name)), warmed, owner);
     await Promise.all(macros.map(([,macro]) => macro).filter(macro => !isQueryMacroName(macro.name))
-      .map(macro => warmMacro(macro, warmed, pages, owner)));
+      .map(macro => warmMacro(macro, warmed, pages, kinds, owner)));
     if (!owner()) return;
     for (const [key] of macros) {
       const result = warmed.get(key);
@@ -347,38 +355,8 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
     if (formats.size === 1) return "Markdown";
     return "Markdown/Org";
   };
-  const expanding = new Set<string>();
-  let expansions = 0;
-  const resolveMacro = (name: string, args: string[]) => {
-    const key = macroKey(name, args);
-    const warmed = warmedMacros.get(key);
-    if (warmed?.kind === "text") return { raw: "", format: "md" as const, text: warmed.text };
-    if (warmed?.kind === "nodes") {
-      // This callback reenters exportOutline, so its per-call rendering budget
-      // cannot protect it. One preview owns the cycle/depth/fan-out budget.
-      if (expanding.has(key) || expanding.size >= 64 || expansions >= EMBED_EXPORT_NODE_LIMIT) {
-        return { raw: "", format: "md" as const, text: "[embed expansion omitted]" };
-      }
-      expansions++;
-      expanding.add(key);
-      try {
-        const body = exportOutline(warmed.nodes, {
-          ...opts(),
-          content: "rendered",
-          indent: "spaces",
-          typographicGlyphs: typographyMode() === "render",
-          resolveBlockRef,
-          resolveMacro,
-        });
-        const lines = [body || warmed.emptyText, warmed.note, warmed.truncation].filter((s): s is string => !!s);
-        return { raw: "", format: "md" as const, text: lines.join("\n") };
-      } finally { expanding.delete(key); }
-    }
-    return resolveExportMacro(name, args);
-  };
   const payload = createMemo(() => {
     warmRev();
-    expansions = 0;
     const { nodes: visibleNodes, maxDepth } = projection();
     const markupOptions = {
       ...opts(), maxDepth, resolveBlockRef,
@@ -392,6 +370,35 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
     };
     if (format() === "opml") return exportOpml(visibleNodes, markupOptions);
     if (format() === "html") return exportHtml(visibleNodes, markupOptions);
+    const expanding = new Set<string>(), kinds = new Map<string, string>();
+    let expansions = 0;
+    const resolveMacro = (name: string, args: string[]) => {
+      const key = macroKey(name, args);
+      const warmed = warmedMacros.get(key);
+      if (warmed?.kind === "text") return { raw: "", format: "md" as const, text: warmed.text };
+      if (warmed?.kind === "nodes") {
+        // This callback reenters exportOutline, so its per-call rendering budget
+        // cannot protect it. One preview owns the cycle/depth/fan-out budget.
+        if (expanding.has(key) || expanding.size >= 64 || expansions >= EMBED_EXPORT_NODE_LIMIT) {
+          return { raw: "", format: "md" as const, text: "[embed expansion omitted]" };
+        }
+        expansions++;
+        expanding.add(key);
+        try {
+          const body = exportOutline(warmed.nodes, {
+            ...opts(),
+            content: "rendered",
+            indent: "spaces",
+            typographicGlyphs: typographyMode() === "render",
+            resolveBlockRef,
+            resolveMacro,
+          });
+          const lines = [body || warmed.emptyText, warmed.note, warmed.truncation].filter((s): s is string => !!s);
+          return { raw: "", format: "md" as const, text: lines.join("\n") };
+        } finally { expanding.delete(key); }
+      }
+      return resolveExportMacro(name, args, kinds);
+    };
     return exportOutline(visibleNodes, {
       ...markupOptions,
       typographicGlyphs: typographyMode() === "render",
