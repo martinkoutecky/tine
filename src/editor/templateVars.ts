@@ -5,7 +5,7 @@ import type { BlockDto } from "../types";
 // (Block.tsx) and the default journal template (graph.ts).
 
 import { journalTitle, journalClock } from "../journal";
-import { resolveDateToken } from "../query";
+import { previewDate } from "../query";
 
 type NaturalDateParser = (text: string, reference?: Date) => Date | null;
 let parseEnglishDate: NaturalDateParser | null = null;
@@ -50,21 +50,12 @@ export function applyTemplateVars(raw: string, currentPage?: string): string {
     const d = journalClock.now();
     if (k === "time" || k === "current time") return clock(d);
     if (k === "current page") return currentPage ? `[[${currentPage}]]` : whole;
-    if (k === "today") return `[[${journalTitle(d)}]]`;
-    if (k === "yesterday") {
-      d.setDate(d.getDate() - 1);
-      return `[[${journalTitle(d)}]]`;
-    }
-    if (k === "tomorrow") {
-      d.setDate(d.getDate() + 1);
-      return `[[${journalTitle(d)}]]`;
-    }
-    // <% date: <token> %> — resolve via the same date-token parser the query
-    // builder uses (today / ±Nd / yyyy-MM-dd / journal title).
+    if (k === "today" || k === "yesterday" || k === "tomorrow") return `[[${previewDate(k, d)}]]`;
+    // <% date: <token> %> — resolve via the engine's date-token owner.
     const dm = /^date:\s*(.+)$/i.exec(kw);
     if (dm) {
-      const resolved = resolveDateToken(dm[1].trim());
-      return resolved ? `[[${journalTitle(resolved)}]]` : whole;
+      const title = previewDate(dm[1].trim(), d);
+      return title ? `[[${title}]]` : whole;
     }
     // Match Logseq's final parser path for any remaining expression. The Date
     // reference preserves Chrono's local-clock semantics; its result is then

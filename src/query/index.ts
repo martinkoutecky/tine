@@ -4,7 +4,7 @@ export { type AggFn, type FriendlyPageMatchScope, type QueryDisplayDraft, VIEW_K
 export { type QueryAggFn, querySummary } from "./queryAggregate";
 export { effectiveTypeOf, registryRowFor } from "./queryPropertyType";
 export { type GroupChoice, addChild, builderRoot, filterChildren, groupSelected, groupWithPrevious, isDisabledAt, moveAcross, moveSibling, removeAt, replaceAt, setOp, toggleDisabledAt, unwrapAt, wrapAt } from "./queryTree";
-export { DATE_PRESETS, previewDate, resolveDateToken } from "./dateExpr";
+export { DATE_PRESETS, previewDate } from "./dateExpr";
 export { ADVANCED_PHRASE, BETWEEN_FIELDS, type BetweenField, type BuilderLeafKind, MARKERS, MAX_QUERY_BUILDER_DEPTH, PRIORITIES, type PhraseSegment, type PropertyLeafTest, type PropertyOperatorId, anyTaskFilter, betweenFilter, betweenRowField, builderLeafKind, contentFilter, encodePropertyLeaf, filterLabel, filterPhrase, filterValueLabel, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, searchFilter, taskFilter } from "./queryBuilder";
 export { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, queryDisplaySettings } from "./queryDisplayDraft";
 export { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue, queryScopedDisplayPropertyPatch } from "./queryViewProperties";

@@ -448,3 +448,163 @@ fn plain_and_batch_property_edits_fold_field_spellings_under_debug_invariants() 
         );
     }
 }
+
+#[test]
+fn trailing_builtin_spellings_refill_in_place_without_duplicating_at_head() {
+    for nl in NEWLINES {
+        let cases: &[(&str, &str, &[&str])] = &[
+            (
+                "title\nbody\n\nid:: 123",
+                "title\nbody\n\nid:: V",
+                &["id", "ID", "Id", " id "],
+            ),
+            (
+                "title\nbody\n\nID:: 123",
+                "title\nbody\n\nID:: V",
+                &["id", "ID", "Id", " id "],
+            ),
+            (
+                "a\nfoo:: 1\n> quote\nid:: 1",
+                "a\nfoo:: 1\n> quote\nid:: V",
+                &["id", "ID", "Id", " id "],
+            ),
+            (
+                "title\nbody\n\ncollapsed:: true",
+                "title\nbody\n\ncollapsed:: V",
+                &["collapsed", "Collapsed", "COLLAPSED", " collapsed "],
+            ),
+            (
+                "title\nbody\n\nCollapsed:: true",
+                "title\nbody\n\nCollapsed:: V",
+                &["collapsed", "Collapsed", "COLLAPSED", " collapsed "],
+            ),
+            (
+                "title\nbody\n\nlogseq.order-list-type:: number",
+                "title\nbody\n\nlogseq.order-list-type:: V",
+                &[
+                    "logseq.order-list-type",
+                    "logseq.order_list_type",
+                    "Logseq.Order-List-Type",
+                    "LOGSEQ.ORDER_LIST_TYPE",
+                    "logseq.order list type",
+                    " logseq.order-list-type ",
+                ],
+            ),
+            (
+                "title\nbody\n\nlogseq.order_list_type:: number",
+                "title\nbody\n\nlogseq.order_list_type:: V",
+                &[
+                    "logseq.order-list-type",
+                    "logseq.order_list_type",
+                    "Logseq.Order-List-Type",
+                    "logseq.order list type",
+                ],
+            ),
+        ];
+        for (raw_lf, expected_lf, spellings) in cases {
+            let raw = raw_lf.replace('\n', nl);
+            let expected = expected_lf.replace('\n', nl);
+            for &key in *spellings {
+                assert_eq!(
+                    edit(&raw, false, plain(key, Some("V"))),
+                    Ok(expected.clone()),
+                    "plain {raw:?} {key:?}"
+                );
+                assert_eq!(
+                    edit(&raw, false, cell(key, Some("V"))),
+                    Ok(expected.clone()),
+                    "cell {raw:?} {key:?}"
+                );
+                assert_eq!(
+                    edit(
+                        &raw,
+                        false,
+                        Edit::Properties {
+                            values: vec![(key.into(), "V".into())],
+                        },
+                    ),
+                    Ok(expected.clone()),
+                    "single batch {raw:?} {key:?}"
+                );
+                // Mixed batch: refills trailing built-in in place and adds sibling at head.
+                let mixed = edit(
+                    &raw,
+                    false,
+                    Edit::Properties {
+                        values: vec![(key.into(), "V".into()), ("rank".into(), "2".into())],
+                    },
+                )
+                .unwrap_or_else(|e| panic!("mixed {raw:?} {key:?}: {e}"));
+                let parsed = tine_text::block_regions::parse(&mixed, false);
+                let target_folded = tine_text::property_keys::fold_property_key(key.trim());
+                let matching_count = parsed
+                    .properties
+                    .iter()
+                    .filter(|p| {
+                        tine_text::property_keys::fold_property_key(&p.key) == target_folded
+                    })
+                    .count();
+                assert_eq!(
+                    matching_count, 1,
+                    "no duplicate row for {key:?} in {mixed:?}"
+                );
+                assert!(
+                    parsed
+                        .properties
+                        .iter()
+                        .any(|p| p.key == "rank" && p.value == "2"),
+                    "sibling added in {mixed:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn new_non_literal_builtin_rows_place_as_trailers_like_literal_spellings() {
+    for nl in NEWLINES {
+        let body = "title\nbody line".replace('\n', nl);
+        for key in [
+            "ID",
+            "Id",
+            "Collapsed",
+            "COLLAPSED",
+            "logseq.order_list_type",
+            "Logseq.Order-List-Type",
+        ] {
+            assert_eq!(
+                edit(&body, false, plain(key, Some("V"))),
+                Ok(format!("title{nl}body line{nl}{key}:: V")),
+                "new trailer {key:?}"
+            );
+            // Batch partners move to the tail together, matching literal built-ins.
+            assert_eq!(
+                edit(
+                    &body,
+                    false,
+                    Edit::Properties {
+                        values: vec![(key.into(), "V".into()), ("rank".into(), "2".into())],
+                    },
+                ),
+                Ok(format!("title{nl}body line{nl}{key}:: V{nl}rank:: 2")),
+                "new batch trailer {key:?}"
+            );
+            // Quote-ending block still places before the quote.
+            let quoted = format!("title{nl}> quote");
+            assert_eq!(
+                edit(&quoted, false, plain(key, Some("V"))),
+                Ok(format!("title{nl}{key}:: V{nl}> quote")),
+                "quote-ending {key:?}"
+            );
+            // Org keeps drawer placement.
+            let org_raw = format!("title{nl}:PROPERTIES:{nl}:foo: 1{nl}:END:{nl}body");
+            assert_eq!(
+                edit(&org_raw, true, plain(key, Some("V"))),
+                Ok(format!(
+                    "title{nl}:PROPERTIES:{nl}:foo: 1{nl}:{key}: V{nl}:END:{nl}body"
+                )),
+                "org drawer {key:?}"
+            );
+        }
+    }
+}
