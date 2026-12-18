@@ -39,13 +39,12 @@ pub fn set(
     let lower = key.to_lowercase();
     // The rows this edit owns are the rows the property panel shows as this
     // field: the shared key identity, read from the authored spelling.
-    let folded = crate::property_keys::fold_property_key(key);
     let mut found = false;
     let mut out = Vec::new();
     for raw in parts {
         let regions = parsed(raw, org)?;
         let matches_key =
-            |p: &Property| crate::property_keys::same_field(p.key_range.slice(raw), &folded);
+            |p: &Property| crate::property_keys::same_field(p.key_range.slice(raw), key);
         if let Some(value) = value {
             let edits: Vec<_> = regions
                 .page_properties()

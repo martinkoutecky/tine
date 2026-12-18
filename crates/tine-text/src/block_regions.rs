@@ -544,7 +544,7 @@ fn mapped_regions(
         Some(positions) => headline_end(raw, blocks, positions),
     };
     visit_blocks(raw, is_org, blocks, coords, &mut result, planning, true);
-    if let Some(positions) = positions.filter(|_| !is_org) {
+    if let Some(positions) = positions.filter(|_| !is_org && raw.contains('>')) {
         crate::swallowed_rows::add_regions(raw, blocks, positions, &mut result);
     }
     sort_by_start(&mut result.literals, |r| r.0);
@@ -972,14 +972,13 @@ impl BlockRegions {
                 return Err("Invalid property edit".into());
             }
             let value = crate::block_text::storable(&value);
-            let folded = fold_property_key(&key);
             let matching: Vec<_> = self
                 .properties
                 .iter()
                 .filter(|p| {
                     !only_add
-                        && same_field(p.key_range.slice(raw), &folded)
                         && (!org || Some(p.region) == own)
+                        && same_field(p.key_range.slice(raw), &key)
                 })
                 .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
@@ -988,11 +987,14 @@ impl BlockRegions {
             let swallowed = if org || only_add {
                 Vec::new()
             } else {
-                crate::swallowed_rows::swallowed_lines(raw, &folded)
+                crate::swallowed_rows::swallowed_lines(raw, &key)
             };
-            let (stuck, matching): (Vec<_>, Vec<_>) = matching
-                .into_iter()
-                .partition(|p| swallowed.contains(&p.line));
+            let (mut stuck, mut matching) = (Vec::new(), matching);
+            if !swallowed.is_empty() {
+                (stuck, matching) = matching
+                    .into_iter()
+                    .partition(|p| swallowed.contains(&p.line));
+            }
             edits.extend(stuck.iter().map(|p| (p.line, String::new())));
             // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
@@ -1002,10 +1004,9 @@ impl BlockRegions {
                 !org && !trailer && !self.in_head_chain(raw, org, first.region)
             });
             if matching.is_empty() || legacy {
-                let write_key = stuck
-                    .first()
-                    .filter(|_| matching.is_empty())
-                    .map_or(key.as_str(), |_| folded.as_str());
+                let folded =
+                    (!stuck.is_empty() && matching.is_empty()).then(|| fold_property_key(&key));
+                let write_key = folded.as_deref().unwrap_or(&key);
                 if crate::property_keys::block_property_key_formats(write_key)
                     & (1 << u8::from(org))
                     == 0
@@ -1150,9 +1151,9 @@ impl BlockRegions {
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
-            Edit::Property { key, .. } => (vec![fold_property_key(key)], false, None, None),
+            Edit::Property { key, .. } => (vec![key.clone()], false, None, None),
             Edit::Properties { values } => (
-                values.iter().map(|(k, _)| fold_property_key(k)).collect(),
+                values.iter().map(|(k, _)| k.clone()).collect(),
                 false,
                 None,
                 None,
@@ -1190,14 +1191,11 @@ impl BlockRegions {
                 // on such a key writes what the plain edit writes: the row is moved
                 // out or removed, never left beside the new value.
                 let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
-                let swallowed_folded = (exact && !org)
-                    .then(|| fold_property_key(named))
-                    .filter(|f| !crate::swallowed_rows::swallowed_lines(raw, f).is_empty());
-                if let Some(f) = swallowed_folded {
+                if exact && !org && !crate::swallowed_rows::swallowed_lines(raw, named).is_empty() {
                     match value {
                         Some(v) => self.set_values(raw, org, vec![(named.into(), v)], false)?,
                         None => self.remove_properties(raw, org, &|p| {
-                            same_field(p.key_range.slice(raw), &f)
+                            same_field(p.key_range.slice(raw), named)
                         }),
                     }
                 } else if let Some(first) = first {
@@ -1215,9 +1213,8 @@ impl BlockRegions {
                     raw.to_string()
                 } else {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
-                    let f = fold_property_key(&key);
                     self.remove_properties(raw, org, &|p| {
-                        same_field(p.key_range.slice(raw), &f) && (!org || Some(p.region) == own)
+                        same_field(p.key_range.slice(raw), &key) && (!org || Some(p.region) == own)
                     })
                 }
             }

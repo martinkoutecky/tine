@@ -701,9 +701,9 @@ impl Emitter<'_> {
         let untouched = self.untouched_lines(raw, prefix, hint);
         let emitted = tine_text::doc::block_lines(raw, prefix)
             .enumerate()
-            .map(|(j, line)| match untouched.get(&j) {
+            .map(|(j, parts)| match untouched.get(&j) {
                 Some(&i) => (self.lines[i].to_string(), Some(i)),
-                None => (line, origin(j)),
+                None => (parts.concat(), origin(j)),
             });
         self.out.extend(emitted);
     }

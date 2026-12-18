@@ -50,6 +50,17 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
     "tine.result-kinds",
 ];
 
+/// Fast ASCII case-insensitive membership in [`BLOCK_SCOPED_PROPERTY_KEYS`].
+pub(crate) fn is_block_scoped_key(key: &str) -> bool {
+    let k = BLOCK_SCOPED_PROPERTY_KEYS;
+    let s = match key.as_bytes() {
+        [b'i' | b'I' | b'h' | b'H' | b'c' | b'C' | b'b' | b'B' | b'l' | b'L', ..] => &k[..5],
+        [b't' | b'T', _, _, _, b'.', ..] => &k[5..],
+        _ => return false,
+    };
+    s.iter().any(|x| key.eq_ignore_ascii_case(x))
+}
+
 /// The ONE predicate for "this first root's raw is a page header" (TS twin:
 /// `isPropertiesOnly`, `src/text/properties.ts`, reading `PageHeader::candidate`):
 /// canonical page-header properties and no block-scoped key, untrimmed. O(raw bytes).
@@ -86,13 +97,9 @@ pub fn page_header_text<'a>(
     pre_block: Option<&'a str>,
     first_root: Option<&'a str>,
 ) -> Option<&'a str> {
-    match pre_block {
-        Some(pre) => Some(pre),
-        // A first root's trailing line breaks are not part of its header.
-        None => {
-            first_root.filter(|raw| is_page_header_candidate(raw.trim_end_matches(['\n', '\r'])))
-        }
-    }
+    pre_block.or_else(|| {
+        first_root.filter(|raw| is_page_header_candidate(raw.trim_end_matches(['\n', '\r'])))
+    })
 }
 
 /// Page properties owned by lsdoc, including Org directives and head drawers.
@@ -146,4 +153,31 @@ pub fn page_alias_spellings(
     page_header_text(pre_block, first_root)
         .map(|text| header_alias_spellings(text, is_org))
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_block_scoped_key_matches_table() {
+        for &k in BLOCK_SCOPED_PROPERTY_KEYS {
+            assert!(is_block_scoped_key(k), "{k}");
+            assert!(is_block_scoped_key(&k.to_ascii_uppercase()), "{k}");
+        }
+        for other in [
+            "",
+            "title",
+            "tags",
+            "alias",
+            "icon",
+            "tine.unknown",
+            "tine",
+            "tine.",
+            "heading2",
+            "id2",
+        ] {
+            assert!(!is_block_scoped_key(other), "{other}");
+        }
+    }
 }

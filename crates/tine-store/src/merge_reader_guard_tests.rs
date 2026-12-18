@@ -181,11 +181,6 @@ const CALLS: &[(&str, Option<&str>, &str)] = &[
         "O6 key of a rewritten key site",
     ),
     ("page_key", None, "page identity of a reference name"),
-    (
-        "promotable_first_root",
-        Some("d . pre_block . as_deref ()"),
-        "Q08 page-header promotion eligibility on reader document",
-    ),
     ("same_page", None, "survivor identity"),
     ("reading", None, "writer: member identity"),
     ("place", None, "writer: append bytes"),

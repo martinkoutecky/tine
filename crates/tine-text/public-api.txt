@@ -417,6 +417,7 @@ pub tine_text::doc::native::NativeDocument::eol: &'static str
 pub tine_text::doc::native::NativeDocument::first_root: bool
 pub tine_text::doc::native::NativeDocument::lines: alloc::vec::Vec<tine_text::doc::native::NativeLine>
 pub tine_text::doc::native::NativeDocument::map: tine_text::doc::SourceMap
+pub tine_text::doc::native::NativeDocument::promotable_first_root: bool
 pub tine_text::doc::native::NativeDocument::properties: bool
 pub tine_text::doc::native::NativeDocument::prose: core::option::Option<core::ops::range::Range<usize>>
 pub tine_text::doc::native::NativeDocument::title: core::option::Option<alloc::string::String>
@@ -567,7 +568,7 @@ pub fn tine_text::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::ops::deref::Deref for tine_text::doc::SourceMap
 pub type tine_text::doc::SourceMap::Target = tine_text::Layout
 pub fn tine_text::doc::SourceMap::deref(&self) -> &tine_text::Layout
-pub fn tine_text::doc::block_lines<'a>(&'a str, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = alloc::string::String> + 'a
+pub fn tine_text::doc::block_lines<'a>(&'a str, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = [&'a str; 3]> + 'a
 pub fn tine_text::doc::continuation_raw(&str, usize) -> &str
 pub fn tine_text::doc::first_header_start(&str, tine_text::Format) -> core::option::Option<usize>
 pub fn tine_text::doc::headers(&str, tine_text::Format) -> core::result::Result<alloc::vec::Vec<tine_text::Slot>, tine_text::Refusal>

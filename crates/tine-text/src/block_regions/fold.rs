@@ -70,12 +70,10 @@ impl BlockRegions {
                 let swallowed = if org || !rows.clone().any(|p| fold_row(p) != FoldState::Absent) {
                     None
                 } else {
-                    crate::swallowed_rows::quote_tail(raw).and_then(|tail| {
-                        Some(Range(
-                            tail.swallowed.first()?.line.0,
-                            tail.swallowed.last()?.line.1,
-                        ))
-                    })
+                    let found = crate::swallowed_rows::swallowed(raw);
+                    found
+                        .first()
+                        .map(|f| Range(f.0 .0, found.last().unwrap().0 .1))
                 };
                 let accepted =
                     |p: &Property| !swallowed.is_some_and(|span| span.contains(p.line.0));
