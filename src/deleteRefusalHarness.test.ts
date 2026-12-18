@@ -1,4 +1,6 @@
-import { writeFileSync, readFileSync } from "node:fs";
+import { existsSync, writeFileSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { backend } from "./backend";
@@ -47,8 +49,28 @@ describe("delete-refusal Phase 0 window + compiled-wasm harness", () => {
       cases[key] = { outcome, kept };
     };
 
-    const aboutOrg = readFileSync("/aux/koutecky/logseq/lsdoc/bench/corpus/logseq-docs/pages/about.org", "utf8");
-    const orgSink = readFileSync("/aux/koutecky/logseq/tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org", "utf8");
+    const findCorporaRoot = (): string | null => {
+      if (process.env.TINE_CORPORA_ROOT) return process.env.TINE_CORPORA_ROOT;
+      let cur = path.dirname(fileURLToPath(import.meta.url));
+      for (;;) {
+        const parent = path.dirname(cur);
+        if (parent === cur) return null;
+        if (existsSync(path.join(parent, "lsdoc/bench/corpus/logseq-docs/pages/about.org"))) {
+          return parent;
+        }
+        cur = parent;
+      }
+    };
+    const corpora = findCorporaRoot();
+    if (!corpora && process.env.DELETE_REFUSAL_WINDOW_OUT) {
+      throw new Error("set TINE_CORPORA_ROOT to the directory holding lsdoc/ and tine-probe-graphs-owner3b/");
+    }
+    const aboutOrg = corpora
+      ? readFileSync(path.join(corpora, "lsdoc/bench/corpus/logseq-docs/pages/about.org"), "utf8")
+      : "* a\n*** skipped\n";
+    const orgSink = corpora
+      ? readFileSync(path.join(corpora, "tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org"), "utf8")
+      : "* heading\n";
     const copyRel = "pages/tine-guide%2FTine Guide.md";
     const copyBody = "title:: tine-guide/Tine Guide\n- user copy\n";
 

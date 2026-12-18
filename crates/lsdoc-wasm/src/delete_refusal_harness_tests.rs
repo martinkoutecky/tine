@@ -1,9 +1,36 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
 use super::*;
+
+fn corpora_root() -> PathBuf {
+    if let Ok(dir) = std::env::var("TINE_CORPORA_ROOT") {
+        return PathBuf::from(dir);
+    }
+    let mut cur = Path::new(env!("CARGO_MANIFEST_DIR"));
+    while let Some(parent) = cur.parent() {
+        if parent.join("lsdoc/bench/corpus/logseq-docs").is_dir() {
+            return parent.to_path_buf();
+        }
+        cur = parent;
+    }
+    panic!("set TINE_CORPORA_ROOT to the directory holding lsdoc/ and tine-probe-graphs-owner3b/");
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn harness_test_binary() -> PathBuf {
+    PathBuf::from("/proc/self/exe")
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
+fn harness_test_binary() -> PathBuf {
+    std::env::args_os()
+        .next()
+        .map(PathBuf::from)
+        .expect("test binary path")
+}
 
 fn call_json(f: impl FnOnce() -> Result<String, JsValue>) -> String {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
@@ -87,11 +114,11 @@ fn run_once() -> Value {
         true,
     );
 
+    let corpora = corpora_root();
     // A2: Editable .org (real kitchen-sink/pages/org-sink.org)
-    let org_sink = std::fs::read(
-        "/aux/koutecky/logseq/tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org",
-    )
-    .expect("org-sink.org");
+    let org_sink =
+        std::fs::read(corpora.join("tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org"))
+            .expect("org-sink.org");
     run_browser_doors_for_file(
         &mut cases,
         "A2_editable_org",
@@ -104,7 +131,7 @@ fn run_once() -> Value {
     );
 
     // A3a-d: All 4 real logseq-docs read-only .org files
-    let logseq_docs = Path::new("/aux/koutecky/logseq/lsdoc/bench/corpus/logseq-docs");
+    let logseq_docs = corpora.join("lsdoc/bench/corpus/logseq-docs");
     for (id, rel, name, journal) in [
         ("A3a_logseq_docs_about_org", "pages/about.org", "about", false),
         (
@@ -131,7 +158,7 @@ fn run_once() -> Value {
     }
 
     // A3e: Real worg/archive/fireforg.org
-    let fireforg = std::fs::read("/aux/koutecky/logseq/lsdoc/bench/corpus/worg/archive/fireforg.org")
+    let fireforg = std::fs::read(corpora.join("lsdoc/bench/corpus/worg/archive/fireforg.org"))
         .expect("fireforg.org");
     run_browser_doors_for_file(
         &mut cases,
@@ -245,7 +272,7 @@ fn run_once() -> Value {
     // A10: Non-editable browser view (run in a child process because on develop
     // `replace_files` returns Err -> `js_error` -> non-unwinding wasm-bindgen stub abort).
     {
-        let exe = std::env::current_exe().expect("test binary path");
+        let exe = harness_test_binary();
         let output = std::process::Command::new(exe)
             .args([
                 "browser_graph::delete_refusal_harness::probe_a10_non_editable_view",

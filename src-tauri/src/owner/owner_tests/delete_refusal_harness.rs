@@ -13,6 +13,20 @@ use tine_store::{DraftOwnership, FileRev, PageHost, PageOperation, Store};
 
 use super::{verb, GraphSlot, PageHostSlot};
 
+fn corpora_root() -> PathBuf {
+    if let Ok(dir) = std::env::var("TINE_CORPORA_ROOT") {
+        return PathBuf::from(dir);
+    }
+    let mut cur = Path::new(env!("CARGO_MANIFEST_DIR"));
+    while let Some(parent) = cur.parent() {
+        if parent.join("lsdoc/bench/corpus/logseq-docs").is_dir() {
+            return parent.to_path_buf();
+        }
+        cur = parent;
+    }
+    panic!("set TINE_CORPORA_ROOT to the directory holding lsdoc/ and tine-probe-graphs-owner3b/");
+}
+
 fn op_str(op: PageOperation) -> String {
     serde_json::to_value(op)
         .expect("PageOperation serializes")
@@ -395,9 +409,10 @@ fn run_once() -> Value {
         DraftOwnership::Owned,
     );
 
+    let corpora_dir = corpora_root();
     // A2: Editable round-tripping .org (real kitchen-sink/pages/org-sink.org)
     let org_sink = std::fs::read(
-        "/aux/koutecky/logseq/tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org",
+        corpora_dir.join("tine-probe-graphs-owner3b/kitchen-sink/pages/org-sink.org"),
     )
     .expect("kitchen-sink org-sink.org");
     run_all_4_desktop_doors(
@@ -413,7 +428,7 @@ fn run_once() -> Value {
     );
 
     // A3a-d: All 4 real logseq-docs read-only .org files
-    let logseq_docs = Path::new("/aux/koutecky/logseq/lsdoc/bench/corpus/logseq-docs");
+    let logseq_docs = corpora_dir.join("lsdoc/bench/corpus/logseq-docs");
     for (id, rel, name, kind) in [
         (
             "A3a_logseq_docs_about_org",
@@ -455,9 +470,8 @@ fn run_once() -> Value {
     }
 
     // A3e: Real worg/archive/fireforg.org
-    let fireforg =
-        std::fs::read("/aux/koutecky/logseq/lsdoc/bench/corpus/worg/archive/fireforg.org")
-            .expect("worg fireforg.org");
+    let fireforg = std::fs::read(corpora_dir.join("lsdoc/bench/corpus/worg/archive/fireforg.org"))
+        .expect("worg fireforg.org");
     run_all_4_desktop_doors(
         &mut cases,
         "A3e_worg_fireforg_org",
@@ -944,47 +958,47 @@ fn run_once() -> Value {
         ("src/mock/graph", repo_root.join("src/mock/graph"), false),
         (
             "tine-probe-graphs-owner3b/kitchen-sink",
-            PathBuf::from("/aux/koutecky/logseq/tine-probe-graphs-owner3b/kitchen-sink"),
+            corpora_dir.join("tine-probe-graphs-owner3b/kitchen-sink"),
             false,
         ),
         (
             "tine-probe-graphs-owner3b/edge",
-            PathBuf::from("/aux/koutecky/logseq/tine-probe-graphs-owner3b/edge"),
+            corpora_dir.join("tine-probe-graphs-owner3b/edge"),
             false,
         ),
         (
             "tine-test-corpora/gh-1001/extracted",
-            PathBuf::from("/aux/koutecky/logseq/tine-test-corpora/gh-1001/extracted"),
+            corpora_dir.join("tine-test-corpora/gh-1001/extracted"),
             false,
         ),
         (
             "tine-test-corpora/gh-911/graph",
-            PathBuf::from("/aux/koutecky/logseq/tine-test-corpora/gh-911/graph"),
+            corpora_dir.join("tine-test-corpora/gh-911/graph"),
             false,
         ),
         (
             "tine-test-corpora/gh-868/extracted/tine-868-graph",
-            PathBuf::from("/aux/koutecky/logseq/tine-test-corpora/gh-868/extracted/tine-868-graph"),
+            corpora_dir.join("tine-test-corpora/gh-868/extracted/tine-868-graph"),
             false,
         ),
         (
             "tine-test-corpora/gh-868/extracted-2",
-            PathBuf::from("/aux/koutecky/logseq/tine-test-corpora/gh-868/extracted-2"),
+            corpora_dir.join("tine-test-corpora/gh-868/extracted-2"),
             false,
         ),
         (
             "tine-test-corpora/gh-295/extracted/anon-test",
-            PathBuf::from("/aux/koutecky/logseq/tine-test-corpora/gh-295/extracted/anon-test"),
+            corpora_dir.join("tine-test-corpora/gh-295/extracted/anon-test"),
             false,
         ),
         (
             "lsdoc/bench/corpus/logseq-docs",
-            PathBuf::from("/aux/koutecky/logseq/lsdoc/bench/corpus/logseq-docs"),
+            corpora_dir.join("lsdoc/bench/corpus/logseq-docs"),
             true,
         ),
         (
             "probe-graphs/realistic10k",
-            PathBuf::from("/aux/koutecky/logseq/probe-graphs/realistic10k"),
+            corpora_dir.join("probe-graphs/realistic10k"),
             false,
         ),
     ];
@@ -1003,7 +1017,7 @@ fn run_once() -> Value {
         }
     }
     let (worg_org, worg_ed_org, worg_ro) =
-        scan_worg_dir(Path::new("/aux/koutecky/logseq/lsdoc/bench/corpus/worg"));
+        scan_worg_dir(&corpora_dir.join("lsdoc/bench/corpus/worg"));
 
     json!({
         "cases": cases,

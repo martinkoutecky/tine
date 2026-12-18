@@ -195,19 +195,20 @@ pub(crate) async fn page_close(
 
 /// A page deletion inside autocommit's two commits (`git_settings::around`),
 /// then `gone` once it may have deleted. A refused, stale or waiting one
-/// changed nothing; a stale one, like a failed one, leaves only the first commit.
+/// changed nothing; a stale, read-only or owner-lock-refused one, like a failed
+/// one, leaves only the first commit.
 pub(crate) fn around_delete(
     root: &std::path::Path,
     verb: impl FnOnce() -> String,
     op: impl FnOnce() -> Result<PageOperation, String>,
     gone: impl FnOnce(),
 ) -> Result<PageOperation, String> {
+    use PageOperation::{Applied, NoOwnerLock, Pending, ReadOnly, Stale, Superseded, Uncertain};
     let deleted = crate::git_settings::around(root, verb, || match op() {
-        Ok(PageOperation::Stale) => Err(Ok(PageOperation::Stale)),
+        Ok(unchanged @ (Stale | ReadOnly | NoOwnerLock)) => Err(Ok(unchanged)),
         done => done.map_err(Err),
     })
     .or_else(|failed| failed);
-    use PageOperation::{Applied, Pending, Superseded, Uncertain};
     if matches!(deleted, Ok(Applied | Pending | Superseded | Uncertain)) {
         gone();
     }
@@ -345,10 +346,16 @@ pub(crate) async fn page_wait(
         };
         match outcome {
             PageOperation::Applied => Some(PublishedWait::Published(revisions)),
+            // `wait_published` answers only Applied, Pending or Refused.
+            PageOperation::Pending
+            | PageOperation::Waiting
+            | PageOperation::Stale
+            | PageOperation::Uncertain
+            | PageOperation::Superseded
+            | PageOperation::ReadOnly
+            | PageOperation::NoOwnerLock => None,
             PageOperation::Refused if stuck.is_empty() => Some(PublishedWait::Unavailable),
             PageOperation::Refused => Some(PublishedWait::Refused { refused: stuck }),
-            // `wait_published` answers only Applied, Pending or Refused.
-            _ => None,
         }
     })
     .await

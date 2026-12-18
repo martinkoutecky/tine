@@ -5,7 +5,7 @@
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
 
-use tine_names::{Deletion, Operation, PageId, PageKind};
+use tine_names::{Deletion, PageId, PageKind};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
 use super::{error, rewrite_refusal, RewriteBlocked};
@@ -85,23 +85,21 @@ pub fn delete_target(
             "this page is read-only; nothing changed",
         ));
     }
+    let Some(kind) = kind.into() else {
+        return super::named_rewrite_target(graph, name);
+    };
     let expected_path = expected_path.filter(|path| !path.trim().is_empty());
-    let names = graph.names();
-    let dest = match kind.into() {
-        Some(PageKind::Page) => names.deletion(&Deletion::ConfirmedPage {
+    let deletion = match kind {
+        PageKind::Page => Deletion::ConfirmedPage {
             name,
             expected_path,
-        }),
-        Some(PageKind::Journal) => names.deletion(&Deletion::ConfirmedJournal {
+        },
+        PageKind::Journal => Deletion::ConfirmedJournal {
             name,
             expected_path,
-        }),
-        None => names.destination(&Operation::RenameSource {
-            name,
-            expected_path: None,
-        }),
-    }
-    .map_err(rewrite_refusal)?;
+        },
+    };
+    let dest = graph.names().deletion(&deletion).map_err(rewrite_refusal)?;
     Ok(dest.claimant().cloned())
 }
 

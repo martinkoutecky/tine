@@ -82,7 +82,7 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    // The file is resolved by `named_rewrite_page` in a view that also sees a
+    // The file is resolved by `delete_target` in a view that also sees a
     // twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
     let page = tine_ops::pages::delete_target(&planned, &args.name, None, None)
