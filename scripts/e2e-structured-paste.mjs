@@ -30,6 +30,7 @@ const ARTIFACTS = process.env.E2E_ARTIFACT_DIR || TMP;
 
 const GRAPH = `${TMP}/graph`;
 const PAGE = `${GRAPH}/pages/Paste.md`;
+const VIDEO_PAGE = `${GRAPH}/pages/Video Paste.md`;
 const CUT_SOURCE = `${GRAPH}/pages/Cut Source.md`;
 const CUT_TARGET = `${GRAPH}/pages/Cut Target.md`;
 const FOLDED_SOURCE = `${GRAPH}/pages/Folded Source.md`;
@@ -39,6 +40,7 @@ for (const dir of ["data", "config", "cache", "state"]) fs.mkdirSync(`${TMP}/xdg
 fs.mkdirSync(`${TMP}/home`, { recursive: true });
 fs.writeFileSync(`${GRAPH}/logseq/config.edn`, "{}\n");
 fs.writeFileSync(PAGE, "- paste here\n");
+fs.writeFileSync(VIDEO_PAGE, "- video paste target\n");
 const CUT_SOURCE_BYTES = "- keep me\n- cut parent\n  - cut child\n- copy me\n";
 fs.writeFileSync(CUT_SOURCE, CUT_SOURCE_BYTES);
 fs.writeFileSync(CUT_TARGET, "- target first\n");
@@ -109,6 +111,58 @@ try {
     throw new Error(`wrong persisted structured paste:\n${saved}`);
   }
   console.log("PASS: real ClipboardEvent preserved nested HTML and persisted one atomic outline");
+
+  stage = "video URL paste and persisted bytes";
+  await openPageByName(browser, "Video Paste");
+  const videoTarget = await browser.$(".ls-block .block-content");
+  await videoTarget.click();
+  await browser.$(editorSelector()).waitForExist({ timeout: 5000 });
+  await browser.keys(["Control", "a"]);
+  await browser.keys("Backspace");
+  const videoUrl = "https://vimeo.com/76979871";
+  const videoPaste = await withEditor(browser, "", (editor, pasted) => {
+    if (!editor) return { ok: false, error: "no editor" };
+    const clipboard = new DataTransfer();
+    clipboard.setData("text/plain", pasted);
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard });
+    editor.element.dispatchEvent(event);
+    return { ok: event.defaultPrevented, value: editor.value };
+  }, videoUrl);
+  if (!videoPaste.ok || videoPaste.value !== `{{video ${videoUrl}}}`) {
+    throw new Error(`video paste did not wrap URL: ${JSON.stringify(videoPaste)}`);
+  }
+  await browser.keys(["Escape"]);
+  await waitForFileText(VIDEO_PAGE, text => text === `- {{video ${videoUrl}}}\n`);
+  await browser.waitUntil(async () => {
+    const src = await browser.execute(() => document.querySelector(".main-content iframe.embed-iframe")?.getAttribute("src") ?? null);
+    return src === "https://player.vimeo.com/video/76979871";
+  }, { timeout: 10_000, timeoutMsg: "video macro iframe did not render with expected Vimeo embed src" });
+  const iframeAttrs = await browser.execute(() => {
+    const iframe = document.querySelector(".main-content iframe.embed-iframe");
+    return iframe ? {
+      src: iframe.getAttribute("src"),
+      id: iframe.getAttribute("id"),
+      allow: iframe.getAttribute("allow"),
+      referrerpolicy: iframe.getAttribute("referrerpolicy"),
+    } : null;
+  });
+  if (
+    !iframeAttrs ||
+    iframeAttrs.src !== "https://player.vimeo.com/video/76979871" ||
+    iframeAttrs.id !== null ||
+    iframeAttrs.allow !== "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope" ||
+    iframeAttrs.referrerpolicy !== null
+  ) {
+    throw new Error(`unexpected video macro iframe attributes: ${JSON.stringify(iframeAttrs)}`);
+  }
+  console.log("PASS: video URL paste wrapped into {{video ...}}, rendered iframe, and persisted exact bytes");
+  await openPageByName(browser, "Paste");
+  await openPageByName(browser, "Video Paste");
+  await browser.waitUntil(async () => {
+    const src = await browser.execute(() => document.querySelector(".main-content iframe.embed-iframe")?.getAttribute("src") ?? null);
+    return src === "https://player.vimeo.com/video/76979871";
+  }, { timeout: 10_000, timeoutMsg: "video macro iframe did not survive page reopen" });
+  proof.observations.push({ stage, videoUrl, iframeAttrs, persisted: fs.readFileSync(VIDEO_PAGE, "utf8"), reopened: true });
 
   // ---- og batch 7: keyboard Copy / Cut of selected blocks -----------------
   const nativeClipboard = async (command, text) => {

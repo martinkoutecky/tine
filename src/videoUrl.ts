@@ -1,11 +1,17 @@
-// OG 6e7afa8eb src/main/frontend/util/text.cljs:12-23.
-const VIDEO_PROVIDER_RE = [
-  /^((?:https?:)?\/\/)?((?:www).)?((?:bilibili.com))(\/(?:video\/)?)([\w-]+)(\?p=(\d+))?(\S+)?$/,
-  /^((?:https?:)?\/\/)?((?:www).)?((?:loom.com))(\/(?:share\/|embed\/))([\w-]+)(\S+)?$/,
-  /^((?:https?:)?\/\/)?((?:www).)?((?:player.vimeo.com|vimeo.com))(\/(?:video\/)?)([\w-]+)(\S+)?$/,
-  /^((?:https?:)?\/\/)?((?:www|m).)?((?:youtube.com|youtu.be|y2u.be|youtube-nocookie.com))(\/(?:[\w-]+\?v=|embed\/|v\/)?)([\w-]+)([\S^?]+)?$/,
-];
+import { VIDEO } from "./render/wasm/lsdoc_wasm_bytes";
 
-export function embeddableVideoMacro(url: string): string | null {
-  return !!url && VIDEO_PROVIDER_RE.some((pattern) => pattern.test(url)) ? `{{video ${url}}}` : null;
+const INSERT_RE = new RegExp(VIDEO.insert);
+const FRAMES = VIDEO.frames.map(([kind, prefix, id, flags, before, after]) => ({
+  kind, url: new RegExp(`${prefix}(${id})`, flags), bare: new RegExp(`^${id}$`), before, after,
+}));
+
+export const videoInsertion = (raw: string): string | null => (raw && INSERT_RE.test(raw) ? `{{video ${raw}}}` : null);
+
+export function videoFrame({ name, arg }: { name: string; arg: string }, admit: (url: string) => unknown) {
+  const admitted = admit(arg);
+  for (const f of FRAMES) {
+    const id = admitted ? f.url.exec(arg)?.[1] : f.kind === name && f.bare.test(arg) ? arg : null;
+    if (id) return { kind: f.kind, src: `${f.before}${id}${f.after}` };
+  }
+  return null;
 }
