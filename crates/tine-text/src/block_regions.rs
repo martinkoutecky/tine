@@ -544,7 +544,7 @@ fn mapped_regions(
         Some(positions) => headline_end(raw, blocks, positions),
     };
     visit_blocks(raw, is_org, blocks, coords, &mut result, planning, true);
-    if let Some(positions) = positions.filter(|_| !is_org && raw.contains('>')) {
+    if let Some(positions) = positions.filter(|_| !is_org) {
         crate::swallowed_rows::add_regions(raw, blocks, positions, &mut result);
     }
     sort_by_start(&mut result.literals, |r| r.0);
@@ -999,7 +999,9 @@ impl BlockRegions {
             // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
             // A legacy trailing user property also gets a row at the head.
-            let trailer = matches!(key.as_str(), "id" | "collapsed" | "logseq.order-list-type");
+            let trailer = ["id", "collapsed", "logseq.order-list-type"]
+                .iter()
+                .any(|t| same_field(t, &key));
             let legacy = matching.first().is_some_and(|first| {
                 !org && !trailer && !self.in_head_chain(raw, org, first.region)
             });

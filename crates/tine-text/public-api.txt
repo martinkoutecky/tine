@@ -417,7 +417,6 @@ pub tine_text::doc::native::NativeDocument::eol: &'static str
 pub tine_text::doc::native::NativeDocument::first_root: bool
 pub tine_text::doc::native::NativeDocument::lines: alloc::vec::Vec<tine_text::doc::native::NativeLine>
 pub tine_text::doc::native::NativeDocument::map: tine_text::doc::SourceMap
-pub tine_text::doc::native::NativeDocument::promotable_first_root: bool
 pub tine_text::doc::native::NativeDocument::properties: bool
 pub tine_text::doc::native::NativeDocument::prose: core::option::Option<core::ops::range::Range<usize>>
 pub tine_text::doc::native::NativeDocument::title: core::option::Option<alloc::string::String>
@@ -758,6 +757,7 @@ pub fn tine_text::page_header::page_header_text<'a>(core::option::Option<&'a str
 pub fn tine_text::page_header::page_property_lines(&str, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub fn tine_text::page_header::page_property_lines_in(&tine_text::block_regions::BlockRegions, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub fn tine_text::page_header::promotable_first_root(core::option::Option<&str>, core::option::Option<(&str, bool)>, bool) -> bool
+pub fn tine_text::page_header::promotable_first_root_in(&tine_text::doc::native::NativeDocument, bool) -> bool
 pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry

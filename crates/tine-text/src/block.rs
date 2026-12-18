@@ -499,7 +499,7 @@ fn blank_inline(inline: &Inline) -> bool {
 // Parses and leading-trim scans per read, pinned by the tests below (PC-3).
 #[cfg(test)]
 thread_local! {
-    static PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static LEAD_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
