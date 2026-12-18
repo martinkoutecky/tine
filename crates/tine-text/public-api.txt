@@ -1010,7 +1010,9 @@ pub fn tine_text::render::builtin_macro(&str) -> &'static str
 pub fn tine_text::render::parse_block(&str, bool) -> tine_text::BlockText
 pub fn tine_text::render::parse_projection(&str, bool) -> (tine_text::BlockText, lsdoc::projection::Refs)
 pub fn tine_text::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
+pub fn tine_text::render::static_youtube_id(&str) -> core::option::Option<&str>
 pub fn tine_text::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
+pub fn tine_text::render::window_video() -> serde_json::value::Value
 pub mod tine_text::standalone_macro
 pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_text::tags
