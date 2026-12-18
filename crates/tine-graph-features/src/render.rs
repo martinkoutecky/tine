@@ -1256,13 +1256,13 @@ fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> Str
     )
 }
 
-/// Embed a video: a YouTube/Vimeo URL becomes an iframe; anything else, a link.
+/// Embed a video: a YouTube URL becomes an iframe; anything else, a link.
 fn render_video(url: &str) -> String {
-    if let Some(id) = youtube_id(url) {
+    if let Some(id) = tine_text::render::static_youtube_id(url) {
         return format!(
             "<div class=\"video-embed\"><iframe src=\"https://www.youtube.com/embed/{}\" \
              allowfullscreen loading=\"lazy\" frameborder=\"0\"></iframe></div>",
-            esc_attr(&id)
+            esc_attr(id)
         );
     }
     match ExportUrl::read(url).and_then(ExportUrl::media) {
@@ -1273,33 +1273,6 @@ fn render_video(url: &str) -> String {
         ),
         None => format!("<div class=\"video-embed unsafe-link\">{}</div>", esc(url)),
     }
-}
-
-/// Extract a YouTube video id from a watch/short/embed URL, if this is one.
-fn youtube_id(url: &str) -> Option<String> {
-    let u = url.trim();
-    if let Some(rest) = u.split("v=").nth(1) {
-        if u.contains("youtube.com") {
-            return Some(rest.split(['&', '#']).next().unwrap_or(rest).to_string());
-        }
-    }
-    if let Some(rest) = u.split("youtu.be/").nth(1) {
-        return Some(
-            rest.split(['?', '&', '#'])
-                .next()
-                .unwrap_or(rest)
-                .to_string(),
-        );
-    }
-    if let Some(rest) = u.split("youtube.com/embed/").nth(1) {
-        return Some(
-            rest.split(['?', '&', '#'])
-                .next()
-                .unwrap_or(rest)
-                .to_string(),
-        );
-    }
-    None
 }
 
 /// List every page under a `{{namespace X}}` prefix (`X/…`, any depth) as links.

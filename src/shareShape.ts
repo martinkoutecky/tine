@@ -25,7 +25,7 @@
  *   separating space behind when there is no link);
  * - on iOS the web link comes before the files (OG keeps attachment order). */
 import type { Format } from "./types";
-import { embeddableVideoMacro } from "./videoUrl";
+import { videoInsertion } from "./videoUrl";
 
 /** OG defaults (`[:quick-capture-templates :text]` / `:media`). */
 export const OG_TEXT_TEMPLATE = "**{time}** [[quick capture]]: {text} {url}";
@@ -92,10 +92,10 @@ export function quickCaptureContent(args: CaptureArgs, context: ShapeContext): s
   const title = args.title ?? "";
   const url = args.url ?? "";
   const text = args.content?.trim() || "";
-  const videoMacro = url ? embeddableVideoMacro(url) : null;
+  const videoMacro = url && videoInsertion(url);
   let link: string;
-  if (!url.trim()) link = title;
-  else if (videoMacro) link = `${title} ${videoMacro}`;
+  if (videoMacro) link = `${title} ${videoMacro}`;
+  else if (!url || !url.trim()) link = title;
   else if (isTweetLink(url)) link = `{{twitter ${url}}}`;
   else if (title === url) link = linkFormat(context.format, null, url);
   else link = linkFormat(context.format, title, url);

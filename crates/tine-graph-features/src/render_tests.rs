@@ -637,3 +637,69 @@ fn publishing_reads_the_page_flags_logseq_reads() {
     }
     assert!(wrong.is_empty(), "{} wrong: {wrong:?}", wrong.len());
 }
+
+#[test]
+fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_macros_raw() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    fs::write(
+        dir.path().join("pages/Videos.md"),
+        concat!(
+            "- {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42}}\n",
+            "- {{video http://youtu.be/dQw4w9WgXcQ?t=3}}\n",
+            "- {{video https://vimeo.com/76979871}}\n",
+            "- {{video javascript:alert(1)}}\n",
+            "- {{youtube dQw4w9WgXcQ}}\n",
+            "- {{vimeo 76979871}}\n",
+            "- {{bilibili BV1xx411c7mD}}\n",
+        ),
+    )
+    .unwrap();
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let whole = store.whole_graph().unwrap();
+    let corpus = whole.corpus(None, false);
+    let graph = RenderGraph::new(&corpus, &whole, &store, None);
+    let mut files = HashMap::<String, String>::new();
+    publish_graph(
+        &graph,
+        PageSelection::AllButOptedOut,
+        &[],
+        &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        },
+    )
+    .unwrap();
+    let html = &files["videos.html"];
+    assert_eq!(
+        html.matches(r#"<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" allowfullscreen loading="lazy" frameborder="0"></iframe>"#).count(),
+        2,
+        "{html}"
+    );
+    assert!(
+        html.contains(
+            r#"<div class="video-embed"><a href="https://vimeo.com/76979871">https://vimeo.com/76979871</a></div>"#
+        ),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<div class="video-embed unsafe-link">javascript:alert(1)</div>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<span class="macro-raw">{{youtube dQw4w9WgXcQ}}</span>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<span class="macro-raw">{{vimeo 76979871}}</span>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<span class="macro-raw">{{bilibili BV1xx411c7mD}}</span>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains("frame-src https://www.youtube.com https://player.vimeo.com"),
+        "{html}"
+    );
+}
