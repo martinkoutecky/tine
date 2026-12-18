@@ -1,7 +1,8 @@
 // The write gate is separate from the async intent so every edit can consult it
 // without pulling backend, page-host, or router dependencies into its module.
+import { createSignal, untrack } from "solid-js";
 import { beginResultsChange } from "../queryResultsEpoch";
-let frozen = false;
+const [frozen, setFrozen] = createSignal(false);
 let thawed: () => void = () => {};
 
 /** Deferred reloads and waiters install their wakeup here; every owner that
@@ -9,12 +10,12 @@ let thawed: () => void = () => {};
 export function onGraphRewriteThaw(run: () => void): void { thawed = run; }
 
 export function graphRewriteFrozen(): boolean {
-  return frozen;
+  return frozen();
 }
 
 export function tryFreezeGraphRewrite(): (() => void) | null {
-  if (frozen) return null;
-  frozen = true;
+  if (untrack(frozen)) return null;
+  setFrozen(true);
   const finish = beginResultsChange();
-  return () => { frozen = false; finish(); thawed(); };
+  return () => { setFrozen(false); finish(); thawed(); };
 }

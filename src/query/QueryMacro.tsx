@@ -17,7 +17,7 @@ import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
+import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
 import { createQueryFold } from "../components/macroFold";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
@@ -858,7 +858,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // Undo is offered only while the entry `undo()` would take back IS the crossing save.
   const crossingIsStillUndoable = () => {
     const tag = crossedTag();
-    return !!tag && !graphRewriteFrozen() && undoTopTag() === tag;
+    return !!tag && undoTopTag() === tag;
   };
   const crossingNotice = () => (
     <CrossingNotice

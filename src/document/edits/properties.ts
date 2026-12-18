@@ -65,8 +65,8 @@ export function pageWritable(name: string): boolean {
  * and not frozen: a pending delete, transfer endpoint or frozen page takes no
  * input, so no mutation may precede markDirty's tombstone guard (audit L9-06).
  * Reactive in the caller's scope; a few field reads of the loaded page. The
- * graph-wide rewrite freeze is the write gate's alone: it is not tracked, and
- * an affordance hidden by it would stay hidden after the rewrite. */
+ * graph-wide rewrite freeze is the write gate's alone: page-level affordances
+ * stay visible across a rewrite while writes pause. */
 export function pageEditable(name: string): boolean {
   const page = loadedPage(name);
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
