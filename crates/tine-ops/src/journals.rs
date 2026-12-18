@@ -1,5 +1,4 @@
-//! Journal operations: the file a day no file claims ([`absent_journal_id`]), the filename
-//! migration, and reading or trashing one journal file. Reads use the store's area inventory;
+//! Journal operations: the filename migration, and reading or trashing one journal file. Reads use the store's area inventory;
 //! writes are guarded transactions or host operations.
 
 use serde::{Deserialize, Serialize};
@@ -11,29 +10,6 @@ use tine_store::host_write::{self, Attempt};
 use tine_store::io_error::{store_error, tx_error, why_error, ConfigUnreadable};
 use tine_store::WriteEngine;
 use tine_store::{Area, FileEntry, Input, PageHost, Store, StoreError, WholeGraph, Why};
-
-/// The file a journal day no file claims would be created as, answered
-/// without the graph-wide parse (BqbeQ: saving an empty today's daily
-/// template opened the page through `resolve_page`, which waited for it).
-/// A journal is claimed by its files alone and no alias resolves a journal, so
-/// such a day resolves to `Resolved::Absent` at its configured id, the id the
-/// feed gives the same virtual day (`Store::journal_id`). `None` when `name` is
-/// not a day under the current title or file-name format, or a file claims it:
-/// the graph answers then, with every claimant. Cost: one `page_named` lookup
-/// (a file-name listing check before Ready; one file read if a file claims the
-/// day) and O(path bytes). No write.
-pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, StoreError> {
-    match format(store).parse_written(name) {
-        Some(date)
-            if store
-                .page_named(&tine_names::persisted_journal(name))?
-                .is_none() =>
-        {
-            Ok(Some(store.day_file_or_proposal(Day::from_date(date))))
-        }
-        _ => Ok(None),
-    }
-}
 
 fn format(store: &Store) -> JournalFormat {
     let config = store.config();

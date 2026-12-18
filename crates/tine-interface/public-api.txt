@@ -129,6 +129,7 @@ pub fn tine_interface::inventory_wire::alias_group_wire(&tine_store::store::Whol
 pub fn tine_interface::inventory_wire::capture_quick_switch(&tine_store::store::WholeGraph, &str, usize, bool) -> alloc::vec::Vec<tine_interface::inventory_wire::CompletionPageEntry>
 pub fn tine_interface::inventory_wire::completion_entries(alloc::vec::Vec<(tine_names::identity::PageEntry, tine_core::query_plan::ObjectiveMatchClass)>) -> alloc::vec::Vec<tine_interface::inventory_wire::CompletionPageEntry>
 pub fn tine_interface::inventory_wire::entry_wire(&tine_store::store::inventory::InventoryEntry) -> tine_interface::inventory_wire::PageInventoryEntryWire
+pub fn tine_interface::inventory_wire::page_address(&str, bool) -> tine_names::identity::Address<'_>
 pub fn tine_interface::inventory_wire::page_backlink_counts_wire(&tine_store::store::WholeGraph) -> tine_store::store::Served<tine_interface::inventory_wire::PageBacklinkCounts>
 pub fn tine_interface::inventory_wire::page_inventory_wire(&tine_store::store::WholeGraph) -> tine_store::store::Served<tine_interface::inventory_wire::PageInventoryWire>
 pub fn tine_interface::inventory_wire::page_modified_wire(&tine_store::store::WholeGraph) -> tine_interface::inventory_wire::PageModifiedWire

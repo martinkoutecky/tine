@@ -147,6 +147,13 @@ impl Store {
     pub fn inject_fault(&self, point: FaultPoint) {
         self.faults.lock().unwrap().insert(point);
     }
+
+    /// Wait while `<root>/<flag>` exists (test-faults hold points).
+    pub fn pause_while(&self, flag: &str) {
+        while self.graph.root.join(flag).exists() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
 }
 
 #[cfg(any(test, feature = "test-faults"))]

@@ -13,7 +13,7 @@ use tine_core::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, R
 use tine_graph_features::search as graph_search;
 use tine_interface::graph_read_wire::{self, AutocompleteFacetScope};
 use tine_interface::inventory_wire::{
-    alias_group_wire, capture_quick_switch as capture_completion, completion_entries,
+    alias_group_wire, capture_quick_switch as capture_completion, completion_entries, page_address,
     page_inventory_wire, page_modified_wire, resolve_name, AliasGroupWire, CompletionPageEntry,
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
@@ -27,6 +27,8 @@ pub(crate) mod block_reference_counts;
 mod browser_core_fixture_tests;
 mod device_reads;
 pub(crate) mod discovery;
+#[cfg(test)]
+mod index_unit_tests;
 pub(crate) mod templates;
 
 pub(crate) fn feature_asset_error(error: std::io::Error, slot: &GraphSlot) -> String {
@@ -315,18 +317,22 @@ pub(crate) async fn page_alias_group(
 
 /// Waits for the initial load, so it runs on the blocking pool.
 #[tine_interface::command]
-pub(crate) async fn resolve_page(
+pub(crate) async fn resolve_page<R: tauri::Runtime>(
     name: String,
     kind: PageKind,
-    state: GraphContext<'_>,
+    state: GraphContext<'_, R>,
 ) -> Result<ResolvedWire, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        if let Some(early) = templates::early_absent_journal(&slot, &name, kind) {
-            return early;
+        let journal = kind == PageKind::Journal;
+        match slot
+            .store
+            .absent_day_before_view(&page_address(&name, journal))
+        {
+            Some(id) => Ok(ResolvedWire::Absent { id: id.to_string() }),
+            None => graph_view(&slot, Publication::Served)
+                .map(|view| resolve_name(&view, &name, journal)),
         }
-        graph_view(&slot, Publication::Served)
-            .map(|view| resolve_name(&view, &name, kind == PageKind::Journal))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -1157,8 +1163,8 @@ pub(crate) async fn off_ui_slot_read<T: Send + 'static>(
 }
 
 /// A read of the window's graph as served, on the blocking pool.
-pub(crate) async fn off_ui_graph_read<T: Send + 'static>(
-    state: &GraphContext<'_>,
+pub(crate) async fn off_ui_graph_read<T: Send + 'static, R: tauri::Runtime>(
+    state: &GraphContext<'_, R>,
     read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     off_ui_slot_read(slot_for_context(state)?, Publication::Served, read).await

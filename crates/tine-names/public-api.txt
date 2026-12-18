@@ -835,6 +835,7 @@ impl core::marker::StructuralPartialEq for tine_names::target::Proposal
 pub struct tine_names::target::Provisional
 impl tine_names::Provisional
 pub fn tine_names::Provisional::asks_journal(&self) -> bool
+pub fn tine_names::Provisional::day(&self) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::Provisional::file(&self) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_names::Provisional::is_inconclusive(&self) -> bool
 impl core::clone::Clone for tine_names::Provisional
@@ -912,6 +913,7 @@ pub trait tine_names::target::IndexedEntries
 pub fn tine_names::target::IndexedEntries::by_day(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::target::IndexedEntries::by_file(&self, &tine_names::identity::PageId) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::target::propose(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::target::ProposalOp<'_>) -> tine_names::target::Proposal
+pub fn tine_names::target::requested_day(&tine_config::date::JournalFormat, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::target::validate_claimants(&[tine_names::identity::PageId], core::option::Option<&str>) -> core::result::Result<(), tine_names::target::Refusal>
 pub enum tine_names::Deletion<'a>
 pub tine_names::Deletion::ConfirmedJournal
@@ -1412,6 +1414,7 @@ impl core::marker::StructuralPartialEq for tine_names::target::Proposal
 pub struct tine_names::Provisional
 impl tine_names::Provisional
 pub fn tine_names::Provisional::asks_journal(&self) -> bool
+pub fn tine_names::Provisional::day(&self) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::Provisional::file(&self) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_names::Provisional::is_inconclusive(&self) -> bool
 impl core::clone::Clone for tine_names::Provisional
@@ -1545,6 +1548,7 @@ pub fn tine_names::persisted_page(&str) -> tine_names::identity::Address<'_>
 pub fn tine_names::propose(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::target::ProposalOp<'_>) -> tine_names::target::Proposal
 pub fn tine_names::read(&tine_names::identity::Address<'_>, &tine_config::date::JournalFormat) -> core::result::Result<tine_names::identity::Identity, tine_names::identity::Invalid>
 pub fn tine_names::read_journal_argument(core::option::Option<&str>, &tine_config::date::JournalFormat, tine_names::identity::Day) -> core::result::Result<tine_names::identity::Day, tine_names::identity::Invalid>
+pub fn tine_names::requested_day(&tine_config::date::JournalFormat, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::subject(&tine_names::identity::PageEntry) -> tine_names::identity::Address<'_>
 pub fn tine_names::url_has_origin(&str) -> bool
 pub fn tine_names::validate_claimants(&[tine_names::identity::PageId], core::option::Option<&str>) -> core::result::Result<(), tine_names::target::Refusal>

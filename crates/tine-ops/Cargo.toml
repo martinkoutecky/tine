@@ -37,7 +37,7 @@ default = ["store"]
 store = ["dep:tine-store", "dep:sha2", "dep:tine-config", "dep:tine-guide", "dep:tine-pagehost"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.
-test-faults = ["tine-base/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-store?/test-faults"]
 
 [dev-dependencies]
 libc = "0.2"

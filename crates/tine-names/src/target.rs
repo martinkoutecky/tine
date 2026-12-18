@@ -559,4 +559,4 @@ impl std::error::Error for Refusal {}
 
 #[path = "target_inventory.rs"]
 mod inventory;
-pub use inventory::{validate_claimants, Inventory, Listing, Provisional};
+pub use inventory::{requested_day, validate_claimants, Inventory, Listing, Provisional};
