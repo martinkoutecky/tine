@@ -416,7 +416,10 @@ mod tests {
         let swallowed = if page || c.org {
             Vec::new()
         } else {
-            crate::swallowed_rows::swallowed_lines(&c.raw, &c.key)
+            crate::swallowed_rows::swallowed_lines(
+                &c.raw,
+                &crate::property_keys::fold_property_key(&c.key),
+            )
         };
         rows.iter()
             .filter(|p| {

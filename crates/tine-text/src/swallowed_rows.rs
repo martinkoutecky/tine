@@ -3,6 +3,7 @@
 
 use crate::block_regions::{line_ranges, raw_range, trimmed_range, BlockRegions, Property, Range};
 use crate::block_text::Coords;
+use crate::property_keys::same_field;
 use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Inline};
 
@@ -185,10 +186,10 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     })
 }
 
-/// The lines of the swallowed rows whose key is `key`, empty unless `key` is one
-/// of [`SWALLOWED_KEYS`] (so an ordinary property edit never parses).
-pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
-    if !SWALLOWED_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key)) {
+/// The lines of the swallowed rows whose field is `folded`, empty unless
+/// `folded` is one of [`SWALLOWED_KEYS`] (so an ordinary property edit never parses).
+pub(crate) fn swallowed_lines(raw: &str, folded: &str) -> Vec<Range> {
+    if !SWALLOWED_KEYS.iter().any(|k| same_field(k, folded)) {
         return Vec::new();
     }
     let Some(tail) = quote_tail(raw) else {
@@ -196,7 +197,7 @@ pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
     };
     tail.swallowed
         .into_iter()
-        .filter(|p| p.key.eq_ignore_ascii_case(key))
+        .filter(|p| same_field(p.key_range.slice(raw), folded))
         .map(|p| p.line)
         .collect()
 }

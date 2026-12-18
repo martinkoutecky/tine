@@ -988,7 +988,7 @@ impl BlockRegions {
             let swallowed = if org || only_add {
                 Vec::new()
             } else {
-                crate::swallowed_rows::swallowed_lines(raw, &key)
+                crate::swallowed_rows::swallowed_lines(raw, &folded)
             };
             let (stuck, matching): (Vec<_>, Vec<_>) = matching
                 .into_iter()
@@ -1002,15 +1002,20 @@ impl BlockRegions {
                 !org && !trailer && !self.in_head_chain(raw, org, first.region)
             });
             if matching.is_empty() || legacy {
-                if crate::property_keys::block_property_key_formats(&key) & (1 << u8::from(org))
+                let write_key = stuck
+                    .first()
+                    .filter(|_| matching.is_empty())
+                    .map_or(key.as_str(), |_| folded.as_str());
+                if crate::property_keys::block_property_key_formats(write_key)
+                    & (1 << u8::from(org))
                     == 0
                 {
                     return Err("Invalid property edit".into());
                 }
                 add.push(if org {
-                    format!(":{key}: {value}")
+                    format!(":{write_key}: {value}")
                 } else {
-                    format!("{key}:: {value}")
+                    format!("{write_key}:: {value}")
                 });
                 add_trailer |= trailer;
             }
@@ -1145,18 +1150,9 @@ impl BlockRegions {
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
-            Edit::Property { key, .. } => (
-                vec![first
-                    .map(|p| p.key.as_str())
-                    .or(folded_insertion.as_deref())
-                    .unwrap_or(key)
-                    .to_ascii_lowercase()],
-                false,
-                None,
-                None,
-            ),
+            Edit::Property { key, .. } => (vec![fold_property_key(key)], false, None, None),
             Edit::Properties { values } => (
-                values.iter().map(|(k, _)| k.to_ascii_lowercase()).collect(),
+                values.iter().map(|(k, _)| fold_property_key(k)).collect(),
                 false,
                 None,
                 None,
@@ -1194,8 +1190,10 @@ impl BlockRegions {
                 // on such a key writes what the plain edit writes: the row is moved
                 // out or removed, never left beside the new value.
                 let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
-                if exact && !org && !crate::swallowed_rows::swallowed_lines(raw, named).is_empty() {
-                    let f = fold_property_key(named);
+                let swallowed_folded = (exact && !org)
+                    .then(|| fold_property_key(named))
+                    .filter(|f| !crate::swallowed_rows::swallowed_lines(raw, f).is_empty());
+                if let Some(f) = swallowed_folded {
                     match value {
                         Some(v) => self.set_values(raw, org, vec![(named.into(), v)], false)?,
                         None => self.remove_properties(raw, org, &|p| {
@@ -1341,18 +1339,21 @@ impl BlockRegions {
                 self.header, after.header,
                 "I-4: structural edits preserve the parsed header"
             );
-            let properties = |r: &BlockRegions| {
+            let properties = |r: &BlockRegions, source: &str| {
                 r.properties
                     .iter()
                     .filter(|p| {
-                        !all_properties && !property_keys.contains(&p.key.to_ascii_lowercase())
+                        !all_properties
+                            && !property_keys
+                                .iter()
+                                .any(|k| same_field(p.key_range.slice(source), k))
                     })
                     .map(|p| (p.key.clone(), p.value.clone()))
                     .collect::<Vec<_>>()
             };
             debug_assert_eq!(
-                properties(self),
-                properties(&after),
+                properties(self, raw),
+                properties(&after, &out),
                 "I-4: unrelated property shape changed"
             );
             let planning = |r: &BlockRegions, source: &str| {
