@@ -127,6 +127,39 @@ describe("sanitizeRawHtml — shared allowlist contract", () => {
     expect(clean).not.toContain("<object");
     expect(clean).not.toContain("<embed");
   });
+
+  it("enforces per-tag attributes, policy schemes, and no aria-* from the single policy table", () => {
+    const voidTags = new Set(["br", "img", "source"]);
+    const allAttrs = new Set<string>([
+      ...policy.genericAttributes,
+      ...Object.values(policy.tagAttributes).flat(),
+    ]);
+    const sample: Record<string, string> = {
+      class: "c", title: "t", href: "https://example.test/a", src: "https://example.test/b.png",
+      alt: "a", width: "100", height: "50", open: "", controls: "", loop: "", muted: "",
+      preload: "metadata", poster: "https://example.test/p.jpg", type: "video/mp4",
+    };
+    const tagAttrs = policy.tagAttributes as Record<string, string[] | undefined>;
+    for (const tag of policy.tags) {
+      const allowed = new Set<string>([...policy.genericAttributes, ...(tagAttrs[tag] ?? [])]);
+      for (const attr of allAttrs) {
+        const attrText = sample[attr] ? `${attr}="${sample[attr]}"` : attr;
+        const html = voidTags.has(tag) ? `<${tag} ${attrText}>` : `<${tag} ${attrText}>x</${tag}>`;
+        const root = document.createElement("div");
+        root.innerHTML = sanitizeRawHtml(html);
+        const el = root.querySelector(tag);
+        expect(el, `${tag}[${attr}] element`).not.toBeNull();
+        expect(el!.hasAttribute(attr), `${tag}[${attr}]`).toBe(allowed.has(attr));
+      }
+    }
+    // Non-policy DOMPurify defaults (ftp, sms, callto, xmpp, matrix, cid) and aria-* stay stripped.
+    for (const scheme of ["ftp://host.test/a", "ftps://host.test/a", "sms:+123", "callto:+123", "cid:a@b", "xmpp:a@b", "matrix:u/a:b"]) {
+      const out = sanitizeRawHtml(`<a href="${scheme}">x</a>`);
+      expect(out, scheme).not.toContain("href");
+      expect(out, scheme).not.toContain("data-tine-href");
+    }
+    expect(sanitizeRawHtml('<span aria-label="spoof" aria-hidden="true">ok</span>')).toBe("<span>ok</span>");
+  });
 });
 
 // ORACLE, test-only, not exported: the app's colour rule as it was before the Rust
@@ -134,7 +167,7 @@ describe("sanitizeRawHtml — shared allowlist contract", () => {
 // copied verbatim. The wasm rule, through the app's batched `colorOnlyStyles`, must
 // give the same answer for every declaration, so a note renders the colours it
 // rendered before.
-const ORACLE_STYLE_PROPERTIES: readonly string[] = policy.browser.styleProperties;
+const ORACLE_STYLE_PROPERTIES: readonly string[] = policy.styleProperties;
 const ORACLE_COLOR_VALUE = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]{3,30}|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\(\s*[-+0-9a-z.%/,\s]{1,80}\))$/i;
 const ORACLE_COLOR_FUNCTION_BANNED = /(?:var|calc|url|env|attr|image|min|max|clamp)/i;
 function oracleColorOnlyStyle(value: string): string {
