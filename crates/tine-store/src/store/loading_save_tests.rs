@@ -840,7 +840,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     ));
     assert!(
         !store.first_view_pending(),
-        "the pre-view journal-day listing must not run beside a served checkpoint"
+        "the journal-day and named-template file lookups must not run beside a served checkpoint"
     );
     let today = tine_config::date::JournalDate::today().title();
     assert!(store

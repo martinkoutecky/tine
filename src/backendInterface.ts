@@ -321,7 +321,7 @@ interface WindowMethods {
     transliteration?: NonNullable<Args<"capture_quick_switch">["transliteration"]>):
     Promise<Commands["capture_quick_switch"]["result"] | PageEntry[]>;
   /** Every template; with `name`, at most the one graph-wide discovery picks
-   * for that exact name, as on disk (after the launch diff: C2747). */
+   * for that exact name, answered early when the graph's files settle it. */
   listTemplates(name?: string): GraphReadResult<"list_templates">;
   resolveBlock(uuid: string): GraphReadResult<"resolve_block">;
   resolveBlocks(uuids: string[]): GraphReadResult<"resolve_blocks">;

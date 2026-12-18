@@ -1,7 +1,11 @@
-//! The template listing commands.
-use super::{GraphSlot, Publication};
+//! Early answers for an empty today's daily template (BqbeQ): the configured
+//! template without waiting for the graph-wide parse when the graph's files
+//! settle it.
+use super::{GraphSlot, WholeGraph};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tine_core::model::TemplateDto;
-use tine_ops::templates::view_templates;
+use tine_ops::templates::{named_template_from_files, view_templates, NamedTemplate};
 
 /// Names only, in discovery order. Same fallible graph load as the full listing.
 #[tine_interface::command]
@@ -17,96 +21,73 @@ pub(crate) async fn list_templates<R: tauri::Runtime>(
     name: Option<String>,
     state: super::GraphContext<'_, R>,
 ) -> Result<Vec<TemplateDto>, String> {
-    let slot = super::slot_for_context(&state)?;
-    crate::state::off_ui(move || templates(&slot, name.as_deref())).await
-}
-
-/// All templates as served, or the one named as on disk: a named template is
-/// the daily template, written once into an empty today, so it is read after
-/// the launch diff, never from the launch checkpoint (C2747; Logseq waits for
-/// its load too).
-fn templates(slot: &GraphSlot, name: Option<&str>) -> Result<Vec<TemplateDto>, String> {
-    let at = match name {
-        Some(_) => Publication::Ready,
-        None => Publication::Served,
+    let Some(name) = name else {
+        return super::off_ui_graph_read(&state, |_, view| Ok(view_templates(&view, None))).await;
     };
-    Ok(view_templates(&super::graph_view(slot, at)?, name))
+    named_template(super::slot_for_context(&state)?, name).await
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Arc;
+/// Whether this binding's launch warm already holds a graph view (a served
+/// launch checkpoint or the loaded graph; `graph::warm_cache_async` sets it
+/// once `whole_graph` returned). The early file answers stand down then: the
+/// view answers at once. Before it flips, the named-template race below still
+/// lets an arriving view stop the file lookup.
+fn view_at_hand(slot: &GraphSlot) -> bool {
+    slot.warm_done.load(Ordering::Acquire)
+}
 
-    /// The daily template's lookup, asked right after a warm launch whose
-    /// served checkpoint still holds the old templates, answers with the
-    /// templates as their files are now: a body edited while Tine was closed,
-    /// and a template created then (restored from 551b58d1e, C2747).
-    #[test]
-    fn a_template_lookup_right_after_launch_sees_templates_changed_while_closed() {
-        use tine_store::{CheckpointWrite, OpenOptions, Store, WatchMode};
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("graph");
-        for area in ["pages", "journals", "logseq"] {
-            std::fs::create_dir_all(root.join(area)).unwrap();
-        }
-        std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
-        let template = root.join("pages/zqx-tpl.md");
-        std::fs::write(&template, "- zqxtpl\n  template:: zqxtpl\n\t- OLD body\n").unwrap();
-        let checkpoint = dir.path().join("launch.bin");
-        let options = || OpenOptions {
-            watch: WatchMode::Poll,
-            launch_checkpoint: Some(checkpoint.clone()),
-            ..Default::default()
-        };
-        let store = Store::open(&root, options()).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
-        assert!(matches!(
-            store.write_checkpoint_now(),
-            Some(CheckpointWrite::Written { .. })
-        ));
-        store.close();
-        drop(store);
-        let saved = std::fs::read(&checkpoint).unwrap();
-        std::fs::write(
-            &template,
-            "- zqxtpl\n  template:: zqxtpl\n\t- NEW body text\n",
-        )
-        .unwrap();
-        std::fs::write(
-            root.join("pages/zqx-tpl2.md"),
-            "- zqxtpl2\n  template:: zqxtpl2\n\t- second template\n",
-        )
-        .unwrap();
-        let hold = root.join(".tine-test-pause-launch-diff");
-        let lookup = |name: &str| -> String {
-            std::fs::write(&checkpoint, &saved).unwrap();
-            std::fs::write(&hold, "").unwrap();
-            let store = Store::open(&root, options()).unwrap().0;
-            let view = store.whole_graph().unwrap();
-            assert!(matches!(store.is_graph_ready(), Ok(false)), "served");
-            let served = serde_json::to_string(&view_templates(&view, None)).unwrap();
-            assert!(served.contains("OLD body"), "{served}");
-            drop(view);
-            let slot = Arc::new(GraphSlot::new(store, root.clone()));
-            let release = {
-                let hold = hold.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(300));
-                    std::fs::remove_file(hold).unwrap();
-                })
-            };
-            let found = templates(&slot, Some(name)).unwrap();
-            release.join().unwrap();
-            slot.store.close();
-            serde_json::to_string(&found).unwrap()
-        };
-        let edited = lookup("zqxtpl");
-        assert!(
-            edited.contains("NEW body text") && !edited.contains("OLD body"),
-            "{edited}"
-        );
-        let created = lookup("zqxtpl2");
-        assert!(created.contains("second template"), "{created}");
+/// The template graph-wide discovery picks for `name` (at most one). The file
+/// lookup and the graph wait run side by side on the blocking pool and the
+/// first usable answer wins: a graph view (already loaded, or a served launch
+/// checkpoint) answers at once and stops the file lookup between files; a
+/// settled file answer returns without the graph, whose wait then ends with
+/// the load. With a view already at hand only the graph answers. Cost: see
+/// `named_template_from_files`.
+pub(super) async fn named_template(
+    slot: Arc<GraphSlot>,
+    name: String,
+) -> Result<Vec<TemplateDto>, String> {
+    enum First {
+        Graph(Result<WholeGraph, tine_store::LoadError>),
+        Files(std::io::Result<NamedTemplate>),
     }
+    let files = !view_at_hand(&slot);
+    let arrived = Arc::new(AtomicBool::new(false));
+    let (send, answers) = std::sync::mpsc::channel();
+    {
+        let (slot, arrived, send) = (Arc::clone(&slot), Arc::clone(&arrived), send.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            let view = slot.store.whole_graph();
+            arrived.store(true, Ordering::Release);
+            let _ = send.send(First::Graph(view));
+        });
+    }
+    if files {
+        let wanted = name.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let stop = || arrived.load(Ordering::Acquire);
+            let _ = send.send(First::Files(named_template_from_files(
+                &slot.store,
+                &wanted,
+                stop,
+            )));
+        });
+    }
+    tauri::async_runtime::spawn_blocking(move || loop {
+        match answers.recv() {
+            Ok(First::Graph(view)) => {
+                let view = view.map_err(|e| format!("graph load failed: {e:?}"))?;
+                return Ok(view_templates(&view, Some(&name)));
+            }
+            Ok(First::Files(Ok(NamedTemplate::Settled(found)))) => {
+                return Ok(found.into_iter().collect())
+            }
+            // Unsettled, or a read error (a closed store also ends the graph
+            // wait): the graph answers.
+            Ok(First::Files(_)) => continue,
+            Err(_) => return Err("template lookup ended without an answer".to_owned()),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

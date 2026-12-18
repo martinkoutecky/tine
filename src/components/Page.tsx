@@ -28,7 +28,7 @@ import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
-import { bindingCurrent, captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
+import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
@@ -91,14 +91,7 @@ let feedHeadViewRev: JournalFeedPage["view_rev"] | undefined;
 let paintedFeedGeneration: number | null = null;
 const feedViewportAnchors = new Set<() => (() => void) | undefined>();
 const journalCompletionOwners = new Set<JournalsFeedOwner>();
-clearOnBindingInvalidated(() => {
-  feedViewportAnchors.clear();
-  journalCompletionOwners.clear();
-  feedHeadViewRev = undefined;
-  pendingFeedRestart = false;
-  journalTemplateRefresh = null;
-  journalStartupFeedFlight = null;
-});
+clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedHeadViewRev = undefined; });
 const oldestFeedDay = () => {
   const name = feedNames().at(-1);
   return name ? journalFeedTarget(name)?.day ?? null : null;
@@ -171,76 +164,58 @@ function restartJournalFeed(owner: JournalsFeedOwner, retried = false, rollover 
   return pending;
 }
 
-let journalTemplateRefresh: { graphEpoch: number; day: number; owner: JournalsFeedOwner; promise: Promise<void> } | null = null;
-let journalStartupFeedFlight: { graphEpoch: number; day: number; owner: JournalsFeedOwner; promise: Promise<unknown | null> } | null = null;
+let journalRefreshFlight: { graphEpoch: number; day: number; owner: JournalsFeedOwner; promise: Promise<unknown | null> } | null = null;
 
-/** Ensure today's configured template without blocking the Journals feed:
- *  the named template lookup waits for the Ready view (C2747, D1/D-FT), so
- *  the feed paints at once and today's template lands when the lookup answers. */
-function startJournalTemplateForDay(owner: JournalsFeedOwner, date: Date, day: number): void {
-  if (!graphMeta()?.default_journal_template) return;
-  const current = journalTemplateRefresh;
-  if (current && current.graphEpoch === owner.graphEpoch && current.day === day) {
-    // Startup session/layout restoration can retire the surface while the
-    // graph's shared template ensure is still reading. Transfer its guard to
-    // the incoming live surface so the write stays owned.
-    current.owner = owner;
-    return;
-  }
-  const binding = captureBinding();
-  const flight = { graphEpoch: owner.graphEpoch, day, owner, promise: Promise.resolve() };
-  flight.promise = (async () => {
-    const ensured = await ensureJournalTemplateForDay(date, slot => bindingCurrent(binding)
-      && ownerIsLive(flight.owner)
-      && (!slot || !pageHasActiveEdit(slot)));
-    if (!bindingCurrent(binding)) return;
-    const liveOwner = flight.owner;
-    if (typeof ensured === "object") {
-      // One day's template step never blanks the feed (GH #811): say that the
-      // template was not applied. The next refresh (reopening Journals, a
-      // watcher change, day rollover) tries it again. No retry is armed here:
-      // a retry that fails on every feed change would rewrite today's page in
-      // a loop.
-      recordFeedReason("template-error", ensured.error);
-      if (ownerIsLive(liveOwner)) {
-        pushToast(msg("page-ui-journal-template-not-applied", { error: String(ensured.error) }), "error");
-      }
-      return;
-    }
-    if (ensured !== "ready" || localDayKey() !== day || !ownerIsLive(liveOwner)) {
-      recordFeedReason(localDayKey() !== day ? "template-day-changed"
-        : ensured !== "ready" ? `template-${ensured}` : "owner-retired");
-      if (ownerIsLive(liveOwner)) pendingFeedRestart = true;
-    }
-  })();
-  journalTemplateRefresh = flight;
-  void flight.promise.finally(() => { if (journalTemplateRefresh === flight) journalTemplateRefresh = null; });
-}
-
-/** Refresh the Journals feed for the current local day, starting any configured
- *  daily template in parallel so a Ready-waiting template lookup never delays
- *  painting the feed. */
+/** Ensure today's configured template before any feed read for that day. */
 async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promise<unknown | null> {
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
   const { at: date, day } = journalClock.select();
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
   if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
-  startJournalTemplateForDay(owner, date, day);
-  // Startup session/layout restoration can retire the first surface while its
-  // feed read is still in flight (GH #671): transfer that flight to the
-  // replacement surface instead of issuing a second read. A live superseding
-  // caller (e.g. a watcher) still starts a fresh read.
-  const pending = journalStartupFeedFlight;
-  if (pending && pending.graphEpoch === owner.graphEpoch && pending.day === day && !ownerIsLive(pending.owner)) {
-    pending.owner = owner;
-    return pending.promise;
+  if (!graphMeta()?.default_journal_template) return restartJournalFeed(owner, false, rollover);
+  const current = journalRefreshFlight;
+  if (current && current.graphEpoch === owner.graphEpoch && current.day === day) {
+    // Startup session/layout restoration can retire the surface while the
+    // graph's shared template ensure is still reading. Transfer its guard to
+    // the incoming live surface before sharing that promise: starting another
+    // refresh would join the graph ensure with the retired surface's guard.
+    current.owner = owner;
+    return current.promise;
   }
+  ++feedGeneration;
+  if (!rollover && feedHasActiveEdit()) { recordFeedReason("active-edit"); pendingFeedRestart = true; return null; }
   const flight = { graphEpoch: owner.graphEpoch, day, owner, promise: Promise.resolve<unknown | null>(null) };
-  flight.promise = restartJournalFeed({ graphEpoch: flight.graphEpoch, isLive: () => ownerIsLive(flight.owner) }, false, rollover);
-  journalStartupFeedFlight = flight;
+  flight.promise = (async () => {
+    const ensured = await ensureJournalTemplateForDay(date, slot => ownerIsLive(flight.owner)
+      && (!slot || !pageHasActiveEdit(slot))
+      && (rollover || !feedHasActiveEdit()));
+    const liveOwner = flight.owner;
+    if (typeof ensured === "object") {
+      // One day's template step never blanks the feed (GH #811): say that the
+      // template was not applied, then show the journals without it. The next
+      // refresh (reopening Journals, a watcher change, day rollover) tries it
+      // again. No retry is armed here: a retry that fails on every feed change
+      // would rewrite today's page in a loop.
+      recordFeedReason("template-error", ensured.error);
+      if (ownerIsLive(liveOwner)) {
+        pushToast(msg("page-ui-journal-template-not-applied", { error: String(ensured.error) }), "error");
+      }
+    } else if (ensured !== "ready" || localDayKey() !== day || !ownerIsLive(liveOwner)) {
+      recordFeedReason(localDayKey() !== day ? "template-day-changed"
+        : ensured !== "ready" ? `template-${ensured}` : "owner-retired");
+      if (ownerIsLive(liveOwner)) pendingFeedRestart = true;
+      return null;
+    }
+    if (!rollover && feedHasActiveEdit()) { recordFeedReason("active-edit"); pendingFeedRestart = true; return null; }
+    // The same refresh remains transferable after template work, while the
+    // native feed read is pending. Its read/publication guard must follow the
+    // current surface too, rather than capture the surface that began it.
+    return restartJournalFeed({ graphEpoch: flight.graphEpoch, isLive: () => ownerIsLive(flight.owner) }, false, rollover);
+  })();
+  journalRefreshFlight = flight;
   try { return await flight.promise; }
-  finally { if (journalStartupFeedFlight === flight) journalStartupFeedFlight = null; }
+  finally { if (journalRefreshFlight === flight) journalRefreshFlight = null; }
 }
 
 /** A feed day whose name another file holds with unsaved work was refused
@@ -389,18 +364,17 @@ function paneContextFromContext() {
   return ctx ?? { paneId: "main", router: currentRouter() };
 }
 
-/** Refresh the shared Journals feed from the backend's first page, starting
- * any configured daily template in parallel so a Ready-waiting template lookup
- * never delays painting the feed. Cost follows the journal inventory scan,
+/** Refresh the shared Journals feed from the backend's first page, ensuring a
+ * configured daily template first. Cost follows the journal inventory scan,
  * returned page blocks, and at most one template write. A dead owner or active
  * feed edit leaves the visible feed unchanged, except that the initial
  * referenced-day merge adds days while preserving all existing bodies.
- * A deferred/stale template attempt schedules a retry on the next edit release
- * or return without withholding the feed. A template failure shows an error
- * toast without blanking the feed (GH #811), retried by the next refresh. A
- * feed failure keeps the old feed, schedules retry on edit release,
- * focus/visibility or day rollover, and shows an error toast. This call does
- * not schedule an immediate retry. */
+ * A deferred/stale template attempt
+ * postpones the feed read. A template failure shows an error toast and reads
+ * the feed without the template (GH #811), retried by the next refresh. A feed
+ * failure keeps the old feed, schedules retry on edit release, focus/visibility
+ * or day rollover, and shows an error toast. This call does not schedule an
+ * immediate retry. */
 export async function reloadJournalsFeedFromStart(owner: JournalsFeedOwner): Promise<void> {
   await refreshJournalFeedForCurrentDay(owner);
 }

@@ -560,12 +560,11 @@ mod harness {
         }
         slot.store.close();
 
-        // Expected unit values (exact): held="wait", then=Ready's answer (Daily=[], Tomorrow=NEW body).
-        let expected_ready = [json!({"ok": []}), final_answers[1].1.clone()];
+        // Ready precondition: after launch-diff release, Daily=[] and Tomorrow=NEW body.
         assert!(
-            expected_ready[1].to_string().contains("NEW body"),
+            final_answers[1].1.to_string().contains("NEW body"),
             "{group}: Ready Tomorrow must contain NEW body: {}",
-            expected_ready[1]
+            final_answers[1].1
         );
         assert_eq!(
             final_answers[0].1,
@@ -587,11 +586,6 @@ mod harness {
             "held": held_val,
             "then": then_val,
             "counters": counters,
-            "expected_tag": "D1",
-            "expected_unit": {
-                "held": "wait",
-                "then": expected_ready[i],
-            }
         }));
         }
     }
@@ -655,14 +649,9 @@ mod harness {
                 "precondition_detail": "first_view_pending=true load_held=true",
                 "warm_done": warm_done,
                 "held": held_val,
-                "then": then_val.clone(),
+                "then": then_val,
                 "counters": counters,
                 "budget": { "kind": "tpl_before_view" },
-                "expected_tag": "D-FT",
-                "expected_unit": {
-                    "held": "wait",
-                    "then": then_val,
-                }
             }));
         }
         slot.store.close();
@@ -727,11 +716,6 @@ mod harness {
             "then": then_val,
             "counters": counters,
             "budget": { "kind": "tpl_before_view" },
-            "expected_tag": "D7",
-            "expected_unit": {
-                "held": "wait",
-                "then": {"ok": []},
-            }
         }));
     }
 
@@ -797,11 +781,15 @@ mod harness {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("graph");
         copy_tree(src_graph, &root);
-        let (_app, window, slot) = open_bound(&root, None);
+        let (app, window, slot) = open_bound(&root, None);
         slot.store.whole_graph_reconciled().unwrap();
         assert!(
             matches!(slot.store.is_graph_ready(), Ok(true)),
             "A5_{label}: precondition failed: graph not ready"
+        );
+        assert!(
+            warm_up_and_wait(&app, &slot, Duration::from_secs(30)),
+            "A5_{label}: precondition failed: warm_done did not flip true within 30s"
         );
         let warm_done = slot.warm_done.load(Ordering::Acquire);
         let bgen = slot.binding_generation;
@@ -888,14 +876,9 @@ mod harness {
             "precondition_detail": "started_before_serve=true served_while_diff_held=true",
             "warm_done": warm_done,
             "held": held_val,
-            "then": then_val.clone(),
+            "then": then_val,
             "counters": delta,
             "budget": { "kind": "tpl_before_view" },
-            "expected_tag": "D-FT",
-            "expected_unit": {
-                "held": "wait",
-                "then": then_val,
-            }
         }));
     }
 
@@ -1379,27 +1362,8 @@ mod harness {
         };
         let expected_err_val = sanitize(json!({"err": expected_err}), &root);
 
-        // A14: hold graph arm so R0's scan deterministically answers (proving D3),
-        // while H has no graph-arm hold and returns graph_view's error string.
-        let graph_hold = root.join(".tine-test-pause-template-graph");
-        std::fs::write(&graph_hold, "").unwrap();
-        let a14_res = sanitize(ipc_list_templates(&window, bgen, Some("Daily")), &root);
-        let _ = std::fs::remove_file(&graph_hold);
-
-        cases.push(json!({
-            "id": "A14_template_after_failed_load",
-            "group": "A14",
-            "precondition_ok": true,
-            "precondition_detail": "is_graph_ready=Err(Failed)",
-            "warm_done": warm_done,
-            "result": a14_res,
-            "expected_tag": "D3",
-            "expected_unit": {
-                "result": expected_err_val.clone(),
-            }
-        }));
-
-        // A15: resolve_page of an unclaimed day after a failed load.
+        // A15: resolve_page of an unclaimed day after a failed load (D4).
+        // (A14 template race after failed load leaves with Phase A, C2793.)
         let a15_res = sanitize(
             ipc_resolve_page(&window, bgen, "Oct 26th, 2026", "journal"),
             &root,
@@ -2377,7 +2341,7 @@ mod harness {
                     }) as Box<dyn FnOnce() -> Value + Send>
                 })
                 .collect();
-            let held_out = run_shared_held_window(asks, wait_window, None, 250);
+            let held_out = run_shared_held_window(asks, wait_window, None, 1500);
             assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
             std::fs::remove_file(&hold).unwrap();
@@ -2403,14 +2367,9 @@ mod harness {
                     "precondition_detail": "load_held=true digest_only=true",
                     "warm_done": warm_done,
                     "held": held_val,
-                    "then": then_val.clone(),
+                    "then": then_val,
                     "counters": counters,
                     "budget": { "kind": "tpl_before_view" },
-                    "expected_tag": "D-FT",
-                    "expected_unit": {
-                        "held": "wait",
-                        "then": then_val,
-                    }
                 }));
             }
         } else {
@@ -2509,21 +2468,8 @@ mod harness {
 
         let mut cases: Vec<Value> = Vec::new();
 
-        // A1a, A1b, A1c (D1: served checkpoint with disk edited while closed).
-        record_a1_variant(
-            &mut cases,
-            "A1a",
-            Some(".tine-test-pause-template-scan"),
-            false,
-            wait_window,
-        );
-        record_a1_variant(
-            &mut cases,
-            "A1b",
-            Some(".tine-test-pause-template-graph"),
-            false,
-            wait_window,
-        );
+        // A1c: served checkpoint with disk edited while closed (warm_done=true;
+        // A1a/A1b race-hold variants leave with Phase A, C2793; A1c must match develop).
         record_a1_variant(&mut cases, "A1c", None, true, wait_window);
 
         // A2 (D-FT: settled templates before any view).
