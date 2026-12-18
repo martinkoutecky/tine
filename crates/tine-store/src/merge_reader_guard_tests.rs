@@ -156,6 +156,11 @@ const CALLS: &[(&str, Option<&str>, &str)] = &[
         "NativeDocument reads only the completed output",
     ),
     (
+        "promotable_first_root_in",
+        Some("& headers [0]"),
+        "Q08 promotion from reader's already-parsed NativeDocument",
+    ),
+    (
         "line_terminator",
         Some("& self . text"),
         "the assembled text's insertion boundary",

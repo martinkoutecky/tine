@@ -590,6 +590,12 @@ export function render_block_html(raw: string, is_org: boolean): string;
 export function __tineReinstantiate(): void;
 
 /**
+ * Native date-token grammar (`tine_query::resolve_date_token`): the
+ * `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+ */
+export function resolve_date_token(tok: string, year: number, month: number, day: number): number | undefined;
+
+/**
  * Shared comparison form; O(text bytes), no graph access.
  */
 export function search_fold(text: string, remove_accents: boolean): string;
@@ -779,6 +785,7 @@ export interface InitOutput {
     readonly reference_target_name: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly removal_refs_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly render_block_html: (a: number, b: number, c: number) => [number, number];
+    readonly resolve_date_token: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly search_fold: (a: number, b: number, c: number) => [number, number];
     readonly search_matches: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly search_query_json: (a: number, b: number, c: number) => [number, number];

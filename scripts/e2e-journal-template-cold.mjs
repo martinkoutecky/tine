@@ -2,8 +2,10 @@
 // today on the realistic 10k graph, on a first launch (no launch checkpoint)
 // and on a second launch (checkpoint present, today's file removed between).
 // Run under xvfb-run. E2E_HOLD_LOAD=1 needs a tine-store/test-faults binary:
-// the initial graph parse is held, so the template must appear before Ready.
-// E2E_BASELINE=1 only records timing (an unchanged app may wait for Ready).
+// the initial graph parse is held, and the template must not appear (nor
+// today's file be written) while it is held: it comes at Ready, from the
+// disk (C2747; Logseq waits for its load too).
+// E2E_BASELINE=1 only records timing.
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -53,15 +55,24 @@ async function launch(label) {
     browser = await remote({ hostname: "127.0.0.1", port, path: "/", logLevel: "error", connectionRetryCount: 1, connectionRetryTimeout: 60000,
       capabilities: { browserName: "wry", "wdio:enforceWebDriverClassic": true, "tauri:options": { application: app } } });
     step.sessionMs = performance.now() - started;
+    const shown = () => browser.execute((needle) => [...document.querySelectorAll(".main-content .block-content-wrapper")]
+      .some((el) => el.textContent.includes(needle)), SENTINEL);
+    if (hold) {
+      // Held: Journals is up, the template waits for Ready. 5 s, never shown.
+      const heldUntil = Date.now() + 5000;
+      while (Date.now() < heldUntil) {
+        if (await shown()) throw new Error("the daily template appeared before Ready");
+        if (fs.existsSync(today)) throw new Error("today's file was written before Ready");
+        await sleep(100);
+      }
+      step.heldMs = performance.now() - started;
+      fs.unlinkSync(pause);
+    }
     await browser.waitUntil(() => browser.execute((needle) => [...document.querySelectorAll(".main-content .block-content-wrapper")]
-      .some((el) => el.textContent.includes(needle)), SENTINEL), { timeout: hold ? 15000 : 180000, interval: 50,
+      .some((el) => el.textContent.includes(needle)), SENTINEL), { timeout: 180000, interval: 50,
       timeoutMsg: "the daily template did not fill today" });
     step.templateMs = performance.now() - started;
     await browser.saveScreenshot(path.join(trial, `${label}-template.png`));
-    if (hold) {
-      step.heldWhenShown = fs.existsSync(pause);
-      fs.unlinkSync(pause);
-    }
     // The save is the audited host write; wait for its bytes, never a sleep.
     const deadline = Date.now() + 60000;
     while (!(fs.existsSync(today) && fs.readFileSync(today, "utf8").includes(SENTINEL))) {

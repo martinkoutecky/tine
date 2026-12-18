@@ -96,7 +96,8 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
         let (send, receive) = mpsc::channel();
         let (store, name) = (Arc::clone(&store), name.to_owned());
         std::thread::spawn(move || {
-            let _ = send.send(tine_ops::journals::absent_journal_id(&store, &name).unwrap());
+            let address = tine_names::persisted_journal(&name);
+            let _ = send.send(store.absent_day_before_view(&address));
         });
         receive.recv_timeout(Duration::from_secs(5))
     };
@@ -143,5 +144,87 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
         "a claimed day is the graph's answer"
     );
     assert_eq!(not_a_day.unwrap(), None, "not a journal day");
+    store.close();
+}
+
+/// Index unit A19 (H4 + H9): the pre-view day answer reads the kind from the
+/// request (`page_address`), so a page-kind ask of a date name answers early
+/// too, while non-date names gate before listing. Every early answer equals
+/// the view's later answer for the same address, both kinds (including
+/// `title::` day owners).
+#[test]
+fn a19_every_early_day_answer_is_the_views_answer_for_both_kinds() {
+    use tine_interface::inventory_wire::{page_address, resolve_name, ResolvedWire};
+    let _integration_guard = crate::integration_lock();
+    let root = tempfile::tempdir().unwrap();
+    for dir in ["pages", "journals", "logseq"] {
+        std::fs::create_dir_all(root.path().join(dir)).unwrap();
+    }
+    std::fs::write(root.path().join("journals/2026_10_18.md"), "- yesterday\n").unwrap();
+    std::fs::write(
+        root.path().join("pages/Owner.md"),
+        "alias:: Oct 19th, 2026\n\n- owns\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.path().join("pages/Oct 20th, 2026.md"),
+        "- a page file named as a day\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.path().join("pages/Titled.md"),
+        "title:: Oct 22nd, 2026\n\n- titled day\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.path().join("pages/Lower.md"),
+        "title:: oct 23rd, 2026\n\n- lower titled day\n",
+    )
+    .unwrap();
+    std::fs::write(root.path().join("pages/Plain.md"), "- plain\n").unwrap();
+    let hold = root.path().join(".tine-test-pause-load");
+    std::fs::write(&hold, "").unwrap();
+    let store = Arc::new(Store::open(root.path(), OpenOptions::default()).unwrap().0);
+    let names = [
+        "Oct 18th, 2026",
+        "Oct 19th, 2026",
+        "Oct 20th, 2026",
+        "Oct 21st, 2026",
+        "oct 21st, 2026",
+        "Oct 22nd, 2026",
+        "Oct 23rd, 2026",
+        "2026_10_21",
+        "2026-10-21",
+        "Owner",
+        "Plain",
+        "Nobody",
+    ];
+    let mut early = Vec::new();
+    for name in names {
+        for journal in [true, false] {
+            let (send, receive) = mpsc::channel();
+            let (store, asked) = (Arc::clone(&store), name.to_owned());
+            std::thread::spawn(move || {
+                let _ = send.send(store.absent_day_before_view(&page_address(&asked, journal)));
+            });
+            early.push((
+                name,
+                journal,
+                receive.recv_timeout(Duration::from_secs(5)).unwrap(),
+            ));
+        }
+    }
+    assert!(matches!(store.is_graph_ready(), Ok(false)), "held");
+    std::fs::remove_file(&hold).unwrap();
+    let view = store.whole_graph_reconciled().unwrap();
+    for (name, journal, early) in early {
+        let late = resolve_name(&view, name, journal);
+        let late_json = serde_json::to_string(&late).unwrap();
+        if let Some(id) = early {
+            let expected =
+                serde_json::to_string(&ResolvedWire::Absent { id: id.to_string() }).unwrap();
+            assert_eq!(late_json, expected, "{name} journal={journal}");
+        }
+    }
     store.close();
 }

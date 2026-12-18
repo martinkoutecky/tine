@@ -38,7 +38,7 @@ import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
-import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
+import { pageByName, blockPageReadOnly, blockWritable, graphRewriteFrozen, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
 import { isSelected, registerOutlineBlankZone, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
@@ -224,8 +224,8 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
   bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
   const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
-  const collapsed = () => sharedCopies ? sharedCopies.folded(props.id, node()?.page) : folded(copy());
-  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : blockPageReadOnly(props.id);
+  const collapsed = () => folded(copy());
+  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : graphRewriteFrozen() || blockPageReadOnly(props.id);
   const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
   const blockFacets = createMemo<Facets>(() => {
     const n = node();
@@ -273,7 +273,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
     id: () => props.id, neighbours: () => props.authorNeighbors,
     // A thread runs through the rows drawn: the first child shown, and a prior sibling's last row (fold state as this surface draws it).
     firstChild: () => (props.forceExpanded || !collapsed()) && sheet().view === null ? outlineChildren()[0] : undefined,
-    folded: id => sharedCopies ? sharedCopies.folded(id) : folded(copyIn(collapseSurface, id)),
+    folded: id => folded(sharedCopies ? sharedCopies(id) : copyIn(collapseSurface, id)),
   });
   const hasCommentIdentity = createMemo(() => author() !== null || bulletless());
   // GH #893: the author mark is a faint tint behind the row's own text. Comments, replies and the
@@ -372,7 +372,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             // Mousedown anywhere in the row (not on a link/chip) arms the same
             // click-or-drag gesture as block content, with an end-of-block caret
             // (the row padding has no text to map). Read-only org pages don't edit.
-            if (!editing() && !blockPageReadOnly(props.id) && takeTextPress(e, "row-padding"))
+            if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
               beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
           }}
         >

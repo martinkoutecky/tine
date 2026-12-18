@@ -746,9 +746,8 @@ export async function ensureJournalTemplateForDay(
       if (!selected) return "deferred";
       const existing = selected.page;
       if (journalHasContent(existing.blocks)) return "ready";
-      // The named lookup: the template graph-wide discovery picks, answered
-      // from the files when they settle it, so an empty today need not wait
-      // for the whole graph (BqbeQ).
+      // The named lookup: the template graph-wide discovery picks, as on
+      // disk (after the launch diff, never the launch checkpoint: C2747).
       const templates = await readOwned(graphOwner(), backend().listTemplates(owner.template));
       if (templates.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
       const tmpl = templates.value.find((t) => t.name === owner.template);

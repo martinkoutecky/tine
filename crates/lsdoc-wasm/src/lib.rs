@@ -1181,6 +1181,14 @@ pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> St
     })
 }
 
+/// Native date-token grammar (`tine_query::resolve_date_token`): the
+/// `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+#[wasm_bindgen]
+pub fn resolve_date_token(tok: &str, year: i32, month: u32, day: u32) -> Option<i32> {
+    tine_query::resolve_date_token(tok, tine_config::date::JournalDate { year, month, day })
+        .and_then(|ord| i32::try_from(ord).ok())
+}
+
 /// Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
 #[wasm_bindgen]
 pub fn query_suffix_json(raw: &str, is_org: bool, base: usize) -> String {
