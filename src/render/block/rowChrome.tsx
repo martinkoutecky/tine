@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { createMemo, type JSX } from "solid-js";
 import { collapsibleDescendantIds } from "../../document";
-import { bulkCollapseTarget, copiesIn, setFolds, type FoldView } from "../../actions";
+import { bulkCollapseTarget, copiesIn, folded, setFolds, type FoldView } from "../../actions";
 import { acceptsPluginColor, type PluginSettingValue } from "../../plugins";
 
 // Row chrome of `Block` that only some rows need, split out so `Block.tsx` (over
@@ -58,7 +58,7 @@ export function rowDecorationClasses(threadLines: ThreadLineDecoration): Record<
  *  walk stays memoized only for containers that render this control. */
 export function CollapseAllBorder(props: { id: string; view: FoldView | null; copyOf?: ReturnType<typeof copiesIn> }): JSX.Element {
   const collapsibleDescendants = createMemo(() => collapsibleDescendantIds(props.id));
-  const hasCollapsedDescendant = createMemo(() => { const copyOf = props.copyOf ?? copiesIn(props.view); return !bulkCollapseTarget(collapsibleDescendants(), (id) => copyOf.folded(id)); });
+  const hasCollapsedDescendant = createMemo(() => { const copyOf = props.copyOf ?? copiesIn(props.view); return !bulkCollapseTarget(collapsibleDescendants(), (id) => folded(copyOf(id))); });
   const toggleCollapsedDescendants = () => {
     const ids = collapsibleDescendants(), copyOf = props.copyOf ?? copiesIn(props.view);
     if (ids.length) setFolds(ids.map((id) => copyOf(id)), !hasCollapsedDescendant(), "collapse-descendants");

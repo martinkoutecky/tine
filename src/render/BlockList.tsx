@@ -23,7 +23,7 @@ import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
 import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";
-import { copiesIn, registerOutlineBlankZone } from "../actions";
+import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;
 const WINDOW_AT = 80;
@@ -129,7 +129,7 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
     const size = (id: string): number => {
       const n = node(id);
       let count = 1;
-      if (n && n.children.length && !copyOf.folded(id, n.page, n.collapsed)) for (const child of n.children) {
+      if (n && n.children.length && !folded(copyOf(id, n.page), n.collapsed)) for (const child of n.children) {
         count += size(child);
         if (count > WINDOW_AT) break;
       }
@@ -166,7 +166,7 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
   return {
     get each() { return entries(); },
     children: (entry: OutlineEntry): JSX.Element => typeof entry === "string"
-      ? renderRow(entry) : <WindowedList groups={entry.groups} render={renderRow} folds={() => copyOf.folded} />,
+      ? renderRow(entry) : <WindowedList groups={entry.groups} render={renderRow} folds={() => (id, page, stored) => folded(copyOf(id, page), stored)} />,
   };
 }
 
