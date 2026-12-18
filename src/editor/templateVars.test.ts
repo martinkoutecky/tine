@@ -40,6 +40,10 @@ describe("applyTemplateVars", () => {
     t.setDate(t.getDate() + 3);
     expect(applyTemplateVars("<% date: +3d %>")).toBe(`[[${journalTitle(t)}]]`);
     expect(applyTemplateVars("<% date: 2026-07-01 %>")).toBe(`[[${journalTitle(new Date(2026, 6, 1))}]]`);
+    // Full English month names resolve like the Rust engine.
+    expect(applyTemplateVars("<% date: June 16th, 2026 %>")).toBe("[[Jun 16th, 2026]]");
+    expect(applyTemplateVars("<% date: JUNE 16th, 2026 %>")).toBe("[[Jun 16th, 2026]]");
+    expect(applyTemplateVars("<% date:June 16th, 2026 %>")).toBe("[[Jun 16th, 2026]]");
     // An impossible date is left verbatim, not silently rolled to a wrong day.
     expect(applyTemplateVars("<% date: 2026-02-31 %>")).toBe("<% date: 2026-02-31 %>");
   });

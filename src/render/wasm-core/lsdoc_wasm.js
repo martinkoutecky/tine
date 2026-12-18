@@ -2790,6 +2790,22 @@ function __tine_raw_render_block_html(raw, is_org) {
 }
 
 /**
+ * Native date-token grammar (`tine_query::resolve_date_token`): the
+ * `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+ * @param {string} tok
+ * @param {number} year
+ * @param {number} month
+ * @param {number} day
+ * @returns {number | undefined}
+ */
+function __tine_raw_resolve_date_token(tok, year, month, day) {
+    const ptr0 = passStringToWasm0(tok, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.resolve_date_token(ptr0, len0, year, month, day);
+    return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+}
+
+/**
  * Shared comparison form; O(text bytes), no graph access.
  * @param {string} text
  * @param {boolean} remove_accents
@@ -3600,6 +3616,7 @@ export const raw_byte_of_editor = __tineGuard("raw_byte_of_editor", __tine_raw_r
 export const reference_target_name = __tineGuard("reference_target_name", __tine_raw_reference_target_name);
 export const removal_refs_json = __tineGuard("removal_refs_json", __tine_raw_removal_refs_json);
 export const render_block_html = __tineGuard("render_block_html", __tine_raw_render_block_html);
+export const resolve_date_token = __tineGuard("resolve_date_token", __tine_raw_resolve_date_token);
 export const search_fold = __tineGuard("search_fold", __tine_raw_search_fold);
 export const search_matches = __tineGuard("search_matches", __tine_raw_search_matches);
 export const search_query_json = __tineGuard("search_query_json", __tine_raw_search_query_json);

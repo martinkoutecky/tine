@@ -107,7 +107,6 @@ readImageMetaSpans
 registryRowFor
 removeAt
 replaceAt
-resolveDateToken
 resultDrafts  # why: membership tracks active result editors; batch-crate-wfeatures-F1c
 resultTruncated  # why: query execution shares the truncation check; batch-query
 retainResultDraft  # why: references and sheets retain active editors; batch-crate-wfeatures-F1c
