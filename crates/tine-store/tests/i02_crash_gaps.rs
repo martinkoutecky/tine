@@ -318,7 +318,7 @@ fn crash_graph_restore_worker() {
             bytes: std::fs::read(root.join("snapshot").join(rel)).unwrap(),
         })
         .collect();
-    let _ = store.restore(tine_store::EditKind::ReplacePage, files, Some(&[]));
+    let _ = store.restore(tine_store::EditKind::ReplacePage, files, Some((&[], false)));
     panic!("I-2: graph restore fault did not abort; exemplar Store::restore");
 }
 

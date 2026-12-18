@@ -1040,7 +1040,7 @@ fn graph_restore_places_text_anywhere_and_retires_by_the_recorded_scope() {
                 ),
                 input(&snapshot.join("Kept.md"), Area::Graph, "pages/Kept.md"),
             ],
-            Some(&recorded),
+            Some((&recorded, false)),
         )
         .unwrap();
     assert_eq!(report.restored, 3);
@@ -1087,10 +1087,15 @@ fn graph_restore_refuses_text_outside_its_recorded_scope() {
     fs::write(&source, "new").unwrap();
     let recorded = ["private".to_owned()];
     for (area, rel, scope) in [
-        (Area::Pages, "New.md", Some(&recorded[..])),
-        (Area::Graph, "private/New.md", Some(&recorded[..])),
-        (Area::Graph, "assets/New.md", Some(&[][..])),
-        (Area::Graph, "logseq/.tine-trash/New.md", Some(&[][..])),
+        (Area::Pages, "New.md", Some((&recorded[..], false))),
+        (Area::Graph, "private/New.md", Some((&recorded[..], false))),
+        (Area::Graph, "assets/New.md", Some((&[][..], false))),
+        (
+            Area::Graph,
+            "logseq/.tine-trash/New.md",
+            Some((&[][..], false)),
+        ),
+        (Area::Graph, "New.md", Some((&[][..], true))),
         (Area::Graph, "New.md", None),
     ] {
         assert!(store

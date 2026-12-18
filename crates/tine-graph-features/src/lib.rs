@@ -10,7 +10,6 @@ mod test_support;
 // share) are native only: the browser build (wasm32) reads what they wrote.
 #[cfg(not(target_arch = "wasm32"))]
 mod build_graph;
-pub mod config_problem;
 mod macro_budget;
 mod output_comments;
 pub mod print;

@@ -5,6 +5,7 @@ import { pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { pageIdentityKey } from "../pageIdentity";
@@ -31,7 +32,7 @@ afterEach(() => {
   resetTabsToJournals();
   resetPageIndex();
   setGraphMeta(null);
-  setJournalFormats(null, null);
+  setJournalFormats(GRAPH_CONFIG_DEFAULTS.journal_page_title_format, GRAPH_CONFIG_DEFAULTS.journal_file_name_format);
   setToasts([]);
   vi.restoreAllMocks();
   document.body.replaceChildren();

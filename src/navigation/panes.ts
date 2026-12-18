@@ -171,12 +171,10 @@ export function mainRouter(): PaneRouter {
   return paneRouter("main");
 }
 
-/** The router of `windowId`'s focused pane (the current window by default): a saved layout's legacy "pdf"
- *  pane counts as main, and a focused id with no router as the window's first pane. Read as `current()`
- *  outside src/navigation/. */
+/** The router of `windowId`'s focused pane (the current window by default); a focused id with no router
+ *  falls back to the window's first pane. Read as `current()` outside src/navigation/. */
 export function focusedRouter(windowId = currentLayoutWindowId()): PaneRouter {
   const paneId = focusedPaneId(windowId);
-  if (paneId === "pdf") return mainRouter();
   return routers.has(paneId) ? paneRouter(paneId) : paneRouter(firstPaneId(layoutRoot(windowId)) ?? "main");
 }
 

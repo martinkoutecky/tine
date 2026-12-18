@@ -214,12 +214,6 @@ fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
     block_regions::reference_target_name(kind, value, &text, is_org)
 }
 
-fn tag_name(children: &[Inline]) -> String {
-    let mut value = String::new();
-    bare_inline_text(children, &mut value);
-    value
-}
-
 fn push_explicit(
     projection: &mut Collector<'_>,
     name: String,
@@ -338,7 +332,7 @@ fn walk_inlines(
                 let next = projection.source.explicit.len();
                 push_explicit(
                     projection,
-                    tag_name(children),
+                    crate::render::tag_text(children),
                     span.as_ref(),
                     mapper,
                     raw_len,

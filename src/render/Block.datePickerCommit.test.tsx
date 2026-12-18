@@ -4,6 +4,7 @@ import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
 import { startEditing, endEdit } from "../editorController";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalTitle, localCalendarDate, setJournalTitleFormat } from "../journal";
 import { initParser } from "./parse";
 import { loadSingle } from "../document/workingSet";
@@ -16,7 +17,7 @@ beforeAll(() => initParser());
 afterEach(() => {
   mounted?.(); mounted = undefined;
   closeDatePicker(); endEdit("page-navigation"); resetStore(); clearTransientLayersForTest();
-  document.body.innerHTML = ""; setJournalTitleFormat(null); vi.restoreAllMocks();
+  document.body.innerHTML = ""; setJournalTitleFormat(GRAPH_CONFIG_DEFAULTS.journal_page_title_format); vi.restoreAllMocks();
 });
 const key = (value: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }));
 async function slash(label: "Scheduled" | "Deadline" | "Date picker" | "Tomorrow" | "Yesterday", existing = "", format: "md" | "org" = "md") {

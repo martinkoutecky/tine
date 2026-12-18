@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.
+- Clicking a block Favorite on the page that holds the block zooms in place and adds a step to Back history; on a pinned tab it no longer opens a new tab.
+- A right-sidebar card opened on a page file whose file was retitled or renamed in case outside Tine now shows the page instead of an empty card, and follows the new title like an open page does.
 - When you middle-click a page link or Favorite, the background tab keeps the name you clicked. If an alias moves to another page before you switch to the tab, it opens the new owner (596620e22, 56e7dcebf).
 - Opening a favorite follows its saved name, including journal dates and aliases. Page embeds show live journal edits, and **Open source** opens the file shown in the embed.
 - When a block appears twice, Find highlights and scrolls to the same copy. If the match moves, single Replace asks you to check it and try again (GH #208).

@@ -16,6 +16,7 @@ import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalClock, journalTitle, setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { current } from "../navigation";
@@ -129,7 +130,7 @@ it("opens the selected file without a save and writes November 9 only after typi
     resetTabsToJournals();
     resetStore();
     setGraphMeta(null);
-    setJournalFormats(null, null);
+    setJournalFormats(GRAPH_CONFIG_DEFAULTS.journal_page_title_format, GRAPH_CONFIG_DEFAULTS.journal_file_name_format);
     setToasts([]);
   }
 });

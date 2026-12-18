@@ -81,7 +81,7 @@ impl BrowserGraph {
 
     /// The config read problem of the desktop `load_graph` answer, or null.
     pub fn config_problem_json(&self) -> Result<String, JsValue> {
-        wire(tine_graph_features::config_problem::config_problem(
+        wire(tine_interface::config_problem::config_problem(
             self.view.config(),
         ))
     }

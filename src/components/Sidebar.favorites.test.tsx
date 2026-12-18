@@ -11,6 +11,8 @@ import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
 import { current } from "../navigation";
+import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
+import { setNavReuseTabs } from "../navSettings";
 import { Sidebar } from "./Sidebar";
 import { ContextMenu } from "../render/ContextMenu";
 
@@ -96,6 +98,87 @@ describe("favorites arrangement in the sidebar", () => {
       expect(complete).toHaveBeenCalledOnce();
       expect(configWrites.flatMap(([names]) => names)).not.toContain(`((${uuid}))`);
     } finally { dispose(); }
+  });
+
+  describe("block favorite here-zoom", () => {
+    const uuid = "57000000-0000-4000-8000-000000000042";
+
+    async function mountBlockFavorite(sourcePage: string, sourcePath: string) {
+      vi.spyOn(backend(), "getPage").mockImplementation(async (name: string) => {
+        if (name === "Favorites") {
+          return {
+            name: "Favorites", kind: "page", title: "Favorites", id: "pages/Favorites.md", rev: "1", format: "md",
+            pre_block: "tine/favorites:: true", blocks: [{ id: "fav-row", raw: `((${uuid}))`, children: [], collapsed: false }],
+          };
+        }
+        return null;
+      });
+      vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{
+        page: sourcePage, kind: "page", path: sourcePath,
+        blocks: [{ id: uuid, raw: "Favorite target block", children: [], collapsed: false }],
+      }]);
+      const root = document.createElement("div");
+      document.body.appendChild(root);
+      const dispose = render(() => <Sidebar />, root);
+      seedFavorites([], "Favorites");
+      await vi.waitFor(() => expect(root.querySelector("#sidebar-favorites-list")?.textContent).toContain("Favorite target block"));
+      const row = root.querySelector<HTMLElement>("#sidebar-favorites-list .nav-page")!;
+      return { root, dispose, row };
+    }
+
+    it("pushes the block zoom onto Back history when already on the source page", async () => {
+      setNavReuseTabs(true);
+      resetPaneLayoutToSingle({
+        tabs: [{
+          history: [
+            { kind: "journals" },
+            { kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" },
+          ],
+          pos: 1,
+          pinned: false,
+        }],
+        activeIndex: 0,
+      });
+      const { dispose, row } = await mountBlockFavorite("Alpha", "pages/Alpha.md");
+      try {
+        row.click();
+        await settle();
+        const tabs = paneRouter("main").tabs();
+        expect(tabs).toHaveLength(1);
+        expect(tabs[0].pos).toBe(2);
+        expect(tabs[0].history).toEqual([
+          { kind: "journals" },
+          { kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" },
+          { kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md", block: uuid },
+        ]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it("zooms in the active tab without overwriting another tab holding the whole source page under navReuseTabs", async () => {
+      setNavReuseTabs(true);
+      resetPaneLayoutToSingle({
+        tabs: [
+          { history: [{ kind: "page", name: "Other", pageKind: "page" }], pos: 0, pinned: false },
+          { history: [{ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" }], pos: 0, pinned: false },
+        ],
+        activeIndex: 0,
+      });
+      const { dispose, row } = await mountBlockFavorite("Alpha", "pages/Alpha.md");
+      try {
+        row.click();
+        await settle();
+        const tabs = paneRouter("main").tabs();
+        expect(tabs).toHaveLength(2);
+        expect(paneRouter("main").activeId()).toBe(tabs[0].id);
+        expect(tabs[0].pos).toBe(1);
+        expect(tabs[0].history[1]).toEqual({ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md", block: uuid });
+        expect(tabs[1].history).toEqual([{ kind: "page", name: "Alpha", pageKind: "page", path: "pages/Alpha.md" }]);
+      } finally {
+        dispose();
+      }
+    });
   });
   it("reorders by a vertical drag and persists membership only, for a flat list", async () => {
     const { dispose, rows, layoutRows } = mount();

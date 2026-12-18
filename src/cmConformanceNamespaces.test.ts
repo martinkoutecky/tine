@@ -64,7 +64,11 @@ const list = (keys: Iterable<string>) => `[${[...keys].sort().join(", ")}]`;
 async function runCase(c: Case): Promise<string[]> {
   backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   await (await import("./render/parse")).initParser();
-  (await import("./journal")).setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
+  const { GRAPH_CONFIG_DEFAULTS } = await import("./graphConfigDefaults.gen");
+  (await import("./journal")).setJournalFormats(
+    c.journalTitleFormat ?? GRAPH_CONFIG_DEFAULTS.journal_page_title_format,
+    c.journalFileFormat ?? GRAPH_CONFIG_DEFAULTS.journal_file_name_format,
+  );
   const index = await import("./pageIndex");
   // Each graph gets fresh inventory state without reinitializing the module tree.
   index.resetPageIndex();

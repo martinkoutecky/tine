@@ -630,15 +630,16 @@ pub(crate) fn write_page_in_turn(
             || planned.doc.pre_block.as_deref().map(str::trim_end)
                 != reparsed.pre_block.as_deref().map(str::trim_end)
         {
-            if !is_org(&planned.doc)
-                && planned.doc.pre_block.as_deref().unwrap_or("").is_empty()
-                && planned.doc.blocks.first().is_some_and(|b| {
-                    b.children.is_empty()
-                        && tine_text::page_header::is_page_header_candidate(
-                            b.raw.trim_end_matches(['\n', '\r']),
-                        )
-                })
-                && reparsed.pre_block.is_some()
+            let d = &planned.doc;
+            let first = d
+                .blocks
+                .first()
+                .map(|b| (b.raw.as_str(), !b.children.is_empty()));
+            if tine_text::page_header::promotable_first_root(
+                d.pre_block.as_deref(),
+                first,
+                is_org(d),
+            ) && reparsed.pre_block.is_some()
             {
                 return Err(refused(
                     "page-properties",

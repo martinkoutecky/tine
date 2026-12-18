@@ -19,6 +19,7 @@ pub fn tine_config::date::JournalDate::add_months(&self, i64) -> tine_config::da
 pub fn tine_config::date::JournalDate::file_stem(&self) -> alloc::string::String
 pub fn tine_config::date::JournalDate::from_days(i64) -> tine_config::date::JournalDate
 pub fn tine_config::date::JournalDate::from_file_stem(&str) -> core::option::Option<tine_config::date::JournalDate>
+pub fn tine_config::date::JournalDate::from_iso(&str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalDate::from_ordinal(i64) -> tine_config::date::JournalDate
 pub fn tine_config::date::JournalDate::from_title(&str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalDate::local_utc_offset_now() -> (i32, i64)
@@ -60,7 +61,6 @@ pub fn tine_config::date::JournalFormat::title_format(&self) -> &str
 pub fn tine_config::date::JournalFormat::writes_stem(&self, tine_config::date::JournalDate, &str) -> bool
 impl core::clone::Clone for tine_config::date::JournalFormat
 pub fn tine_config::date::JournalFormat::clone(&self) -> tine_config::date::JournalFormat
-pub const tine_config::date::DEFAULT_TITLE_FORMAT: &str
 pub fn tine_config::date::utc_backup_stamp() -> alloc::string::String
 pub mod tine_config::edit
 pub fn tine_config::edit::check_root(&str) -> std::io::error::Result<()>
@@ -182,7 +182,7 @@ pub fn tine_config::Config::over_read_limit() -> tine_config::Config
 pub fn tine_config::Config::parse(&str) -> tine_config::Config
 pub fn tine_config::Config::parse_for_publication(&str) -> core::option::Option<Self>
 pub fn tine_config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_base::edn::Edn)>
-pub fn tine_config::Config::with_recorded_hidden(&self, &[alloc::string::String]) -> tine_config::Config
+pub fn tine_config::Config::with_recorded_hidden(&self, &[alloc::string::String], bool) -> tine_config::Config
 impl core::clone::Clone for tine_config::Config
 pub fn tine_config::Config::clone(&self) -> tine_config::Config
 impl core::default::Default for tine_config::Config
@@ -227,6 +227,7 @@ impl tine_config::ParseConfig
 pub fn tine_config::ParseConfig::default_ref() -> &'static Self
 pub fn tine_config::ParseConfig::from_config(&tine_config::Config) -> tine_config::ParseConfig
 pub fn tine_config::ParseConfig::journal_format(&self) -> tine_config::date::JournalFormat
+pub fn tine_config::ParseConfig::parse_title(&self, &str) -> core::option::Option<tine_config::date::JournalDate>
 impl core::clone::Clone for tine_config::ParseConfig
 pub fn tine_config::ParseConfig::clone(&self) -> tine_config::ParseConfig
 impl core::cmp::Eq for tine_config::ParseConfig

@@ -95,15 +95,15 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             let mut next = doc.clone();
             // A headerless Markdown file can still carry OG's first-bullet header.
             // Canonicalize that existing header exactly as the store does on save.
-            if doc.format == Format::Md
-                && doc.pre_block.as_deref().unwrap_or("").is_empty()
-                && doc.blocks.first().is_some_and(|b| {
-                    b.children.is_empty()
-                        && tine_text::page_header::is_page_header_candidate(
-                            b.raw.trim_end_matches(['\n', '\r']),
-                        )
-                })
-            {
+            let first = doc
+                .blocks
+                .first()
+                .map(|b| (b.raw.as_str(), !b.children.is_empty()));
+            if tine_text::page_header::promotable_first_root(
+                doc.pre_block.as_deref(),
+                first,
+                doc.format == Format::Org,
+            ) {
                 next.pre_block = Some(next.blocks.remove(0).raw);
             }
             let parts = tine_text::page_property_edit::set(
