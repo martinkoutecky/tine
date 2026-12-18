@@ -453,3 +453,54 @@ fn sort_inventory(entries: &mut [InventoryEntry]) {
         )
     });
 }
+
+#[cfg(test)]
+mod alias_inventory_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn full_inventory_deduplicates_aliases_and_preserves_ref_and_date_spellings() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        fs::write(
+            dir.path().join("pages/Alpha.md"),
+            "alias:: Shared, 2026-11-09\n\n- alpha\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pages/Beta.md"),
+            "alias:: shared\n\n- beta\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pages/0Refs.md"),
+            "- see [[ShArEd]] and [[2026-11-09]]\n",
+        )
+        .unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let whole = store.whole_graph().unwrap();
+        let inv = whole.inventory(InventoryScope::All);
+        let shared: Vec<_> = inv
+            .0
+            .iter()
+            .filter(|e| tine_names::page_key(&e.name).as_str() == "shared")
+            .collect();
+        assert_eq!(shared.len(), 1, "case-variant alias must emit one row");
+        assert_eq!(
+            shared[0].name, "ShArEd",
+            "non-date alias adopts reference spelling"
+        );
+        let dated: Vec<_> = inv
+            .0
+            .iter()
+            .filter(|e| e.day == Some(Day::from_ordinal(20261109).unwrap()))
+            .collect();
+        assert_eq!(dated.len(), 1);
+        assert_eq!(
+            dated[0].name, "Nov 9th, 2026",
+            "date-shaped alias keeps its canonical day title"
+        );
+        store.close();
+    }
+}

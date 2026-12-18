@@ -18,14 +18,9 @@ impl Store {
         let active = if let Some(snapshot) = snapshot {
             snapshot.names.journal_feed_active(day)
         } else {
-            let dir = &self.graph.config.journals_dir;
-            let page_first = self.graph.find_claimants(&title, PageKind::Page);
-            let journal_first = self.graph.find_claimants(&title, PageKind::Journal);
-            page_first
+            self.graph
+                .find_claimants(&title, PageKind::Journal)
                 .first()
-                .into_iter()
-                .chain(journal_first.first())
-                .min_by(|a, b| tine_names::compare_page_claimants(dir, a, b))
                 .is_none_or(holds_day)
         };
         active.then(|| self.day_file_or_proposal(day))

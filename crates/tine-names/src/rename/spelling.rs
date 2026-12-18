@@ -604,3 +604,281 @@ fn markdown_escaped(to: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod link_extent_probe_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// Exact copy of develop's deleted link-extent helper (test oracle only).
+    fn legacy_extent(node: &str, org: bool) -> Option<Range<usize>> {
+        if node.len() < 4 {
+            return None;
+        }
+        if org {
+            return Some(2..node.find("][").unwrap_or(node.len() - 2));
+        }
+        if node.starts_with("[[") {
+            return Some(2..node.len() - 2);
+        }
+        let split = node.rfind("](")?;
+        let target = node.get(split + 2..node.len() - 1)?;
+        let lead = target.len() - target.trim_start().len();
+        let start = split + 2 + lead + 2;
+        Some(start..start + target.trim().len().checked_sub(4)?)
+    }
+
+    #[test]
+    fn dest_span_rename_equivalence_matrix_has_zero_regressions() {
+        let md_wrappers: &[(&str, &str, &str)] = &[
+            ("plain", "", ""),
+            ("after_line", "first line\n", ""),
+            ("blockquote", "> ", ""),
+            ("bullet", "- ", ""),
+            ("ordered", "1. ", ""),
+            ("table", "| a | ", " |"),
+            ("heading", "# ", ""),
+            ("bold", "**", "**"),
+            ("italic", "*", "*"),
+            ("crlf", "line1\r\n", "\r\nline2"),
+            ("prop_tags", "tags:: ", ""),
+            ("prop_ref", "ref:: ", ""),
+            ("prop_body", "title:: Page\n", ""),
+            ("unicode_pre", "αβγ ", " δ"),
+            ("two_links", "[[a]] and ", " and [[b]]"),
+            ("after_code", "`code` ", ""),
+            ("in_quote_crlf", "> first\r\n> ", ""),
+            ("in_list_sub", "- top\n  - ", ""),
+            ("md_begin_quote", "#+BEGIN_QUOTE\n", "\n#+END_QUOTE"),
+        ];
+        let md_shapes: &[(&str, &str)] = &[
+            ("wikilink", "[[x]]"),
+            ("wikilink_spaces", "[[ x ]]"),
+            ("wikilink_slash", "[[a/x]]"),
+            ("wikilink_unicode", "[[x]]"),
+            ("wikilink_esc_bracket", r"[[x\]]]"),
+            ("wikilink_trailing_bs", r"[[x\]]"),
+            ("md_pageref", "[l]([[x]])"),
+            ("md_pageref_spaces", "[l]( [[x]] )"),
+            ("md_pageref_lead_space", "[l]( [[x]])"),
+            ("md_pageref_trail_space", "[l]([[x]] )"),
+            ("md_pageref_tabs", "[l](\t[[x]]\t)"),
+            ("md_pageref_title", r#"[l]([[x]] "t")"#),
+            ("md_pageref_meta", "[l]([[x]]){:a 1}"),
+            ("md_pageref_title_meta", r#"[l]([[x]] "t"){:a 1}"#),
+            ("md_pageref_space_meta", "[l]( [[x]] ){:a 1}"),
+            ("md_pageref_angle", "[l](<[[x]]>)"),
+            ("md_pageref_angle_title", r#"[l](<[[x]]> "t")"#),
+            ("md_pageref_angle_meta", "[l](<[[x]]>){:a 1}"),
+            ("md_pageref_img", "![l]([[x]])"),
+            ("md_pageref_img_spaces", "![l]( [[x]] )"),
+            ("md_pageref_empty_label", "[]([[x]])"),
+            ("md_pageref_empty_label_spaces", "[]( [[x]] )"),
+            ("md_pageref_esc_label", r"[a\]b]([[x]])"),
+            ("md_pageref_esc_label_spaces", r"[a\]b]( [[x]] )"),
+            ("md_pageref_nested_label", "[**l**]([[x]])"),
+            ("md_pageref_nested_label_spaces", "[**l**]( [[x]] )"),
+            ("tag_bracket", "#[[x]]"),
+            ("tag_md_link", "#[l]([[x]])"),
+            ("embed", "{{embed [[x]]}}"),
+            ("macro_arg", "{{renderer [[x]]}}"),
+        ];
+        let org_wrappers: &[(&str, &str, &str)] = &[
+            ("org_plain", "", ""),
+            ("org_after_line", "first line\n", ""),
+            ("org_heading", "* ", ""),
+            ("org_list", "- ", ""),
+            ("org_quote", "#+BEGIN_QUOTE\n", "\n#+END_QUOTE"),
+            ("org_crlf", "first\r\n", "\r\nsecond"),
+            ("org_table", "| a | ", " |"),
+            ("org_prop_tags", ":PROPERTIES:\n:tags: ", "\n:END:"),
+            ("org_prop_ref", ":PROPERTIES:\n:ref: ", "\n:END:"),
+            ("org_unicode_pre", "αβγ ", " δ"),
+        ];
+        let org_shapes: &[(&str, &str)] = &[
+            ("org_wikilink", "[[x]]"),
+            ("org_labeled", "[[x][l]]"),
+            ("org_labeled_bracket", "[[x][a]b]]"),
+            ("org_wrapped", "[[ [[x]] ]]"),
+            ("org_wrapped_labeled", "[[ [[x]] ][l]]"),
+            ("org_tag_bracket", "#[[x]]"),
+            ("org_embed", "{{embed [[x]]}}"),
+            ("org_esc", r"[[x\]]"),
+        ];
+
+        let mut total_sites = 0usize;
+        let mut by_class: BTreeMap<(bool, String), (usize, usize, usize, usize, usize)> =
+            BTreeMap::new();
+        let mut regressions: Vec<String> = Vec::new();
+
+        let mut run_case = |org: bool,
+                            wname: &str,
+                            pre: &str,
+                            suf: &str,
+                            sname: &str,
+                            shape: &str| {
+            let raw = format!("{pre}{shape}{suf}");
+            let mut block = tine_text::doc::DocBlock::new(&raw);
+            block.set_org(org);
+            let source = block.read_for_rename();
+            for r in &source.explicit {
+                if r.rule != "explicit_link" || !r.name.contains('x') {
+                    continue;
+                }
+                let node = &raw[r.range.clone()];
+                if node.starts_with("file:") || node.contains("(file:") || node.contains(".md)") {
+                    continue;
+                }
+                total_sites += 1;
+                let branch_rel = r
+                    .slot
+                    .run()
+                    .filter(|run| run.start >= r.range.start && run.end <= r.range.end)
+                    .map(|run| run.start - r.range.start..run.end - r.range.start);
+                let dev_rel = legacy_extent(node, org);
+                let branch_ok = branch_rel
+                    .as_ref()
+                    .and_then(|run| reference_spelling(node, run.clone(), "y", org, r.rule, &[]))
+                    .is_some();
+                let dev_ok = dev_rel
+                    .as_ref()
+                    .and_then(|run| reference_spelling(node, run.clone(), "y", org, r.rule, &[]))
+                    .is_some();
+                let entry = by_class.entry((org, sname.to_owned())).or_default();
+                entry.0 += 1;
+                if dev_rel != branch_rel {
+                    entry.1 += 1;
+                }
+                if dev_ok && !branch_ok {
+                    entry.2 += 1;
+                    regressions.push(format!(
+                        "REGRESSION org={org} wrapper={wname} shape={sname} node={node:?} dev={dev_rel:?} branch={branch_rel:?}"
+                    ));
+                } else if !dev_ok && branch_ok {
+                    entry.3 += 1;
+                } else if dev_rel != branch_rel && !dev_ok && !branch_ok {
+                    entry.4 += 1;
+                }
+            }
+        };
+
+        for (wname, pre, suf) in md_wrappers {
+            for (sname, shape) in md_shapes {
+                run_case(false, wname, pre, suf, sname, shape);
+            }
+        }
+        for (wname, pre, suf) in org_wrappers {
+            for (sname, shape) in org_shapes {
+                run_case(true, wname, pre, suf, sname, shape);
+            }
+        }
+
+        // Also probe property_refs::members directly across all grammars.
+        let mut prop_sites = 0usize;
+        let mut prop_by_class: BTreeMap<(bool, String), (usize, usize, usize, usize, usize)> =
+            BTreeMap::new();
+        for (org, shapes) in [(false, md_shapes), (true, org_shapes)] {
+            for grammar in [
+                tine_text::property_refs::Grammar::Linkable,
+                tine_text::property_refs::Grammar::Parsed,
+                tine_text::property_refs::Grammar::Literal,
+            ] {
+                for (sname, shape) in shapes {
+                    for m in tine_text::property_refs::members(shape, org, grammar) {
+                        if m.kind != tine_text::property_refs::Kind::Link || !m.name.contains('x') {
+                            continue;
+                        }
+                        prop_sites += 1;
+                        let node = &shape[m.token.clone()];
+                        let branch_rel = m
+                            .run
+                            .filter(|run| run.start >= m.token.start && run.end <= m.token.end)
+                            .map(|run| run.start - m.token.start..run.end - m.token.start);
+                        let dev_rel = legacy_extent(node, org);
+                        let branch_ok = branch_rel
+                            .as_ref()
+                            .and_then(|run| {
+                                reference_spelling(
+                                    node,
+                                    run.clone(),
+                                    "y",
+                                    org,
+                                    "explicit_link",
+                                    &[],
+                                )
+                            })
+                            .is_some();
+                        let dev_ok = dev_rel
+                            .as_ref()
+                            .and_then(|run| {
+                                reference_spelling(
+                                    node,
+                                    run.clone(),
+                                    "y",
+                                    org,
+                                    "explicit_link",
+                                    &[],
+                                )
+                            })
+                            .is_some();
+                        let entry = prop_by_class.entry((org, (*sname).to_owned())).or_default();
+                        entry.0 += 1;
+                        if dev_rel != branch_rel {
+                            entry.1 += 1;
+                        }
+                        if dev_ok && !branch_ok {
+                            entry.2 += 1;
+                            regressions.push(format!(
+                                "PROP REGRESSION org={org} grammar={grammar:?} shape={sname} node={node:?} dev={dev_rel:?} branch={branch_rel:?}"
+                            ));
+                        } else if !dev_ok && branch_ok {
+                            entry.3 += 1;
+                        } else if dev_rel != branch_rel && !dev_ok && !branch_ok {
+                            entry.4 += 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        eprintln!(
+            "TOTAL sites probed: {} (body/walk={}, property_refs={})",
+            total_sites + prop_sites,
+            total_sites,
+            prop_sites
+        );
+        for ((org, sname), (sites, diff_ext, reg, fix, both_ref)) in &by_class {
+            if *diff_ext > 0 || *reg > 0 || *fix > 0 || *both_ref > 0 {
+                eprintln!(
+                    "  walk org={org} shape={sname}: sites={sites} diff_ext={diff_ext} reg={reg} fix={fix} both_refused={both_ref}"
+                );
+            }
+        }
+        for ((org, sname), (sites, diff_ext, reg, fix, both_ref)) in &prop_by_class {
+            if *diff_ext > 0 || *reg > 0 || *fix > 0 || *both_ref > 0 {
+                eprintln!(
+                    "  prop org={org} shape={sname}: sites={sites} diff_ext={diff_ext} reg={reg} fix={fix} both_refused={both_ref}"
+                );
+            }
+        }
+        assert!(
+            regressions.is_empty(),
+            "Found {} rename regressions:\n{}",
+            regressions.len(),
+            regressions.join("\n")
+        );
+        // Space-padded Markdown links must rename to [[y]] in every wrapper.
+        assert_eq!(
+            reference_spelling("[l]( [[x]] )", 7..8, "y", false, "explicit_link", &[]).as_deref(),
+            Some("y")
+        );
+        let block = tine_text::doc::DocBlock::new("> [l]( [[x]] )");
+        let source = block.read_for_rename();
+        let site = source
+            .explicit
+            .iter()
+            .find(|r| r.rule == "explicit_link")
+            .unwrap();
+        assert_eq!(&"> [l]( [[x]] )"[site.slot.run().unwrap().clone()], "x");
+    }
+}

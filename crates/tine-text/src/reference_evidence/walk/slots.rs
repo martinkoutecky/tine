@@ -74,9 +74,18 @@ pub(super) fn link(
     let range = &reference.range;
     let label_name = matches!(url, Url::File { .. });
     if !label_name {
-        let extent = dest_span
+        let mut extent = dest_span
             .and_then(|d| mapper.map(&d.span(), raw.len()))
             .unwrap_or_else(|| range.clone());
+        if matches!(url, Url::Search { v } if v.trim().starts_with("[[") && v.trim().ends_with("]]"))
+        {
+            let slice = &raw[extent.clone()];
+            let trimmed = slice.trim();
+            if trimmed.starts_with("[[") && trimmed.ends_with("]]") && trimmed.len() >= 4 {
+                let lead = slice.len() - slice.trim_start().len();
+                extent = extent.start + lead + 2..extent.start + lead + trimmed.len() - 2;
+            }
+        }
         return NameSlot::whole(extent);
     }
     let node = &raw[range.clone()];

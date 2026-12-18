@@ -703,3 +703,81 @@ fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_m
         "{html}"
     );
 }
+
+#[test]
+fn publish_graph_matches_favorites_and_welcome_by_page_key() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    fs::write(
+        dir.path().join("pages/Welcome.md"),
+        "title:: /Welcome to Tine/\npublic:: true\n\n- Welcome home body\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Mixed.md"),
+        "title:: MixedCase\npublic:: true\n\n- mixed\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Slashed.md"),
+        "title:: /SlashedFav/\npublic:: true\n\n- slashed\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Greek.md"),
+        "title:: ΌΣΟΣ\npublic:: true\n\n- greek\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Uber.md"),
+        "title:: Über\npublic:: true\n\n- uber\n",
+    )
+    .unwrap();
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let whole = store.whole_graph().unwrap();
+    let corpus = whole.corpus(None, false);
+    let graph = RenderGraph::new(&corpus, &whole, &store, None);
+    let favs: Vec<String> = ["mixedcase", "SlashedFav", "όσος", "U\u{0308}ber"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    let mut files = HashMap::<String, String>::new();
+    publish_graph(
+        &graph,
+        PageSelection::AllButOptedOut,
+        &favs,
+        &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        },
+    )
+    .unwrap();
+    // KEY-C28: boundary-slashed /Welcome to Tine/ matches by page_key and becomes index.html.
+    assert!(
+        files["index.html"].contains("Welcome home body"),
+        "index.html should render /Welcome to Tine/"
+    );
+    // KEY-C27: favorites match by page_key (case, boundary slash, Greek Final_Sigma, NFD).
+    let index_js = &files["search-index.js"];
+    let pages_json = index_js
+        .strip_prefix("window.__tinePages=")
+        .unwrap()
+        .split(";\nwindow.__tineBlocks=")
+        .next()
+        .unwrap();
+    let pages: Vec<serde_json::Value> = serde_json::from_str(pages_json).unwrap();
+    let fav_by_title: HashMap<&str, bool> = pages
+        .iter()
+        .map(|p| {
+            (
+                p["title"].as_str().unwrap(),
+                p["favorite"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(fav_by_title["MixedCase"], true);
+    assert_eq!(fav_by_title["/SlashedFav/"], true);
+    assert_eq!(fav_by_title["ΌΣΟΣ"], true);
+    assert_eq!(fav_by_title["Über"], true);
+    assert_eq!(fav_by_title["/Welcome to Tine/"], false);
+}

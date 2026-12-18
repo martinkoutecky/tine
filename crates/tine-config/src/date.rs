@@ -1058,6 +1058,19 @@ mod fmt_tests {
         }
     }
 
+    #[test]
+    fn written_reader_accepts_boundary_slashed_title_formats() {
+        let eu = JournalFormat::new(Some("yyyy_MM_dd"), Some("/dd.MM.yyyy/"));
+        assert_eq!(eu.parse_written("09.11.2026"), Some(d(2026, 11, 9)));
+        assert_eq!(eu.parse_written("/09.11.2026/"), Some(d(2026, 11, 9)));
+        assert_eq!(eu.parse_stem("09.11.2026"), None);
+
+        let iso = JournalFormat::new(Some("yyyy_MM_dd"), Some("/yyyy/MM/dd/"));
+        assert_eq!(iso.parse_written("2026/11/09"), Some(d(2026, 11, 9)));
+        assert_eq!(iso.parse_written("/2026/11/09/"), Some(d(2026, 11, 9)));
+        assert_eq!(iso.parse_stem("2026/11/09"), None);
+    }
+
     #[derive(Debug, serde::Deserialize)]
     struct GoldenFixture {
         format: Vec<FormatVector>,
