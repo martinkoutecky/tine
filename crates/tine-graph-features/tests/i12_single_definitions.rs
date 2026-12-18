@@ -15,8 +15,8 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("duplicated graph-text or sidecar classifier".to_owned());
     }
-    if file.ends_with("pages.rs") && !source.contains("tine_names::propose(") {
-        found.push("page feature does not call the canonical filename proposal".to_owned());
+    if file.ends_with("pages.rs") && !source.contains(".names().destination(") {
+        found.push("page feature does not ask the plan view's canonical destination".to_owned());
     }
     // Match whole file names: `restore.rs` must not count as `store.rs`.
     if ["/model.rs", "/watch.rs", "/store.rs"]

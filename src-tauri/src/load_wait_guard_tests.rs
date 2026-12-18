@@ -10,7 +10,7 @@ fn commands(source: &str) -> Vec<(String, bool, String)> {
         .filter_map(|tail| {
             let header = tail.find("fn ")?;
             let asynchronous = tail[..header].contains("async ");
-            let name = tail[header + 3..].split_once('(')?.0.to_owned();
+            let name = tail[header + 3..].split_once(['(', '<'])?.0.to_owned();
             let open = tail[header..].find('{')? + header;
             let mut depth = 0;
             for (offset, byte) in tail.as_bytes()[open..].iter().enumerate() {

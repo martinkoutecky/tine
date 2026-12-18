@@ -631,6 +631,7 @@ pub fn validate_claimants(ids: &[PageId], expected_path: Option<&str>) -> Result
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Provisional {
     file: Option<PageId>,
+    day: Option<Day>,
     asks_journal: bool,
     inconclusive: bool,
 }
@@ -639,6 +640,11 @@ impl Provisional {
     /// Physical file discovered for the request, if any.
     pub fn file(&self) -> Option<&PageId> {
         self.file.as_ref()
+    }
+
+    /// The journal day the request names, if any.
+    pub fn day(&self) -> Option<Day> {
+        self.day
     }
 
     /// Whether the request asks a journal.
@@ -678,8 +684,9 @@ impl<'g> Listing<'g> {
     /// Probe cold physical discoveries using the exact same claimant order as
     /// [`Inventory::resolve`], verifying config coherence across discovery.
     pub fn probe(&self, request: &Address<'_>) -> Provisional {
-        let answer = |file, asks_journal, inconclusive| Provisional {
+        let answer = |file, day: Option<i64>, asks_journal, inconclusive| Provisional {
             file,
+            day: day.and_then(|key| Day::from_ordinal(key).ok()),
             asks_journal,
             inconclusive,
         };
@@ -688,13 +695,13 @@ impl<'g> Listing<'g> {
             tine_base::cost_counters::written_name_request();
         }
         if let Origin::File(id) = request.0 {
-            return answer(Some(id.clone()), false, false);
+            return answer(Some(id.clone()), None, false, false);
         }
         let (lookup, asks_journal) = match request.0 {
             Origin::Day(day) => (day_lookup(self.format, Some(day.date())).unwrap(), true),
             _ => match named_lookup(self.format, request) {
                 Some((lookup, _, asks_journal)) => (lookup, asks_journal),
-                None => return answer(None, false, true),
+                None => return answer(None, None, false, true),
             },
         };
         for _ in 0..2 {
@@ -717,9 +724,19 @@ impl<'g> Listing<'g> {
                 && before.journal_page_title_format == after.journal_page_title_format
             {
                 let file = rank_owner(&after.journals_dir, &entries, &[]).cloned();
-                return answer(file, asks_journal, false);
+                return answer(file, lookup.day, asks_journal, false);
             }
         }
-        answer(None, asks_journal, true)
+        answer(None, None, asks_journal, true)
+    }
+}
+
+/// The journal day `request` names under `format`, if any, computed from
+/// [`named_lookup`] with no filesystem discovery (H9 gate before cold listing).
+pub fn requested_day(format: &JournalFormat, request: &Address<'_>) -> Option<Day> {
+    match request.0 {
+        Origin::Day(day) => Some(day),
+        Origin::File(_) => None,
+        _ => named_lookup(format, request).and_then(|(l, _, _)| Day::from_ordinal(l.day?).ok()),
     }
 }

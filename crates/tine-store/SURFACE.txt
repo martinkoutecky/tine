@@ -199,7 +199,7 @@ fn store::Store::move_occupant
 fn store::Store::path_for_os_handoff
 struct store::FileRev
 
-## Reads (ceiling: 33)
+## Reads (ceiling: 34)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.
@@ -237,6 +237,11 @@ fn store::Store::may_carry_vcs_markers
 fn store::Store::open_read
 fn store::Store::page
 fn store::Store::page_named
+# Index unit (33 -> 34): pre-view unclaimed day id from the store's own listing
+# rule (replaces `tine_ops::journals::absent_journal_id` and `view_at_hand`).
+# `Store::page_named` reads file bytes and returns `None` for any absent name;
+# it cannot return the proposed day id without re-parsing the date outside the store.
+fn store::Store::absent_day_before_view
 # Browser core slice 4a reads a physical document held by this view.
 # Store::page cannot take a view parameter: it validates and reads live files.
 fn store::WholeGraph::page

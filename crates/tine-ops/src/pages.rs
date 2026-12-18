@@ -1060,15 +1060,7 @@ pub fn rename_file_to_page(
     }
     let src = text_file(store, src_rel)?;
     let format = Format::from_path(src.as_str().as_ref());
-    let config = store.config();
-    let rel = tine_names::propose(
-        &config.config,
-        &config.journal_format(),
-        tine_names::ProposalOp::Rescue { name, format },
-    )
-    .leaf()
-    .to_owned();
-    let to = store.file_id(Area::Pages, &rel).map_err(store_error)?;
+    let rescue = tine_names::Operation::Rescue { name, format };
     let taken = || {
         error(
             io::ErrorKind::AlreadyExists,
@@ -1085,13 +1077,21 @@ pub fn rename_file_to_page(
     if retained_legacy_page_identity_exists(store, name)? {
         return Err(taken());
     }
+    let destination = walked.names().destination(&rescue).map_err(|_| taken())?;
+    let leaf = destination.proposal().ok_or_else(taken)?.leaf();
+    let to = store.file_id(Area::Pages, leaf).map_err(store_error)?;
     let unclaimed = || {
         let latest = walked.latest(store).map_err(load_error)?;
-        match latest
-            .names()
-            .destination(&tine_names::Operation::Rescue { name, format })
-        {
-            Ok(dest) if dest.claimant().is_none() => Ok(()),
+        match latest.names().destination(&rescue) {
+            // The destination path `to` was taken from must still be the one
+            // checked: a config.edn published since the walk moves it (refused,
+            // C2747 H5 / P4).
+            Ok(dest)
+                if dest.claimant().is_none()
+                    && dest.proposal().map(|p| p.path().as_str()) == Some(to.as_str()) =>
+            {
+                Ok(())
+            }
             _ => Err(taken()),
         }
     };
@@ -1111,6 +1111,8 @@ pub fn rename_file_to_page(
         }
         host_write::plan(transaction(rev)).map(Some)
     };
+    #[cfg(any(test, feature = "test-faults"))]
+    store.pause_while(".tine-test-pause-rescue");
     let touched = host_write::pages(store, [&src, &to]);
     host_write::operation(
         host,
