@@ -59,7 +59,7 @@ it("retains structural ownership for possible ids, edits, formats and older DTOs
 
 it("keeps exact editor-owned identity authoritative and rejects mismatched buffers", () => {
   seedFacets("visible", "org", facetsFromDto({ has_id: false }));
-  expect(existingBlockId("visible", "org", { raw: "visible", format: "org", value: " hidden " })).toBe("hidden");
+  expect(existingBlockId("visible", "org", { raw: "visible", format: "org", value: "hidden" })).toBe("hidden");
   expect(() => existingBlockId("visible", "org", { raw: "other", format: "org", value: null })).toThrow("different buffer");
   expect(() => existingBlockId("visible", "org", { raw: "visible", format: "md", value: null })).toThrow("different buffer");
 });

@@ -1,16 +1,16 @@
 //! The page-properties form's text edit, shared by the window and owner verbs.
 //! Parser-owned entries only; unrelated lines and preamble prose retain bytes.
-use crate::block_regions::{parse_document, splice, Property};
+use crate::block_regions::{parse_document, splice, BlockRegions, Property};
 use crate::block_text::storable;
 use crate::editor_text::js_trim;
 
-/// Each page property's row, with its key spelling and byte ranges.
-fn entries(raw: &str, org: bool) -> Result<Vec<Property>, String> {
+/// Parsed document regions of a page header, refusing quarantined input.
+fn parsed(raw: &str, org: bool) -> Result<BlockRegions, String> {
     let regions = parse_document(raw, org);
     if regions.quarantined {
         return Err("page properties could not be parsed".into());
     }
-    Ok(regions.page_properties().cloned().collect())
+    Ok(regions)
 }
 
 /// Write the value into every row of the key, removing nothing but the old
@@ -39,63 +39,26 @@ pub fn set(
     let lower = key.to_lowercase();
     // The rows this edit owns are the rows the property panel shows as this
     // field: the shared key identity, read from the authored spelling.
-    let folded = crate::property_keys::fold_property_key(key);
     let mut found = false;
     let mut out = Vec::new();
     for raw in parts {
-        let properties = entries(raw, org)?;
-        let rows = properties.iter().filter(|p| {
-            // An invisible character beside the key makes it another key, as before.
-            let authored = p.key_range.slice(raw);
-            authored == authored.trim()
-                && crate::property_keys::normalized_property_key_eq(authored, &folded)
-        });
+        let regions = parsed(raw, org)?;
+        let matches_key =
+            |p: &Property| crate::property_keys::same_field(p.key_range.slice(raw), key);
         if let Some(value) = value {
-            let edits: Vec<_> = rows.map(|p| p.refill(raw, value)).collect();
+            let edits: Vec<_> = regions
+                .page_properties()
+                .filter(|p| matches_key(p))
+                .map(|p| p.refill(raw, value))
+                .collect();
             found |= !edits.is_empty();
             out.push(splice(raw, edits));
-            continue;
-        }
-        let line_of = |p: &Property| raw[..p.line.0].matches('\n').count();
-        let dropped: std::collections::HashSet<_> = rows.map(line_of).collect();
-        found |= !dropped.is_empty();
-        let lines: Vec<&str> = if raw.is_empty() {
-            vec![]
         } else {
-            raw.split('\n').collect()
-        };
-        let mut kept: Vec<_> = lines
-            .into_iter()
-            .enumerate()
-            .filter(|(i, _)| !dropped.contains(i))
-            .collect();
-        if org {
-            let mut empty_drawers = std::collections::HashSet::new();
-            for (open, close) in parse_document(raw, true).property_drawer_boundaries(raw) {
-                let start = raw[..open].matches('\n').count();
-                let end = raw[..close].matches('\n').count();
-                if kept
-                    .windows(2)
-                    .any(|pair| pair[0].0 == start && pair[1].0 == end)
-                    && dropped.iter().any(|d| start < *d && *d < end)
-                {
-                    empty_drawers.extend([start, end]);
-                }
-            }
-            kept.retain(|(i, _)| !empty_drawers.contains(i));
-        } else if dropped.contains(&0) {
-            if let Some(first) = kept.iter().position(|(_, line)| !line.trim().is_empty()) {
-                if properties.iter().any(|p| line_of(p) == kept[first].0) {
-                    kept.drain(..first);
-                }
-            }
+            out.push(
+                regions
+                    .remove_properties(raw, org, &|p| (p.primary || p.directive) && matches_key(p)),
+            );
         }
-        out.push(
-            kept.into_iter()
-                .map(|(_, line)| line)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        );
     }
     if !found {
         if let Some(value) = value {
@@ -105,15 +68,15 @@ pub fn set(
                 format!("{key}:: {value}")
             };
             // Validate the generated line with the same reader, before touching text.
-            if !entries(&line, org)?
-                .iter()
+            if !parsed(&line, org)?
+                .page_properties()
                 .any(|p| p.key.to_lowercase() == lower)
             {
                 return Err("Invalid page property key".into());
             }
             // A Markdown header may follow blank lines; the new line joins
             // it there, since a blank line below it would end the header.
-            let headed = !org && !entries(&out[0], org)?.is_empty();
+            let headed = !org && parsed(&out[0], org)?.page_properties().next().is_some();
             let head: usize = out[0]
                 .split_inclusive('\n')
                 .take_while(|l| headed && l.ends_with('\n') && l.trim().is_empty())
@@ -452,7 +415,10 @@ mod tests {
         let swallowed = if page || c.org {
             Vec::new()
         } else {
-            crate::swallowed_rows::swallowed_lines(&c.raw, &c.key)
+            crate::swallowed_rows::swallowed_lines(
+                &c.raw,
+                &crate::property_keys::fold_property_key(&c.key),
+            )
         };
         rows.iter()
             .filter(|p| {

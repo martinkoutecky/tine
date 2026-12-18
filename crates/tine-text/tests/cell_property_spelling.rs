@@ -296,3 +296,155 @@ fn a_cell_moves_or_removes_a_row_the_final_quote_swallowed() {
         );
     }
 }
+
+#[test]
+fn a_folded_key_moves_a_quote_swallowed_row_like_the_authored_spelling() {
+    let raw = "> quote\nlogseq.order-list-type:: number";
+    let authored = edit(raw, false, plain("logseq.order-list-type", Some("bullet"))).unwrap();
+    assert_eq!(authored, "logseq.order-list-type:: bullet\n> quote");
+
+    let titled = "Outside\n> quote\nlogseq.order-list-type:: number";
+    let authored_titled = edit(
+        titled,
+        false,
+        plain("logseq.order-list-type", Some("bullet")),
+    )
+    .unwrap();
+    assert_eq!(
+        authored_titled,
+        "Outside\nlogseq.order-list-type:: bullet\n> quote"
+    );
+
+    for spelling in [
+        "logseq.order_list_type",
+        "logseq.order list type",
+        "Logseq.Order-List-Type",
+        "Logseq.Order_List_Type",
+        "LOGSEQ.ORDER LIST TYPE",
+    ] {
+        assert_eq!(
+            edit(raw, false, plain(spelling, Some("bullet"))),
+            Ok(authored.clone()),
+            "plain set {spelling:?}"
+        );
+        assert_eq!(
+            edit(raw, false, cell(spelling, Some("bullet"))),
+            Ok(authored.clone()),
+            "cell set {spelling:?}"
+        );
+        assert_eq!(
+            edit(
+                raw,
+                false,
+                Edit::Properties {
+                    values: vec![(spelling.into(), "bullet".into())],
+                },
+            ),
+            Ok(authored.clone()),
+            "batch set {spelling:?}"
+        );
+        assert_eq!(
+            edit(raw, false, plain(spelling, None)),
+            Ok("> quote".to_string()),
+            "plain clear {spelling:?}"
+        );
+        assert_eq!(
+            edit(raw, false, cell(spelling, None)),
+            Ok("> quote".to_string()),
+            "cell clear {spelling:?}"
+        );
+        assert_eq!(
+            edit(titled, false, plain(spelling, Some("bullet"))),
+            Ok(authored_titled.clone()),
+            "titled plain set {spelling:?}"
+        );
+    }
+}
+
+#[test]
+fn plain_and_batch_property_edits_fold_field_spellings_under_debug_invariants() {
+    for nl in NEWLINES {
+        // Markdown: plain set, clear, and Edit::Properties on folded spellings.
+        let md = "a\ncreated_at:: old\nfoo:: 1".replace('\n', nl);
+        assert_eq!(
+            edit(&md, false, plain("created-at", Some("V"))),
+            Ok("a\ncreated_at:: V\nfoo:: 1".replace('\n', nl))
+        );
+        assert_eq!(
+            edit(&md, false, plain("created-at", None)),
+            Ok("a\nfoo:: 1".replace('\n', nl))
+        );
+        assert_eq!(
+            edit(
+                &md,
+                false,
+                Edit::Properties {
+                    values: vec![
+                        ("created-at".into(), "V".into()),
+                        ("FOO".into(), "2".into())
+                    ],
+                },
+            ),
+            Ok("a\ncreated_at:: V\nfoo:: 2".replace('\n', nl))
+        );
+        assert_eq!(
+            edit("created_at:: old", false, plain("created-at", Some("V"))),
+            Ok("created_at:: V".into())
+        );
+        assert_eq!(
+            edit("created_at:: old", false, plain("created-at", None)),
+            Ok(String::new())
+        );
+
+        // Org drawer: set, clear, and Edit::Properties on folded spellings.
+        let org_only = ":PROPERTIES:\n:created_at: old\n:END:".replace('\n', nl);
+        assert_eq!(
+            edit(&org_only, true, plain("created-at", Some("V"))),
+            Ok(":PROPERTIES:\n:created_at: V\n:END:".replace('\n', nl))
+        );
+        assert_eq!(
+            edit(&org_only, true, plain("created-at", None)),
+            Ok(String::new())
+        );
+        assert_eq!(
+            edit(
+                &org_only,
+                true,
+                Edit::Properties {
+                    values: vec![("created-at".into(), "V".into())],
+                },
+            ),
+            Ok(":PROPERTIES:\n:created_at: V\n:END:".replace('\n', nl))
+        );
+        let org_with_sibling =
+            "a\n:PROPERTIES:\n:created_at: old\n:foo: 1\n:END:".replace('\n', nl);
+        assert_eq!(
+            edit(&org_with_sibling, true, plain("created-at", Some("V"))),
+            Ok("a\n:PROPERTIES:\n:created_at: V\n:foo: 1\n:END:".replace('\n', nl))
+        );
+        assert_eq!(
+            edit(&org_with_sibling, true, plain("created-at", None)),
+            Ok("a\n:PROPERTIES:\n:foo: 1\n:END:".replace('\n', nl))
+        );
+
+        // Space-folded key on existing underscore-authored row.
+        assert_eq!(
+            edit("Due_Date:: a", false, plain("due date", Some("Friday"))),
+            Ok("Due_Date:: Friday".into())
+        );
+        assert_eq!(
+            edit("Due_Date:: a", false, plain("due date", None)),
+            Ok(String::new())
+        );
+        assert_eq!(
+            edit(
+                "Due_Date:: a",
+                false,
+                Edit::Properties {
+                    values: vec![("due date".into(), "Friday".into())],
+                },
+            ),
+            Ok("Due_Date:: Friday".into())
+        );
+    }
+}

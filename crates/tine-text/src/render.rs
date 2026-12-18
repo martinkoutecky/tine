@@ -80,14 +80,18 @@ pub fn visit_visible_tags(
     }
 }
 
+pub(crate) fn tag_text(children: &[Inline]) -> String {
+    let mut name = String::new();
+    bare_inline_text(children, &mut name);
+    name
+}
+
 #[cfg_attr(target_arch = "wasm32", inline(never))]
 fn visit_inline_tags(inlines: &[Inline], visit: &mut impl FnMut(&str, Option<Span>)) {
     for inline in inlines {
         let children = match inline {
             Inline::Tag { children, span } => {
-                let mut name = String::new();
-                bare_inline_text(children, &mut name);
-                visit(&name, *span);
+                visit(&tag_text(children), *span);
                 children
             }
             Inline::Emphasis { children, .. }

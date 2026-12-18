@@ -724,17 +724,8 @@ pub fn editor_offset_of_raw(
 ) -> Result<usize, JsValue> {
     let r = regions_from_js(raw, regions)?;
     let p = hide_policy(policy)?;
-    let at = editor_text::raw_to_visible_with(
-        raw,
-        is_org,
-        &r,
-        &p,
-        editor_text::utf16_to_byte(raw, raw_utf16),
-    );
-    Ok(editor_text::byte_to_utf16(
-        &editor_text::split_with(raw, is_org, &r, &p).visible,
-        at,
-    ))
+    let at = editor_text::utf16_to_byte(raw, raw_utf16);
+    Ok(editor_text::caret_with(raw, is_org, &r, &p, at))
 }
 
 /// The raw UTF-8 byte offset (the kernel verbs' unit) of editor offset `editor_utf16`.

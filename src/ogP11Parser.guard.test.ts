@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { callsImported } from "./tests/sourceOwnership";
@@ -324,14 +325,26 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
         `I-12: ${name} must read the parser's page_header_json, not scan lines`).toEqual([]);
     }
     expect(props).not.toMatch(/function parsePageHeaderPropertyLine/);
-    // The ONE header predicate (is_page_header_candidate: the parser's page_header_only
-    // minus the block-scoped keys) lives in tine-text page_header.rs, so
-    // the wasm build serves the same code; model.rs (save-time promotion) and query.rs
-    // (the alias answer) ask it, never a parallel header check (GH #210).
+    // The ONE header predicate (`PageHeader::candidate` computed in `page_header_in`
+    // from `header.whole`, exposed via `header_root` and `promotable_first_root`) lives
+    // in tine-text; unchanged_save.rs calls them, and no file in tine-store/src
+    // duplicates the predicate or childless check (GH #210).
     const header = readFileSync("crates/tine-text/src/page_header.rs", "utf8");
-    expect(header, "I-12: the Rust page-header answer is block_regions::page_header_only").toMatch(/fn is_page_header_candidate[\s\S]{0,200}crate::block_regions::page_header_only\(/);
+    const preamble = readFileSync("crates/tine-text/src/page_preamble.rs", "utf8");
+    expect(preamble, "I-12: PageHeader::candidate is computed from header.whole").toMatch(/candidate\s*=\s*header\.whole/);
+    expect(header, "I-12: is_page_header_candidate reads page_header(raw).candidate").toMatch(/fn is_page_header_candidate[\s\S]{0,120}page_header\(raw\)\.candidate/);
+    const unchanged = readFileSync("crates/tine-store/src/model/unchanged_save.rs", "utf8");
+    expect(unchanged).toContain("header_root(");
+    expect(unchanged).toContain("promotable_first_root(");
+    const storeFiles = readdirSync("crates/tine-store/src", { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith(".rs"))
+      .map((e) => join(e.parentPath, e.name));
+    for (const file of storeFiles) {
+      const src = readFileSync(file, "utf8");
+      expect(src, `${file} must not name is_page_header_candidate`).not.toContain("is_page_header_candidate");
+      expect(src, `${file} must not spell children.is_empty() && `).not.toContain("children.is_empty() && ");
+    }
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
-    expect(store).toContain("use tine_text::page_header::is_page_header_candidate;");
     expect(store).not.toMatch(/fn page_header_property_line|fn page_header_properties_only/);
     const query = readFileSync("crates/tine-store/src/query.rs", "utf8");
     expect(query).toContain("tine_text::page_header::page_alias_spellings(");

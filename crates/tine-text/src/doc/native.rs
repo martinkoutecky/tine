@@ -46,6 +46,8 @@ pub struct NativeDocument {
     /// the first root is the header.
     pub end: usize,
     pub first_root: bool,
+    /// Whether the first root promotes to the page preamble on save (Q08).
+    pub promotable_first_root: bool,
     pub properties: bool,
     /// The text before the first block that is no header line.
     pub prose: Option<Range<usize>>,
@@ -132,6 +134,7 @@ impl NativeDocument {
         let first_root = document.pre_block.is_none()
             && page_header::page_header_text(None, document.roots.first().map(|b| b.raw()))
                 .is_some();
+        let promotable_first_root = !org && first_root && document.roots[0].children.is_empty();
         let owner = first_root.then_some(0);
         let read = if first_root {
             map.block(0)
@@ -321,6 +324,7 @@ impl NativeDocument {
             map,
             end,
             first_root,
+            promotable_first_root,
             properties: has_properties,
             prose,
             lines,

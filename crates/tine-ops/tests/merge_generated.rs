@@ -343,10 +343,21 @@ pub fn decls(lines: &[GenLine], org: bool) -> Vec<Decl> {
         .filter(|e| tine_text::property_keys::is_page_alias_property_key(&e.key))
         .map(|Entry { line, value, .. }| {
             let trimmed = value.trim();
-            let mut tokens = Vec::new();
-            tine_text::property_refs::for_each_linkable_member(&value, org, |name, range, _| {
-                tokens.push((name, range.map(|r| value[r].to_owned())));
-            });
+            let tokens = tine_text::property_refs::members(
+                &value,
+                org,
+                tine_text::property_refs::Grammar::Linkable,
+            )
+            .into_iter()
+            .map(|m| {
+                let range = if m.kind == tine_text::property_refs::Kind::Plain {
+                    m.run
+                } else {
+                    Some(m.token)
+                };
+                (m.name, range.map(|r| value[r].to_owned()))
+            })
+            .collect();
             Decl {
                 names: tine_text::property_refs::linkable_names(&value, org),
                 end: lines[line].end,

@@ -4221,23 +4221,6 @@ impl Graph {
     }
 }
 
-fn first_root_is_promotable_page_header(doc: &Document) -> bool {
-    use tine_text::page_header::is_page_header_candidate;
-
-    let Some(first) = doc.roots.first() else {
-        return false;
-    };
-    first.children.is_empty() && is_page_header_candidate(first.raw())
-}
-
-fn promote_first_root_page_header(doc: &mut Document) {
-    if !first_root_is_promotable_page_header(doc) {
-        return;
-    }
-    let first = doc.roots.remove(0);
-    doc.pre_block = Some(first.raw().to_owned());
-}
-
 /// Return the first property-shaped outline line that has no outline provenance
 /// on disk while the proposal also loses page-header property slots.
 ///

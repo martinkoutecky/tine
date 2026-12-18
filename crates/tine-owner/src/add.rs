@@ -137,15 +137,12 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             if blocks.is_empty() {
                 return Err(ErrorBody::new("bad-args", "content has no blocks", false));
             }
+            let first = blocks
+                .first()
+                .map(|b| (b.raw.as_str(), !b.children.is_empty()));
             let header = creating
                 && (explicit_header
-                    || (!org
-                        && blocks.first().is_some_and(|b| {
-                            b.children.is_empty()
-                                && tine_text::page_header::is_page_header_candidate(
-                                    b.raw.trim_end_matches(['\n', '\r']),
-                                )
-                        })));
+                    || tine_text::page_header::promotable_first_root(None, first, org));
             let graph = whole_graph(slot)?;
             let mut live_ids = Vec::new();
             fn prepare(
