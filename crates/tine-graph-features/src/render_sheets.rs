@@ -19,7 +19,7 @@
 //! `MAX_TOTAL_CELLS` cells of data are accepted (I-22).
 
 use super::{
-    ast_plain_text, body_blocks, body_html, decorate, esc, esc_attr, render_block, render_facets,
+    ast_plain_text, body_blocks, esc, esc_attr, render_block, render_body_html, render_facets,
     render_outline_item, Ctx, PageAnchors, PrintOpts, RenderGraph,
 };
 use serde::{Deserialize, Serialize};
@@ -510,12 +510,8 @@ fn style_attr(bg: &Option<String>) -> String {
 }
 
 fn inline(text: &str, ctx: &Ctx) -> String {
-    decorate(
-        // Cell text is the app's computed Markdown string, not a file block.
-        &body_html(&mut body_blocks(text, false), false),
-        ctx,
-        0,
-    )
+    // Cell text is the app's computed Markdown string, not a file block.
+    render_body_html(&body_blocks(text, false), false, ctx, 0)
 }
 
 fn alpha(s: &str) -> bool {

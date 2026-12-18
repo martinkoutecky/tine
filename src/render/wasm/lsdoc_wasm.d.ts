@@ -193,6 +193,8 @@ export function link_preview_resource(dest: string): number;
 
 export function link_published_asset_url(name: string): string | undefined;
 
+export function link_refused_scheme(scheme: string): boolean;
+
 export function link_relative_pdf_url(dest: string, is_absolute: boolean, target_path: string, root: string): string | undefined;
 
 export function link_resolve_file(kind: string, path: string, root: string): string;
@@ -241,9 +243,10 @@ export function mime_from_path(path: string): string;
 export function namespace_ancestors(name: string): string[];
 
 /**
- * Names inside an accepted NestedLink node; O(node bytes).
+ * Balanced `[[…]]` name byte ranges (flat `[start, end, ...]`, inner first)
+ * inside an accepted NestedLink node; O(node bytes).
  */
-export function nested_reference_names(content: string): string[];
+export function nested_reference_ranges(content: string): Uint32Array;
 
 /**
  * Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
@@ -540,6 +543,7 @@ export interface InitOutput {
     readonly link_media_http_allowed: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly link_preview_resource: (a: number, b: number) => number;
     readonly link_published_asset_url: (a: number, b: number) => [number, number];
+    readonly link_refused_scheme: (a: number, b: number) => number;
     readonly link_relative_pdf_url: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly link_resolve_file: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly link_scheme_name: (a: number, b: number) => [number, number];
@@ -556,7 +560,7 @@ export interface InitOutput {
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
     readonly namespace_ancestors: (a: number, b: number) => [number, number];
-    readonly nested_reference_names: (a: number, b: number) => [number, number];
+    readonly nested_reference_ranges: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_max_depth: () => number;

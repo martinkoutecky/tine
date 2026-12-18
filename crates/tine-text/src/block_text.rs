@@ -152,6 +152,27 @@ pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str
         .map(|p| (p.0.as_str(), p.1.as_str()))
 }
 
+/// Visit effective stored properties of one block in declaration order,
+/// including any author property swallowed by a final Markdown quote (GH #895).
+pub fn visit_block_properties<'a>(
+    text: &'a BlockText,
+    regions: &'a crate::block_regions::BlockRegions,
+    mut visit: impl FnMut(&'a str, &'a str),
+) {
+    let mut has_author = false;
+    for (key, value) in declared_properties(text) {
+        has_author |= key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR);
+        visit(key, value);
+    }
+    if !has_author {
+        for p in &regions.properties {
+            if p.primary && p.key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR) {
+                visit(&p.key, &p.value);
+            }
+        }
+    }
+}
+
 /// Borrow the first declared value for a normalized key. Scans only the supplied block's
 /// declarations and preserves the parser's value bytes.
 pub fn declared_property_value<'a>(

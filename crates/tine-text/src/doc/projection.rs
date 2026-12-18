@@ -112,10 +112,10 @@ impl DocBlock {
                     _ => deadline = token.value,
                 }
             }
-            let mut properties = crate::block_text::declared_properties(&text)
-                .map(|(key, value)| (key.to_owned(), value.to_owned()))
-                .collect();
-            block_regions::extend_author_facet(&mut properties, &regions);
+            let mut properties = Vec::new();
+            crate::block_text::visit_block_properties(&text, &regions, |key, value| {
+                properties.push((key.to_owned(), value.to_owned()));
+            });
             let visible = regions
                 .apply(&self.raw, self.is_org, block_regions::Edit::Visible)
                 .expect("parsed regions");

@@ -85,21 +85,9 @@ pub fn embed_page(arg: &str) -> Option<&str> {
     bracket_body(arg).map(str::trim)
 }
 
-pub fn nested_reference_names(content: &str) -> Vec<String> {
-    let mut out: Vec<String> = nested_reference_ranges(content)
-        .into_iter()
-        .map(|range| content[range].to_string())
-        .collect();
-    if out.is_empty() && !content.trim().is_empty() {
-        out.push(unbracket(content).to_string());
-    }
-    out
-}
-
 /// The byte range of each name a nested link's source `content` holds (each
-/// balanced `[[…]]` body, inner first), in closing order: the one scan behind
-/// [`nested_reference_names`], kept with offsets for a rename that respells a
-/// name in place.
+/// balanced `[[…]]` body, inner first), in closing order: the one scan shared
+/// by rename, reference evidence, and editor link navigation.
 pub fn nested_reference_ranges(content: &str) -> Vec<std::ops::Range<usize>> {
     let mut starts = Vec::new();
     let mut out = Vec::new();

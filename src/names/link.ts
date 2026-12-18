@@ -3,7 +3,6 @@
 // image classification, browser handoff, media HTTP policy, and published
 // asset URLs. All rules run in Rust through Wasm; this module only brands
 // `AssetName` and passes browser URL-parser facts where needed.
-import schemes from "../../src-tauri/external-link-schemes.json";
 import {
   link_anchor_route,
   link_asset_destination,
@@ -15,6 +14,7 @@ import {
   link_media_http_allowed,
   link_preview_resource,
   link_published_asset_url,
+  link_refused_scheme,
   link_relative_pdf_url,
   link_resolve_file,
   link_scheme_name,
@@ -114,7 +114,7 @@ export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref
 
 /** The lowercased URL scheme for consent, reserving single letters for drives. */
 export function linkScheme(dest: string): string | null { return link_scheme_name(head(dest)) ?? null; }
-export function refusedLinkScheme(scheme: string): boolean { return schemes.refused.includes(scheme); }
+export function refusedLinkScheme(scheme: string): boolean { return link_refused_scheme(scheme); }
 export function rememberableLinkScheme(scheme: string): boolean { return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer" && !NATIVE_SCHEMES.includes(scheme); }
 export function anchorDecision(dest: string): AnchorDecision { return ROUTES[link_anchor_route(head(dest))]; }
 export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }

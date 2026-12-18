@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::{format::Format, macro_names::is_query_macro_name};
-use tine_core::lsdoc::ast::{Block, Inline, Url};
+use tine_core::lsdoc::ast::{Block, Url};
 use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::{Corpus, CorpusPage};
@@ -376,300 +376,142 @@ fn fragment(s: &str) -> String {
     out
 }
 
-/// Reverse lsdoc's HTML escaping for a `data-*` payload we re-emit elsewhere (e.g.
-/// `data-tex` → visible KaTeX text, `data-asset` → an `src`). `&amp;` decodes LAST so
-/// an escaped `&amp;lt;` becomes `&lt;`, not `<`.
-fn unescape(s: &str) -> String {
-    s.replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
-}
-
-/// The value of attribute `name` in a start-tag's inner text (`a class="x" data-page="y"`).
-/// lsdoc always double-quotes and attribute-escapes values, so the value runs to the next
-/// `"` (an interior quote is `&quot;`).
-fn tag_attr<'a>(inner: &'a str, name: &str) -> Option<&'a str> {
-    let pat = format!("{name}=\"");
-    let start = inner.find(&pat)? + pat.len();
-    let end = inner[start..].find('"')? + start;
-    Some(&inner[start..end])
-}
-
-/// True if the tag's `class` attribute (space-separated) contains `cls`.
-fn has_class(inner: &str, cls: &str) -> bool {
-    tag_attr(inner, "class").is_some_and(|c| c.split_whitespace().any(|x| x == cls))
-}
-
-/// Consume `html` from `*i` up to and INCLUDING the next `</tag>`, returning the inner
-/// text. For elements whose body lsdoc emits as plain text (block-ref) or leaves empty
-/// (math / macro / raw-html / media).
-fn take_to_close(html: &str, i: &mut usize, tag: &str) -> String {
-    let close = format!("</{tag}>");
-    match html[*i..].find(&close) {
-        Some(rel) => {
-            let body = html[*i..*i + rel].to_string();
-            *i += rel + close.len();
-            body
-        }
-        None => {
-            let body = html[*i..].to_string();
-            *i = html.len();
-            body
-        }
-    }
-}
-
-/// Decorate lsdoc's canonical skeleton (`render_html`) for the STATIC export: resolve
-/// the `data-*` hooks lsdoc leaves to the consumer. lsdoc owns structure + classes +
-/// escaping; the export owns link resolution:
-/// - page ref  → `<a class="ref" href="slug.html">name</a>` (brackets dropped)
-/// - tag       → `<a class="tag" href="slug.html">#name</a>`
-/// - block ref → in-page anchor via `refs` (muted text if the target isn't public)
-/// - `data-tex`   → KaTeX `\(..\)` / `\[..\]` delimiters (typeset client-side)
-/// - `data-asset` → the asset's path as `src`
-/// - `data-lang`  → a `language-X` class for highlight.js
-/// - `data-raw`   → the raw HTML, sanitized to the shared allowlist (`html_sanitize`) and emitted live
-/// - macros       → EXPANDED when a graph is in context (`ctx.graph`): `query` runs the
-///   query engine, `embed` inlines the target block/page, `video` embeds an iframe,
-///   `namespace` lists child pages, user macros expand from config; unknown macros
-///   render as muted literal `{{name …}}`. With no graph (unit tests of the inline
-///   decorator) they drop, as before.
-/// Everything else (tags, classes, escaped text, nesting, `td`/`th` `data-align`) passes
-/// through verbatim.
-///
-/// O(n) over lsdoc HTML: text and attributes are escaped, so raw `<` opens a tag.
+/// Render a block's AST to static-export HTML via `lsdoc::render_html_with`
+/// without reparsing `data-*` attributes from an intermediate HTML string.
 /// `depth` bounds macro recursion; outer bodies start the shared expansion budget.
-fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
+fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String {
     crate::macro_budget::begin_body(depth);
-    let refs = ctx.refs;
-    let b = html.as_bytes();
-    let mut out = String::with_capacity(html.len() + 64);
-    let mut i = 0;
-    // After a page-ref open tag, the next text node is the link body: strip a surrounding
-    // `[[ ]]` (unlabeled `[[name]]`). A labeled ref's body starts with a tag, so the flag
-    // is cleared without stripping.
-    let mut strip_brackets = false;
-    let mut inert_link_closures = 0usize;
-    while i < b.len() {
-        if b[i] != b'<' {
-            let start = i;
-            while i < b.len() && b[i] != b'<' {
-                i += 1;
+    struct StaticHooks<'a, 'b> {
+        ctx: &'a Ctx<'b>,
+        depth: u8,
+    }
+    impl tine_core::lsdoc::RenderHooks for StaticHooks<'_, '_> {
+        fn code_block(&mut self, lang: &str, code: &str, out: &mut String) {
+            out.push_str("<pre class=\"code-block\"><code class=\"hljs");
+            if !lang.is_empty() {
+                out.push_str(" language-");
+                out.push_str(&esc_attr(lang));
             }
-            let text = &html[start..i];
-            if strip_brackets {
-                strip_brackets = false;
-                let t = text.trim();
-                if let Some(inner) = t.strip_prefix("[[").and_then(|x| x.strip_suffix("]]")) {
-                    out.push_str(inner);
-                    continue;
+            out.push_str("\">");
+            out.push_str(&esc(code));
+            out.push_str("</code></pre>");
+        }
+        fn math(&mut self, tex: &str, display: bool, out: &mut String) {
+            let (l, r, cls) = if display {
+                ("\\[", "\\]", "math math-display")
+            } else {
+                ("\\(", "\\)", "math")
+            };
+            out.push_str(&format!("<span class=\"{cls}\">{l}{}{r}</span>", esc(tex)));
+        }
+        fn raw_html(&mut self, raw: &str, out: &mut String) {
+            out.push_str(&tine_core::html_sanitize::sanitize(raw));
+        }
+        fn hiccup_rendered(&mut self, out: &mut String, start: usize) {
+            let clean = tine_core::html_sanitize::sanitize(&out[start..]);
+            out.truncate(start);
+            out.push_str(&clean);
+        }
+        fn page_ref_open(&mut self, page: &str, has_label: bool, out: &mut String) -> &'static str {
+            let key = esc_attr(tine_names::page_key(page).as_str());
+            let close = match link_slug(self.ctx, page) {
+                Some(slug) => {
+                    out.push_str(&format!(
+                        "<a class=\"ref\" href=\"{slug}.html\" data-ref=\"{key}\">"
+                    ));
+                    "</a>"
+                }
+                None => {
+                    out.push_str(&format!(
+                        "<span class=\"ref ref-outside\" data-ref=\"{key}\">"
+                    ));
+                    "</span>"
+                }
+            };
+            if !has_label {
+                out.push_str(&esc(page));
+            }
+            close
+        }
+        fn tag(&mut self, name: &str, out: &mut String) {
+            let key = esc_attr(tine_names::page_key(name).as_str());
+            let body = esc(name);
+            match link_slug(self.ctx, name) {
+                Some(slug) => out.push_str(&format!(
+                    "<a class=\"tag\" href=\"{slug}.html\" data-ref=\"{key}\">#{body}</a>"
+                )),
+                None => out.push_str(&format!(
+                    "<span class=\"tag tag-outside\" data-ref=\"{key}\">#{body}</span>"
+                )),
+            }
+        }
+        fn block_ref(&mut self, id: &str, label: Option<&str>, out: &mut String) {
+            match self.ctx.refs.get(id) {
+                Some(t) => {
+                    let text = label.map_or_else(|| esc(&t.text), esc);
+                    out.push_str(&format!(
+                        "<a class=\"ref block-ref\" href=\"{}.html#{}\">{text}</a>",
+                        t.slug,
+                        fragment(id),
+                    ));
+                }
+                None => {
+                    let text = label.map_or_else(|| esc(&format!("(({id}))")), esc);
+                    out.push_str(&format!("<span class=\"block-ref\">{text}</span>"));
                 }
             }
-            out.push_str(text);
-            continue;
         }
-        let close = match html[i..].find('>') {
-            Some(rel) => i + rel,
-            None => {
-                out.push_str(&html[i..]); // malformed tail — emit verbatim
-                break;
-            }
-        };
-        let inner = &html[i + 1..close];
-        i = close + 1;
-        // A labeled page-ref body that opened with a tag → not the `[[name]]` form.
-        if strip_brackets && !inner.starts_with('/') {
-            strip_brackets = false;
+        fn macro_call(&mut self, name: &str, args: &[String], out: &mut String) {
+            out.push_str(&expand_macro(name, args, self.ctx, self.depth));
         }
-        let name = inner.split([' ', '\t', '/']).next().unwrap_or("");
-
-        if inner == "/a" && inert_link_closures > 0 {
-            inert_link_closures -= 1;
-            out.push_str("</span>");
-            continue;
-        }
-
-        if name == "a" && has_class(inner, "page-ref") && !has_class(inner, "tag") {
-            if let Some(page) = tag_attr(inner, "data-page") {
-                let page = unescape(page);
-                if let Some(slug) = link_slug(ctx, &page) {
-                    out.push_str(&format!(
-                        "<a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">",
-                        slug,
-                        esc_attr(tine_names::page_key(&page).as_str())
-                    ));
-                } else {
-                    out.push_str(&format!(
-                        "<span class=\"ref ref-outside\" data-ref=\"{}\">",
-                        esc_attr(tine_names::page_key(&page).as_str())
-                    ));
-                    inert_link_closures += 1;
-                }
-                strip_brackets = true;
-                continue;
-            }
-        }
-        if name == "a" && has_class(inner, "tag") {
-            if let Some(page) = tag_attr(inner, "data-page") {
-                let page = unescape(page);
-                if let Some(slug) = link_slug(ctx, &page) {
-                    out.push_str(&format!(
-                        "<a class=\"tag\" href=\"{}.html\" data-ref=\"{}\">",
-                        slug,
-                        esc_attr(tine_names::page_key(&page).as_str())
-                    ));
-                } else {
-                    out.push_str(&format!(
-                        "<span class=\"tag tag-outside\" data-ref=\"{}\">",
-                        esc_attr(tine_names::page_key(&page).as_str())
-                    ));
-                    inert_link_closures += 1;
-                }
-                continue;
-            }
-        }
-        if name == "span" && has_class(inner, "block-ref") {
-            if let Some(id_esc) = tag_attr(inner, "data-block") {
-                let id = unescape(id_esc);
-                let body = take_to_close(html, &mut i, "span"); // body is plain text
-                let auto = format!("(({}))", id.chars().take(8).collect::<String>());
-                match refs.get(&id) {
-                    Some(t) => {
-                        let text = if body == auto { esc(&t.text) } else { body };
-                        out.push_str(&format!(
-                            "<a class=\"ref block-ref\" href=\"{}.html#{}\">{}</a>",
-                            t.slug,
-                            fragment(&id),
-                            text
-                        ));
-                    }
-                    None => out.push_str(&format!(
-                        "<span class=\"block-ref\">{}</span>",
-                        if body == auto {
-                            esc(&format!("(({id}))"))
-                        } else {
-                            body
-                        }
-                    )),
-                }
-                continue;
-            }
-        }
-        if name == "span" && has_class(inner, "math") {
-            if let Some(tex_esc) = tag_attr(inner, "data-tex") {
-                let _ = take_to_close(html, &mut i, "span"); // empty body
-                let tex = esc(&unescape(tex_esc));
-                let (l, r, cls) = if has_class(inner, "math-display") {
-                    ("\\[", "\\]", "math math-display")
-                } else {
-                    ("\\(", "\\)", "math")
-                };
-                out.push_str(&format!("<span class=\"{cls}\">{l}{tex}{r}</span>"));
-                continue;
-            }
-        }
-        if name == "span" && has_class(inner, "macro") {
-            let _ = take_to_close(html, &mut i, "span"); // empty element; args are in attrs
-            let mname = tag_attr(inner, "data-macro")
-                .map(unescape)
-                .unwrap_or_default();
-            let args = macro_args(tag_attr(inner, "data-args"));
-            out.push_str(&expand_macro(&mname, &args, ctx, depth));
-            continue;
-        }
-        if name == "span" && has_class(inner, "raw-html") {
-            let _ = take_to_close(html, &mut i, "span");
-            if let Some(raw_esc) = tag_attr(inner, "data-raw") {
-                // Sanitize to the shared allowlist and emit LIVE (mirrors the app's
-                // DOMPurify pass — see html_sanitize). Typed HTML and transcribed
-                // Hiccup (`body_html`) both arrive here. Handlers, `<script>`,
-                // `<iframe>` and all but colour declarations of `style` are stripped;
-                // the surviving markup is already safe, so it is pushed verbatim
-                // (NOT re-escaped).
-                out.push_str(&tine_core::html_sanitize::sanitize(&unescape(raw_esc)));
-            }
-            continue;
-        }
-        if name == "img" && has_class(inner, "inline-image") {
-            if let Some(asset) = tag_attr(inner, "data-asset") {
-                let alt = tag_attr(inner, "alt").map(unescape).unwrap_or_default();
-                let src = unescape(asset);
-                if ctx.inline_assets {
-                    if let Some(inlined) = inline_print_asset_data_uri(ctx, &src) {
-                        out.push_str(&format!(
-                            "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
-                            esc_attr(&inlined),
-                            esc_attr(&alt)
-                        ));
-                    } else {
-                        out.push_str(
-                            "<span class=\"print-asset-omitted\">[Image omitted from PDF: unavailable or exceeds the print size limit]</span>",
-                        );
-                    }
-                } else if let Some(src) = ExportUrl::read(&src).and_then(ExportUrl::media) {
+        fn image(&mut self, dest: &str, alt: &str, _metadata: &str, out: &mut String) {
+            if self.ctx.inline_assets {
+                if let Some(inlined) = inline_print_asset_data_uri(self.ctx, dest) {
                     out.push_str(&format!(
                         "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
-                        esc_attr(&src),
-                        esc_attr(&alt)
+                        esc_attr(&inlined),
+                        esc_attr(alt)
                     ));
                 } else {
-                    out.push_str("<span class=\"unsafe-link\">[Unsafe image URL omitted]</span>");
+                    out.push_str("<span class=\"print-asset-omitted\">[Image omitted from PDF: unavailable or exceeds the print size limit]</span>");
                 }
-                continue;
-            }
-        }
-        if (name == "video" || name == "audio") && has_class(inner, "media-embed") {
-            if let Some(asset) = tag_attr(inner, "data-asset") {
-                let _ = take_to_close(html, &mut i, name); // empty element
-                let src = unescape(asset);
-                if let Some(src) = ExportUrl::read(&src).and_then(ExportUrl::media) {
-                    out.push_str(&format!(
-                        "<{name} class=\"media-embed\" controls src=\"{}\"></{name}>",
-                        esc_attr(src)
-                    ));
-                } else {
-                    out.push_str("<span class=\"unsafe-link\">[Unsafe media URL omitted]</span>");
-                }
-                continue;
-            }
-        }
-        if name == "a" {
-            if let Some(href) = tag_attr(inner, "href").map(unescape) {
-                if ExportUrl::read(&href).is_some() {
-                    out.push('<');
-                    out.push_str(inner);
-                    out.push('>');
-                } else {
-                    out.push_str("<span class=\"unsafe-link\">");
-                    inert_link_closures += 1;
-                }
-                continue;
-            }
-        }
-        if name == "code" && has_class(inner, "hljs") {
-            // data-lang → highlight.js's `language-X` class; body (escaped code) + the
-            // `</code>` close pass through as the default text/close-tag.
-            let lang = tag_attr(inner, "data-lang")
-                .map(unescape)
-                .unwrap_or_default();
-            if lang.is_empty() {
-                out.push_str("<code class=\"hljs\">");
-            } else {
+            } else if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
                 out.push_str(&format!(
-                    "<code class=\"hljs language-{}\">",
-                    esc_attr(&lang)
+                    "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
+                    esc_attr(src),
+                    esc_attr(alt)
                 ));
+            } else {
+                out.push_str("<span class=\"unsafe-link\">[Unsafe image URL omitted]</span>");
             }
-            continue;
         }
-        // default: verbatim (incl. `th`/`td` keeping `data-align` for the export CSS)
-        out.push('<');
-        out.push_str(inner);
-        out.push('>');
+        fn media(&mut self, kind: &str, dest: &str, _metadata: &str, out: &mut String) {
+            if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
+                out.push_str(&format!(
+                    "<{kind} class=\"media-embed\" controls src=\"{}\"></{kind}>",
+                    esc_attr(src)
+                ));
+            } else {
+                out.push_str("<span class=\"unsafe-link\">[Unsafe media URL omitted]</span>");
+            }
+        }
+        fn external_link_open(&mut self, href: &str, pdf: bool, out: &mut String) -> &'static str {
+            if ExportUrl::read(href).is_some() {
+                let cls = if pdf {
+                    "external-link pdf-link"
+                } else {
+                    "external-link"
+                };
+                out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(href)));
+                "</a>"
+            } else {
+                out.push_str("<span class=\"unsafe-link\">");
+                "</span>"
+            }
+        }
     }
-    out
+    let mut hooks = StaticHooks { ctx, depth };
+    tine_core::lsdoc::render_html_with(blocks, &render_opts(org), &mut hooks)
 }
 
 /// The destination string of a link `url` (mirrors the frontend `urlDest`).
@@ -689,102 +531,11 @@ fn url_dest(url: &Url) -> String {
     }
 }
 
-/// Flatten an inline run to plain SEARCH text (mirrors lsdoc's `flatten_text` / the
-/// frontend `inlineLabel`): keep plain/code text, emphasis children, `#tag`, page-ref names,
-/// link labels; drop block-ref uuids, timestamps, macros, breaks (noise in an index).
-fn flatten_inlines(inlines: &[Inline], out: &mut String) {
-    for s in inlines {
-        match s {
-            Inline::Plain { text, .. }
-            | Inline::Code { text, .. }
-            | Inline::Verbatim { text, .. } => out.push_str(text),
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. } => flatten_inlines(children, out),
-            Inline::Tag { children, .. } => {
-                out.push('#');
-                flatten_inlines(children, out);
-            }
-            Inline::Link { url, label, .. } => match url {
-                Url::BlockRef { .. } => {} // opaque uuid reads as noise
-                _ if label.is_empty() => out.push_str(&url_dest(url)),
-                _ => flatten_inlines(label, out),
-            },
-            Inline::NestedLink { content, .. } => out.push_str(content),
-            Inline::Target { text, .. } => out.push_str(text),
-            Inline::Entity { unicode, .. } => out.push_str(unicode),
-            Inline::Latex { body, .. } => out.push_str(body),
-            Inline::Hiccup { v, .. } => out.push_str(v),
-            _ => {}
-        }
-    }
-}
-
-fn push_inlines(inlines: &[Inline], out: &mut String) {
-    out.push(' ');
-    flatten_inlines(inlines, out);
-}
-
-fn flatten_list(items: &[tine_core::lsdoc::ast::ListItem], out: &mut String) {
-    for it in items {
-        if !it.name.is_empty() {
-            push_inlines(&it.name, out);
-        }
-        flatten_blocks(&it.content, out);
-        flatten_list(&it.items, out);
-    }
-}
-
-/// Walk a block tree, accumulating its displayed text (the recursive analogue of
-/// `flatten_inlines`). Properties / standalone-planning blocks are filtered by the
-/// caller, so they never reach here.
-fn flatten_blocks(blocks: &[Block], out: &mut String) {
-    for b in blocks {
-        match b {
-            Block::Paragraph { inline, .. }
-            | Block::Bullet { inline, .. }
-            | Block::Heading { inline, .. }
-            | Block::FootnoteDef { inline, .. } => push_inlines(inline, out),
-            Block::List { items, .. } => flatten_list(items, out),
-            Block::Src { code, .. } | Block::Example { code, .. } => {
-                out.push(' ');
-                out.push_str(code);
-            }
-            Block::Quote { children, .. } | Block::Custom { children, .. } => {
-                flatten_blocks(children, out)
-            }
-            Block::Table { header, rows, .. } => {
-                if let Some(h) = header {
-                    for cell in h {
-                        push_inlines(cell, out);
-                    }
-                }
-                for row in rows {
-                    for cell in row {
-                        push_inlines(cell, out);
-                    }
-                }
-            }
-            Block::DisplayedMath { text, .. } => {
-                out.push(' ');
-                out.push_str(text);
-            }
-            Block::LatexEnv { content, .. } => {
-                out.push(' ');
-                out.push_str(content);
-            }
-            _ => {}
-        }
-    }
-}
-
 /// Plain text of a block's (already property/planning-filtered) body, off the same
 /// lsdoc AST the renderer uses — the unit indexed for search + snippets. Whitespace is
 /// collapsed; empty for a structural-only block. NO second markup stripper.
 fn ast_plain_text(blocks: &[Block]) -> String {
-    let mut out = String::new();
-    flatten_blocks(blocks, &mut out);
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    tine_text::render::flatten_search_blocks(blocks, |url, out| out.push_str(&url_dest(url)))
 }
 
 /// Parse + property/planning-filter one block body the way `render_block` does — the
@@ -800,60 +551,6 @@ fn body_blocks_with_queries(
     let mut text = parsed_body(raw, org);
     let queries = render_query_source::restore(&mut text, raw);
     (std::mem::take(text.tree_mut()), queries)
-}
-
-/// lsdoc's canonical skeleton for a block body, with every Hiccup vector turned
-/// into raw HTML first. lsdoc transcribes the vector; `decorate` then sends that
-/// HTML through `html_sanitize::sanitize` like typed HTML, so export emits note
-/// markup through one allowlist (the app's: colours survive, positioning, forms,
-/// handlers and ids do not). A vector lsdoc refuses keeps its inert escaped
-/// literal. Search text and other AST readers still see the Hiccup node.
-/// O(body nodes) plus one lsdoc render per Hiccup vector.
-fn body_html(blocks: &mut [Block], org: bool) -> String {
-    let opts = render_opts(org);
-    let transcribe = |v: &str| {
-        let html = tine_core::lsdoc::render_html(
-            &[Block::Hiccup {
-                v: v.to_string(),
-                span: None,
-            }],
-            &opts,
-        );
-        let literal = format!(
-            "<span class=\"ast-hiccup\">{}</span>",
-            v.replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;")
-        );
-        (html != literal).then_some(html)
-    };
-    let _: Result<(), std::convert::Infallible> = render_query_source::visit_nodes(
-        blocks,
-        |block| {
-            if let Block::Hiccup { v, span } = block {
-                if let Some(text) = transcribe(v) {
-                    *block = Block::RawHtml {
-                        text,
-                        span: span.take(),
-                    };
-                }
-            }
-        },
-        |inlines| {
-            for inline in inlines {
-                if let Inline::Hiccup { v, span } = inline {
-                    if let Some(text) = transcribe(v) {
-                        *inline = Inline::InlineHtml {
-                            text,
-                            span: span.take(),
-                        };
-                    }
-                }
-            }
-            Ok(())
-        },
-    );
-    tine_core::lsdoc::render_html(blocks, &opts)
 }
 
 pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
@@ -985,13 +682,6 @@ fn render_opts(org: bool) -> tine_core::lsdoc::RenderOpts {
     }
 }
 
-/// Parse `data-args` (lsdoc emits a JSON array of strings, attribute-escaped) into its items.
-fn macro_args(attr: Option<&str>) -> Vec<String> {
-    attr.map(unescape)
-        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-        .unwrap_or_default()
-}
-
 /// Render one block's inner: header facets + the decorated body + trailer facets.
 /// Shared by the top-level renderer and the embedded/query-result renderers so a
 /// task in a query result looks exactly like a task on its own page.
@@ -1004,7 +694,7 @@ fn emit_block_inner(raw: &str, org: bool, out: &mut String, ctx: &Ctx, depth: u8
         "<div class=\"b\">"
     });
     emit_header_facets(blk.marker(), blk.priority(), out);
-    let body = decorate(&body_html(&mut body_blocks(raw, org), org), ctx, depth);
+    let body = render_body_html(&body_blocks(raw, org), org, ctx, depth);
     out.push_str(&body);
     out.push_str("</div>");
     emit_trailer_facets(&blk, raw, &blk.properties(), ctx.hidden_props(), out);
@@ -1381,7 +1071,7 @@ fn render_block(
         out.push_str("</pre></li>");
         return;
     }
-    let mut blocks = body_blocks(b.raw(), b.is_org());
+    let blocks = body_blocks(b.raw(), b.is_org());
     // BEGIN_QUERY is a static-site feature. The print context deliberately has
     // no public-page capability (`pages: None`) and retains its prior rendering
     // and whole-graph query behavior.
@@ -1482,11 +1172,7 @@ fn render_block(
                 render_sheets::emit_query(b, at, found, &mut emit, out)
             });
             if sheet.is_none() {
-                out.push_str(&decorate(
-                    &body_html(&mut blocks, b.is_org()),
-                    ctx,
-                    0,
-                ));
+                out.push_str(&render_body_html(&blocks, b.is_org(), ctx, 0));
             }
         }
     }
@@ -2310,6 +1996,7 @@ pub(crate) fn publish_graph(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_core::lsdoc::ast::Inline;
 
     #[test]
     fn native_destination_preserves_optional_protocol_policy() {
@@ -2367,7 +2054,7 @@ mod tests {
             pages: None,
             files: None,
         };
-        decorate(&body_html(&mut body_blocks(raw, false), false), &ctx, 0)
+        render_body_html(&body_blocks(raw, false), false, &ctx, 0)
     }
     fn search_text(raw: &str) -> String {
         ast_plain_text(&body_blocks(raw, false))
@@ -2681,11 +2368,25 @@ mod tests {
                 text: "target".into(),
             },
         );
-        let link = decorate(
-            &format!(
-                "<span class=\"block-ref\" data-block=\"{}\">label</span>",
-                esc_attr(id)
-            ),
+        let link = render_body_html(
+            &[Block::Paragraph {
+                inline: vec![Inline::Link {
+                    url: Url::BlockRef { v: id.into() },
+                    label: vec![Inline::Plain {
+                        text: "label".into(),
+                        span: None,
+                        span_map: None,
+                    }],
+                    image: false,
+                    metadata: String::new(),
+                    full: String::new(),
+                    title: None,
+                    dest_span: None,
+                    span: None,
+                }],
+                span: None,
+            }],
+            false,
             &Ctx {
                 current_page: None,
                 refs: &refs,
@@ -2705,6 +2406,29 @@ mod tests {
             "{link}"
         );
         assert!(!link.contains(" onmouseover="), "{link}");
+    }
+
+    #[test]
+    fn block_ref_explicit_label_matching_short_id_stays_literal() {
+        let id = "6512f0a2-1111-4111-8111-111111111111";
+        let mut refs = RefIndex::new();
+        refs.insert(
+            id.into(),
+            RefTarget {
+                slug: "note".into(),
+                text: "Target block text".into(),
+            },
+        );
+        // Unlabelled block ref still shows the resolved target text.
+        let bare = render_body(&format!("(({id}))"), &refs);
+        assert!(bare.contains(">Target block text</a>"), "{bare}");
+        // Explicit label equal to the 8-char auto short id stays literal (listed BEHAVIOUR fix).
+        let labelled = render_body(&format!("[((6512f0a2))]((({id})))"), &refs);
+        assert!(labelled.contains(">((6512f0a2))</a>"), "{labelled}");
+        assert!(!labelled.contains("Target block text"), "{labelled}");
+        // Unresolved explicit label also stays literal rather than expanding to full ((uuid)).
+        let missing = render_body(&format!("[((6512f0a2))]((({id})))"), &no_refs());
+        assert_eq!(missing, "<span class=\"block-ref\">((6512f0a2))</span>");
     }
 
     #[test]
