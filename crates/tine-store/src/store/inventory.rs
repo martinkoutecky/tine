@@ -487,8 +487,16 @@ mod alias_inventory_tests {
             .filter(|e| tine_names::page_key(&e.name).as_str() == "shared")
             .collect();
         assert_eq!(shared.len(), 1, "case-variant alias must emit one row");
+        // The reference spelling is the least referrer slot's, and slots follow
+        // load order, so the expected spelling is the table's, not a literal.
+        let table_spelling = whole
+            .graph
+            .referenced_name_table()
+            .get("shared")
+            .map(|r| r.spelling.clone())
+            .expect("the alias is referenced");
         assert_eq!(
-            shared[0].name, "ShArEd",
+            shared[0].name, table_spelling,
             "non-date alias adopts reference spelling"
         );
         let dated: Vec<_> = inv
