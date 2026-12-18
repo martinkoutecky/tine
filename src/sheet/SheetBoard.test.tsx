@@ -8,7 +8,7 @@ import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBo
 import * as resultActions from "../query/QueryResultTask";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore, setRaw, undo } from "../document";
-import { hasSelection, cellSel, cellOwner } from "../actions";
+import { hasSelection, cellSel, cellOwner, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
@@ -21,7 +21,7 @@ import { installKeybindings } from "../keybindings";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
-import { editingId, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../editorController";
 import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
@@ -1411,5 +1411,329 @@ describe("SheetBoard", () => {
     expect(root.textContent).toContain("From inline query");
 
     dispose();
+  });
+
+  describe("ragged board-cell keyboard state model (Markdown and Org)", () => {
+    type BoardFormat = "md" | "org";
+
+    function mountRaggedBoard(format: BoardFormat, cards: [string, string][], expectedHeaders: string[]) {
+      const boardRaw = format === "org"
+        ? "Board\n:PROPERTIES:\n:tine.view: board\n:tine.group-by: state\n:END:"
+        : "Board\ntine.view:: board\ntine.group-by:: state";
+      const byId: Record<string, StoreNode> = {
+        above: node("above", "Above", null),
+        board: node("board", boardRaw, null, cards.map(([id]) => id)),
+        below: node("below", "Below", null),
+      };
+      for (const [id, raw] of cards) byId[id] = node(id, raw, "board");
+      setDoc({
+        byId,
+        pages: [{ ...page(["above", "board", "below"]), format }],
+        feed: ["Sheet"],
+        loaded: true,
+      });
+      const mounted = mount(() => <><Block id="above" /><Block id="board" /><Block id="below" /></>);
+      const headers = [...mounted.root.querySelectorAll(".sheet-board-header")].map((el) => el.textContent);
+      expect(headers).toEqual(expectedHeaders);
+      return mounted;
+    }
+
+    function clickCard(root: ParentNode, id: string) {
+      root.querySelector<HTMLElement>(`[data-block-id="${id}"]`)!.click();
+    }
+
+    function pressKey(key: string, init: Partial<KeyboardEvent> = {}) {
+      const code = init.code ?? (key === " " ? "Space" : key === "Tab" ? "Tab" : key.startsWith("Arrow") ? key : "");
+      expect(handleCellSelectionKey(new KeyboardEvent("keydown", {
+        key, code, bubbles: true, cancelable: true,
+        ctrlKey: init.ctrlKey ?? false, metaKey: init.metaKey ?? false,
+        shiftKey: init.shiftKey ?? false, altKey: init.altKey ?? false,
+      }))).toBe(true);
+    }
+
+    const boardACards: [string, string][] = [
+      ["t1", "TODO t1"], ["t2", "TODO t2"], ["t3", "TODO t3"],
+      ["d1", "DOING d1"], ["n1", "n1"], ["n2", "n2"],
+    ];
+    const boardBCards: [string, string][] = [
+      ["a1", "TODO a1"], ["a2", "TODO a2"], ["b1", "DOING b1"],
+    ];
+    const boardCCards: [string, string][] = [
+      ["s3", "DONE s3"], ["s1", "s1"], ["s2", "s2"],
+    ];
+
+    it.each(["md", "org"] as const)("C6 sequences clamp to column heights and skip empty slots (%s)", (format) => {
+      const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+      try {
+        // short-down
+        clickCard(root, "d1");
+        pressKey("ArrowDown");
+        expect(cellSel()).toBeNull();
+        expect(topSelected()).toEqual(["below"]);
+
+        // tall-right
+        clickCard(root, "t3");
+        pressKey("ArrowRight");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+        pressKey("ArrowRight");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 3, rowId: "n1" });
+        pressKey("ArrowRight");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 3, rowId: "n1" });
+
+        // none-left
+        clickCard(root, "n2");
+        pressKey("ArrowLeft");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+        pressKey("ArrowLeft");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 0, rowId: "t1" });
+        pressKey("ArrowLeft");
+        expect(cellSel()).toBeNull();
+        expect(topSelected()).toEqual(["board"]);
+
+        // tab-walk (row-major skipping ghosts)
+        clickCard(root, "t1");
+        const tabIds: (string | undefined)[] = [];
+        for (let i = 0; i < 7; i++) {
+          pressKey("Tab");
+          const s = cellSel();
+          tabIds.push(s?.kind === "cell" ? s.rowId : undefined);
+        }
+        expect(tabIds).toEqual(["d1", "n1", "t2", "n2", "t3", "t3", "t3"]);
+
+        // shift-tab-walk (reverse row-major skipping ghosts)
+        clickCard(root, "n2");
+        const shiftTabIds: (string | undefined)[] = [];
+        for (let i = 0; i < 6; i++) {
+          pressKey("Tab", { shiftKey: true });
+          const s = cellSel();
+          shiftTabIds.push(s?.kind === "cell" ? s.rowId : undefined);
+        }
+        expect(shiftTabIds).toEqual(["t2", "n1", "d1", "t1", "t1", "t1"]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it.each(["md", "org"] as const)("C7 ranges, Enter, and Ctrl+Right into empty column (%s)", (format) => {
+      const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+      try {
+        // Ctrl+A spans H x cols rectangle
+        clickCard(root, "t1");
+        pressKey("a", { ctrlKey: true });
+        expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 0 }, focus: { row: 2, col: 3 } });
+
+        // Shift+Space and Ctrl+Space keep rectangular range
+        clickCard(root, "n2");
+        pressKey(" ", { code: "Space", shiftKey: true });
+        expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 1, col: 0 }, focus: { row: 1, col: 3 } });
+        clickCard(root, "d1");
+        pressKey(" ", { code: "Space", ctrlKey: true });
+        expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 1 }, focus: { row: 2, col: 1 } });
+
+        // Enter on ghost focus does not edit or write
+        const rawsBeforeGhost = Object.fromEntries(Object.entries(doc.byId).map(([k, v]) => [k, v.raw]));
+        clickCard(root, "t3");
+        pressKey("ArrowRight", { shiftKey: true });
+        pressKey("Enter");
+        expect(editingId()).toBeNull();
+        expect(Object.fromEntries(Object.entries(doc.byId).map(([k, v]) => [k, v.raw]))).toEqual(rawsBeforeGhost);
+
+        // Ctrl+Right on ghost focus clears selection and writes nothing
+        pressKey("ArrowRight", { ctrlKey: true });
+        expect(cellSel()).toBeNull();
+        expect(Object.fromEntries(Object.entries(doc.byId).map(([k, v]) => [k, v.raw]))).toEqual(rawsBeforeGhost);
+
+        // Enter on real card starts editing that card
+        clickCard(root, "d1");
+        pressKey("Enter");
+        expect(editingId()).toBe("d1");
+        endEdit("blur");
+
+        // Ctrl+Right on real card moves into empty DONE column and writes only that card
+        const otherBefore = { t1: doc.byId.t1.raw, t2: doc.byId.t2.raw, t3: doc.byId.t3.raw, n1: doc.byId.n1.raw, n2: doc.byId.n2.raw };
+        clickCard(root, "d1");
+        pressKey("ArrowRight", { ctrlKey: true });
+        expect(doc.byId.d1.raw).toContain("DONE d1");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 2, rowId: "d1" });
+        expect({ t1: doc.byId.t1.raw, t2: doc.byId.t2.raw, t3: doc.byId.t3.raw, n1: doc.byId.n1.raw, n2: doc.byId.n2.raw }).toEqual(otherBefore);
+      } finally {
+        endEdit("blur");
+        dispose();
+      }
+    });
+
+    it.each(["md", "org"] as const)("review acceptance matrix R1-1..R1-4, R2-1..R2-16, and G-1..G-2 (%s)", (format) => {
+      // Board A cases: R1-1..R1-4, R2-1, R2-4, R2-6..R2-9, R2-11..R2-13
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+        try {
+          const rangeFrom = (card: string, sr: number) => {
+            clickCard(root, card);
+            for (let i = 0; i < sr; i++) pressKey("ArrowRight", { shiftKey: true });
+          };
+          // R1-1: t3+SRx2 (2,2) Up -> d1 (0,1)
+          rangeFrom("t3", 2); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+          // R1-2: t3+SR (2,1) Up -> d1 (0,1)
+          rangeFrom("t3", 1); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+          // R1-3: t3+SRx2 (2,2) Left -> d1 (0,1)
+          rangeFrom("t3", 2); pressKey("ArrowLeft");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+          // R1-4: t3+SRx2 (2,2) Right -> n2 (1,3)
+          rangeFrom("t3", 2); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 1, col: 3, rowId: "n2" });
+          // R2-1: t2+SR (1,1) Up -> d1 (0,1)
+          rangeFrom("t2", 1); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "d1" });
+          // R2-4: t2+SR (1,1) Down -> exit below
+          rangeFrom("t2", 1); pressKey("ArrowDown");
+          expect(cellSel()).toBeNull(); expect(topSelected()).toEqual(["below"]);
+          // R2-6: t3+SR (2,1) Left -> t3 (2,0)
+          rangeFrom("t3", 1); pressKey("ArrowLeft");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 2, col: 0, rowId: "t3" });
+          // R2-7: t2+SR (1,1) Left -> t2 (1,0)
+          rangeFrom("t2", 1); pressKey("ArrowLeft");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 1, col: 0, rowId: "t2" });
+          // R2-8: t3+SR (2,1) Right -> n2 (1,3)
+          rangeFrom("t3", 1); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 1, col: 3, rowId: "n2" });
+          // R2-9: Ctrl+A (2,3) Up -> n2 (1,3)
+          clickCard(root, "t1"); pressKey("a", { ctrlKey: true }); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 1, col: 3, rowId: "n2" });
+          // R2-11: t2+SR (1,1) Shift+Tab -> t2 (1,0)
+          rangeFrom("t2", 1); pressKey("Tab", { shiftKey: true });
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 1, col: 0, rowId: "t2" });
+          // R2-12: Ctrl+A (2,3) Right -> keeps range
+          clickCard(root, "t1"); pressKey("a", { ctrlKey: true }); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 0 }, focus: { row: 2, col: 3 } });
+          // R2-13: t1+SRx3 (0,3) Right -> keeps range
+          rangeFrom("t1", 3); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 0 }, focus: { row: 0, col: 3 } });
+        } finally {
+          dispose();
+        }
+      }
+
+      // Board B cases: R2-2, R2-3, R2-5, R2-10, R2-14..R2-16
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardBCards, ["TODO2", "DOING1", "DONE0"]);
+        try {
+          const rangeFrom = (card: string, sr: number) => {
+            clickCard(root, card);
+            for (let i = 0; i < sr; i++) pressKey("ArrowRight", { shiftKey: true });
+          };
+          // R2-2: a2+SR (1,1) Up -> b1 (0,1)
+          rangeFrom("a2", 1); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "b1" });
+          // R2-3: a2+SRx2 (1,2) Up -> b1 (0,1)
+          rangeFrom("a2", 2); pressKey("ArrowUp");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "b1" });
+          // R2-5: a1+SRx2 (0,2) Down -> exit below
+          rangeFrom("a1", 2); pressKey("ArrowDown");
+          expect(cellSel()).toBeNull(); expect(topSelected()).toEqual(["below"]);
+          // R2-10: a1+SRx2 (0,2) Left -> b1 (0,1)
+          rangeFrom("a1", 2); pressKey("ArrowLeft");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "b1" });
+          // R2-14: a1+SR (0,1) Right -> keeps range
+          rangeFrom("a1", 1); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 0 }, focus: { row: 0, col: 1 } });
+          // R2-15: a1+SRx2 (0,2) Right -> keeps range
+          rangeFrom("a1", 2); pressKey("ArrowRight");
+          expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 0, col: 0 }, focus: { row: 0, col: 2 } });
+          // R2-16: a1+SRx2 (0,2) Up -> exit above
+          rangeFrom("a1", 2); pressKey("ArrowUp");
+          expect(cellSel()).toBeNull(); expect(topSelected()).toEqual(["above"]);
+        } finally {
+          dispose();
+        }
+      }
+
+      // Board C cases: G-1, G-2 (ghost-anchor collapse)
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardCCards, ["TODO0", "DOING0", "DONE1", "(none)2"]);
+        try {
+          // G-1: Ctrl+A anchor (0,0) ghost -> Escape lands on s3 (0,2)
+          clickCard(root, "s3"); pressKey("a", { ctrlKey: true }); pressKey("Escape");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 2, rowId: "s3" });
+          // G-2: Shift+Space row 1 -> Shift+Left x3 collapses ghost anchor (1,0) onto s3 (0,2)
+          clickCard(root, "s2"); pressKey(" ", { code: "Space", shiftKey: true });
+          pressKey("ArrowLeft", { shiftKey: true });
+          pressKey("ArrowLeft", { shiftKey: true });
+          pressKey("ArrowLeft", { shiftKey: true });
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 2, rowId: "s3" });
+        } finally {
+          dispose();
+        }
+      }
+    });
+
+    it("C8 paginated query board clamps to displayed column heights before and after Load More", () => {
+      const fillerNodes: Record<string, StoreNode> = {};
+      const fillerBlocks = Array.from({ length: 230 }, (_, i) => {
+        const id = `f${i}`;
+        const raw = `TODO Filler ${i}`;
+        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [] };
+        return { id, raw, marker: "TODO", collapsed: false, children: [] };
+      });
+      const doingBlocks = Array.from({ length: 3 }, (_, i) => {
+        const id = `g${i}`;
+        const raw = `DOING G ${i}`;
+        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [] };
+        return { id, raw, marker: "DOING", collapsed: false, children: [] };
+      });
+      const remote: FeedPage = {
+        name: "Remote", kind: "page", title: "Remote", preBlock: null,
+        roots: [...fillerBlocks.map((b) => b.id), ...doingBlocks.map((b) => b.id)],
+        format: "md", readOnly: false, guide: false,
+      };
+      setDoc({
+        byId: {
+          above: node("above", "Above", null),
+          board: node("board", "Board\ntine.view:: board\ntine.group-by:: state", null),
+          below: node("below", "Below", null),
+          ...fillerNodes,
+        },
+        pages: [page(["above", "board", "below"]), remote],
+        feed: ["Sheet"],
+        loaded: true,
+      });
+      const groups: RefGroup[] = [{ page: "Remote", kind: "page", blocks: [...fillerBlocks, ...doingBlocks] }];
+      const { root, dispose } = mount(() => <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups} />);
+      try {
+        expect([...root.querySelectorAll(".sheet-board-header")].map((el) => el.textContent))
+          .toEqual(["TODO200", "DOING0", "DONE0"]);
+
+        // Pre-load: Right from f150 keeps f150 (shown neighbours empty); Left then exits to board
+        clickCard(root, "f150");
+        pressKey("ArrowRight");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 150, col: 0, rowId: "page\0Remote\0f150" });
+        pressKey("ArrowLeft");
+        expect(cellSel()).toBeNull();
+        expect(topSelected()).toEqual(["board"]);
+
+        // Load More reveals remaining 30 TODO + 3 DOING
+        root.querySelector<HTMLButtonElement>(".sheet-load-more")!.click();
+        expect([...root.querySelectorAll(".sheet-board-header")].map((el) => el.textContent))
+          .toEqual(["TODO230", "DOING3", "DONE0"]);
+
+        // Post-load: f229 Right clamps to g2 (2,1), Ctrl+Right moves only g2 to DONE
+        clickCard(root, "f229");
+        pressKey("ArrowRight");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 2, col: 1, rowId: "page\0Remote\0g2" });
+        pressKey("ArrowRight", { ctrlKey: true });
+        expect(doc.byId.g2.raw).toBe("DONE G 2");
+        expect(doc.byId.f229.raw).toBe("TODO Filler 229");
+        expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 2, rowId: "page\0Remote\0g2" });
+
+        // Post-load: Down at bottom of shorter DOING column leaves the board
+        clickCard(root, "g1");
+        pressKey("ArrowDown");
+        expect(cellSel()).toBeNull();
+        expect(topSelected()).toEqual(["below"]);
+      } finally {
+        dispose();
+      }
+    });
   });
 });
