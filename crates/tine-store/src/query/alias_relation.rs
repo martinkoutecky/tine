@@ -412,16 +412,6 @@ impl AliasRelation {
         &self.edges.claims
     }
 
-    /// Relative paths of the pages declaring `key`, each page once, in plain
-    /// text order of the relative path: the owner rule (D-20261019-AL2/CI4,
-    /// SPEC §4.3), so the first is [`Self::owner_path`] for every resolver.
-    /// (The map's own order compares paths folder by folder: `a/x.md` before
-    /// `a b.md`.)
-    #[cfg(test)]
-    pub(crate) fn owner_paths(&self, key: &str) -> Option<Vec<String>> {
-        self.claims().literal_owner_paths(key)
-    }
-
     /// The declared alias keys at least `from`, in key order: O(log A) to
     /// start, A declared keys.
     pub(crate) fn keys_from(&self, from: &str) -> impl Iterator<Item = &String> {

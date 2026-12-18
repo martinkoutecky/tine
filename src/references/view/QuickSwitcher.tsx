@@ -9,10 +9,10 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { coalescedRead } from "../../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
-  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, whereOf,
+  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, sameRoute, whereOf,
   type Where,
 } from "../../navigation";
-import { authored, fromFile as file, fromRow } from "../../names";
+import { authored, fromFile as file, fromRow, sameDestination } from "../../names";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -248,10 +248,14 @@ export function QuickSwitcher(): JSX.Element {
 
     // Blocks. Gather every match (backend order), then page the whole set so a
     // user who can't narrow the query can still reach all of it via "Load more".
-    const cur = currentPageScope()?.name ?? routedPage()?.name;
+    const cur = currentPageScope() ?? routedPage();
+    const curRoute = cur
+      ? ({ kind: "page", name: cur.name, pageKind: cur.pageKind, path: cur.path || undefined } as const)
+      : null;
     const all: { item: Item; onCur: boolean }[] = [];
     for (const hit of graphResults()?.hits ?? []) {
       if (pagesOnly() || hit.entity !== "block" || !hit.display_text.trim()) continue;
+      const hitRoute = { kind: "page", name: hit.page, pageKind: hit.kind, path: hit.path || undefined } as const;
       all.push({
         item: {
           t: "block",
@@ -268,7 +272,7 @@ export function QuickSwitcher(): JSX.Element {
           adaptiveIdentity: `block:${hit.kind}:${hit.path || hit.page.toLocaleLowerCase()}:${hit.block.id}`,
           adaptiveFavorite: isFavorite(hit.page, hit.kind),
         },
-        onCur: currentPageOnly() || !!(cur && hit.page === cur),
+        onCur: currentPageOnly() || !!(curRoute && sameDestination(curRoute, hitRoute, sameRoute)),
       });
     }
     // Reveal the ranked pool in presentation-sized chunks.

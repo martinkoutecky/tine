@@ -208,13 +208,19 @@ impl WholeGraph {
             }
         }
         let references = self.graph.referenced_name_table();
+        let owners = self.graph.real_page_owners();
+        let mut seen_aliases: HashSet<String> = HashSet::new();
         let mut alias_entries: BTreeMap<String, InventoryEntry> = BTreeMap::new();
         for (key, alias, _owner) in aliases {
-            if page_claimed_names.contains(&key) {
+            if page_claimed_names.contains(&key) || !seen_aliases.insert(key.clone()) {
                 continue;
             }
+            let spelling = references
+                .get(&key)
+                .map(|r| r.spelling.as_str())
+                .unwrap_or(alias.as_str());
             let mut row = inv.full_row(Subject::DeclaredAlias {
-                spelling: &alias,
+                spelling,
                 day: None,
             });
             if !row.target.is_alias() {
@@ -222,27 +228,20 @@ impl WholeGraph {
             }
             let canonical_key = tine_names::page_key(&row.name).into_string();
             if row.day.is_some()
-                && self
-                    .graph
-                    .real_page_owners()
+                && owners
                     .opening_entry(&canonical_key)
                     .is_some_and(|entry| entry.kind == PageKind::Journal)
             {
                 continue;
             }
-            if row.day.is_none() {
-                if let Some(ref_spelling) = references
-                    .get(&canonical_key)
-                    .map(|r| r.spelling.as_str())
-                    .filter(|s| *s != row.name)
-                {
-                    row = inv.full_row(Subject::DeclaredAlias {
-                        spelling: ref_spelling,
-                        day: None,
-                    });
-                    if !row.target.is_alias() {
-                        continue;
-                    }
+            // A date-shaped alias keeps its canonical day title rather than reference spelling.
+            if row.day.is_some() && spelling != alias {
+                row = inv.full_row(Subject::DeclaredAlias {
+                    spelling: &alias,
+                    day: None,
+                });
+                if !row.target.is_alias() {
+                    continue;
                 }
             }
             alias_entries.entry(canonical_key).or_insert(row);
@@ -453,4 +452,63 @@ fn sort_inventory(entries: &mut [InventoryEntry]) {
             entry.name.clone(),
         )
     });
+}
+
+#[cfg(test)]
+mod alias_inventory_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn full_inventory_deduplicates_aliases_and_preserves_ref_and_date_spellings() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        fs::write(
+            dir.path().join("pages/Alpha.md"),
+            "alias:: Shared, 2026-11-09\n\n- alpha\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pages/Beta.md"),
+            "alias:: shared\n\n- beta\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pages/0Refs.md"),
+            "- see [[ShArEd]] and [[2026-11-09]]\n",
+        )
+        .unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let whole = store.whole_graph_reconciled().unwrap();
+        let inv = whole.inventory(InventoryScope::All);
+        let shared: Vec<_> = inv
+            .0
+            .iter()
+            .filter(|e| tine_names::page_key(&e.name).as_str() == "shared")
+            .collect();
+        assert_eq!(shared.len(), 1, "case-variant alias must emit one row");
+        // The reference spelling is the least referrer slot's, and slots follow
+        // load order, so the expected spelling is the table's, not a literal.
+        let table_spelling = whole
+            .graph
+            .referenced_name_table()
+            .get("shared")
+            .map(|r| r.spelling.clone())
+            .expect("the alias is referenced");
+        assert_eq!(
+            shared[0].name, table_spelling,
+            "non-date alias adopts reference spelling"
+        );
+        let dated: Vec<_> = inv
+            .0
+            .iter()
+            .filter(|e| e.day == Some(Day::from_ordinal(20261109).unwrap()))
+            .collect();
+        assert_eq!(dated.len(), 1);
+        assert_eq!(
+            dated[0].name, "Nov 9th, 2026",
+            "date-shaped alias keeps its canonical day title"
+        );
+        store.close();
+    }
 }

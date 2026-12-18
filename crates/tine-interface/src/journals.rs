@@ -271,33 +271,14 @@ pub fn feed_page_through(
     // First-page and file-only requests retain listing failures and discover
     // files that no watcher publication has named yet.
     let (entries, listing_unreadable) = feed_days_through(store, today)?;
-    let referenced: std::collections::BTreeSet<_> = graph
+    let referenced = graph
         .as_ref()
-        .map(|graph| {
-            graph
-                .inventory(tine_store::InventoryScope::ReferencedJournals)
-                .0
-                .iter()
-                .filter_map(|entry| entry.day)
-                .collect()
-        })
+        .map(indexed_reference_days)
         .unwrap_or_default();
     let mut days: BTreeMap<_, _> = entries.into_iter().collect();
     if let Some(graph) = &graph {
-        for day in referenced.iter().filter(|day| **day <= today) {
-            let indexed = store.day_file_or_proposal(*day);
-            let live = graph.journal_file_id(*day).cloned().unwrap_or_else(|| {
-                let cfg = &graph.config().config;
-                tine_names::propose(
-                    cfg,
-                    &cfg.journal_format(),
-                    tine_names::ProposalOp::Day(*day),
-                )
-                .into_path()
-            });
-            if indexed == live {
-                days.entry(*day).or_insert(indexed);
-            }
+        for (day, id) in live_reference_entries(store, graph, &referenced, today) {
+            days.entry(day).or_insert(id);
         }
     }
     let limit = through_day.map_or(limit, |through| {
@@ -348,6 +329,26 @@ fn upcoming_days(
     Ok(upcoming)
 }
 
+fn view_day_file_or_proposal(graph: &WholeGraph, day: Day) -> PageId {
+    graph.journal_file_id(day).cloned().unwrap_or_else(|| {
+        let cfg = &graph.config().config;
+        tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
+            .into_path()
+    })
+}
+
+fn live_reference_entries(
+    store: &Store,
+    graph: &WholeGraph,
+    days: &BTreeSet<Day>,
+    as_of: Day,
+) -> BTreeMap<Day, PageId> {
+    indexed_reference_entries(days, as_of, |day| {
+        let indexed = store.day_file_or_proposal(day);
+        (indexed == view_day_file_or_proposal(graph, day)).then_some(indexed)
+    })
+}
+
 /// Merge bounded file windows with the existing reference answer. No resident
 /// state: both answers belong to this captured view. Missing/unreadable bodies
 /// consume candidates, so the iterator continues until the page really fills.
@@ -360,15 +361,7 @@ fn indexed_feed_page(
     as_of: Day,
 ) -> io::Result<FeedPage<PageWire>> {
     let referenced = indexed_reference_days(graph);
-    let references = indexed_reference_entries(&referenced, as_of, |day| {
-        let indexed = store.day_file_or_proposal(day);
-        let live = graph.journal_file_id(day).cloned().unwrap_or_else(|| {
-            let cfg = &graph.config().config;
-            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
-                .into_path()
-        });
-        (indexed == live).then_some(indexed)
-    });
+    let references = live_reference_entries(store, graph, &referenced, as_of);
     let entries = indexed_feed_entries(graph, limit, before, as_of.ordinal(), references);
     let mut page = collect_indexed_feed(entries, limit, through, as_of.ordinal(), |day, _| {
         let destination =
@@ -492,14 +485,9 @@ pub(crate) fn feed_page_from_view(
     };
     // The captured day index supplies the active ID and the indexed ID from
     // one publication. The live cursor can see these sources at different times.
-    let reference_id = |day| {
-        graph.journal_file_id(day).cloned().unwrap_or_else(|| {
-            let cfg = &graph.config().config;
-            tine_names::propose(cfg, &cfg.journal_format(), tine_names::ProposalOp::Day(day))
-                .into_path()
-        })
-    };
-    let references = indexed_reference_entries(&referenced, today, |day| Some(reference_id(day)));
+    let references = indexed_reference_entries(&referenced, today, |day| {
+        Some(view_day_file_or_proposal(graph, day))
+    });
     let entries = indexed_feed_entries(
         graph,
         limit,

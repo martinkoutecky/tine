@@ -1735,5 +1735,94 @@ describe("SheetBoard", () => {
         dispose();
       }
     });
+
+    it.each(["md", "org"] as const)("Escape from a range after board changes follows anchorRowId and clamps ghost anchors (%s)", (format) => {
+      // 1. Card above anchor removed from anchor column: Escape lands on anchor card t2 at (0,0), not slot (1,0) t3.
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+        try {
+          clickCard(root, "t2");
+          pressKey("ArrowRight", { shiftKey: true });
+          expect(cellSel()).toMatchObject({ kind: "range", anchor: { row: 1, col: 0 }, focus: { row: 1, col: 1 } });
+          setRaw("t1", "DOING t1");
+          pressKey("Escape");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 0, rowId: "t2" });
+        } finally {
+          dispose();
+        }
+      }
+
+      // 2. Anchor card moved to another column: Escape follows anchor card t2 to DOING (0,1).
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+        try {
+          clickCard(root, "t2");
+          pressKey("ArrowRight", { shiftKey: true });
+          setRaw("t2", "DOING t2");
+          pressKey("Escape");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "t2", columnId: JSON.stringify("DOING") });
+        } finally {
+          dispose();
+        }
+      }
+
+      // 3. Anchor card deleted: Escape clears selection rather than landing on the card now at slot (1,0).
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardACards, ["TODO3", "DOING1", "DONE0", "(none)2"]);
+        try {
+          clickCard(root, "t2");
+          pressKey("ArrowRight", { shiftKey: true });
+          setDoc("byId", "board", "children", (ids) => ids.filter((id) => id !== "t2"));
+          setDoc("byId", "t2", undefined!);
+          pressKey("Escape");
+          expect(cellSel()).toBeNull();
+        } finally {
+          dispose();
+        }
+      }
+
+      // 4. Ghost anchor (no anchorRowId): Escape resolves through clampCell to a real card.
+      {
+        const { root, dispose } = mountRaggedBoard(format, boardCCards, ["TODO0", "DOING0", "DONE1", "(none)2"]);
+        try {
+          clickCard(root, "s3");
+          pressKey("a", { ctrlKey: true });
+          setRaw("s1", "DOING s1");
+          pressKey("Escape");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "s1" });
+        } finally {
+          dispose();
+        }
+      }
+
+      // 5. Tags-grouped board: Escape from a range anchored on a card's second-tag column stays in that column.
+      {
+        const boardRaw = format === "org"
+          ? "Board\n:PROPERTIES:\n:tine.view: board\n:tine.group-by: tags\n:END:"
+          : "Board\ntine.view:: board\ntine.group-by:: tags";
+        setDoc({
+          byId: {
+            board: node("board", boardRaw, null, ["c1", "c2", "c3"]),
+            c1: node("c1", "Shared #alpha #beta", "board"),
+            c2: node("c2", "Alpha only #alpha", "board"),
+            c3: node("c3", "Alpha two #alpha", "board"),
+          },
+          pages: [{ ...page(["board"]), format }],
+          feed: ["Sheet"],
+          loaded: true,
+        });
+        const { root, dispose } = mount(() => <Block id="board" />);
+        try {
+          const betaCard = root.querySelector<HTMLElement>('[data-board-col="1"] [data-block-id="c1"]')!;
+          betaCard.click();
+          pressKey("ArrowDown", { shiftKey: true });
+          setRaw("c2", "Now beta #alpha #beta");
+          pressKey("Escape");
+          expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 1, rowId: "c1", columnId: JSON.stringify("beta") });
+        } finally {
+          dispose();
+        }
+      }
+    });
   });
 });

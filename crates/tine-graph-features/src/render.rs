@@ -519,28 +519,28 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
     tine_core::lsdoc::render_html_with(blocks, &render_opts(org), &mut hooks)
 }
 
-/// The destination string of a link `url` (mirrors the frontend `urlDest`).
-// Native export preserves Some("") protocols; the browser destination policy
-// uses a bare link for empty protocols. Keep synthetic-node behavior explicit.
-fn url_dest(url: &Url) -> String {
+/// Plain text of a block's (already property/planning-filtered) body, off the same
+/// lsdoc AST the renderer uses — the unit indexed for search + snippets. Whitespace is
+/// collapsed; empty for a structural-only block. NO second markup stripper.
+fn ast_plain_text(blocks: &[Block]) -> String {
+    tine_text::render::flatten_search_blocks(blocks, push_written_destination)
+}
+
+/// A link's written destination in search text; a complex URL asks the names
+/// owner (`complex_destination`).
+fn push_written_destination(url: &Url, out: &mut String) {
     match url {
         Url::PageRef { v }
         | Url::BlockRef { v }
         | Url::Search { v }
         | Url::File { v }
-        | Url::EmbedData { v } => v.clone(),
-        Url::Complex { protocol, link } => match (protocol, link) {
-            (Some(p), Some(l)) => format!("{p}://{l}"),
-            (_, l) => l.clone().unwrap_or_default(),
-        },
+        | Url::EmbedData { v } => out.push_str(v),
+        Url::Complex {
+            protocol: Some(p),
+            link: Some(l),
+        } => out.push_str(&tine_names::link::complex_destination(p, l)),
+        Url::Complex { link, .. } => out.push_str(link.as_deref().unwrap_or_default()),
     }
-}
-
-/// Plain text of a block's (already property/planning-filtered) body, off the same
-/// lsdoc AST the renderer uses — the unit indexed for search + snippets. Whitespace is
-/// collapsed; empty for a structural-only block. NO second markup stripper.
-fn ast_plain_text(blocks: &[Block]) -> String {
-    tine_text::render::flatten_search_blocks(blocks, |url, out| out.push_str(&url_dest(url)))
 }
 
 /// Parse + property/planning-filter one block body the way `render_block` does — the
@@ -1807,7 +1807,6 @@ pub(crate) fn publish_graph(
     let order = include_str!("../assets/page-list-names.mjs").trim_start_matches("export ");
     emit("app.js", ["{\n", order, APP_JS, "}\n"].concat().as_bytes())?;
     emit("enhance.js", ENHANCE_JS.as_bytes())?;
-    let favorites: HashSet<&str> = favorites.iter().map(|s| s.as_str()).collect();
 
     let pages = graph.list_pages();
     // Query/reference DTOs currently identify their source by logical page name.
@@ -1929,7 +1928,20 @@ pub(crate) fn publish_graph(
         pages: Some(&page_docs),
         files: Some(&public_files),
     };
+    let favorite_keys: HashSet<&str> = if public.is_empty() {
+        HashSet::new()
+    } else {
+        favorites
+            .iter()
+            .filter_map(|f| {
+                slugs
+                    .get_key_value(tine_base::key_fold::FoldedKey::new(f).as_str())
+                    .map(|(k, _)| k.as_str())
+            })
+            .collect()
+    };
     for (name, kind, parsed, _) in &public {
+        let key = tine_names::page_key(name);
         let slug = slug_of(name);
         let file = format!("{slug}.html");
         let ctx = Ctx {
@@ -1945,7 +1957,7 @@ pub(crate) fn publish_graph(
             &mut all_blocks,
             &home_file,
         );
-        if name.eq_ignore_ascii_case("Welcome to Tine") {
+        if key.as_str() == "welcome to tine" {
             welcome_html = Some(html.clone());
         }
         emit(&file, html.as_bytes())?;
@@ -1958,16 +1970,17 @@ pub(crate) fn publish_graph(
         index_list.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}\" data-ref=\"{}\">{}</a>{}</li>",
             file,
-            esc_attr(tine_names::page_key(name).as_str()),
+            esc_attr(key.as_str()),
             esc(name),
             tag
         ));
+        let favorite = favorite_keys.contains(key.as_str());
         sidebar_pages.push(json!({
             "title": *name,
-            "ref": tine_names::page_key(name),
+            "ref": key,
             "slug": slug,
             "journal": journal,
-            "favorite": favorites.contains(*name),
+            "favorite": favorite,
         }));
         count += 1;
     }
@@ -2004,20 +2017,32 @@ mod tests {
     use tine_core::lsdoc::ast::Inline;
 
     #[test]
-    fn native_destination_preserves_optional_protocol_policy() {
+    fn native_destination_uses_complex_destination_owner() {
+        let flatten = |url: Url| {
+            let mut out = String::new();
+            push_written_destination(&url, &mut out);
+            out
+        };
         assert_eq!(
-            url_dest(&Url::Complex {
+            flatten(Url::Complex {
                 protocol: Some(String::new()),
-                link: Some("x".into())
+                link: Some("x".into()),
             }),
             "://x"
         );
         assert_eq!(
-            url_dest(&Url::Complex {
+            flatten(Url::Complex {
                 protocol: None,
-                link: Some("x".into())
+                link: Some("x".into()),
             }),
             "x"
+        );
+        assert_eq!(
+            flatten(Url::Complex {
+                protocol: Some("file".into()),
+                link: Some("/tmp/a.pdf".into()),
+            }),
+            "/tmp/a.pdf"
         );
     }
 
