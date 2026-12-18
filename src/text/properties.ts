@@ -4,7 +4,7 @@ import { msg, render } from "../i18n/index";
 
 import { displayMathOpenAfter, closesDisplayMath, fenceExitTrim } from "./fences";
 import type { Format } from "../render/ast";
-import { blockRegions, editorOffsetOfRaw, editorText, editorTextJoin, mayHaveLogbook, hidePolicyHides, parserReady, rawByteOfEditor } from "../render/parse";
+import { blockRegions, editorOffsetOfRaw, editorText, editorTextJoin, editorTextJoinSession, mayHaveLogbook, hidePolicyHides, parserReady, rawByteOfEditor } from "../render/parse";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import { reportUiFailure } from "../uiFailure";
 import { graphConfig } from "../graphSession";
@@ -414,11 +414,13 @@ export function visibleOffsetToRawByte(raw: string, visibleOffset: number, hide:
 export function joinProps(visible: string, hidden: string, format: PropFormat = "md", source?: string, hide: HidePolicy = BUILTIN_HIDE): string {
   // `hide` is the policy that split `hidden` from `source`: the splice re-splits with it.
   if (source !== undefined) return editorTextJoin(visible, hidden, format, source, policyText(hide));
-  if (hidden && hasLogbookDrawer(hidden, "md")) return editorTextJoin(visible, hidden, format);
   // The kernel places the rows: at the end of the block's own property group,
   // else before a final quote (its lazy continuation would swallow them), else
   // below the body (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
   return editorTextJoin(visible, hidden, format);
+}
+export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean): [string, boolean, boolean] {
+  return editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced);
 }
 
 /** First value for `key` (case-insensitive) in a property block, or null. */

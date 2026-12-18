@@ -14,7 +14,7 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "../text";
@@ -269,6 +269,10 @@ export function editorTextJoin(visible: string, hidden: string, format: "md" | "
   const regions = blockRegions(visible, format);
   if (regions.quarantined) throw new Error("Structural edit refused: block parsing is quarantined");
   return editor_text_join(visible, hidden, format === "org", regions, source, policy);
+}
+export function editorTextJoinSession(visible: string, hidden: string, format: "md" | "org", source: string, policy: string, replaced: boolean): [string, boolean, boolean] {
+  if (!hidden && !mayHaveLogbook(visible)) return [visible, replaced, false];
+  return JSON.parse(editor_text_join_session(visible, hidden, format === "org", source, policy, replaced));
 }
 /** Whether kernel hide `policy` (JSON) hides property `key`. */
 export function hidePolicyHides(policy: string, key: string, properties: readonly (readonly [string, string])[]): boolean {

@@ -243,6 +243,12 @@ export function editor_offset_of_raw(raw: string, is_org: boolean, regions: any,
 export function editor_text_join(visible: string, hidden: string, is_org: boolean, visible_regions: any, source?: string | null, policy?: string | null): string;
 
 /**
+ * One editor-session commit (`editor_text::join_session`), returning JSON
+ * `[raw, replaced, typedDrawer]`.
+ */
+export function editor_text_join_session(visible: string, hidden: string, is_org: boolean, source: string, policy: string, replaced: boolean): string;
+
+/**
  * The editor's view of one block (outline kernel `editor_text`, twin 13):
  * `{visible, hidden}` from the window's cached regions for exactly `raw`.
  * `policy` is a kernel `HidePolicy` as JSON. O(block bytes), no parse.
@@ -701,6 +707,7 @@ export interface InitOutput {
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly editor_text_join_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
     readonly fold_property_keys: (a: number, b: number) => [number, number];
     readonly format_journal_date: (a: number, b: number, c: number, d: number, e: number) => [number, number];
