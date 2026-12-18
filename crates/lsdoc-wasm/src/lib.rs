@@ -1177,7 +1177,7 @@ pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> St
     with_journal_format(file_format, title_format, |format| {
         serde_json::to_string(
             &format
-                .parse_stem(name)
+                .parse_written(name)
                 .map(|d| serde_json::json!({"y":d.year,"m":d.month,"d":d.day})),
         )
         .unwrap()
@@ -1200,12 +1200,25 @@ pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> St
     })
 }
 
-/// Native date-token grammar (`tine_query::resolve_date_token`): the
-/// `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+/// Native date-token grammar (`tine_config::date::JournalFormat::resolve_token`):
+/// the `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
 #[wasm_bindgen]
-pub fn resolve_date_token(tok: &str, year: i32, month: u32, day: u32) -> Option<i32> {
-    tine_query::resolve_date_token(tok, tine_config::date::JournalDate { year, month, day })
-        .and_then(|ord| i32::try_from(ord).ok())
+pub fn resolve_date_token(
+    tok: &str,
+    year: i32,
+    month: u32,
+    day: u32,
+    file: Option<String>,
+    title: Option<String>,
+) -> Option<i32> {
+    with_journal_format(
+        file.as_deref().unwrap_or(""),
+        title.as_deref().unwrap_or(""),
+        |fmt| {
+            fmt.resolve_token(tok, tine_config::date::JournalDate { year, month, day })
+                .and_then(|d| i32::try_from(d.ordinal_key()).ok())
+        },
+    )
 }
 
 /// Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.

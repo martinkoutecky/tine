@@ -3209,7 +3209,7 @@ impl Graph {
                     // extension follows the graph's :preferred-format.
                     let stem = self
                         .current_journal_format()
-                        .parse_stem(name)
+                        .parse_written(name)
                         .map(|d| self.current_journal_format().file_stem(d))
                         .unwrap_or_else(|| name.to_string());
                     self.journals_path().join(format!("{stem}.{}", pref.ext()))

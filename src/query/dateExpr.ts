@@ -3,7 +3,7 @@ import { msg, render } from "../i18n/index";
 // (`lsdoc-wasm`), so the date token grammar and calendar arithmetic of
 // `previewDate` and template expansion are Rust's.
 
-import { journalTitle, journalClock, localCalendarDate } from "../journal";
+import { journalFormats, journalTitle, journalClock, localCalendarDate } from "../journal";
 import { resolve_date_token } from "../render/wasm/lsdoc_wasm.js";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
@@ -17,7 +17,8 @@ const UI_MESSAGES = {
 
 /** Resolve a date token to its native `yyyymmdd` ordinal via `lsdoc-wasm`. */
 export function resolveDateOrdinal(tok: string, today = journalClock.now()): number | undefined {
-  return resolve_date_token(tok, today.getFullYear(), today.getMonth() + 1, today.getDate());
+  const { file, title } = journalFormats();
+  return resolve_date_token(tok, today.getFullYear(), today.getMonth() + 1, today.getDate(), file, title);
 }
 
 /** Short, human preview of a resolved token ("→ Jun 16th, 2026"), or "" if the

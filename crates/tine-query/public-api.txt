@@ -970,3 +970,4 @@ pub fn tine_query::query_source_within_limit(&str) -> bool
 pub fn tine_query::resolve_date_token(&str, tine_config::date::JournalDate) -> core::option::Option<i64>
 pub fn tine_query::resolve_for_execution(&tine_query::ir::Query, &tine_query::ir::ExecutionContext, tine_config::date::JournalDate) -> tine_query::ResolvedQuery
 pub fn tine_query::resolve_timestamp_token(&str, tine_config::date::JournalDate, i64) -> core::option::Option<i64>
+pub fn tine_query::resolve_timestamp_token_in(&str, tine_config::date::JournalDate, i64, &tine_config::date::JournalFormat) -> core::option::Option<i64>

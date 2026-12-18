@@ -31,7 +31,7 @@ use ref_classes::RefClasses;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::query::atom::{
     atom_key, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
 };
@@ -246,6 +246,11 @@ impl EvalCache {
         atoms
     }
 
+    pub(crate) fn format(&self, config: &ParseConfig) -> &JournalFormat {
+        self.reference_format
+            .get_or_init(|| config.journal_format())
+    }
+
     /// The journal day reference `name` denotes, read as [`reference_day`]
     /// reads it, each distinct digit-bearing name parsed once per execution
     /// (at most [`Self::MAX_ENTRIES`] retained; the rest are re-parsed).
@@ -256,10 +261,7 @@ impl EvalCache {
         if let Some(day) = self.reference_days.borrow().get(name) {
             return *day;
         }
-        let format = self
-            .reference_format
-            .get_or_init(|| config.journal_format());
-        let day = reference_day(name, format);
+        let day = reference_day(name, self.format(config));
         let mut days = self.reference_days.borrow_mut();
         if days.len() < Self::MAX_ENTRIES {
             days.insert(name.to_owned(), day);
@@ -369,6 +371,10 @@ impl<'a> EvalCtx<'a> {
     pub(crate) fn with_link_node(mut self, node: u32) -> Self {
         self.link_node = Some(node);
         self
+    }
+
+    fn day_clock(&self) -> (JournalDate, &JournalFormat) {
+        (self.today, self.cache.format(self.config))
     }
 }
 
@@ -539,7 +545,7 @@ pub(crate) fn eval_page(filter: &Filter, ctx: &EvalCtx) -> bool {
                         _ => false,
                     }
                 }
-                Attr::Day => eval_day(*op, value, ctx.journal, ctx.today),
+                Attr::Day => eval_day(*op, value, ctx.journal, ctx.day_clock()),
                 Attr::UsedAsTag => {
                     let used = ctx.tag_targets.contains(&ctx.page_key);
                     match (op, value.as_bool()) {
@@ -645,11 +651,8 @@ fn quantify<T>(
 /// both as ASCII digits), so a name without a digit is never a day. That is
 /// what lets a page with no digit-bearing reference be skipped unparsed
 /// (`Plan::skips`), task markers and priorities included.
-pub(crate) fn reference_day(name: &str, format: &tine_config::date::JournalFormat) -> Option<i64> {
-    if !name.bytes().any(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    format.parse_stem(name).map(|date| date.ordinal_key())
+pub(crate) fn reference_day(name: &str, format: &JournalFormat) -> Option<i64> {
+    format.parse_written(name).map(|date| date.ordinal_key())
 }
 
 /// One `journal` / `day` comparison of a reference element whose name denotes
@@ -660,7 +663,7 @@ fn reference_date_leaf(
     op: CmpOp,
     value: &Value,
     day: Option<i64>,
-    today: JournalDate,
+    clock: (JournalDate, &JournalFormat),
 ) -> bool {
     match attr {
         Attr::Journal => match value {
@@ -671,7 +674,7 @@ fn reference_date_leaf(
             },
             _ => false,
         },
-        _ => eval_day(op, value, day, today),
+        _ => eval_day(op, value, day, clock),
     }
 }
 
@@ -681,18 +684,18 @@ fn reference_date_leaf(
 pub(crate) fn reference_date_pred(
     pred: &Filter,
     day: Option<i64>,
-    today: JournalDate,
+    clock: (JournalDate, &JournalFormat),
 ) -> Option<bool> {
     match pred {
         Filter::True => Some(true),
         Filter::False => Some(false),
         Filter::And { items } => items.iter().try_fold(true, |all, item| {
-            Some(reference_date_pred(item, day, today)? && all)
+            Some(reference_date_pred(item, day, clock)? && all)
         }),
         Filter::Or { items } => items.iter().try_fold(false, |any, item| {
-            Some(reference_date_pred(item, day, today)? || any)
+            Some(reference_date_pred(item, day, clock)? || any)
         }),
-        Filter::Not { inner } => reference_date_pred(inner, day, today).map(|hit| !hit),
+        Filter::Not { inner } => reference_date_pred(inner, day, clock).map(|hit| !hit),
         Filter::Leaf {
             leaf:
                 Leaf::Attr {
@@ -700,7 +703,7 @@ pub(crate) fn reference_date_pred(
                     op,
                     value,
                 },
-        } => Some(reference_date_leaf(*attr, *op, value, day, today)),
+        } => Some(reference_date_leaf(*attr, *op, value, day, clock)),
         _ => None,
     }
 }
@@ -724,7 +727,7 @@ fn eval_direct_ref(pred: &Filter, name: &str, ctx: &EvalCtx) -> bool {
             *op,
             value,
             ctx.cache.reference_day(name, ctx.config),
-            ctx.today,
+            ctx.day_clock(),
         ),
         _ => eval_ref_element(pred, name, ctx),
     }
@@ -987,7 +990,7 @@ fn eval_atom_value(
         ObservedType::Number => atom.num.is_some_and(|num| compare_number(op, value, num)),
         ObservedType::Date => atom
             .day
-            .is_some_and(|day| compare_day(op, value, day, ctx.today)),
+            .is_some_and(|day| compare_day(op, value, day, ctx.day_clock())),
         _ => return compare_atom_text(op, value, &atom.key, ctx),
     };
     // An OG `(property key value)` literal is text, and OG compares it as a
@@ -1181,11 +1184,16 @@ fn page_prefix_key(text: &str) -> String {
     }
 }
 
-fn eval_day(op: CmpOp, value: &Value, day: Option<i64>, today: JournalDate) -> bool {
+fn eval_day(
+    op: CmpOp,
+    value: &Value,
+    day: Option<i64>,
+    clock: (JournalDate, &JournalFormat),
+) -> bool {
     match op {
         CmpOp::IsSet => day.is_some(),
         CmpOp::IsNotSet => day.is_none(),
-        _ => day.is_some_and(|day| compare_day(op, value, day, today)),
+        _ => day.is_some_and(|day| compare_day(op, value, day, clock)),
     }
 }
 
@@ -1197,7 +1205,7 @@ fn eval_planning(op: CmpOp, value: &Value, text: Option<&str>, ctx: &EvalCtx) ->
         CmpOp::IsNotSet => text.is_none(),
         _ => text
             .and_then(planning_day)
-            .is_some_and(|day| compare_day(op, value, day, ctx.today)),
+            .is_some_and(|day| compare_day(op, value, day, ctx.day_clock())),
     }
 }
 
@@ -1241,9 +1249,12 @@ fn eval_timestamp(
         return false;
     };
     let resolve = |value: &Value| match value {
-        Value::Date { literal } => {
-            tine_query::resolve_timestamp_token(literal, ctx.today, ctx.now_ms)
-        }
+        Value::Date { literal } => tine_query::resolve_timestamp_token_in(
+            literal,
+            ctx.today,
+            ctx.now_ms,
+            ctx.cache.format(ctx.config),
+        ),
         Value::Number { number } => Some(*number as i64),
         _ => None,
     };
@@ -1270,9 +1281,14 @@ fn eval_timestamp(
     }
 }
 
-fn compare_day(op: CmpOp, value: &Value, day: i64, today: JournalDate) -> bool {
+fn compare_day(
+    op: CmpOp,
+    value: &Value,
+    day: i64,
+    (today, fmt): (JournalDate, &JournalFormat),
+) -> bool {
     let resolve = |value: &Value| match value {
-        Value::Date { literal } => tine_query::resolve_date_token(literal, today),
+        Value::Date { literal } => fmt.resolve_token(literal, today).map(|d| d.ordinal_key()),
         Value::Number { number } => Some(*number as i64),
         _ => None,
     };

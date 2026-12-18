@@ -762,7 +762,7 @@ pub(crate) fn graph_equivalent_page_names_with(
     let target_day = (!ordinary(&target_key))
         .then(|| {
             format
-                .parse_stem(target)
+                .parse_written(target)
                 .or_else(|| edges.date(&target_key).map(JournalDate::from_ordinal))
         })
         .flatten();
@@ -777,7 +777,7 @@ pub(crate) fn graph_equivalent_page_names_with(
             edges
                 .date(key)
                 .map(JournalDate::from_ordinal)
-                .or_else(|| format.parse_stem(key))
+                .or_else(|| format.parse_written(key))
         };
         let Some(day) = day else { return Vec::new() };
         if !visited_days.borrow_mut().insert(day) {

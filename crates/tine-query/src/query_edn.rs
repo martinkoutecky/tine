@@ -17,7 +17,7 @@ use tine_base::edn::{self, js_whitespace, Edn, Form, Kind, Mode};
 /// The query date-token grammar, which the EDN reader asks about a token its
 /// number reader refuses in the query-syntax and macro modes.
 fn date_token(token: &str) -> bool {
-    crate::date_token::DateToken::parse(token).is_some()
+    crate::date_token::is_date_token(token)
 }
 
 /// Exactly one form, allowing trivia and discards before and after it.

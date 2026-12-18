@@ -6,11 +6,12 @@
 //! [`lower_advanced`], the ONE advanced → IR lowerer (master's QA1 join-free
 //! subset; transcribed from master `query.rs` 5dfc84503).
 
-use super::date_token::{resolve_date_token, DateToken};
+use super::date_token::resolve_date_token;
 use super::ir::{Anchor, Attr, CmpOp, Filter, Quant, Query, Rel, Source, Value};
 use super::{og, query_nesting_within_limit, query_source_within_limit, QUERY_NESTING_MAX};
 use tine_base::edn::Edn;
 use tine_config::date::JournalDate;
+use tine_config::date::RelativeDate;
 
 #[path = "advanced_joins.rs"]
 mod joins;
@@ -942,7 +943,7 @@ fn resolve_inputs(
             let admitted = matches!(keyword, "today" | "yesterday" | "tomorrow")
                 || legacy.is_some()
                 || (keyword.starts_with(['+', '-'])
-                    && matches!(DateToken::parse(keyword), Some(DateToken::Relative { .. })));
+                    && RelativeDate::parse(keyword).is_some_and(RelativeDate::reads_today));
             if admitted {
                 if let Some(ord) = today.resolve(&token) {
                     map.insert(v.to_string(), AdvancedInput::Date(ord));
@@ -1007,7 +1008,7 @@ impl LoweringDay {
     /// [`resolve_date_token`], noting a token that reads the day.
     fn resolve(&self, tok: &str) -> Option<i64> {
         let ord = resolve_date_token(tok, self.day)?;
-        if DateToken::parse(tok).is_some_and(DateToken::reads_today) {
+        if RelativeDate::parse(tok).is_some_and(RelativeDate::reads_today) {
             self.read.set(true);
         }
         Some(ord)

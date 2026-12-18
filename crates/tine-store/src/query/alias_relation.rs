@@ -43,7 +43,7 @@ pub(crate) fn alias_group_members(
     let own_day = real
         .opening_entry(&own)
         .is_none_or(|entry| entry.kind == PageKind::Journal)
-        .then(|| format.parse_stem(target))
+        .then(|| format.parse_written(target))
         .flatten();
     let mut members = std::collections::BTreeMap::new();
     for key in component {
@@ -53,13 +53,13 @@ pub(crate) fn alias_group_members(
         if let Some(entry) = real.opening_entry(&key) {
             if entry.kind == PageKind::Journal
                 && own_day.is_some()
-                && format.parse_stem(&entry.name) == own_day
+                && format.parse_written(&entry.name) == own_day
             {
                 continue;
             }
             members.insert((entry.kind == PageKind::Journal, key.clone()), key);
         } else if let Some(spelling) = graph.alias_spelling(&key) {
-            let day = crate::model::fileless_names::parse_fileless_day(&format, &spelling);
+            let day = format.parse_written(&spelling);
             let name = day.map_or_else(|| spelling.clone(), |d| format.title(d));
             let canonical_key = tine_names::page_key(&name).into_string();
             if day.is_some()
@@ -101,7 +101,7 @@ impl crate::model::ReadSnapshot {
             .alias_declarers(
                 key,
                 day,
-                |key| self.config().journal_format().parse_stem(key),
+                |key| self.config().journal_format().parse_written(key),
                 |name| {
                     real.get_or_init(|| self.real_page_owners())
                         .is_ordinary(name)
@@ -118,7 +118,7 @@ fn date_keys(spellings: &[String], format: &JournalFormat) -> Vec<(String, i64)>
     let mut dates: Vec<_> = spellings
         .iter()
         .filter_map(|name| {
-            let day = format.parse_stem(name)?;
+            let day = format.parse_written(name)?;
             Some([
                 (tine_names::page_key(name).into_string(), day.ordinal_key()),
                 (

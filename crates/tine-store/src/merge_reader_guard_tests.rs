@@ -126,7 +126,7 @@ const METHODS: &[(&str, Option<&str>, &str)] = &[
         "reference evidence of the output leftover",
     ),
     (
-        "parse_stem",
+        "parse_written",
         Some("days"),
         "journal identity through the shared date reader",
     ),

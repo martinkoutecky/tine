@@ -117,7 +117,10 @@ impl<'a> Substitution<'a> {
     }
 
     fn pin<T>(&self, name: &str, rename: impl FnOnce() -> Option<T>) -> Option<T> {
-        rename().filter(|_| self.days.is_none_or(|days| days.parse_stem(name).is_none()))
+        rename().filter(|_| {
+            self.days
+                .is_none_or(|days| days.parse_written(name).is_none())
+        })
     }
 }
 

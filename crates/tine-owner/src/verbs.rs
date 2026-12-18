@@ -512,15 +512,8 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
 
 /// The journal day `date` names: today when absent, else parsed by `tine-names`.
 pub fn parse_journal_day(b: &impl Binding, date: Option<&str>) -> Result<Day, ErrorBody> {
-    let raw = date.map_or("today", str::trim);
     tine_names::read_journal_argument(date, &b.store().config().journal_format(), Day::today())
-        .map_err(|_| {
-            ErrorBody::new(
-                "bad-args",
-                format!("`{raw}` is not a date (use YYYY-MM-DD)"),
-                false,
-            )
-        })
+        .map_err(|e| ErrorBody::new("bad-args", e.to_string(), false))
 }
 
 /// The byte bound of a preview, as the store's (`PREVIEW_MAX_BYTES`).

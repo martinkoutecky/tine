@@ -664,7 +664,8 @@ impl Plan {
                     let day = cache.reference_day(name, config);
                     day.is_some()
                         && preds.iter().any(|pred| {
-                            eval::reference_date_pred(pred, day, self.today) == Some(true)
+                            let clock = (self.today, cache.format(config));
+                            eval::reference_date_pred(pred, day, clock) == Some(true)
                         })
                 })
             }))
@@ -750,8 +751,15 @@ fn required_reference_days(filter: &Filter) -> Option<Vec<&Filter>> {
                     pred,
                 },
             // A reference that is no day answers the same on every day.
-        } => (eval::reference_date_pred(pred, None, JournalDate::today()) == Some(false))
-            .then(|| vec![pred.as_ref()]),
+        } => (eval::reference_date_pred(
+            pred,
+            None,
+            (
+                JournalDate::today(),
+                tine_config::date::JournalFormat::shared_default(),
+            ),
+        ) == Some(false))
+        .then(|| vec![pred.as_ref()]),
         Filter::And { items } => items.iter().find_map(required_reference_days),
         Filter::Or { items } if !items.is_empty() => items
             .iter()

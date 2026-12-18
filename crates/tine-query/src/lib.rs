@@ -61,9 +61,10 @@ pub mod tql;
 #[allow(missing_docs)]
 pub mod view;
 
-use date_token::{is_timestamp_token, DateToken, MAX_DATE_OFFSET_YEARS};
-pub use date_token::{resolve_date_token, resolve_timestamp_token};
+use date_token::is_timestamp_token;
+pub use date_token::{resolve_date_token, resolve_timestamp_token, resolve_timestamp_token_in};
 pub use parse::*;
+use tine_config::date::{RelativeDate, MAX_DATE_OFFSET_YEARS};
 
 /// The graph index as the language reads it: only to suggest names for an
 /// identifier it does not know.

@@ -967,7 +967,7 @@ impl<'a> OgParse<'a> {
         let high = bound(self.name());
         for (index, token) in [low.as_deref(), high.as_deref()].into_iter().enumerate() {
             if let Some(token) = token {
-                if crate::DateToken::parse(token) == Some(crate::DateToken::OutOfRange) {
+                if crate::RelativeDate::parse(token) == Some(crate::RelativeDate::OutOfRange) {
                     let span = self.span_at(at + index);
                     self.diagnose(
                         DiagnosticKind::Syntax,

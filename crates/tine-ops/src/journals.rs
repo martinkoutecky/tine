@@ -23,7 +23,7 @@ use tine_store::{Area, FileEntry, Input, PageHost, Store, StoreError, WholeGraph
 /// (a file-name listing check before Ready; one file read if a file claims the
 /// day) and O(path bytes). No write.
 pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, StoreError> {
-    match format(store).parse_stem(name) {
+    match format(store).parse_written(name) {
         Some(date)
             if store
                 .page_named(&tine_names::persisted_journal(name))?

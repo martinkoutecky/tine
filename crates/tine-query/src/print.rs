@@ -944,10 +944,10 @@ fn og_timestamp_between(field: &str, value: &Value) -> Option<String> {
         }
         // A journal title is the one shape that needs its brackets back.
         Some(
-            if crate::DateToken::parse(text).is_some_and(|token| !token.prints_bare()) {
-                format!("[[{text}]]")
-            } else {
+            if is_bare_date_token(text) || !crate::date_token::is_date_token(text) {
                 text.to_string()
+            } else {
+                format!("[[{text}]]")
             },
         )
     };
@@ -977,7 +977,8 @@ fn date_bound(value: &Value) -> Option<String> {
 /// printer and the resolver cannot drift (Rule 3). A non-date literal is
 /// written as a page title, `[[ ]]`.
 fn is_bare_date_token(text: &str) -> bool {
-    crate::DateToken::parse(text).is_some_and(|token| token.prints_bare())
+    tine_config::date::RelativeDate::parse(text).is_some()
+        || tine_config::date::JournalDate::from_file_stem(text).is_some()
 }
 
 /// A DSL double-quoted string with `\` and `"` escaped, so a value containing a

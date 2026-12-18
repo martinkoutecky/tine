@@ -110,10 +110,10 @@ fn under_crossed_formats_a_journals_own_title_opens_its_day_through_the_owner() 
         opens(&store, &tine_names::written("2026_11_04")),
         "absent journals/2026_04_11.md"
     );
-    // The persisted-journal address keeps develop's stem-first reading.
+    // The persisted-journal address shares the same written date reader.
     let persisted = tine_names::persisted_journal("2026_04_11");
-    assert_eq!(opens(&store, &persisted), "absent journals/2026_04_11.md");
-    assert_eq!(reads(&store, &persisted), None);
+    assert_eq!(opens(&store, &persisted), file);
+    assert_eq!(reads(&store, &persisted).as_deref(), Some(file));
 }
 
 #[test]
@@ -306,24 +306,22 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
             .iter()
             .map(PageId::as_str)
             .collect::<Vec<_>>(),
-        ["journals/2026_11_09.org"]
+        ["journals/2026_11_09.org", "pages/Collision.md"]
     );
     assert!(journal.link.is_none());
-
-    let ordinary = all
-        .0
-        .iter()
-        .find(|row| row.name == "Nov 9th, 2026/")
-        .expect("colliding ordinary page row present");
-    assert!(!ordinary.is_journal);
-    assert_eq!(
-        ordinary.target.claimant().map(PageId::as_str),
-        Some("pages/Collision.md")
+    assert!(
+        all.0.iter().all(|row| row.name != "Nov 9th, 2026/"),
+        "slash-titled page claims the day as an alternate, never a separate ordinary row"
     );
-    assert!(ordinary.target.alternates().is_empty());
-    let redirect = ordinary.link.as_ref().expect("written link redirects");
-    assert_eq!(redirect.name, "Nov 9th, 2026");
-    assert!(redirect.is_journal);
+    for address in [
+        tine_names::persisted_page("Nov 9th, 2026/"),
+        tine_names::persisted_journal("Nov 9th, 2026/"),
+    ] {
+        assert_eq!(
+            view.resolve(&address).file().map(PageId::as_str),
+            Some("journals/2026_11_09.md")
+        );
+    }
 
     let child = all
         .0
@@ -333,4 +331,163 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
     let parent = child.parent.as_ref().expect("child parent");
     assert_eq!(parent.name, "Nov 9th, 2026");
     assert!(parent.is_journal);
+}
+
+#[test]
+fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
+    use tine_names::{Day, PageId};
+    let (_dir, store) = graph(
+        r#"{:journal/page-title-format "/dd.MM.yyyy/"}"#,
+        &[
+            (
+                "pages/Refs.md",
+                "- see [[18.12.2026]] and [[/19.12.2026/]]\n",
+            ),
+            ("journals/2026_12_01.md", "- Out of range Dec 1\n"),
+            ("journals/2026_12_18.md", "- Dec 18 entry\n"),
+        ],
+    );
+    let view = store.whole_graph_reconciled().unwrap();
+    let d18 = Day::from_ordinal(20261218).unwrap();
+    let d19 = Day::from_ordinal(20261219).unwrap();
+
+    // Card 1: ReferencedJournals and fileless_names must recognize 18.12.2026 and /19.12.2026/
+    let ref_days: Vec<Day> = view
+        .inventory(tine_store::InventoryScope::ReferencedJournals)
+        .0
+        .iter()
+        .filter_map(|e| e.day)
+        .collect();
+    assert!(
+        ref_days.contains(&d18),
+        "ReferencedJournals missing 20261218: {ref_days:?}"
+    );
+    assert!(
+        ref_days.contains(&d19),
+        "ReferencedJournals missing 20261219: {ref_days:?}"
+    );
+
+    // Written, persisted_page, persisted_journal, and CLI read_journal_argument all agree
+    for address in [
+        tine_names::written("18.12.2026"),
+        tine_names::written("/18.12.2026/"),
+        tine_names::persisted_page("18.12.2026"),
+        tine_names::persisted_journal("18.12.2026"),
+    ] {
+        assert_eq!(
+            view.resolve(&address).file().map(PageId::as_str),
+            Some("journals/2026_12_18.md"),
+            "{address:?}"
+        );
+    }
+    let fmt = view.config().config.journal_format();
+    assert_eq!(
+        tine_names::read_journal_argument(Some("18.12.2026"), &fmt, d18).unwrap(),
+        d18
+    );
+
+    // QUERY-TOKEN: (between [[15.12.2026]] [[20.12.2026]]) respects the graph's slashed title format
+    let (query, qview) = tine_query::parse_query_input(
+        "(between [[15.12.2026]] [[20.12.2026]])",
+        tine_query::QueryInput::MacroQuery,
+        tine_config::date::JournalDate::from_ordinal(20261218),
+        tine_core::query::registry::Registry::none(),
+    );
+    let tine_store::IrAnswer::Result(result) = view
+        .query_ir(
+            tine_store::IrRequest::Run {
+                query: &query,
+                view: &qview,
+                context: &tine_query::ir::ExecutionContext::default(),
+            },
+            &tine_store::Cancel::default(),
+        )
+        .unwrap()
+        .expect("never cancelled")
+    else {
+        panic!("expected query result");
+    };
+    let tine_core::query::QueryRows::Block { groups } = result.rows else {
+        panic!("expected block rows");
+    };
+    let pages: Vec<&str> = groups.iter().map(|g| g.page.as_str()).collect();
+    assert!(
+        pages.iter().any(|p| p.contains("18.12.2026")),
+        "between with custom slashed format should match Dec 18: {pages:?}"
+    );
+    assert!(
+        pages.iter().all(|p| !p.contains("01.12.2026")),
+        "between with custom slashed format must exclude out-of-range Dec 1: {pages:?}"
+    );
+}
+
+#[test]
+fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
+    use tine_names::{Day, PageId};
+    let (_dir, store) = graph(
+        "{}",
+        &[
+            ("journals/2026_11_02.md", "- November second journal\n"),
+            (
+                "pages/Collision.md",
+                "title:: /Nov 2nd, 2026/\n\n- Ordinary page with slash-wrapped date title\n",
+            ),
+        ],
+    );
+    let view = store.whole_graph_reconciled().unwrap();
+    let d02 = Day::from_ordinal(20261102).unwrap();
+
+    // Card 2: journals/2026_11_02.md wins day 20261102 and stays in the journal feed
+    assert_eq!(
+        view.journal_file_id(d02).map(PageId::as_str),
+        Some("journals/2026_11_02.md")
+    );
+    assert_eq!(
+        store.journal_feed_file(d02).as_deref(),
+        Some("journals/2026_11_02.md")
+    );
+    // Card 3: written, persisted_page, and persisted_journal all open the journal file
+    for address in [
+        tine_names::written("/Nov 2nd, 2026/"),
+        tine_names::persisted_page("/Nov 2nd, 2026/"),
+        tine_names::persisted_journal("/Nov 2nd, 2026/"),
+    ] {
+        assert_eq!(
+            view.resolve(&address).file().map(PageId::as_str),
+            Some("journals/2026_11_02.md"),
+            "{address:?}"
+        );
+    }
+}
+
+#[test]
+fn cli_journal_argument_matches_written_on_crossed_formats() {
+    use tine_names::Day;
+    let (_dir, store) = graph(
+        r#"{:journal/file-name-format "yyyy_MM_dd" :journal/page-title-format "yyyy_dd_MM"}"#,
+        &[
+            ("journals/2026_04_11.md", "- April 11\n"),
+            ("journals/2026_11_04.md", "- November 4\n"),
+        ],
+    );
+    let view = store.whole_graph_reconciled().unwrap();
+    let fmt = view.config().config.journal_format();
+    let d_apr11 = Day::from_ordinal(20260411).unwrap();
+    let d_nov4 = Day::from_ordinal(20261104).unwrap();
+    // Written text "2026_11_04" parses title-first (yyyy_dd_MM -> Apr 11 = 20260411),
+    // while the physical journal file journals/2026_11_04.md keeps Nov 4 (20261104).
+    assert_eq!(
+        tine_names::read_journal_argument(Some("2026_11_04"), &fmt, d_nov4).unwrap(),
+        d_apr11
+    );
+    assert_eq!(
+        view.resolve(&tine_names::written("2026_11_04"))
+            .file()
+            .map(tine_names::PageId::as_str),
+        Some("journals/2026_04_11.md")
+    );
+    assert_eq!(
+        view.journal_file_id(d_nov4).map(tine_names::PageId::as_str),
+        Some("journals/2026_11_04.md")
+    );
 }
