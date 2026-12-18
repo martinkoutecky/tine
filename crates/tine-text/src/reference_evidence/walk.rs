@@ -261,11 +261,7 @@ fn walk_inlines(
     for inline in inlines {
         match inline {
             Inline::Link {
-                url,
-                label,
-                span,
-                dest_span,
-                ..
+                url, label, span, ..
             } => {
                 // A block UUID link is parser-owned syntax. It does not name a
                 // page and must not become a plain page mention either.
@@ -294,8 +290,7 @@ fn walk_inlines(
                     );
                     if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next))
                     {
-                        reference.slot =
-                            slots::link(raw, reference, url, label, *dest_span, mapper, is_org);
+                        reference.slot = slots::link(raw, reference, url, label, mapper, is_org);
                     }
                 }
                 walk_inlines(label, mapper, raw, is_org, projection);

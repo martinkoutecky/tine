@@ -116,7 +116,7 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
     // without `{{` is the ordinary one (`lsdoc::property_references`).
     let skipped = (grammar != Grammar::Literal && text.contains("{{"))
         .then(|| parse_property_references_bounded(text, fmt).unwrap_or_default());
-    let reader = Read { text };
+    let reader = Read { text, org: is_org };
     reader.references(skipped.as_deref().unwrap_or(&nodes), &mut out);
     if skipped.is_some() {
         place_in_macros(&nodes, &mut out);
@@ -153,6 +153,25 @@ fn format(is_org: bool) -> &'static str {
     } else {
         "md"
     }
+}
+
+/// The name run of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
+/// Markdown `[label]([[x]])`), relative to the node. O(node bytes).
+pub fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
+    if node.len() < 4 {
+        return None;
+    }
+    if org {
+        return Some(2..node.find("][").unwrap_or(node.len() - 2));
+    }
+    if node.starts_with("[[") {
+        return Some(2..node.len() - 2);
+    }
+    let split = node.rfind("](")?;
+    let target = node.get(split + 2..node.len() - 1)?;
+    let lead = target.len() - target.trim_start().len();
+    let start = split + 2 + lead + 2;
+    Some(start..start + target.trim().len().checked_sub(4)?)
 }
 
 /// Marks each reference member wholly inside a macro of the ordinary parse
@@ -203,6 +222,7 @@ fn place_in_macros(nodes: &[Inline], out: &mut [Member]) {
 
 struct Read<'a> {
     text: &'a str,
+    org: bool,
 }
 
 impl Read<'_> {
@@ -241,13 +261,11 @@ impl Read<'_> {
             Inline::Link {
                 url: Url::PageRef { v },
                 span,
-                dest_span,
                 ..
             }
             | Inline::Link {
                 url: Url::Search { v },
                 span,
-                dest_span,
                 ..
             } if tag_child
                 || matches!(
@@ -259,10 +277,8 @@ impl Read<'_> {
                 ) && !crate::block_regions::local_asset_target(v) =>
             {
                 let token = token(span)?;
-                let run = dest_span
-                    .map(|d| d.span())
-                    .map(|s| s.0..s.1)
-                    .filter(|r| r.start <= r.end && r.end <= self.text.len());
+                let run = page_link_run(&self.text[token.clone()], self.org)
+                    .map(|r| token.start + r.start..token.start + r.end);
                 Some((v.trim().to_owned(), token, run, Kind::Link))
             }
             // `page-ref/get-page-name`: the text between the outermost brackets.
