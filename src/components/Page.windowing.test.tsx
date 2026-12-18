@@ -111,13 +111,13 @@ it.each([false, true])("BIGLOAD-090: opening a 2,000-block page (read-only: %s) 
   } finally { dispose(); }
 });
 
-it("opening a 2,000-child foldable page asks blockPageReadOnly fewer times than develop did (345)", async () => {
+it.each([200, 1000, 2000])("opening a %i-child foldable page asks blockPageReadOnly at most once per drawn row", async (count) => {
   const readOnlyAsks = vi.spyOn(documentApi, "blockPageReadOnly");
-  const { host, dispose } = await mount(2000, true, false, undefined, true);
+  const { host, dispose } = await mount(count, true, false, undefined, true);
   try {
     const drawn = host.querySelectorAll(".ls-block").length;
     expect(drawn).toBeLessThan(100);
-    expect(readOnlyAsks.mock.calls.length).toBeLessThan(345);
+    expect(readOnlyAsks.mock.calls.length).toBeLessThanOrEqual(drawn);
   } finally { dispose(); }
 });
 

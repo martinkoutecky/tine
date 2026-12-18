@@ -1,4 +1,4 @@
-import { batch } from "solid-js";
+import { batch, createMemo, createSignal, getOwner, runWithOwner } from "solid-js";
 import { createStore } from "solid-js/store";
 import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
@@ -8,31 +8,34 @@ import { blockFoldState } from "../render/parse";
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;
 export type FoldView = { readonly [viewBrand]: true };
-export type FoldCopy = { readonly id: string; readonly [copyBrand]: true };
+export type FoldCopy = { readonly id: string; readonly readOnly: boolean; readonly [copyBrand]: true };
+type CopyReader = ((id: string, page?: string) => FoldCopy) & { folded(id: string, page?: string, stored?: boolean): boolean };
 
 type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; written: Set<string> };
 type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView;
 type CopyImpl =
-  | { id: string; home: "ro"; key: string; fallback: () => boolean }
-  | { id: string; home: "host"; hostId: string; page: string }
-  | { id: string; home: "result"; view: ResView; key: string }
-  | { id: string; home: "file"; page: string };
+  | { id: string; readOnly: boolean; home: "ro"; key: string; hostId?: string }
+  | { id: string; readOnly: false; home: "host"; hostId: string; page: string }
+  | { id: string; readOnly: false; home: "result"; view: ResView; key: string }
+  | { id: string; readOnly: false; home: "file"; page: string };
 
 const [session, setSession] = createStore<Record<string, boolean>>({});
+const [roEpoch, setRoEpoch] = createSignal(-1);
 const sessionKeys = new Set<string>();
 let lastEpoch = -1, nextViewId = 0;
 clearOnBindingInvalidated(() => {
   if (sessionKeys.size) batch(() => { for (const k of sessionKeys) setSession(k, undefined as unknown as boolean); });
-  sessionKeys.clear(); lastEpoch = -1;
+  sessionKeys.clear(); lastEpoch = -1; setRoEpoch(-1);
 });
 
 const readSession = (key: string): boolean | undefined => session[`${graphEpoch()}\0${key}`];
+const readRo = (page: string, id: string): boolean | undefined => roEpoch() === graphEpoch() ? readSession(`ro\0${page}\0${id}`) : undefined;
 function writeSession(key: string, value: boolean | undefined): void {
   const ep = graphEpoch();
   if (ep !== lastEpoch) { for (const k of sessionKeys) setSession(k, undefined as unknown as boolean); sessionKeys.clear(); lastEpoch = ep; }
   const k = `${ep}\0${key}`;
   if (value === undefined) { if (sessionKeys.delete(k)) setSession(k, undefined as unknown as boolean); }
-  else { sessionKeys.add(k); setSession(k, value); }
+  else { sessionKeys.add(k); setSession(k, value); if (key.startsWith("ro\0")) setRoEpoch(ep); }
 }
 
 /** A whole-block embed root's fold: its host's `collapsed::` override, else the source's fold (GH #360). */
@@ -54,27 +57,39 @@ export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean)
   batch(() => { for (const id of [...v.written]) if (!keep?.(id)) { v.written.delete(id); writeSession(`v${v.id}\0${id}`, undefined); } });
 }
 
-function makeCopy(view: FoldView | null, id: string, ro: boolean, page: string): FoldCopy {
-  const v = (view ?? fileView) as unknown as ViewImpl;
-  if (ro) return { id, home: "ro", key: `ro\0${page}\0${id}`, fallback: () => storedFold(id) } as unknown as FoldCopy;
+function makeCopy(v: ViewImpl, id: string, page: string, ro: (id: string, page: string) => boolean): FoldCopy {
+  if (ro(id, page)) return { id, readOnly: true, home: "ro", key: `ro\0${page}\0${id}` } as unknown as FoldCopy;
   if (v.kind === "embed" && id === v.rootId) {
-    const hostPage = node(v.hostId)?.page ?? "";
-    return (blockPageReadOnly(v.hostId)
-      ? { id, home: "ro", key: `ro\0${hostPage}\0${v.hostId}`, fallback: () => embedRootFold(v.hostId, storedFold(id)) }
-      : { id, home: "host", hostId: v.hostId, page: hostPage }) as unknown as FoldCopy;
+    const hp = node(v.hostId)?.page ?? "";
+    return (ro(v.hostId, hp) ? { id, readOnly: false, home: "ro", key: `ro\0${hp}\0${v.hostId}`, hostId: v.hostId } : { id, readOnly: false, home: "host", hostId: v.hostId, page: hp }) as unknown as FoldCopy;
   }
-  return (v.kind === "result" ? { id, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, home: "file", page }) as unknown as FoldCopy;
+  return (v.kind === "result" ? { id, readOnly: false, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, readOnly: false, home: "file", page }) as unknown as FoldCopy;
 }
 
-export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy(view, id, blockPageReadOnly(id), node(id)?.page ?? "");
-export function copiesIn(view: FoldView | null): (id: string, page?: string) => FoldCopy {
-  const roByPage = new Map<string, boolean>();
-  return (id, page = node(id)?.page ?? "") => { let ro = roByPage.get(page); if (ro === undefined) roByPage.set(page, ro = blockPageReadOnly(id)); return makeCopy(view, id, ro, page); };
+export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy((view ?? fileView) as unknown as ViewImpl, id, node(id)?.page ?? "", blockPageReadOnly);
+export function copiesIn(view: FoldView | null): CopyReader {
+  const v = (view ?? fileView) as unknown as ViewImpl, owner = getOwner(), roByPage = new Map<string, { id: string; read: () => boolean }>();
+  const pageRo = (id: string, page: string) => {
+    if (!page) return blockPageReadOnly(id);
+    let e = roByPage.get(page);
+    if (!e || (owner && !node(e.id))) roByPage.set(page, e = { id, read: owner ? runWithOwner(owner, () => createMemo(() => blockPageReadOnly(id)))! : ((r: boolean) => () => r)(blockPageReadOnly(id)) });
+    return e.read();
+  };
+  const copyOf = ((id: string, page = node(id)?.page ?? "") => makeCopy(v, id, page, pageRo)) as CopyReader;
+  copyOf.folded = (id: string, page = node(id)?.page ?? "", stored?: boolean) => {
+    if (pageRo(id, page)) return readRo(page, id) ?? stored ?? storedFold(id);
+    if (v.kind === "embed" && id === v.rootId) {
+      const hp = node(v.hostId)?.page ?? "";
+      return (pageRo(v.hostId, hp) ? readRo(hp, v.hostId) : undefined) ?? embedRootFold(v.hostId, stored ?? storedFold(id));
+    }
+    return v.kind === "result" ? readSession(`v${v.id}\0${id}`) ?? v.defaultFold(id, stored ?? storedFold(id)) : stored ?? storedFold(id);
+  };
+  return copyOf;
 }
 
 export function folded(copy: FoldCopy): boolean {
   const c = copy as unknown as CopyImpl;
-  if (c.home === "ro") return readSession(c.key) ?? c.fallback();
+  if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined) ?? (c.hostId ? embedRootFold(c.hostId, storedFold(c.id)) : storedFold(c.id));
   if (c.home === "host") return embedRootFold(c.hostId, storedFold(c.id));
   return c.home === "result" ? readSession(c.key) ?? c.view.defaultFold(c.id, storedFold(c.id)) : storedFold(c.id);
 }

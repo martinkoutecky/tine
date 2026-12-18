@@ -21,7 +21,7 @@ import {
   setBlockProperty,
   node as docNode,
 } from "../document";
-import { commandTargetIds, copyIn, embedView, folded, hasSelection, mergeSelection, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
@@ -201,9 +201,11 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     const source = embedHostSource(id);
     if (source) embedSource.set(id, source);
   };
+  const readers = new Map<FoldView | null, ReturnType<typeof copiesIn>>();
+  const readerFor = (v: FoldView | null) => { let r = readers.get(v); if (!r) readers.set(v, r = copiesIn(v)); return r; };
   const copyOf = (id: string): FoldCopy => {
     const src = sourceOf(id);
-    return src ? copyIn(embedView(id, src), src) : copyIn(viewOf(id) ?? null, id);
+    return src ? copyIn(embedView(id, src), src) : readerFor(viewOf(id) ?? null)(id);
   };
   const foldable = (id: string) => blockHasFoldableBody(sourceOf(id) ?? id);
   pageRoots?.forEach(standAsRoot);

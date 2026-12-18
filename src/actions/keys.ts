@@ -139,7 +139,7 @@ const chordEq = (a: Chord, b: Chord) =>
 export type KeyContext = "editor" | "selection" | "window";
 /** A command's claim on one chord sequence. rank 0 saved, 1 default, 2 alias. */
 export interface Claim { id: string; scope: string; select?: boolean; run?: () => void; hidden?: () => boolean; chords: Chord[]; rank: number }
-let table: readonly Claim[] = [];
+let byKey = new Map<string, Claim[]>();
 export let hasTypingHistory = false;
 
 export const typingChord = (c: Chord) => !c.mod && !c.ctrl && !c.alt;
@@ -165,10 +165,11 @@ export function shortcutBindingsConflict(a: ShortcutBinding, b: ShortcutBinding)
 /** One pass over the ranked table (saved > default > alias), testing chords before live/hidden.
  *  A claim never cuts short a better-ranked longer sequence it begins ("prefix"). */
 export function commandAt(ctx: KeyContext, seq: readonly Chord[]): Claim | "prefix" | null {
+  const n = seq.length, list = byKey.get(seq[n - 1].key);
+  if (!list) return null;
   let prefixRank = Infinity;
-  const n = seq.length;
-  for (let i = 0; i < table.length; i++) {
-    const c = table[i], m = c.chords.length;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i], m = c.chords.length;
     if (m <= n && matchAt(seq, c.chords, n - m) && live(c, ctx)) return prefixRank < c.rank ? "prefix" : c;
     if (prefixRank === Infinity && m > n && matchAt(c.chords, seq, 0) && live(c, ctx)) prefixRank = c.rank;
   }
@@ -220,7 +221,8 @@ export function installBindings<C extends Omit<Claim, "chords" | "rank"> & { bin
   const claims = all.flatMap((c) => [
     ...bindingAlternatives(overrides[c.id] ?? c.binding).map((b) => ({ ...c, chords: parseBinding(b), rank: c.id in overrides ? 0 : 1 })),
     ...(c.alias && !(c.id in overrides) ? [{ ...c, chords: parseBinding(c.alias), rank: 2 }] : []),
-  ]);
-  table = claims.sort((a, b) => a.rank - b.rank);
-  hasTypingHistory = table.some((c) => HISTORY_COMMANDS.has(c.id) && c.chords.length === 1 && typingChord(c.chords[0]));
+  ]).sort((a, b) => a.rank - b.rank);
+  byKey = new Map();
+  for (const c of claims) for (const k of new Set(c.chords.map((ch) => ch.key))) { const l = byKey.get(k); l ? l.push(c) : byKey.set(k, [c]); }
+  hasTypingHistory = claims.some((c) => HISTORY_COMMANDS.has(c.id) && c.chords.length === 1 && typingChord(c.chords[0]));
 }

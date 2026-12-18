@@ -2,7 +2,7 @@ import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueI
 import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
-  registerOutlineBlankZone, clearResultFolds, copyIn, embedView, fileView, folded, resultView, type FoldView } from "../../actions";
+  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, resultView, type FoldView } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
@@ -653,12 +653,13 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const foldView: FoldView | null = props.surface === "preview" ? null
     : props.surface === "embed" ? (props.hostBlockId && props.embedId ? embedView(props.hostBlockId, props.embedId) : fileView)
     : props.occurrence.resultView!;
+  const foldCopies = copiesIn(foldView);
   const liveRow = (id: string) => ready() && (!props.excerpt || contextRootIds().has(id)) && liveNode(id);
   const liveRoots = () => ready() ? groupedIds().filter(liveRow) : [];
   const scope: OutlineScope = {
     get roots() { return liveRoots(); },
     collapsed: (id, stored) => props.surface === "preview" ? stored
-      : contextRootIds().has(id) ? false : folded(copyIn(foldView, id)),
+      : contextRootIds().has(id) ? false : foldCopies.folded(id),
     navOnly: true,
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   };

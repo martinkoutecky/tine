@@ -15,7 +15,7 @@ import { node } from "../document";
 import { isEditingId } from "../editorController";
 import { clearOnBindingInvalidated } from "../binding";
 import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../outlineViewport";
-import { Block, CollapseSurfaceContext, SurfaceContext } from "./BlockView";
+import { Block, CollapseSurfaceContext, FoldCopiesContext, SurfaceContext } from "./BlockView";
 import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
 import { preserveAboveViewport } from "../scrollContainer";
@@ -23,7 +23,7 @@ import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
 import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";
-import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
+import { copiesIn, registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;
 const WINDOW_AT = 80;
@@ -96,7 +96,9 @@ export function stablePartition(ids: readonly string[], sizes: readonly number[]
 }
 
 export function BlockList(props: { ids: readonly string[]; render?: (id: string, neighbours: AuthorNeighbors) => JSX.Element; results?: boolean }): JSX.Element {
-  return <For {...blockListProps(() => props.ids, props.render, props.results ? { results: true } : undefined)} />;
+  const view = useContext(CollapseSurfaceContext), run = props.results ? { results: true } : undefined;
+  if (useContext(FoldCopiesContext)?.view === view) return <For {...blockListProps(() => props.ids, props.render, run)} />;
+  return <FoldCopiesContext.Provider value={{ view, copyOf: copiesIn(view) }}><For {...blockListProps(() => props.ids, props.render, run)} /></FoldCopiesContext.Provider>;
 }
 
 /** The same renderer as BlockList, as Solid For props for recursive callers.
@@ -109,6 +111,7 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
   const siblings = authorSiblingNeighbors(idsOf, run);
   const renderRow = (id: string) => render ? render(id, siblings.neighbours(id)) : <Block id={id} authorNeighbors={siblings.neighbours(id)} />;
   const collapseSurface = useContext(CollapseSurfaceContext);
+  const copyOf = (() => { const c = useContext(FoldCopiesContext); return c?.view === collapseSurface ? c.copyOf : copiesIn(collapseSurface); })();
   const [groups, setGroups] = createSignal<readonly WindowGroup[]>([]);
   // Keep the list owner across structural edits. For keys windows by their
   // handle, so an unchanged window keeps its mounted blocks and images, and a
@@ -123,11 +126,10 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
     if (ids.length <= 1) return plain(ids);
     // A shallow list can still own thousands of expanded descendants. Weight
     // groups by rendered subtree size, capped at the small-list threshold.
-    const copyOf = copiesIn(collapseSurface);
     const size = (id: string): number => {
       const n = node(id);
       let count = 1;
-      if (n && !folded(copyOf(id, n.page))) for (const child of n.children) {
+      if (n && n.children.length && !copyOf.folded(id, n.page, n.collapsed)) for (const child of n.children) {
         count += size(child);
         if (count > WINDOW_AT) break;
       }
@@ -164,11 +166,11 @@ export function blockListProps(idsOf: () => readonly string[], render?: (id: str
   return {
     get each() { return entries(); },
     children: (entry: OutlineEntry): JSX.Element => typeof entry === "string"
-      ? renderRow(entry) : <WindowedList groups={entry.groups} render={renderRow} />,
+      ? renderRow(entry) : <WindowedList groups={entry.groups} render={renderRow} folds={() => copyOf.folded} />,
   };
 }
 
-function WindowedList(props: { groups: readonly WindowGroup[]; render: (id: string) => JSX.Element }): JSX.Element {
+function WindowedList(props: { groups: readonly WindowGroup[]; render: (id: string) => JSX.Element; folds: () => (id: string, page: string, stored: boolean) => boolean }): JSX.Element {
   let container!: HTMLDivElement;
   // Unknown until mount (below, before the first paint): windows estimate no
   // geometry with a placeholder font, which would also evict the text widths.
@@ -183,24 +185,19 @@ function WindowedList(props: { groups: readonly WindowGroup[]; render: (id: stri
     onCleanup(() => resize?.disconnect());
   });
   return <div ref={el => { container = el; registerOutlineBlankZone(el); }} class="outline-list"><For each={props.groups}>{(group, index) =>
-    <BlockWindow ids={group.ids} first={index() === 0} width={width()} font={font()} observe={observe} render={props.render} />
+    <BlockWindow ids={group.ids} first={index() === 0} width={width()} font={font()} observe={observe} render={props.render} folds={props.folds} />
   }</For></div>;
 }
 
-function BlockWindow(props: { ids: () => readonly string[]; first: boolean; width: number | undefined; font: string | undefined; observe: (host: HTMLElement, callback: (entry: IntersectionObserverEntry) => void) => () => void; render: (id: string) => JSX.Element }): JSX.Element {
+function BlockWindow(props: { ids: () => readonly string[]; first: boolean; width: number | undefined; font: string | undefined; observe: (host: HTMLElement, callback: (entry: IntersectionObserverEntry) => void) => () => void; render: (id: string) => JSX.Element; folds: () => (id: string, page: string, stored: boolean) => boolean }): JSX.Element {
   const surface = useContext(SurfaceContext);
-  const collapseSurface = useContext(CollapseSurfaceContext);
-  const folds = () => {
-    const copyOf = copiesIn(collapseSurface);
-    return (id: string, page: string) => folded(copyOf(id, page));
-  };
   const cacheKey = () => `${surface}\0${props.width}\0${props.font}\0${props.ids()[0]}`;
   let host!: HTMLDivElement;
   const [near, setNear] = createSignal(props.first || typeof IntersectionObserver === "undefined");
   const [forced, setForced] = createSignal(false);
   const [height, setHeight] = createSignal(0);
   const [interaction, setInteraction] = createSignal(false);
-  const model = createOutlineWindowModel(props.ids, folds);
+  const model = createOutlineWindowModel(props.ids, props.folds);
   const geometry = createOutlineWindowGeometry(model, () => props.width, () => props.font);
   const active = createMemo(() => {
     for (const id of model().members) if (isEditingId(id)) return true;

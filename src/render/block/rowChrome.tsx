@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { createMemo, type JSX } from "solid-js";
 import { collapsibleDescendantIds } from "../../document";
-import { bulkCollapseTarget, copiesIn, folded, setFolds, type FoldView } from "../../actions";
+import { bulkCollapseTarget, copiesIn, setFolds, type FoldView } from "../../actions";
 import { acceptsPluginColor, type PluginSettingValue } from "../../plugins";
 
 // Row chrome of `Block` that only some rows need, split out so `Block.tsx` (over
@@ -56,19 +56,12 @@ export function rowDecorationClasses(threadLines: ThreadLineDecoration): Record<
  *  two derivations (the descendant list and whether any of them is folded) live
  *  HERE rather than in `Block`, so a leaf never allocates them and the subtree
  *  walk stays memoized only for containers that render this control. */
-export function CollapseAllBorder(props: { id: string; view: FoldView | null }): JSX.Element {
+export function CollapseAllBorder(props: { id: string; view: FoldView | null; copyOf?: ReturnType<typeof copiesIn> }): JSX.Element {
   const collapsibleDescendants = createMemo(() => collapsibleDescendantIds(props.id));
-  const hasCollapsedDescendant = createMemo(() => {
-    const copyOf = copiesIn(props.view);
-    return !bulkCollapseTarget(collapsibleDescendants(), (id) => folded(copyOf(id)));
-  });
+  const hasCollapsedDescendant = createMemo(() => { const copyOf = props.copyOf ?? copiesIn(props.view); return !bulkCollapseTarget(collapsibleDescendants(), (id) => copyOf.folded(id)); });
   const toggleCollapsedDescendants = () => {
-    const ids = collapsibleDescendants();
-    if (!ids.length) return;
-    // OG semantics: any folded descendant means “expand all”; only a completely
-    // open subtree means “collapse all”. The guide parent itself stays open.
-    const copyOf = copiesIn(props.view);
-    setFolds(ids.map((id) => copyOf(id)), !hasCollapsedDescendant(), "collapse-descendants");
+    const ids = collapsibleDescendants(), copyOf = props.copyOf ?? copiesIn(props.view);
+    if (ids.length) setFolds(ids.map((id) => copyOf(id)), !hasCollapsedDescendant(), "collapse-descendants");
   };
   return (
     <button
