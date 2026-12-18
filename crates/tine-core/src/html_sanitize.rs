@@ -1,15 +1,16 @@
 //! Raw-HTML sanitizer for the static-HTML export.
 //!
-//! Inventories live in `fixtures/html-sanitize-policy.json` (I-12). The browser
-//! adapter uses global attributes; native export retains tag-scoped attributes,
-//! explicit schemes and link rel. Shared safety outcomes are fixture-tested.
+//! Both engines (browser DOMPurify, static-export ammonia) read the one policy
+//! table in `fixtures/html-sanitize-policy.json` (I-12, D-20261218-SAN): shared
+//! tags, per-tag attributes, colour-only style properties, and URL schemes, plus
+//! `export` fields (`linkRel`, `denyDataAttributes`) for static publication.
 //! Media tags (`audio`/`video`/`source`) follow OG 6e7afa8eb's raw-HTML DOMPurify path
 //! (src/main/frontend/security.cljs:5-11, components/block.cljs:3258-3261); keep the set
 //! bounded to media, never iframe/object/embed. `autoplay` stays absent.
 //! `style` keeps only colour declarations (`color_only_style`, which the app
 //! calls through wasm as the batched `color_only_styles`), so an export shows
 //! the colours the app shows and nothing that positions, hides or fetches.
-//! Its schemes are `link_scheme`'s static partition, and every kept `href`
+//! Its schemes are `link_scheme`'s shared partition, and every kept `href`
 //! obeys `link_scheme::ExportUrl`, the rule export applies to Markdown links.
 
 use ammonia::Builder;
@@ -20,17 +21,17 @@ use tine_text::editor_text::{is_js_whitespace, js_trim};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NativePolicy {
-    generic_attributes: Vec<String>,
-    tag_attributes: HashMap<String, Vec<String>>,
+struct ExportPolicy {
     link_rel: String,
     deny_data_attributes: Vec<String>,
-    deny_data_tag_attributes: HashMap<String, Vec<String>>,
 }
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Policy {
     tags: Vec<String>,
-    native: NativePolicy,
+    generic_attributes: Vec<String>,
+    tag_attributes: HashMap<String, Vec<String>>,
+    export: ExportPolicy,
 }
 const POLICY_JSON: &str = include_str!("../../../fixtures/html-sanitize-policy.json");
 fn policy() -> &'static Policy {
@@ -39,7 +40,7 @@ fn policy() -> &'static Policy {
         serde_json::from_str(POLICY_JSON).expect("checked-in HTML sanitizer policy")
     })
 }
-// The policy's `browser.styleProperties` as `STYLE_PROPERTIES`, compiled in
+// The policy's `styleProperties` as `STYLE_PROPERTIES`, compiled in
 // (`build.rs`) so the app's wasm build carries neither the policy JSON nor a
 // reader for it.
 include!(concat!(env!("OUT_DIR"), "/style_properties.rs"));
@@ -109,7 +110,7 @@ fn is_color_literal(v: &str) -> bool {
 /// The colour declarations of a `style` value, serialized `prop: value; …`;
 /// "" if none, the one rule for both the app (through the wasm export
 /// `color_only_styles`) and export: the property must be one of the policy's
-/// `browser.styleProperties`, and the value one closed colour literal (no
+/// `styleProperties`, and the value one closed colour literal (no
 /// url(), var(), calc(), image-set() or `!important`).
 ///
 /// Every step reproduces the app's former JavaScript rule (`colorOnlyStyle`,
@@ -245,6 +246,18 @@ pub fn color_only_styles(values: &str, lengths: &[u32]) -> (String, Vec<u32>) {
     (kept, kept_lengths)
 }
 
+/// Whether `value` parses as a `data:` URL under WHATWG leading-control/space
+/// stripping and ASCII tab/LF/CR removal (matching ammonia's `Url::parse`).
+fn is_data_url(value: &str) -> bool {
+    let mut bytes = value
+        .trim_start_matches(|c: char| c.is_ascii_control() || c == ' ')
+        .bytes()
+        .filter(|&b| !matches!(b, b'\t' | b'\n' | b'\r'));
+    b"data:"
+        .iter()
+        .all(|&want| bytes.next().is_some_and(|b| b.to_ascii_lowercase() == want))
+}
+
 /// Sanitize a raw-HTML fragment to the shared allowlist. Event handlers,
 /// `<iframe>`/`<script>`, and `javascript:` URIs are stripped; `style` keeps
 /// only colour declarations; `href`/`src` are limited to safe schemes.
@@ -252,14 +265,12 @@ pub fn sanitize(html: &str) -> String {
     let policy = policy();
     let tags: HashSet<&str> = policy.tags.iter().map(String::as_str).collect();
     let generic = policy
-        .native
         .generic_attributes
         .iter()
         .map(String::as_str)
         .chain(["style"])
         .collect();
     let tag_attrs = policy
-        .native
         .tag_attributes
         .iter()
         .map(|(tag, attrs)| (tag.as_str(), attrs.iter().map(String::as_str).collect()))
@@ -269,7 +280,7 @@ pub fn sanitize(html: &str) -> String {
         .generic_attributes(generic)
         .tag_attributes(tag_attrs)
         .url_schemes(tine_names::link::html_schemes())
-        .attribute_filter(|element, attribute, value| {
+        .attribute_filter(|_element, attribute, value| {
             if attribute == "style" {
                 let kept = color_only_style(value);
                 return (!kept.is_empty()).then(|| kept.into());
@@ -279,28 +290,21 @@ pub fn sanitize(html: &str) -> String {
             if attribute == "href" {
                 return tine_names::link::ExportUrl::read(value).map(|_| value.into());
             }
-            let start = value.trim_start_matches(|c: char| c.is_ascii_control() || c == ' ');
-            let is_data = start.to_ascii_lowercase().starts_with("data:");
             // DOMPurify permits data: only in media-tag data-URI attributes
-            // (src); it strips data: from link hrefs and from `poster`. Mirror
-            // both exclusions so live render and static export agree.
+            // (src); `href` already returned through `ExportUrl::read` above, so
+            // mirror the `poster` exclusion here.
             let deny = policy
-                .native
+                .export
                 .deny_data_attributes
                 .iter()
-                .any(|a| a == attribute)
-                || policy
-                    .native
-                    .deny_data_tag_attributes
-                    .get(element)
-                    .is_some_and(|attrs| attrs.iter().any(|a| a == attribute));
-            if deny && is_data {
+                .any(|a| a == attribute);
+            if deny && is_data_url(value) {
                 None
             } else {
                 Some(value.into())
             }
         })
-        .link_rel(Some(&policy.native.link_rel))
+        .link_rel(Some(&policy.export.link_rel))
         .clean(html)
         .to_string()
 }
@@ -497,6 +501,62 @@ mod tests {
         let out = sanitize(r#"<a href="data:text/html,<script>steal()</script>">x</a>"#);
         assert!(!out.contains("data:"), "{out:?}");
         assert!(out.contains(">x</a>"), "{out:?}");
+        let split = sanitize(r#"<a href="da&#x09;ta:text/html,<script>steal()</script>">x</a>"#);
+        assert!(!split.contains("href="), "{split:?}");
+    }
+
+    #[test]
+    fn is_data_url_strips_whatwg_splits_controls_case_and_del_on_poster() {
+        use super::is_data_url;
+        // Tab/LF/CR anywhere before the colon, uppercase, leading C0 and space, leading DEL.
+        let data_inputs = [
+            "data:image/png;base64,AAAA",
+            "DATA:image/png;base64,AAAA",
+            "DaTa:image/png;base64,AAAA",
+            "da\tta:image/png;base64,AAAA",
+            "da\nta:image/png;base64,AAAA",
+            "d\rata:image/png;base64,AAAA",
+            "data\t:image/png;base64,AAAA",
+            "\tDA\nTA\r:image/png;base64,AAAA",
+            "   data:image/png;base64,AAAA",
+            "\x01data:image/png;base64,AAAA",
+            "\x1fdata:image/png;base64,AAAA",
+            "\x7fdata:image/png;base64,AAAA",
+        ];
+        for raw in data_inputs {
+            assert!(is_data_url(raw), "expected is_data_url({raw:?}) == true");
+            let out = sanitize(&format!(r#"<video poster="{raw}"></video>"#));
+            assert!(!out.contains("poster="), "poster kept for {raw:?}: {out:?}");
+        }
+        // HTML entity-encoded tab/LF/CR splits on video[poster].
+        for encoded in [
+            "da&#x09;ta:image/png;base64,AAAA",
+            "da&#x0a;ta:image/png;base64,AAAA",
+            "d&#x0d;ata:image/png;base64,AAAA",
+            "data&#x09;:image/png;base64,AAAA",
+        ] {
+            let out = sanitize(&format!(r#"<video poster="{encoded}"></video>"#));
+            assert!(
+                !out.contains("poster="),
+                "poster kept for {encoded:?}: {out:?}"
+            );
+        }
+        // NUL turns into U+FFFD at HTML parse time, so da\u{FFFD}ta: is an inert relative URL.
+        assert!(!is_data_url("da\u{FFFD}ta:image/png;base64,AAAA"));
+        let nul = sanitize(r#"<video poster="da&#x00;ta:image/png;base64,AAAA"></video>"#);
+        assert!(!nul.contains("data:"), "unexpected data: in {nul:?}");
+        // Non-data URLs remain allowed.
+        for safe in [
+            "https://example.test/poster.png",
+            "assets/poster.png",
+            "data_not_a_scheme.png",
+            "dat:a",
+        ] {
+            assert!(
+                !is_data_url(safe),
+                "expected is_data_url({safe:?}) == false"
+            );
+        }
     }
 
     /// Batch `values` (JavaScript strings, as UTF-16) the way the app does and

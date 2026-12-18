@@ -287,7 +287,8 @@ fn browser_handoff_absolute(
 }
 
 /// The scheme route of a raw HTML resource attribute, every control byte
-/// and space ignored. O(prefix bytes).
+/// and space ignored. Reads `WEB` and `RAW_ONLY` from the shared sanitizer
+/// policy (`fixtures/html-sanitize-policy.json`). O(prefix bytes).
 pub fn preview_resource(dest: &str) -> PreviewResource {
     let scan = scan(dest, true, usize::MAX, None);
     match scan {
@@ -295,13 +296,15 @@ pub fn preview_resource(dest: &str) -> PreviewResource {
         Scan::Undecided => PreviewResource::Drop,
         Scan::Name(..) => match scan.known() {
             Some(b"file") => PreviewResource::LocalCandidate,
-            Some(b"http" | b"https" | b"data") => PreviewResource::Browser,
+            Some(s) if WEB.iter().chain(RAW_ONLY).any(|n| n.as_bytes() == s) => {
+                PreviewResource::Browser
+            }
             _ => PreviewResource::Drop,
         },
     }
 }
 
-// The static export's scheme partition (`native` in
+// The shared sanitizer and static-export scheme partition (`schemes` in
 // `fixtures/html-sanitize-policy.json`), compiled in by `build.rs`.
 include!(concat!(env!("OUT_DIR"), "/web.rs"));
 include!(concat!(env!("OUT_DIR"), "/contact.rs"));
