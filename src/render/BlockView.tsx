@@ -38,7 +38,7 @@ import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
-import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
+import { pageByName, blockPageReadOnly, blockWritable, graphRewriteFrozen, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
 import { isSelected, registerOutlineBlankZone, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
@@ -225,7 +225,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
   const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
   const collapsed = () => folded(copy());
-  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : blockPageReadOnly(props.id);
+  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : graphRewriteFrozen() || blockPageReadOnly(props.id);
   const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
   const blockFacets = createMemo<Facets>(() => {
     const n = node();

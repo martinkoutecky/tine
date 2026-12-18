@@ -67,19 +67,20 @@ function makeCopy(v: ViewImpl, id: string, page: string, ro: (id: string, page: 
   return (v.kind === "result" ? { id, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, home: "file", page }) as unknown as FoldCopy;
 }
 
-export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy((view ?? fileView) as unknown as ViewImpl, id, node(id)?.page ?? "", blockPageReadOnly);
+const rowReadOnly = (id: string) => graphRewriteFrozen() || blockPageReadOnly(id);
+export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy((view ?? fileView) as unknown as ViewImpl, id, node(id)?.page ?? "", rowReadOnly);
 export function copiesIn(view: FoldView | null): CopyReader {
   const v = (view ?? fileView) as unknown as ViewImpl, owner = getOwner(), roByPage = new Map<string, { read: () => boolean | undefined; dispose?: () => void }>();
   if (owner) onCleanup(() => { for (const e of roByPage.values()) e.dispose?.(); roByPage.clear(); });
   const pageRo = (id: string, page: string) => {
-    if (!page) return blockPageReadOnly(id);
+    if (!page) return rowReadOnly(id);
     const e = roByPage.get(page), cached = e?.read();
     if (cached !== undefined) return cached;
     e?.dispose?.();
     if (!owner) { const r = blockPageReadOnly(id); roByPage.set(page, { read: () => r }); return r; }
-    if (node(id)?.page !== page) return blockPageReadOnly(id);
+    if (node(id)?.page !== page) return rowReadOnly(id);
     let dispose!: () => void;
-    const read = createRoot((d) => { dispose = d; return createMemo(() => node(id)?.page === page ? blockPageReadOnly(id) : undefined); });
+    const read = createRoot((d) => { dispose = d; return createMemo(() => node(id)?.page === page ? rowReadOnly(id) : undefined); });
     roByPage.set(page, { read, dispose });
     return read()!;
   };

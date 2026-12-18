@@ -1,12 +1,16 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { blockRegions, initParser } from "./parse";
 import { node, resetStore, tryFreezeGraphRewrite } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
+import { pageByName, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { editorIn } from "../tests/editorDriver";
+import { editorIn, type EditorKind } from "../tests/editorDriver";
+import { useEditorKind } from "../tests/editorKind";
+import { CommentSurface } from "../comments/view/CommentSurface";
+import { persistCommentMarginHidden } from "../comments/commentMarginPref";
+import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { Block, SurfaceContext } from "./BlockView";
 import { BlockList } from "./BlockList";
 
@@ -15,6 +19,7 @@ afterEach(() => {
   endEdit("page-navigation");
   resetStore();
   bumpGraphEpoch();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -166,24 +171,93 @@ describe("fold and read-only freshness across graph-rewrite freeze and anchor mo
     }
   });
 
-  it("open block editor turns readOnly while a graph-rewrite freeze is active and writable after thaw", () => {
+  describe.each<EditorKind>(["textarea", "cm6"])("open %s editor across a graph-rewrite freeze (F1)", (kind) => {
+    useEditorKind(kind);
+
+    it("stays editable and focused across freeze and thaw so typing again lands in the block", () => {
+      loadSingle({
+        name: "Editing", title: "Editing", kind: "page", format: "md", pre_block: null,
+        blocks: [{ id: "e1", raw: "Draft", collapsed: false, children: [] }],
+      });
+      const host = document.createElement("div");
+      document.body.append(host);
+      const dispose = render(() => <BlockList ids={["e1"]} />, host);
+      try {
+        startEditing("e1");
+        const editor = editorIn(host);
+        expect(editor.kind).toBe(kind);
+        editor.focus();
+        editor.select(5);
+        editor.type(" one");
+        expect(editor.value()).toBe("Draft one");
+        expect(node("e1")?.raw).toBe("Draft one");
+        expect(document.activeElement).toBe(editor.element);
+
+        const release = tryFreezeGraphRewrite()!;
+        try {
+          expect(editor.isReadOnly()).toBe(false);
+          if (kind === "cm6") expect(editor.element.getAttribute("contenteditable")).toBe("true");
+          expect(document.activeElement).toBe(editor.element);
+          expect(editingId()).toBe("e1");
+        } finally {
+          release();
+        }
+
+        expect(editor.isReadOnly()).toBe(false);
+        expect(document.activeElement).toBe(editor.element);
+        editor.type(" two");
+        expect(editor.value()).toBe("Draft one two");
+        expect(node("e1")?.raw).toBe("Draft one two");
+      } finally {
+        dispose();
+      }
+    });
+  });
+
+  it("comment reply composer stays mounted and focused across a graph-rewrite freeze and submits after thaw (F1)", () => {
+    resetCommentAuthorNameForTests("Tester");
+    persistCommentMarginHidden(false);
+    const commentRaw = "Comment\ntine.quote:: words";
+    const commentProps = blockRegions(commentRaw, "md").properties.filter((p) => p.primary).map((p): [string, string] => [p.key, p.value]);
     loadSingle({
-      name: "Editing", title: "Editing", kind: "page", format: "md", pre_block: null,
-      blocks: [{ id: "e1", raw: "Draft", collapsed: false, children: [] }],
+      name: "CommentFreeze", title: "CommentFreeze", kind: "page", format: "md", pre_block: null,
+      blocks: [{
+        id: "p", raw: "some words", collapsed: false,
+        children: [{ id: "c", raw: commentRaw, collapsed: false, children: [], properties: commentProps }],
+      }],
     });
     const host = document.createElement("div");
     document.body.append(host);
-    const dispose = render(() => <BlockList ids={["e1"]} />, host);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("comment-surface") ? 1400 : 0;
+    });
+    const dispose = render(() => <CommentSurface page={pageByName("CommentFreeze")}><BlockList ids={["p"]} /></CommentSurface>, host);
     try {
-      startEditing("e1");
-      const editor = editorIn(host);
-      expect(editor.isReadOnly()).toBe(false);
+      const draft = host.querySelector<HTMLTextAreaElement>("textarea.comment-reply-draft")!;
+      expect(draft).not.toBeNull();
+      draft.focus();
+      draft.value = "Half";
+      draft.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(document.activeElement).toBe(draft);
 
       const release = tryFreezeGraphRewrite()!;
-      expect(editor.isReadOnly()).toBe(true);
+      try {
+        expect(draft.isConnected).toBe(true);
+        expect(host.querySelector("textarea.comment-reply-draft")).toBe(draft);
+        expect(document.activeElement).toBe(draft);
+        expect(draft.value).toBe("Half");
+      } finally {
+        release();
+      }
 
-      release();
-      expect(editor.isReadOnly()).toBe(false);
+      expect(host.querySelector("textarea.comment-reply-draft")).toBe(draft);
+      expect(document.activeElement).toBe(draft);
+      draft.value = "Half reply";
+      draft.dispatchEvent(new Event("input", { bubbles: true }));
+      draft.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      const replies = node("c")?.children ?? [];
+      expect(replies).toHaveLength(1);
+      expect(node(replies[0])?.raw).toContain("Half reply");
     } finally {
       dispose();
     }

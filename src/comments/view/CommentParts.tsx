@@ -178,7 +178,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
   // The first reply of a person with no name asks for one first (tine#841); the
   // draft stays in the composer while the dialog is open.
   const submit = () => { if (draft().trim()) runWithCommentName(() => { if (submitReply(props.id, draft())) cancel(); }); };
-  return <Show when={blockWritable(props.id) && !props.collapsed?.()}>
+  return <Show when={blockWritable(props.id)}><Show when={!props.collapsed?.()}>
     <div class="comment-composer" classList={{ expanded: expanded() }} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
       <textarea ref={input} class="comment-reply-draft" data-reply-root={props.id} rows={expanded() ? 3 : 1}
         placeholder={t("comment-reply-placeholder")} aria-label={t("comment-reply-placeholder")}
@@ -200,7 +200,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
         primary={<button type="button" class="comment-reply" disabled={!draft().trim()} onClick={submit}>{t("comment-send")}</button>}
       /></Show>
     </div>
-  </Show>;
+  </Show></Show>;
 }
 
 function sameRanges(a: readonly QuotedRange[], b: readonly QuotedRange[]): boolean {
