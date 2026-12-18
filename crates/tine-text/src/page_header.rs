@@ -74,6 +74,14 @@ pub fn header_root(first: Option<(&str, bool)>) -> bool {
     first.is_some_and(|(raw, kids)| !kids && is_page_header_candidate(raw))
 }
 
+fn trimmed_candidate(raw: &str) -> bool {
+    is_page_header_candidate(raw.trim_end_matches(['\n', '\r']))
+}
+
+fn can_promote(pre: Option<&str>, kids: Option<bool>, is_org: bool) -> bool {
+    !is_org && pre.is_none_or(str::is_empty) && kids == Some(false)
+}
+
 /// Whether a page's first root promotes to the page preamble on save:
 /// Markdown, no preamble, and a childless header candidate after trimming
 /// trailing line breaks.
@@ -82,9 +90,16 @@ pub fn promotable_first_root(
     first: Option<(&str, bool)>,
     is_org: bool,
 ) -> bool {
-    !is_org
-        && pre_block.is_none_or(str::is_empty)
-        && header_root(first.map(|(raw, kids)| (raw.trim_end_matches(['\n', '\r']), kids)))
+    can_promote(pre_block, first.map(|(_, k)| k), is_org) && trimmed_candidate(first.unwrap().0)
+}
+
+/// [`promotable_first_root`] over an already-read [`NativeDocument`], reusing
+/// its first-root header read instead of parsing the first root again.
+pub fn promotable_first_root_in(h: &crate::doc::native::NativeDocument, is_org: bool) -> bool {
+    let pre = h.document.pre_block.as_deref();
+    let first = h.document.roots.first();
+    can_promote(pre, first.map(|b| !b.children.is_empty()), is_org)
+        && pre.map_or(h.first_root, |_| trimmed_candidate(first.unwrap().raw()))
 }
 
 /// The text a page's own properties, aliases included, are read from: the
@@ -97,9 +112,7 @@ pub fn page_header_text<'a>(
     pre_block: Option<&'a str>,
     first_root: Option<&'a str>,
 ) -> Option<&'a str> {
-    pre_block.or_else(|| {
-        first_root.filter(|raw| is_page_header_candidate(raw.trim_end_matches(['\n', '\r'])))
-    })
+    pre_block.or_else(|| first_root.filter(|raw| trimmed_candidate(raw)))
 }
 
 /// Page properties owned by lsdoc, including Org directives and head drawers.
@@ -178,6 +191,98 @@ mod tests {
             "id2",
         ] {
             assert!(!is_block_scoped_key(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn promotable_first_root_in_reuses_native_first_root_without_reparsing() {
+        use crate::doc::native::NativeDocument;
+        use crate::doc::{self, DocBlock, Document};
+
+        for (text, org, expected) in [
+            ("- title:: X\n", false, true),
+            ("- title:: X\r\n", false, true),
+            ("- title:: X\n- second\n", false, true),
+            ("- title:: X\n  - child\n", false, false),
+            ("title:: X\n\n- body\n", false, false),
+            ("- id:: 123\n", false, false),
+            ("- plain\n", false, false),
+            ("", false, false),
+            ("* title:: X\n", true, false),
+            ("#+title: X\n* body\n", true, false),
+        ] {
+            let h = NativeDocument::read(text, org);
+            let first = h
+                .document
+                .roots
+                .first()
+                .map(|b| (b.raw(), !b.children.is_empty()));
+            assert_eq!(
+                promotable_first_root(h.document.pre_block.as_deref(), first, org),
+                expected,
+                "{text:?}"
+            );
+            crate::block::PARSES.with(|n| n.set(0));
+            let got = promotable_first_root_in(&h, org);
+            let parses = crate::block::PARSES.with(|n| n.replace(0));
+            assert_eq!(got, expected, "{text:?}");
+            assert_eq!(
+                parses, 0,
+                "must reuse native first_root without reparsing: {text:?}"
+            );
+        }
+
+        // Flipping h.first_root proves promotable_first_root_in reads the reader's bit
+        // directly instead of re-parsing roots[0] when pre_block is None.
+        let mut header = NativeDocument::read("- title:: X\n", false);
+        assert!(promotable_first_root_in(&header, false));
+        header.first_root = false;
+        crate::block::PARSES.with(|n| n.set(0));
+        assert!(!promotable_first_root_in(&header, false));
+        assert_eq!(crate::block::PARSES.with(|n| n.replace(0)), 0);
+
+        let mut plain = NativeDocument::read("- plain\n", false);
+        assert!(!promotable_first_root_in(&plain, false));
+        plain.first_root = true;
+        crate::block::PARSES.with(|n| n.set(0));
+        assert!(promotable_first_root_in(&plain, false));
+        assert_eq!(crate::block::PARSES.with(|n| n.replace(0)), 0);
+
+        // Synthetic pre_block: Some("") agrees with promotable_first_root.
+        for (org, pre, raw, with_child, expected) in [
+            (false, Some(""), "title:: X", false, true),
+            (false, Some(""), "title:: X", true, false),
+            (false, Some(""), "plain", false, false),
+            (true, Some(""), "title:: X", false, false),
+            (false, None, "title:: X", false, true),
+            (false, Some("a:: 1"), "title:: X", false, false),
+        ] {
+            let text = format!("- {raw}\n");
+            let read = doc::read_native_page(&text, org, true);
+            let mut root = DocBlock::new(raw);
+            if with_child {
+                root.children.push(DocBlock::new("child"));
+            }
+            let custom = Document {
+                pre_block: pre.map(str::to_string),
+                roots: vec![root],
+                org,
+            };
+            let h = NativeDocument::from_read(&text, org, custom, read.map.unwrap());
+            let first = h
+                .document
+                .roots
+                .first()
+                .map(|b| (b.raw(), !b.children.is_empty()));
+            assert_eq!(
+                promotable_first_root_in(&h, org),
+                expected,
+                "synth {org} {pre:?} {raw:?} {with_child}"
+            );
+            assert_eq!(
+                promotable_first_root_in(&h, org),
+                promotable_first_root(h.document.pre_block.as_deref(), first, org)
+            );
         }
     }
 }
