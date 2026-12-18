@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - At launch, a configured daily journal template waits until the graph finishes loading (including edits made while Tine was closed) instead of reading the launch checkpoint or scanning files early; Journals still opens right away and applies the template once loading finishes.
 
 ### Fixed
+- Escape from a board selection range returns to the card it started on after the board changes underneath it, unless the range was extended again after that change.
 - Keyboard single-cell navigation on a board now clamps to each column's cards and skips empty columns instead of selecting empty slots, leaving the board at a column's bottom on Down and at the left edge on Left, while keeping range selection and moving cards into empty columns unchanged.
 - Mobile shares stay in the inbox until Tine confirms its own save included them, including shares saved as page properties (GH #608).
 - Quick Capture now confirms a successful retry when the capture consists entirely of page properties (W-document 5r2).

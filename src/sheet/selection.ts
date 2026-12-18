@@ -879,7 +879,11 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
     case "dismiss": {
       // Down one rung: range → its anchor cell → the enclosing cell (hosted
       // subgrid ascent) → the grid's outline block.
-      if (isRangeSel(sel)) return setClampedCell(sel.gridId, sel.anchor.row, sel.anchor.col, sel.surfaceId) || exitSheet(sel);
+      if (isRangeSel(sel)) {
+        if (!sel.anchorRowId) return setClampedCell(sel.gridId, sel.anchor.row, sel.anchor.col, sel.surfaceId) || exitSheet(sel);
+        setCellSel(withCellMeta({ kind: "cell", gridId: sel.gridId, row: sel.anchor.row, col: sel.anchor.col } as CellSel, sel.surfaceId, sel.anchorRowId, sel.anchorColumnId));
+        return true;
+      }
       const rowId = docNode(sel.gridId)?.parent ?? null;
       const outerGridId = rowId ? docNode(rowId)?.parent ?? null : null;
       const outer = cellForBlockId(sel.gridId, outerGridId ? enclosingSheetSurface(sel.surfaceId, outerGridId) : sel.surfaceId);
