@@ -63,6 +63,8 @@ it.each([
   ["md", "[open](c:\\assets\\note.txt)", "external", "file:///c:/assets/note.txt"],
   ["md", "[open](C:%2Fassets%2Fnote.txt)", "external", "file:///C:/assets/note.txt"],
   ["org", "[[C:/assets/note.txt][open]]", "external", "file:///C:///assets/note.txt"],
+  // An Org bare rooted drive link stays a page link, as on develop (review 44203e93b F1).
+  ["org", "[[C:/pics/a.png]]", "page", "C:/pics/a.png"],
 ] as const)("opens the expected %s route for %s", (format, source, route, target) => {
   setGraphMeta({ ...graphMeta()!, root: "/home/test/graph" });
   const asset = vi.spyOn(backend(), "openAsset").mockResolvedValue(undefined);

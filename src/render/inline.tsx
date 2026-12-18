@@ -403,6 +403,7 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   const root = desktopPdf ? (graphMeta()?.root ?? "") : "";
   const { dest, decision, route, pdf } = localTarget({ url, full: s.full }, origin, root);
   if (route.kind === "page_ref") return { kind: "page", name: route.name, label, spanAttrs } as const;
+  if (orgBare && route.kind === "drive") return { kind: "page", name: url.v, label, spanAttrs } as const;
   if (route.kind === "refused_malformed") return { kind: "refused", dest, label, spanAttrs } as const;
   const relative = isSchemeLess(decision);
   const web = decision === "web";
