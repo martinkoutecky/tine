@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone, and links to journal titles whose configured format has leading or trailing slashes open that journal day.
+- Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.
 - Clicking a block Favorite on the page that holds the block zooms in place and adds a step to Back history; on a pinned tab it no longer opens a new tab.
