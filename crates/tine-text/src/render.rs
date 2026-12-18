@@ -170,6 +170,42 @@ pub fn builtin_macro(name: &str) -> &'static str {
     ""
 }
 
+const YT: &str = "youtube.com";
+const SHORT: &str = "youtu.be/";
+const VIMEO: &str = "vimeo.com";
+const BILI: &str = "bilibili.com";
+
+/// Borrowed YouTube id for static video export (`watch`, `youtu.be/`, `/embed/`).
+/// Expects a trimmed macro argument; keeps empty ids and repeated-token cuts.
+pub fn static_youtube_id(u: &str) -> Option<&str> {
+    if let Some(i) = u.as_bytes().windows(2).position(|s| s == b"v=") {
+        if u.contains(YT) {
+            return u[i + 2..].split("v=").next()?.split(['&', '#']).next();
+        }
+    }
+    let rest = u.split(SHORT).nth(1).or_else(|| {
+        let mut h = u
+            .match_indices(YT)
+            .filter(|&(i, _)| u[i + YT.len()..].starts_with("/embed/"));
+        let s = h.next()?.0 + YT.len() + 7;
+        Some(h.next().map_or(&u[s..], |(e, _)| &u[s..e]))
+    })?;
+    rest.split(['?', '&', '#']).next()
+}
+
+/// Window video-URL insertion and iframe frame definitions for `wasm_window_constants`.
+pub fn window_video() -> serde_json::Value {
+    let e = |s: &str| s.replace('.', r"\.");
+    serde_json::json!({
+        "insert": format!(r"^(?:(?:https?:)?//)?(?:(?:www.)?(?:{BILI}/|loom.com/(?:share|embed)/|(?:player.)?{VIMEO}/)|(?:(?:www|m).)?(?:{YT}/|{SHORT}|y2u.be/|youtube-nocookie.com/))[\w-]\S*$"),
+        "frames": [
+            ["youtube", format!(r"(?:{}/(?:watch\?v=|embed/)|{})", e(YT), e(SHORT)), r"[\w-]{11}", "", format!("https://www.{YT}/embed/"), "?enablejsapi=1"],
+            ["vimeo", format!("{}/", e(VIMEO)), r"\d+", "", format!("https://player.{VIMEO}/video/"), ""],
+            ["bilibili", format!("{}/video/", e(BILI)), "BV[0-9A-Za-z]+", "i", format!("https://player.{BILI}/player.html?bvid="), "&high_quality=1"],
+        ]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use lsdoc::ast::{Block, Inline, Projection, Url};
@@ -374,5 +410,82 @@ mod tests {
                 .any(|node| matches!(node, Inline::Code { text, .. } if text == "x:: y")),
             _ => false,
         }));
+    }
+
+    #[test]
+    fn static_youtube_id_matches_legacy_across_104976_fragment_concatenations() {
+        fn legacy_youtube_id(url: &str) -> Option<String> {
+            let u = url.trim();
+            if let Some(rest) = u.split("v=").nth(1) {
+                if u.contains("youtube.com") {
+                    return Some(rest.split(['&', '#']).next().unwrap_or(rest).to_string());
+                }
+            }
+            if let Some(rest) = u.split("youtu.be/").nth(1) {
+                return Some(
+                    rest.split(['?', '&', '#'])
+                        .next()
+                        .unwrap_or(rest)
+                        .to_string(),
+                );
+            }
+            if let Some(rest) = u.split("youtube.com/embed/").nth(1) {
+                return Some(
+                    rest.split(['?', '&', '#'])
+                        .next()
+                        .unwrap_or(rest)
+                        .to_string(),
+                );
+            }
+            None
+        }
+
+        let frags = [
+            "",
+            "https://",
+            "youtube.com",
+            "youtu.be/",
+            "/embed/",
+            "watch?v=",
+            "v=",
+            "dQw4w9WgXcQ",
+            "&",
+            "#",
+            "?",
+            "/",
+            "a b",
+            "🦀",
+            "YOUTUBE.COM",
+            "not",
+            "x",
+            "=",
+        ];
+        let mut checked = 0usize;
+        for a in frags {
+            for b in frags {
+                for c in frags {
+                    for d in frags {
+                        let raw = format!("{a}{b}{c}{d}");
+                        let trimmed = raw.trim();
+                        assert_eq!(
+                            super::static_youtube_id(trimmed),
+                            legacy_youtube_id(trimmed).as_deref(),
+                            "mismatch on {trimmed:?}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 104_976);
+    }
+
+    #[test]
+    fn window_video_exports_ordered_frames_and_insert_pattern() {
+        let v = super::window_video();
+        assert!(v["insert"].as_str().unwrap().contains("youtube.com/"));
+        let frames = v["frames"].as_array().unwrap();
+        let kinds: Vec<&str> = frames.iter().map(|f| f[0].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["youtube", "vimeo", "bilibili"]);
     }
 }

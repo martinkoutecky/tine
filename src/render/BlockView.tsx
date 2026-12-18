@@ -25,7 +25,7 @@ import {
   SHEET_CELL_HIDE,
   HIDE_ALL,
 } from "../text";
-import { embeddableVideoMacro } from "../videoUrl";
+import { videoInsertion } from "../videoUrl";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
 import { editorCompletions } from "../editor/editorCompletions";
@@ -1627,7 +1627,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     }
     // OG 6e7afa8eb src/main/frontend/handler/paste.cljs:49-57,164-166 wraps
     // recognized bare video URLs only after selected-URL handling has declined.
-    const videoMacro = autoEmbedVideoLinks() ? embeddableVideoMacro(text) : null;
+    const videoMacro = autoEmbedVideoLinks() ? videoInsertion(text) : null;
     if (videoMacro && ref.selectionStart === ref.selectionEnd) {
       e.preventDefault();
       const start = ref.selectionStart;
