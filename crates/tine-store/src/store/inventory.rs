@@ -479,7 +479,7 @@ mod alias_inventory_tests {
         )
         .unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        let whole = store.whole_graph().unwrap();
+        let whole = store.whole_graph_reconciled().unwrap();
         let inv = whole.inventory(InventoryScope::All);
         let shared: Vec<_> = inv
             .0
