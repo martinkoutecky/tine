@@ -431,7 +431,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("a table or board cell's deleting
       ]]]]]);
       const root = mount("m");
       await vi.waitFor(() => expect(root.querySelector('.sheet-cell[data-row="0"][data-col="0"]')).not.toBeNull());
-      setCellSel({ gridId: "grid", row: 0, col: 0 });
+      setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
       await new Promise(r => setTimeout(r, 0));
       let editor = maybeEditorIn(root)!;

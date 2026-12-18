@@ -31,6 +31,7 @@ import { allPageNames, refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";
 import { initParser } from "./render/parse";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { setJournalFormats } from "./journal";
 import { resetReferenceSectionState } from "./references/referenceSectionState";
 import { AllPages, hiddenFromAllPages } from "./references/view/AllPages";
@@ -163,7 +164,10 @@ async function headerCount(name: string, groups: RefGroup[]): Promise<string> {
 
 async function runCase(c: Case): Promise<string[]> {
   resetPageIndex();
-  setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
+  setJournalFormats(
+    c.journalTitleFormat ?? GRAPH_CONFIG_DEFAULTS.journal_page_title_format,
+    c.journalFileFormat ?? GRAPH_CONFIG_DEFAULTS.journal_file_name_format,
+  );
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   bumpGraphEpoch();
   await refreshPageIndex();

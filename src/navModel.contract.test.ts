@@ -81,7 +81,7 @@ const sheetHarness: NavHarness = {
       feed: ["Sheet"],
       loaded: true,
     });
-    setCellSel({ kind: "cell", gridId: "grid", row: 0, col: 0 });
+    setCellSel({ kind: "cell", gridId: "grid", surfaceId: "main", row: 0, col: 0 });
   },
   teardown() {
     endEdit("blur");

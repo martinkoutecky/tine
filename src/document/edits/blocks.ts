@@ -1,6 +1,5 @@
 import { msg, type Msg } from "../../i18n";
-import { blockWritable, pageWritable, writeCollapsed } from "./properties";
-import { queryOptionFolds, storedFold } from "./queryFoldOption";
+import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
 import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, pageByName } from "../model";
 
 /** Reveal a search result without creating an edit, undo entry, or save. */
@@ -11,7 +10,7 @@ import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { applyOutlineChange, commitBlockEdit, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
@@ -499,17 +498,8 @@ export function blockHasQueryBody(id: string): boolean {
   return !!n && parserReady() && n.raw.includes("{{") && queryMacroExtent(n.raw) !== null;
 }
 
-export function toggleCollapse(id: string) {
-  const n = doc.byId[id];
-  if (!n || !blockWritable(id) || !blockHasFoldableBody(id)) return;
-  commitBlockEdit("collapse", n.page, () => writeCollapsed(id, !storedFold(id), blockHasPageEmbed(id) || queryOptionFolds(id)));
-}
-
 /** Explicitly collapse or expand a block (no-op if it has no foldable body or is
  *  already in the requested state). */
 export function setCollapsed(id: string, collapsed: boolean) {
-  const n = doc.byId[id];
-  if (!n || !blockWritable(id) || !blockHasFoldableBody(id) || storedFold(id) === collapsed) return;
-  // A query authored `:collapsed? true` writes `collapsed:: false` explicitly, or the default would fold it again.
-  commitBlockEdit("collapse", n.page, () => writeCollapsed(id, collapsed, blockHasPageEmbed(id) || queryOptionFolds(id)));
+  if (blockHasFoldableBody(id)) writeFoldBatch([id], collapsed, "collapse");
 }

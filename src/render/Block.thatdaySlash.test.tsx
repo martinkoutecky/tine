@@ -7,11 +7,12 @@ import { startEditing } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalTitleFormat } from "../journal";
 import { Block } from "./BlockView";
 
 beforeAll(async () => { await initParser(); });
-afterEach(() => { setJournalTitleFormat(null); resetStore(); document.body.innerHTML = ""; });
+afterEach(() => { setJournalTitleFormat(GRAPH_CONFIG_DEFAULTS.journal_page_title_format); resetStore(); document.body.innerHTML = ""; });
 
 it.each([
   ["journal", "2026-07-21", "[[Jul 21st, 2026]]"],

@@ -8,20 +8,20 @@ import {
   PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
   createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal,
 } from "../render";
-import { adoptsPathRead, fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
+import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
+import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
-  resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute,
+  adoptPageRead, followChangedIdentity, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute,
   type PaneRouter, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
   readJournalTarget,
 } from "../navigation";
-import { loadedDayDestination, type PageTarget } from "../routeTypes";
+import { loadedDayDestination } from "../routeTypes";
 import { PaneContext } from "../paneContext";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName, removeDeletedFileFromNavigation } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
@@ -61,7 +61,6 @@ import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
 import type { AuthorNeighbors } from "../render/authorRuns";
-import { pageIdentityKey } from "../pageIdentity";
 import { newIntersectionObserver, onAppReturn, requestFrame, useOwnerWindow, useWindowId } from "../windowRealm";
 import { CommentResolutionScope, CommentSurface, MarginContext, createMarginSurface, revealCommentMarginFor } from "../comments";
 import { SeenHeader, SeenRemoved, SeenRows } from "../seen/SeenHeader";
@@ -77,15 +76,6 @@ installPageIdentityNavigation((from, to) => {
   rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
   followChangedIdentity(from, to);
 });
-
-/** A changed identity (the file's title:: renamed its page) moves config.edn's
- *  home and favorites; the backend computes and writes them (FAV-RETITLE, one
- *  answerer). A route load adopting a spelling of the same page identity is
- *  browsing and never rewrites the favorites config (D11). */
-function followChangedIdentity(from: PageTarget, to: PageTarget): void {
-  if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
-    void followPageIdentity(to.path, from.name);
-}
 
 export const FEED_PAGE = 3;
 let journalAsOfDay: number | null = null;
@@ -555,51 +545,10 @@ export function PageView(): JSX.Element {
           const result = await admitRead(routeOwner, () => r.path
             ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
             : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
-            // A saved path can use another case spelling on a case-insensitive
-            // volume, and a route can guess the wrong kind (GH #863: whether a file
-            // is a journal day is the store's answer for its path). Adopt the file's
-            // spelling and kind in tabs, Recent, and the route before loading it.
-            if (r.path && dto?.id && adoptsPathRead(r, dto)) {
-              const from = fromFile(r.path, r.name, r.pageKind);
-              const to = fromFile(dto.id, dto.name, dto.kind);
-              renamePageInNavigation(from, to);
-              followChangedIdentity(from, to);
-              router.rewritePageTarget(from, to);
-              return;
-            }
-            if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
-                && dto.id === r.path) {
-              if (!rekeyPageIdentityByPath(dto.id, dto.name)
-                  && loadedPage(r.name)?.id === dto.id) {
-                throw new Error("The selected physical page has an active edit or conflicting identity.");
-              }
-              const from = fromFile(r.path, r.name, r.pageKind);
-              const to = fromFile(dto.id, dto.name, dto.kind);
-              renamePageInNavigation(from, to);
-              followChangedIdentity(from, to);
-              rewritePageTargetAcrossPanes(from, to);
-              return;
-            }
+            if (adoptPageRead(r, dto, name => router.replaceActiveRoute({ ...r, name }))) return;
             if (r.path && refusedPageOpen("route", r, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
-            }
-            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
-              followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(fromRow(r), to);
-              return;
-            }
-            // Core page identity is Unicode-case-insensitive while display names
-            // preserve their original spelling. Alias-map warmup normally
-            // canonicalizes before navigation; this adoption also covers an early
-            // click or restored route that raced that map. Re-route once so the
-            // exact-keyed working set, tab history, Recent, and editor all own the
-            // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
-              adoptResolvedPageName(r.name, dto.name);
-              router.replaceActiveRoute({ ...r, name: dto.name });
-              return;
             }
             const page: Parameters<typeof loadRoutedPage>[0] | null = dto ?? resolveMissingTarget(
               fromRow(r),

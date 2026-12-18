@@ -23,8 +23,8 @@ export function isBlockRefSyntax(text: string): boolean {
 export function existingBlockId(raw: string, format: Format, facts?: BlockIdentityFacts): string | null {
   if (facts) {
     if (facts.raw !== raw || facts.format !== format) throw new Error("Identity facts belong to a different buffer");
-    return facts.value?.trim() || null;
+    return facts.value || null;
   }
   if (knownIdentityAbsent(raw, format)) return null;
-  return blockRegions(raw, format).id?.value.trim() || null;
+  return blockRegions(raw, format).id?.value || null;
 }

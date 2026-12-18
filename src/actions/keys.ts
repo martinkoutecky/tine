@@ -133,15 +133,25 @@ export function isPermittedTabGesture(e: KeyboardEvent, chord = eventToChord(e))
   return isTabLikeEvent(e, chord) && !e.ctrlKey && !chord.mod && !chord.alt && !chord.meta;
 }
 
-export function chordEq(a: Chord, b: Chord): boolean {
-  return a.mod === b.mod && a.ctrl === b.ctrl && a.shift === b.shift && a.alt === b.alt && a.meta === b.meta && a.key === b.key;
-}
+const chordEq = (a: Chord, b: Chord) =>
+  a.key === b.key && a.mod === b.mod && a.ctrl === b.ctrl && a.shift === b.shift && a.alt === b.alt && a.meta === b.meta;
 
-// Merged binding table (defaults + config overrides), populated by
-// installBindings and consulted by matchesCommand and editorCommandFor.
-let bindings: Record<string, Chord[][]> = {};
-// The editor-scoped command ids, in the order installBindings received them.
-let editorCommandIds: string[] = [];
+export type KeyContext = "editor" | "selection" | "window";
+/** A command's claim on one chord sequence. rank 0 saved, 1 default, 2 alias. */
+export interface Claim { id: string; scope: string; select?: boolean; run?: () => void; hidden?: () => boolean; chords: Chord[]; rank: number }
+let byKey = new Map<string, Claim[]>();
+export let hasTypingHistory = false;
+
+export const typingChord = (c: Chord) => !c.mod && !c.ctrl && !c.alt;
+export const HISTORY_COMMANDS = new Set(["go/backward", "go/forward"]);
+const live = (c: Claim, ctx: KeyContext) => (ctx === "selection" && c.select ? true
+  : c.scope === "editor" || c.select ? ctx === "editor" && c.scope === "editor"
+  : !!c.run && (ctx !== "editor" || c.chords.every((k) => !typingChord(k)) || (c.chords.length === 1 && HISTORY_COMMANDS.has(c.id))))
+  && !c.hidden?.();
+function matchAt(hay: readonly Chord[], needle: readonly Chord[], off: number): boolean {
+  for (let i = 0; i < needle.length; i++) if (!chordEq(needle[i], hay[off + i])) return false;
+  return true;
+}
 
 /** Compare every alternative using the dispatcher's platform/key normalization.
  * A sequence prefix conflicts too: its shorter command would consume the key. */
@@ -152,23 +162,30 @@ export function shortcutBindingsConflict(a: ShortcutBinding, b: ShortcutBinding)
   }));
 }
 
-/** Does the event match the configured binding for `id`? (single-chord only). */
-export function matchesCommand(e: KeyboardEvent, id: string): boolean {
-  const cs = bindings[id];
-  return cs?.some((chords) => chords.length === 1 && chordEq(eventToChord(e), chords[0])) ?? false;
+/** One pass over the ranked table (saved > default > alias), testing chords before live/hidden.
+ *  A claim never cuts short a better-ranked longer sequence it begins ("prefix"). */
+export function commandAt(ctx: KeyContext, seq: readonly Chord[]): Claim | "prefix" | null {
+  const n = seq.length, list = byKey.get(seq[n - 1].key);
+  if (!list) return null;
+  let prefixRank = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i], m = c.chords.length;
+    if (m <= n && matchAt(seq, c.chords, n - m) && live(c, ctx)) return prefixRank < c.rank ? "prefix" : c;
+    if (prefixRank === Infinity && m > n && matchAt(c.chords, seq, 0) && live(c, ctx)) prefixRank = c.rank;
+  }
+  return prefixRank < Infinity ? "prefix" : null;
 }
 
-/** The editor-scoped command id whose configured (single-chord) binding matches
- *  the event, or null. Lets the block editor dispatch via a handler table instead
- *  of a long sequence of matchesCommand checks. */
-export function editorCommandFor(e: KeyboardEvent): string | null {
-  const chord = eventToChord(e);
-  for (const id of editorCommandIds) {
-    const cs = bindings[id];
-    if (cs?.some((chords) => chords.length === 1 && chordEq(chord, chords[0]))) return id;
-  }
-  return null;
-}
+const singleChord: [Chord] = [{ mod: false, ctrl: false, shift: false, alt: false, meta: false, key: "" }];
+const singleFor = (e: KeyboardEvent) => (singleChord[0] = eventToChord(e), singleChord);
+export const commandFor = (e: KeyboardEvent, ctx: KeyContext): string | null => {
+  const hit = commandAt(ctx, singleFor(e));
+  return typeof hit === "object" && hit ? hit.id : null;
+};
+export const editorCommandFor = (e: KeyboardEvent): string | null => {
+  const hit = commandAt("editor", singleFor(e));
+  return typeof hit === "object" && hit?.scope === "editor" ? hit.id : null;
+};
 
 
 /** Turn a keyboard event into a binding string like "mod+shift+down". Returns
@@ -197,22 +214,15 @@ export function isWebviewReloadChord(e: KeyboardEvent): boolean {
   return (e.ctrlKey || e.metaKey) && (e.code === "KeyR" || e.key.toLowerCase() === "r");
 }
 
-/** Replaces the binding table with `all`'s bindings (a command: its id, default binding, scope, and for a global
- * command its run and alias), each override replacing its command's default, and returns the global dispatch list
- * (sequences + global chords). Aliases come last, so a primary binding always wins a collision, and are dropped for
- * any command the user has bound themselves. */
-export function installBindings<C extends { id: string; binding: string; scope: string; run?: () => void; alias?: string }>(
-  all: C[], overrides: Record<string, ShortcutBinding>): (C & { chords: Chord[] })[] {
-  bindings = {};
-  editorCommandIds = all.filter((c) => c.scope === "editor").map((c) => c.id);
-  for (const c of all) {
-    const b = overrides[c.id] ?? c.binding;
-    bindings[c.id] = bindingAlternatives(b).map(parseBinding);
-  }
-  const primary = all.filter((c) => c.scope === "global" && c.run)
-    .flatMap((c) => bindings[c.id].map((chords) => ({ ...c, chords })));
-  const aliased = all
-    .filter((c) => c.scope === "global" && c.run && c.alias && !(c.id in overrides))
-    .map((c) => ({ ...c, chords: parseBinding(c.alias!) }));
-  return [...primary, ...aliased];
+/** Replaces the module-private binding table with `all`'s claims, ranked saved (0) > default (1) > alias (2).
+ *  Overrides drop a command's alias. */
+export function installBindings<C extends Omit<Claim, "chords" | "rank"> & { binding: string; alias?: string }>(
+  all: C[], overrides: Record<string, ShortcutBinding>): void {
+  const claims = all.flatMap((c) => [
+    ...bindingAlternatives(overrides[c.id] ?? c.binding).map((b) => ({ ...c, chords: parseBinding(b), rank: c.id in overrides ? 0 : 1 })),
+    ...(c.alias && !(c.id in overrides) ? [{ ...c, chords: parseBinding(c.alias), rank: 2 }] : []),
+  ]).sort((a, b) => a.rank - b.rank);
+  byKey = new Map();
+  for (const c of claims) for (const k of new Set(c.chords.map((ch) => ch.key))) { const l = byKey.get(k); l ? l.push(c) : byKey.set(k, [c]); }
+  hasTypingHistory = claims.some((c) => HISTORY_COMMANDS.has(c.id) && c.chords.length === 1 && typingChord(c.chords[0]));
 }

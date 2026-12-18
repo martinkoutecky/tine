@@ -167,7 +167,7 @@ impl Store {
         &self,
         _kind: crate::EditKind,
         mut files: Vec<RestoreFile>,
-        graph_text: Option<&[String]>,
+        graph_text: Option<(&[String], bool)>,
     ) -> Result<RestoreReport, RestoreFailed> {
         let _writing = self.writing();
         let mut done = RestoreReport {
@@ -189,8 +189,11 @@ impl Store {
         }
         // The recorded scope decides what a whole-graph restore may write and
         // retire, so a later `:hidden` edit cannot retire text it never saw.
-        let scope =
-            graph_text.map(|hidden| self.graph.current_config().with_recorded_hidden(hidden));
+        let scope = graph_text.map(|(hidden, failed_closed)| {
+            self.graph
+                .current_config()
+                .with_recorded_hidden(hidden, failed_closed)
+        });
         for file in &files {
             let allowed = match file.area {
                 Area::Pages | Area::Journals => {

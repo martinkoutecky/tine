@@ -5,7 +5,7 @@
 // undo step: no new write path.
 
 import { batch } from "solid-js";
-import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, setCollapsedBlocks, threadRootOf, withUndoUnit, type Node } from "../document";
+import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, threadRootOf, withUndoUnit, type Node } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
@@ -19,7 +19,7 @@ import { revealCommentMargin, hasPendingReplyDraft } from "./commentMargin";
 import { commentAuthorName } from "./commentIdentity";
 import { runWithCommentName } from "./commentNamePrompt";
 import { selectionOf } from "../windowRealm";
-import { cellOwner, cellSel } from "../actions";
+import { cellOwner, cellSel, copyIn, setFolds } from "../actions";
 import { editsLikeOutline, setCellSel, type SheetCellCtx } from "../sheet";
 import type { Format } from "../types";
 import { lastCommentOnPassage } from "./commentGroups";
@@ -29,7 +29,7 @@ import { threadResolved } from "./commentResolution";
 /** Fold the passage's thread roots in one existing document transaction. */
 export function collapseComments(id: string): void {
   const parent = docNode(id);
-  if (parent) setCollapsedBlocks(parent.children.filter(child => threadRootOf(child) === child), true);
+  if (parent) setFolds(parent.children.filter(child => threadRootOf(child) === child).map(child => copyIn(null, child)), true, "collapse-descendants");
 }
 
 /** Resolution belongs to the outermost root and the ordinary property door. */

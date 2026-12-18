@@ -871,3 +871,335 @@ fn a_cli_delete_of_an_id_duplicated_while_closed_is_refused_right_after_launch()
     );
     launch.store.close();
 }
+
+#[test]
+fn delete_refusal_protection_covers_all_desktop_and_cli_doors() {
+    use tine_names::PageKind;
+    use tine_store::{DraftOwnership, FileRev, PageOperation};
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("graph");
+    for d in ["pages", "journals", "logseq"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
+    let ro_org = b"* a\n*** skipped-level\n";
+    let bad_utf8_md = b"- \xff\xfe\n";
+    let bad_utf8_org = b"* \xff\xfe\n";
+    let copy_bytes = b"title:: tine-guide/Tine Guide\n- my guide copy\n";
+    let n1_bytes = b"- user notes\n";
+    std::fs::write(root.join("pages/ro.org"), ro_org).unwrap();
+    std::fs::write(root.join("pages/bad_md.md"), bad_utf8_md).unwrap();
+    std::fs::write(root.join("pages/bad_org.org"), bad_utf8_org).unwrap();
+    std::fs::write(root.join("pages/tine-guide%2FTine Guide.md"), copy_bytes).unwrap();
+    std::fs::write(root.join("pages/Tine-Guide%2Fnotes.md"), n1_bytes).unwrap();
+    std::fs::write(root.join("pages/plain.md"), b"- plain\n").unwrap();
+    std::fs::write(root.join("pages/ed.org"), b"#+TITLE: Ed\n* ok\n").unwrap();
+    std::fs::write(root.join("pages/race.org"), b"#+TITLE: Race\n* ok\n").unwrap();
+
+    let (store, _, _) = Store::open(&root, Default::default()).unwrap();
+    store.stop_watcher_for_tests();
+    let store = Arc::new(store);
+    let make_slot =
+        |store: &Arc<Store>, app: &Path, ownership: DraftOwnership| -> (GraphSlot, u64) {
+            let mut slot = GraphSlot::new(Arc::clone(store), root.clone());
+            let host = PageHost::start(store, app, "delete-refusal", ownership, |_, _| {}, |_| {})
+                .unwrap();
+            let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
+                .as_u64()
+                .unwrap();
+            *slot.host.get_mut().unwrap() = PageHostSlot::Running(host);
+            (slot, session)
+        };
+    let with_host = |slot: &GraphSlot, f: &dyn Fn(&PageHost) -> PageOperation| -> PageOperation {
+        match &*slot.host.read().unwrap() {
+            PageHostSlot::Running(h) => f(h),
+            _ => panic!("no running host"),
+        }
+    };
+    let (slot, sess) = make_slot(&store, &dir.path().join("app"), DraftOwnership::Owned);
+
+    // 1. Read-only Org refused across all desktop doors + CLI; bytes kept.
+    let ro_id = PageId::from("pages/ro.org");
+    let ro_rev: String = FileRev::from_bytes(ro_org).into();
+    assert_eq!(
+        with_host(&slot, &|h| h.delete(sess, &ro_id, Some(ro_org))),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+            &store,
+            h,
+            sess,
+            "ro",
+            PageKind::Page,
+            Some("pages/ro.org")
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_file(
+            &store,
+            h,
+            sess,
+            "pages/ro.org",
+            &ro_rev
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    let cli_ro = verb(&slot, "page.delete", json!({"name":"ro","yes":true})).unwrap_err();
+    assert_eq!(cli_ro.code, "refused");
+    assert_eq!(cli_ro.detail.unwrap()["reason"], "read-only");
+    // D5 (inherent): CLI stale --rev runs before PageHost::delete read-only check.
+    let cli_stale = verb(
+        &slot,
+        "page.delete",
+        json!({"name":"ro","yes":true,"rev":"wrong"}),
+    )
+    .unwrap_err();
+    assert_eq!(cli_stale.code, "stale");
+    assert_eq!(std::fs::read(root.join("pages/ro.org")).unwrap(), ro_org);
+
+    // 2. External Org edit race: file edited outside to read-only Org before delete.
+    std::fs::write(
+        root.join("pages/race.org"),
+        b"#+TITLE: Race\n* a\n*** skipped\n",
+    )
+    .unwrap();
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+            &store,
+            h,
+            sess,
+            "Race",
+            PageKind::Page,
+            Some("pages/race.org")
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    assert!(root.join("pages/race.org").exists());
+
+    // 3. Non-UTF-8 .md and .org both refuse ReadOnly via shared predicate (H2).
+    for (rel, bytes) in [
+        ("pages/bad_md.md", &bad_utf8_md[..]),
+        ("pages/bad_org.org", &bad_utf8_org[..]),
+    ] {
+        let id = PageId::from(rel);
+        let rev: String = FileRev::from_bytes(bytes).into();
+        assert_eq!(
+            with_host(&slot, &|h| h.delete(sess, &id, Some(bytes))),
+            PageOperation::ReadOnly,
+            "{rel}"
+        );
+        assert_eq!(
+            with_host(&slot, &|h| tine_ops::pages::delete_page_file(
+                &store, h, sess, rel, &rev
+            )
+            .unwrap()),
+            PageOperation::ReadOnly,
+            "{rel}"
+        );
+        assert_eq!(std::fs::read(root.join(rel)).unwrap(), bytes);
+    }
+
+    // 4. Bundled Guide spellings (exact and case-folded H4.3) refuse across all by-name doors and keep copy.
+    for guide in [
+        "Tine-guide/Tine Guide",
+        "TINE-GUIDE/Tine Guide",
+        "Tine-Guide/Tine Guide",
+    ] {
+        for exp in [None, Some("pages/tine-guide%2FTine Guide.md")] {
+            assert_eq!(
+                with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+                    &store,
+                    h,
+                    sess,
+                    guide,
+                    PageKind::Page,
+                    exp
+                )
+                .unwrap()),
+                PageOperation::ReadOnly,
+                "{guide} exp={exp:?}"
+            );
+        }
+        let err = verb(&slot, "page.delete", json!({"name":guide,"yes":true})).unwrap_err();
+        assert_eq!(err.code, "refused", "{guide}");
+        assert_eq!(err.detail.unwrap()["reason"], "read-only", "{guide}");
+        assert_eq!(
+            std::fs::read(root.join("pages/tine-guide%2FTine Guide.md")).unwrap(),
+            copy_bytes
+        );
+    }
+
+    // 4b. A6d (N1): user's own `Tine-Guide/notes` refuses by name, stays deletable by exact file.
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+            &store,
+            h,
+            sess,
+            "Tine-Guide/notes",
+            PageKind::Page,
+            Some("pages/Tine-Guide%2Fnotes.md")
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    let cli_n1 = verb(
+        &slot,
+        "page.delete",
+        json!({"name":"Tine-Guide/notes","yes":true}),
+    )
+    .unwrap_err();
+    assert_eq!(cli_n1.code, "refused");
+    assert_eq!(cli_n1.detail.unwrap()["reason"], "read-only");
+    let n1_rev: String = FileRev::from_bytes(n1_bytes).into();
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_file(
+            &store,
+            h,
+            sess,
+            "pages/Tine-Guide%2Fnotes.md",
+            &n1_rev
+        )
+        .unwrap()),
+        PageOperation::Applied
+    );
+    assert!(!root.join("pages/Tine-Guide%2Fnotes.md").exists());
+
+    // 5. User's own copy deletes cleanly as `tine-guide/Tine Guide`; ordinary .md and .org delete cleanly.
+    verb(
+        &slot,
+        "page.delete",
+        json!({"name":"tine-guide/Tine Guide","yes":true}),
+    )
+    .unwrap();
+    assert!(!root.join("pages/tine-guide%2FTine Guide.md").exists());
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+            &store,
+            h,
+            sess,
+            "plain",
+            PageKind::Page,
+            Some("pages/plain.md")
+        )
+        .unwrap()),
+        PageOperation::Applied
+    );
+    assert!(!root.join("pages/plain.md").exists());
+    assert_eq!(
+        with_host(&slot, &|h| tine_ops::pages::delete_page_expected(
+            &store,
+            h,
+            sess,
+            "Ed",
+            PageKind::Page,
+            Some("pages/ed.org")
+        )
+        .unwrap()),
+        PageOperation::Applied
+    );
+    assert!(!root.join("pages/ed.org").exists());
+
+    // 6. Unreadable config.edn refuses ReadOnly on an ordinary .md page across all doors.
+    std::fs::write(root.join("pages/keep.md"), b"- keep\n").unwrap();
+    std::fs::write(root.join("logseq/config.edn"), b"\xff\xfe").unwrap();
+    let (bad_store, _, _) = Store::open(&root, Default::default()).unwrap();
+    bad_store.stop_watcher_for_tests();
+    let bad_store = Arc::new(bad_store);
+    let (bad_slot, bad_sess) = make_slot(
+        &bad_store,
+        &dir.path().join("app-bad"),
+        DraftOwnership::Owned,
+    );
+    let keep_id = PageId::from("pages/keep.md");
+    let keep_rev: String = FileRev::from_bytes(b"- keep\n").into();
+    assert_eq!(
+        with_host(&bad_slot, &|h| h.delete(
+            bad_sess,
+            &keep_id,
+            Some(b"- keep\n")
+        )),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(
+        with_host(&bad_slot, &|h| tine_ops::pages::delete_page_expected(
+            &bad_store,
+            h,
+            bad_sess,
+            "keep",
+            PageKind::Page,
+            Some("pages/keep.md")
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(
+        with_host(&bad_slot, &|h| tine_ops::pages::delete_page_file(
+            &bad_store,
+            h,
+            bad_sess,
+            "pages/keep.md",
+            &keep_rev
+        )
+        .unwrap()),
+        PageOperation::ReadOnly
+    );
+    let cli_bad = verb(&bad_slot, "page.delete", json!({"name":"keep","yes":true})).unwrap_err();
+    assert_eq!(cli_bad.code, "refused");
+    assert_eq!(cli_bad.detail.unwrap()["reason"], "read-only");
+    assert_eq!(
+        std::fs::read(root.join("pages/keep.md")).unwrap(),
+        b"- keep\n"
+    );
+    bad_store.close();
+
+    // 7. Unowned host (FINDINGS 12/17) refuses NoOwnerLock / refused:owner-lock without staging trash.
+    std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
+    let (unowned_store, _, _) = Store::open(&root, Default::default()).unwrap();
+    unowned_store.stop_watcher_for_tests();
+    let unowned_store = Arc::new(unowned_store);
+    let (unowned_slot, unowned_sess) = make_slot(
+        &unowned_store,
+        &dir.path().join("app-unowned"),
+        DraftOwnership::Unowned,
+    );
+    assert_eq!(
+        with_host(&unowned_slot, &|h| h.delete(
+            unowned_sess,
+            &keep_id,
+            Some(b"- keep\n")
+        )),
+        PageOperation::NoOwnerLock
+    );
+    assert_eq!(
+        with_host(&unowned_slot, &|h| tine_ops::pages::delete_page_expected(
+            &unowned_store,
+            h,
+            unowned_sess,
+            "keep",
+            PageKind::Page,
+            Some("pages/keep.md")
+        )
+        .unwrap()),
+        PageOperation::NoOwnerLock
+    );
+    let cli_unowned = verb(
+        &unowned_slot,
+        "page.delete",
+        json!({"name":"keep","yes":true}),
+    )
+    .unwrap_err();
+    assert_eq!(cli_unowned.code, "refused");
+    assert_eq!(cli_unowned.detail.unwrap()["reason"], "owner-lock");
+    assert_eq!(
+        std::fs::read(root.join("pages/keep.md")).unwrap(),
+        b"- keep\n"
+    );
+    unowned_store.close();
+    store.close();
+}

@@ -5,6 +5,7 @@
 //! with no edit, would publish). No lock, no disk, no graph cache.
 
 use super::*;
+use tine_text::page_header::{header_root, promotable_first_root};
 
 #[cfg(test)]
 mod tests;
@@ -164,6 +165,7 @@ pub(super) fn save_content(
     // intentionally moves an existing page-header property line into the
     // outline; promotion keeps property lines in the pre-block.  Refuse both
     // normal and force writes that do so, leaving the original bytes intact.
+    let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
     if let Some(existing_doc) = old {
         // A nonempty disk preamble is authoritative. If a contradictory DTO
         // drops it while presenting a first-root header candidate, refusing
@@ -175,7 +177,7 @@ pub(super) fn save_content(
             .as_deref()
             .is_some_and(|pre| !pre.is_empty())
             && doc.pre_block.as_deref().unwrap_or("").is_empty()
-            && first_root_is_promotable_page_header(&doc)
+            && header_root(first)
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -193,14 +195,13 @@ pub(super) fn save_content(
     // a genuinely headerless Markdown page may author a qualifying first
     // root through the ordinary editor, but the persisted/cache shape is an
     // unbulleted page header. Existing nonempty preambles were rejected above.
-    if !dto_is_org
-        && doc.pre_block.as_deref().unwrap_or("").is_empty()
-        && old
-            .and_then(|parsed| parsed.pre_block.as_deref())
-            .unwrap_or("")
-            .is_empty()
+    if old
+        .and_then(|p| p.pre_block.as_deref())
+        .unwrap_or("")
+        .is_empty()
+        && promotable_first_root(doc.pre_block.as_deref(), first, dto_is_org)
     {
-        promote_first_root_page_header(&mut doc);
+        doc.pre_block = Some(doc.roots.remove(0).raw().to_owned());
     }
     let (content, mut parsed) = match format {
         Format::Md => {

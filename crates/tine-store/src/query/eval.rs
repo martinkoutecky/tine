@@ -144,10 +144,7 @@ pub(crate) fn planning_day(text: &str) -> Option<i64> {
     let text = text.trim();
     let text = text.strip_prefix('<').unwrap_or(text);
     let date = &text[..text.find([' ', '>']).unwrap_or(text.len())];
-    if date.contains('_') {
-        return None;
-    }
-    JournalDate::from_file_stem(date).map(|day| day.ordinal_key())
+    JournalDate::from_iso(date).map(|day| day.ordinal_key())
 }
 
 /// A block's planning timestamp: lsdoc's own-line one, else a `MARKER: <…>`

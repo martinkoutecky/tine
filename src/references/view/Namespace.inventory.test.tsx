@@ -42,6 +42,7 @@ import { resetReferenceSectionState } from "../referenceSectionState";
 import { namespaceEntryRow } from "../../names";
 import { allPageNames, patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { current } from "../../navigation";
+import { GRAPH_CONFIG_DEFAULTS } from "../../graphConfigDefaults.gen";
 import { setJournalFormats } from "../../journal";
 import { setGraphMeta } from "../../graphSession";
 import type { GraphMeta } from "../../types";
@@ -166,7 +167,7 @@ it("attaches a date-prefixed child to the typed journal parent in the macro and 
 
 it("keeps same-title ordinary and virtual journal namespace parents distinct when navigating", async () => {
   const canonical = "2026_10_23";
-  setJournalFormats("yyyy_MM_dd", "");
+  setJournalFormats("yyyy_MM_dd", GRAPH_CONFIG_DEFAULTS.journal_file_name_format);
   const entries: PageInventoryWire["entries"] = [
     { key: canonical, name: canonical, is_journal: false, day: null,
       target: { kind: "existing", id: `pages/${canonical}.md`, others: [] } },
@@ -196,7 +197,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
   } finally {
     dispose();
     resetPageIndex();
-    setJournalFormats("", "");
+    setJournalFormats(GRAPH_CONFIG_DEFAULTS.journal_page_title_format, GRAPH_CONFIG_DEFAULTS.journal_file_name_format);
   }
 });
 
@@ -220,7 +221,7 @@ describe("slash days in the namespace tree", () => {
   }
   const shape = (names: string[]) => namespaceTreeFor(names)
     .map(node => [node.full, node.kind ?? "page", node.children.map(child => child.seg)]);
-  afterEach(() => { resetPageIndex(); setJournalFormats("", ""); });
+  afterEach(() => { resetPageIndex(); setJournalFormats(GRAPH_CONFIG_DEFAULTS.journal_page_title_format, GRAPH_CONFIG_DEFAULTS.journal_file_name_format); });
 
   it("keeps both swapped-slash days and a same-day-prefix day as childless top nodes", async () => {
     // yyyy-dd-MM/0: 2 Nov shows 2026-02-11/0 and 11 Feb 2026-11-02/0; the

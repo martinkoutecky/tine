@@ -243,22 +243,23 @@ pub fn raw_to_visible_with(
     hide: &HidePolicy,
     raw_offset: usize,
 ) -> usize {
-    classified_offset(raw, &classify(raw, is_org, regions, hide), raw_offset)
+    let c = classify(raw, is_org, regions, hide);
+    classified_offset(raw, &c, raw_offset, str::len)
 }
 
-fn classified_offset(raw: &str, c: &Classified, raw_offset: usize) -> usize {
-    let target = floor_boundary(raw, raw_offset.min(raw.len()));
-    let mut visible_len = 0;
-    let mut any_visible = false;
+#[inline]
+fn classified_offset(raw: &str, c: &Classified, at: usize, len: fn(&str) -> usize) -> usize {
+    let target = floor_boundary(raw, at.min(raw.len()));
+    let (mut visible_len, mut any_visible) = (0, false);
     for (&(s, e), class) in c.lines.iter().zip(&c.class) {
         let here = s <= target && target <= e;
         if *class == Line::Visible {
             let line_start = visible_len + usize::from(any_visible);
             if here {
-                return line_start + (target - s);
+                return line_start + len(&raw[s..target]);
             }
             any_visible = true;
-            visible_len = line_start + (e - s);
+            visible_len = line_start + len(&raw[s..e]);
         } else if here {
             return visible_len;
         }
@@ -920,12 +921,18 @@ pub fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize
     visible_to_raw_with(raw, is_org, &regions, hide, visible)
 }
 
+/// The editor caret, in UTF-16 units, of raw offset `at` under `p` and already-parsed `r`.
+#[inline]
+pub fn caret_with(raw: &str, org: bool, r: &BlockRegions, p: &HidePolicy, at: usize) -> usize {
+    let c = classify(raw, org, r, p);
+    classified_offset(raw, &c, at, |s| s.encode_utf16().count())
+}
+
 /// The editor caret, in UTF-16 units, of raw offset `raw_offset` under `hide`.
 /// One block parse.
 pub fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
     let r = block_regions::parse(raw, is_org);
-    let at = raw_to_visible_with(raw, is_org, &r, hide, raw_offset);
-    byte_to_utf16(&split_with(raw, is_org, &r, hide).visible, at)
+    caret_with(raw, is_org, &r, hide, raw_offset)
 }
 
 /// Where Enter at a raw offset cuts a block's editor text, and the texts the
@@ -958,7 +965,7 @@ impl<'a> Cut<'a> {
         if let Some(saved) = saved {
             et.hidden = split_with(raw, org, &saved, hide).hidden;
         }
-        let offset = classified_offset(live, &classified, at);
+        let offset = classified_offset(live, &classified, at, str::len);
         let visible = et.visible.as_bytes();
         let boundary_before = offset < visible.len() && visible[offset] == b'\n';
         let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
@@ -1260,12 +1267,6 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
         is_org,
         enabled.then_some(crate::block_text::NUMBERED_LIST_TYPE),
     )
-}
-
-/// Clear the source fold when an outline operation reveals the new parent.
-pub fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
-    block_regions::edit(raw, is_org, block_regions::Edit::Fold { value: None })
-        .map_err(|_| Refusal::Unparseable)
 }
 
 /// The hidden text of an empty block a pasted forest may replace: its editor

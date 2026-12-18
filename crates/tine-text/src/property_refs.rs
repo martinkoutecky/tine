@@ -371,21 +371,6 @@ pub fn linkable_names(value: &str, is_org: bool) -> Vec<String> {
         .collect()
 }
 
-/// [`members`] of a comma-separated key as (name, range, plain): a reference's
-/// range is its complete token, a plain member's the bytes its name was
-/// decoded from, absent when the parser cannot map them. O(value bytes).
-pub fn for_each_linkable_member(
-    value: &str,
-    is_org: bool,
-    mut visit: impl FnMut(String, Option<Range<usize>>, bool),
-) {
-    for m in members(value, is_org, Grammar::Linkable) {
-        let plain = m.kind == Kind::Plain;
-        let range = if plain { m.run } else { Some(m.token) };
-        visit(m.name, range, plain);
-    }
-}
-
 /// Where a plain node's decoded text came from in the parsed value.
 enum PlainSource<'a> {
     /// The text is its source slice, starting here.
@@ -436,7 +421,7 @@ impl<'a> PlainSource<'a> {
 
 #[cfg(test)]
 mod member_range_tests {
-    use super::for_each_linkable_member;
+    use super::{Grammar, Kind};
 
     #[test]
     fn mixed_quoted_members_keep_their_complete_native_name_ranges() {
@@ -451,11 +436,14 @@ mod member_range_tests {
     }
 
     fn members(value: &str, org: bool) -> Vec<(String, Option<&str>, bool)> {
-        let mut out = Vec::new();
-        for_each_linkable_member(value, org, |name, range, plain| {
-            out.push((name, range.map(|r| &value[r]), plain))
-        });
-        out
+        super::members(value, org, Grammar::Linkable)
+            .into_iter()
+            .map(|m| {
+                let plain = m.kind == Kind::Plain;
+                let range = if plain { m.run } else { Some(m.token) };
+                (m.name, range.map(|r| &value[r]), plain)
+            })
+            .collect()
     }
 
     #[test]

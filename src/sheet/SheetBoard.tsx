@@ -813,11 +813,11 @@ function BoardCard(props: {
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;
-    sheetCellMenu(e, select, props.row.id, undefined);
+    sheetCellMenu(e, select, props.row.id, props.surfaceId, undefined);
   };
   const openCellMenuFromHandle = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;
-    sheetCellMenu(e, select, props.row.id, undefined, true);
+    sheetCellMenu(e, select, props.row.id, props.surfaceId, undefined, true);
   };
 
   return (

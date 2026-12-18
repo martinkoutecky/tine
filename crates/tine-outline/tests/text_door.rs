@@ -133,7 +133,6 @@ fn names_kernel_text_item(source: &str) -> bool {
         "Pasted",
         "without_id",
         "with_list_type",
-        "raw_expanded",
         "reusable_host",
         "editor_caret",
         "own_list_type",

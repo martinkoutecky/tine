@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import dateGoldenRaw from "./fixtures/date-golden.json?raw";
 import journalTitleGoldenRaw from "../tests/fixtures/i12-journal-title-golden.json?raw";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { JOURNAL_TITLE_FORMATS } from "./journalTitleFormats";
 import ogFormats from "../tests/fixtures/og-journal-formats.json";
 import {
@@ -63,7 +64,7 @@ function localDate({ y, m, d }: JournalDateParts): Date {
 
 describe("isJournalTitle (route [[date]] links to journals)", () => {
   it("matches the Rust journal title fixture", () => {
-    setJournalTitleFormat(null);
+    setJournalTitleFormat(GRAPH_CONFIG_DEFAULTS.journal_page_title_format);
     for (const { name, expected } of journalTitleGolden.cases) {
       expect(isJournalTitle(name), name).toBe(expected);
     }
@@ -125,7 +126,7 @@ it("parses the containing journal's date across configured and fallback titles",
   expect(localDayKey(parseJournalTitle("21.07.2026")!)).toBe(20260721);
   expect(localDayKey(parseJournalTitle("2026-07-21")!)).toBe(20260721);
   expect(parseJournalTitle("ordinary page")).toBeNull();
-  setJournalTitleFormat(null);
+  setJournalTitleFormat(GRAPH_CONFIG_DEFAULTS.journal_page_title_format);
 });
 
 it("computes the next local calendar rollover without 24-hour arithmetic", () => {
@@ -141,7 +142,7 @@ it("offers all three dotted Logseq journal title formats", () => {
 });
 
  it("classification and conversion agree for trimmed titles and early years (D17)", () => {
-   setJournalTitleFormat(null);
+   setJournalTitleFormat(GRAPH_CONFIG_DEFAULTS.journal_page_title_format);
    for (const title of ["0099-01-01", " 0099-01-01 ", "0000_02_29"]) {
      expect(isJournalTitle(title)).toBe(true);
      const date = parseJournalTitle(title)!;

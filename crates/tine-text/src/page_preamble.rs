@@ -3,6 +3,7 @@
 //! properties primary, OG's rule); these functions only read it.
 
 use crate::block_regions::{parse_document, BlockRegions, Range};
+use crate::page_header::is_block_scoped_key;
 use lsdoc::ast::Block;
 use serde::Serialize;
 
@@ -30,6 +31,9 @@ pub struct PageHeader {
     /// The 0-based index of the first non-blank line that is no such entry:
     /// the line an incomplete header names.
     pub stray: Option<usize>,
+    /// `whole` and no block-scoped key (ASCII case): the untrimmed header
+    /// candidate flag, serialized into `page_header_json` for the window.
+    pub(crate) candidate: bool,
 }
 
 /// The page header of a Markdown page preamble or first root block: its page
@@ -55,11 +59,14 @@ pub fn page_header_only(raw: &str) -> Option<PageHeader> {
 /// for callers that also read other answers from it).
 pub fn page_header_in(raw: &str, regions: &BlockRegions) -> PageHeader {
     let mut header = PageHeader::default();
-    let (mut at, mut line) = (0, 0);
+    let (mut at, mut line, mut scoped, mut hash, mut contig) = (0, 0, false, false, true);
     for p in regions.page_properties() {
-        line += raw[at..p.line.0].matches('\n').count();
+        line += raw[at..p.line.0].bytes().filter(|&b| b == b'\n').count();
         at = p.line.0;
         let end = p.line.1 - usize::from(raw.as_bytes()[p.line.1 - 1] == b'\n');
+        scoped = scoped || is_block_scoped_key(&p.key);
+        hash |= p.key.starts_with('#');
+        contig &= line == header.entries.len();
         header.entries.push(HeaderEntry {
             key: p.key.clone(),
             value: p.value.clone(),
@@ -69,21 +76,21 @@ pub fn page_header_in(raw: &str, regions: &BlockRegions) -> PageHeader {
         });
         header.end = end;
     }
-    // OG reads a `#` key as no property (`valid-property-name?`).
-    let mut good = header
-        .entries
-        .iter()
-        .filter(|e| !e.key.starts_with('#'))
-        .map(|e| e.line)
-        .peekable();
-    header.stray = raw.split('\n').enumerate().position(|(i, text)| {
-        while good.next_if(|&g| g < i).is_some() {}
-        !text.trim().is_empty() && good.peek() != Some(&i)
-    });
-    header.whole = header.stray.is_none()
-        && !header.entries.is_empty()
-        && header.end == raw.len()
-        && header.entries.iter().enumerate().all(|(i, e)| e.line == i);
+    header.whole = !hash && contig && !header.entries.is_empty() && header.end == raw.len();
+    if !header.whole {
+        // OG reads a `#` key as no property (`valid-property-name?`).
+        let mut good = header
+            .entries
+            .iter()
+            .filter(|e| !e.key.starts_with('#'))
+            .map(|e| e.line)
+            .peekable();
+        header.stray = raw.split('\n').enumerate().position(|(i, text)| {
+            while good.next_if(|&g| g < i).is_some() {}
+            !text.trim().is_empty() && good.peek() != Some(&i)
+        });
+    }
+    header.candidate = header.whole && !scoped;
     header
 }
 

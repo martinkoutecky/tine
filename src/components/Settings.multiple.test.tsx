@@ -43,11 +43,11 @@ it("adds without losing the default, replaces one alternative, removes one and r
   expect(row("go/search").querySelector(".help-keycap-button")?.textContent).toBe("mod+k");
 });
 
-it("shows conflicts in secondary keys and retains default aliases when adding", async () => {
+it("shows conflicts in secondary keys and does not copy default aliases when adding (c11)", async () => {
   setShortcutOverrides({ "go/search": ["mod+k", "f8"], "ui/toggle-theme": ["t t", "f8"] });
   mount(); await tick();
   expect(row("go/search").querySelector('[role="status"]')?.textContent).toContain(row("ui/toggle-theme").querySelector(".help-shortcut-label")!.firstChild!.textContent);
   row("ui/open-settings").querySelector<HTMLButtonElement>('button[title="Add keybinding"]')!.click(); await tick();
   await press("F9");
-  expect(shortcutOverrides()["ui/open-settings"]).toEqual(["t s", "mod+,", "f9"]);
+  expect(shortcutOverrides()["ui/open-settings"]).toEqual(["t s", "f9"]);
 });

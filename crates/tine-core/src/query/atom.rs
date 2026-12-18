@@ -317,51 +317,21 @@ fn parse_number(text: &str) -> Option<f64> {
 /// list `JournalFormat::parse` walks — B6).
 fn classify_day(text: &str, config: &ParseConfig) -> Option<i64> {
     let trimmed = text.trim();
-    if let Some(day) = iso_day(trimmed) {
-        return Some(day);
-    }
-    if let Some(day) = compact_day(trimmed) {
-        return Some(day);
-    }
-    tine_config::date::Format::compile(
-        config
-            .journal_page_title_format
-            .as_deref()
-            .unwrap_or(tine_config::date::DEFAULT_TITLE_FORMAT),
-    )
-    .parse(trimmed)
-    .map(|date| date.ordinal_key())
+    JournalDate::from_iso(trimmed)
+        .or_else(|| compact_day(trimmed))
+        .or_else(|| config.parse_title(trimmed))
+        .map(|date| date.ordinal_key())
 }
 
-fn iso_day(text: &str) -> Option<i64> {
-    if text.len() != 10 || text.contains('_') {
-        return None;
-    }
-    JournalDate::from_file_stem(text).map(|day| day.ordinal_key())
-}
-
-fn compact_day(text: &str) -> Option<i64> {
+fn compact_day(text: &str) -> Option<JournalDate> {
     if text.len() != 8 || !text.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let year: i32 = text.get(0..4)?.parse().ok()?;
-    if !(1900..=2100).contains(&year) {
-        return None;
-    }
-    valid_day(
-        year,
-        text.get(4..6)?.parse().ok()?,
-        text.get(6..8)?.parse().ok()?,
-    )
-}
-
-fn valid_day(year: i32, month: u32, day: u32) -> Option<i64> {
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    // A calendar-valid day survives the day-number round trip unchanged.
-    let date = JournalDate { year, month, day };
-    (JournalDate::from_days(date.to_days()) == date).then(|| date.ordinal_key())
+    let key: i64 = text.parse().ok()?;
+    (1900_01_01..=2100_12_31)
+        .contains(&key)
+        .then(|| JournalDate::try_from_ordinal(key))
+        .flatten()
 }
 
 /// Classification of one atom, first match wins (§6.2): **checkbox** if exactly

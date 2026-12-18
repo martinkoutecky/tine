@@ -26,17 +26,16 @@ it("G1 resolves a host or the row's own position in one place", () => {
   expect([...new Set(locations)]).toEqual([]);
 });
 
-it("G2 installs the triple only through selectAtPosition, apart from the two gesture starts", () => {
+it("G2 installs the triple only through selectAtPosition, the gesture starts included", () => {
   const calls = sites(/\b(\w+)\s*\(\s*(\w+)\.id\s*,\s*\2\.scope(?:\s*\?\?\s*null)?\s*,\s*\2\.surface\s*\)/g);
-  const exceptions: string[] = [], violations: string[] = [];
+  const violations: string[] = [];
   let installs = 0;
   for (const { path, match, line, before } of calls) {
-    const [, callee, name] = match;
+    const [, callee] = match;
     if (path === owner && /function selectAtPosition\([^{}]*\{\s*$/.test(before)) installs++;
-    else if (path === "render/blockGestures.ts" && callee === "selectBlock") exceptions.push(name);
     else violations.push(path + ":" + line + " " + callee);
   }
-  expect({ violations, exceptions, installs }).toEqual({ violations: [], exceptions: ["from", "anchor"], installs: 1 });
+  expect({ violations, installs }).toEqual({ violations: [], installs: 1 });
 });
 
 it("G3 keeps construction private to the position factory", () => {

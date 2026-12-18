@@ -417,6 +417,7 @@ pub tine_text::doc::native::NativeDocument::eol: &'static str
 pub tine_text::doc::native::NativeDocument::first_root: bool
 pub tine_text::doc::native::NativeDocument::lines: alloc::vec::Vec<tine_text::doc::native::NativeLine>
 pub tine_text::doc::native::NativeDocument::map: tine_text::doc::SourceMap
+pub tine_text::doc::native::NativeDocument::promotable_first_root: bool
 pub tine_text::doc::native::NativeDocument::properties: bool
 pub tine_text::doc::native::NativeDocument::prose: core::option::Option<core::ops::range::Range<usize>>
 pub tine_text::doc::native::NativeDocument::title: core::option::Option<alloc::string::String>
@@ -567,6 +568,7 @@ pub fn tine_text::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::ops::deref::Deref for tine_text::doc::SourceMap
 pub type tine_text::doc::SourceMap::Target = tine_text::Layout
 pub fn tine_text::doc::SourceMap::deref(&self) -> &tine_text::Layout
+pub fn tine_text::doc::block_lines<'a>(&'a str, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = [&'a str; 3]> + 'a
 pub fn tine_text::doc::continuation_raw(&str, usize) -> &str
 pub fn tine_text::doc::first_header_start(&str, tine_text::Format) -> core::option::Option<usize>
 pub fn tine_text::doc::headers(&str, tine_text::Format) -> core::result::Result<alloc::vec::Vec<tine_text::Slot>, tine_text::Refusal>
@@ -658,6 +660,7 @@ pub fn tine_text::editor_text::Pasted<'a>::remove_ids(&mut self) -> alloc::vec::
 pub fn tine_text::editor_text::Pasted<'a>::translated(&self, bool, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::absorb(&str, &str, bool, &tine_text::editor_text::HidePolicy, bool, bool) -> core::result::Result<tine_text::editor_text::Absorbed, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::byte_to_utf16(&str, usize) -> usize
+pub fn tine_text::editor_text::caret_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::comment_quote<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> core::option::Option<&'a str>
 pub fn tine_text::editor_text::editor_caret(&str, bool, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::is_js_whitespace(char) -> bool
@@ -667,7 +670,6 @@ pub fn tine_text::editor_text::join_with(&str, &str, bool, &tine_text::block_reg
 pub fn tine_text::editor_text::js_blank(&str) -> bool
 pub fn tine_text::editor_text::js_trim(&str) -> &str
 pub fn tine_text::editor_text::logbook_hidden(&str, bool) -> alloc::string::String
-pub fn tine_text::editor_text::raw_expanded(&str, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::raw_to_visible_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::reusable_host(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::editor_text::set_text(&str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
@@ -749,11 +751,12 @@ pub fn tine_text::page_filename::reference_target_name(&str, &str, &str, bool, b
 pub mod tine_text::page_header
 pub const tine_text::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
 pub fn tine_text::page_header::header_alias_spellings(&str, bool) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_text::page_header::is_page_header_candidate(&str) -> bool
+pub fn tine_text::page_header::header_root(core::option::Option<(&str, bool)>) -> bool
 pub fn tine_text::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
 pub fn tine_text::page_header::page_property_lines(&str, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub fn tine_text::page_header::page_property_lines_in(&tine_text::block_regions::BlockRegions, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn tine_text::page_header::promotable_first_root(core::option::Option<&str>, core::option::Option<(&str, bool)>, bool) -> bool
 pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry
@@ -900,7 +903,6 @@ pub tine_text::property_refs::Reading::lead: usize
 pub tine_text::property_refs::Reading::members: alloc::vec::Vec<tine_text::property_refs::Member>
 pub tine_text::property_refs::Reading::nodes: alloc::vec::Vec<lsdoc::projection::Inline>
 pub tine_text::property_refs::Reading::string: bool
-pub fn tine_text::property_refs::for_each_linkable_member(&str, bool, impl core::ops::function::FnMut(alloc::string::String, core::option::Option<core::ops::range::Range<usize>>, bool))
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
 pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>

@@ -8,7 +8,7 @@ import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingT
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -18,7 +18,7 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLay
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";
-import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, removePageTargetAcrossPanes, whereOf, type Where } from "../navigation";
+import { adoptPageRead, readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, removePageTargetAcrossPanes, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
@@ -298,10 +298,7 @@ function useEnsurePage(
             (target) => batch(() => { removePageTargetAcrossPanes(target); removeDeletedFileFromNavigation(target, { pathlessOnly: true }); }),
           );
           if (pageDto) {
-            // Alias-map warmup usually canonicalizes before the item is created.
-            // A restored/early mixed-case item can race it; adopt the backend's
-            // canonical page name before the exact-keyed store renders the body.
-            if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
+            if (adoptPageRead(selection, dto)) return;
             const refusal = ensurePageLoaded(pageDto);
             if (!refusal) return;
             wait(refusal.page, pageLoadRefusalMessage(refusal));
@@ -443,7 +440,7 @@ function PageItem(props: {
     (card) => {
       const doc = toggle?.ownerDocument;
       const focused = doc && doc.activeElement === toggle;
-      placeSidebarPage(card, props.item);
+      placeSidebarCard(card, props.item);
       if (focused) focusDisclosure(sidebarSurface(card), doc, true);
     },
     () => props.item,

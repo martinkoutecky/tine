@@ -2,7 +2,7 @@ import { type BlockDto, type Format, type PageDto, type RefGroup } from "../type
 import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
 import { facetsFromDto } from "../render/facets";
 import { acquireSeededFacets } from "../render/seededFacets";
-import { trimBlockTrailingSpace, BLOCK_SCOPED_PROPERTY_KEYS, headerForFold, hides, commentEditorHide } from "../text";
+import { trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
 import { blockRegions } from "../render/parse";
 import { utf8ByteLength } from "../render/spans";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
@@ -244,9 +244,6 @@ function toDto(id: string): BlockDto {
   }
   return { id: n.id, raw, collapsed: n.collapsed, children: n.children.map(toDto) };
 }
-
-/** Re-exported from `text/properties` (the shared predicate's home). */
-export { BLOCK_SCOPED_PROPERTY_KEYS };
 
 /** The root a projection folded into the page's pre-block, and the text it
  *  contributed there. Evidence of that one projection, never of a later text. */

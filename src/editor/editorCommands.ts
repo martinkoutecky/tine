@@ -1,11 +1,10 @@
-import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, setCollapsed, withBlockMoving } from "../document";
-import { selectBlock, selectBlockSubtree } from "../actions";
+import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving } from "../document";
+import { copyIn, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { captureEditIntent, startEditing, type EditorSelection } from "../editorController";
 import { commentFromEditor } from "../comments";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
-import type { CollapseSurfaceApi } from "../render";
-import { rowPosition, selectAtPosition } from "../render/block/embedRowHost";
+import { rowPosition, rowPositionOf, selectAtPosition } from "../render/block/embedRowHost";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";
@@ -19,7 +18,7 @@ const inlineFormats: Readonly<Record<string, InlineFormat>> = {
 export type EditorCommandTarget = Omit<Parameters<typeof indentKeyIntent>[3], "surface"> & {
   surface: string;
   embedExit: { hostBlockId: string; hostSurface: string } | null;
-  collapse: CollapseSurfaceApi | null;
+  collapse: FoldView | null;
   capture: boolean;
   /** This edit's editor, and no input-method composition is open. */
   ready(): boolean;
@@ -65,14 +64,6 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     }).catch(() => console.error("Block move failed"));
     return true;
   };
-  const collapse = (value: boolean) => {
-    if (!t.collapse) setCollapsed(t.id, value);
-    else if (blockHasFoldableBody(t.id)) {
-      const current = t.collapse.collapsed(t.id, node(t.id).collapsed);
-      if (current !== value) t.collapse.toggle(t.id, current);
-    }
-    return true;
-  };
   const commands: Record<string, () => boolean> = {
     ...Object.fromEntries(Object.entries(inlineFormats).map(([id, kind]) => [id, () =>
       format((text, s) => toggleInlineFormat(text, s.start, s.end, t.format(), kind, s.direction))])),
@@ -101,17 +92,19 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     "editor/select-block-down": () => t.atEdge(1) && select(selectBlock),
     "editor/select-embedding-block": () => {
       if (!t.embedExit) return false;
-      publish();
       // Selection belongs to the embed's containing outline (a nested embed's host included).
       const host = t.element().closest(".embed-block, .embed-page")?.closest<HTMLElement>(".ls-block");
-      selectBlock(t.embedExit.hostBlockId, null, t.embedExit.hostSurface);
+      const pos = rowPositionOf(host);
+      if (!pos) return false;
+      publish();
+      selectAtPosition(pos);
       host?.querySelector<HTMLElement>(":scope > .block-main")?.scrollIntoView?.({ block: "nearest" });
       return true;
     },
     "editor/move-block-up": () => move(-1),
     "editor/move-block-down": () => move(1),
-    "editor/collapse": () => collapse(true),
-    "editor/expand": () => collapse(false),
+    "editor/collapse": () => { if (blockHasFoldableBody(t.id)) setFolds([copyIn(t.collapse, t.id)], true, "collapse"); return true; },
+    "editor/expand": () => { if (blockHasFoldableBody(t.id)) setFolds([copyIn(t.collapse, t.id)], false, "collapse"); return true; },
     "editor/indent": () => indentKeyIntent(false, t.text(), t.selection(), { ...t, surface: editSurface() }),
     "editor/outdent": () => indentKeyIntent(true, t.text(), t.selection(), { ...t, surface: editSurface() }),
     "editor/new-sibling-after-subtree": () => {

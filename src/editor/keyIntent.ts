@@ -1,4 +1,4 @@
-import { cellOwner, isPermittedTabGesture } from "../actions";
+import { cellOwner, copyIn, folded, isPermittedTabGesture, type FoldView } from "../actions";
 import { listLineAt } from "../render/blockParts";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
@@ -19,9 +19,7 @@ import {
 } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import type { CollapseSurfaceApi } from "../render";
 import { rowPosition, type RowHost } from "../render/block/embedRowHost";
-import { hostFolded } from "../components/macroFold";
 import { isAnnotationBlock } from "./annotation";
 import { calcSource } from "./calc";
 import { codeBodyExitTrim } from "./codeFence";
@@ -50,7 +48,7 @@ type OutlineKeys = KeyMode & OutlineRow & {
   navigationSurface: string | null;
   hide(): HidePolicy;
   emptyHide?: HidePolicy;
-  collapse: CollapseSurfaceApi | null;
+  collapse: FoldView | null;
   annotation(): boolean;
   commit(raw: string): void;
   stage(raw: string): PendingEdit;
@@ -90,7 +88,7 @@ function literalEnterKind(raw: string, start: number, format: "md" | "org", mode
 
 function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean {
   const { id, scope, surface } = ctx;
-  const collapsed = surface ? hostFolded(ctx.collapse, id) : undefined;
+  const collapsed = surface ? folded(copyIn(ctx.collapse, id)) : undefined;
   const host = collapsed && start === end && end === raw.length ? ctx.rowHost?.(id)?.id : undefined;
   if (host || (ctx.annotation() && !(ctx.nativeCalcNewline && ctx.calc()))) {
     if (host) ctx.flushDomDraft?.(raw);
