@@ -289,6 +289,7 @@ export function SheetBoard(props: {
     graphEpoch();
     untrack(() => clearEmptyTagColumns(props.ownerId));
   });
+  const maxRows = createMemo(() => Math.max(1, ...displayedColumns().map((c) => c.rows.length)));
   const formulaHintFields = createMemo(() => formulaReferenceNames(tableFieldOrder(observedFields(), [groupBy()], schemaFields().map((spec) => spec.field), []).values()));
   const formulaEntries = () => [...formulas().entries()];
 
@@ -333,7 +334,7 @@ export function SheetBoard(props: {
 
   onMount(() => {
     const dispose = registerSheetViewAdapter(props.ownerId, {
-      bounds: () => ({ cols: columns().length, columnRows: (col) => displayedColumns()[col]?.rows.length ?? 0 }),
+      bounds: () => ({ rows: maxRows(), cols: columns().length }),
       rowIdAt: (row, col = 0) => {
         const candidate = displayedColumns()[col]?.rows[row];
         return candidate ? formulaRowKey(candidate) : null;

@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Board arrow keys and Tab no longer stop on empty slots in boards with columns of different heights; date templates and the query date preview accept full month names.
+- Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.
 - Clicking a block Favorite on the page that holds the block zooms in place and adds a step to Back history; on a pinned tab it no longer opens a new tab.
 - A right-sidebar card opened on a page file whose file was retitled or renamed in case outside Tine now shows the page instead of an empty card, and follows the new title like an open page does.
