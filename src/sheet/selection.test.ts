@@ -521,6 +521,55 @@ describe("cell selection state", () => {
     press(" ", { code: "Space", ctrlKey: true });
     expect(cellSel()).toEqual({ kind: "range", gridId: "board", anchor: { row: 0, col: 0 }, focus: { row: 2, col: 0 } });
   });
+
+  it("handles plain arrows from a range focus on a ghost slot in short or empty columns", ({ onTestFinished }) => {
+    setDoc({
+      byId: { board: node("board", "Board\ntine.view:: board", null) },
+      pages: [page(["board"])],
+      feed: ["Sheet"],
+      loaded: true,
+    });
+    const heights = [3, 1, 0, 2];
+    const ids = [["t1", "t2", "t3"], ["d1"], [], ["n1", "n2"]];
+    onTestFinished(registerSheetViewAdapter("board", {
+      bounds: () => ({ cols: heights.length, columnRows: (col) => heights[col] ?? 0 }),
+      rowIdAt: (row, col = 0) => ids[col]?.[row] ?? null,
+    }, "main"));
+
+    const stepFromGhostFocus = (shiftRights: number, key: string) => {
+      setCellSel({ gridId: "board", surfaceId: "main", row: 2, col: 0, rowId: "t3" });
+      for (let i = 0; i < shiftRights; i++) press("ArrowRight", { shiftKey: true });
+      press(key);
+      return cellSel();
+    };
+
+    // Focus at (2, 1) in short DOING column (height 1) -> step from last card (0, 1) d1
+    expect(stepFromGhostFocus(1, "ArrowUp")).toBeNull();
+    expect(stepFromGhostFocus(1, "ArrowDown")).toBeNull();
+    expect(stepFromGhostFocus(1, "ArrowLeft")).toEqual({ kind: "cell", gridId: "board", row: 0, col: 0 });
+    expect(stepFromGhostFocus(1, "ArrowRight")).toEqual({ kind: "cell", gridId: "board", row: 0, col: 3 });
+
+    // Focus at (2, 2) in empty DONE column (height 0) -> nearest populated left is DOING (0, 1) d1
+    expect(stepFromGhostFocus(2, "ArrowUp")).toBeNull();
+    expect(stepFromGhostFocus(2, "ArrowDown")).toBeNull();
+    expect(stepFromGhostFocus(2, "ArrowLeft")).toEqual({ kind: "cell", gridId: "board", row: 0, col: 0 });
+    expect(stepFromGhostFocus(2, "ArrowRight")).toEqual({ kind: "cell", gridId: "board", row: 0, col: 3 });
+
+    // Focus at (2, 3) in 2-card (none) column -> step from last card (1, 3) n2
+    expect(stepFromGhostFocus(3, "ArrowUp")).toEqual({ kind: "cell", gridId: "board", row: 0, col: 3 });
+    expect(stepFromGhostFocus(3, "ArrowRight")).toEqual({ kind: "cell", gridId: "board", row: 1, col: 3 });
+
+    // Empty leading column falls back to nearest populated column on the right
+    const rightHeights = [0, 2];
+    const rightIds = [[], ["a1", "a2"]];
+    onTestFinished(registerSheetViewAdapter("board2", {
+      bounds: () => ({ cols: rightHeights.length, columnRows: (col) => rightHeights[col] ?? 0 }),
+      rowIdAt: (row, col = 0) => rightIds[col]?.[row] ?? null,
+    }, "main"));
+    setCellSel({ kind: "range", gridId: "board2", surfaceId: "main", anchor: { row: 1, col: 1 }, focus: { row: 1, col: 0 } });
+    press("ArrowUp");
+    expect(cellSel()).toEqual({ kind: "cell", gridId: "board2", row: 0, col: 1 });
+  });
 });
 
 it("isolates cell focus and range highlights by surface", () => {

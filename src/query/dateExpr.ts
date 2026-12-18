@@ -1,8 +1,7 @@
 import { msg, render } from "../i18n/index";
-// Frontend preview for the `between` date tokens resolved by the Rust engine
-// (`tine_query::resolve_date_token` via `lsdoc-wasm`). Used by the query
-// builder and template expansion so the window carries zero duplicate date
-// grammar or calendar arithmetic.
+// Frontend preview for `between` date tokens via `tine_query::resolve_date_token`
+// (`lsdoc-wasm`), so the date token grammar and calendar arithmetic of
+// `previewDate` and template expansion are Rust's.
 
 import { journalTitle, journalClock, localCalendarDate } from "../journal";
 import { resolve_date_token } from "../render/wasm/lsdoc_wasm.js";
