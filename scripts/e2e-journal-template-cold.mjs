@@ -59,6 +59,10 @@ async function launch(label) {
       .some((el) => el.textContent.includes(needle)), SENTINEL);
     if (hold) {
       // Held: Journals is up, the template waits for Ready. 5 s, never shown.
+      await browser.$(".journal-feed-day h1.page-title").waitForDisplayed({
+        timeout: 30000,
+        timeoutMsg: "Journals feed did not paint while initial load was held",
+      });
       const heldUntil = Date.now() + 5000;
       while (Date.now() < heldUntil) {
         if (await shown()) throw new Error("the daily template appeared before Ready");

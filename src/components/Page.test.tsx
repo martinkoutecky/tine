@@ -377,15 +377,15 @@ describe("Journals feed generation lifecycle", () => {
     }
   });
 
-  it("writes a configured template before reading each new local day into the feed", async () => {
+  it("reads each new local day into the feed without waiting for its configured template, and still writes each day's template", async () => {
     await bindTestHost();
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2030, 6, 15, 12));
     setGraphMeta({
       root: "/tmp/journal-midnight", default_journal_template: "Daily",
       journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd",
     } as GraphMeta);
-    const order: string[] = [];
+    const events: string[] = [];
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     vi.spyOn(backend(), "listTemplates").mockResolvedValue([{
       name: "Daily", page: "Templates", kind: "page",
@@ -394,18 +394,22 @@ describe("Journals feed generation lifecycle", () => {
     vi.spyOn(backend(), "resolvePage").mockImplementation(async () => ({ kind: "absent", id: `journals/${localDay()}.md` }));
     const submit = backend().pageSubmit.bind(backend());
     vi.spyOn(backend(), "pageSubmit").mockImplementation(async (...args) => {
-      order.push(`save:${localDay()}`);
+      events.push(`save:${localDay()}`);
       return submit(...args);
     });
     vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => {
-      order.push(`feed:${localDay()}`);
+      events.push(`feed:${localDay()}`);
       return feedResponse([]);
     });
     const owner = { graphEpoch: graphEpoch(), isLive: () => true };
     await reloadJournalsFeedFromStart(owner);
+    await vi.waitFor(() => expect(events).toContain("save:20300715"));
     vi.setSystemTime(new Date(2030, 6, 16, 0, 0, 1));
     await reloadJournalsFeedFromStart(owner);
-    expect(order).toEqual(["save:20300715", "feed:20300715", "save:20300716", "feed:20300716"]);
+    await vi.waitFor(() => expect(events).toContain("save:20300716"));
+    expect(events).toEqual(expect.arrayContaining(["feed:20300715", "save:20300715", "feed:20300716", "save:20300716"]));
+    expect(events.indexOf("feed:20300715")).toBeLessThan(events.indexOf("feed:20300716"));
+    expect(events.indexOf("save:20300715")).toBeLessThan(events.indexOf("save:20300716"));
   });
   it("keeps a startup route pending when its feed read is superseded during publication", async () => {
     vi.stubGlobal("IntersectionObserver", class {

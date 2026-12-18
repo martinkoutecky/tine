@@ -168,6 +168,8 @@ async function loadHarness(
     pageFromJournalDay: (answer: JournalDayAnswer) => answer.page,
     journalWorkingPage: (page: PageRead) => page,
     ensurePageLoaded: vi.fn(),
+    loadedPage: () => undefined,
+    someBlockInTrees: () => false,
     journalTemplatePage: (title: string, blocks: unknown[], page?: PageRead | null) => ({
       name: title, kind: "journal", title, pre_block: page?.pre_block ?? null, blocks, format: page?.format, id: page?.id,
     }),

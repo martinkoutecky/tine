@@ -94,16 +94,17 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
     } finally { replacement.dispose(); }
   });
 
-  it.each(["deferred", "stale"] as const)("records template %s without the template name or graph path (GH #671)", async (result) => {
+  it.each(["deferred", "stale"] as const)("records template %s without the template name or graph path while still showing the feed (GH #671, F1)", async (result) => {
     setGraphMeta({ root: "/private/graph", default_journal_template: "Private template" } as GraphMeta);
     vi.mocked(ensureJournalTemplateForDay).mockResolvedValueOnce(result);
     const diagnostic = vi.spyOn(backend(), "diagnosticFrontendEvent").mockResolvedValue();
-    const read = vi.spyOn(backend(), "journalFeedPage");
+    const read = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(emptyTodayFeed());
     const mounted = mount(() => <PageView />);
     try {
-      await vi.waitFor(() => expect(mounted.root.textContent).toContain("Journal feed read failed"));
-      expect(read).not.toHaveBeenCalled();
-      expect(diagnostic).toHaveBeenCalledWith("journal_feed", { journalFeedReason: `template-${result}` });
+      await vi.waitFor(() => expect(mounted.root.querySelector(".journal-title")).not.toBeNull());
+      await vi.waitFor(() => expect(diagnostic).toHaveBeenCalledWith("journal_feed", { journalFeedReason: `template-${result}` }));
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(mounted.root.textContent).not.toContain("Journal feed read failed");
       expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("Private template");
       expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("/private/graph");
     } finally { mounted.dispose(); }
@@ -150,7 +151,7 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
     } finally { mounted.dispose(); }
   });
 
-  it("distinguishes a day change during stale template work (GH #671)", async () => {
+  it("distinguishes a day change during stale template work without withholding the feed (GH #671, F1)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     setGraphMeta({ root: "/private/graph", default_journal_template: "Private template" } as GraphMeta);
     vi.mocked(ensureJournalTemplateForDay).mockImplementationOnce(async () => {
@@ -160,8 +161,8 @@ describe("journal feed read failures (GH #385, master d6024bac3aad)", () => {
     const diagnostic = vi.spyOn(backend(), "diagnosticFrontendEvent").mockResolvedValue();
     const mounted = mount(() => <PageView />);
     try {
-      await vi.waitFor(() => expect(mounted.root.textContent).toContain("Journal feed read failed"));
-      expect(diagnostic).toHaveBeenCalledWith("journal_feed", { journalFeedReason: "template-day-changed" });
+      await vi.waitFor(() => expect(diagnostic).toHaveBeenCalledWith("journal_feed", { journalFeedReason: "template-day-changed" }));
+      expect(mounted.root.textContent).not.toContain("Journal feed read failed");
     } finally { mounted.dispose(); }
   });
 

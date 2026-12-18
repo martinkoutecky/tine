@@ -217,14 +217,41 @@ fn a19_every_early_day_answer_is_the_views_answer_for_both_kinds() {
     assert!(matches!(store.is_graph_ready(), Ok(false)), "held");
     std::fs::remove_file(&hold).unwrap();
     let view = store.whole_graph_reconciled().unwrap();
+    let mut answered_early = Vec::new();
     for (name, journal, early) in early {
         let late = resolve_name(&view, name, journal);
         let late_json = serde_json::to_string(&late).unwrap();
         if let Some(id) = early {
+            answered_early.push((name, journal));
             let expected =
                 serde_json::to_string(&ResolvedWire::Absent { id: id.to_string() }).unwrap();
             assert_eq!(late_json, expected, "{name} journal={journal}");
         }
+    }
+    for (name, journal) in [
+        ("Oct 21st, 2026", true),
+        ("Oct 21st, 2026", false),
+        ("oct 21st, 2026", true),
+        ("oct 21st, 2026", false),
+    ] {
+        assert!(
+            answered_early.contains(&(name, journal)),
+            "unclaimed day ({name}, journal={journal}) must answer early"
+        );
+    }
+    for (name, journal) in [
+        ("Oct 18th, 2026", true),
+        ("Oct 20th, 2026", false),
+        ("Oct 22nd, 2026", false),
+        ("Oct 23rd, 2026", false),
+        ("Owner", false),
+        ("Plain", false),
+        ("Nobody", false),
+    ] {
+        assert!(
+            !answered_early.contains(&(name, journal)),
+            "claimed day or non-date ({name}, journal={journal}) must not answer absent early"
+        );
     }
     store.close();
 }

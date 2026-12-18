@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
+- At launch, a configured daily journal template waits until the graph finishes loading (including edits made while Tine was closed) instead of reading the launch checkpoint or scanning files early; Journals still opens right away and applies the template once loading finishes.
 
 ### Fixed
 - Keyboard single-cell navigation on a board now clamps to each column's cards and skips empty columns instead of selecting empty slots, leaving the board at a column's bottom on Down and at the left edge on Left, while keeping range selection and moving cards into empty columns unchanged.

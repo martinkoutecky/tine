@@ -14,7 +14,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphM
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, loadedPage, someBlockInTrees } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -707,16 +707,16 @@ function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
     && graphEpoch() === owner.epoch && localDayKey() === owner.day;
 }
 
-/** Ensure a configured template is present before the feed reads this local day.
+/** Ensure a configured template is present for this local day.
  * Reads the admitted ordinal and the named template; concurrent refreshes
  * share a flight. `ready` means no template, existing content, absent named
  * template, or a successful guarded write; it does not prove insertion.
  * `deferred` means the day was unavailable or a write guard refused. `error`
  * carries a read/write failure for the feed's route error/toast policy.
  * `stale` means the graph, template or local day changed, possibly after a
- * successful save. The named template lookup reads the graph's files (one
- * read per page file, a parse of those mentioning `template`) when the graph
- * is still loading; the day read, expansion and save add their own cost.
+ * successful save. The named template lookup waits for the reconciled (Ready)
+ * view so it reads the disk's templates (never the launch checkpoint); the day
+ * read, expansion and save add their own cost.
  * The write uses the document's edit-kind and base-revision door. */
 export async function ensureJournalTemplateForDay(
   date: Date,
@@ -755,6 +755,11 @@ export async function ensureJournalTemplateForDay(
       await prepareTemplateVars();
       if (!templateOwnerCurrent(owner)) return "stale";
       const input = journalWorkingPage(existing, selected.target);
+      // While the named template lookup waited for Ready, the feed was already
+      // painted and the user may have written into today and saved it.
+      const loaded = loadedPage(input.name);
+      if (loaded && someBlockInTrees(loaded.roots, (b) => b.raw.trim() !== "")) return "ready";
+      if (selected.target.proposed && loaded?.id) return "deferred";
       if (!canWrite(input.name)) return "deferred";
       const resolve = (b: BlockDto): BlockDto => ({
         id: "", raw: applyTemplateVars(b.raw, existing.title), collapsed: b.collapsed,
