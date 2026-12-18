@@ -37,6 +37,12 @@
       "input": "<div style=\"position:fixed;inset:0;background:#fff\" onclick=\"steal()\"><span style=\"color:#c00\">red</span><form><input name=\"pw\"><button>Log in</button></form></div>",
       "mustContain": ["<div>", "<span style=\"color: #c00\">red</span>", "Log in"],
       "mustNotContain": ["position", "inset", "onclick", "steal()", "<form", "<input", "<button"]
-    }
+    },
+    { "name": "strip-cross-tag-attrs",       "input": "<span href=\"https://ok.test\" src=\"https://ok.test/a.png\" width=\"100\" controls open poster=\"https://ok.test/p.jpg\">ok</span>", "mustContain": ["<span", "ok"], "mustNotContain": ["href=", "src=", "width=", "controls", "open", "poster="] },
+    { "name": "strip-non-policy-schemes",    "input": "<a href=\"ftp://host.test/a\">f</a><a href=\"sms:+123\">s</a><a href=\"vbscript:steal()\">v</a>", "mustContain": ["f", "s", "v"], "mustNotContain": ["ftp:", "sms:", "vbscript:", "steal()"] },
+    { "name": "strip-entity-and-tab-js",     "input": "<a href=\"&#106;avascript:steal()\">e</a><a href=\"java&#x09;script:steal()\">t</a>", "mustContain": ["e", "t"], "mustNotContain": ["javascript", "steal()", "href="] },
+    { "name": "strip-tab-split-data-poster", "input": "<video controls poster=\"da&#x09;ta:image/png;base64,AAAA\"></video>", "mustContain": ["<video", "controls"], "mustNotContain": ["poster=", "data:"] },
+    { "name": "strip-aria-attr",             "input": "<span aria-label=\"spoof\" aria-hidden=\"true\">ok</span>", "mustContain": ["<span", "ok"], "mustNotContain": ["aria-label", "aria-hidden"] },
+    { "name": "strip-mxss-math-mglyph",      "input": "<math><mtext><table><mglyph><style><!--</style><img title=\"--&gt;&lt;img src=1 onerror=steal()&gt;\">", "mustContain": [], "mustNotContain": ["onerror", "steal()", "<math", "<style"] }
   ]
 }

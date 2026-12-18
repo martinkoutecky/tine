@@ -118,3 +118,28 @@ lsdoc is untouched.
   transcribes at all. `img` and media `src` keep the sanitizer's scheme policy.
 - So an export shows what the app shows: a Hiccup or raw-HTML colour survives,
   and positioning, forms, `id`s and event handlers do not.
+
+## Amendment (2026-12-18): One policy table, two engines (`D-20261218-SAN`)
+
+- **One shared policy table.** The two sanitizer engines stay (DOMPurify in
+  `src/render/htmlSanitize.ts`, `ammonia` in `crates/tine-core/src/html_sanitize.rs`),
+  but both read the single table in `fixtures/html-sanitize-policy.json`: top-level
+  `tags`, `genericAttributes`, `tagAttributes`, `styleProperties`, and `schemes`
+  (`web`, `contact`, `rawOnly`). The duplicated flat `browser.attributes` list is
+  deleted.
+- **Browser per-tag and scheme enforcement.** `htmlSanitize.ts` enforces
+  `genericAttributes` + per-tag `tagAttributes` via DOMPurify's stateless
+  `ALLOWED_ATTR` + `ADD_ATTR(attr, tag)` callback, sets `ALLOW_ARIA_ATTR: false`,
+  and builds `ALLOWED_URI_REGEXP` directly from `schemes.web` + `schemes.contact`
+  (removing DOMPurify's 7 default extra schemes `ftp`, `ftps`, `callto`, `sms`,
+  `cid`, `xmpp`, `matrix`). `tine_names::link::preview_resource` reads `schemes.web`
+  and `schemes.rawOnly` from the same table.
+- **Engine differences.** Export-only settings live under `export` in the one
+  table (`linkRel`, `denyDataAttributes`; `a[href]` already returns through
+  `ExportUrl::read`). Browser-only behaviours (sandboxed HTTP(S) `<iframe>`
+  fast-path, opt-in local-file `<img>` IPC swap, pre-extracted `colorOnlyStyles`
+  reattachment around `IN_PLACE` DOMPurify, and `data-tine-href` consent
+  deferral) stay documented directly in `src/render/htmlSanitize.ts`.
+  `html_sanitize.rs` also strips ASCII tab/LF/CR inside `data:` scheme checks so
+  tab/LF/CR-split `data:` URIs cannot bypass `export.denyDataAttributes` on
+  `video[poster]`.

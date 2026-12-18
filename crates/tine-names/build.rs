@@ -3,19 +3,19 @@
 // - the refused link schemes (`src-tauri/external-link-schemes.json`, its
 //   `refused` array); names is the one answerer of membership and the
 //   TypeScript policy imports the same file;
-// - the static export's scheme partition (`fixtures/html-sanitize-policy.json`,
-//   `native.webSchemes`, `contactSchemes` and `rawOnlySchemes`), read by
-//   `link::ExportUrl`.
+// - the shared sanitizer and export scheme partition (`fixtures/html-sanitize-policy.json`,
+//   `schemes.web`, `schemes.contact` and `schemes.rawOnly`), read by
+//   `link::ExportUrl`, `link::html_schemes`, and `link::preview_resource`.
 fn main() {
     let refused = strings("../../src-tauri/external-link-schemes.json", &["refused"]);
     let policy = "../../fixtures/html-sanitize-policy.json";
-    let schemes = |group| strings(policy, &["native", group]);
+    let schemes = |group| strings(policy, &["schemes", group]);
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output"));
     for (file, name, list) in [
         ("refused_schemes.rs", "REFUSED_SCHEMES", refused),
-        ("web.rs", "WEB", schemes("webSchemes")),
-        ("contact.rs", "CONTACT", schemes("contactSchemes")),
-        ("raw_only.rs", "RAW_ONLY", schemes("rawOnlySchemes")),
+        ("web.rs", "WEB", schemes("web")),
+        ("contact.rs", "CONTACT", schemes("contact")),
+        ("raw_only.rs", "RAW_ONLY", schemes("rawOnly")),
     ] {
         std::fs::write(
             out.join(file),

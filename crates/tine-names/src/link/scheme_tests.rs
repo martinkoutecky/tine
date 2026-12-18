@@ -256,7 +256,10 @@ fn static_scheme_partition_is_the_checked_in_one() {
         "../../../../fixtures/html-sanitize-policy.json"
     ))
     .unwrap();
-    assert!(policy["native"].get("urlSchemes").is_none());
+    assert!(policy.get("native").is_none());
+    assert!(policy.get("browser").is_none());
+    assert!(policy["export"].get("denyDataTagAttributes").is_none());
+    assert!(policy["schemes"].is_object());
 }
 
 /// Golden answers of the static export rule: (input, anchor, media), where
