@@ -36,6 +36,9 @@ vi.mock("../text/properties", async importOriginal => {
   return { ...actual, joinProps: (...args: Parameters<typeof actual.joinProps>) => {
     if (join.refuse) throw new Error("join refused");
     return actual.joinProps(...args);
+  }, joinSession: (...args: Parameters<typeof actual.joinSession>) => {
+    if (join.refuse) throw new Error("join refused");
+    return actual.joinSession(...args);
   } };
 });
 

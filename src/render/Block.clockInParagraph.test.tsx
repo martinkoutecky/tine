@@ -121,7 +121,7 @@ it.each(['md', 'org'] as const)('review r2 refused genuine join keeps the buffer
   const raw = `plain\n:LOGBOOK:\n${CLOCK}\n:END:`;
   const { root, textarea, blockId, dispose } = mountPage(raw, true, format, true);
   // Exercise a release-kernel refusal independently of the casing correction.
-  const join = vi.spyOn(properties, 'joinProps').mockImplementation(() => {
+  const join = vi.spyOn(properties, 'joinSession').mockImplementation(() => {
     throw new Error('Drawer reattachment refused: metadata ownership would change');
   });
   const onError = (e: ErrorEvent) => e.preventDefault();
@@ -155,7 +155,7 @@ it.each(['md', 'org'] as const)('review r2 refused genuine join keeps the buffer
     expect(maybeEditorIn(root)?.value()).toBe(typed);
     // Dismissing an error then closing the surface still retains its last
     // refused buffer through the ordinary error toast's Copy recovery.
-    const refusedAgain = vi.spyOn(properties, 'joinProps').mockImplementation(() => {
+    const refusedAgain = vi.spyOn(properties, 'joinSession').mockImplementation(() => {
       throw new Error('metadata ownership would change');
     });
     try {
