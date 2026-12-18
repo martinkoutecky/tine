@@ -703,3 +703,271 @@ fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_m
         "{html}"
     );
 }
+
+/// HTML export snippets (`@@html: …@@`) reach published pages, print/PDF, and
+/// sheet cells through the same sanitizer policy (`fixtures/html-sanitize-policy.json`)
+/// and `ExportUrl` rule as typed raw HTML and Hiccup, in both Markdown and Org.
+#[test]
+fn export_snippets_follow_the_shared_sanitizer_policy() {
+    let html_snippets = [
+        r#"<a href="javascript:alert(1)">js-link</a>"#,
+        r#"<a href="data:text/html,<script>alert(1)</script>">data-link</a>"#,
+        r#"<a href="vbscript:msgbox(1)">vbs-link</a>"#,
+        r#"<a href="//evil.example/x">net-link</a>"#,
+        r#"<a href="https://example.test/ok">ok-link</a>"#,
+        r#"<img src="../assets/pic.png" alt="ok-img">"#,
+        r#"<img src="javascript:alert(1)" alt="bad-img">"#,
+        r#"<img src="vbscript:x" alt="vbs-img">"#,
+        r#"<img class="inline-image" data-asset="javascript:alert(1)" alt="smuggled-img">"#,
+        r#"<video src="https://example.test/v.mp4"></video>"#,
+        r#"<video src="javascript:alert(1)" poster="data:image/png;base64,AAAA"></video>"#,
+        r#"<video class="media-embed" data-asset="javascript:alert(1)"></video>"#,
+        r#"<audio src="../assets/clip.mp3"></audio>"#,
+        r#"<audio src="vbscript:x"><source src="javascript:alert(1)"></audio>"#,
+        r#"<script>steal()</script><img src="x" onerror="steal()">"#,
+    ];
+
+    // 1. Unit parity against the shared sanitizer across Markdown and Org
+    //    and across inline containers (paragraph, heading, list, quote, table).
+    let refs = no_refs();
+    let ctx = Ctx {
+        current_page: None,
+        refs: &refs,
+        reverse_refs: None,
+        graph: None,
+        published: None,
+        inline_assets: false,
+        print_asset_budget: None,
+        query_cache: None,
+        pages: None,
+        files: None,
+    };
+    for snippet in html_snippets {
+        let want = tine_core::html_sanitize::sanitize(snippet);
+        let raw = format!("@@html: {snippet}@@");
+        for org in [false, true] {
+            let got = render_body_html(&body_blocks(&raw, org), org, &ctx, 0);
+            assert_eq!(got, want, "org={org} snippet={snippet}");
+        }
+    }
+    // Non-html export snippets emit nothing.
+    for org in [false, true] {
+        let got = render_body_html(
+            &body_blocks(r#"@@latex: \textbf{not-html}@@"#, org),
+            org,
+            &ctx,
+            0,
+        );
+        assert_eq!(got, "", "org={org} non-html snippet");
+    }
+
+    // 2. End-to-end across static publish, print/PDF, and sheet export in MD + Org.
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    let mut md_lines = String::from("public:: true\n\n");
+    let mut org_lines = String::from("#+public: true\n\n");
+    for snippet in html_snippets {
+        md_lines.push_str(&format!("- @@html: {snippet}@@\n"));
+        org_lines.push_str(&format!("* @@html: {snippet}@@\n"));
+    }
+    md_lines.push_str("- @@latex: \\textbf{not-html}@@\n");
+    org_lines.push_str("* @@latex: \\textbf{not-html}@@\n");
+    fs::write(dir.path().join("pages/SnippetMd.md"), &md_lines).unwrap();
+    fs::write(dir.path().join("pages/SnippetOrg.org"), &org_lines).unwrap();
+    // Separate page for sheet cell rendering (render_sheets.rs -> render_body_html).
+    fs::write(
+        dir.path().join("pages/SnippetSheet.md"),
+        "public:: true\n\n- SheetRoot\n  tine.view:: table\n  - Row\n    note:: cell\n",
+    )
+    .unwrap();
+
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let whole = store.whole_graph().unwrap();
+    let corpus = whole.corpus(None, false);
+    let graph_for_inputs = RenderGraph::new(&corpus, &whole, &store, None);
+    let sheet_inputs =
+        crate::render::render_sheets::sheet_inputs(&corpus, Some(&graph_for_inputs), None);
+    let sheet_exports: Vec<crate::render::render_sheets::SheetExport> = sheet_inputs
+        .into_iter()
+        .map(|s| {
+            serde_json::from_value(serde_json::json!({
+                "page": s.page,
+                "path": s.path,
+                "fp": s.fp,
+                "view": "table",
+                "columns": [{"label": "Note", "formula": false}],
+                "rows": [{
+                    "ix": 0,
+                    "title": "Row",
+                    "bg": null,
+                    "cells": [{"k": "inline", "text": "@@html: <a href=\"javascript:alert(1)\">sheet-js</a>@@"}]
+                }],
+                "footer": null,
+                "filterError": null,
+                "omitted": 0
+            }))
+            .unwrap()
+        })
+        .collect();
+    assert!(!sheet_exports.is_empty(), "expected sheet export input");
+    let sheet_index = crate::render::render_sheets::SheetIndex::new(sheet_exports);
+    let graph = RenderGraph::new(&corpus, &whole, &store, Some(&sheet_index));
+
+    let mut files = HashMap::<String, String>::new();
+    publish_graph(
+        &graph,
+        PageSelection::AllButOptedOut,
+        &[],
+        &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        },
+    )
+    .unwrap();
+    let print_md = crate::print::page_print_html(&store, "SnippetMd", Default::default())
+        .unwrap()
+        .expect("md print");
+    let print_org = crate::print::page_print_html(&store, "SnippetOrg", Default::default())
+        .unwrap()
+        .expect("org print");
+
+    let forbidden = [
+        "javascript:",
+        "vbscript:",
+        "data:text/html",
+        "data:image/png",
+        "data-asset=",
+        "<script",
+        "onerror",
+        "steal()",
+        "//evil.example",
+        "not-html",
+    ];
+    let required = [
+        r#"<a href="https://example.test/ok" rel="noopener noreferrer">ok-link</a>"#,
+        r#"<img src="../assets/pic.png" alt="ok-img">"#,
+        r#"<video src="https://example.test/v.mp4"></video>"#,
+        r#"<audio src="../assets/clip.mp3"></audio>"#,
+        r#"<a rel="noopener noreferrer">js-link</a>"#,
+        r#"<a rel="noopener noreferrer">data-link</a>"#,
+        r#"<a rel="noopener noreferrer">vbs-link</a>"#,
+    ];
+
+    for (surface, html) in [
+        ("publish-md", &files["snippetmd.html"]),
+        ("publish-org", &files["snippetorg.html"]),
+        ("print-md", &print_md),
+        ("print-org", &print_org),
+    ] {
+        let start = html.find("<h1 class=\"page\"").expect("page body");
+        let end = html[start..]
+            .find("</main>")
+            .map_or(html.len(), |i| start + i);
+        let body = &html[start..end];
+        for bad in forbidden {
+            assert!(
+                !body.contains(bad),
+                "[{surface}] leaked forbidden {bad:?} in:\n{body}"
+            );
+        }
+        for ok in required {
+            assert!(
+                body.contains(ok),
+                "[{surface}] missing expected {ok:?} in:\n{body}"
+            );
+        }
+    }
+    let sheet_html = &files["snippetsheet.html"];
+    let sheet_start = sheet_html.find("<h1 class=\"page\"").unwrap();
+    let sheet_end = sheet_html[sheet_start..]
+        .find("</main>")
+        .map_or(sheet_html.len(), |i| sheet_start + i);
+    let sheet_body = &sheet_html[sheet_start..sheet_end];
+    assert!(
+        sheet_body.contains(r#"<a rel="noopener noreferrer">sheet-js</a>"#),
+        "sheet cell snippet not sanitized:\n{sheet_body}"
+    );
+    assert!(
+        !sheet_body.contains("javascript:"),
+        "sheet cell leaked javascript:\n{sheet_body}"
+    );
+    store.close();
+}
+
+#[test]
+fn publish_graph_matches_favorites_and_welcome_by_page_key() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    fs::write(
+        dir.path().join("pages/Welcome.md"),
+        "title:: /Welcome to Tine/\npublic:: true\n\n- Welcome home body\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Mixed.md"),
+        "title:: MixedCase\npublic:: true\n\n- mixed\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Slashed.md"),
+        "title:: /SlashedFav/\npublic:: true\n\n- slashed\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Greek.md"),
+        "title:: ΌΣΟΣ\npublic:: true\n\n- greek\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("pages/Uber.md"),
+        "title:: Über\npublic:: true\n\n- uber\n",
+    )
+    .unwrap();
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let whole = store.whole_graph().unwrap();
+    let corpus = whole.corpus(None, false);
+    let graph = RenderGraph::new(&corpus, &whole, &store, None);
+    let favs: Vec<String> = ["mixedcase", "SlashedFav", "όσος", "U\u{0308}ber"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    let mut files = HashMap::<String, String>::new();
+    publish_graph(
+        &graph,
+        PageSelection::AllButOptedOut,
+        &favs,
+        &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        },
+    )
+    .unwrap();
+    // KEY-C28: boundary-slashed /Welcome to Tine/ matches by page_key and becomes index.html.
+    assert!(
+        files["index.html"].contains("Welcome home body"),
+        "index.html should render /Welcome to Tine/"
+    );
+    // KEY-C27: favorites match by page_key (case, boundary slash, Greek Final_Sigma, NFD).
+    let index_js = &files["search-index.js"];
+    let pages_json = index_js
+        .strip_prefix("window.__tinePages=")
+        .unwrap()
+        .split(";\nwindow.__tineBlocks=")
+        .next()
+        .unwrap();
+    let pages: Vec<serde_json::Value> = serde_json::from_str(pages_json).unwrap();
+    let fav_by_title: HashMap<&str, bool> = pages
+        .iter()
+        .map(|p| {
+            (
+                p["title"].as_str().unwrap(),
+                p["favorite"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(fav_by_title["MixedCase"], true);
+    assert_eq!(fav_by_title["/SlashedFav/"], true);
+    assert_eq!(fav_by_title["ΌΣΟΣ"], true);
+    assert_eq!(fav_by_title["Über"], true);
+    assert_eq!(fav_by_title["/Welcome to Tine/"], false);
+}

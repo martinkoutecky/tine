@@ -135,3 +135,12 @@ it("drops hand-built complex links with null link through urlDest (A9, A9b)", ()
   vi.mocked(parseBlock).mockReturnValueOnce(mockBlock(null, "raw-full"));
   expect(nearestLink("raw-full", 0, { includeUrls: true, format: "md" })).toBeNull();
 });
+
+it("assigns per-part spans and picks the tightest nested reference at the caret (R-nested-editor)", () => {
+  expect(nearestLink("[[a [[b]] c]]", 2, { format: "md" })).toMatchObject({ kind: "page", value: "a [[b]] c", start: 0, end: 13 });
+  expect(nearestLink("[[a [[b]] c]]", 6, { format: "md" })).toMatchObject({ kind: "page", value: "b", start: 4, end: 9 });
+  expect(nearestLink("[[a [[b]] c]]", 11, { format: "md" })).toMatchObject({ kind: "page", value: "a [[b]] c", start: 0, end: 13 });
+  expect(nearestLink("[[[[a]] [[b]]]]", 4, { format: "md" })).toMatchObject({ kind: "page", value: "a", start: 2, end: 7 });
+  expect(nearestLink("[[[[a]] [[b]]]]", 10, { format: "md" })).toMatchObject({ kind: "page", value: "b", start: 8, end: 13 });
+  expect(nearestLink("[[é [[😀]] c]]", 6, { format: "md" })).toMatchObject({ kind: "page", value: "😀", start: 4, end: 10 });
+});

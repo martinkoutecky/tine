@@ -117,7 +117,8 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
     const rs = readFileSync("src-tauri/src/platform.rs", "utf8");
     const build = readFileSync("crates/tine-names/build.rs", "utf8");
     const core = readFileSync("crates/tine-names/src/link/scheme.rs", "utf8");
-    expect(ts).toContain('from "../../src-tauri/external-link-schemes.json"');
+    expect(ts).not.toContain("external-link-schemes.json");
+    expect(ts).toContain("link_refused_scheme(scheme)");
     // Core compiles the list in and answers membership; the native gate asks core.
     expect(build).toContain('"../../src-tauri/external-link-schemes.json"');
     expect(core).toContain('include!(concat!(env!("OUT_DIR"), "/refused_schemes.rs"))');

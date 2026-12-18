@@ -229,3 +229,35 @@ fn an_edit_saved_while_a_checkpoint_is_served_is_reconciled() {
     assert_holds(&warm, root.path(), "P1", "edited while closed");
     warm.close();
 }
+
+#[test]
+fn provisional_journal_feed_opens_no_page_files_before_first_publication() {
+    let root = graph(40);
+    fs::create_dir_all(root.path().join("journals")).unwrap();
+    fs::write(root.path().join("journals/2026_11_02.md"), "- day\n").unwrap();
+    fs::write(
+        root.path().join("pages/Collision.md"),
+        "title:: Nov 2nd, 2026/\n\n- collision\n",
+    )
+    .unwrap();
+    let hold = root.path().join(".tine-test-pause-load");
+    fs::write(&hold, "").unwrap();
+    let store = open(root.path(), None);
+    assert!(matches!(store.is_graph_ready(), Ok(false)));
+    GRAPH_LIST_CALLS.with(|calls| calls.set(0));
+    GRAPH_PREAMBLE_READS.with(|reads| reads.set(0));
+    let day = tine_names::Day::from_ordinal(20261102).unwrap();
+    let candidate = store.journal_feed_file(day);
+    let (walks, reads) = (
+        GRAPH_LIST_CALLS.with(|calls| calls.get()),
+        GRAPH_PREAMBLE_READS.with(|reads| reads.get()),
+    );
+    fs::remove_file(&hold).unwrap();
+    assert_eq!(candidate, Some(PageId::from("journals/2026_11_02.md")));
+    assert!(
+        walks <= 1 && reads == 0,
+        "provisional journal_feed_file must not list pages/ or read page preambles before publication \
+         (got walks={walks}, preamble_reads={reads})"
+    );
+    store.close();
+}

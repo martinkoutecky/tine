@@ -331,10 +331,14 @@ pub fn reference_target_name(
     )
 }
 
-/// Names inside an accepted NestedLink node; O(node bytes).
+/// Balanced `[[…]]` name byte ranges (flat `[start, end, ...]`, inner first)
+/// inside an accepted NestedLink node; O(node bytes).
 #[wasm_bindgen]
-pub fn nested_reference_names(content: &str) -> Vec<String> {
-    block_regions::nested_reference_names(content)
+pub fn nested_reference_ranges(content: &str) -> Vec<u32> {
+    block_regions::nested_reference_ranges(content)
+        .into_iter()
+        .flat_map(|r| [r.start as u32, r.end as u32])
+        .collect()
 }
 
 /// MIME from the final case-insensitive path extension; O(path bytes), no I/O.
@@ -503,6 +507,21 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     );
     if own_numbered {
         bundle.push_str(",\"own_numbered\":true");
+    }
+    let props_start = bundle.len();
+    block_text::visit_block_properties(&text, &regions, |key, value| {
+        bundle.push_str(if bundle.len() == props_start {
+            ",\"properties\":[["
+        } else {
+            ",["
+        });
+        bundle.push_str(&serde_json::to_string(key).unwrap());
+        bundle.push(',');
+        bundle.push_str(&serde_json::to_string(value).unwrap());
+        bundle.push(']');
+    });
+    if bundle.len() != props_start {
+        bundle.push(']');
     }
     // Hash tags and Org headline tags are the two ways to get a tag in these runs.
     if !untitled
@@ -1382,6 +1401,11 @@ pub fn link_preview_resource(dest: &str) -> u32 {
 #[wasm_bindgen]
 pub fn link_scheme_name(dest: &str) -> Option<String> {
     tine_names::link::link_scheme(dest)
+}
+
+#[wasm_bindgen]
+pub fn link_refused_scheme(scheme: &str) -> bool {
+    tine_names::link::refused_scheme(scheme)
 }
 
 #[wasm_bindgen]

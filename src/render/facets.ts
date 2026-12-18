@@ -12,7 +12,7 @@
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
 import { tags as namesTags } from "../names";
-import { blockRegions, parseBlock, parsedOwnNumbered, renderPlanningOf } from "./parse";
+import { parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "./parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
@@ -160,12 +160,7 @@ function deriveFacets(raw: string, format: Format): Facets {
     const size = head.size ?? null;
     if (size != null && size >= 1 && size <= 6) headingLevel = size;
   }
-  const properties: [string, string][] = [];
-  for (const b of blocks) if (b.kind === "properties") properties.push(...b.props);
-  // GH #895: reuse the cached bundle's ownership of a swallowed author row.
-  if (format === "md" && raw.includes("::") && raw.includes(">") && !properties.some(([key]) => propertyKeyNorm(key) === "tine.author")) {
-    for (const p of blockRegions(raw, format).properties) if (p.primary && propertyKeyNorm(p.key) === "tine.author") properties.push([p.key, p.value]);
-  }
+  const properties: [string, string][] = parsedPropertiesOf(blocks).map(([k, v]) => [k, v]);
   const headingProperty = headingPropertyState(properties);
   if (headingLevel == null) headingLevel = headingProperty.level;
   const facet = (kind: "Scheduled" | "Deadline") => renderPlanningOf(blocks).find((p) => p.facet && p.kind === kind)?.value ?? null;

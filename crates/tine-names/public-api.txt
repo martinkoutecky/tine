@@ -1073,8 +1073,6 @@ pub fn tine_names::AliasClaims::date(&self, &str) -> core::option::Option<i64>
 pub fn tine_names::AliasClaims::date_names(&self, tine_config::date::JournalDate) -> impl core::iter::traits::iterator::Iterator<Item = &alloc::string::String>
 pub fn tine_names::AliasClaims::from_owners(tine_base::persistent::Map<alloc::string::String, tine_base::persistent::Map<std::path::PathBuf, (alloc::string::String, u32)>>) -> Self
 pub fn tine_names::AliasClaims::keys_from(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = &alloc::string::String>
-pub fn tine_names::AliasClaims::literal_owner_path(&self, &str) -> core::option::Option<&alloc::string::String>
-pub fn tine_names::AliasClaims::literal_owner_paths(&self, &str) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_names::AliasClaims::owner_files(&self, &str) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::PathBuf>
 pub fn tine_names::AliasClaims::owner_rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&alloc::string::String, &tine_base::persistent::Map<std::path::PathBuf, (alloc::string::String, u32)>)>
 impl core::clone::Clone for tine_names::AliasClaims

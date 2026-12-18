@@ -20,6 +20,7 @@ import { setActiveLocale } from "../../i18n";
 import * as keybindings from "../../keybindings";
 import { changeCodeWrapping, codeWrapping } from "../../codeDisplay";
 import { current as currentRouter } from "../../navigation";
+import { installPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 
 afterEach(() => {
   closeSwitcher();
@@ -829,6 +830,125 @@ describe("QuickSwitcher search syntax help", () => {
     expect(root.querySelector("[data-open-search-tab]")).toBeNull();
     search.mockRestore();
     dispose();
+  });
+
+  it("groups global block hits under Current page by file path rather than shared page spelling", async () => {
+    resetPaneLayoutToSingle({
+      tabs: [{ history: [{ kind: "page", name: "Twin", pageKind: "page", path: "pages/second/Twin.md" }], pos: 0, pinned: false }],
+      activeIndex: 0,
+    });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
+      hits: [
+        {
+          entity: "block",
+          page: "Twin",
+          kind: "page",
+          block: { id: "block-1", raw: "first twin needle", collapsed: false, children: [], breadcrumb: [] },
+          is_comment: false, score: 100, path: "pages/first/Twin.md", display_text: "first twin needle",
+          evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 11, end: 17 }] }],
+          match_class: "body_evidence",
+        },
+        {
+          entity: "block",
+          page: "Twin",
+          kind: "page",
+          block: { id: "block-2", raw: "second twin needle", collapsed: false, children: [], breadcrumb: [] },
+          is_comment: false, score: 90, path: "pages/second/Twin.md", display_text: "second twin needle",
+          evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 12, end: 18 }] }],
+          match_class: "body_evidence",
+        },
+      ],
+      diagnostics: [],
+      explanation: { branches: [] },
+      has_more: { pages: false, blocks: false }, cancelled: false,
+    } });
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    openSwitcher();
+    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    input.value = "needle";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
+      .toContain("Current page1"));
+    const sections = [...root.querySelectorAll(".switcher-section")].map((sec) => ({
+      header: sec.querySelector(".switcher-group-header")?.textContent,
+      text: sec.textContent,
+    }));
+    expect(sections.find((s) => s.header === "Current page1")?.text).toContain("second twin needle");
+    expect(sections.find((s) => s.header === "Current page1")?.text).not.toContain("first twin needle");
+    expect(sections.find((s) => s.header === "Blocks1")?.text).toContain("first twin needle");
+    search.mockRestore();
+    dispose();
+  });
+
+  it("groups global block hits under Current page for a pathless route via inventory owner while still separating colliding files", async () => {
+    const inv = vi.spyOn(backend(), "pageInventory").mockResolvedValue({
+      rev: "1",
+      answer: {
+        unreadable: [],
+        entries: [{
+          key: "foo",
+          name: "Foo",
+          is_journal: false,
+          day: null,
+          target: { kind: "existing", id: "pages/Foo.md", others: ["pages/stray/Foo.md"] },
+        }],
+      },
+    });
+    resetPageIndex();
+    installPageIndex();
+    await refreshPageIndex();
+    resetPaneLayoutToSingle({
+      tabs: [{ history: [{ kind: "page", name: "Foo", pageKind: "page" }], pos: 0, pinned: false }],
+      activeIndex: 0,
+    });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
+      hits: [
+        {
+          entity: "block",
+          page: "Foo",
+          kind: "page",
+          block: { id: "block-owner", raw: "owner foo needle", collapsed: false, children: [], breadcrumb: [] },
+          is_comment: false, score: 100, path: "pages/Foo.md", display_text: "owner foo needle",
+          evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 10, end: 16 }] }],
+          match_class: "body_evidence",
+        },
+        {
+          entity: "block",
+          page: "Foo",
+          kind: "page",
+          block: { id: "block-stray", raw: "stray foo needle", collapsed: false, children: [], breadcrumb: [] },
+          is_comment: false, score: 90, path: "pages/stray/Foo.md", display_text: "stray foo needle",
+          evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 10, end: 16 }] }],
+          match_class: "body_evidence",
+        },
+      ],
+      diagnostics: [],
+      explanation: { branches: [] },
+      has_more: { pages: false, blocks: false }, cancelled: false,
+    } });
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = "needle";
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
+        .toContain("Current page1"));
+      const sections = [...root.querySelectorAll(".switcher-section")].map((sec) => ({
+        header: sec.querySelector(".switcher-group-header")?.textContent,
+        text: sec.textContent,
+      }));
+      expect(sections.find((s) => s.header === "Current page1")?.text).toContain("owner foo needle");
+      expect(sections.find((s) => s.header === "Current page1")?.text).not.toContain("stray foo needle");
+      expect(sections.find((s) => s.header === "Blocks1")?.text).toContain("stray foo needle");
+    } finally {
+      search.mockRestore();
+      inv.mockRestore();
+      resetPageIndex();
+      dispose();
+    }
   });
 
   it("falls back to ordinary global search when current-page search opens from a non-page route", async () => {
