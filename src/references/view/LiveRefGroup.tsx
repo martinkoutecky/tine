@@ -2,7 +2,7 @@ import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueI
 import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
-  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, resultView, type FoldView } from "../../actions";
+  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
@@ -659,7 +659,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const scope: OutlineScope = {
     get roots() { return liveRoots(); },
     collapsed: (id, stored) => props.surface === "preview" ? stored
-      : contextRootIds().has(id) ? false : foldCopies.folded(id),
+      : contextRootIds().has(id) ? false : folded(foldCopies(id)),
     navOnly: true,
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   };

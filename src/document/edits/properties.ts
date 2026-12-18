@@ -7,7 +7,7 @@ import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageRea
 import { facetsOf } from "../../render/facets";
 import { orgRawWithProperty } from "./identity";
 import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
-import { batch } from "solid-js";
+import { batch, untrack } from "solid-js";
 import { type Format } from "../../types";
 import { graphRewriteFrozen } from "../graphRewriteState";
 import { dismissToast, pushToast, toasts } from "../../toasts";
@@ -49,15 +49,17 @@ export function blockProperty(id: string, key: string): string | null {
 /** Read-only affordance for blocks and sheets, using the store's write gate. */
 export function blockPageReadOnly(id: string): boolean {
   const n = doc.byId[id];
-  return n ? !pageWritable(n.page) : graphRewriteFrozen();
+  return n ? !pageWritable(n.page) : untrack(graphRewriteFrozen);
 }
 
 /** Store mutation boundary: {@link pageEditable} while no graph rewrite (a
  * rename, graph open or backup restore) holds every page. Every write API
  * enforces this itself because menus/shortcuts/sheets can call the store
- * without entering the textarea. */
+ * without entering the textarea. The graph-rewrite check stays untracked so
+ * open editors keep focus across a freeze; fold and row read-only readers track
+ * {@link graphRewriteFrozen} directly. */
 export function pageWritable(name: string): boolean {
-  return !graphRewriteFrozen() && pageEditable(name);
+  return !untrack(graphRewriteFrozen) && pageEditable(name);
 }
 
 /** Can the user edit page `name`: the one answer every edit affordance of a
@@ -65,8 +67,8 @@ export function pageWritable(name: string): boolean {
  * and not frozen: a pending delete, transfer endpoint or frozen page takes no
  * input, so no mutation may precede markDirty's tombstone guard (audit L9-06).
  * Reactive in the caller's scope; a few field reads of the loaded page. The
- * graph-wide rewrite freeze is the write gate's alone: it is not tracked, and
- * an affordance hidden by it would stay hidden after the rewrite. */
+ * graph-wide rewrite freeze is the write gate's alone: page-level affordances
+ * stay visible across a rewrite while writes pause. */
 export function pageEditable(name: string): boolean {
   const page = loadedPage(name);
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);

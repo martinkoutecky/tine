@@ -17,6 +17,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/query/QueryMacro.ir.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx); block-editor focus uses the driver."],
   ["src/render/Block.marginComment.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); block-editor access uses the driver."],
   ["src/render/Block.commentEditing.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],
+  ["src/render/Block.freezeFold.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],
   ["src/comments/view/CommentGroups.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); no direct block-editor access."],
   ["src/comments/view/CommentResolution.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); dated comment and reply block editing uses editorIn in both suites."],
   ["src/comments/view/MarginTiers.test.tsx", "Standalone comment-reply-draft in the live preview; block-editor access uses editorIn."],
