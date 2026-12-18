@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Links targeting a Windows drive letter without a slash or backslash after the colon (such as `C:docs/note.txt`, `<C:docs/note.txt>`, `file:///C:`, `/C:docs/note.txt`, or percent-encoded and dot-segment spellings) are now refused across the editor, HTML export, raw HTML sanitizer, and desktop file/PDF/image openers, rendering as text and opening nothing; rooted drives (`C:/…`, `C:\…`, `file:///C:/…`), UNC paths, relative links, and dotless Markdown page links are unchanged. (Refusal is a host-independent string check before any filesystem call; tested on Linux.)
 - Escape from a board selection range returns to the card it started on after the board changes underneath it, unless the range was extended again after that change.
 - Keyboard single-cell navigation on a board now clamps to each column's cards and skips empty columns instead of selecting empty slots, leaving the board at a column's bottom on Down and at the left edge on Left, while keeping range selection and moving cards into empty columns unchanged.
 - Mobile shares stay in the inbox until Tine confirms its own save included them, including shares saved as page properties (GH #608).

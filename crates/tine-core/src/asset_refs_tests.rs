@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use lsdoc::ast::Url;
 use serde_json::Value;
 use tine_names::link::{
-    classify, complex_destination, pdf_asset_file, percent_decode, Destination, Link, Origin,
+    classify, link_destination, pdf_asset_file, percent_decode, Destination, Link, Origin,
     OutsideReason, Pdf, Route,
 };
 
@@ -69,7 +69,8 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     match find(&nodes, "link") {
         Some(link) => {
             let url: Url = serde_json::from_value(link["url"].clone()).unwrap();
-            classify(Destination::Link { url: &url }, origin)
+            let full = link["full"].as_str();
+            classify(Destination::Link { url: &url, full }, origin)
         }
         None => classify(Destination::Text(source), origin),
     }
@@ -300,10 +301,13 @@ fn destinations_of(row: &Value) -> Vec<String> {
     };
     match serde_json::from_value::<Url>(link["url"].clone()).unwrap() {
         Url::Search { v } | Url::File { v } | Url::PageRef { v } => vec![v],
-        Url::Complex { protocol, link } => {
-            let link = link.unwrap_or_default();
-            let full = protocol.map(|p| complex_destination(&p, &link));
-            [Some(link), full].into_iter().flatten().collect()
+        url @ Url::Complex { .. } => {
+            let raw_link = match &url {
+                Url::Complex { link, .. } => link.clone().unwrap_or_default(),
+                _ => String::new(),
+            };
+            let full = link_destination(&url, link["full"].as_str());
+            vec![raw_link, full]
         }
         _ => Vec::new(),
     }
@@ -534,7 +538,8 @@ fn live_legacy_pdf_prefixes_and_org_images() {
     assert_eq!(
         describe(&classify(
             Destination::Link {
-                url: &parsed("[[song.ogg?x]]", "org")
+                url: &parsed("[[song.ogg?x]]", "org"),
+                full: Some("[[song.ogg?x]]"),
             },
             Origin::OrgBare
         )),

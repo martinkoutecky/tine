@@ -19,6 +19,9 @@ pub(super) fn read_local_image(
 }
 
 pub(super) fn image_path(path: &str) -> Result<&std::path::Path, String> {
+    if tine_names::link::is_ambiguous_drive(path) {
+        return Err("not an image file".into());
+    }
     let p = std::path::Path::new(path);
     let ext_ok = p
         .extension()

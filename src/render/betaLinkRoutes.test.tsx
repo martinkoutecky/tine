@@ -62,7 +62,6 @@ it.each([
   ["md", "[open](C:/assets/note.txt)", "external", "file:///C:/assets/note.txt"],
   ["md", "[open](c:\\assets\\note.txt)", "external", "file:///c:/assets/note.txt"],
   ["md", "[open](C:%2Fassets%2Fnote.txt)", "external", "file:///C:/assets/note.txt"],
-  ["md", "[open](C:assets/note.txt)", "graph", "C:assets/note.txt"],
   ["org", "[[C:/assets/note.txt][open]]", "external", "file:///C:///assets/note.txt"],
 ] as const)("opens the expected %s route for %s", (format, source, route, target) => {
   setGraphMeta({ ...graphMeta()!, root: "/home/test/graph" });
@@ -118,6 +117,29 @@ it.each(["raw HTML", "Hiccup"] as const)("keeps Beta's opt-in local image reads 
     preference.mockResolvedValue(false);
     await initLocalFileSettings();
   }
+});
+
+it.each([
+  ["md", "[open](C:assets/note.txt)", "open"],
+  ["md", "[open](C:docs/note.txt)", "open"],
+  ["md", "<C:docs/note.txt>", "C:docs/note.txt"],
+  ["org", "[[C:docs/note.txt][open]]", "open"],
+  ["org", "[[file:C:docs]]", "file:C:docs"],
+] as const)("refuses ambiguous drive link %s %s as inert text (D-20261218-DRL)", (format, source, text) => {
+  setGraphMeta({ ...graphMeta()!, root: "/home/test/graph" });
+  const asset = vi.spyOn(backend(), "openAsset").mockResolvedValue(undefined);
+  const graph = vi.spyOn(backend(), "openGraphFile").mockResolvedValue(undefined);
+  const external = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
+  const pdf = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+  const page = vi.spyOn(navigation, "open").mockImplementation(() => {});
+  const host = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <InlineText text={source} format={format} />, host);
+  try {
+    expect(host.querySelector("a")).toBeNull();
+    expect(host.textContent).toBe(text);
+    host.querySelector<HTMLElement>("span.unsafe-link")?.click();
+    expect([asset, graph, external, pdf, page].flatMap(s => s.mock.calls as unknown[])).toEqual([]);
+  } finally { dispose(); }
 });
 
 it.each(["java", "vbs", "da"])("keeps a refused scheme inert when a control byte splits it (%s…)", (head) => {

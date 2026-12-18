@@ -951,7 +951,7 @@ fn gpu_env_for(packaged_by: Option<&str>) -> GpuEnv {
 /// (`file://host/share`) everywhere except Windows, where it is a real UNC path.
 pub(crate) fn file_url_to_path(url: &str) -> Option<std::path::PathBuf> {
     let parsed = tauri::Url::parse(url).ok()?;
-    if parsed.scheme() != "file" {
+    if parsed.scheme() != "file" || tine_names::link::is_ambiguous_drive(parsed.as_str()) {
         return None;
     }
     let path = parsed.to_file_path().ok()?;
@@ -971,7 +971,7 @@ const GRAPH_RELATIVE_OUTSIDE: &str = "that link points outside the graph folder"
 /// Cost O(path components).
 pub(crate) fn graph_relative_path(relative: &str) -> Result<std::path::PathBuf, String> {
     const OUTSIDE: &str = GRAPH_RELATIVE_OUTSIDE;
-    if relative.starts_with(['/', '\\']) {
+    if relative.starts_with(['/', '\\']) || tine_names::link::is_ambiguous_drive(relative) {
         return Err(OUTSIDE.into());
     }
     let mut clean = std::path::PathBuf::new();
@@ -1802,6 +1802,35 @@ mod file_url_tests {
         // A remote authority is not a local path on this platform.
         #[cfg(not(target_os = "windows"))]
         assert_eq!(file_url_to_path("file://example.com/share/a.txt"), None);
+        // D-20261218-DRL: every ambiguous drive-relative file: URL is refused on all hosts.
+        for bad in [
+            "file:C:docs/note.txt",
+            "file:/C:docs/note.txt",
+            "file://C:docs/note.txt",
+            "file:///C:docs/note.txt",
+            "file:////C:docs/note.txt",
+            "file:///C%3Adocs/note.txt",
+            "file://localhost/C:docs/note.txt",
+            "file:///C:",
+            "file:///C|",
+            "file:///C%7C",
+            "file:///a/../C:docs/note.txt",
+            "file:///a/../C:",
+        ] {
+            assert_eq!(file_url_to_path(bad), None, "{bad}");
+            assert!(external_open_plan(bad, None).is_err(), "{bad}");
+        }
+        for bad in [
+            "C:docs/note.txt",
+            "c:note.txt",
+            "C%3Adocs/note.txt",
+            "a/../C:docs/note.txt",
+        ] {
+            assert!(super::graph_relative_path(bad).is_err(), "{bad}");
+        }
+        // Positive controls: rooted drives stay openable.
+        assert!(file_url_to_path("file:///C:/docs/note.txt").is_some());
+        assert!(file_url_to_path("file:///C:/a/..").is_some());
     }
 }
 

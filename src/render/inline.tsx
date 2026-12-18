@@ -3,7 +3,6 @@ import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
 import { previewsEnabled } from "../hoverPreviewSettings";
-import { urlDest } from "./urlDest";
 import { inlineLabel } from "./inlineLabel";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
@@ -26,8 +25,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
 import {
-  anchorDecision, classifyExternalPdf, classifyFileLink, isSchemeLess, localTarget,
-  mediaSource, resolveRelativePdfUrl, webUrlPrefix, type MediaSource,
+  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webUrlPrefix, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
@@ -63,7 +61,6 @@ import { CopyButton } from "./CopyButton";
 export { CopyButton } from "./CopyButton";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
-import { isBlockRefSyntax } from "../blockIdentity";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
@@ -141,13 +138,6 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
       {(macro) => <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />}
     </Show>
   );
-}
-
-/** OG `search-link-cp` (block.cljs:1082-1101): Org `[[Page][label]]` and Markdown
- * `[label](Page)` parse as a bare search target, and a target without a `.` is a
- * page reference, unless it is blank, an anchor (`#x`, `*x`) or a block ref. */
-function isBareSearchTarget(v: string): boolean {
-  return !!v.trim() && v[0] !== "#" && (v[0] !== "*" || v.endsWith("*")) && !v.includes(".");
 }
 
 const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpansion: boolean; format: Format | undefined }> = {
@@ -404,58 +394,46 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
     return { kind: "ref", owner: slot("block-ref"), id: url.v, spanAttrs, span: hostSpan(s, spanMode, macroExpansion),
       bind: referenceBody(flat()) } as const;
   }
-  const orgBare = url.type === "page_ref" && format === "org" ? localTarget({ url }, "org-bare") : null;
-  const orgImage = orgBare && orgBare.route.kind !== "page_ref" && orgBare.route.kind !== "drive";
-  const searchDecision = url.type === "search" ? anchorDecision(url.v) : undefined;
-  if ((url.type === "page_ref" && !orgImage)
-      || (url.type === "search" && searchDecision && isSchemeLess(searchDecision)
-        && isBareSearchTarget(url.v) && !isBlockRefSyntax(url.v))) {
+  if (url.type === "page_ref" && format !== "org") {
     return { kind: "page", name: url.v, label, spanAttrs } as const;
   }
-  const dest = urlDest(url);
-  const decision = searchDecision ?? anchorDecision(dest);
+  const orgBare = url.type === "page_ref" && format === "org";
+  const origin = orgBare ? "org-bare" : format === "org" ? "org-link" : s.image ? "md-embed" : "md-link";
+  const desktopPdf = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
+  const root = desktopPdf ? (graphMeta()?.root ?? "") : "";
+  const { dest, decision, route, pdf } = localTarget({ url, full: s.full }, origin, root);
+  if (route.kind === "page_ref") return { kind: "page", name: route.name, label, spanAttrs } as const;
+  if (route.kind === "refused_malformed") return { kind: "refused", dest, label, spanAttrs } as const;
   const relative = isSchemeLess(decision);
   const web = decision === "web";
   const token: MediaToken = { full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined };
-  const bareWeb = web && webUrlPrefix(s.full.trimStart());
-  const target = orgBare ?? (relative || (web && (s.image || bareWeb))
-    ? localTarget({ url }, format === "org" ? "org-link" : s.image ? "md-embed" : "md-link") : null);
-  const route = target?.route;
-  const source = route ? mediaSource(route) : null;
+  const source = mediaSource(route);
   const assetTarget = source?.asset ?? null;
-  if (orgImage && (relative || web)) {
+  if (orgBare && (relative || web)) {
     return { kind: "image", props: { source, alt: "", token, spanAttrs } } as const;
   }
-  const fileTarget = assetTarget === null && (relative || decision === "file")
-    ? classifyFileLink(dest) : null;
-  if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return { kind: "share", dest } as const;
-  // OG 6e7afa8eb block.cljs show-link?/media-link: Markdown requires !, Org media does not.
-  // GH #732: a relative file link reads as the absolute file: URL its resolver names.
-  const readerGate = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
-  const readerDest = (readerGate && fileTarget && resolveRelativePdfUrl(dest, fileTarget, graphMeta()?.root ?? "")) || dest;
-  if (readerGate && (fileTarget !== null || decision === "file")) {
-    const outsidePath = classifyExternalPdf(readerDest);
-    if (outsidePath.kind === "pdf") {
-      return { kind: "externalPdf", props: { dest: readerDest, path: outsidePath.path, label: flat() ?? outsidePath.path.split("/").pop()!, spanAttrs } } as const;
-    }
+  const file = route.kind === "graph_file" || route.kind === "outside_file" || route.kind === "drive" ? route : null;
+  if (isQuickShareViewer() && (assetTarget !== null || file !== null)) return { kind: "share", dest } as const;
+  if (desktopPdf && pdf?.kind === "outside_reader" && pdf.path) {
+    const readerDest = route.kind === "file_url" ? dest : filePathUrl(pdf.path);
+    return { kind: "externalPdf", props: { dest: readerDest, path: pdf.path, label: flat() ?? pdf.path.split("/").pop()!, spanAttrs } } as const;
   }
-  const pdf = target?.pdf;
   if (pdf && (pdf.kind === "asset_reader" || (pdf.fallback !== null && s.image))) {
     const name = pdf.kind === "asset_reader" ? pdf.name : pdf.fallback;
-    return { kind: "pdf", props: { name, page: pdf.page, fallback: pdf.label, label: flat(), spanAttrs } } as const;
+    return { kind: "pdf", props: { name, page: pdf.page, fallback: pdf.label ?? "", label: flat(), spanAttrs } } as const;
   }
   // Logseq auto-embeds bare web URLs, leaving labelled links alone.
+  const bareWeb = web && webUrlPrefix(s.full.trimStart());
   if ((s.image && (relative || web)) || bareWeb) {
-    const path = assetTarget ?? (route && "path" in route ? route.path : "");
+    const path = assetTarget ?? ("path" in route ? route.path : "");
     const kind = mediaKind(path);
     const { width, height } = parseImageMetaBrace(s.metadata);
     const alt = () => s.image ? flat() ?? "" : "";
     if (kind === "video" || kind === "audio")
       return { kind: "media", dest, props: { source, kind, alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
-    if (kind === "image" || (s.image && !pdf && !(web && isPdfTarget(path))))
+    if (kind === "image" || (s.image && !isPdfTarget(path || dest)))
       return { kind: "image", props: { source, alt: alt(), width, height, token, spanAttrs } } as const;
   }
-  const file = fileTarget !== null && (/[/\\]/.test(dest) || !isPdfTarget(fileTarget.path)) ? fileTarget : null;
   return { kind: "anchor", file, dest, decision, assetTarget, label, spanAttrs } as const;
 }
 
@@ -482,6 +460,10 @@ function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, ma
     case "page": {
       const alias = face.label && <PageReferenceLabel>{rich(face.label)}</PageReferenceLabel>;
       return <PageRef origin="written" name={face.name} blockId={blockId} spanAttrs={face.spanAttrs} alias={alias} />;
+    }
+    case "refused": {
+      const { label, dest, spanAttrs } = face;
+      return <span class="unsafe-link" {...(spanAttrs ?? {})}>{label ? rich(label) : dest}</span>;
     }
     case "share": return <ShareMedia url={face.dest} />;
     case "externalPdf": return <ExternalPdfLink {...face.props} />;

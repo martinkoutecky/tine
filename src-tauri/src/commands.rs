@@ -129,9 +129,20 @@ mod device_read_tests {
                 std::path::Path::new(name)
             );
         }
-        for name in ["photo.png.pdf", "music.mp3", "unknown.xyz", "extensionless"] {
+        for name in [
+            "photo.png.pdf",
+            "music.mp3",
+            "unknown.xyz",
+            "extensionless",
+            "C:docs/photo.png",
+            "c:photo.png",
+            "/C:docs/photo.png",
+            "C%3Adocs/photo.png",
+            "a/../C:docs/photo.png",
+        ] {
             assert!(device_reads::image_path(name).is_err(), "{name}");
         }
+        assert!(device_reads::image_path("C:/docs/photo.png").is_ok());
     }
 
     #[test]

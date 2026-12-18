@@ -688,19 +688,14 @@ fn flatten_inlines(inlines: &[Inline], out: &mut String) {
                 out.push('#');
                 flatten_inlines(children, out);
             }
-            Inline::Link { url, label, .. } => match url {
+            Inline::Link {
+                url, full, label, ..
+            } => match url {
                 Url::BlockRef { .. } => {} // opaque uuid reads as noise
-                _ if !label.is_empty() => flatten_inlines(label, out),
-                Url::PageRef { v } | Url::Search { v } | Url::File { v } | Url::EmbedData { v } => {
-                    out.push_str(v)
+                _ if label.is_empty() => {
+                    out.push_str(&tine_names::link::link_destination(url, Some(full)))
                 }
-                Url::Complex { protocol, link } => match (protocol, link) {
-                    (Some(p), Some(l)) => {
-                        out.push_str(&tine_names::link::complex_destination(p, l))
-                    }
-                    (_, Some(l)) => out.push_str(l),
-                    _ => {}
-                },
+                _ => flatten_inlines(label, out),
             },
             Inline::NestedLink { content, .. } => out.push_str(content),
             Inline::Target { text, .. } => out.push_str(text),
@@ -839,6 +834,40 @@ fn body_html(blocks: &mut [Block], org: bool) -> String {
                             text,
                             span: span.take(),
                         };
+                    }
+                } else if let Inline::Link {
+                    url,
+                    full,
+                    label,
+                    span,
+                    ..
+                } = inline
+                {
+                    match url {
+                        Url::PageRef { v } if org && tine_names::link::is_ambiguous_drive(v) => {
+                            let text = if label.is_empty() {
+                                std::mem::take(v)
+                            } else {
+                                let mut s = String::new();
+                                flatten_inlines(label, &mut s);
+                                s
+                            };
+                            *inline = Inline::Plain {
+                                text,
+                                span: span.take(),
+                                span_map: None,
+                            };
+                        }
+                        Url::Complex { .. } => {
+                            let dest = tine_names::link::link_destination(url, Some(full));
+                            if tine_names::link::is_ambiguous_drive(&dest) {
+                                *url = Url::Complex {
+                                    protocol: None,
+                                    link: Some(dest),
+                                };
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -2317,14 +2346,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_destination_uses_complex_destination_owner() {
-        let flatten = |url: Url| {
+    fn native_destination_uses_shared_link_owner() {
+        let flatten = |url: Url, full: &str| {
             let mut out = String::new();
             flatten_inlines(
                 &[Inline::Link {
                     url,
                     label: Vec::new(),
-                    full: String::new(),
+                    full: full.to_owned(),
                     image: false,
                     metadata: String::new(),
                     title: None,
@@ -2336,26 +2365,55 @@ mod tests {
             out
         };
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: Some(String::new()),
-                link: Some("x".into()),
-            }),
-            "://x"
+            flatten(
+                Url::Complex {
+                    protocol: Some("C".into()),
+                    link: Some("docs/note.txt".into()),
+                },
+                "<C:docs/note.txt>",
+            ),
+            "C:docs/note.txt"
         );
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: None,
-                link: Some("x".into()),
-            }),
+            flatten(
+                Url::Complex {
+                    protocol: None,
+                    link: Some("x".into()),
+                },
+                "",
+            ),
             "x"
         );
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: Some("file".into()),
-                link: Some("/tmp/a.pdf".into()),
-            }),
-            "/tmp/a.pdf"
+            flatten(
+                Url::Complex {
+                    protocol: Some("file".into()),
+                    link: Some("/tmp/a.pdf".into()),
+                },
+                "",
+            ),
+            "file:///tmp/a.pdf"
         );
+        // Ambiguous drive links in Org (both bare PageRef and Complex with leading slash)
+        // must never emit clickable anchors in static export HTML.
+        let mut parsed = parsed_body("[[/C:docs/note.txt][x]]", true);
+        let html = decorate(
+            &body_html(parsed.tree_mut(), true),
+            &Ctx {
+                current_page: None,
+                refs: &no_refs(),
+                reverse_refs: None,
+                graph: None,
+                published: None,
+                inline_assets: false,
+                print_asset_budget: None,
+                query_cache: None,
+                pages: None,
+                files: None,
+            },
+            0,
+        );
+        assert_eq!(html, "<span class=\"unsafe-link\">x</span>");
     }
 
     fn no_refs() -> RefIndex {
