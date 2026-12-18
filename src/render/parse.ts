@@ -129,6 +129,7 @@ export interface RenderPlanning {
   value: string | null;
   has_trailing_body: boolean;
   top_level: boolean;
+  facet: boolean;
 }
 const renderPlanningCache = new WeakMap<Block[], RenderPlanning[]>();
 const EMPTY_RENDER_PLANNING: readonly RenderPlanning[] = [];

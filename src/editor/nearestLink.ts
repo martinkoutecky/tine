@@ -30,6 +30,7 @@ import { fileNameFormat, linkTargetName } from "../render/pageRefs";
 import { inlineLabel } from "../render/inlineLabel";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import type { Block, Inline, ListItem, Format } from "../render/ast";
+import { urlDest } from "../render/urlDest";
 
 const rank: Record<NearestLinkKind, number> = { page: 0, block: 1, tag: 2, url: 3 };
 const candidatesByAst = new WeakMap<Block[], { codec: ReturnType<typeof fileNameFormat>; links: NearestLink[] }>();
@@ -80,7 +81,7 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
         }
         else if (url.type === "block_ref") consider(inline, "block", url.v);
         else if (url.type === "complex") {
-          consider(inline, "url", url.protocol ? `${url.protocol}://${url.link ?? ""}` : url.link ?? inline.full);
+          consider(inline, "url", urlDest(url));
         }
         if (inline.label) inlines(inline.label);
       } else if (inline.k === "nested_link") {
