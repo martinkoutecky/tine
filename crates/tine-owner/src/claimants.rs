@@ -49,16 +49,20 @@ pub fn resolve_write_page(
 
 /// The rewrite owner's file selection in the CLI's reply vocabulary.
 pub fn named_rewrite_page(graph: &WholeGraph, name: &str) -> Result<Option<PageId>, ErrorBody> {
-    let error = match named_rewrite_target(graph, name) {
-        Ok(page) => return Ok(page),
-        Err(error) => error,
-    };
+    named_rewrite_target(graph, name).map_err(target_error)
+}
+
+/// Map a target-selection I/O error into the CLI's reply vocabulary.
+pub(crate) fn target_error(error: std::io::Error) -> ErrorBody {
+    if error.kind() == std::io::ErrorKind::PermissionDenied {
+        return refused("read-only", None, error.to_string());
+    }
     let Some(RewriteBlocked::DuplicateFiles { files }) = RewriteBlocked::of(&error) else {
-        return Err(refused("store", None, error.to_string()));
+        return refused("store", None, error.to_string());
     };
     let mut body = ErrorBody::new("ambiguous", error.to_string(), false);
     body.detail = Some(json!({ "admitted": false, "candidates": files }));
-    Err(body)
+    body
 }
 
 /// What `name` names for a command that creates its page when nothing claims it.

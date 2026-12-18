@@ -1240,7 +1240,9 @@ impl core::marker::Copy for tine_store::store::Origin
 impl core::marker::StructuralPartialEq for tine_store::store::Origin
 pub enum tine_store::PageOperation
 pub tine_store::PageOperation::Applied
+pub tine_store::PageOperation::NoOwnerLock
 pub tine_store::PageOperation::Pending
+pub tine_store::PageOperation::ReadOnly
 pub tine_store::PageOperation::Refused
 pub tine_store::PageOperation::Stale
 pub tine_store::PageOperation::Superseded

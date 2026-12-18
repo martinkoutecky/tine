@@ -15,3 +15,5 @@ delete-reason-uncertain = Tine 无法确认“{ $name }”是否已删除，会�
 delete-reason-superseded = “{ $name }”已被后续编辑更改，因此未删除。
 
 delete-reason-refused = 存储拒绝了删除操作，但未提供原因。
+
+delete-reason-owner-lock = 当前窗口未持有图谱的所有者锁，因此 Tine 无法删除该页面。

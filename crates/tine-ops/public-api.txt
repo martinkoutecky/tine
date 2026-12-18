@@ -614,7 +614,7 @@ pub tine_ops::pages::WrittenProposal::dto: tine_core::model::PageDto
 pub fn tine_ops::pages::create_written(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::pages::WrittenCreate>
 pub fn tine_ops::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
 pub fn tine_ops::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
-pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
+pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, impl core::convert::Into<core::option::Option<tine_names::identity::PageKind>>, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
 pub fn tine_ops::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_ops::pages::IdentityFollow>
 pub fn tine_ops::pages::merge_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>

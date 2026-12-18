@@ -44,6 +44,11 @@ export function mockFileTimes(paths: readonly string[]): Record<string, number> 
 /** A call on a session a window reload retired: refused before the core runs. */
 export class RetiredGraph extends Error {}
 
+const deleteOutcome = (raw: string): "applied" | "read-only" | "refused" => {
+  const a = JSON.parse(raw) as { deleted?: unknown; refused?: { reason?: string } };
+  return "deleted" in a ? "applied" : a.refused?.reason === "read-only" ? "read-only" : "refused";
+};
+
 export type MockGraph = ReturnType<typeof openMockGraph>;
 export type MockGraphSession = ReturnType<typeof openSession>;
 
@@ -106,12 +111,12 @@ function openSession(files: Map<string, string>, session: number) {
       const answer = JSON.parse(graph.submit_page_json(key, JSON.stringify(dto), graph.version(key)));
       return "written" in answer ? { version: answer.written.version } : answer;
     }),
-    /** Whether the core deleted the file at `version` (a stale version deletes nothing). */
+    /** Whether the core deleted the file at `version` (a stale version or read-only file deletes nothing). */
     deleteFile: (path: string, version: number) =>
-      use(graph => "deleted" in JSON.parse(graph.delete_file_json(path, BigInt(version)))),
+      use(graph => deleteOutcome(graph.delete_file_json(path, BigInt(version)))),
     /** Whether the core admitted the delete by name (the desktop's one target). */
     deleteName: (name: string, kind: "journal" | "page", expectedPath: string | null) =>
-      use(graph => "deleted" in JSON.parse(graph.delete_page_json(name, kind === "journal", expectedPath))),
+      use(graph => deleteOutcome(graph.delete_page_json(name, kind === "journal", expectedPath))),
     /** Replace (null: delete) one file, then recapture the pages it holds. */
     write: (path: string, text: string | null) =>
       use(graph => void graph.replace_files([path], [text === null ? null : encode(text)])),
