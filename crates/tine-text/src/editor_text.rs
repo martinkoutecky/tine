@@ -243,22 +243,23 @@ pub fn raw_to_visible_with(
     hide: &HidePolicy,
     raw_offset: usize,
 ) -> usize {
-    classified_offset(raw, &classify(raw, is_org, regions, hide), raw_offset)
+    let c = classify(raw, is_org, regions, hide);
+    classified_offset(raw, &c, raw_offset, str::len)
 }
 
-fn classified_offset(raw: &str, c: &Classified, raw_offset: usize) -> usize {
-    let target = floor_boundary(raw, raw_offset.min(raw.len()));
-    let mut visible_len = 0;
-    let mut any_visible = false;
+#[inline]
+fn classified_offset(raw: &str, c: &Classified, at: usize, len: fn(&str) -> usize) -> usize {
+    let target = floor_boundary(raw, at.min(raw.len()));
+    let (mut visible_len, mut any_visible) = (0, false);
     for (&(s, e), class) in c.lines.iter().zip(&c.class) {
         let here = s <= target && target <= e;
         if *class == Line::Visible {
             let line_start = visible_len + usize::from(any_visible);
             if here {
-                return line_start + (target - s);
+                return line_start + len(&raw[s..target]);
             }
             any_visible = true;
-            visible_len = line_start + (e - s);
+            visible_len = line_start + len(&raw[s..e]);
         } else if here {
             return visible_len;
         }
@@ -310,6 +311,27 @@ pub fn join(visible: &str, hidden: &str, is_org: bool) -> Result<String, String>
 /// join. Keys-only policies (notably block copy's HIDE_ID) keep drawers visible.
 pub fn logbook_hidden(raw: &str, is_org: bool) -> String {
     logbook_parts(raw, is_org).1.join("\n")
+}
+
+fn has_logbook(r: &BlockRegions) -> bool {
+    r.drawers
+        .iter()
+        .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
+}
+
+fn replace_logbook(visible: &str, properties: String, is_org: bool) -> Result<String, String> {
+    let (text, supplied) = logbook_parts(visible, is_org);
+    let retained = [properties, supplied.join("\n")]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    join_with(
+        &text,
+        &retained,
+        is_org,
+        &block_regions::parse(&text, is_org),
+    )
 }
 
 fn logbook_parts(raw: &str, is_org: bool) -> (String, Vec<String>) {
@@ -460,11 +482,7 @@ pub fn join_with(
         // A newly authored/supplied drawer needs the same ownership guard even
         // when there was no prior history. Org's title heuristic otherwise
         // inserts the retained ID inside a titleless supplied drawer.
-        if visible_regions
-            .drawers
-            .iter()
-            .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
-        {
+        if has_logbook(visible_regions) {
             return join_properties_preserving(visible, hidden, is_org, visible_regions);
         }
         return join_properties(visible, hidden, is_org, visible_regions);
@@ -472,24 +490,8 @@ pub fn join_with(
     // Hidden Org property entries have no PROPERTIES wrapper. Parse this
     // transport as Markdown so a standalone :id: cannot own the next drawer.
     let (properties, drawers) = logbook_parts(hidden, false);
-    if !drawers.is_empty()
-        && visible_regions
-            .drawers
-            .iter()
-            .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
-    {
-        let (text, supplied) = logbook_parts(visible, is_org);
-        let retained = [properties, supplied.join("\n")]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n");
-        return join_with(
-            &text,
-            &retained,
-            is_org,
-            &block_regions::parse(&text, is_org),
-        );
+    if !drawers.is_empty() && has_logbook(visible_regions) {
+        return replace_logbook(visible, properties, is_org);
     }
     // Markdown metadata that preceded the hidden drawer stays in the head;
     // trailing metadata keeps the established trailing-property convention.
@@ -533,6 +535,39 @@ pub fn join_with(
     }
     let regions = block_regions::parse(&raw, is_org);
     regions.insert_drawer(&raw, is_org, &drawer)
+}
+
+/// Commit one editor buffer in an active session, returning
+/// `(raw, replaced, typed_drawer)`. The owner alone decides retained LOGBOOK
+/// history: once `replaced` is set, any hidden LOGBOOK in `hidden` is stripped
+/// here and typed drawers stay canonical.
+pub fn join_session(
+    visible: &str,
+    hidden: &str,
+    is_org: bool,
+    source: &str,
+    hide: &HidePolicy,
+    replaced: bool,
+) -> Result<(String, bool, bool), String> {
+    let r = block_regions::may_have_logbook(visible).then(|| block_regions::parse(visible, is_org));
+    let typed = r.as_ref().is_some_and(has_logbook);
+    let (props, had_drawer) = if (replaced || typed) && block_regions::may_have_logbook(hidden) {
+        let (p, d) = logbook_parts(hidden, false);
+        (p, !d.is_empty())
+    } else {
+        (hidden.to_string(), false)
+    };
+    let replaced = replaced || (typed && had_drawer);
+    let raw = if typed && replaced {
+        replace_logbook(visible, props, is_org)?
+    } else if let Some(r) = r.as_ref().filter(|_| typed) {
+        join_with(visible, hidden, is_org, r)?
+    } else if props.is_empty() {
+        visible.to_string()
+    } else {
+        join_preserving(visible, &props, is_org, source, hide)?
+    };
+    Ok((raw, replaced, typed))
 }
 
 /// Set a block's text as typing `text` into its editor would (Spec §2.4
@@ -589,100 +624,94 @@ pub fn join_preserving(
                 .property_regions
                 .len())
     };
+    // The caller's policy produced `hidden`; another would miss the splice.
+    let previous = split_with(source, is_org, &regions, hide);
+    if previous.hidden == hidden
+        && !(block_regions::may_have_logbook(visible)
+            && has_logbook(&block_regions::parse(visible, is_org)))
     {
-        // The caller's policy produced `hidden`; another would miss the splice.
-        let policy = hide;
-        let previous = split_with(source, is_org, &regions, policy);
-        if previous.hidden == hidden
-            && !block_regions::parse(visible, is_org)
-                .drawers
-                .iter()
-                .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
-        {
-            if previous.visible == visible {
-                return Ok(source.to_string());
-            }
-            if previous.visible.is_empty() {
-                return join(visible, hidden, is_org);
-            }
-            let prefix = previous
-                .visible
-                .bytes()
-                .zip(visible.bytes())
-                .take_while(|(a, b)| a == b)
-                .count();
-            let start = floor_boundary(&previous.visible, prefix);
-            let suffix = previous.visible[start..]
-                .bytes()
-                .rev()
-                .zip(visible[start..].bytes().rev())
-                .take_while(|(a, b)| a == b)
-                .count();
-            let old_end = ceil_boundary(&previous.visible, previous.visible.len() - suffix);
-            let new_end = ceil_boundary(visible, visible.len() - suffix);
-            let from = visible_to_raw_with(source, is_org, &regions, policy, start);
-            let to = visible_to_raw_with(source, is_org, &regions, policy, old_end);
-            let c = classify(source, is_org, &regions, policy);
-            // LF-normalized Org text must use the line splice below: a
-            // contiguous replacement can consume an untouched CR terminator
-            // (including the last CR owned by the block rather than the page).
-            let normalized_org =
-                is_org && previous.visible.contains('\r') && !visible.contains('\r');
-            if !normalized_org
-                && !c
-                    .lines
-                    .iter()
-                    .zip(&c.class)
-                    .any(|(&(s, e), class)| *class != Line::Visible && s < to && e >= from)
-            {
-                let edited = format!(
-                    "{}{}{}",
-                    &source[..from],
-                    &visible[start..new_end],
-                    &source[to..]
-                );
-                // A syntax edit (for example a new quote opener) can swallow
-                // otherwise untouched hidden bytes. Retain their ownership,
-                // not only their spelling, or use canonical placement below.
-                if accepts_splice(&edited)? {
-                    return Ok(edited);
-                }
-            }
-            // Replace-all can edit both sides of a hidden group. The outer
-            // prefix/suffix then spans metadata, but each surviving visible
-            // line still maps to its own exact source range. Splice those
-            // ranges with the same source map, retaining every intervening
-            // hidden row, wrapper and CRLF terminator.
-            let old_lines: Vec<_> = c
+        if previous.visible == visible {
+            return Ok(source.to_string());
+        }
+        if previous.visible.is_empty() {
+            return join(visible, hidden, is_org);
+        }
+        let prefix = previous
+            .visible
+            .bytes()
+            .zip(visible.bytes())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let start = floor_boundary(&previous.visible, prefix);
+        let suffix = previous.visible[start..]
+            .bytes()
+            .rev()
+            .zip(visible[start..].bytes().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let old_end = ceil_boundary(&previous.visible, previous.visible.len() - suffix);
+        let new_end = ceil_boundary(visible, visible.len() - suffix);
+        let from = visible_to_raw_with(source, is_org, &regions, hide, start);
+        let to = visible_to_raw_with(source, is_org, &regions, hide, old_end);
+        let c = classify(source, is_org, &regions, hide);
+        // LF-normalized Org text must use the line splice below: a
+        // contiguous replacement can consume an untouched CR terminator
+        // (including the last CR owned by the block rather than the page).
+        let normalized_org = is_org && previous.visible.contains('\r') && !visible.contains('\r');
+        if !normalized_org
+            && !c
                 .lines
                 .iter()
                 .zip(&c.class)
-                .filter_map(|(&(s, e), class)| (*class == Line::Visible).then_some((s, e)))
-                .collect();
-            let mut new_lines: Vec<_> = visible.split('\n').collect();
-            // Org's reader retains the final CR while the page owns its LF.
-            // A textarea normalizes that CR to LF, exposing an extra empty
-            // line. It represents the existing terminator, not an Enter edit.
-            if previous.visible.ends_with('\r') && new_lines.last() == Some(&"") {
-                new_lines.pop();
+                .any(|(&(s, e), class)| *class != Line::Visible && s < to && e >= from)
+        {
+            let edited = format!(
+                "{}{}{}",
+                &source[..from],
+                &visible[start..new_end],
+                &source[to..]
+            );
+            // A syntax edit (for example a new quote opener) can swallow
+            // otherwise untouched hidden bytes. Retain their ownership,
+            // not only their spelling, or use canonical placement below.
+            if accepts_splice(&edited)? {
+                return Ok(edited);
             }
-            if old_lines.len() == new_lines.len() {
-                let mut edited = String::new();
-                let mut at = 0;
-                for ((s, e), line) in old_lines.into_iter().zip(new_lines) {
-                    edited.push_str(&source[at..s]);
-                    if source[s..e].ends_with('\r') {
-                        edited.push_str(line.strip_suffix('\r').unwrap_or(line));
-                        edited.push('\r');
-                    } else {
-                        edited.push_str(line);
-                    }
-                    at = e;
+        }
+        // Replace-all can edit both sides of a hidden group. The outer
+        // prefix/suffix then spans metadata, but each surviving visible
+        // line still maps to its own exact source range. Splice those
+        // ranges with the same source map, retaining every intervening
+        // hidden row, wrapper and CRLF terminator.
+        let old_lines: Vec<_> = c
+            .lines
+            .iter()
+            .zip(&c.class)
+            .filter_map(|(&(s, e), class)| (*class == Line::Visible).then_some((s, e)))
+            .collect();
+        let mut new_lines: Vec<_> = visible.split('\n').collect();
+        // Org's reader retains the final CR while the page owns its LF.
+        // A textarea normalizes that CR to LF, exposing an extra empty
+        // line. It represents the existing terminator, not an Enter edit.
+        if previous.visible.ends_with('\r') && new_lines.last() == Some(&"") {
+            new_lines.pop();
+        }
+        if old_lines.len() == new_lines.len() {
+            let mut edited = String::new();
+            let mut at = 0;
+            for ((s, e), line) in old_lines.into_iter().zip(new_lines) {
+                edited.push_str(&source[at..s]);
+                if source[s..e].ends_with('\r') {
+                    edited.push_str(line.strip_suffix('\r').unwrap_or(line));
+                    edited.push('\r');
+                } else {
+                    edited.push_str(line);
                 }
-                edited.push_str(&source[at..]);
-                if accepts_splice(&edited)? {
-                    return Ok(edited);
-                }
+                at = e;
+            }
+            edited.push_str(&source[at..]);
+            if accepts_splice(&edited)? {
+                return Ok(edited);
             }
         }
     }
@@ -920,12 +949,18 @@ pub fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize
     visible_to_raw_with(raw, is_org, &regions, hide, visible)
 }
 
+/// The editor caret, in UTF-16 units, of raw offset `at` under `p` and already-parsed `r`.
+#[inline]
+pub fn caret_with(raw: &str, org: bool, r: &BlockRegions, p: &HidePolicy, at: usize) -> usize {
+    let c = classify(raw, org, r, p);
+    classified_offset(raw, &c, at, |s| s.encode_utf16().count())
+}
+
 /// The editor caret, in UTF-16 units, of raw offset `raw_offset` under `hide`.
 /// One block parse.
 pub fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
     let r = block_regions::parse(raw, is_org);
-    let at = raw_to_visible_with(raw, is_org, &r, hide, raw_offset);
-    byte_to_utf16(&split_with(raw, is_org, &r, hide).visible, at)
+    caret_with(raw, is_org, &r, hide, raw_offset)
 }
 
 /// Where Enter at a raw offset cuts a block's editor text, and the texts the
@@ -958,7 +993,7 @@ impl<'a> Cut<'a> {
         if let Some(saved) = saved {
             et.hidden = split_with(raw, org, &saved, hide).hidden;
         }
-        let offset = classified_offset(live, &classified, at);
+        let offset = classified_offset(live, &classified, at, str::len);
         let visible = et.visible.as_bytes();
         let boundary_before = offset < visible.len() && visible[offset] == b'\n';
         let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
@@ -1260,12 +1295,6 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
         is_org,
         enabled.then_some(crate::block_text::NUMBERED_LIST_TYPE),
     )
-}
-
-/// Clear the source fold when an outline operation reveals the new parent.
-pub fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
-    block_regions::edit(raw, is_org, block_regions::Edit::Fold { value: None })
-        .map_err(|_| Refusal::Unparseable)
 }
 
 /// The hidden text of an empty block a pasted forest may replace: its editor
@@ -1937,5 +1966,129 @@ mod tests {
                 .unwrap(),
             ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
         );
+    }
+
+    #[test]
+    fn join_session_replaces_history_canonically_without_resurrection_or_layout_jump() {
+        let id = "11111111-1111-4111-8111-111111111111";
+        let old = ":LOGBOOK:\nCLOCK: [2026-10-20 Tue 08:00:00]\n:END:";
+        let new = ":LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n:END:";
+        let third = ":LOGBOOK:\nCLOCK: [2026-10-22 Thu 10:00:00]\n:END:";
+
+        for is_org in [false, true] {
+            let props = if is_org {
+                format!(":PROPERTIES:\n:id: {id}\n:END:")
+            } else {
+                format!("id:: {id}")
+            };
+            let raw0 = format!("DOING x\n{props}\n{old}");
+            let s0 = split(&raw0, is_org, &HidePolicy::Builtin);
+            assert!(s0.hidden.contains("2026-10-20"));
+
+            // Keystroke 1: typed drawer after body -> canonical M2 layout, replaced=true.
+            let vis1 = format!("DOING x\nbody\n{new}");
+            let (raw1, rep1, typed1) = join_session(
+                &vis1,
+                &s0.hidden,
+                is_org,
+                &raw0,
+                &HidePolicy::Builtin,
+                false,
+            )
+            .unwrap();
+            assert_eq!(raw1, format!("DOING x\n{props}\n{new}\nbody"));
+            assert!(rep1);
+            assert!(typed1);
+
+            // Keystroke 2: body edit with stale hidden still containing old LOGBOOK stays canonical.
+            let vis2 = format!("DOING x\nbody2\n{new}");
+            let (raw2, rep2, typed2) =
+                join_session(&vis2, &s0.hidden, is_org, &raw1, &HidePolicy::Builtin, rep1).unwrap();
+            assert_eq!(raw2, format!("DOING x\n{props}\n{new}\nbody2"));
+            assert!(rep2);
+            assert!(typed2);
+
+            // Keystroke 3: breaking `:END:` with stale hidden neither resurrects old clock nor duplicates new.
+            let vis3 = format!("{vis1} suffix");
+            let (raw3, rep3, typed3) =
+                join_session(&vis3, &s0.hidden, is_org, &raw2, &HidePolicy::Builtin, rep2).unwrap();
+            assert!(!raw3.contains("2026-10-20"));
+            assert_eq!(raw3.matches("2026-10-21").count(), 1);
+            assert!(raw3.contains(id));
+            assert!(rep3);
+            assert!(!typed3);
+
+            // Keystroke 4: restoring `:END:` roundtrips canonically.
+            let s3 = split(&raw3, is_org, &HidePolicy::Builtin);
+            let (raw4, rep4, typed4) =
+                join_session(&vis1, &s3.hidden, is_org, &raw3, &HidePolicy::Builtin, rep3).unwrap();
+            assert_eq!(raw4, raw1);
+            assert!(rep4);
+            assert!(typed4);
+
+            // Keystroke 5: two drawers merge canonically into one drawer.
+            let vis5 = format!("DOING x\nbody\n{new}\n{third}");
+            let (raw5, _, _) =
+                join_session(&vis5, &s0.hidden, is_org, &raw4, &HidePolicy::Builtin, rep4).unwrap();
+            assert_eq!(
+                raw5,
+                format!("DOING x\n{props}\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\nCLOCK: [2026-10-22 Thu 10:00:00]\n:END:\nbody")
+            );
+
+            // Paste-identical-drawer (`next === raw`) then break `:END:` with stale hidden: no duplication.
+            let vis_same = format!("DOING x\n{old}");
+            let (same1, same_rep, _) = join_session(
+                &vis_same,
+                &s0.hidden,
+                is_org,
+                &raw0,
+                &HidePolicy::Builtin,
+                false,
+            )
+            .unwrap();
+            assert_eq!(same1, raw0);
+            assert!(same_rep);
+            let (same2, _, _) = join_session(
+                &format!("{vis_same} suffix"),
+                &s0.hidden,
+                is_org,
+                &same1,
+                &HidePolicy::Builtin,
+                same_rep,
+            )
+            .unwrap();
+            assert_eq!(same2.matches("2026-10-20").count(), 1);
+
+            // Block WITHOUT prior LOGBOOK keeps non-M2 typed layout (`replaced = false`).
+            let no_prior = format!("DOING x\n{props}");
+            let sn = split(&no_prior, is_org, &HidePolicy::Builtin);
+            let (rawn, repn, typedn) = join_session(
+                &vis1,
+                &sn.hidden,
+                is_org,
+                &no_prior,
+                &HidePolicy::Builtin,
+                false,
+            )
+            .unwrap();
+            assert!(!repn);
+            assert!(typedn);
+            assert!(rawn.find("body").unwrap() < rawn.find(":LOGBOOK:").unwrap());
+
+            // Fenced literal `:LOGBOOK:` retains hidden history.
+            let fenced = format!("DOING x\n```\n{new}\n```");
+            let (rawf, repf, typedf) = join_session(
+                &fenced,
+                &s0.hidden,
+                is_org,
+                &raw0,
+                &HidePolicy::Builtin,
+                false,
+            )
+            .unwrap();
+            assert!(!repf);
+            assert!(!typedf);
+            assert!(rawf.contains("2026-10-20"));
+        }
     }
 }

@@ -207,7 +207,7 @@ export function tabDropTargetAt(
   }
   const pane = el.closest("[data-pane-id]") as HTMLElement | null;
   const paneId = pane?.dataset.paneId;
-  if (!pane || !paneId || paneId === "pdf") return null;
+  if (!pane || !paneId) return null;
   const rect = pane.getBoundingClientRect();
   // The strip keeps its reorder/append meaning. Start the top split band
   // directly below it, so every pane has a reachable top edge (GH #499).

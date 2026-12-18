@@ -1,8 +1,9 @@
 //! Metadata rows that mldoc folds into a final quote (GH #721, #895): the
 //! kernel still owns them (regions) and the render AST drops them.
 
-use crate::block_regions::{line_ranges, raw_range, trimmed_range, BlockRegions, Property, Range};
+use crate::block_regions::{raw_range, trimmed_range, BlockRegions, Property, Range};
 use crate::block_text::Coords;
+use crate::property_keys::same_field;
 use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Inline};
 
@@ -17,17 +18,30 @@ use lsdoc::ast::{Block, Inline};
 /// unquoted rows of the block's last quote (a `>` line stops the scan, so quoted
 /// content is never touched), and only when nothing but accepted property nodes
 /// follows the quote. O(bytes of those trailing rows).
+#[inline(never)]
 pub(crate) fn add_regions(raw: &str, blocks: &[Block], at: Positions, out: &mut BlockRegions) {
-    let mut found = rows(raw, blocks, at);
+    let found = rows(raw, blocks, at);
     if found.is_empty() {
         return;
     }
-    let region = Range(found[0].line.0, found.last().unwrap().line.1);
-    for p in &mut found {
-        p.region = out.property_regions.len();
+    let region = out.property_regions.len();
+    out.property_regions
+        .push(Range(found[0].0 .0, found.last().unwrap().0 .1));
+    for (line, key_range, value_range) in found {
+        let key = key_range.slice(raw);
+        out.properties.push(Property {
+            key: key.to_string(),
+            value: value_range.slice(raw).to_string(),
+            line,
+            key_range,
+            value_range,
+            region,
+            primary: true,
+            directive: false,
+            applicable: true,
+            sheet_field: key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR),
+        });
     }
-    out.property_regions.push(region);
-    out.properties.extend(found);
     crate::block_regions::sort_by_start(&mut out.properties, |p| p.line.0);
 }
 
@@ -63,9 +77,8 @@ pub fn extend_author_facet(properties: &mut Vec<(String, String)>, regions: &Blo
     );
 }
 
-/// The swallowed rows of [`add_regions`], in source order
-/// (`region` unset).
-fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
+/// The swallowed `(line, key, value)` ranges of [`add_regions`], in source order.
+fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<(Range, Range, Range)> {
     let Some(quote) = blocks
         .iter()
         .rposition(|b| !matches!(b, Block::Properties { .. }))
@@ -79,46 +92,39 @@ fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
     let Some(range) = raw_range(raw, quote, Coords::Block(positions)) else {
         return Vec::new();
     };
-    let mut found: Vec<Property> = Vec::new();
-    let lines = line_ranges(raw, range);
-    for line in lines.iter().rev() {
-        let t = trimmed_range(raw, *line);
+    let (mut found, slice, mut end) = (Vec::new(), range.slice(raw), range.1 - range.0);
+    while end > 0 {
+        let prev = end;
+        end = slice[..end - usize::from(slice.as_bytes()[end - 1] == b'\n')]
+            .rfind('\n')
+            .map_or(0, |p| p + 1);
+        let line = Range(range.0 + end, range.0 + prev);
+        let t = trimmed_range(raw, line);
         let s = t.slice(raw);
         if s.is_empty() && found.is_empty() {
             continue;
         }
-        if s.starts_with('>') {
-            break;
-        }
-        let row = s.split_once("::").filter(|(key, value)| {
-            (value.is_empty() || value.starts_with(' '))
-                && SWALLOWED_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key))
-        });
-        let Some((key, _)) = row else {
-            // The first ordinary row above the swallowed ones ends the run.
+        let Some((kr, vr)) = (!s.starts_with('>'))
+            .then(|| lsdoc::markdown_property_line(s))
+            .flatten()
+            .filter(|(k, _)| {
+                k.start == 0
+                    && SWALLOWED_KEYS
+                        .iter()
+                        .any(|w| w.eq_ignore_ascii_case(&s[k.clone()]))
+            })
+        else {
+            end = prev;
             break;
         };
         let ks = t.0;
-        let value_range = trimmed_range(raw, Range(ks + key.len() + 2, t.1));
-        found.push(Property {
-            key: key.to_string(),
-            value: value_range.slice(raw).to_string(),
-            line: *line,
-            key_range: Range(ks, ks + key.len()),
-            value_range,
-            region: 0,
-            primary: true,
-            directive: false,
-            applicable: true,
-            sheet_field: key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR),
-        });
+        found.push((
+            line,
+            Range(ks + kr.start, ks + kr.end),
+            trimmed_range(raw, Range(ks + vr.start, ks + vr.end)),
+        ));
     }
-    // A quote needs at least one quoted row above the rows it swallowed.
-    let content = lines
-        .iter()
-        .filter(|l| !trimmed_range(raw, **l).slice(raw).is_empty())
-        .count();
-    if found.len() >= content {
+    if slice[..end].trim().is_empty() {
         return Vec::new();
     }
     found.reverse();
@@ -138,8 +144,6 @@ pub(crate) struct QuoteTail {
     /// Start of the line the block's FIRST non-property node opens on, when that
     /// node is itself a quote: the block has no title, its first line is quoted.
     pub titleless: Option<usize>,
-    /// Line ranges of the swallowed built-in rows ([`SWALLOWED_KEYS`]).
-    pub swallowed: Vec<Range>,
 }
 
 /// The quote facts of one raw Markdown block, or `None` when it has no
@@ -173,32 +177,27 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
         .iter()
         .rfind(|b| !matches!(b, Block::Properties { .. }))
         .and_then(quote_line);
-    if start.is_none() && titleless.is_none() {
-        return None;
-    }
-    Some(QuoteTail {
-        start,
-        titleless,
-        swallowed: rows(raw, blocks, at).iter().map(|p| p.line).collect(),
-    })
+    (start.is_some() || titleless.is_some()).then_some(QuoteTail { start, titleless })
 }
 
-/// The lines of the swallowed rows whose key is `key`, empty unless `key` is one
-/// of [`SWALLOWED_KEYS`] (so an ordinary property edit never parses).
-pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
-    if !SWALLOWED_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key)) {
+/// The swallowed `(line, key, value)` ranges of `raw`'s final quote.
+pub(crate) fn swallowed(raw: &str) -> Vec<(Range, Range, Range)> {
+    if !raw.contains('>') {
         return Vec::new();
     }
-    let Some(tail) = quote_tail(raw) else {
+    let text = BlockText::titled(raw, Format::Markdown);
+    rows(raw, text.tree(), text.positions())
+}
+
+/// The lines of the swallowed rows whose field is `key`, empty unless
+/// `key` is one of [`SWALLOWED_KEYS`] (so an ordinary property edit never parses).
+pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
+    if !SWALLOWED_KEYS.iter().any(|k| same_field(k, key)) {
         return Vec::new();
-    };
-    tail.swallowed
+    }
+    swallowed(raw)
         .into_iter()
-        .filter(|line| {
-            let t = trimmed_range(raw, *line).slice(raw);
-            t.split_once("::")
-                .is_some_and(|(k, _)| k.eq_ignore_ascii_case(key))
-        })
+        .filter_map(|(l, k, _)| same_field(k.slice(raw), key).then_some(l))
         .collect()
 }
 
@@ -209,11 +208,10 @@ pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
 pub fn strip_swallowed_rows(raw: &str, text: &mut BlockText) {
     let positions = text.positions();
     let blocks = text.tree_mut();
-    let found = rows(raw, blocks, positions);
-    let Some(first) = found.first() else {
+    let Some(&(first, _, _)) = rows(raw, blocks, positions).first() else {
         return;
     };
-    let start = trimmed_range(raw, first.line).0;
+    let start = trimmed_range(raw, first).0;
     let Some(Block::Quote { children, .. }) = blocks
         .iter_mut()
         .rev()
@@ -282,7 +280,7 @@ mod tests {
         );
         let found = rows(raw, blocks, text.positions());
         assert_eq!(
-            found.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(),
+            found.iter().map(|r| r.1.slice(raw)).collect::<Vec<_>>(),
             ["collapsed"],
             "{raw:?}"
         );

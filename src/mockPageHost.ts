@@ -48,7 +48,6 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       text: page ? { kind: "page", dto: { ...page, rev } } : { kind: "no-file" } };
   };
   const admit = (id: number) => { nextId = Math.max(nextId, id + 1); };
-  const deleted = (ok: boolean) => ok ? "applied" as const : "refused" as const;
   return {
     async createWrittenPage(name) {
       const session = graph.current();
@@ -103,12 +102,12 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     // so another file of the same name (a Markdown and an Org page, a day's
     // two journals) is never taken.
     async pageDelete(_session, name, kind, expectedPath) {
-      return request("refused" as const, async (s) => deleted(await s.deleteName(name, kind, expectedPath)));
+      return request("refused" as const, (s) => s.deleteName(name, kind, expectedPath));
     },
     async pageDeleteFile(_session, path, baseRev) {
       const [, session, version] = /^preview-(\d+)-(\d+)$/.exec(baseRev) ?? [];
       return request("refused" as const, async (s) =>
-        Number(session) === s.session ? deleted(await s.deleteFile(path, Number(version))) : "refused");
+        Number(session) === s.session ? s.deleteFile(path, Number(version)) : "refused");
     },
     async pageWait(_session, needs) {
       return request<Awaited<ReturnType<Backend["pageWait"]>>>(false, async (s) => {

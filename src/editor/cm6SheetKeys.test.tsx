@@ -42,7 +42,7 @@ for (const view of ["table", "board"]) it.each([
       block("last", "Last"),
     ])])]),
   ] });
-  const cell = { gridId: "table", row: 0, col: 0 };
+  const cell = { gridId: "table", surfaceId: "main", row: 0, col: 0 };
   startEditing(id, key === "ArrowDown" ? Number.MAX_SAFE_INTEGER : 0, cellOwner(cell));
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <SheetCellContext.Provider value={cell}><Cm6BlockEditor id={id} surface="main" scope={null} /></SheetCellContext.Provider>, root);

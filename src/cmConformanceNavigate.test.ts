@@ -69,9 +69,13 @@ function sorted(v: unknown): unknown {
 async function runCase(c: Case): Promise<string[]> {
   backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   await (await import("./render/parse")).initParser();
+  const { GRAPH_CONFIG_DEFAULTS } = await import("./graphConfigDefaults.gen");
   const journal = await import("./journal");
   // graph.ts: setJournalFormats(meta.journal_page_title_format, meta.journal_file_name_format).
-  journal.setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
+  journal.setJournalFormats(
+    c.journalTitleFormat ?? GRAPH_CONFIG_DEFAULTS.journal_page_title_format,
+    c.journalFileFormat ?? GRAPH_CONFIG_DEFAULTS.journal_file_name_format,
+  );
   const index = await import("./pageIndex");
   const names = await import("./names");
   // Each graph gets fresh inventory state without reinitializing the module tree.

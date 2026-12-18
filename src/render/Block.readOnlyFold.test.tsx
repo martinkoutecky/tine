@@ -6,6 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
 import { Block, CollapseSurfaceContext } from "./BlockView";
+import { clearResultFolds, resultView } from "../actions";
 import { createQueryFold } from "../components/macroFold";
 import { createRoot } from "solid-js";
 
@@ -46,9 +47,10 @@ it.each([false, true])("read-only fold toggles both ways without document or bac
       children: [{ id: "child", raw: "Hidden child", collapsed: false, children: [] }] }] });
   const before = JSON.stringify(doc);
   const host = document.createElement("div"); document.body.append(host);
-  const surfaceToggle = vi.fn();
+  const surfaceDefault = vi.fn((_id: string, stored: boolean) => stored);
+  const surface = resultView({ defaultFold: surfaceDefault });
   const mount = () => render(() => secondary
-    ? <CollapseSurfaceContext.Provider value={{ collapsed: (_id, stored) => stored, toggle: surfaceToggle, setMany: surfaceToggle }}><Block id="parent" /></CollapseSurfaceContext.Provider>
+    ? <CollapseSurfaceContext.Provider value={surface}><Block id="parent" /></CollapseSurfaceContext.Provider>
     : <Block id="parent" />, host);
   let dispose = mount();
   try {
@@ -63,9 +65,9 @@ it.each([false, true])("read-only fold toggles both ways without document or bac
     dispose(); dispose = mount(); // leaving and returning to a page retains the view fold
     expect(host.textContent).toContain("Hidden child");
     expect(JSON.stringify(doc)).toBe(before);
-    expect(surfaceToggle).not.toHaveBeenCalled();
+    expect(surfaceDefault).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalled();
     bumpGraphEpoch(); // a fresh graph session restores the authored state
     expect(host.textContent).not.toContain("Hidden child");
-  } finally { dispose(); }
+  } finally { clearResultFolds(surface); dispose(); }
 });

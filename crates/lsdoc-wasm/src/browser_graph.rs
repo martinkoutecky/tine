@@ -81,7 +81,7 @@ impl BrowserGraph {
 
     /// The config read problem of the desktop `load_graph` answer, or null.
     pub fn config_problem_json(&self) -> Result<String, JsValue> {
-        wire(tine_graph_features::config_problem::config_problem(
+        wire(tine_interface::config_problem::config_problem(
             self.view.config(),
         ))
     }
@@ -410,8 +410,12 @@ impl BrowserGraph {
     /// a stale version, or no page file at `key`. Cost: one page lookup and
     /// the incremental capture of the deleted path.
     pub fn delete_file_json(&mut self, key: &str, version: u64) -> Result<String, JsValue> {
-        if !self.admits(key, version) || self.view.page(&PageId::from(key)).is_none() {
+        let id = PageId::from(key);
+        if !self.admits(key, version) || self.view.page(&id).is_none() {
             return wire(serde_json::json!({ "refused": { "reason": "not-admitted" } }));
+        }
+        if self.view.page_read_only(&id) {
+            return wire(serde_json::json!({ "refused": { "reason": "read-only" } }));
         }
         let deleted = vec![(key.to_owned(), None)];
         let change = self.view.replace_files(deleted).map_err(js_error)?;
@@ -452,6 +456,9 @@ impl BrowserGraph {
                 stale("stale page target".to_owned())
             }
             Ok(None) => wire(serde_json::json!({ "deleted": null })),
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                wire(serde_json::json!({ "refused": { "reason": "read-only" } }))
+            }
             Err(error) => stale(error.to_string()),
         }
     }
@@ -657,4 +664,144 @@ fn wire(answer: impl Serialize) -> Result<String, JsValue> {
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
+}
+
+#[cfg(test)]
+mod delete_refusal_harness {
+    include!("delete_refusal_harness_tests.rs");
+}
+
+#[cfg(test)]
+mod delete_refusal_tests {
+    use super::*;
+
+    fn parse(raw: Result<String, JsValue>) -> serde_json::Value {
+        serde_json::from_str(&raw.expect("json reply")).expect("valid json")
+    }
+
+    #[test]
+    fn browser_delete_refuses_read_only_org_bad_config_and_guide_cases_while_keeping_ordinary_deletes(
+    ) {
+        let ro_org = b"* a\n*** skipped-level\n".to_vec();
+        let ed_org = b"#+TITLE: Editable\n* one\n".to_vec();
+        let copy = b"title:: tine-guide/Tine Guide\n- user copy\n".to_vec();
+        let user_guide_prefixed = b"- user notes\n".to_vec();
+        let mut g = open(
+            vec![
+                ("pages/note.md".into(), b"- note\n".to_vec()),
+                ("pages/ed.org".into(), ed_org),
+                ("pages/ro.org".into(), ro_org),
+                ("pages/tine-guide%2FTine Guide.md".into(), copy.clone()),
+                ("pages/Tine-Guide%2Fnotes.md".into(), user_guide_prefixed),
+            ],
+            None,
+            true,
+        )
+        .unwrap();
+
+        // Read-only Org refused by name and by file; file stays.
+        let r_name = parse(g.delete_page_json("ro", false, Some("pages/ro.org".into())));
+        assert_eq!(r_name["refused"]["reason"], "read-only");
+        let r_file = parse(g.delete_file_json("pages/ro.org", g.version("pages/ro.org")));
+        assert_eq!(r_file["refused"]["reason"], "read-only");
+        assert!(g.view.page(&PageId::from("pages/ro.org")).is_some());
+
+        // Bundled Guide spellings (exact and case-folded H4.3) refuse and keep user copy.
+        for guide_name in [
+            "Tine-guide/Tine Guide",
+            "TINE-GUIDE/Tine Guide",
+            "Tine-Guide/Tine Guide",
+        ] {
+            for exp in [None, Some("pages/tine-guide%2FTine Guide.md".to_owned())] {
+                let r = parse(g.delete_page_json(guide_name, false, exp));
+                assert_eq!(r["refused"]["reason"], "read-only", "{guide_name}");
+                assert!(g
+                    .view
+                    .page(&PageId::from("pages/tine-guide%2FTine Guide.md"))
+                    .is_some());
+            }
+        }
+
+        // A6d (N1): user's own page with non-lowercase Guide prefix refuses by name,
+        // stays deletable by exact file.
+        let r_n1 = parse(g.delete_page_json(
+            "Tine-Guide/notes",
+            false,
+            Some("pages/Tine-Guide%2Fnotes.md".into()),
+        ));
+        assert_eq!(r_n1["refused"]["reason"], "read-only");
+        assert!(g
+            .view
+            .page(&PageId::from("pages/Tine-Guide%2Fnotes.md"))
+            .is_some());
+        let ok_n1 = parse(g.delete_file_json(
+            "pages/Tine-Guide%2Fnotes.md",
+            g.version("pages/Tine-Guide%2Fnotes.md"),
+        ));
+        assert!(ok_n1.get("deleted").is_some(), "{ok_n1}");
+        assert!(g
+            .view
+            .page(&PageId::from("pages/Tine-Guide%2Fnotes.md"))
+            .is_none());
+
+        // User's own copy deletes cleanly as `tine-guide/Tine Guide`.
+        let ok_copy = parse(g.delete_page_json(
+            "tine-guide/Tine Guide",
+            false,
+            Some("pages/tine-guide%2FTine Guide.md".into()),
+        ));
+        assert!(ok_copy.get("deleted").is_some(), "{ok_copy}");
+        assert!(g
+            .view
+            .page(&PageId::from("pages/tine-guide%2FTine Guide.md"))
+            .is_none());
+
+        // Ordinary editable .md and .org delete cleanly.
+        assert!(
+            parse(g.delete_page_json("note", false, Some("pages/note.md".into())))
+                .get("deleted")
+                .is_some()
+        );
+        assert!(
+            parse(g.delete_file_json("pages/ed.org", g.version("pages/ed.org")))
+                .get("deleted")
+                .is_some()
+        );
+
+        // Unreadable config refuses both doors and keeps the page.
+        let mut bad_cfg = open(
+            vec![
+                ("logseq/config.edn".into(), b"\xff\xfe".to_vec()),
+                ("pages/note.md".into(), b"- keep\n".to_vec()),
+            ],
+            None,
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            parse(bad_cfg.delete_page_json("note", false, Some("pages/note.md".into())))["refused"]
+                ["reason"],
+            "read-only"
+        );
+        assert_eq!(
+            parse(bad_cfg.delete_file_json("pages/note.md", bad_cfg.version("pages/note.md")))
+                ["refused"]["reason"],
+            "read-only"
+        );
+        assert!(bad_cfg.view.page(&PageId::from("pages/note.md")).is_some());
+
+        // Non-editable view refuses with read-only.
+        let mut ro_view = open(
+            vec![("pages/note.md".into(), b"- keep\n".to_vec())],
+            None,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            parse(ro_view.delete_file_json("pages/note.md", ro_view.version("pages/note.md")))
+                ["refused"]["reason"],
+            "read-only"
+        );
+        assert!(ro_view.view.page(&PageId::from("pages/note.md")).is_some());
+    }
 }

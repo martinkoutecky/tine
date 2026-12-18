@@ -817,22 +817,24 @@ pub fn serialize_with(doc: &Document, opts: &SerializeOpts) -> String {
     s
 }
 
-fn emit_block(block: &DocBlock, level: usize, unit: &str, out: &mut Vec<String>) {
-    let ind = unit.repeat(level);
-    let mut lines = block.raw.split('\n');
-    let first = lines.next().unwrap_or("");
-    if first.is_empty() {
-        out.push(format!("{ind}-"));
-    } else {
-        out.push(format!("{ind}- {first}"));
-    }
-    for line in lines {
-        if line.is_empty() {
-            out.push(String::new());
+/// Physical line parts `[prefix, marker, body]` of a Markdown bulleted block
+/// at indent `prefix`: line 0 is `"-"` or `"- first"`, continuations are
+/// `""` for blank lines or `"{prefix}  {line}"`. Callers concatenate on demand.
+#[inline]
+pub fn block_lines<'a>(raw: &'a str, prefix: &'a str) -> impl Iterator<Item = [&'a str; 3]> + 'a {
+    raw.split('\n').enumerate().map(move |(j, line)| {
+        if j == 0 {
+            [prefix, if line.is_empty() { "-" } else { "- " }, line]
+        } else if line.is_empty() {
+            ["", "", ""]
         } else {
-            out.push(format!("{ind}  {line}"));
+            [prefix, "  ", line]
         }
-    }
+    })
+}
+
+fn emit_block(block: &DocBlock, level: usize, unit: &str, out: &mut Vec<String>) {
+    out.extend(block_lines(&block.raw, &unit.repeat(level)).map(|p| p.concat()));
     for child in &block.children {
         emit_block(child, level + 1, unit, out);
     }

@@ -106,17 +106,10 @@ impl DocBlock {
                 block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
             let mut scheduled = None;
             let mut deadline = None;
-            for token in planning
-                .into_iter()
-                .filter(|token| token.top_level && token.canonical_keyword)
-            {
-                let slot = if token.kind == "Scheduled" {
-                    &mut scheduled
-                } else {
-                    &mut deadline
-                };
-                if slot.is_none() {
-                    *slot = token.value;
+            for token in planning.into_iter().filter(|token| token.facet) {
+                match token.kind {
+                    "Scheduled" => scheduled = token.value,
+                    _ => deadline = token.value,
                 }
             }
             let mut properties = crate::block_text::declared_properties(&text)

@@ -36,6 +36,9 @@ mod page_prop_tests;
 #[path = "owner_tests/page_tests.rs"]
 mod page_tests;
 
+#[path = "owner_tests/delete_refusal_harness.rs"]
+mod delete_refusal_harness;
+
 #[path = "owner_tests/rename_date_tests.rs"]
 mod rename_dates;
 

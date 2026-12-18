@@ -300,6 +300,39 @@ describe("TabBar pointer tab drag", () => {
     dispose();
   });
 
+  it("drops on a mounted pane whose id is literally pdf just like any other pane", () => {
+    restorePaneLayout(
+      {
+        kind: "split",
+        dir: "row",
+        ratio: 0.5,
+        children: [{ kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pdf" }],
+      },
+      new Map([["main", pageSnapshot(["A", "B"])], ["pdf", pageSnapshot(["X"])]]),
+      "main",
+    );
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <PaneTree node={layoutRoot()} path={[]} />, root);
+    const dragged = tab(root, "main", 1);
+    const targetPane = root.querySelector('[data-pane-id="pdf"]') as HTMLElement;
+    const body = root.querySelector('[data-pane-id="pdf"] .pane-main-content') as HTMLElement;
+    setRect(targetPane, 100, 0, 300, 300);
+    const prevElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => body;
+    try {
+      dragged.dispatchEvent(pointer("pointerdown", 70, 10));
+      window.dispatchEvent(pointer("pointermove", 240, 140));
+      window.dispatchEvent(pointer("pointerup", 240, 140, { buttons: 0 }));
+      expect(namesForPane("main")).toEqual(["A"]);
+      expect(namesForPane("pdf")).toEqual(["X", "B"]);
+      expect(tabRoute(paneRouter("pdf").activeTab())).toMatchObject({ kind: "page", name: "B" });
+    } finally {
+      document.elementFromPoint = prevElementFromPoint;
+      dispose();
+    }
+  });
+
   it.each(["top", "right"] as const)("GH #499: the %s content-edge preview matches the resulting local split", (side) => {
     const { root, dispose } = renderSplit(["A", "B"], ["X"]);
     const target = root.querySelector('[data-pane-id="pane-2"]')!;

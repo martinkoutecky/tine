@@ -1007,10 +1007,12 @@ fn indent(cx: &mut Cx, keys: &[Key]) -> Result<(), Reason> {
     if !all_fit(keys, |k| tx.subtree_fits(k, Some(&new_parent)))? {
         return Err(Reason::DepthCap);
     }
-    let expanded = editor_text::raw_expanded(
+    let expanded = tine_text::block_regions::edit(
         &tx.block(&new_parent).ok_or(Reason::Incomplete)?.raw,
         format.is_org(),
-    )?;
+        tine_text::block_regions::Edit::Fold { value: None },
+    )
+    .map_err(|_| Reason::Unparseable)?;
     for k in keys {
         tx.detach(k)?;
     }

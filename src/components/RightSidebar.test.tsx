@@ -16,6 +16,9 @@ import { RightSidebar } from "./RightSidebar";
 import * as ui from "../ui";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
 import { current, open } from "../navigation";
+import { mainPaneRouter } from "../navigation/router";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
+import { PageView } from "./Page";
 import { openAsLoaded } from "./hostConflict.test.support";
 
 const page: PageDto = {
@@ -107,13 +110,13 @@ it("replaces every admitted page of the same kind and spelling on placement and 
   const other = { ...card, name: "Other" };
   const chosen = { ...card, path: "chosen.md" };
   setRightSidebar([...owners, other]);
-  ui.placeSidebarPage(chosen);
+  ui.placeSidebarCard(chosen);
   expect(rightSidebar()).toEqual([{ ...chosen, collapsed: false }, other]);
 
   const pending = { ...card, written: true } as const;
   setRightSidebar([...owners, other, pending]);
   expect(ui.claimSidebarSlot(pending, chosen)).toBe(true);
-  ui.placeSidebarPage(chosen, pending);
+  ui.placeSidebarCard(chosen, pending);
   expect(rightSidebar()).toEqual([other, chosen]);
 });
 
@@ -730,5 +733,300 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
 
   it("offers a caret for a page whose only block is its properties", async () => {
     await expectCaretAvailable(propertiesOnly);
+  });
+});
+
+describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
+  const settle = async (n = 25) => {
+    for (let i = 0; i < n; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  const mockRefsEmpty = () => {
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
+  };
+
+  it("C4: adopts externally retitled page card + pane and calls followPageIdentity once", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    const retitled: PageRead = {
+      name: "Retitled Org", kind: "page", title: "Retitled Org", id: "pages/org-sink.org", rev: "2", format: "org",
+      pre_block: null, blocks: [{ id: "b-c4", raw: "Body C4", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(retitled);
+    const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
+    resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+    mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Body C4"));
+      await settle();
+      expect(rightSidebar()).toEqual([{ kind: "page", name: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
+      expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Retitled Org", path: "pages/org-sink.org" });
+      expect(follow).toHaveBeenCalledTimes(1);
+    } finally { dispose(); }
+  });
+
+  it("C4e: editing an adopted sidebar card writes to the adopted physical file", async () => {
+    const host = await bindTestHost();
+    openAsLoaded(host);
+    mockRefsEmpty();
+    const retitled: PageRead = {
+      name: "Retitled Org", kind: "page", title: "Retitled Org", id: "pages/org-sink.org", rev: "2", format: "org",
+      pre_block: null, blocks: [{ id: "b-c4e", raw: "Body C4e", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(retitled);
+    const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
+    const submitted: { key: string; name: string; raw: string | null }[] = [];
+    const origSubmit = backend().pageSubmit.bind(backend());
+    vi.spyOn(backend(), "pageSubmit").mockImplementation(async (...args) => {
+      submitted.push({ key: args[2], name: args[3].name, raw: args[3].blocks[0]?.raw ?? null });
+      return origSubmit(...args);
+    });
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <RightSidebar />, root);
+    try {
+      const wrapper = await vi.waitFor(() => {
+        const el = root.querySelector<HTMLElement>(".rs-item-body .block-content-wrapper");
+        expect(el?.textContent).toContain("Body C4e");
+        return el!;
+      });
+      wrapper.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      wrapper.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      wrapper.click();
+      const editor = await vi.waitFor(() => {
+        const found = maybeEditorIn(root.querySelector(".rs-item-body")!);
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      editor.input("Body C4e!", undefined, { inputType: "insertText", data: "!" });
+      endEdit("blur");
+      await expect(flushAll()).resolves.toBe(true);
+      expect(submitted).toEqual([{ key: "pages/org-sink.org", name: "Retitled Org", raw: "Body C4e!" }]);
+      expect(follow).toHaveBeenCalledTimes(1);
+    } finally { dispose(); }
+  });
+
+  it("C5: adopts path-pinned case spelling without writing config", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    const canonical: PageRead = {
+      name: "Formula1", kind: "page", title: "Formula1", id: "pages/Formula1.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "b-c5", raw: "Body C5", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(canonical);
+    const follow = vi.spyOn(backend(), "followPageIdentity");
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Body C5"));
+      await settle();
+      expect(rightSidebar()).toEqual([{ kind: "page", name: "Formula1", pageKind: "page", path: "pages/Formula1.md" }]);
+      expect(follow).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+
+  it("C6: corrects a pathless page card kind while leaving a pathed twin untouched", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    const diskPage: PageRead = {
+      name: "2026-06-12", kind: "page", title: "2026-06-12", id: "pages/2026-06-12.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "b-c6", raw: "Body C6", collapsed: false, children: [] }],
+    };
+    const twinDisk: PageRead = {
+      name: "2026-06-12", kind: "journal", title: "2026-06-12", id: "journals/2026_06_12.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "b-c6t", raw: "Twin C6", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPage").mockResolvedValue(diskPage);
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(twinDisk);
+    const follow = vi.spyOn(backend(), "followPageIdentity");
+    const pathedTwin = { kind: "page" as const, name: "2026-06-12", pageKind: "journal" as const, path: "journals/2026_06_12.md" };
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "2026-06-12", pageKind: "journal" }, pathedTwin] });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Body C6"));
+      await settle();
+      expect(rightSidebar()).toEqual([
+        { kind: "page", name: "2026-06-12", pageKind: "page" },
+        pathedTwin,
+      ]);
+      expect(follow).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+
+  it("C10-C12: block cards share adoptPageRead for retitle, path-case, and pathless kind", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    // C10: block card retitle
+    const retitled: PageRead = {
+      name: "Retitled Org", kind: "page", title: "Retitled Org", id: "pages/org-sink.org", rev: "2", format: "org",
+      pre_block: null, blocks: [{ id: "u-c10", raw: "Block C10", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(retitled);
+    const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
+    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c10", page: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    let root = document.createElement("div");
+    document.body.appendChild(root);
+    let dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Block C10"));
+      await settle();
+      expect(rightSidebar()).toEqual([{ kind: "block", uuid: "u-c10", page: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
+      expect(follow).toHaveBeenCalledTimes(1);
+    } finally { dispose(); }
+
+    // C11: block card path-case without config write
+    vi.restoreAllMocks();
+    resetStore();
+    document.body.innerHTML = "";
+    await bindTestHost();
+    mockRefsEmpty();
+    const canonical: PageRead = {
+      name: "Formula1", kind: "page", title: "Formula1", id: "pages/Formula1.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "u-c11", raw: "Block C11", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(canonical);
+    const followCase = vi.spyOn(backend(), "followPageIdentity");
+    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c11", page: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Block C11"));
+      await settle();
+      expect(rightSidebar()).toEqual([{ kind: "block", uuid: "u-c11", page: "Formula1", pageKind: "page", path: "pages/Formula1.md" }]);
+      expect(followCase).not.toHaveBeenCalled();
+    } finally { dispose(); }
+
+    // C12: block card pathless kind keeping pathed twin
+    vi.restoreAllMocks();
+    resetStore();
+    document.body.innerHTML = "";
+    await bindTestHost();
+    mockRefsEmpty();
+    const diskPage: PageRead = {
+      name: "2026-06-12", kind: "page", title: "2026-06-12", id: "pages/2026-06-12.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "u-c12", raw: "Block C12", collapsed: false, children: [] }],
+    };
+    const twinDisk: PageRead = {
+      name: "2026-06-12", kind: "journal", title: "2026-06-12", id: "journals/2026_06_12.md", rev: "2", format: "md",
+      pre_block: null, blocks: [{ id: "b-c12t", raw: "Twin C12", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPage").mockResolvedValue(diskPage);
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(twinDisk);
+    const followKind = vi.spyOn(backend(), "followPageIdentity");
+    const pathedTwin = { kind: "page" as const, name: "2026-06-12", pageKind: "journal" as const, path: "journals/2026_06_12.md" };
+    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c12", page: "2026-06-12", pageKind: "journal" }, pathedTwin] });
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    dispose = render(() => <RightSidebar />, root);
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain("Block C12"));
+      await settle();
+      expect(rightSidebar()).toEqual([
+        { kind: "block", uuid: "u-c12", page: "2026-06-12", pageKind: "page" },
+        pathedTwin,
+      ]);
+      expect(followKind).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+
+  it("C13: concurrent pane and sidebar retitle calls followPageIdentity once", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    const retitled: PageRead = {
+      name: "Retitled Org", kind: "page", title: "Retitled Org", id: "pages/org-sink.org", rev: "2", format: "org",
+      pre_block: null, blocks: [{ id: "b-c13", raw: "Body C13", collapsed: false, children: [] }],
+    };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(retitled);
+    const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
+    resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+    mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <><PageView /><RightSidebar /></>, root);
+    try {
+      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Retitled Org", path: "pages/org-sink.org" }));
+      await settle();
+      expect(rightSidebar()).toEqual([{ kind: "page", name: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
+      expect(root.textContent).toContain("Body C13");
+      expect(follow).toHaveBeenCalledTimes(1);
+    } finally { dispose(); }
+  });
+
+  it("C14 (H7): sidebar retitle during active pane edit keeps editor text intact with one working-set copy and zero writes", async () => {
+    await bindTestHost();
+    mockRefsEmpty();
+    const initial: PageRead = {
+      name: "org-sink", kind: "page", title: "org-sink", id: "pages/org-sink.org", rev: "1", format: "org",
+      pre_block: null, blocks: [{ id: "b-c14", raw: "Pane original C14", collapsed: false, children: [] }],
+    };
+    const retitled: PageRead = {
+      name: "Retitled Org", kind: "page", title: "Retitled Org", id: "pages/org-sink.org", rev: "2", format: "org",
+      pre_block: null, blocks: [{ id: "b-c14-ext", raw: "External retitled C14", collapsed: false, children: [] }],
+    };
+    let releaseSidebarRead!: (dto: PageRead) => void;
+    let calls = 0;
+    vi.spyOn(backend(), "getPageByPath").mockImplementation(() => {
+      calls++;
+      if (calls === 1) return Promise.resolve(initial);
+      if (calls === 2) return new Promise<PageRead>((resolve) => { releaseSidebarRead = resolve; });
+      return Promise.resolve(retitled);
+    });
+    const follow = vi.spyOn(backend(), "followPageIdentity");
+    const submit = vi.spyOn(backend(), "pageSubmit");
+    resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+    mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
+    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    const root = document.createElement("div");
+    const paneHost = document.createElement("div");
+    const sideHost = document.createElement("div");
+    root.append(paneHost, sideHost);
+    document.body.appendChild(root);
+    const disposePane = render(() => <PageView />, paneHost);
+    const disposeSide = render(() => <RightSidebar />, sideHost);
+    try {
+      await vi.waitFor(() => {
+        expect(paneHost.textContent).toContain("Pane original C14");
+        expect(typeof releaseSidebarRead).toBe("function");
+      });
+      const wrapper = paneHost.querySelector<HTMLElement>(".block-content-wrapper")!;
+      wrapper.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      wrapper.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      wrapper.click();
+      const editor = await vi.waitFor(() => {
+        const found = maybeEditorIn(paneHost);
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      const editedText = "Pane editing C14 unsaved";
+      editor.input(editedText, undefined, { inputType: "insertText", data: editedText });
+
+      releaseSidebarRead(retitled);
+      await settle();
+
+      expect(maybeEditorIn(paneHost)?.value()).toBe(editedText);
+      expect(doc.byId["b-c14"]?.raw).toBe(editedText);
+      expect(sideHost.querySelector(".rs-item-loading")?.textContent ?? null).toBeNull();
+      expect(doc.pages.filter((p) => p.id === "pages/org-sink.org").map((p) => p.name)).toEqual(["org-sink"]);
+      expect(follow).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+    } finally {
+      disposeSide();
+      disposePane();
+    }
   });
 });

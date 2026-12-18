@@ -1216,7 +1216,7 @@ answer: MailAnswer | null,
 notice: MailNotice, };
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
-export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
+export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "read-only" | "no-owner-lock" | "stale" | "uncertain" | "superseded";
 export type PagePathAnswer = { page: PageWire | null, source: PageReadSource | null, journal?: JournalDayRead, };
 export type PageReadSource = "disk" | "held-bytes" | "held-absent" | "held-unindexed";
 export type PageRefusal = { "reason": "invalid-target", 

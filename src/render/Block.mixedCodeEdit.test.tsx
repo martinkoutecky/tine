@@ -18,7 +18,7 @@ function mount(text = raw, caret = prefix.length, format: "md" | "org" = "md", s
     blocks: [{ id: "mixed", raw: text, collapsed: false, children: [] }] });
   startEditing("mixed", caret);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <SheetCellContext.Provider value={sheet ? { gridId: "grid", row: 0, col: 0 } : null}><Block id="mixed" /></SheetCellContext.Provider>, root);
+  const dispose = render(() => <SheetCellContext.Provider value={sheet ? { gridId: "grid", surfaceId: "main", row: 0, col: 0 } : null}><Block id="mixed" /></SheetCellContext.Provider>, root);
   return { ta: maybeEditorIn(root)!, dispose };
 }
 function key(ta: EditorDriver, name: string, shiftKey = false) {

@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nearestLink } from "./nearestLink";
 import { setFileNameFormat } from "../render/pageRefs";
 import { parseBlock } from "../render/parse";
+import type { Block } from "../render/ast";
+
+vi.mock("../render/parse", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("../render/parse")>();
+  return {
+    ...orig,
+    parseBlock: vi.fn((...args: Parameters<typeof orig.parseBlock>) => orig.parseBlock(...args)),
+  };
+});
 
 it("follows Org file links with the current codec even when the AST is cached", () => {
   const raw = "[[file:Ten___Child.org]] [[file:a.b.org]]";
@@ -103,4 +112,26 @@ it("maps Unicode source coordinates and reads accepted property values", () => {
   const raw = "é😀 see [[Page]]";
   expect(nearestLink(raw, 10, { format: "md" })).toMatchObject({ start: raw.indexOf("[["), end: raw.length, value: "Page" });
   expect(nearestLink("body\ncustom:: [[Property Page]]", 15, { format: "md" })).toMatchObject({ value: "Property Page" });
+});
+
+it("drops hand-built complex links with null link through urlDest (A9, A9b)", () => {
+  const mockBlock = (protocol: string | null, full: string): Block[] =>
+    [
+      {
+        kind: "paragraph",
+        inline: [
+          {
+            k: "link",
+            image: false,
+            url: { type: "complex", protocol, link: null },
+            full,
+            span: [0, full.length],
+          },
+        ],
+      },
+    ] as unknown as Block[];
+  vi.mocked(parseBlock).mockReturnValueOnce(mockBlock("x", "x://"));
+  expect(nearestLink("x://", 0, { includeUrls: true, format: "md" })).toBeNull();
+  vi.mocked(parseBlock).mockReturnValueOnce(mockBlock(null, "raw-full"));
+  expect(nearestLink("raw-full", 0, { includeUrls: true, format: "md" })).toBeNull();
 });

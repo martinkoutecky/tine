@@ -261,7 +261,7 @@ fn walk(blocks: &[DocBlock], level: usize, out: &mut Vec<Value>, config: &Config
 }
 
 fn is_properties_only(raw: &str) -> bool {
-    tine_text::page_header::is_page_header_candidate(raw)
+    tine_text::page_header::header_root(Some((raw, false)))
 }
 
 /// Test-side copy of `tine_store::query::document_alias_spellings` (crate

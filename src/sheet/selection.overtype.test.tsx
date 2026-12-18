@@ -26,6 +26,7 @@ describe("typing over a selected sheet cell (I-20)", () => {
     const cell = document.createElement("div");
     cell.className = "sheet-cell";
     cell.dataset.sheetGridId = "grid";
+    cell.dataset.sheetSurfaceId = "main";
     cell.dataset.row = "0";
     cell.dataset.col = "0";
     const element = document.createElement("textarea");
@@ -34,7 +35,7 @@ describe("typing over a selected sheet cell (I-20)", () => {
     document.body.append(cell);
     textarea = editorIn(cell);
     textarea.replaceText("A");
-    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
   });
   afterEach(() => {
     document.body.innerHTML = "";

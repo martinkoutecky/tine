@@ -137,7 +137,7 @@ describe("GH #813 web URI paste", () => {
     loadSingle(page("URI", [blk("uri", surface === "code" ? "```text\nkeep\n```" : "keep")]));
     startEditing("uri", surface === "code" ? "```text\n".length : 0);
     const native = vi.spyOn(backend(), "clipboardFiles");
-    const { root, dispose } = mount(() => <SheetCellContext.Provider value={surface === "sheet" ? { gridId: "grid", row: 0, col: 0 } : null}><Block id="uri" /></SheetCellContext.Provider>);
+    const { root, dispose } = mount(() => <SheetCellContext.Provider value={surface === "sheet" ? { gridId: "grid", surfaceId: "main", row: 0, col: 0 } : null}><Block id="uri" /></SheetCellContext.Provider>);
     try {
       const editor = maybeEditorIn(root)!;
       editor.select(0, 4);

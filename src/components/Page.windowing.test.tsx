@@ -2,8 +2,8 @@ import { fromRow } from "../names";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { createSignal } from "solid-js";
-import { CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
+import { CollapseSurfaceContext } from "../render/BlockView";
+import { clearResultFolds, copyIn, resultView, setFolds, type FoldView } from "../actions";
 import { backend } from "../backend";
 import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
@@ -46,10 +46,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function mount(count = 2000, nested = false, branched = false, collapse?: CollapseSurfaceApi) {
+async function mount(count = 2000, nested = false, branched = false, collapse?: FoldView, allFoldable = false) {
   vi.stubGlobal("IntersectionObserver", WindowObserver);
   const blocks = Array.from({ length: count }, (_, i) => ({
-    id: `window-${i}`, has_id: false, raw: `Row ${i} unique content`, children: i === 0 ? [{ id: "child", has_id: false, raw: "Child", children: [], collapsed: false }] : [], collapsed: false,
+    id: `window-${i}`, has_id: false, raw: `Row ${i} unique content`,
+    children: allFoldable || i === 0 ? [{ id: i === 0 ? "child" : `child-${i}`, has_id: false, raw: `Child ${i}`, children: [], collapsed: false }] : [],
+    collapsed: false,
   }));
   const dto = {
     id: "pages/Window.md", name: "Window", title: "Window", kind: "page" as const, pre_block: null,
@@ -109,6 +111,16 @@ it.each([false, true])("BIGLOAD-090: opening a 2,000-block page (read-only: %s) 
   } finally { dispose(); }
 });
 
+it.each([200, 1000, 2000])("opening a %i-child foldable page asks blockPageReadOnly at most once per drawn row", async (count) => {
+  const readOnlyAsks = vi.spyOn(documentApi, "blockPageReadOnly");
+  const { host, dispose } = await mount(count, true, false, undefined, true);
+  try {
+    const drawn = host.querySelectorAll(".ls-block").length;
+    expect(drawn).toBeLessThan(100);
+    expect(readOnlyAsks.mock.calls.length).toBeLessThanOrEqual(drawn);
+  } finally { dispose(); }
+});
+
 it("a 2,000-block tree with only small sibling lists also bounds routed shells and reveals descendants", async () => {
   const { host, dispose } = await mount(2000, false, true);
   try {
@@ -120,30 +132,25 @@ it("a 2,000-block tree with only small sibling lists also bounds routed shells a
 });
 
 it("occurrence-local collapse compacts large outline geometry without changing the source", async () => {
-  const [folded, setFolded] = createSignal(false);
-  const collapse: CollapseSurfaceApi = {
-    collapsed: (_id, stored) => folded() || stored,
-    toggle: (_id, current) => setFolded(!current),
-    setMany: (_ids, closed) => setFolded(closed),
-  };
+  const collapse = resultView({ defaultFold: (_id, stored) => stored });
   const { host, dispose } = await mount(2000, false, true, collapse);
   try {
     const reserved = () => [...host.querySelectorAll<HTMLElement>('[data-outline-window] > [aria-hidden="true"]')]
       .reduce((sum, spacer) => sum + parseFloat(spacer.style.height), 0);
     const expanded = reserved();
     expect(expanded).toBeGreaterThan(0);
-    collapse.setMany(pageByName("Window")!.roots, true);
+    setFolds(pageByName("Window")!.roots.map((id) => copyIn(collapse, id)), true, "collapse-all");
     // Folding keeps the list windowed (GH #795); what must compact is the space it reserves.
     expect(reserved()).toBeLessThan(expanded / 10);
     expect(host.querySelector('[data-block-id="window-0"]')).toBeNull();
     revealOutlineBlock("branch-49", host);
     expect(host.querySelector('[data-block-id="branch-49"]')).not.toBeNull();
     expect(node("branch-0")?.collapsed).toBe(false);
-    collapse.setMany(pageByName("Window")!.roots, false);
+    setFolds(pageByName("Window")!.roots.map((id) => copyIn(collapse, id)), false, "collapse-all");
     revealOutlineBlock("window-1999", host);
     expect(host.querySelector('[data-block-id="window-1999"]')).not.toBeNull();
     expect(host.querySelectorAll(".ls-block").length).toBeLessThan(150);
-  } finally { dispose(); }
+  } finally { clearResultFolds(collapse); dispose(); }
 });
 
 it("click-to-edit retains the clicked instance when editor state changes the page's root getter", async () => {

@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../backend";
 import { initParser } from "./parse";
-import { blockProperty, liveDtoBlock, pageByName, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -150,6 +150,32 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
     } finally { dispose(); }
   });
 
+  it("Set depth mixed fold (opening embed root on host page + closing source child) undoes and redoes in one step", async () => {
+    const deep = block("s1", "Source one", [block("s1c", "Child of one", [block("s1g", "Grandchild of one")])]);
+    loadParent([{ ...block("h1", "{{embed ((s1))}}\ncollapsed:: true"), collapsed: true, properties: [["collapsed", "true"]] }], [deep]);
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(blockProperty("s1c", "collapsed")).toBeNull();
+      selectBlock("h1");
+      runGlobalCommand("editor/set-depth-1");
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("false");
+      expect(blockProperty("s1c", "collapsed")).toBe("true");
+      expect(root.textContent).toContain("Child of one");
+      expect(root.textContent).not.toContain("Grandchild of one");
+      undo();
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(blockProperty("s1c", "collapsed")).toBeNull();
+      redo();
+      await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("false");
+      expect(blockProperty("s1c", "collapsed")).toBe("true");
+    } finally { dispose(); }
+  });
+
   it("with no target on a routed page, folds a top-level embed through its host", async () => {
     const source = page("Source", [S1()]);
     mockResolve(source, [S1()]);
@@ -269,7 +295,7 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
     } finally { dispose(); }
   });
 
-  it("on a read-only page, a query with an ordinary leaf child is still refused", async () => {
+  it("on a read-only page, a query with an ordinary leaf child folds its results in session state (B8)", async () => {
     loadSingle(page("Tasks", [block("src", "Holder", [block("todo", "TODO Result row", [block("kid", "Kid row")])])]));
     loadSingle(page("Locked", [block("query", "{{query (task TODO)}}", [block("x", "Leaf child")])], "md", true));
     answer([{ page: "Tasks", kind: "page", blocks: [{ id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
@@ -282,7 +308,9 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
       const before = undoTopTag();
       selectBlock("query");
       runGlobalCommand("editor/collapse-children"); await tick();
-      expect(shownKid()).toBe(true);
+      // B8: leaf child x is not foldable (and Locked is read-only), so one-level collapse folds query result todo
+      // in session state without writing Locked or pushing an undo entry.
+      expect(shownKid()).toBe(false);
       expect(doc.byId.query.raw).toBe("{{query (task TODO)}}");
       expect(undoTopTag()).toBe(before);
     } finally { dispose(); }

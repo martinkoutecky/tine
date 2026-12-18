@@ -47,6 +47,13 @@ impl PageHost {
         if self.store.as_page(&spelling.file()).is_none() {
             return PageOperation::Refused;
         }
+        let path = Path::new(spelling.as_str());
+        if crate::WholeGraph::page_bytes_read_only(&self.store.config(), path, checked) {
+            return PageOperation::ReadOnly;
+        }
+        if self.launch.drafts == DraftOwnership::Unowned {
+            return PageOperation::NoOwnerLock;
+        }
         if self.try_register(&key, &spelling).is_none() {
             return PageOperation::Refused;
         }

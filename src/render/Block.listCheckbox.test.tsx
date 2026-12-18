@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "./parse";
-import { resetStore, toggleCollapse, undo } from "../document";
+import { resetStore, setCollapsed, storedFold, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit } from "../editorController";
@@ -55,10 +55,10 @@ it.each([
     expect(doc.byId.item.raw).toBe(raw.slice(0, token) + "[x]" + raw.slice(token + 3));
     undo();
     expect(doc.byId.item.raw).toBe(raw);
-    toggleCollapse("item");
+    setCollapsed("item", !storedFold("item"));
     expect(host.querySelectorAll(".block-checkbox")).toHaveLength(2);
     expect(host.querySelector('[data-block-id="child"]')).toBeNull();
-    toggleCollapse("item");
+    setCollapsed("item", !storedFold("item"));
     expect(doc.byId.item.raw).toBe(raw);
   } finally { dispose(); }
 });

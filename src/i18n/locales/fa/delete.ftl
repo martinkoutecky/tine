@@ -7,3 +7,4 @@ delete-reason-pending = «{ $name }» وقتی حذف می‌شود که نوش�
 delete-reason-uncertain = Tine نتوانست حذف «{ $name }» را تأیید کند؛ به تلاش ادامه می‌دهد.
 delete-reason-superseded = «{ $name }» با ویرایشی جدیدتر تغییر کرد، پس حذف نشد.
 delete-reason-refused = ذخیره‌ساز بدون ذکر دلیل، حذف را رد کرد.
+delete-reason-owner-lock = این پنجره قفل مالک گراف را در اختیار ندارد، بنابراین Tine نمی‌تواند صفحه را حذف کند.

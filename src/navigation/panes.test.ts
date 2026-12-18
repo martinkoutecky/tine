@@ -10,10 +10,12 @@ import {
   layoutPaneIds,
   layoutRoot,
   focusedPaneId,
+  focusedRouter,
   moveActiveTabToPane,
   moveTabToSplitPane,
   paneRouter,
   resetPaneLayoutToSingle,
+  restorePaneLayout,
   setFocusedPaneId,
   splitLayoutNode,
   splitPane,
@@ -302,7 +304,7 @@ describe("pane layout mutations", () => {
   it("clears a sheet selection when focus moves to another pane", () => {
     splitPane("main", "row");
     focusPane("main");
-    setCellSel({ gridId: "sheet", row: 0, col: 0 });
+    setCellSel({ gridId: "sheet", surfaceId: "main", row: 0, col: 0 });
     focusPane(layoutPaneIds().find((id) => id !== "main")!);
     expect(cellSel()).toBeNull();
   });
@@ -492,5 +494,28 @@ describe("pane maximize at the focus-state boundary", () => {
 
     expect(visibleLayoutNode()).toEqual(layoutRoot());
     expect(focusedPaneId()).toBe(right);
+  });
+});
+
+describe("legacy pdf pane id handling", () => {
+  it("falls back to the window's first pane when focusedPaneId is an unmounted legacy pdf id", () => {
+    resetPaneLayoutToSingle(pageSnapshot("Main"));
+    const first = splitPane("main", "row", { position: "before" })!;
+    expect(layoutPaneIds()).toEqual([first, "main"]);
+
+    setFocusedPaneId("pdf");
+
+    expect(focusedRouter().paneId).toBe(first);
+  });
+
+  it("uses a mounted pane whose id is literally pdf as an ordinary pane", () => {
+    const ok = restorePaneLayout(
+      { kind: "split", dir: "row", ratio: 0.5, children: [{ kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pdf" }] },
+      new Map([["main", pageSnapshot("Main")], ["pdf", pageSnapshot("Notes")]]),
+      "pdf",
+    );
+    expect(ok).toBe(true);
+    expect(focusedRouter().paneId).toBe("pdf");
+    expect(focusedRouter().route()).toMatchObject({ kind: "page", name: "Notes" });
   });
 });

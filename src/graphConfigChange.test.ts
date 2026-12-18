@@ -14,7 +14,7 @@ beforeAll(() => initParser());
 
 const meta = {
   root: "/graph", preferred_workflow: "now", favorites: ["A"], favorites_page: null,
-  journal_page_title_format: "MMM do, yyyy", default_home: "Home",
+  journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd", default_home: "Home",
 } as GraphMeta;
 
 afterEach(() => { setGraphMeta(null); seedFavorites([]); });

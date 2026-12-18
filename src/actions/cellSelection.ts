@@ -1,10 +1,9 @@
-/** The cell selection: which grid cells are selected, and which grid the block selection last landed on.
+/** The cell selection: which grid cells are selected.
  * The value's shape (`SheetSel`) and the grid geometry stay in src/sheet; installing a cell selection, with the
  * block selection and the edit yielding, is `selectCells` in ./selection. An edit that starts under an owner without
  * the `sheet:` prefix of `cellOwner` clears it; a graph switch resets it with the block selection (./selection). */
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { blockIsGridView } from "../document";
 import type { SheetCellCtx, CellSel, RangeSel, SheetSel } from "../sheet";
 
 const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
@@ -20,12 +19,6 @@ createRoot(() => {
     previous = next;
   });
 });
-let outlinedGridId: string | null = null;
-
-/** The grid block the block selection last started on, or null. */
-export function outlinedGridSelectionId(): string | null {
-  return outlinedGridId;
-}
 
 export function cellSel(gridId?: string): SheetSel | null {
   if (gridId === undefined) return activeCellSel();
@@ -43,36 +36,28 @@ export function clearCellSelection(): void {
   writeCellSel(null);
 }
 
-/** Graph switch and test isolation: no cell selection and no outlined grid. */
+/** Graph switch and test isolation: no cell selection. */
 export function resetCellSelection(): void {
-  outlinedGridId = null;
   writeCellSel(null);
 }
 
-/** The block selection starts on `id`: the cell selection yields. Called by ./selection only. */
-export function blockSelectionStarted(id: string): void {
-  outlinedGridId = blockIsGridView(id) ? id : null;
-  writeCellSel(null);
+export function sheetSurfaceKey(gridId: string, surfaceId: string): string {
+  return `sheet:${surfaceId}:${gridId}`;
 }
 
-export function sheetSurfaceKey(gridId: string, surfaceId?: string): string {
-  return `sheet:${surfaceId ?? ""}:${gridId}`;
-}
-
-export function enclosingSheetSurface(nestedSurfaceId: string | undefined, outerGridId: string): string | undefined {
+export function enclosingSheetSurface(nestedSurfaceId: string, outerGridId: string): string {
   const suffix = `:${outerGridId}`;
-  return nestedSurfaceId?.startsWith("sheet:") && nestedSurfaceId.endsWith(suffix)
+  return nestedSurfaceId.startsWith("sheet:") && nestedSurfaceId.endsWith(suffix)
     ? nestedSurfaceId.slice("sheet:".length, -suffix.length) : nestedSurfaceId;
 }
 
-export function editingInSheet(owner: string | null, gridId: string, surfaceId?: string): boolean {
-  return owner?.startsWith(`${sheetSurfaceKey(gridId, String(surfaceId))}:`) ?? false;
+export function editingInSheet(owner: string | null, gridId: string, surfaceId: string): boolean {
+  return owner?.startsWith(`${sheetSurfaceKey(gridId, surfaceId)}:`) ?? false;
 }
 
-/** The edit owner key of one cell. Legacy unscoped owners omit the surface slot. */
+/** The edit owner key of one cell. */
 export function cellOwner(sel: SheetCellCtx): string {
-  const key = sel.surfaceId ? sheetSurfaceKey(sel.gridId, sel.surfaceId) : `sheet:${sel.gridId}`;
-  return `${key}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
+  return `${sheetSurfaceKey(sel.gridId, sel.surfaceId)}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
 }
 
 function isSheetCellOwner(owner: string | null): boolean {
@@ -85,18 +70,18 @@ export function editingStarted(owner: string | null): void {
   if (!isSheetCellOwner(owner)) clearCellSelection();
 }
 
-/** Focus highlight for legacy selections with no surface id. O(1). */
+/** Focus highlight for one cell on a surface. O(1). */
 export function cellIsSelected(gridId: string, row: number, col: number, surfaceId: string): boolean {
   const sel = cellSel(gridId);
-  if (!sel || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
+  if (!sel || sel.gridId !== gridId || sel.surfaceId !== surfaceId) return false;
   const point = sel.kind === "cell" ? sel : sel.kind === "range" ? sel.focus : null;
   return !!point && point.row === row && point.col === col;
 }
 
-/** Grid highlights ranges only and accepts legacy unscoped selections. O(1). */
+/** Grid highlights ranges only. O(1). */
 export function cellIsInLegacyRange(gridId: string, row: number, col: number, surfaceId: string): boolean {
   const sel = cellSel(gridId);
-  if (!sel || sel.kind !== "range" || sel.gridId !== gridId || (sel.surfaceId && sel.surfaceId !== surfaceId)) return false;
+  if (!sel || sel.kind !== "range" || sel.gridId !== gridId || sel.surfaceId !== surfaceId) return false;
   return pointInSelection(row, col, sel);
 }
 
@@ -108,7 +93,7 @@ function pointInSelection(row: number, col: number, sel: CellSel | RangeSel): bo
     && col >= Math.min(anchor.col, focus.col) && col <= Math.max(anchor.col, focus.col);
 }
 
-export function cellIsInRange(gridId: string, row: number, col: number, surfaceId?: string): boolean {
+export function cellIsInRange(gridId: string, row: number, col: number, surfaceId: string): boolean {
   const sel = cellSel(gridId);
   if (!sel || sel.gridId !== gridId || sel.surfaceId !== surfaceId || sel.kind === "row-seam" || sel.kind === "col-seam") return false;
   return pointInSelection(row, col, sel);

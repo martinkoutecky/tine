@@ -135,11 +135,22 @@ pub fn folded_property_key_bytes(key: &str) -> impl ExactSizeIterator<Item = u8>
 /// Compare a raw key with an already folded key, without allocating.
 pub fn normalized_property_key_eq(key: &str, folded: &str) -> bool {
     let key = key.trim();
-    key.len() == folded.len()
-        && key
-            .bytes()
-            .zip(folded.bytes())
-            .all(|(byte, expected)| fold_key_byte(byte) == expected)
+    key.len() == folded.len() && key.bytes().map(fold_key_byte).eq(folded.bytes())
+}
+
+/// Shared field-equality predicate for property writers (Q09):
+/// an invisible character beside `a` makes it another key; zero-alloc folded compare.
+pub(crate) fn same_field(a: &str, b: &str) -> bool {
+    let ok = |s: &str| {
+        s.as_bytes().first().is_some_and(u8::is_ascii_graphic)
+            && s.as_bytes().last().is_some_and(u8::is_ascii_graphic)
+    };
+    let b = if ok(b) { b } else { b.trim() };
+    a.len() == b.len()
+        && (ok(a) || a.trim().len() == a.len())
+        && a.bytes()
+            .map(fold_key_byte)
+            .eq(b.bytes().map(fold_key_byte))
 }
 
 /// Formats that can carry a new row under this spelling. Bit 0 is Markdown and bit 1 is Org.
@@ -351,6 +362,28 @@ mod tests {
     fn every_hidden_builtin_key_is_already_folded() {
         for key in HIDDEN_BUILT_IN_PROPERTY_KEYS {
             assert_eq!(fold_property_key(key), *key);
+        }
+    }
+
+    #[test]
+    fn same_field_matches_folded_without_allocating() {
+        let cases = [
+            ("created_at", "created-at", true),
+            ("Created_At", "created at", true),
+            ("due-date", "  Due_Date ", true),
+            (" id", "id", false),
+            ("\u{00a0}id", "id", false),
+            ("\u{feff}id", "id", false),
+            ("a", "ab", false),
+            ("\u{c9}COLE_x", "\u{c9}cole-x", true),
+        ];
+        for (a, b, want) in cases {
+            assert_eq!(same_field(a, b), want, "{a:?} vs {b:?}");
+            assert_eq!(
+                same_field(a, b),
+                a == a.trim() && normalized_property_key_eq(a, &fold_property_key(b)),
+                "{a:?} vs {b:?}"
+            );
         }
     }
 }

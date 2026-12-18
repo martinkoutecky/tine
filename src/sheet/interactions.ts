@@ -17,13 +17,13 @@ export function sheetClickOffset(e: MouseEvent, content: HTMLDivElement | undefi
 
 /** Select before opening a cell menu; handle geometry is shared, editability
  * and removal policy belong to the surface. O(1), no additional effects. */
-export function sheetCellMenu(e: MouseEvent, select: () => void, blockId: string,
+export function sheetCellMenu(e: MouseEvent, select: () => void, blockId: string, surfaceId: string,
   remove?: Parameters<typeof openSheetCellContextMenu>[3], handle = false): void {
   e.preventDefault();
   e.stopPropagation();
   select();
   if (handle) {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openSheetCellContextMenu(rect.right, rect.bottom + 2, blockId, remove);
-  } else openSheetCellContextMenu(e.clientX, e.clientY, blockId, remove);
+    openSheetCellContextMenu(rect.right, rect.bottom + 2, blockId, remove, surfaceId);
+  } else openSheetCellContextMenu(e.clientX, e.clientY, blockId, remove, surfaceId);
 }

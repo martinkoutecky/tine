@@ -299,6 +299,12 @@ pub enum PageOperation {
     /// Refused (unsaved input, a stopped host; for a delete also a failed
     /// draft write, so nothing changed).
     Refused,
+    /// Refused because `config.edn` is unreadable, the bytes are not valid
+    /// UTF-8, the Org page does not round-trip, or the page is a bundled Guide
+    /// page.
+    ReadOnly,
+    /// Refused because this window does not hold the graph's owner lock.
+    NoOwnerLock,
     /// The page changed since the caller read it; nothing was deleted.
     Stale,
     /// Admitted, but neither its answer nor its publication arrived within

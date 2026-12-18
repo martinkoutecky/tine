@@ -50,6 +50,8 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     ["pending", "once its file can be written"],
     ["uncertain", "couldn't confirm"],
     ["superseded", "changed by a later edit"],
+    ["read-only", "read-only"],
+    ["no-owner-lock", "owner lock"],
     ["refused", "without providing a reason"],
   ] as const)("GH #687: passes the known %s result to the menu without another toast", async (operation, says) => {
     setToasts([]);
@@ -61,16 +63,17 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     expect(pageByName("Doomed")).toBeDefined();
   });
 
-  it("GH #687: names read-only and stale-target refusals before reaching storage", async () => {
-    const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
+  it("GH #687: names stale-target refusals before reaching storage and delegates read-only to storage", async () => {
+    const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("read-only");
     const why = vi.fn();
-    setDoc("pages", 0, "readOnly", true);
-    expect(await deletePage("Doomed", "page", undefined, undefined, why)).toBe(false);
-    expect(renderEnglish(why.mock.calls[0][0])).toContain("read-only");
-    why.mockClear();
     expect(await deletePage("Doomed", "page", "pages/other.md", undefined, why)).toBe(false);
     expect(renderEnglish(why.mock.calls[0][0])).toContain("target changed");
     expect(remove).not.toHaveBeenCalled();
+    why.mockClear();
+    setDoc("pages", 0, "readOnly", true);
+    expect(await deletePage("Doomed", "page", undefined, undefined, why)).toBe(false);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(renderEnglish(why.mock.calls[0][0])).toContain("read-only");
   });
   it("never shows a pane route that names a page already purged", async () => {
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");

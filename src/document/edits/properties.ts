@@ -629,6 +629,32 @@ export function setCollapsedDeep(id: string, collapsed: boolean) {
 /** Bulk page/subtree fold: one snapshot, one reactive transaction and one dirty
  * notification per affected page, irrespective of block count (GH #785).
  * An omitted value follows OG toggle-open!: any fold => expand all. */
+export function writeFoldBatch(ids: readonly string[], value: boolean, tag: string): boolean {
+  const seen = new Set<string>();
+  const changes: { id: string; raw: string; page: string }[] = [];
+  for (const id of ids) {
+    const n = doc.byId[id];
+    if (!n || seen.has(id) || !blockWritable(id) || storedFold(id) === value) continue;
+    seen.add(id);
+    // Query/page-embed defaults require an explicit false, like a single fold.
+    changes.push({ id, raw: rawWithCollapsed(n.raw, value, formatForBlock(id), blockHasPageEmbed(id) || queryOptionFolds(id)), page: n.page });
+  }
+  if (!changes.length) return false;
+  const pages = [...new Set(changes.map(change => change.page))];
+  commitBlockEdit(tag, pages, () => {
+    // Field-only writes in one Solid batch: folding never alters tree structure
+    // and must not advance the structural results epoch (QuerySetDepth).
+    batch(() => {
+      for (const change of changes) {
+        setDoc("byId", change.id, "collapsed", value);
+        if (change.raw !== doc.byId[change.id]?.raw) setDoc("byId", change.id, "raw", change.raw);
+      }
+    });
+    bumpCollapseEpochs(changes.map(change => change.id));
+  });
+  return true;
+}
+
 export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean) {
   const seen = new Set<string>();
   const foldable: string[] = [];
@@ -641,24 +667,7 @@ export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean)
     stack.push(...n.children);
     if (blockHasFoldableBody(id)) foldable.push(id);
   }
-  const value = collapsed ?? !foldable.some(id => storedFold(id));
-  const changes = foldable.filter(id => storedFold(id) !== value).map(id => {
-    const n = doc.byId[id];
-    // Query/page-embed defaults require an explicit false, like a single fold.
-    const raw = rawWithCollapsed(n.raw, value, formatForBlock(id), blockHasPageEmbed(id) || queryOptionFolds(id));
-    return { id, raw, page: n.page };
-  });
-  if (!changes.length) return;
-  const pages = [...new Set(changes.map(change => change.page))];
-  commitBlockEdit("collapse-all", pages, () => {
-    editPages(pages, (state) => {
-      for (const change of changes) {
-        state.byId[change.id].collapsed = value;
-        writeRaw(state, change.id, change.raw);
-      }
-    });
-    bumpCollapseEpochs(changes.map(change => change.id));
-  });
+  writeFoldBatch(foldable, collapsed ?? !foldable.some(id => storedFold(id)), "collapse-all");
 }
 
 /** Every descendant that can itself be folded, including descendants hidden by
@@ -679,40 +688,3 @@ export function collapsibleDescendantIds(id: string): string[] {
   return result;
 }
 
-/** Persist one collapse value across every collapsible descendant, but never the
- * guide parent itself. One snapshot + one store transaction makes the operation
- * one Undo step and avoids a reactive update per node on large subtrees. */
-export function setCollapsedDescendants(id: string, collapsed: boolean) {
-  const root = doc.byId[id];
-  if (!root || !blockWritable(id)) return;
-  setCollapsedBlocks(collapsibleDescendantIds(id), collapsed);
-}
-
-/** `setCollapsedDescendants` for a given list of blocks on one page (a block
- *  embed's rows, D-20261030-EMB): one snapshot, one store transaction. */
-export function setCollapsedBlocks(ids: readonly string[], collapsed: boolean) {
-  const page = ids.length ? doc.byId[ids[0]]?.page : undefined;
-  if (!page) return;
-  const changes = ids
-    .map((childId) => {
-      const child = doc.byId[childId];
-      if (!child || child.page !== page || !blockWritable(childId) || child.collapsed === collapsed) return null;
-      return {
-        id: childId,
-        raw: rawWithCollapsed(child.raw, collapsed, formatForBlock(childId)),
-      };
-    })
-    .filter((change): change is { id: string; raw: string } => change !== null);
-  if (!changes.length) return;
-  commitBlockEdit("collapse-descendants", page, () => {
-    editPages([page], (state) => {
-      for (const change of changes) {
-        const child = state.byId[change.id];
-        if (!child) continue;
-        child.collapsed = collapsed;
-        writeRaw(state, change.id, change.raw);
-      }
-    });
-    bumpCollapseEpochs(changes.map((change) => change.id));
-  });
-}

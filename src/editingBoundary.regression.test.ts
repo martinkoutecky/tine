@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
-import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, resetStore, setBlockProperty, splitBlock, toggleCollapse } from "./document";
+import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, resetStore, setBlockProperty, setCollapsed, splitBlock, storedFold } from "./document";
 import { markDirty } from "./document/host/wiring";
 import { clearSelection, deleteSelection, moveSelection, selectBlock, selectedIds } from "./actions";
 import { type FeedPage, type Node } from "./document/model";
@@ -37,7 +37,7 @@ describe("editing/collapse boundary regressions", () => {
       pages: [page("Org", ["p"], "org", true)], feed: ["Org"], loaded: true,
     });
     const before = JSON.stringify(doc);
-    toggleCollapse("p");
+    setCollapsed("p", true);
     setBlockProperty("p", "heading", "2");
     deleteBlock("c");
     selectBlock("c");
@@ -105,10 +105,10 @@ describe("editing/collapse boundary regressions", () => {
       },
       pages: [page("Org", ["p"], "org")], feed: ["Org"], loaded: true,
     });
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.raw).toBe("Parent\n:PROPERTIES:\n:owner: Martin\n:collapsed: true\n:END:");
     expect(doc.byId.p.raw).not.toContain("collapsed::");
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.raw).toBe("Parent\n:PROPERTIES:\n:owner: Martin\n:END:");
   });
 
@@ -117,9 +117,9 @@ describe("editing/collapse boundary regressions", () => {
       byId: { p: node("p", "Parent", "Org", null, ["c"]), c: node("c", "Child", "Org", "p") },
       pages: [page("Org", ["p"], "org")], feed: ["Org"], loaded: true,
     });
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.raw).toBe("Parent\n:PROPERTIES:\n:collapsed: true\n:END:");
-    toggleCollapse("p");
+    setCollapsed("p", !storedFold("p"));
     expect(doc.byId.p.raw).toBe("Parent");
   });
 

@@ -524,7 +524,7 @@ describe("SheetTable", () => {
     for (const [i, id] of ids.entries()) byId[id] = node(id, `Row ${i}`, "table");
     setDoc({ byId, pages: [page(["table"])], feed: ["Sheet"], loaded: true });
     const { root, dispose } = mount(() => <Block id="table" />);
-    setCellSel({ gridId: "table", row: 199, col: 0 });
+    setCellSel({ gridId: "table", surfaceId: "main", row: 199, col: 0 });
     handleCellSelectionKey(new KeyboardEvent("keydown", { key: "ArrowDown" }));
     const selected = cellSel();
     expect(selected?.kind === "cell" ? selected.row : -1).not.toBe(200);
@@ -580,7 +580,7 @@ describe("SheetTable", () => {
     expect(cell(root, 0, 1).classList.contains("sheet-cell-in-range")).toBe(true);
     expect(cell(root, 1, 2).classList.contains("sheet-cell-selected")).toBe(true);
 
-    setCellSel({ gridId: "table", row: 0, col: 0 });
+    setCellSel({ gridId: "table", surfaceId: "main", row: 0, col: 0 });
     cell(root, 1, 1).dispatchEvent(pointer("pointerdown", 0, 0, { shiftKey: true }));
     expect(cellSel()).toEqual({
       kind: "range",

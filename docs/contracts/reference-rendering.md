@@ -42,8 +42,8 @@ serializes each selected subtree once, including folded children, and clears
 the highlight. Delete and Backspace clear the blank-space selection even if
 removal is refused or empty. Cut clears the blank-space selection after the
 clipboard write if the same selection is still active. Ordinary block ranges, including the full outline
-selected from an editor, still select the next visible block, previous visible
-block, or source parent when one survives. Unlinked excerpts stay outside
+selected from an editor, select only a row that outline still draws (the next
+drawn block, else the previous), and clear the selection when none survives. Unlinked excerpts stay outside
 structural selection. Copy / export can include excerpts and groups the view
 never loaded.
 

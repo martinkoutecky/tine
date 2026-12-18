@@ -651,6 +651,7 @@ export interface MessageArgs {
   "defender-hint-result": { "detail": string | number; "outcome": string | number };
   "delete-failed": { "reason": string | number };
   "delete-reason-no-host": {};
+  "delete-reason-owner-lock": {};
   "delete-reason-pending": { "name": string | number };
   "delete-reason-read-only": {};
   "delete-reason-refused": {};
