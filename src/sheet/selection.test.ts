@@ -467,3 +467,147 @@ it("isolates cell focus and range highlights by surface", () => {
   expect(cellIsInRange("g", 2, 3, "surface")).toBe(true);
   expect(cellIsInRange("g", 2, 3, "other")).toBe(false);
 });
+
+describe("ragged board selection work counters and degenerate boards", () => {
+  function mountRaggedAdapter(heights: number[]) {
+    const cards = heights.map((h, c) => Array.from({ length: h }, (_, r) => `c${c}r${r}`));
+    let columnRowsCalls = 0;
+    let blockWrites = 0;
+    setDoc({
+      byId: {
+        above: node("above", "Above", null),
+        board: node("board", "Board\ntine.view:: board", null),
+        below: node("below", "Below", null),
+      },
+      pages: [page(["above", "board", "below"])],
+      feed: ["Sheet"],
+      loaded: true,
+    });
+    const dispose = registerSheetViewAdapter("board", {
+      bounds: () => ({
+        cols: cards.length,
+        columnRows: (col: number) => {
+          columnRowsCalls++;
+          return cards[col]?.length ?? 0;
+        },
+      }),
+      rowIdAt: (row, col = 0) => cards[col]?.[row] ?? null,
+      columnIdAt: (_row, col) => (col >= 0 && col < cards.length ? `col-${col}` : null),
+      activate: (sel) => {
+        const id = sel.rowId ?? cards[sel.col]?.[sel.row];
+        return !id;
+      },
+      moveWithMod: (sel, dir) => {
+        const targetCol = dir === "left" ? sel.col - 1 : sel.col + 1;
+        const id = sel.rowId ?? cards[sel.col]?.[sel.row];
+        if (!id) {
+          setCellSel(null);
+          return true;
+        }
+        if (targetCol < 0 || targetCol >= cards.length) return true;
+        const idx = cards[sel.col].indexOf(id);
+        if (idx >= 0) {
+          cards[sel.col].splice(idx, 1);
+          cards[targetCol].push(id);
+          blockWrites++;
+          setCellSel({ gridId: "board", surfaceId: "main", row: cards[targetCol].length - 1, col: targetCol, rowId: id, columnId: `col-${targetCol}` });
+        }
+        return true;
+      },
+    }, "main");
+    const resetCounters = () => { columnRowsCalls = 0; blockWrites = 0; };
+    const counters = () => ({ columnRowsCalls, blockWrites });
+    return { dispose, resetCounters, counters };
+  }
+
+  function fire(key: string, init: Partial<KeyboardEvent> = {}): boolean {
+    return handleCellSelectionKey({
+      key,
+      code: init.code ?? (key === " " ? "Space" : key.startsWith("Arrow") ? key : key === "Tab" ? "Tab" : ""),
+      shiftKey: init.shiftKey ?? false,
+      ctrlKey: init.ctrlKey ?? false,
+      metaKey: init.metaKey ?? false,
+      altKey: init.altKey ?? false,
+      isComposing: false,
+    } as KeyboardEvent);
+  }
+
+  it.each(["forward", "reverse"] as const)("bounds columnRows and block writes per key (%s order)", (order) => {
+    const cases: { name: string; heights: number[]; start: () => void; key: string; init?: Partial<KeyboardEvent>; maxColCalls: number; expectedWrites: number }[] = [
+      { name: "Up at row 0", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "c0r0" }), key: "ArrowUp", maxColCalls: 0, expectedWrites: 0 },
+      { name: "Populated Up (row > 0)", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 2, col: 0, rowId: "c0r2" }), key: "ArrowUp", maxColCalls: 1, expectedWrites: 0 },
+      { name: "Short-col range Up", heights: [3, 1, 0, 2], start: () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 1 } }), key: "ArrowUp", maxColCalls: 1, expectedWrites: 0 },
+      { name: "Empty-col range Up", heights: [3, 1, 0, 2], start: () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 2 } }), key: "ArrowUp", maxColCalls: 4, expectedWrites: 0 },
+      { name: "Populated Down", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "c0r0" }), key: "ArrowDown", maxColCalls: 1, expectedWrites: 0 },
+      { name: "Short-col Down exit", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "c1r0" }), key: "ArrowDown", maxColCalls: 1, expectedWrites: 0 },
+      { name: "1-column Down", heights: [2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "c0r0" }), key: "ArrowDown", maxColCalls: 1, expectedWrites: 0 },
+      { name: "1-column Down exit", heights: [2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 0, rowId: "c0r1" }), key: "ArrowDown", maxColCalls: 1, expectedWrites: 0 },
+      { name: "Left skipping empty", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 3, rowId: "c3r1" }), key: "ArrowLeft", maxColCalls: 4, expectedWrites: 0 },
+      { name: "Right skipping empty", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "c1r0" }), key: "ArrowRight", maxColCalls: 4, expectedWrites: 0 },
+      { name: "Tab row-major", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "c1r0" }), key: "Tab", maxColCalls: 4, expectedWrites: 0 },
+      { name: "Shift+Tab row-major", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 3, rowId: "c3r1" }), key: "Tab", init: { shiftKey: true }, maxColCalls: 4, expectedWrites: 0 },
+      { name: "Shift+Arrow", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 2, col: 0, rowId: "c0r2" }), key: "ArrowRight", init: { shiftKey: true }, maxColCalls: 4, expectedWrites: 0 },
+      { name: "Ctrl+A", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 0, rowId: "c0r0" }), key: "a", init: { ctrlKey: true }, maxColCalls: 4, expectedWrites: 0 },
+      { name: "Shift+Space", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 1, col: 3, rowId: "c3r1" }), key: " ", init: { code: "Space", shiftKey: true }, maxColCalls: 4, expectedWrites: 0 },
+      { name: "Ctrl+Space", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "c1r0" }), key: " ", init: { code: "Space", ctrlKey: true }, maxColCalls: 4, expectedWrites: 0 },
+      { name: "Escape ghost anchor", heights: [0, 0, 1, 2], start: () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 3 } }), key: "Escape", maxColCalls: 4, expectedWrites: 0 },
+      { name: "Ctrl+Right real card into empty col", heights: [3, 1, 0, 2], start: () => setCellSel({ gridId: "board", surfaceId: "main", row: 0, col: 1, rowId: "c1r0" }), key: "ArrowRight", init: { ctrlKey: true }, maxColCalls: 0, expectedWrites: 1 },
+      { name: "Ctrl+Right on ghost focus writes nothing", heights: [3, 1, 0, 2], start: () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 2 } }), key: "ArrowRight", init: { ctrlKey: true }, maxColCalls: 0, expectedWrites: 0 },
+      { name: "Enter on ghost focus writes nothing", heights: [3, 1, 0, 2], start: () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 2, col: 0 }, focus: { row: 2, col: 2 } }), key: "Enter", maxColCalls: 0, expectedWrites: 0 },
+    ];
+    const ordered = order === "reverse" ? [...cases].reverse() : cases;
+    for (const tc of ordered) {
+      const { dispose, resetCounters, counters } = mountRaggedAdapter(tc.heights);
+      try {
+        tc.start();
+        resetCounters();
+        expect(fire(tc.key, tc.init), tc.name).toBe(true);
+        const { columnRowsCalls, blockWrites } = counters();
+        expect(columnRowsCalls, `${tc.name} columnRows <= ${tc.maxColCalls}`).toBeLessThanOrEqual(tc.maxColCalls);
+        expect(columnRowsCalls, `${tc.name} columnRows <= cols`).toBeLessThanOrEqual(tc.heights.length);
+        expect(blockWrites, `${tc.name} blockWrites`).toBe(tc.expectedWrites);
+      } finally {
+        dispose();
+        resetCellSelectionForTests();
+      }
+    }
+  });
+
+  it("handles degenerate all-empty boards per the state model", () => {
+    const { dispose } = mountRaggedAdapter([0, 0, 0]);
+    try {
+      const setStale = () => setCellSel({ kind: "range", gridId: "board", surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 0, col: 1 } });
+
+      setStale();
+      expect(fire("ArrowUp")).toBe(true);
+      expect(cellSel()).toBeNull();
+      expect(topSelected()).toEqual(["above"]);
+
+      setStale();
+      expect(fire("ArrowDown")).toBe(true);
+      expect(cellSel()).toBeNull();
+      expect(topSelected()).toEqual(["below"]);
+
+      setStale();
+      expect(fire("ArrowLeft")).toBe(true);
+      expect(cellSel()).toBeNull();
+      expect(topSelected()).toEqual(["board"]);
+
+      setStale();
+      expect(fire("ArrowRight")).toBe(true);
+      expect(cellSel()).toEqual({ kind: "range", gridId: "board", anchor: { row: 0, col: 0 }, focus: { row: 0, col: 1 } });
+
+      setStale();
+      expect(fire("Escape")).toBe(true);
+      expect(cellSel()).toBeNull();
+      expect(topSelected()).toEqual(["board"]);
+
+      setStale();
+      expect(fire("Tab")).toBe(false);
+      expect(fire("ArrowRight", { shiftKey: true })).toBe(false);
+      expect(fire("a", { ctrlKey: true })).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+});
