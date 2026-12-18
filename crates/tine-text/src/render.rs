@@ -11,7 +11,7 @@
 
 use crate::block_text::text_format;
 use crate::{bound, BlockText};
-use lsdoc::ast::{Block, Inline, Span, Url};
+use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 
 pub mod authored;
 
@@ -104,8 +104,78 @@ fn visit_inline_tags(inlines: &[Inline], visit: &mut impl FnMut(&str, Option<Spa
     }
 }
 
+/// Visit every mutable inline run in a block tree iteratively (stack-safe).
+/// Flat `Paragraph`/`Heading`/`Bullet`/`FootnoteDef` runs without nested
+/// inline containers leave `todo` unallocated (0 heap allocations).
 #[cfg_attr(target_arch = "wasm32", inline(never))]
-pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
+pub fn walk_inlines_mut<E>(
+    blocks: &mut [Block],
+    mut visit: impl FnMut(&mut [Inline]) -> Result<(), E>,
+) -> Result<(), E> {
+    enum Node<'a> {
+        Block(&'a mut Block),
+        Item(&'a mut ListItem),
+        Inlines(&'a mut [Inline]),
+    }
+    let mut todo = Vec::new();
+    for block in blocks {
+        let mut next = Some(Node::Block(block));
+        while let Some(node) = next.take().or_else(|| todo.pop()) {
+            match node {
+                Node::Block(block) => match block {
+                    Block::Paragraph { inline, .. }
+                    | Block::Heading { inline, .. }
+                    | Block::Bullet { inline, .. }
+                    | Block::FootnoteDef { inline, .. } => next = Some(Node::Inlines(inline)),
+                    Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                        todo.extend(children.iter_mut().map(Node::Block));
+                    }
+                    Block::List { items, .. } => todo.extend(items.iter_mut().map(Node::Item)),
+                    Block::Table { header, rows, .. } => {
+                        for row in header.iter_mut().chain(rows) {
+                            todo.extend(row.iter_mut().map(|cell| Node::Inlines(cell)));
+                        }
+                    }
+                    _ => {}
+                },
+                Node::Item(item) => {
+                    if !item.name.is_empty() {
+                        todo.push(Node::Inlines(&mut item.name));
+                    }
+                    todo.extend(item.content.iter_mut().map(Node::Block));
+                    todo.extend(item.items.iter_mut().map(Node::Item));
+                }
+                Node::Inlines(inlines) => {
+                    visit(inlines)?;
+                    for inline in inlines {
+                        match inline {
+                            Inline::Emphasis { children, .. }
+                            | Inline::Subscript { children, .. }
+                            | Inline::Superscript { children, .. }
+                            | Inline::Tag { children, .. }
+                                if !children.is_empty() =>
+                            {
+                                todo.push(Node::Inlines(children));
+                            }
+                            Inline::Link { label, .. } if !label.is_empty() => {
+                                todo.push(Node::Inlines(label));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+fn emit_inline_text<const DRAWN: bool>(
+    inlines: &[Inline],
+    out: &mut String,
+    complex_dest: &mut impl FnMut(&Url, &str, &mut String),
+) {
     for inline in inlines {
         match inline {
             Inline::Plain { text, .. }
@@ -114,9 +184,22 @@ pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
             | Inline::Target { text, .. } => out.push_str(text),
             Inline::Emphasis { children, .. }
             | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. }
-            | Inline::Tag { children, .. } => bare_inline_text(children, out),
-            Inline::Link { label, .. } if !label.is_empty() => bare_inline_text(label, out),
+            | Inline::Superscript { children, .. } => {
+                emit_inline_text::<DRAWN>(children, out, complex_dest);
+            }
+            Inline::Tag { children, .. } => {
+                if DRAWN {
+                    out.push('#');
+                }
+                emit_inline_text::<DRAWN>(children, out, complex_dest);
+            }
+            Inline::Link { url, .. } if DRAWN && matches!(url, Url::BlockRef { .. }) => {}
+            Inline::Link { label, .. } if !label.is_empty() => {
+                emit_inline_text::<DRAWN>(label, out, complex_dest);
+            }
+            Inline::Link { url, full, .. } if DRAWN && matches!(url, Url::Complex { .. }) => {
+                complex_dest(url, full, out);
+            }
             Inline::Link { url, .. } => out.push_str(match url {
                 Url::PageRef { v }
                 | Url::BlockRef { v }
@@ -132,6 +215,63 @@ pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
             _ => {}
         }
     }
+}
+
+pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
+    emit_inline_text::<false>(inlines, out, &mut |_, _, _| {});
+}
+
+/// Flatten a block tree into whitespace-collapsed search plain text, sharing the
+/// single inline-text rule with [`bare_inline_text`] (`#` prefix on tags, block
+/// references omitted, unlabelled complex links delegated to `complex_dest`).
+pub fn flatten_search_blocks(
+    blocks: &[Block],
+    mut complex_dest: impl FnMut(&Url, &str, &mut String),
+) -> String {
+    fn walk(blocks: &[Block], out: &mut String, dest: &mut impl FnMut(&Url, &str, &mut String)) {
+        for b in blocks {
+            match b {
+                Block::Paragraph { inline, .. }
+                | Block::Bullet { inline, .. }
+                | Block::Heading { inline, .. }
+                | Block::FootnoteDef { inline, .. } => {
+                    out.push(' ');
+                    emit_inline_text::<true>(inline, out, dest);
+                }
+                Block::List { items, .. } => {
+                    let mut stack: Vec<&ListItem> = items.iter().rev().collect();
+                    while let Some(it) = stack.pop() {
+                        if !it.name.is_empty() {
+                            out.push(' ');
+                            emit_inline_text::<true>(&it.name, out, dest);
+                        }
+                        walk(&it.content, out, dest);
+                        stack.extend(it.items.iter().rev());
+                    }
+                }
+                Block::Src { code: s, .. }
+                | Block::Example { code: s, .. }
+                | Block::DisplayedMath { text: s, .. }
+                | Block::LatexEnv { content: s, .. } => {
+                    out.push(' ');
+                    out.push_str(s);
+                }
+                Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                    walk(children, out, dest);
+                }
+                Block::Table { header, rows, .. } => {
+                    for cell in header.iter().flatten().chain(rows.iter().flatten()) {
+                        out.push(' ');
+                        emit_inline_text::<true>(cell, out, dest);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = String::new();
+    walk(blocks, &mut out, &mut complex_dest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Dispatch for a parser-tokenized macro name. Built-ins take precedence over
@@ -487,5 +627,59 @@ mod tests {
         let frames = v["frames"].as_array().unwrap();
         let kinds: Vec<&str> = frames.iter().map(|f| f[0].as_str().unwrap()).collect();
         assert_eq!(kinds, ["youtube", "vimeo", "bilibili"]);
+    }
+
+    #[test]
+    fn walk_inlines_mut_visits_nested_containers_and_flat_blocks() {
+        let mut flat = parse_block("plain `a:: b` text", false);
+        let mut runs = 0usize;
+        let _: Result<(), std::convert::Infallible> =
+            super::walk_inlines_mut(&mut flat, |inlines| {
+                runs += 1;
+                assert!(!inlines.is_empty());
+                Ok(())
+            });
+        assert_eq!(runs, 1);
+
+        let mut rich = parse_block(
+            "top **bold #t [lbl](https://a.test)**\n> quote _it_\n| h1 | h2 |\n| --- | --- |\n| c1 | c2 |",
+            false,
+        );
+        let mut seen = Vec::new();
+        let _: Result<(), std::convert::Infallible> =
+            super::walk_inlines_mut(&mut rich, |inlines| {
+                for n in inlines {
+                    if let Inline::Plain { text, .. } = n {
+                        seen.push(text.clone());
+                    }
+                }
+                Ok(())
+            });
+        for needle in ["bold ", "t", "lbl", "it", "h1", "c2"] {
+            assert!(
+                seen.iter().any(|s| s.contains(needle)),
+                "missing {needle:?} in {seen:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn flatten_search_blocks_skips_labelled_block_ref_and_delegates_complex() {
+        let parsed = parse_block(
+            "see #tag [shown](((6512f0a2-1111-4111-8111-111111111111))) ((6512f0a2-1111-4111-8111-111111111111)) https://a.test/x",
+            false,
+        );
+        let flat = super::flatten_search_blocks(&parsed, |url, _full, out| {
+            if let Url::Complex {
+                protocol: Some(p),
+                link: Some(l),
+            } = url
+            {
+                out.push_str(p);
+                out.push_str("://");
+                out.push_str(l);
+            }
+        });
+        assert_eq!(flat, "see #tag https://a.test/x");
     }
 }

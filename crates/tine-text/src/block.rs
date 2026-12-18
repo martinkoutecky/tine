@@ -18,7 +18,7 @@
 
 use crate::bound::{self, admit_block_source, bounded_blocks};
 use crate::Format;
-use lsdoc::ast::{Block, HeadParts, Inline, ListItem, Refs, Span};
+use lsdoc::ast::{Block, HeadParts, Inline, Refs, Span};
 use std::ops::Range;
 
 /// The bytes of the head put before the trimmed stored text (`- `, `* `,
@@ -304,67 +304,28 @@ fn head(format: Format, untitled: bool) -> &'static str {
     }
 }
 
-fn restore_inlines(inline: &mut [Inline], protected: &[ProtectedCode], restored: &mut [bool]) {
-    for node in inline {
-        match node {
-            Inline::Code {
-                text,
-                span: Some(Span(start, end)),
-            } => {
-                if let Ok(index) =
-                    protected.binary_search_by_key(&(*start, *end), |code| (code.start, code.end))
-                {
-                    *text = protected[index].text.clone();
-                    restored[index] = true;
-                }
-            }
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. }
-            | Inline::Tag { children, .. } => restore_inlines(children, protected, restored),
-            Inline::Link { label, .. } => restore_inlines(label, protected, restored),
-            _ => {}
-        }
-    }
-}
-
-fn restore_list_items(items: &mut [ListItem], protected: &[ProtectedCode], restored: &mut [bool]) {
-    for item in items {
-        restore_blocks(&mut item.content, protected, restored);
-        restore_list_items(&mut item.items, protected, restored);
-        restore_inlines(&mut item.name, protected, restored);
-    }
-}
-
 fn restore_blocks(blocks: &mut [Block], protected: &[ProtectedCode], restored: &mut [bool]) {
     if protected.is_empty() {
         return;
     }
-    for block in blocks {
-        match block {
-            Block::Paragraph { inline, .. }
-            | Block::Heading { inline, .. }
-            | Block::Bullet { inline, .. }
-            | Block::FootnoteDef { inline, .. } => restore_inlines(inline, protected, restored),
-            Block::List { items, .. } => restore_list_items(items, protected, restored),
-            Block::Quote { children, .. } | Block::Custom { children, .. } => {
-                restore_blocks(children, protected, restored)
-            }
-            Block::Table { header, rows, .. } => {
-                if let Some(header) = header {
-                    for cell in header {
-                        restore_inlines(cell, protected, restored);
-                    }
-                }
-                for row in rows {
-                    for cell in row {
-                        restore_inlines(cell, protected, restored);
+    let _: Result<(), std::convert::Infallible> =
+        crate::render::walk_inlines_mut(blocks, |inline| {
+            for node in inline {
+                if let Inline::Code {
+                    text,
+                    span: Some(Span(start, end)),
+                } = node
+                {
+                    if let Ok(index) = protected
+                        .binary_search_by_key(&(*start, *end), |code| (code.start, code.end))
+                    {
+                        *text = protected[index].text.clone();
+                        restored[index] = true;
                     }
                 }
             }
-            _ => {}
-        }
-    }
+            Ok(())
+        });
 }
 
 fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &mut [Block]) {

@@ -1,7 +1,7 @@
 //! Parser observations used when writing source publications.
 use crate::render::parsed_body;
-use crate::render::render_query_source::visit_inlines;
 use tine_core::lsdoc::ast::Inline;
+use tine_text::render::walk_inlines_mut;
 
 pub(crate) fn visit_macro_calls(
     raw: &str,
@@ -19,7 +19,7 @@ pub(crate) fn visit_macro_calls(
     } else {
         std::mem::take(parsed_body(raw, org).tree_mut())
     };
-    let _: Result<(), std::convert::Infallible> = visit_inlines(&mut blocks, |inlines| {
+    let _: Result<(), std::convert::Infallible> = walk_inlines_mut(&mut blocks, |inlines| {
         for inline in inlines {
             if let Inline::Macro { name, args, .. } = inline {
                 call(name, args);

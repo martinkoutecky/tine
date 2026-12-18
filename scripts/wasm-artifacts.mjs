@@ -37,7 +37,8 @@ export const wasmArtifacts = [
   // Outline paste identity measured 1,728,609 parser bytes on the merge.
   // The shared authored line projection and its window bridge measured 1,734,307 parser bytes on the merge.
   // lsdoc v0.5.17 destination-span pin measured 1,713,178 parser bytes on the merge.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_715_178 },
+  // Effective block properties, nested reference ranges, and refused URL scheme exports measured 1,715,898 parser bytes on the merge.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_717_898 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.

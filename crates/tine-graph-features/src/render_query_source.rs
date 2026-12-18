@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use tine_base::macro_names::is_query_macro_name;
-use tine_core::lsdoc::ast::{Block, Inline, ListItem, Span};
+use tine_core::lsdoc::ast::{Inline, Span};
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_query::{
     begin_query_payload, macro_dialect, query_macro_extents, query_source_within_limit, MacroExtent,
@@ -66,7 +66,7 @@ pub(super) fn restore(text: &mut tine_text::BlockText, raw: &str) -> QuerySource
     }
     let positions = text.positions();
     let mut recognized = Vec::new();
-    visit_inlines(text.tree_mut(), |inlines| {
+    tine_text::render::walk_inlines_mut(text.tree_mut(), |inlines| {
         if !within_limit
             && inlines.iter().any(|inline| {
                 matches!(inline, Inline::Macro { name, .. }
@@ -79,69 +79,6 @@ pub(super) fn restore(text: &mut tine_text::BlockText, raw: &str) -> QuerySource
         Ok(())
     })?;
     Ok(recognized)
-}
-
-pub(crate) fn visit_inlines<E>(
-    blocks: &mut [Block],
-    visit: impl FnMut(&mut [Inline]) -> Result<(), E>,
-) -> Result<(), E> {
-    visit_nodes(blocks, |_| {}, visit)
-}
-
-/// Visit every block (before its children) and every inline run of a body.
-pub(crate) fn visit_nodes<E>(
-    blocks: &mut [Block],
-    mut on_block: impl FnMut(&mut Block),
-    mut visit: impl FnMut(&mut [Inline]) -> Result<(), E>,
-) -> Result<(), E> {
-    enum Node<'a> {
-        Block(&'a mut Block),
-        Item(&'a mut ListItem),
-        Inlines(&'a mut [Inline]),
-    }
-    let mut todo: Vec<_> = blocks.iter_mut().map(Node::Block).collect();
-    while let Some(mut node) = todo.pop() {
-        if let Node::Block(block) = &mut node {
-            on_block(block);
-        }
-        match node {
-            Node::Block(block) => match block {
-                Block::Paragraph { inline, .. }
-                | Block::Heading { inline, .. }
-                | Block::Bullet { inline, .. }
-                | Block::FootnoteDef { inline, .. } => todo.push(Node::Inlines(inline)),
-                Block::Quote { children, .. } | Block::Custom { children, .. } => {
-                    todo.extend(children.iter_mut().map(Node::Block));
-                }
-                Block::List { items, .. } => todo.extend(items.iter_mut().map(Node::Item)),
-                Block::Table { header, rows, .. } => {
-                    for row in header.iter_mut().chain(rows) {
-                        todo.extend(row.iter_mut().map(|cell| Node::Inlines(cell)));
-                    }
-                }
-                _ => {}
-            },
-            Node::Item(item) => {
-                todo.push(Node::Inlines(&mut item.name));
-                todo.extend(item.content.iter_mut().map(Node::Block));
-                todo.extend(item.items.iter_mut().map(Node::Item));
-            }
-            Node::Inlines(inlines) => {
-                visit(inlines)?;
-                for inline in inlines {
-                    match inline {
-                        Inline::Emphasis { children, .. }
-                        | Inline::Subscript { children, .. }
-                        | Inline::Superscript { children, .. }
-                        | Inline::Tag { children, .. } => todo.push(Node::Inlines(children)),
-                        Inline::Link { label, .. } => todo.push(Node::Inlines(label)),
-                        _ => {}
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 fn restore_arguments(

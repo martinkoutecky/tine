@@ -84,13 +84,15 @@ lsdoc is untouched.
 
 ## Amendment (2026-11-24): Hiccup and colour styles
 
-- **Hiccup goes through the same sanitizer in the export.** lsdoc transcribes a
-  Hiccup vector (`[:div {:style …} …]`) to HTML; the export
-  (`body_html` in `crates/tine-graph-features/src/render.rs`) turns that HTML into
-  a raw-HTML node before rendering, so published pages, print and PDF pass it
-  through `html_sanitize::sanitize` like typed HTML. lsdoc's own Hiccup checks
-  still decide which vectors transcribe at all, but they are no longer the
-  export's safety boundary. A vector lsdoc refuses stays escaped text.
+- **Hiccup and HTML export snippets go through the same sanitizer in the export.**
+  lsdoc transcribes a Hiccup vector (`[:div {:style …} …]`) to HTML; the export
+  (`StaticHooks::hiccup_rendered` and `StaticHooks::export_snippet` in
+  `crates/tine-graph-features/src/render.rs`) sanitizes transcribed Hiccup and
+  `@@html:…@@` export snippets in place through `html_sanitize::sanitize` like
+  typed HTML, so published pages, print, PDF and sheet exports share one safety
+  boundary. lsdoc's own Hiccup checks still decide which vectors transcribe at
+  all, but they are no longer the export's safety boundary. A vector lsdoc
+  refuses stays escaped text.
 - **`style` keeps colour declarations, in both surfaces, by one rule.**
   `color_only_style` in `crates/tine-core/src/html_sanitize.rs` decides which
   declarations survive: the property must be in the policy file's
@@ -107,8 +109,9 @@ lsdoc is untouched.
   cannot overlay or hide a published page.
 - **One link rule in export.** `link_scheme::ExportUrl` decides which
   destinations a note-authored link may navigate to: Markdown links in
-  `decorate`, and every `href` that `sanitize` keeps on a raw-HTML or Hiccup
-  anchor. Its schemes are one partition in the policy file
+  `StaticHooks::external_link_open`, and every `href` that `sanitize` keeps on a
+  raw-HTML, Hiccup or HTML export-snippet anchor. Its schemes are one partition
+  in the policy file
   (`native.webSchemes`, `contactSchemes`, `rawOnlySchemes`): web and contact
   schemes link, only web ones (and relative paths) are generated media sources,
   and `sanitize` hands ammonia the union of all three, `data:` included. A link that fails it keeps its text and loses its destination, so a

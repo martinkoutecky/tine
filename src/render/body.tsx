@@ -21,7 +21,7 @@ import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../docum
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
-import { isQuarantined, parserReady } from "./parse";
+import { isQuarantined, parsedPropertiesOf, parserReady } from "./parse";
 import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
 import { createNearBlockMount } from "../actions";
 import { BeginQuery } from "../query/BeginQuery";
@@ -383,8 +383,7 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
   // One parse supplies both the visible body and its property-dependent table
   // presentation. This stays on AstBody's path, so SheetGrid cells inherit it.
   const parsed = parseBody(raw, format, untitled);
-  const properties: [string, string][] = [];
-  for (const b of parsed) if (b.kind === "properties") properties.push(...b.props);
+  const properties = parsedPropertiesOf(parsed);
   const blocks = bodyBlocks(parsed, raw);
   // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
   const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);

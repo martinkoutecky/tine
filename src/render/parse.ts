@@ -111,6 +111,10 @@ export interface BlockIdentityFacts { raw: string; format: "md" | "org"; value: 
 const soleMacroCache = new WeakMap<Block[], MacroInline | null>();
 const ownNumberedCache = new WeakSet<Block[]>();
 export const parsedOwnNumbered = (blocks: Block[]): boolean => ownNumberedCache.has(blocks);
+const propertiesCache = new WeakMap<Block[], [string, string][]>();
+const EMPTY_PROPERTIES: readonly [string, string][] = [];
+export const parsedPropertiesOf = (blocks: Block[]): readonly [string, string][] =>
+  propertiesCache.get(blocks) ?? EMPTY_PROPERTIES;
 const regionCache = new WeakMap<Block[], BlockRegions>();
 const foldStateCache = new WeakMap<BlockRegions, FoldState>();
 type VisibleTag = readonly [name: string, span: ByteRange | null];
@@ -201,12 +205,13 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
       return quarantine(key, text);
     }
   }
-  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean };
+  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean; properties?: [string, string][] };
   const at = bundle.sole_macro;
   soleMacroCache.set(bundle.blocks, at ? ((bundle.blocks[at[0]] as { inline: Inline[] }).inline[at[1]] as MacroInline) : null);
   if (bundle.fold !== "absent") foldStateCache.set(bundle.regions, bundle.fold);
   regionCache.set(bundle.blocks, bundle.regions);
   if (bundle.own_numbered) ownNumberedCache.add(bundle.blocks);
+  if (bundle.properties?.length) propertiesCache.set(bundle.blocks, bundle.properties);
   if (bundle.render_planning.length) renderPlanningCache.set(bundle.blocks, bundle.render_planning);
   if (bundle.visible_tags?.length) visibleTagCache.set(bundle.blocks, bundle.visible_tags);
   return cache.remember(key, bundle.blocks, json.length);
