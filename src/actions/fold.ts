@@ -8,16 +8,19 @@ import { blockFoldState } from "../render/parse";
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;
 export type FoldView = { readonly [viewBrand]: true };
-export type FoldCopy = { readonly id: string; readonly readOnly: boolean; readonly [copyBrand]: true };
-type CopyReader = ((id: string, page?: string) => FoldCopy) & { folded(id: string, page?: string, stored?: boolean): boolean };
+export type FoldCopy = { readonly id: string; readonly [copyBrand]: true };
+type CopyReader = ((id: string, page?: string) => FoldCopy) & {
+  folded(id: string, page?: string, stored?: boolean): boolean;
+  readOnly(id: string, page?: string): boolean;
+};
 
 type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; written: Set<string> };
 type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView;
 type CopyImpl =
-  | { id: string; readOnly: boolean; home: "ro"; key: string; hostId?: string }
-  | { id: string; readOnly: false; home: "host"; hostId: string; page: string }
-  | { id: string; readOnly: false; home: "result"; view: ResView; key: string }
-  | { id: string; readOnly: false; home: "file"; page: string };
+  | { id: string; home: "ro"; key: string; hostId?: string }
+  | { id: string; home: "host"; hostId: string; page: string }
+  | { id: string; home: "result"; view: ResView; key: string }
+  | { id: string; home: "file"; page: string };
 
 const [session, setSession] = createStore<Record<string, boolean>>({});
 const [roEpoch, setRoEpoch] = createSignal(-1);
@@ -58,12 +61,12 @@ export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean)
 }
 
 function makeCopy(v: ViewImpl, id: string, page: string, ro: (id: string, page: string) => boolean): FoldCopy {
-  if (ro(id, page)) return { id, readOnly: true, home: "ro", key: `ro\0${page}\0${id}` } as unknown as FoldCopy;
+  if (ro(id, page)) return { id, home: "ro", key: `ro\0${page}\0${id}` } as unknown as FoldCopy;
   if (v.kind === "embed" && id === v.rootId) {
     const hp = node(v.hostId)?.page ?? "";
-    return (ro(v.hostId, hp) ? { id, readOnly: false, home: "ro", key: `ro\0${hp}\0${v.hostId}`, hostId: v.hostId } : { id, readOnly: false, home: "host", hostId: v.hostId, page: hp }) as unknown as FoldCopy;
+    return (ro(v.hostId, hp) ? { id, home: "ro", key: `ro\0${hp}\0${v.hostId}`, hostId: v.hostId } : { id, home: "host", hostId: v.hostId, page: hp }) as unknown as FoldCopy;
   }
-  return (v.kind === "result" ? { id, readOnly: false, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, readOnly: false, home: "file", page }) as unknown as FoldCopy;
+  return (v.kind === "result" ? { id, home: "result", view: v, key: `v${v.id}\0${id}` } : { id, home: "file", page }) as unknown as FoldCopy;
 }
 
 export const copyIn = (view: FoldView | null, id: string): FoldCopy => makeCopy((view ?? fileView) as unknown as ViewImpl, id, node(id)?.page ?? "", blockPageReadOnly);
@@ -76,6 +79,7 @@ export function copiesIn(view: FoldView | null): CopyReader {
     return e.read();
   };
   const copyOf = ((id: string, page = node(id)?.page ?? "") => makeCopy(v, id, page, pageRo)) as CopyReader;
+  copyOf.readOnly = (id: string, page = node(id)?.page ?? "") => pageRo(id, page);
   copyOf.folded = (id: string, page = node(id)?.page ?? "", stored?: boolean) => {
     if (pageRo(id, page)) return readRo(page, id) ?? stored ?? storedFold(id);
     if (v.kind === "embed" && id === v.rootId) {

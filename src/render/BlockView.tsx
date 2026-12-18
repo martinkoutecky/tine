@@ -223,8 +223,9 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const rowHost = () => embedRow?.rowHost(props.id) ?? null;
   const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
   bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
-  const copy = createMemo(() => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id));
-  const collapsed = createMemo(() => folded(copy()));
+  const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
+  const collapsed = () => sharedCopies ? sharedCopies.folded(props.id, node()?.page) : folded(copy());
+  const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : blockPageReadOnly(props.id);
   const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
   const blockFacets = createMemo<Facets>(() => {
     const n = node();
@@ -284,7 +285,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
     header: <Show when={bulletless()}><CommentHeader id={props.id} author={author()} folded={collapsed()} toggleFold={() => setFolds([copy()], !collapsed(), "collapse")} /></Show>,
     composer: <Show when={commentClasses()["comment-card"]}><CommentMessages id={props.id} collapsed={collapsed()} expand={expandThread} /><CommentComposer id={props.id} surface={surfaceKey} card={() => mainEl?.parentElement} collapsed={collapsed} expand={expandThread} /></Show>,
   } : null);
-  const stickyParent = () => stickyParents() && !bulletless() && (props.forceExpanded || !collapsed()) && (macro() ? blockHasPageEmbed(props.id) && !editing() : hasChildren());
+  const stickyParent = () => stickyParents() && !bulletless() && (macro() ? blockHasPageEmbed(props.id) && !editing() : hasChildren()) && (props.forceExpanded || !collapsed());
   return (
     <div
       class="ls-block"
@@ -357,7 +358,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
               </svg>
             </Show>
           </span>
-          <BlockBullet id={props.id} owner={position().id} closed={collapsed() && hasFoldableBody()}
+          <BlockBullet id={props.id} owner={position().id} closed={hasFoldableBody() && collapsed()}
             order={orderMarker()} open={() => bulletOpen ? bulletOpen(props.id) : open(props.id)} />
         </div>
         </Show>
@@ -365,7 +366,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         <div
           ref={el => noteInstanceOwner(el, instanceId)}
           class="block-content-wrapper"
-          classList={{ "read-only": copy().readOnly }}
+          classList={{ "read-only": readOnly() }}
           title={authorTinted() && !editing() ? translate("comment-written-by", { author: author()! }) : undefined}
           onMouseDown={(e) => {
             // Mousedown anywhere in the row (not on a link/chip) arms the same
@@ -410,7 +411,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           <BlockReferences id={props.id} />
         </div>
       </Show>
-      <Show when={(props.forceExpanded || !collapsed()) && (hasChildren() || sheet().view === "grid" || sheet().view === "table" || sheet().view === "board")}>
+      <Show when={(hasChildren() || sheet().view === "grid" || sheet().view === "table" || sheet().view === "board") && (props.forceExpanded || !collapsed())}>
         <Switch>
           <Match when={sheet().view === "grid"}>
             <SheetContainer>
