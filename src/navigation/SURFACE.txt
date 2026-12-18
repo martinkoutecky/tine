@@ -13,6 +13,7 @@ WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
 activePane  # why: route zoom keys using the focused pane's current route; batch-pane-focus
 adjustPaneSize
 admitWrittenRoute  # why: admit the host answer before a pane or sidebar shows a written page; batch-crate-names-WNO2e2-immediate-1215
+adoptPageRead  # why: adopt a resolved page read's identity once across panes, sidebar, Recent and config; batch-unit-wnavigation
 allPaneIds
 appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation
@@ -33,6 +34,7 @@ firstPaneId
 flushSession
 focusPane
 focusedPaneId
+followChangedIdentity  # why: move config.edn home and favorites when a file's title:: changes its page identity; batch-unit-wnavigation
 graphLink  # why: copy graph links; batch-navigation
 hasRestoredSession  # why: choose the graph landing; batch-navigation
 installAndroidBackHandler  # why: listen for native Back; batch-navigation

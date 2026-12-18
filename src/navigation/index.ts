@@ -1,5 +1,5 @@
 export { linkAuxClick, linkMouseDown, open, routedPage, whereOf, type OpenTarget, type Where } from "./open";
-export { admitWrittenRoute } from "./writtenAdmission";
+export { admitWrittenRoute, adoptPageRead, followChangedIdentity } from "./writtenAdmission";
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
 export { activePane, installPaneFocusTracking } from "./panes";
