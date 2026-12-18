@@ -11,44 +11,48 @@ import {
 import { color_only_styles } from "./wasm/lsdoc_wasm.js";
 
 // The raw-HTML render policy — the single allowlist that both render surfaces
-// apply to raw inline/block HTML embedded in a Markdown/Org block.
+// apply to raw inline/block HTML embedded in a Markdown/Org block (D-20261218-SAN).
 //
 // WHY a policy and not a parse: lsdoc emits `inline_html`/`raw_html` nodes with
 // the source bytes VERBATIM (byte-parity with mldoc — mldoc doesn't sanitize
 // either). Sanitizing is a *render-layer* safety decision, so it lives at each
-// render boundary, NOT in the parser. Tine has two such boundaries in two
-// languages. fixtures/html-sanitize-policy.json owns the inventories; the
-// browser uses global attributes, native export uses tag-scoped attributes and
-// explicit URL schemes/rel. These engine policies intentionally remain distinct.
-// fixtures/html-sanitize-cases.json checks their common safety outcomes.
+// render boundary, NOT in the parser. Tine keeps two engines (DOMPurify in the
+// app, ammonia in the Rust static export), but BOTH read the one table in
+// `fixtures/html-sanitize-policy.json`: shared `tags`, `genericAttributes`,
+// `tagAttributes`, `styleProperties`, and `schemes`, plus `export` fields
+// (`linkRel`, `denyDataAttributes`) for static HTML publication.
+// `fixtures/html-sanitize-cases.json` checks their shared safety outcomes.
+//
+// Four intentional browser-only engine differences live in `rawHtmlPresentation`
+// below rather than in separate policy tables:
+// 1. Sandboxed HTTP(S) `<iframe>` fast-path when `allowIframe` is true (export strips raw `<iframe>`).
+// 2. Opt-in local-file `<img>` IPC blob swap (export never reads the author's local disk).
+// 3. Colour-only `style` pre-extracted via `colorOnlyStyles` and reattached after `IN_PLACE`
+//    DOMPurify, whereas ammonia filters `style` inline via `attribute_filter`.
+// 4. Non-direct `a[href]` schemes deferred to `data-tine-href` consent handoff, whereas
+//    export emits `<a href>` directly with `export.linkRel`.
 //
 // Threat model: notes aren't self-authored (Syncthing sync, import, paste,
 // shared graphs), and in Tauri an injected `onerror=`/`<script>` can call Tine's
 // IPC to read/write the whole graph or exfiltrate via `fetch`; the export
-// re-publishes raw HTML as served content. So: allowlist tags + attrs, drop all
-// event handlers and (all but colour declarations of) `style`, and lean on DOMPurify's URI safety (which blocks
-// `javascript:` etc.).
+// re-publishes raw HTML as served content. So: allowlist tags + per-tag attrs,
+// drop all event handlers, `aria-*`, `data-*`, and (all but colour declarations
+// of) `style`, and build DOMPurify's URI rule from the policy's scheme lists.
 
 /** Tags that survive sanitization — inline text formatting plus a small set of
- *  containers, links, images, and native playback elements. OG 6e7afa8eb sends
- *  raw HTML through DOMPurify (src/main/frontend/security.cljs:5-11; raw block
- *  insertion at src/main/frontend/components/block.cljs:3258-3261), whose HTML
- *  profile preserves native media. `audio`/`video` provide playback and `source` provides codec
- *  alternatives without admitting an executable or embedded browsing context.
+ *  containers, links, images, and native playback elements (shared table).
  *  Deliberately excludes `<iframe>`, `<script>`, `<object>`, `<embed>`, forms,
  *  and anything executable. (The app renders a sandboxed-https `<iframe>` via a
  *  SEPARATE path in `renderRawHtml`, layered above this allowlist.) */
 export const RAW_HTML_TAGS = policy.tags;
 
-/** Attributes that survive, across all allowed tags. Note the absence of
- *  `style` here (positioning/tracking; colour declarations are carried over
- *  separately, see `colorOnlyStyles`), `autoplay`, and any `on*` handler.
- *  `controls` exposes user-driven playback; `loop`/`muted` retain playback
- *  state without starting it; `preload` is the browser's media fetch hint;
- *  `poster` is the video placeholder; `type` lets `<source>` advertise its
- *  codec. `width`/`height` were already admitted for images and also bound the
- *  video box. URL-bearing `src`/`poster` receive the scheme guard below. */
-export const RAW_HTML_ATTRS = policy.browser.attributes;
+const TAG_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = policy.tagAttributes;
+const SCHEME_PREFIX = [...policy.schemes.web, ...policy.schemes.contact]
+  .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
+const ALLOWED_URI_REGEXP = new RegExp(`^(?:(?:${SCHEME_PREFIX}):|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`, "i");
+const ALLOW_TAG_ATTR = (attr: string, tag: string): boolean =>
+  Object.hasOwn(TAG_ATTRIBUTES, tag) && TAG_ATTRIBUTES[tag].includes(attr);
 
 // --- Local-file `<img>` support (opt-in; see localFileSettings + ADR 0019) ---
 // The sanitizer strips a `file:`/absolute-path `src`, so a raw-HTML `<img>` pointing
@@ -102,10 +106,11 @@ export interface HtmlIframe { src: string; width?: string; height?: string }
 export interface HtmlPresentation { html: string; localImages: (string | null)[]; iframe: HtmlIframe | null }
 
 /** Raw HTML presentation owner: parse once in an inert DOM, optionally select
- * the sandboxed HTTP(S) iframe, otherwise sanitize in place. Local image paths
- * align with surviving sanitized images, including removed ancestor subtrees.
- * O(fragment bytes/nodes); no IPC, fetching, shared hooks or retained DOM cache.
- * Browser and native export security policies stay distinct in the shared JSON.
+ * the sandboxed HTTP(S) iframe, otherwise sanitize in place against the shared
+ * per-tag attribute and scheme table (`fixtures/html-sanitize-policy.json`).
+ * Local image paths align with surviving sanitized images, including removed
+ * ancestor subtrees. O(fragment bytes/nodes); no IPC, fetching, shared hooks or
+ * retained DOM cache.
  */
 export function rawHtmlPresentation(text: string, allowIframe = false): HtmlPresentation {
   const root = document.implementation.createHTMLDocument("").createElement("div");
@@ -146,8 +151,11 @@ export function rawHtmlPresentation(text: string, allowIframe = false): HtmlPres
   });
   DOMPurify.sanitize(root, {
     ALLOWED_TAGS: RAW_HTML_TAGS,
-    ALLOWED_ATTR: RAW_HTML_ATTRS,
+    ALLOWED_ATTR: policy.genericAttributes,
+    ADD_ATTR: ALLOW_TAG_ATTR,
     ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    ALLOWED_URI_REGEXP,
     IN_PLACE: true,
   });
   for (const anchor of root.querySelectorAll("a[href]")) deferAnchorHref(anchor);

@@ -31,88 +31,67 @@
     "video",
     "source"
   ],
-  "browser": {
-    "attributes": [
-      "class",
-      "title",
-      "href",
+  "genericAttributes": [
+    "class",
+    "title"
+  ],
+  "tagAttributes": {
+    "a": [
+      "href"
+    ],
+    "img": [
       "src",
       "alt",
       "width",
-      "height",
-      "open",
+      "height"
+    ],
+    "audio": [
+      "src",
+      "controls",
+      "loop",
+      "muted",
+      "preload"
+    ],
+    "video": [
+      "src",
       "controls",
       "loop",
       "muted",
       "preload",
       "poster",
+      "width",
+      "height"
+    ],
+    "source": [
+      "src",
       "type"
     ],
-    "styleProperties": [
-      "color",
-      "background-color",
-      "text-decoration-color"
+    "details": [
+      "open"
     ]
   },
-  "native": {
-    "genericAttributes": [
-      "class",
-      "title"
-    ],
-    "tagAttributes": {
-      "a": [
-        "href"
-      ],
-      "img": [
-        "src",
-        "alt",
-        "width",
-        "height"
-      ],
-      "audio": [
-        "src",
-        "controls",
-        "loop",
-        "muted",
-        "preload"
-      ],
-      "video": [
-        "src",
-        "controls",
-        "loop",
-        "muted",
-        "preload",
-        "poster",
-        "width",
-        "height"
-      ],
-      "source": [
-        "src",
-        "type"
-      ],
-      "details": [
-        "open"
-      ]
-    },
-    "webSchemes": [
+  "styleProperties": [
+    "color",
+    "background-color",
+    "text-decoration-color"
+  ],
+  "schemes": {
+    "web": [
       "https",
       "http"
     ],
-    "contactSchemes": [
+    "contact": [
       "mailto",
       "tel"
     ],
-    "rawOnlySchemes": [
+    "rawOnly": [
       "data"
-    ],
+    ]
+  },
+  "export": {
     "linkRel": "noopener noreferrer",
     "denyDataAttributes": [
       "poster"
-    ],
-    "denyDataTagAttributes": {
-      "a": [
-        "href"
-      ]
-    }
+    ]
   }
 }
