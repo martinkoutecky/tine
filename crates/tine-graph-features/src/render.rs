@@ -412,6 +412,11 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.truncate(start);
             out.push_str(&clean);
         }
+        fn export_snippet(&mut self, name: &str, content: &str, out: &mut String) {
+            if name == "html" {
+                out.push_str(&tine_core::html_sanitize::sanitize(content));
+            }
+        }
         fn page_ref_open(&mut self, page: &str, has_label: bool, out: &mut String) -> &'static str {
             let key = esc_attr(tine_names::page_key(page).as_str());
             let close = match link_slug(self.ctx, page) {

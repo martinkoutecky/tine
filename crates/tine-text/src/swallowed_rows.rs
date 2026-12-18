@@ -61,20 +61,15 @@ const SWALLOWED_KEYS: [&str; 3] = [
 
 /// Tine's author chrome reads the same recovered row as its editor. OG has no
 /// special meaning for this key; fold/list facets retain their existing policy.
-pub fn extend_author_facet(properties: &mut Vec<(String, String)>, regions: &BlockRegions) {
-    if properties
-        .iter()
-        .any(|(key, _)| key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR))
-    {
-        return;
+pub(crate) fn visit_author_facet<'a>(
+    regions: &'a BlockRegions,
+    mut visit: impl FnMut(&'a str, &'a str),
+) {
+    for p in &regions.properties {
+        if p.primary && p.key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR) {
+            visit(&p.key, &p.value);
+        }
     }
-    properties.extend(
-        regions
-            .properties
-            .iter()
-            .filter(|p| p.primary && p.key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR))
-            .map(|p| (p.key.clone(), p.value.clone())),
-    );
 }
 
 fn final_quote(blocks: &[Block]) -> Option<&Block> {

@@ -165,11 +165,7 @@ pub fn visit_block_properties<'a>(
         visit(key, value);
     }
     if !has_author {
-        for p in &regions.properties {
-            if p.primary && p.key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR) {
-                visit(&p.key, &p.value);
-            }
-        }
+        crate::swallowed_rows::visit_author_facet(regions, visit);
     }
 }
 

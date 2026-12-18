@@ -47,7 +47,7 @@ pub fn is_linkable_property_separator(ch: char) -> bool {
 }
 
 use crate::block_text::{headline_end, line_end_after, text_format, Coords};
-pub use crate::swallowed_rows::{extend_author_facet, strip_swallowed_rows};
+pub use crate::swallowed_rows::strip_swallowed_rows;
 use crate::{BlockText, Positions};
 
 /// Interpret an already accepted link target. File links use their labels.
