@@ -3,7 +3,7 @@ import { fromFile as file } from "../names";
 import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
-import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, pageReadOnly, type ReadonlyFeedPage } from "./model";
+import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
@@ -493,7 +493,6 @@ export async function deletePage(
   const heldPath = loaded?.id ?? null;
   const checkedPath = confirmation ? confirmation.confirmedPath : path ?? heldPath;
   if (heldPath !== checkedPath) return refused(msg("delete-reason-target"));
-  if (pageReadOnly(loaded) || loaded?.guide) return refused(msg("delete-reason-read-only"));
   // L2-04, D-20261022-JJ6: a delete consumes local input only after Applied.
   // Every other outcome leaves the conflicted draft available for recovery.
   let deleted = false;

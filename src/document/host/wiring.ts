@@ -913,6 +913,8 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path: strin
     pending: msg("delete-reason-pending", { name }),
     uncertain: msg("delete-reason-uncertain", { name }),
     superseded: msg("delete-reason-superseded", { name }),
+    "read-only": msg("delete-reason-read-only"),
+    "no-owner-lock": msg("delete-reason-owner-lock"),
     refused: msg("delete-reason-refused"),
     stale: msg("delete-reason-target"),
   }[operation];

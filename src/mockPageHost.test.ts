@@ -48,17 +48,17 @@ function host(refuse = false, hold = false) {
         return { version: version(key) };
       }, hold),
       deleteFile: (path, at) => use(() => {
-        if (at !== version(path) || !files.has(path)) return false;
+        if (at !== version(path) || !files.has(path)) return "refused" as const;
         files.delete(path);
         wrote(path);
-        return true;
+        return "applied" as const;
       }),
       deleteName: (_name, _kind, expected) => use(() => {
         const target = state.resolved;
-        if (target.kind !== "existing" || target.others.length > 0 || (expected !== undefined && expected !== target.id)) return false;
+        if (target.kind !== "existing" || target.others.length > 0 || (expected !== undefined && expected !== target.id)) return "refused" as const;
         files.delete(target.id);
         wrote(target.id);
-        return true;
+        return "applied" as const;
       }),
       write: (path, text) => use(() => {
         if (text === null) files.delete(path);

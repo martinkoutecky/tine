@@ -136,20 +136,28 @@ impl WholeGraph {
         Ok((view, root))
     }
 
+    /// Whether page bytes at `path` under `config` are read-only: an unreadable
+    /// `config.edn`, non-UTF-8 bytes, or an Org file that does not round-trip.
+    /// Shared by [`Self::page_read_only`], [`crate::PageHost::delete`], and the
+    /// browser delete path. Cost: O(1) for valid UTF-8 Markdown; one parse for Org.
+    pub(crate) fn page_bytes_read_only(config: &ConfigState, path: &Path, bytes: &[u8]) -> bool {
+        config.problem.is_some()
+            || std::str::from_utf8(bytes)
+                .map_or(true, |text| crate::model::read_only_org(path, text))
+    }
+
     /// Whether the page file `id` reads read-only in this view: always in a
     /// view not built editable ([`Self::from_files`]: a published export, a
-    /// quick share, a store's view); in an editable one, as a disk read
-    /// answers, only an Org file that does not round-trip (whose save the
-    /// page host refuses). Cost: O(1) for Markdown; one parse of the file's
-    /// text for Org.
+    /// quick share, a store's view); in an editable one, when `config.edn` is
+    /// unreadable, the bytes are not valid UTF-8, or an Org file does not
+    /// round-trip. Cost: O(1) for valid UTF-8 Markdown; one parse for Org.
     pub fn page_read_only(&self, id: &PageId) -> bool {
         let Some(MemoryGraph(graph)) = &self.memory else {
             return true;
         };
         let path = graph.root.join(id.as_str());
         match graph.memory_bytes(&path) {
-            Ok(Some(bytes)) => std::str::from_utf8(&bytes)
-                .map_or(true, |text| crate::model::read_only_org(&path, text)),
+            Ok(Some(bytes)) => Self::page_bytes_read_only(self.config(), &path, &bytes),
             _ => true,
         }
     }
