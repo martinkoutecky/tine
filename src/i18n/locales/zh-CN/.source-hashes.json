@@ -648,6 +648,7 @@
   "defender-hint-result": "3046a8ac60e9eaca",
   "delete-failed": "5477a71ba1a067c5",
   "delete-reason-no-host": "71742da9ff19f722",
+  "delete-reason-owner-lock": "1fd50ab1cacc6727",
   "delete-reason-pending": "a9e50606e0da82e5",
   "delete-reason-read-only": "c76266fa4b06c662",
   "delete-reason-refused": "c5ca8b635ff6a5d7",

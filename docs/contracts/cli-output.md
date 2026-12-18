@@ -876,7 +876,8 @@ whose reply is lost reports `uncertain` (exit 8) and is never resent automatical
 | `page-busy` | other work held the page, or the write waited 45 seconds behind other commands writing to it; try again |
 | `host` | the page host refused the write |
 | `no-host` | no page host could be started for the write |
-| `read-only` | the page is read-only in Tine (a Guide page, or a page that cannot round-trip) |
+| `read-only` | the page or graph is read-only in Tine (unreadable `config.edn`, a bundled Guide page, or an Org page that cannot round-trip) |
+| `owner-lock` | this window does not hold the graph's owner lock, so draft-backed deletions cannot run |
 | `does-not-round-trip` | the new text would not read back as written (an unclosed fence, a line that becomes a new block) |
 | `page-properties` | malformed agent input would turn an outline write into page properties, changing page metadata; use `COMMAND prop set --page PAGE KEY VALUE` on an existing page |
 | `store` | the store refused the save plan |

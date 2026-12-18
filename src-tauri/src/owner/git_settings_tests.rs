@@ -373,3 +373,37 @@ fn a_stale_page_deletion_leaves_only_the_first_commit() {
         Some("- pending\n")
     );
 }
+
+/// A read-only or owner-lock-refused page deletion deleted nothing: like a
+/// stale or failed operation it leaves only the first commit, so an edit
+/// landing meanwhile is not committed under the deletion's message.
+#[test]
+fn a_read_only_or_unowned_page_deletion_leaves_only_the_first_commit() {
+    use tine_store::PageOperation;
+    for outcome in [PageOperation::ReadOnly, PageOperation::NoOwnerLock] {
+        let f = fixture(&[("pages/a.md", "- a\n")]);
+        let _worker = test_hooks::configured_worker(
+            &f.work,
+            GitSettings {
+                policy: Policy::Commit,
+                interval: std::time::Duration::from_secs(600),
+            },
+        );
+        write(&f.work, "pages/a.md", "- pending\n");
+        let deleted = crate::page_commands::around_delete(
+            &f.work,
+            || "Delete page \"a\"".into(),
+            || {
+                write(&f.work, "pages/a.md", "- edited meanwhile\n");
+                Ok(outcome)
+            },
+            || panic!("an unchanged deletion deleted nothing"),
+        );
+        assert_eq!(deleted, Ok(outcome));
+        assert_eq!(head(&f.repo).message().ok(), Some(MESSAGE));
+        assert_eq!(
+            at_head(&f.repo, "pages/a.md").as_deref(),
+            Some("- pending\n")
+        );
+    }
+}

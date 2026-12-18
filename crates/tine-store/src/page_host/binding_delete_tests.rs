@@ -388,3 +388,91 @@ fn a_checked_delete_of_a_queued_moves_receiver_refuses_and_keeps_both() {
     assert_eq!(live.disk(&b), "- b\n");
     live.host.stop();
 }
+
+#[test]
+fn delete_refuses_read_only_org_non_utf8_and_unreadable_config() {
+    let ro_org = "* a\n*** skipped-level\n";
+    let live = Live::new(&[("pages/ro.org", ro_org), ("pages/a.md", "- keep\n")]);
+    assert_eq!(
+        live.host.delete(
+            live.host.session(),
+            &PageId::from("pages/ro.org"),
+            Some(ro_org.as_bytes())
+        ),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(live.disk("pages/ro.org"), ro_org);
+
+    for (rel, bytes) in [
+        ("pages/bad.org", b"* \xff\xfe\n".as_slice()),
+        ("pages/bad.md", b"- \xff\xfe\n".as_slice()),
+    ] {
+        fs::write(live.root.join(rel), bytes).unwrap();
+        assert_eq!(
+            live.host
+                .delete(live.host.session(), &PageId::from(rel), Some(bytes)),
+            PageOperation::ReadOnly,
+            "{rel}"
+        );
+        assert_eq!(fs::read(live.root.join(rel)).unwrap(), bytes);
+    }
+
+    fs::create_dir_all(live.root.join("logseq")).unwrap();
+    fs::write(live.root.join("logseq/config.edn"), b"\xff\xfe").unwrap();
+    let (bad_store, _, _) = Store::open(&live.root, Default::default()).unwrap();
+    bad_store.stop_watcher_for_tests();
+    let bad_store = Arc::new(bad_store);
+    let bad_host = PageHost::start(
+        &bad_store,
+        &live._dir.path().join("app-bad-cfg"),
+        "bad-cfg",
+        DraftOwnership::Owned,
+        |_, _| {},
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(
+        bad_host.delete(
+            bad_host.session(),
+            &PageId::from("pages/a.md"),
+            Some(b"- keep\n")
+        ),
+        PageOperation::ReadOnly
+    );
+    assert_eq!(live.disk("pages/a.md"), "- keep\n");
+    bad_host.stop();
+    bad_store.close();
+    live.host.stop();
+}
+
+#[test]
+fn unowned_host_refuses_delete_with_no_owner_lock_without_staging_marker_copy() {
+    let live = Live::unowned(&[("pages/a.md", "- base\n")]);
+    let (key, page) = live.open("pages/a.md");
+    let page_id = PageId::from(key.clone());
+    assert_eq!(
+        live.host
+            .delete(live.host.session(), &page_id, Some(b"- base\n")),
+        PageOperation::NoOwnerLock
+    );
+    assert_eq!(live.disk(&key), "- base\n");
+
+    // Conflicted page on an unowned host also refuses NoOwnerLock before staging any marker copy.
+    fs::write(live.root.join(&key), "- external\n").unwrap();
+    let id = live.submit(&key, "- draft\n", page.version, None).unwrap();
+    live.answer(&key, id);
+    live.wait(&key, "conflict", |mail| {
+        mail.page.as_ref().is_some_and(|p| p.conflict)
+    });
+    assert_eq!(
+        live.host
+            .delete(live.host.session(), &page_id, Some(b"- external\n")),
+        PageOperation::NoOwnerLock
+    );
+    assert_eq!(live.disk(&key), "- external\n");
+    assert!(
+        !crate::model::trash_root(&live.root).exists(),
+        "unowned delete must not stage an orphan recovery marker copy"
+    );
+    live.host.stop();
+}

@@ -207,4 +207,36 @@ describe("mock backend", () => {
     expect((await api.getPage("src", "page"))?.blocks.map((block) => block.raw)).toEqual(["keep", "move"]);
     expect((await api.getPage("dst", "page"))?.blocks.map((block) => block.raw)).toEqual(["there"]);
   });
+
+  it("refuses deleting read-only Org, unreadable-config pages, and bundled Guide spellings while keeping user copies", async () => {
+    const api = mockBackend({
+      search: "",
+      files: {
+        "pages/ro.org": "* a\n*** skipped\n",
+        "pages/tine-guide%2FTine Guide.md": "title:: tine-guide/Tine Guide\n- copy\n",
+        "pages/Tine-Guide%2Fnotes.md": "- notes\n",
+      },
+    });
+    expect(await api.pageDelete(1, "ro", "page", "pages/ro.org")).toBe("read-only");
+    expect(await api.pageDeleteFile(1, "pages/ro.org", "preview-1-1")).toBe("read-only");
+    expect((await api.getPageByPath("pages/ro.org"))?.id).toBe("pages/ro.org");
+    for (const guide of ["Tine-guide/Tine Guide", "TINE-GUIDE/Tine Guide"]) {
+      expect(await api.pageDelete(1, guide, "page", "pages/tine-guide%2FTine Guide.md")).toBe("read-only");
+      expect((await api.getPageByPath("pages/tine-guide%2FTine Guide.md"))?.id).toBe("pages/tine-guide%2FTine Guide.md");
+    }
+    expect(await api.pageDelete(1, "Tine-Guide/notes", "page", "pages/Tine-Guide%2Fnotes.md")).toBe("read-only");
+    expect((await api.getPageByPath("pages/Tine-Guide%2Fnotes.md"))?.id).toBe("pages/Tine-Guide%2Fnotes.md");
+    expect(await api.pageDeleteFile(1, "pages/Tine-Guide%2Fnotes.md", "preview-1-1")).toBe("applied");
+    expect(await api.getPageByPath("pages/Tine-Guide%2Fnotes.md")).toBeNull();
+    expect(await api.pageDelete(1, "tine-guide/Tine Guide", "page", "pages/tine-guide%2FTine Guide.md")).toBe("applied");
+    expect(await api.getPageByPath("pages/tine-guide%2FTine Guide.md")).toBeNull();
+
+    const badCfg = mockBackend({
+      search: "",
+      files: { "logseq/config.edn": null, "logseq/.config.edn.icloud": "", "pages/note.md": "- keep\n" },
+    });
+    expect(await badCfg.pageDelete(1, "note", "page", "pages/note.md")).toBe("read-only");
+    expect(await badCfg.pageDeleteFile(1, "pages/note.md", "preview-1-1")).toBe("read-only");
+    expect((await badCfg.getPageByPath("pages/note.md"))?.id).toBe("pages/note.md");
+  });
 });
