@@ -106,13 +106,14 @@ try {
   stage = "GH #768 routed block embed";
   await openPageByName(browser, "Embed Host");
   const editRow = async (scope, text) => {
-    await browser.waitUntil(() => browser.execute((scope, text) => [...document.querySelectorAll(`${scope} .block-content:not(.macro-host)`)]
-      .some(el => el.textContent.trim() === text), scope, text), { timeout: 10000 });
-    await browser.execute((scope, text) => {
-      const el = [...document.querySelectorAll(`${scope} .block-content:not(.macro-host)`)].find(el => el.textContent.trim() === text);
+    const sel = `${scope} .block-content[data-rendered-block]:not(.macro-host)`;
+    await browser.waitUntil(() => browser.execute((sel, text) => [...document.querySelectorAll(sel)]
+      .some(el => el.textContent.trim() === text), sel, text), { timeout: 10000 });
+    await browser.execute((sel, text) => {
+      const el = [...document.querySelectorAll(sel)].find(el => el.textContent.trim() === text);
       el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
-    }, scope, text);
+    }, sel, text);
     await browser.$(`${scope} ${editorSelector}`).waitForExist();
   };
   const visibleText = async (scope, text, expected) => browser.waitUntil(() => browser.execute((scope, text, expected) =>
