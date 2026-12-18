@@ -6,6 +6,7 @@ import type { PageMail } from "../ipc.gen";
 import { bindHost } from "../document/host/wiring";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
@@ -24,7 +25,7 @@ afterEach(() => {
   resetPaneLayoutToSingle();
   resetStore();
   setGraphMeta(null);
-  setJournalFormats(null, null);
+  setJournalFormats(GRAPH_CONFIG_DEFAULTS.journal_page_title_format, GRAPH_CONFIG_DEFAULTS.journal_file_name_format);
   setToasts([]);
   vi.restoreAllMocks();
   document.body.innerHTML = "";

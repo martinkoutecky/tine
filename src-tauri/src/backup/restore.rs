@@ -141,8 +141,8 @@ const DAMAGED: &str = "this backup is damaged; pick another";
 const BUSY: &str =
     "backups are busy in another Tine window or process; try the restore again in a moment";
 
-/// The verified files to restore and the graph-text scope they cover.
-type Verified = (Vec<RestoreFile>, Option<Vec<String>>);
+/// The verified files to restore and the graph-text scope (`hidden`, `hidden_parse_failed_closed`) they cover.
+type Verified = (Vec<RestoreFile>, Option<(Vec<String>, bool)>);
 
 /// Restore the snapshot `id` (`zip:<name>` or `dir:<name>`, from
 /// `list_backups`). Every byte is read and verified before the pre-restore
@@ -193,8 +193,11 @@ fn restore_from_backup_source(
         .into_iter()
         .sum::<usize>();
     require_safety_snapshot(snapshot, live_n)?;
+    let scope_ref = scope
+        .as_ref()
+        .map(|(hidden, failed_closed)| (hidden.as_slice(), *failed_closed));
     store
-        .restore(tine_store::EditKind::ReplacePage, files, scope.as_deref())
+        .restore(tine_store::EditKind::ReplacePage, files, scope_ref)
         .map_err(|error| format_restore_failure(&error))?;
     Ok(())
 }
@@ -246,11 +249,7 @@ fn verified_zip(
         return Err("backup belongs to a different graph".into());
     }
     let policy = &manifest.graph_text_policy;
-    let scope = if policy.hidden_parse_failed_closed {
-        vec![String::new()]
-    } else {
-        policy.hidden.clone()
-    };
+    let scope = (policy.hidden.clone(), policy.hidden_parse_failed_closed);
     // Whether two names are one file at their destination is Store's
     // question (`Store::restore`'s destination preflight, E2): this path
     // only maps entries to areas.
@@ -319,14 +318,12 @@ fn verified_dir(
         };
         // Schema 3 text sits at its graph-relative path, so the recorded
         // pages and journals directories do not steer it (master 336833b13);
-        // `hidden` is the graph-text scope it covered. `[""]` hides all:
-        // master's fail-closed `:hidden` snapshot holds no text, so it must
-        // retire none.
+        // `hidden` and `hidden_parse_failed_closed` are the graph-text scope it
+        // covered, interpreted by `tine_config::Config::with_recorded_hidden`.
         let scope = match (&manifest.graph_text_policy, manifest.schema) {
-            (Some(policy), SNAPSHOT_SCHEMA) if policy.hidden_parse_failed_closed => {
-                Some(vec![String::new()])
+            (Some(policy), SNAPSHOT_SCHEMA) => {
+                Some((policy.hidden.clone(), policy.hidden_parse_failed_closed))
             }
-            (Some(policy), SNAPSHOT_SCHEMA) => Some(policy.hidden.clone()),
             _ => None,
         };
         let areas = if scope.is_some() {

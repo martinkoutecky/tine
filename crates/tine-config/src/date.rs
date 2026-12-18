@@ -33,27 +33,37 @@ impl JournalDate {
     /// Parse a display title in the default `MMM do, yyyy` format, e.g.
     /// "Jan 1st, 2022" or "Jun 14th, 2026". Returns `None` if it doesn't match.
     pub fn from_title(title: &str) -> Option<JournalDate> {
-        Format::compile(DEFAULT_TITLE_FORMAT).parse(title.trim())
+        default_title().parse(title.trim())
     }
 
     /// Parse `yyyy_MM_dd` or `yyyy-MM-dd` with exactly four ASCII year
-    /// digits. Returns `None` if it isn't a date.
+    /// digits and ASCII-digit month/day fields. Returns `None` if it isn't a date.
     pub fn from_file_stem(stem: &str) -> Option<JournalDate> {
         let sep = if stem.contains('_') { '_' } else { '-' };
-        let parts: Vec<&str> = stem.split(sep).collect();
-        if parts.len() != 3
-            || !is_full_year_width(parts[0].len())
-            || !parts[0].bytes().all(|byte| byte.is_ascii_digit())
+        let (y, rest) = stem.split_once(sep)?;
+        let (m, d) = rest.split_once(sep)?;
+        if !is_full_year_width(y.len())
+            || ![y, m, d]
+                .into_iter()
+                .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
         {
             return None;
         }
-        let year: i32 = parts[0].parse().ok()?;
-        let month: u32 = parts[1].parse().ok()?;
-        let day: u32 = parts[2].parse().ok()?;
-        if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
-            return None;
-        }
-        Some(JournalDate { year, month, day })
+        Self::checked(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
+    }
+
+    /// Parse a strict ten-byte ISO date `yyyy-MM-dd` (no underscores, signs,
+    /// or unpadded fields). Shared by property date atoms and planning dates.
+    pub fn from_iso(s: &str) -> Option<JournalDate> {
+        let b = s.as_bytes();
+        (b.len() == 10 && b[4] == b'-' && b[7] == b'-')
+            .then(|| Self::from_file_stem(s))
+            .flatten()
+    }
+
+    fn checked(year: i32, month: u32, day: u32) -> Option<JournalDate> {
+        ((1..=12).contains(&month) && day > 0 && day <= days_in_month(year, month))
+            .then_some(JournalDate { year, month, day })
     }
 
     /// Build from an ordinal key (`yyyymmdd`).
@@ -70,13 +80,11 @@ impl JournalDate {
         if !(101..=99991231).contains(&key) {
             return None;
         }
-        let year = (key / 10000) as i32;
-        let month = ((key / 100) % 100) as u32;
-        let day = (key % 100) as u32;
-        if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
-            return None;
-        }
-        Some(JournalDate { year, month, day })
+        Self::checked(
+            (key / 10000) as i32,
+            ((key / 100) % 100) as u32,
+            (key % 100) as u32,
+        )
     }
 
     /// Days since 1970-01-01 (proleptic Gregorian; Hinnant's algorithm).
@@ -207,7 +215,28 @@ fn ordinal(n: u32) -> String {
 // user's format.
 
 const DEFAULT_FILE_FORMAT: &str = "yyyy_MM_dd";
-pub const DEFAULT_TITLE_FORMAT: &str = "MMM do, yyyy";
+pub(crate) const DEFAULT_TITLE_FORMAT: &str = "MMM do, yyyy";
+
+fn effective_title_format(title_fmt: Option<&str>) -> &str {
+    title_fmt
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_TITLE_FORMAT)
+}
+
+fn default_title() -> &'static Format {
+    static DEFAULT: std::sync::OnceLock<Format> = std::sync::OnceLock::new();
+    DEFAULT.get_or_init(|| Format::compile(DEFAULT_TITLE_FORMAT))
+}
+
+pub(crate) fn parse_title_with(title_fmt: Option<&str>, s: &str) -> Option<JournalDate> {
+    if !s.bytes().any(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    match effective_title_format(title_fmt) {
+        DEFAULT_TITLE_FORMAT => default_title().parse(s),
+        pat => Format::compile(pat).parse(s),
+    }
+}
 
 const MONTHS_FULL: [&str; 12] = [
     "January",
@@ -504,15 +533,7 @@ impl Format {
         if i != cs.len() {
             return None;
         }
-        let (y, m, d) = (year?, month?, day?);
-        if !(1..=12).contains(&m) || d == 0 || d > days_in_month(y, m) {
-            return None;
-        }
-        Some(JournalDate {
-            year: y,
-            month: m,
-            day: d,
-        })
+        JournalDate::checked(year?, month?, day?)
     }
 }
 
@@ -667,10 +688,9 @@ fn match_name(cs: &[char], i: usize, tables: &[&[&str]]) -> Option<(usize, usize
 #[deny(missing_docs)]
 #[derive(Clone)]
 pub struct JournalFormat {
-    file: Format,
-    title: Format,
     file_pat: String,
     title_pat: String,
+    /// Compiled patterns: `parse_list[0]` is `file_pat`, `parse_list[title_at]` is `title_pat`.
     parse_list: Vec<Format>,
     /// The title pattern's place in `parse_list`, which the written reader tries first.
     title_at: usize,
@@ -685,10 +705,7 @@ impl JournalFormat {
             .filter(|s| !s.is_empty())
             .unwrap_or(DEFAULT_FILE_FORMAT)
             .to_string();
-        let title_pat = title_fmt
-            .filter(|s| !s.is_empty())
-            .unwrap_or(DEFAULT_TITLE_FORMAT)
-            .to_string();
+        let title_pat = effective_title_format(title_fmt).to_string();
         // THE list of date forms a name may be spelled in (the native list).
         // Deliberate Logseq deviation: Logseq
         // `page-name->map` tries title formats only; Tine also reads the
@@ -709,8 +726,6 @@ impl JournalFormat {
         }
         let title_at = pats.iter().position(|p| *p == title_pat).unwrap_or(0);
         JournalFormat {
-            file: Format::compile(&file_pat),
-            title: Format::compile(&title_pat),
             parse_list: pats.into_iter().map(Format::compile).collect(),
             title_at,
             file_pat,
@@ -823,12 +838,12 @@ impl JournalFormat {
 
     /// Display title for a date, in the user's `:journal/page-title-format`.
     pub fn title(&self, d: JournalDate) -> String {
-        self.title.format(d)
+        self.parse_list[self.title_at].format(d)
     }
 
     /// Filename stem for a date, in the user's `:journal/file-name-format`.
     pub fn file_stem(&self, d: JournalDate) -> String {
-        self.file.format(d)
+        self.parse_list[0].format(d)
     }
 
     /// Whether `stem` names the canonical file of its day: a `yyyy_MM_dd` /
@@ -838,8 +853,7 @@ impl JournalFormat {
     /// configured-format file must never count as a stray of itself (C3 L05).
     pub fn is_canonical_stem(&self, stem: &str) -> bool {
         JournalDate::from_file_stem(stem).is_some()
-            || self
-                .file
+            || self.parse_list[0]
                 .parse(stem)
                 .is_some_and(|d| self.writes_stem(d, stem))
     }
@@ -849,7 +863,7 @@ impl JournalFormat {
     /// [`Self::is_canonical_stem`] builds on it and also admits the ISO and
     /// underscore stems, which are never strays but not the written name.
     pub fn writes_stem(&self, day: JournalDate, stem: &str) -> bool {
-        self.file.format(day) == stem
+        self.parse_list[0].format(day) == stem
     }
 
     /// Configured page-title format string, including unsupported literals.

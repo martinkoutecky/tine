@@ -700,7 +700,7 @@ pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Res
 impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<&[alloc::string::String]>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
+pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
 impl core::ops::drop::Drop for tine_store::store::Store
 pub fn tine_store::store::Store::drop(&mut self)
 impl tine_store::transaction::WriteEngine for tine_store::store::Store
@@ -1982,7 +1982,7 @@ pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Res
 impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<&[alloc::string::String]>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
+pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
 impl core::ops::drop::Drop for tine_store::store::Store
 pub fn tine_store::store::Store::drop(&mut self)
 impl tine_store::transaction::WriteEngine for tine_store::store::Store

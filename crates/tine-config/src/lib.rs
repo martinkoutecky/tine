@@ -495,13 +495,13 @@ impl Config {
         Some(Self::parse_settings(Ok(entries)))
     }
 
-    /// This config with a recorded `:hidden` list in place of its own, for
-    /// a whole-graph restore's scope: the recorded list alone decides (`[""]`
-    /// records a fail-closed scope).
-    pub fn with_recorded_hidden(&self, hidden: &[String]) -> Config {
+    /// This config with a recorded `:hidden` policy in place of its own, for
+    /// a whole-graph restore's scope: the recorded list and fail-closed flag
+    /// alone decide (K04: one owner of `hidden_parse_failed_closed`).
+    pub fn with_recorded_hidden(&self, hidden: &[String], failed_closed: bool) -> Config {
         let mut config = self.clone();
         config.hidden = hidden.to_vec();
-        config.hidden_parse_failed_closed = false;
+        config.hidden_parse_failed_closed = failed_closed;
         config
     }
 

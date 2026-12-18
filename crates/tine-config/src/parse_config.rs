@@ -26,6 +26,12 @@ impl ParseConfig {
         )
     }
 
+    /// Parse `s` against the effective journal title format alone (never the
+    /// filename format or fallback parse list).
+    pub fn parse_title(&self, s: &str) -> Option<crate::date::JournalDate> {
+        crate::date::parse_title_with(self.journal_page_title_format.as_deref(), s)
+    }
+
     /// The parse-relevant slice of `config`. O(configured keys).
     pub fn from_config(config: &crate::Config) -> ParseConfig {
         ParseConfig {

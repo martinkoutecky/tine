@@ -886,10 +886,10 @@ pub(crate) fn open_graph_window_blocking(
     Ok(result)
 }
 
-pub(crate) use tine_graph_features::config_problem::ConfigProblem;
+pub(crate) use tine_interface::config_problem::ConfigProblem;
 /// Serialize the store's current config read problem; O(1), no disk access.
 pub(crate) fn config_problem(store: &Store) -> Option<ConfigProblem> {
-    tine_graph_features::config_problem::config_problem(&store.config())
+    tine_interface::config_problem::config_problem(&store.config())
 }
 
 #[derive(serde::Serialize)]
