@@ -1,13 +1,14 @@
 import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
-import { findParts, findBlockText } from "./render/shown";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode } from "./document";
+import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, type BlockFindModel, type FindAnchor, type WritableSourceRange } from "./render/shown";
+import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
-import { bindingCurrent, captureBinding, stillBound, type Binding } from "./binding";
+import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, typographyMode } from "./ui";
 import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
@@ -19,17 +20,17 @@ export interface InPageFindMatch {
   /** Present for visible non-outline surfaces such as query rows and references. */
   surfaceId?: string;
   dom?: true;
-  /** Require body equality after falling through a row without its own
-   * text. null rejects a badge-shifted count on any DOM-only row. */
-  fallbackBody?: string | null;
   ordinalInBlock: number;
   start: number;
   end: number;
+  /** Verified exact source range from the one producer, or null when not writable. */
+  source: WritableSourceRange | null;
+  /** Highlight anchor from the one producer (absent for surfaces / unloaded dom rows). */
+  anchor?: FindAnchor;
 }
 
 type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
-type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean;
-  shifted?: { ids: ReadonlySet<string>; binding: Binding; request: symbol } };
+type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean };
 
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
@@ -71,40 +72,29 @@ function findContentRoot(element: HTMLElement, source: "outline" | "display" | "
   return source === "display" && root?.matches(".macro-host") ? false : root;
 }
 
-interface RenderedTextCacheEntry {
+interface BlockModelCacheEntry {
   raw: string;
   format: Format;
-  text: string;
+  hiddenKey: string;
+  model: BlockFindModel;
 }
 
-const renderedTextCache = new Map<string, RenderedTextCacheEntry>();
+const blockModelCache = new Map<string, BlockModelCacheEntry>();
 
-export function inPageFindBlockText(blockId: string, raw: string, format: Format): string {
-  const cached = renderedTextCache.get(blockId);
-  if (cached && cached.raw === raw && cached.format === format) {
-    renderedTextCache.delete(blockId);
-    renderedTextCache.set(blockId, cached);
-    return cached.text;
+function blockFindModel(blockId: string, raw: string, format: Format, hidden: readonly string[], hiddenKey: string): BlockFindModel {
+  const cached = blockModelCache.get(blockId);
+  if (cached && cached.raw === raw && cached.format === format && cached.hiddenKey === hiddenKey) {
+    blockModelCache.delete(blockId); blockModelCache.set(blockId, cached);
+    return cached.model;
   }
-  const text = findBlockText(raw, format);
-  renderedTextCache.set(blockId, { raw, format, text });
-  while (renderedTextCache.size > RENDERED_TEXT_CACHE_LIMIT) {
-    const oldest = renderedTextCache.keys().next().value;
-    if (oldest === undefined) break;
-    renderedTextCache.delete(oldest);
-  }
-  return text;
-}
-
-/** The text find searches for one block: what the block shows, uncached. Replace
- *  re-renders a candidate raw with it to prove an edit lands on the occurrence
- *  find showed (src/inpageReplace.ts). O(block bytes), one parse. */
-export function inPageFindRenderedText(raw: string, format: Format): string {
-  return findBlockText(raw, format);
+  const model = buildBlockFindModel(raw, format, hidden);
+  blockModelCache.set(blockId, { raw, format, hiddenKey, model });
+  if (blockModelCache.size > RENDERED_TEXT_CACHE_LIMIT) blockModelCache.delete(blockModelCache.keys().next().value!);
+  return model;
 }
 
 export function clearInPageFindRenderedTextCacheForTests() {
-  renderedTextCache.clear();
+  blockModelCache.clear();
 }
 
 const state = createRoot(() => {
@@ -122,14 +112,6 @@ const state = createRoot(() => {
     return open() ? findScopes().map(scope => ({ ...scope, element: findScopeElement(scope.id) })) : [];
   });
   const matches = createLiveMatches(() => open() ? query() : "", surfaceRevision, scopeRevision);
-  // Next keeps the query's drawings. Changing the query or visiting
-  // another tab starts a new request even on a return to the same page.
-  const request = createMemo(() => {
-    if (!open()) return null;
-    const pane = currentFindPaneId(), router = paneRouter(pane);
-    return { query: query(), pane, tab: router.activeId(), route: router.route(), id: Symbol() };
-  }, undefined, { equals: (a, b) => a === b || !!a && !!b && a.query === b.query
-    && a.pane === b.pane && a.tab === b.tab && sameRoute(a.route, b.route) });
   const matchesByKey = createMemo(() => {
     const groups = new Map<string, { match: InPageFindMatch; matchIndex: number }[]>();
     matches().forEach((match, matchIndex) => {
@@ -166,7 +148,7 @@ const state = createRoot(() => {
     surfaceRevision, setSurfaceRevision,
     scopeRevision, setScopeRevision,
     panelRevision, setPanelRevision,
-    matches, matchesByKey, referencePanels, pendingHosts, request,
+    matches, matchesByKey, referencePanels, pendingHosts,
   };
 });
 
@@ -176,16 +158,19 @@ const state = createRoot(() => {
 function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<number>, scopeRevision: Accessor<number>): Accessor<InPageFindMatch[]> {
   type Entry = { id: string; scopeId: string; scopeIndex: number; format: Format; order: number; matches: InPageFindMatch[] };
   const [revision, setRevision] = createSignal(0);
-  const read = (entry: Entry, q: string, accents: boolean) => {
-    const block = docNode(entry.id);
+  const readBlock = (id: string, scopeId: string, format: Format, q: string, accents: boolean, hidden: readonly string[], hiddenKey: string, dom?: true): InPageFindMatch[] => {
+    const block = docNode(id);
     if (!block) return [];
-    return findTextOccurrences(inPageFindBlockText(entry.id, block.raw, entry.format), q, accents)
-      .map((span, ordinalInBlock) => ({ blockId: entry.id, scopeId: entry.scopeId, ordinalInBlock, ...span }));
+    const model = blockFindModel(id, block.raw, format, hidden, hiddenKey);
+    return findBlockOccurrences(model, text => findTextOccurrences(text, q, accents))
+      .map((occ, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom: true as const } : {}), ordinalInBlock, ...occ }));
   };
   const outline = createMemo(() => {
     scopeRevision();
     const q = query().trim();
     const accents = searchRemoveAccents();
+    const hidden = graphConfig().block_hidden_properties;
+    const hiddenKey = hidden.join("\0");
     const byId = new Map<string, Entry[]>();
     const matching = new Set<Entry>();
     const scopes = q ? findScopes() : [];
@@ -196,7 +181,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
           const block = docNode(id);
           if (!block) continue;
           const entry: Entry = { id, scopeId: scope.id, scopeIndex, format: scope.format, order: order++, matches: [] };
-          entry.matches = untrack(() => read(entry, q, accents));
+          entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, entry.format, q, accents, hidden, hiddenKey));
           if (entry.matches.length) matching.add(entry);
           const entries = byId.get(id);
           if (entries) entries.push(entry); else byId.set(id, [entry]);
@@ -205,13 +190,16 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       };
       visit(scope.roots);
     }
-    const index = { q, accents, byId, matching, scopes };
+    const index = { q, accents, hidden, hiddenKey, byId, matching, scopes };
     onCleanup(onBlockRawChanged(id => {
       let changed = false;
       for (const entry of index.byId.get(id) ?? []) {
-        const next = read(entry, index.q, index.accents);
-        if (next.length === entry.matches.length && next.every((span, i) =>
-          span.start === entry.matches[i].start && span.end === entry.matches[i].end)) continue;
+        const next = readBlock(entry.id, entry.scopeId, entry.format, index.q, index.accents, index.hidden, index.hiddenKey);
+        if (next.length === entry.matches.length && next.every((m, i) => {
+          const prev = entry.matches[i];
+          return m.start === prev.start && m.end === prev.end
+            && m.source?.raw === prev.source?.raw && m.source?.start === prev.source?.start && m.source?.end === prev.source?.end;
+        })) continue;
         entry.matches = next;
         if (next.length) index.matching.add(entry); else index.matching.delete(entry);
         changed = true;
@@ -236,28 +224,25 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       // tree. Add each displayed block the outline index did not walk, once.
       // Sheet cells share the block identity, not a second synthetic surface.
       const shown = new Set<string>();
-      const missingRoot = new Set<string>();
       for (const block of element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
         const id = block.dataset.blockId;
         if (!id || index.byId.has(id) || shown.has(id)) continue;
         const root = findContentRoot(block, "display");
-        if (root === false) continue;
-        if (!root) { missingRoot.add(id); continue; }
+        if (!root) continue;
         shown.add(id);
-        const { parts, text } = findParts(root);
-        const hits = findTextOccurrences(text, index.q, index.accents);
-        if (!hits.length) continue;
-        const body = countedBody(root, parts, text, hits, index.q, index.accents);
-        const fallbackBody = body === null || missingRoot.has(id) ? body : undefined;
-        hits.forEach((match, ordinalInBlock) => {
-          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, fallbackBody, ...match });
+        if (docNode(id)) {
+          out.push(...readBlock(id, scope.id, formatForBlock(id), index.q, index.accents, index.hidden, index.hiddenKey, true));
+          continue;
+        }
+        findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
+          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, source: null, ...match });
         });
       }
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
         const surfaceId = surface.dataset.inpageFindSurface;
         if (!surfaceId || !findContentRoot(surface, "surface")) continue;
         findTextOccurrences(findParts(surface).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
-          out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, ...match });
+          out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, source: null, ...match });
         });
       }
     }
@@ -328,17 +313,10 @@ export const findCountsForTests = { paints: 0, copies: 0, mounted: 0, scans: 0 }
 /** Last completed paint or clear, possibly stale. O(1). */
 export function findPub(): FindPub { return publication; }
 
-export function shiftedByBadge(blockId: string) {
-  const { shifted } = publication;
-  return shifted && shifted.ids.has(blockId) && shifted.request === state.request()?.id && bindingCurrent(shifted.binding);
-}
-
 function occurrenceNow(): FindOccurrence | null {
   const match = inPageFindMatches()[state.activeIndex()];
   if (!match) return null;
-  const { scopeId, surfaceId, blockId, ordinalInBlock, start, end, dom, fallbackBody } = match;
-  return { findScope: currentFindPaneId(), scopeId, surfaceId, blockId, ordinalInBlock, start, end, dom, fallbackBody,
-    raw: surfaceId ? undefined : docNode(blockId)?.raw };
+  return { ...match, findScope: currentFindPaneId(), raw: match.surfaceId ? undefined : docNode(match.blockId)?.raw };
 }
 
 function sameMatch(a: InPageFindMatch, b?: InPageFindMatch) {
@@ -348,7 +326,7 @@ function sameMatch(a: InPageFindMatch, b?: InPageFindMatch) {
 
 function sameOccurrence(a: FindOccurrence | null, b: FindOccurrence | null) {
   return a === b || !!a && !!b && sameMatch(a, b) && a.findScope === b.findScope && a.raw === b.raw
-    && a.dom === b.dom && a.fallbackBody === b.fallbackBody;
+    && a.dom === b.dom && a.source?.start === b.source?.start && a.source?.end === b.source?.end;
 }
 
 function findMembershipSettled() { return !!surfaceObserver && !surfaceObserverFrame; }
@@ -407,6 +385,12 @@ function currentFindPaneId(): string {
 /** The pane find was opened in: the only scope replace edits (GH #208). */
 export function inPageFindPaneScopeId(): string {
   return currentFindPaneId();
+}
+
+/** The pane find was opened in, or null if Find or that pane has closed. */
+export function inPageFindOpenPaneId(): string | null {
+  const id = state.paneId();
+  return state.open() && id && layoutPaneIds().includes(id) ? id : null;
 }
 
 /** Visible layout order, then mounted sidebar stack order;
@@ -561,17 +545,26 @@ export function inPageFindBlockElement(id: string, scopeId = currentFindPaneId()
   return queryAllWindows<HTMLElement>(paneSelector(scopeId))?.querySelector(blockSelector(id)) as HTMLElement | null;
 }
 
-/** First eligible copy drawing this ordinal, including offscreen copies. */
-function activeDrawing(match: InPageFindMatch, paintPane?: string) {
+function rootRanges(root: HTMLElement, matches: readonly InPageFindMatch[], query: string): (Range | null)[] {
+  const q = query.trim();
+  if (!q || !matches.length) return [];
+  const accents = searchRemoveAccents(), first = matches[0];
+  const raw = first.surfaceId || first.anchor === undefined ? undefined : docNode(first.blockId)?.raw;
+  return findRootRanges(root, first.blockId, raw, matches, text => findTextOccurrences(text, q, accents), createRangeIn);
+}
+
+/** First eligible copy drawing this match, including offscreen copies. */
+function activeDrawing(match: InPageFindMatch, group?: readonly InPageFindMatch[]) {
   const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
   const selector = match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId);
-  const check = paintPane && match.scopeId === paintPane && !match.surfaceId;
+  const list = group && group.length ? group : [match];
+  const idx = Math.max(0, list.indexOf(match));
   for (const element of scope?.querySelectorAll<HTMLElement>(selector) ?? []) {
     findCountsForTests.copies++;
     const root = findContentRoot(element, match.surfaceId ? "surface" : match.dom ? "display" : "outline");
     if (!root) continue;
-    const hits = textRanges(root, state.query(), check ? match.ordinalInBlock : undefined);
-    const range = hits.ranges[match.ordinalInBlock];
+    const hits = rootRanges(root, list, state.query());
+    const range = hits[idx];
     if (range) return { element, range, hits };
   }
   return null;
@@ -724,54 +717,6 @@ function centerInPageFindOccurrence(blockEl: HTMLElement, range: Range): boolean
 }
 
 
-/** Keep badges in Find. For Replace, prove that removing them leaves every
- * hit on the same body characters. A DOM-only listing still requires a
- * single leading badge. A drawing can also have an author before it. */
-function countedBody(root: HTMLElement, parts: ReturnType<typeof findParts>["parts"], text: string, hits: { start: number; end: number }[],
-  query: string, accents: boolean, listing = true): string | null {
-  const badges = root.getElementsByClassName("block-refs-count");
-  if (!badges.length) return text;
-  if (listing && (badges.length !== 1 || !badges[0].contains(parts[0].node))) return null;
-  // An overlap with the first count already disproves exact alignment.
-  if (hits[0]?.start < parts[0].end && badges[0].contains(parts[0].node)) return null;
-  const inside = new Set<Node>();
-  for (const badge of badges) {
-    if (inside.has(badge)) continue;
-    const badgeNodes = root.ownerDocument.createTreeWalker(badge);
-    for (let n = badgeNodes.nextNode(); n; n = badgeNodes.nextNode()) inside.add(n);
-  }
-  const removed = parts.filter(p => inside.has(p.node));
-  let body = "", end = 0;
-  for (const p of removed) {
-    body += text.slice(end, p.start);
-    end = p.end;
-  }
-  body += text.slice(end);
-  const spans = findTextOccurrences(body, query, accents);
-  let shift = 0, j = 0;
-  return spans.length === hits.length && spans.every((span, i) => {
-    const hit = hits[i];
-    while (j < removed.length && removed[j].end <= hit.start) {
-      shift += removed[j].end - removed[j].start;
-      j++;
-    }
-    return (j === removed.length || removed[j].start >= hit.end)
-      && span.start + shift === hit.start && span.end + shift === hit.end;
-  }) ? body : null;
-}
-
-function textRanges(root: HTMLElement, query: string, checkOrdinal?: number) {
-  const q = query.trim();
-  if (!q) return { ranges: [], shifted: false };
-  const { parts, text, pieces } = findParts(root);
-  const accents = searchRemoveAccents();
-  const spans = findTextOccurrences(text, q, accents);
-  const ranges = pieces(spans, createRangeIn);
-  const shifted = checkOrdinal !== undefined && !!ranges[checkOrdinal]
-    && countedBody(root, parts, text, spans, q, accents, false) === null;
-  return { ranges, shifted };
-}
-
 function clearOverlayHighlights() {
   overlayRoot?.remove();
   overlayRoot = null;
@@ -813,8 +758,8 @@ function applyCssHighlights(ranges: Range[], active: Range | null): boolean {
   return true;
 }
 
-function publishFind(intent = revealToken, active = occurrenceNow(), drawn = false, shifted?: FindPub["shifted"]) {
-  publication = { intent, active, drawn, shifted } as FindPub;
+function publishFind(intent = revealToken, active = occurrenceNow(), drawn = false) {
+  publication = { intent, active, drawn } as FindPub;
 }
 
 export function clearInPageFindHighlights() {
@@ -883,59 +828,60 @@ function resetCssHighlights() {
   }
 }
 
-export async function refreshInPageFindHighlights() {
+function startPaint() {
   const query = state.query().trim();
-  if (!state.open() || typeof document === "undefined" || !query) return clearInPageFindHighlights();
-  const token = ++highlightToken;
-  const intent = revealToken, active = occurrenceNow();
+  if (!state.open() || typeof document === "undefined" || !query) { clearInPageFindHighlights(); return null; }
+  const token = ++highlightToken, intent = revealToken, active = occurrenceNow();
   findCountsForTests.paints++;
   queryAllWindowsAll(".inpage-find-active-block").forEach((el) => el.classList.remove("inpage-find-active-block"));
-  const activeIdx = state.activeIndex();
-  const paneId = currentFindPaneId();
-  const drawing = active && activeDrawing(inPageFindMatches()[activeIdx], paneId);
+  const activeIdx = state.activeIndex(), paneId = currentFindPaneId(), indexed = state.matchesByKey();
+  const activeMatch = inPageFindMatches()[activeIdx];
+  const drawing = active && activeMatch ? activeDrawing(activeMatch, indexed.get(matchKey(activeMatch))?.map(g => g.match)) : null;
   const blocks = visibleFindBlockElements(), surfaces = visibleFindSurfaceElements();
-  if (drawing) {
-    const list = active?.surfaceId ? surfaces : blocks;
-    if (!list.includes(drawing.element)) list.push(drawing.element);
-  }
+  if (drawing) { const list = active?.surfaceId ? surfaces : blocks; if (!list.includes(drawing.element)) list.push(drawing.element); }
   const candidates = blocks.concat(surfaces);
-  if (!candidates.length) return clearInPageFindHighlights();
-  const indexed = state.matchesByKey();
-  const request = state.request()?.id;
-  const binding = captureBinding();
-  const tabId = paneRouter(paneId).activeId();
-  const route = paneRouter(paneId).route();
-  const current = () => token === highlightToken && state.open() && stillBound(binding)
-    && currentFindPaneId() === paneId && paneRouter(paneId).activeId() === tabId
-    && sameRoute(paneRouter(paneId).route(), route);
+  if (!candidates.length) { clearInPageFindHighlights(); return null; }
   const ranges: Range[] = [];
-  const shifted = new Set<string>();
   let activeRange: Range | null = null;
-  for (let i = 0; i < candidates.length; i++) {
-    if (i > 0 && i % HIGHLIGHT_BLOCK_CHUNK_SIZE === 0) await animationFrame();
-    if (!current()) return;
-    const element = candidates[i];
-    const surface = i >= blocks.length;
+  const visit = (i: number) => {
+    const element = candidates[i], surface = i >= blocks.length;
     const id = surface ? element.dataset.inpageFindSurface : element.dataset.blockId;
     const group = id && indexed.get(elementMatchKey(element, id));
-    if (!group) continue;
-    const root = surface ? element : findBlockTextRoot(element);
-    if (!root) continue;
-    // Both commands replace by block id within the original pane. An
-    // eligible drawing there can veto a write only if its range is installed.
-    const block = surface ? undefined : group.find(({ match }) => !match.surfaceId && match.scopeId === paneId)?.match;
-    const checkOrdinal = block && !shifted.has(block.blockId) ? block.ordinalInBlock : undefined;
-    const hits = drawing?.element === element ? drawing.hits : textRanges(root, query, checkOrdinal);
-    if (block && hits.shifted && findContentRoot(element, block.dom ? "display" : "outline")) shifted.add(block.blockId);
-    for (const m of group) {
-      const range = hits.ranges[m.match.ordinalInBlock];
-      if (!range) continue;
+    const root = group && (surface ? element : findBlockTextRoot(element));
+    if (!group || !root) return;
+    const hits = drawing?.element === element ? drawing.hits : rootRanges(root, group.map(g => g.match), query);
+    group.forEach((m, j) => {
+      const range = hits[j];
+      if (!range) return;
       if (m.matchIndex === activeIdx && element === drawing?.element) activeRange = range;
       else ranges.push(range);
-    }
+    });
+  };
+  const finish = () => {
+    if (activeRange) drawing!.element.classList.add("inpage-find-active-block");
+    if (!applyCssHighlights(ranges, activeRange)) applyOverlayHighlights(ranges, activeRange);
+    publishFind(intent, active, !!activeRange);
+  };
+  return { token, paneId, count: candidates.length, visit, finish };
+}
+
+/** Synchronous paint for Replace's changed-target repaint and publication. */
+export function paintInPageFindNow(): FindPub {
+  const job = startPaint();
+  if (job) { for (let i = 0; i < job.count; i++) job.visit(i); job.finish(); }
+  return publication;
+}
+
+export async function refreshInPageFindHighlights() {
+  const job = startPaint();
+  if (!job) return;
+  const binding = captureBinding(), tabId = paneRouter(job.paneId).activeId(), route = paneRouter(job.paneId).route();
+  const current = () => job.token === highlightToken && state.open() && stillBound(binding)
+    && currentFindPaneId() === job.paneId && paneRouter(job.paneId).activeId() === tabId && sameRoute(paneRouter(job.paneId).route(), route);
+  for (let i = 0; i < job.count; i++) {
+    if (i > 0 && i % HIGHLIGHT_BLOCK_CHUNK_SIZE === 0) await animationFrame();
+    if (!current()) return;
+    job.visit(i);
   }
-  if (!current()) return;
-  if (activeRange) drawing!.element.classList.add("inpage-find-active-block");
-  if (!applyCssHighlights(ranges, activeRange)) applyOverlayHighlights(ranges, activeRange);
-  publishFind(intent, active, !!activeRange, shifted.size && request ? { ids: shifted, request, binding } : undefined);
+  if (current()) job.finish();
 }

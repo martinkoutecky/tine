@@ -12,12 +12,59 @@ import type { JSX } from "solid-js";
 // for trivial inline scripts. Properties honor the built-in render-hidden set but not the
 // user's `:block-hidden-properties` (graph state).
 
-import { parseBlock } from "./parse";
+import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "./parse";
+import { calloutParts } from "./previewItems";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "./expansionBudget";
 import { typographic } from "./typography";
 import { isRenderHiddenProp } from "./block";
 import { formatMacroLiteral } from "../text";
-import type { Block, Format, Inline, ListItem, TimestampInline, TimestampPoint } from "./ast";
+import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "./ast";
+
+const UTF8 = new TextEncoder();
+
+/** Symmetric delimiter body span for inline code/verbatim/math; shared with spans.ts. */
+export function literalBodySpan(text: string, span: Span | undefined): Span | undefined {
+  if (!span) return undefined;
+  const extra = span[1] - span[0] - UTF8.encode(text).length;
+  if (extra < 2 || extra % 2 !== 0) return undefined;
+  const delimiter = extra / 2;
+  return [span[0] + delimiter, span[1] - delimiter];
+}
+
+export type RenderedPieceMeta =
+  | { kind: "plain"; span: Span; spanMap?: SpanMap }
+  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap }
+  | { kind: "chrome"; selector: string; writeSpan?: Span };
+
+export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
+
+interface PieceCollector {
+  buf: RenderedPiece[]; quarantined: boolean; regions: BlockRegions;
+  forceCoarse?: { span?: Span; keepWrite: boolean }; calloutLead?: Inline; calloutSpan?: Span;
+}
+
+let collector: PieceCollector | null = null;
+
+function emit(text: string, meta: RenderedPieceMeta): string {
+  if (collector && text) {
+    const fc = collector.forceCoarse;
+    const resolved: RenderedPieceMeta = !fc ? meta
+      : fc.keepWrite && meta.kind === "plain" ? { kind: "coarse", span: fc.span, writeSpan: meta.span, writeSpanMap: meta.spanMap }
+      : fc.keepWrite && meta.kind === "coarse" && meta.writeSpan ? { kind: "coarse", span: fc.span, writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap }
+      : { kind: "coarse", span: fc.span };
+    collector.buf.push({ start: 0, end: 0, text, meta: resolved });
+  }
+  return text;
+}
+const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?: Span) =>
+  emit(text, { kind: "coarse", span, fallbackSelector, writeSpan });
+
+function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T): T {
+  if (!collector) return fn();
+  const prev = collector.forceCoarse;
+  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
+  try { return fn(); } finally { collector.forceCoarse = prev; }
+}
 
 /** The `<…>`(active) / `[…]`(inactive) display text of a timestamp inline —
  *  shared with the renderer (render/inline.tsx) so there is one formatter.
@@ -81,6 +128,7 @@ export interface RenderedTextOptions {
   stripLinks: boolean; // [[Foo]] → Foo
   removeTags: boolean; // drop #tag nodes
   removeProperties: boolean; // drop property blocks
+  hiddenProperties?: readonly string[]; // user `:block-hidden-properties`
   resolveBlockRefsFully?: boolean; // keep all resolved ref body lines instead of the inline first-line view
   mathAsUnicode?: boolean; // lossy only for trivial inline scripts; off by default
   resolveBlockRef?: (uuid: string) => RenderedTextResolvedLeaf | null;
@@ -210,26 +258,30 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
   while (next) {
     const s = next;
     switch (s.k) {
-      case "plain":
-        if (literal) out += s.text;
-        else if (o) out += typographic(s.text);
-        else return p!.plain(context!, s);
+      case "plain": {
+        if (!o) return p!.plain(context!, s);
+        const lead = !!collector && s === collector.calloutLead;
+        out += emit(literal ? s.text : typographic(s.text), literal && s.span && !collector?.quarantined && !lead
+          ? { kind: "plain", span: s.span, spanMap: s.span_map }
+          : { kind: "coarse", span: lead ? collector!.calloutSpan : s.span, ...(lead ? { fallbackSelector: ".callout-title" } : {}) });
         break;
+      }
       case "code":
-      case "verbatim": if (!o) return p!.literal(context!, s); out += s.text; break;
-      case "inline_html": if (!o) return p!.inline_html(context!, s); out += s.text; break;
-      case "target": if (!o) return p!.target(context!, s); out += s.text; break;
-      case "break":
-      case "hardbreak":
-        if (!o) return p!.br(context!, s);
-        out += "\n";
+      case "verbatim": {
+        if (!o) return p!.literal(context!, s);
+        const body = collector && !collector.quarantined ? literalBodySpan(s.text, s.span) : undefined;
+        out += emit(s.text, body ? { kind: "plain", span: body } : { kind: "coarse", span: s.span });
         break;
+      }
+      case "inline_html": if (!o) return p!.inline_html(context!, s); out += coarse(s.text, s.span); break;
+      case "target": if (!o) return p!.target(context!, s); out += coarse(s.text, s.span); break;
+      case "break":
+      case "hardbreak": if (!o) return p!.br(context!, s); out += coarse("\n", s.span); break;
       case "tag":
         if (!o) return p!.tag(context!, s);
         if (o.removeTags) break;
-        out += "#";
-        // fall through to the same child read
-      // A tag reaches the group arms only in text mode: the screen returned above.
+        out += coarse("#", s.span) + withCoarse(s.span, false, () => shownInline(s.children, o));
+        break;
       case "emphasis": if (!o) return p!.group(context!, s, style[(s as Extract<Inline, { k: "emphasis" }>).emph]);
       // fall through
       case "subscript": if (!o) return p!.group(context!, s, "sub");
@@ -237,53 +289,42 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
       case "superscript": {
         if (!o) return p!.group(context!, s, "sup");
         const children = s.children;
-        if (children.length === 1) {
-          next = children[0];
-          continue;
-        }
+        if (children.length === 1) { next = children[0]; continue; }
         out += shownInline(children, o);
         break;
       }
       case "link": {
         if (!o) return p!.link(context!, s);
-        const label = s.label?.length ? shownInline(s.label, o) : "";
+        const mark = collector?.buf.length ?? 0;
+        const explicit = s.full.startsWith("![") || (s.full.startsWith("[") && (!s.full.startsWith("[[") || s.full.includes("][") || !s.full.endsWith("]]")));
+        const label = s.label?.length
+          ? (!explicit ? withCoarse(s.span, false, () => shownInline(s.label!, o))
+            : !s.image && s.url.type !== "block_ref" ? shownInline(s.label, o)
+            : withCoarse(s.span, true, () => shownInline(s.label!, o)))
+          : "";
         if (label) out += label;
-        else if (s.url.type === "page_ref") out += o.stripLinks ? s.url.v : `[[${s.url.v}]]`;
-        else out += s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : linkDestination(s.url, s.full);
+        else {
+          if (collector) collector.buf.length = mark;
+          out += coarse(s.url.type === "page_ref" ? (o.stripLinks ? s.url.v : `[[${s.url.v}]]`)
+            : s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : linkDestination(s.url, s.full), s.span);
+        }
         break;
       }
-      case "nested_link":
-        if (!o) return p!.nested_link(context!, s);
-        out += o.stripLinks ? s.content : `[[${s.content}]]`;
-        break;
-      case "macro":
-        if (!o) return p!.macro(context!, s);
-        out += resolvedMacroText(s.name, s.args, o);
-        break;
-      case "latex":
+      case "nested_link": if (!o) return p!.nested_link(context!, s); out += coarse(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
+      case "macro": if (!o) return p!.macro(context!, s); out += coarse(resolvedMacroText(s.name, s.args, o), s.span); break;
+      case "latex": {
         if (!o) return p!.latex(context!, s);
-        out += latexInlineText(s, o);
+        const text = latexInlineText(s, o);
+        const delim = s.mode === "Displayed" ? "$$" : "$";
+        const body = collector && !collector.quarantined && text === delim + s.body + delim ? literalBodySpan(s.body, s.span) : undefined;
+        out += body ? coarse(delim, s.span) + coarse(s.body, s.span, undefined, body) + coarse(delim, s.span) : coarse(text, s.span);
         break;
-      case "timestamp":
-        if (!o) return p!.timestamp(context!, s);
-        out += timestampText(s).text;
-        break;
-      case "fnref":
-        if (!o) return p!.fnref(context!, s);
-        out += `[${s.name}]`;
-        break;
-      case "email":
-        if (!o) return p!.email(context!, s);
-        out += typeof s.text === "string" ? s.text : emailText(s.text);
-        break;
-      case "entity":
-        if (!o) return p!.entity(context!, s);
-        out += s.unicode;
-        break;
-      case "hiccup":
-        if (!o) return p!.hiccup(context!, s);
-        out += s.v;
-        break;
+      }
+      case "timestamp": if (!o) return p!.timestamp(context!, s); out += coarse(timestampText(s).text, s.span, ".date-chip"); break;
+      case "fnref": if (!o) return p!.fnref(context!, s); out += coarse(`[${s.name}]`, s.span); break;
+      case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
+      case "entity": if (!o) return p!.entity(context!, s); out += coarse(s.unicode, s.span); break;
+      case "hiccup": if (!o) return p!.hiccup(context!, s); out += coarse(s.v, s.span); break;
       default: if (!o) return undefined;
     }
     next = xs[i++];
@@ -299,15 +340,36 @@ function emailText(v: unknown): string {
   return "";
 }
 
+function joinBlockLines(blocks: Block[], o: RenderedTextOptions): string[] {
+  const out: string[] = [];
+  for (const b of blocks) {
+    const mark = collector?.buf.length ?? 0;
+    const ls = shownBlock(b, o);
+    if (!ls.length) { if (collector) collector.buf.length = mark; continue; }
+    if (collector && out.length) collector.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
+    out.push(...ls);
+  }
+  return out;
+}
+
 function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, index: number): string[] {
-  const pad = "  ".repeat(depth);
-  const bullet = item.ordered ? `${item.number ?? index + 1}. ` : "- ";
-  const head = item.name && item.name.length ? `${shownInline(item.name, o)}: ` : "";
-  const body = item.content.flatMap((b) => shownBlock(b, o)).join("\n");
+  const pad = "  ".repeat(depth), bullet = item.ordered ? `${item.number ?? index + 1}. ` : "- ";
+  coarse(`${pad}${bullet}`);
+  const bodyMark = collector?.buf.length ?? 0;
+  const head = item.name?.length ? shownInline(item.name, o) + coarse(": ") : "";
+  const body = joinBlockLines(item.content, o).join("\n");
+  if (collector) {
+    for (const p of collector.buf.splice(bodyMark)) {
+      if (!p.text.includes("\n")) { collector.buf.push(p); continue; }
+      p.text.split("\n").forEach((part, k) => {
+        if (k > 0) coarse(`\n${pad}  `);
+        if (part) emit(part, p.meta.kind === "plain" || (p.meta.kind === "coarse" && p.meta.writeSpan) ? { kind: "coarse", span: p.meta.span } : p.meta);
+      });
+    }
+  }
   const bodyLines = (head + body).split("\n");
-  const lines = [`${pad}${bullet}${bodyLines[0] ?? ""}`];
-  for (const l of bodyLines.slice(1)) lines.push(`${pad}  ${l}`);
-  item.items.forEach((child, i) => lines.push(...listItemLines(child, depth + 1, o, i)));
+  const lines = [`${pad}${bullet}${bodyLines[0] ?? ""}`, ...bodyLines.slice(1).map(l => `${pad}  ${l}`)];
+  item.items.forEach((child, i) => { coarse("\n"); lines.push(...listItemLines(child, depth + 1, o, i)); });
   return lines;
 }
 
@@ -324,34 +386,60 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "heading": if (!o) return p!.flow(context!, b, b.size);
     // fall through
     case "paragraph":
-    case "bullet":
+    case "bullet": {
       if (!o) return p!.flow(context!, b);
-      const prefix = b.kind === "paragraph" ? "" :
-        (b.marker ? b.marker + " " : "") + (b.priority ? `[#${b.priority}] ` : "");
+      const prefix = b.kind === "paragraph" ? ""
+        : (b.marker ? emit(b.marker, { kind: "chrome", selector: ".block-marker" }) + coarse(" ") : "")
+          + (b.priority ? emit(`[#${b.priority}]`, { kind: "chrome", selector: ".block-priority" }) + coarse(" ") : "");
       return (prefix + shownInline(b.inline, o)).split("\n");
+    }
     case "src":
-    case "example":
-      return o ? b.code.replace(/\n$/, "").split("\n") : p!.fence(context!, b, "lang" in b ? b.lang : "");
-    case "quote": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.quote(context!, b);
-    case "custom": return o ? b.children.flatMap(c => shownBlock(c, o)) : p!.custom(context!, b);
-    case "list": return o ? b.items.flatMap((item, i) => listItemLines(item, 0, o, i)) : p!.list(context!, b);
+    case "example": {
+      if (!o) return p!.fence(context!, b, "lang" in b ? b.lang : "");
+      const body = b.code.replace(/\n$/, "");
+      const lb = collector && !collector.quarantined && b.span
+        ? collector.regions.literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
+      return coarse(body, b.span, undefined, lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
+    }
+    case "quote": {
+      if (!o) return p!.quote(context!, b);
+      const prevLead = collector?.calloutLead, prevSpan = collector?.calloutSpan;
+      const parts = collector ? calloutParts(b) : undefined;
+      if (collector && parts) { collector.calloutLead = parts.lead; collector.calloutSpan = b.span; }
+      try { return joinBlockLines(b.children, o); }
+      finally { if (collector) { collector.calloutLead = prevLead; collector.calloutSpan = prevSpan; } }
+    }
+    case "custom": return o ? (b.name.toLowerCase() === "query" ? withCoarse(b.span, false, () => joinBlockLines(b.children, o)) : joinBlockLines(b.children, o)) : p!.custom(context!, b);
+    case "list": return o ? b.items.flatMap((item, i) => { if (i) coarse("\n"); return listItemLines(item, 0, o, i); }) : p!.list(context!, b);
     case "table": {
       if (!o) return p!.table(context!, b);
-      const row = (cells: Inline[][]) => cells.map(c => shownInline(c, o)).join(" | ");
+      const row = (cells: Inline[][]) => cells.map((c, idx) => (idx ? coarse(" | ") : "") + shownInline(c, o)).join("");
       const lines: string[] = [];
       if (b.header) lines.push(row(b.header));
-      for (const r of b.rows) lines.push(row(r));
+      for (const r of b.rows) { if (lines.length) coarse("\n"); lines.push(row(r)); }
       return lines;
     }
-    case "properties":
+    case "properties": {
       if (!o) return p!.properties(context!, b);
-      return o.removeProperties ? [] : b.props.filter(([k]) => !isRenderHiddenProp(k)).map(([k, v]) => `${k}:: ${v}`);
-    case "hr": return o ? ["---"] : p!.hr(context!, b);
-    case "displayed_math": return o ? ["$$", ...b.text.split("\n"), "$$"] : p!.displayed_math(context!, b);
-    case "raw_html": return o ? b.text.split("\n") : p!.raw_html(context!, b);
-    case "latex_env": return o ? [`\\begin{${b.name}}`, ...b.content.replace(/\n$/, "").split("\n"), `\\end{${b.name}}`] : p!.latex_env(context!, b);
-    case "footnote_def": return o ? [`[${b.name}] ${shownInline(b.inline, o)}`] : p!.footnote_def(context!, b);
-    case "hiccup": return o ? [b.v] : p!.hiccup(context!, b);
+      if (o.removeProperties) return [];
+      const rps = collector && !collector.quarantined && b.span
+        ? collector.regions.properties.filter(rp => rp.line[0] >= b.span![0] && rp.line[1] <= b.span![1]) : [];
+      let ri = 0, emitted = 0;
+      return b.props.flatMap(([k, v]) => {
+        const j = rps.findIndex((rp, idx) => idx >= ri && rp.key.toLowerCase() === k.toLowerCase());
+        const rp = j >= 0 ? rps[(ri = j + 1) - 1] : undefined;
+        if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
+        if (emitted++) coarse("\n");
+        const writeSpan: Span | undefined = rp && [rp.value_range[0], Math.min(rp.line[1], rp.value_range[0] + UTF8.encode(v).length)];
+        return [emit(k, { kind: "chrome", selector: ".block-properties .prop-key" }) + coarse(":: ") + emit(v, { kind: "chrome", selector: ".block-properties .prop-value", writeSpan })];
+      });
+    }
+    case "hr": return o ? [coarse("---", b.span)] : p!.hr(context!, b);
+    case "displayed_math": return o ? coarse(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
+    case "raw_html": return o ? coarse(b.text, b.span).split("\n") : p!.raw_html(context!, b);
+    case "latex_env": return o ? coarse(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
+    case "footnote_def": return o ? [coarse(`[${b.name}] `, b.span) + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
+    case "hiccup": return o ? [coarse(b.v, b.span)] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
     case "comment": return o ? [] : null;
@@ -377,20 +465,48 @@ export function renderedBlockTextCallCountForTests(): number {
  *  consecutive inline-flow blocks are newline-joined; structural blocks stack. */
 export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions): string;
 export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "lines"): string[];
-export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines"): string | string[] {
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "pieces"): { text: string; pieces: RenderedPiece[] };
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines" | "pieces"): string | string[] | { text: string; pieces: RenderedPiece[] } {
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
-  const lines: string[] = [];
-  for (const b of blocks) {
-    const ls = shownBlock(b, o);
-    if (!ls.length) continue;
-    if (isInlineFlow(b)) {
-      if (ls.every(l => !l.trim())) continue;
-      if (blocks.length === 1 && ls.length === 1) return output ? ls : ls[0];
+  const prev = collector;
+  const active = output === "pieces" ? { buf: [] as RenderedPiece[], quarantined: isQuarantined(blocks), regions: blockRegions(raw, format) } : null;
+  collector = active;
+  try {
+    const lines: string[] = [];
+    for (const b of blocks) {
+      const mark = active?.buf.length ?? 0;
+      const ls = shownBlock(b, o);
+      if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) {
+        if (active) active.buf.length = mark;
+        continue;
+      }
+      if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
+        if (active) return { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) };
+        return output === "lines" ? ls : ls[0];
+      }
+      if (active && lines.length) active.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
+      lines.push(...ls);
     }
-    lines.push(...ls);
+    while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
+    const text = lines.join("\n");
+    if (active) return { text, pieces: finalizePieces(active.buf, text.length) };
+    return output === "lines" ? text.split("\n") : text;
+  } finally {
+    collector = prev;
   }
-  while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
-  const text = lines.join("\n");
-  return output ? text.split("\n") : text;
+}
+
+function finalizePieces(buf: RenderedPiece[], limit: number): RenderedPiece[] {
+  const out: RenderedPiece[] = [];
+  let pos = 0;
+  for (const p of buf) {
+    if (pos >= limit) break;
+    const take = Math.min(p.text.length, limit - pos);
+    if (take > 0) {
+      out.push({ start: pos, end: pos + take, text: take === p.text.length ? p.text : p.text.slice(0, take), meta: take === p.text.length ? p.meta : { kind: "coarse" } });
+      pos += take;
+    }
+  }
+  return out;
 }

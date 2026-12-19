@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./inputCapability", async (original) => ({ ...(await original<typeof import("./inputCapability")>()), touchPrimary: () => true }));
 import { For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
-import { pageByName, undo } from "./document";
+import { pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
 import { editingId, startEditing } from "./editorController";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
@@ -185,4 +185,99 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
     expect(doc.byId.a.raw).toBe("foo parent typed" + suffix);
     expect(doc.byId.b.raw).toBe("foo child");
   } finally { dispose(); }
+});
+
+describe("one-producer highlight and replace agreement across Read, Edit, and SheetTitle", () => {
+  it("writes content constructs on their highlighted occurrence in Read, Edit, and SheetTitle (H1, R1)", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { AstBody } = await import("./render/body");
+    const { endEdit } = await import("./editorController");
+
+    const refId = "6501f00a-0000-4000-8000-000000000001";
+    const h1Cases: { name: string; raw: string; format?: "md" | "org"; query: string; k: number; expected: string }[] = [
+      { name: "image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, expected: "see ![X.png](../assets/image_1700000000000_0.png) image" },
+      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, expected: `[X](((${refId}))) and needle` },
+      { name: "inline math", raw: "needle $needle$ needle", query: "needle", k: 1, expected: "needle $X$ needle" },
+      { name: "fenced code", raw: "foo\n```js\nfoo\n```\nfoo", query: "foo", k: 1, expected: "foo\n```js\nX\n```\nfoo" },
+      { name: "md property value", raw: "needle\nkey:: needle", query: "needle", k: 1, expected: "needle\nkey:: X" },
+      { name: "org property value", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, expected: "body needle\n:PROPERTIES:\n:note: X\n:END:" },
+    ];
+    try {
+      for (const mode of ["read", "edit", "title"] as const) {
+        for (const c of h1Cases) {
+          registry.clear();
+          resetStore();
+          const fmt = c.format ?? "md";
+          loadSingle({ ...page(NAME, [blk("a", c.raw)]), format: fmt });
+          const { dispose } = mount(() => mode === "title" ? (
+            <main data-pane-id="main">
+              <div class="sheet-cell sheet-title-cell" data-block-id="a">
+                <div class="sheet-cell-body"><span class="sheet-title-body"><AstBody raw={doc.byId.a.raw} blockId="a" format={fmt} /></span></div>
+              </div>
+            </main>
+          ) : (
+            <main data-pane-id="main"><Block id="a" /></main>
+          ));
+          try {
+            if (mode === "edit") startEditing("a", 0);
+            openInPageFind();
+            setInPageFindQuery(c.query);
+            activateInPageFindIndex(c.k);
+            await frame();
+            await refreshInPageFindHighlights();
+            if (mode === "read" || (mode === "title" && !c.name.includes("property"))) {
+              expect(registry.get("tine-find-active")?.[0]?.toString(), `${c.name} (${mode})`).toBe(c.query);
+            } else if (mode === "title") {
+              // SheetTitle's AstBody omits property chips (columns hold them), so k=1 never shifts onto body prose.
+              expect(registry.get("tine-find-active"), `${c.name} (${mode})`).toBeUndefined();
+            }
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} (${mode})`).toBe(c.expected);
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
+      }
+
+      // Cloze stays unhighlighted/non-writable while trailing plain writes cleanly, and angle autolink URL stays untouched (R1).
+      registry.clear();
+      resetStore();
+      loadSingle(page(NAME, [
+        blk("a", "foo {{cloze foo}} foo"),
+        blk("b", "go <https://a.com> https"),
+      ]));
+      const { dispose } = mount(() => <main data-pane-id="main"><Block id="a" /><Block id="b" /></main>);
+      try {
+        openInPageFind();
+        setInPageFindQuery("foo");
+        activateInPageFindIndex(1);
+        await frame();
+        await refreshInPageFindHighlights();
+        expect(registry.get("tine-find-active")).toBeUndefined();
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe("foo {{cloze foo}} foo");
+        await frame();
+        await refreshInPageFindHighlights();
+        expect(registry.get("tine-find-active")?.[0]?.toString()).toBe("foo");
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("foo {{cloze foo}} X");
+        setInPageFindQuery("https");
+        await frame();
+        await refreshInPageFindHighlights();
+        expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 1 });
+        expect(doc.byId.b.raw).toBe("go <https://a.com> X");
+      } finally {
+        dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

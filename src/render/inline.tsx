@@ -106,7 +106,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{`{{${raw}}}`}</code>;
   if (rawMacro) return <QueryMacro body={`${rawMacro.name} ${rawMacro.argument}`} blockId={blockId} sourceExtent={rawMacro} sourceRaw={blockId ? docNode(blockId)?.raw.slice(rawMacro.start, rawMacro.end) : undefined} />;
   const um = /^(\S+)\s*([\s\S]*)$/.exec(body);
-  const unknown = <span class="macro">{`{{${raw}}}`}</span>;
+  const unknown = <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{`{{${raw}}}`}</span>;
   if (!um) return unknown;
   const name = um[1];
   switch (builtin_macro(name)) {
@@ -417,11 +417,11 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   if (isQuickShareViewer() && (assetTarget !== null || file !== null)) return { kind: "share", dest } as const;
   if (desktopPdf && pdf?.kind === "outside_reader" && pdf.path) {
     const readerDest = route.kind === "file_url" ? dest : filePathUrl(pdf.path);
-    return { kind: "externalPdf", props: { dest: readerDest, path: pdf.path, label: flat() ?? pdf.path.split("/").pop()!, spanAttrs } } as const;
+    return { kind: "externalPdf", rawLabel: label, props: { dest: readerDest, path: pdf.path, label: flat() ?? pdf.path.split("/").pop()!, spanAttrs } } as const;
   }
   if (pdf && (pdf.kind === "asset_reader" || (pdf.fallback !== null && s.image))) {
     const name = pdf.kind === "asset_reader" ? pdf.name : pdf.fallback;
-    return { kind: "pdf", props: { name, page: pdf.page, fallback: pdf.label ?? "", label: flat(), spanAttrs } } as const;
+    return { kind: "pdf", rawLabel: !s.image ? label : undefined, props: { name, page: pdf.page, fallback: pdf.label ?? "", label: flat(), spanAttrs } } as const;
   }
   // Logseq auto-embeds bare web URLs, leaving labelled links alone.
   const bareWeb = web && webUrlPrefix(s.full.trimStart());
@@ -467,8 +467,8 @@ function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, ma
       return <span class="unsafe-link" {...(spanAttrs ?? {})}>{label ? rich(label) : dest}</span>;
     }
     case "share": return <ShareMedia url={face.dest} />;
-    case "externalPdf": return <ExternalPdfLink {...face.props} />;
-    case "pdf": return <PdfAssetLink {...face.props} />;
+    case "externalPdf": return <ExternalPdfLink {...face.props}>{face.rawLabel && rich(face.rawLabel)}</ExternalPdfLink>;
+    case "pdf": return <PdfAssetLink {...face.props}>{face.rawLabel && rich(face.rawLabel)}</PdfAssetLink>;
     case "media": return <MediaEmbed {...face.props} blockId={blockId} openFile={() => openOutboundLink(face.dest)} />;
     case "image": return <AssetImage {...face.props} blockId={blockId} />;
   }
@@ -834,7 +834,7 @@ export function AssetImage(props: {
   return (
     <Show
       when={src() || previewUnavailable()}
-      fallback={<span class="inline-image-missing">🖼 {props.alt || rel()}</span>}
+      fallback={<span class="inline-image-missing" {...(props.spanAttrs ?? {})}>🖼 {props.alt || rel()}</span>}
     >
       <span ref={wrapEl} class="inline-image-wrap" style={wrapStyle()} {...(props.spanAttrs ?? {})}>
         <Show when={src()} fallback={

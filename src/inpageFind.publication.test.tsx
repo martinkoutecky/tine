@@ -95,7 +95,7 @@ it("c3b2AgainTest retries after repaint and skips a reintroduced match", () => {
   expect(undo()).toBe(true);
   expect(raws()).toEqual(["needle!", "needle", undefined]);
 });
-it.each([single, all])("rechecks a short copy changed during the yield before candidate 41 with %s", async command => {
+it.each([single, all])("a badge inserted during the yield before candidate 41 never shifts %s", async command => {
   ensurePageLoaded(page("P", [blk("a", "11")]));
   pane().innerHTML = row("other", "").repeat(40) + row("a", "1") + row("a", "11");
   find.openInPageFind();
@@ -107,9 +107,8 @@ it.each([single, all])("rechecks a short copy changed during the yield before ca
   pane().children[40].firstElementChild!.innerHTML = '<i class="block-refs-count">1</i>11';
   frames.shift()!(0);
   await paint;
-  expect(find.shiftedByBadge("a")).toBe(true);
-  expect(command("X")).toEqual({ replaced: 0, skipped: command === single ? 1 : 2, refused: "unprovable" });
-  expect(node("a")?.raw).toBe("11");
+  expect(command("X")).toEqual({ replaced: command === single ? 1 : 2, skipped: 0 });
+  expect(node("a")?.raw).toBe(command === single ? "1X" : "XX");
 });
 
 it.each([single, all])("keeps split body hits replaceable with %s", async command => {
@@ -149,15 +148,17 @@ it("c1b2AccentTest catches an interval shift at ordinal zero", () => {
   expect(find.inPageFindMatches()[0].start).toBe(0);
   refuse();
 });
-it("c1b2PaneTest refuses once when the Find pane falls back", () => {
+it("c1b2PaneTest refuses without falling back when the opened Find pane closes", () => {
   restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
     { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "right" },
   ] }, new Map([["main", snapshot("P")], ["right", snapshot("R")]]), "right");
   show("needle", "other");
-  expect(find.inPageFindPaneScopeId()).toBe("right");
+  expect(find.inPageFindOpenPaneId()).toBe("right");
   resetPaneLayoutToSingle(snapshot("P"));
-  refuse();
-  write("a", "X");
+  expect(find.inPageFindOpenPaneId()).toBeNull();
+  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "other-scope" });
+  expect(all("X")).toEqual({ replaced: 0, skipped: 0, refused: "other-scope" });
+  expect(raws()).toEqual(["needle", "other", undefined]);
 });
 it("intentTest honours Next before repaint", () => {
   show();
@@ -194,12 +195,12 @@ it("c1b1FoldedRawTest refuses changed raw without a DOM record", () => {
   setDoc("byId", "a", "raw", "needle b");
   refuse();
 });
-it.each([false, true])("c1b3GainTest does not gain a row or ordinal, listed %s", async listed => {
-  await show("needle", "needle needle", row("a") + (listed ? row("b") : ""), true);
+it.each([false, true])("c1b3GainTest does not gain an unlisted row, listed %s", async listed => {
+  await show("needle", "needle needle", row("a") + (listed ? row("b", "needle needle") : ""), true);
   pane().innerHTML = row("a") + row("b", "needle needle");
   await Promise.resolve();
-  expect(all("X")).toEqual({ replaced: listed ? 2 : 1, skipped: 0 });
-  expect(raws()).toEqual(["X", listed ? "X needle" : "needle needle", "needle needle"]);
+  expect(all("X")).toEqual({ replaced: listed ? 3 : 1, skipped: 0 });
+  expect(raws()).toEqual(["X", listed ? "X X" : "needle needle", "needle needle"]);
   expect(undo()).toBe(true);
   expect(raws()).toEqual(["needle", "needle needle", "needle needle"]);
 });
@@ -352,15 +353,15 @@ it("the editing parent cannot borrow the child's drawing for Replace", async () 
 });
 
 it("indexes the DOM-only parent's own read copy after an editing copy", async () => {
-  const parent = '<div class="ls-block" data-block-id="b"><textarea></textarea>' + row("c", "needle") + '</div>';
+  const parent = '<div class="ls-block" data-block-id="b"><textarea></textarea>' + row("c", "needle needle") + '</div>';
   await show("other", "needle needle", parent + row("b", "needle needle"), true);
   expect(find.inPageFindMatches().filter(m => m.blockId === "b").map(m => m.ordinalInBlock)).toEqual([0, 1]);
   expect(active()?.getAttribute("data-block-id")).toBe("c");
-  find.activateInPageFindIndex(1);
+  find.activateInPageFindIndex(2);
   await frame();
   expect(active()).toBe(pane().lastElementChild);
-  expect(all("X")).toEqual({ replaced: 3, skipped: 0 });
-  expect(raws()).toEqual(["other", "X X", "X needle"]);
+  expect(all("X")).toEqual({ replaced: 4, skipped: 0 });
+  expect(raws()).toEqual(["other", "X X", "X X"]);
   expect(undo()).toBe(true);
   expect(raws()).toEqual(["other", "needle needle", "needle needle"]);
 });
@@ -415,7 +416,7 @@ it.each([100, 500, 1000])("Replace All scans once for %i repeated hits", async c
 });
 it.each(["no editor", "leaf", "expanded", "editor second"].flatMap(kind =>
   ["1 alpha 1 beta", "1\nsecret:: 1", "1\nsecret:: 1 \ue001"].map(raw => ({ kind, raw }))
-))("a badge cannot redirect a DOM-only edit with $kind in $raw", async ({ kind, raw }) => {
+))("a badge never counts or shifts a DOM-only edit with $kind in $raw", async ({ kind, raw }) => {
   setGraphMeta({ block_hidden_properties: ["secret"] } as Parameters<typeof setGraphMeta>[0]);
   try {
     const child = kind === "expanded" ? row("c", "other") : "";
@@ -423,18 +424,22 @@ it.each(["no editor", "leaf", "expanded", "editor second"].flatMap(kind =>
     const body = raw.split("\n")[0];
     const copy = row("b", '<a class="block-refs-count">1</a>' + body);
     await show("other", raw, kind === "editor second" ? copy + parent : parent + copy, true, "1");
-    expect(find.inPageFindMatches().map(m => m.ordinalInBlock)).toEqual(body === "1" ? [0, 1] : [0, 1, 2]);
-    find.activateInPageFindIndex(1);
+    if (kind === "expanded") setDoc("byId", "c", "raw", "other");
+    expect(find.inPageFindMatches().map(m => m.ordinalInBlock)).toEqual(body === "1" ? [0] : [0, 1]);
+    find.activateInPageFindIndex(0);
     await frame();
     expect(registry.get("tine-find-active")?.[0]?.startContainer.textContent).toBe(body);
-    expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-    expect(all("X")).toEqual({ replaced: 0, skipped: body === "1" ? 2 : 3, refused: "unprovable" });
+    expect(single("X")).toEqual({ replaced: 1, skipped: 0 });
+    expect(raws()[1]).toBe(raw.replace("1", "X"));
+    expect(undo()).toBe(true);
     expect(raws()[1]).toBe(raw);
+    expect(all("X")).toEqual({ replaced: body === "1" ? 1 : 2, skipped: 0 });
+    expect(raws()[1]).toBe(body === "1" ? raw.replace("1", "X") : "X alpha X beta");
   } finally { setGraphMeta(null); }
 });
 
 const countBadge = '<a class="block-refs-count">1</a>';
-it.each(["query", "tab", "binding"])("a new %s cannot inherit an old badge refusal before repaint", async kind => {
+it.each(["query", "tab", "binding"])("a new %s writes cleanly after a badge copy", async kind => {
   const raw = "1111 other";
   await show(raw, "none", row("a", countBadge + raw), false, "11");
   const published = find.findPub();
@@ -448,28 +453,25 @@ it.each(["query", "tab", "binding"])("a new %s cannot inherit an old badge refus
   expect(find.findPub()).toBe(published);
   write("a", "X11 other");
 });
-it("a painted badge can shift even a hit wholly inside the outline body", async () => {
+it("a painted badge never shifts a hit inside the outline body", async () => {
   await show("1111", "other", row("a", countBadge + "1111"), false, "11");
   find.stepInPageFind(1);
   await refresh();
   const range = registry.get("tine-find-active")![0];
-  expect([range.startContainer.textContent, range.startOffset, range.endOffset]).toEqual(["1111", 1, 3]);
+  expect([range.startContainer.textContent, range.startOffset, range.endOffset]).toEqual(["1111", 2, 4]);
   expect(find.findPub().active).toMatchObject({ start: 2, end: 4 });
-  const router = paneRouter("main");
-  router.replaceActiveRoute({ ...router.route() });
-  pane().querySelector(".block-refs-count")!.remove();
-  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-  expect(raws()[0]).toBe("1111");
-  await refresh();
-  expect(single("X").replaced).toBe(1);
+  expect(single("X")).toEqual({ replaced: 1, skipped: 0 });
+  expect(raws()[0]).toBe("11X");
 });
-it("a conflicting embed prevents both commands from changing the block", async () => {
+it("a badge in an embed copy never blocks replacing the outline block", async () => {
   const embed = '<div class="embed">' + row("a", countBadge + "1111") + "</div>";
   await show("1111", "11", row("a", "1111") + embed + row("b", "11"), false, "11");
   expect(active()).toBe(pane().firstElementChild);
-  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-  expect(all("X")).toEqual({ replaced: 1, skipped: 2 });
-  expect(raws()).toEqual(["1111", "X", undefined]);
+  expect(single("X")).toEqual({ replaced: 1, skipped: 0 });
+  expect(raws()).toEqual(["X11", "11", undefined]);
+  expect(undo()).toBe(true);
+  expect(all("X")).toEqual({ replaced: 3, skipped: 0 });
+  expect(raws()).toEqual(["XX", "X", undefined]);
   expect(undo()).toBe(true);
   expect(raws()).toEqual(["1111", "11", undefined]);
 });
@@ -481,11 +483,10 @@ it("a reference panel cannot veto an eligible outline hit", async () => {
   await show("11", "other", row("a", "11") + '<aside data-inpage-find-references="linked">' + row("a", countBadge + "11") + '</aside>', false, "11");
   write("a", "X", all);
 });
-it("a hit spanning the badge and body cannot replace the first pair inside the body", async () => {
+it("a badge never concatenates with the body on a DOM-only row", async () => {
   const raw = "11 alpha";
   await show("other", raw, row("b", '<a class="block-refs-count">1</a>' + raw), true, "11");
   expect(find.inPageFindMatches()).toHaveLength(1);
-  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-  expect(all("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-  expect(raws()[1]).toBe(raw);
+  expect(single("X")).toEqual({ replaced: 1, skipped: 0 });
+  expect(raws()[1]).toBe("X alpha");
 });

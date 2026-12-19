@@ -163,3 +163,75 @@ describe("exportOutline rendered mode", () => {
     expect(text).toBe("- parent → x\n\t- child [[P]]");
   });
 });
+
+describe("renderedBlockText pieces provenance invariant", () => {
+  const FIND_OPTS = { typographicGlyphs: false, stripLinks: false, removeTags: false, removeProperties: false };
+
+  it("concatenates piece texts to the exact rendered string across every AST shape", () => {
+    const samples: [string, "md" | "org"][] = [
+      ["TODO [#A] **bold** *em* `code` [lbl](https://x.test) [[Page]] #tag $x$", "md"],
+      ["![alt](a.png) [ref](((6501f00a-0000-4000-8000-000000000001))) {{cloze hi}} <b>hi</b>", "md"],
+      ["go <https://a.com> https://b.com https", "md"],
+      ["- one\n  - nested\n    multi line\n- two", "md"],
+      ["| a | b |\n|---|---|\n| c | d |", "md"],
+      ["> [!NOTE] title\n> body line", "md"],
+      ["line\nkey:: val\nsecret:: hidden\ncollapsed:: true", "md"],
+      ["```js\nconst x = 1;\n```\nafter", "md"],
+      ["$$\na + b\n$$\n---\nfoot[^1]\n[^1]: note", "md"],
+      ["#+BEGIN_QUERY\n{:query [:find ?b]}\n#+END_QUERY", "md"],
+      ["body =verb= ~code~ [[p]] [[https://a.com]] [[https://a.com][lbl]]\n:PROPERTIES:\n:note: val\n:END:", "org"],
+    ];
+    for (const [raw, format] of samples) {
+      const opts = { ...FIND_OPTS, hiddenProperties: ["secret"] };
+      const plain = renderedBlockText(raw, format, opts);
+      const { text, pieces } = renderedBlockText(raw, format, opts, "pieces");
+      expect(text, raw).toBe(plain);
+      expect(pieces.map(p => p.text).join(""), raw).toBe(text);
+      let pos = 0;
+      for (const p of pieces) {
+        expect(p.start, raw).toBe(pos);
+        expect(p.end, raw).toBe(pos + p.text.length);
+        pos = p.end;
+      }
+      expect(pos, raw).toBe(text.length);
+    }
+  });
+
+  it("separates content write spans from coarse/chrome anchors and keeps targets non-writable (H1, R1)", () => {
+    const { pieces: linkPieces } = renderedBlockText("a [lbl](https://x.test) b", "md", FIND_OPTS, "pieces");
+    expect(linkPieces.find(p => p.text === "lbl")?.meta.kind).toBe("plain");
+    const { pieces: urlPieces } = renderedBlockText("go <https://a.com> https://b.com https", "md", FIND_OPTS, "pieces");
+    const autolink = urlPieces.find(p => p.text === "https://a.com");
+    expect(autolink?.meta.kind).toBe("coarse");
+    expect(autolink?.meta.kind === "coarse" && autolink.meta.writeSpan).toBeUndefined();
+    const bare = urlPieces.find(p => p.text === "https://b.com");
+    expect(bare?.meta.kind).toBe("coarse");
+    expect(bare?.meta.kind === "coarse" && bare.meta.writeSpan).toBeUndefined();
+    const { pieces: imgPieces } = renderedBlockText("![alt](a.png) plain", "md", FIND_OPTS, "pieces");
+    const alt = imgPieces.find(p => p.text === "alt");
+    expect(alt?.meta.kind).toBe("coarse");
+    expect(alt?.meta.kind === "coarse" && alt.meta.writeSpan).toEqual([2, 5]);
+    const { pieces: refPieces } = renderedBlockText("[lbl](((6501f00a-0000-4000-8000-000000000001))) plain", "md", FIND_OPTS, "pieces");
+    const refLbl = refPieces.find(p => p.text === "lbl");
+    expect(refLbl?.meta.kind).toBe("coarse");
+    expect(refLbl?.meta.kind === "coarse" && refLbl.meta.writeSpan).toEqual([1, 4]);
+    const { pieces: mathPieces } = renderedBlockText("a $needle$ b", "md", FIND_OPTS, "pieces");
+    const mathBody = mathPieces.find(p => p.text === "needle");
+    expect(mathBody?.meta.kind).toBe("coarse");
+    expect(mathBody?.meta.kind === "coarse" && mathBody.meta.writeSpan).toEqual([3, 9]);
+    const { pieces: propPieces } = renderedBlockText("a\nkey:: needle", "md", FIND_OPTS, "pieces");
+    const propKey = propPieces.find(p => p.text === "key");
+    const propVal = propPieces.find(p => p.text === "needle");
+    expect(propKey?.meta.kind === "chrome" && propKey.meta.writeSpan).toBeUndefined();
+    expect(propVal?.meta.kind === "chrome" && propVal.meta.writeSpan).toEqual([8, 14]);
+    const { pieces: tagPieces } = renderedBlockText("#tag plain", "md", FIND_OPTS, "pieces");
+    const tag = tagPieces.find(p => p.text === "tag");
+    expect(tag?.meta.kind).toBe("coarse");
+    expect(tag?.meta.kind === "coarse" && tag.meta.writeSpan).toBeUndefined();
+    const { pieces: calloutPieces } = renderedBlockText("> [!NOTE] title\n> body", "md", FIND_OPTS, "pieces");
+    expect(calloutPieces.find(p => p.text.includes("NOTE"))?.meta.kind).toBe("coarse");
+    expect(calloutPieces.find(p => p.text === "body")?.meta.kind).toBe("plain");
+    const { pieces: queryPieces } = renderedBlockText("#+BEGIN_QUERY\nneedle\n#+END_QUERY", "md", FIND_OPTS, "pieces");
+    expect(queryPieces.every(p => p.meta.kind === "coarse" && !p.meta.writeSpan)).toBe(true);
+  });
+});

@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js";
 import { backend } from "../backend";
 import { withFileConsent } from "../fileConsent";
 import { t } from "../i18n";
@@ -10,7 +11,7 @@ import type { SpanDomAttrs } from "./spans";
  * The read asks first when the PDF is outside the graph (tine#985); the prompt
  * and the read belong to the pending document (`signal`): when its last view
  * closes, the prompt is cancelled and nothing is read. */
-export function ExternalPdfLink(props: { dest: string; path: string; label: string; spanAttrs?: SpanDomAttrs }) {
+export function ExternalPdfLink(props: { dest: string; path: string; label: string; spanAttrs?: SpanDomAttrs; children?: JSX.Element }) {
   return <a class="external-link pdf-link" title={props.path} {...(props.spanAttrs ?? {})} onClick={(e) => {
     e.preventDefault(); e.stopPropagation();
     const api = backend(), generation = api.graphBindingGeneration(), dest = props.dest;
@@ -22,5 +23,5 @@ export function ExternalPdfLink(props: { dest: string; path: string; label: stri
       if (result.kind === "current") return result.value;
       throw new Error(result.kind === "cancelled" ? "external-pdf-not-opened" : "stale PDF graph binding");
     } });
-  }}>📄 {props.label}</a>;
+  }}>📄 {props.children ?? props.label}</a>;
 }

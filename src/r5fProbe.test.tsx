@@ -25,10 +25,12 @@ it.each(["", " \ue001"])("badge and hidden digit %s", async tail => {
     const badge = root.querySelector(".block-refs-count")?.textContent;
     const hits = inPageFindMatches();
     const result = replaceAllInPageFindMatches("X");
-    expect(hits).toHaveLength(2);
-    expect(result).toEqual({ replaced: 0, skipped: 2, refused: "unprovable" });
+    expect(hits).toHaveLength(1);
+    expect(result).toEqual({ replaced: 1, skipped: 0 });
     expect(badge).toBe("1");
     expect(text).not.toContain("secret");
+    expect(node("b")?.raw).toBe("X" + tail + "\nsecret:: 1");
+    expect(undo()).toBe(true);
     expect(node("b")?.raw).toBe(raw);
   } finally {
     setInPageFindQuery("");
@@ -75,14 +77,15 @@ it.each(["single", "all"])("binds %s to the read copy while its sibling is editi
     };
     const replace = action === "single" ? replaceActiveInPageFindMatch : replaceAllInPageFindMatches;
     await search("1", 1);
-    expect(inPageFindMatches().filter(m => m.blockId === "b")).toHaveLength(3);
-    expect(replace("X")).toMatchObject({ replaced: 0, refused: "unprovable" });
-    expect(node("b")?.raw).toBe(raw);
-    expect(maybeEditorIn(root)?.value()).toBe(raw);
+    expect(inPageFindMatches().filter(m => m.blockId === "b")).toHaveLength(2);
+    expect(replace("X")).toEqual({ replaced: action === "single" ? 1 : 2, skipped: 0 });
+    expect(node("b")?.raw).toBe(action === "single" ? "1 alpha X beta" : "X alpha X beta");
+    expect(maybeEditorIn(root)?.value()).toBe(action === "single" ? "1 alpha X beta" : "X alpha X beta");
     await search("alpha", 0);
     expect(replace("X")).toEqual({ replaced: 1, skipped: 0 });
-    expect(node("b")?.raw).toBe("1 X 1 beta");
-    expect(maybeEditorIn(root)?.value()).toBe("1 X 1 beta");
+    expect(node("b")?.raw).toBe(action === "single" ? "1 X X beta" : "X X X beta");
+    expect(maybeEditorIn(root)?.value()).toBe(action === "single" ? "1 X X beta" : "X X X beta");
+    expect(undo()).toBe(true);
     expect(undo()).toBe(true);
     expect(node("b")?.raw).toBe(raw);
   } finally {

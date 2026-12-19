@@ -1,16 +1,12 @@
 import type { TypoSeg } from "./typography";
 import type { Span, SpanMap } from "./ast";
-import { mountedEditor, type SpanDomData } from "./shown";
+import { literalBodySpan } from "./renderedText";
+import { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, mountedEditor, utf16ToUtf8ByteOffset } from "./shown";
+export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset };
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
 
-/** Marks an element that draws a DIFFERENT source inside a block's rendered
- *  content: a user macro's expansion, a block reference's target text, an
- *  embed, a query's output, one of the app's own notices. Span attributes below
- *  it are offsets into that other text, never into the host block's raw, so
- *  exact host mapping stops there (GH #375 review). */
-export const FOREIGN_SOURCE_ATTR = "data-foreign-source";
 /** Text the app generated, which no block authored: a query's output (results,
  *  its empty message, its controls) and a notice drawn in place of content (a
  *  region that failed to render, the embed-depth warning). */
@@ -24,9 +20,7 @@ export interface SpanDomAttrs {
 }
 
 /** Bind mounted editor positions for one synchronous click, selection or restoration. */
-export const editorProjection = mountedEditor(
-  closestSpanElement, spanDataFromElement, hasForeignSourceWithin, UTF8, utf16ToUtf8ByteOffset, decodedPrefixLength,
-);
+export const editorProjection = mountedEditor(closestSpanElement, decodedPrefixLength);
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -34,10 +28,6 @@ function clamp(n: number, min: number, max: number): number {
 
 export function utf8ByteLength(text: string): number {
   return UTF8.encode(text).length;
-}
-
-export function utf16ToUtf8ByteOffset(text: string, utf16Offset: number): number {
-  return UTF8.encode(text.slice(0, clamp(utf16Offset, 0, text.length))).length;
 }
 
 export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number {
@@ -50,22 +40,6 @@ function decodedPrefixLength(bytes: Uint8Array, byteOffset: number): number {
 
 export function encodeSpanMap(spanMap: SpanMap): string {
   return spanMap.map(([textOff, sourceOff, len]) => `${textOff}:${sourceOff}:${len}`).join(";");
-}
-
-function decodeSpanMap(value: string | null): SpanMap | undefined | null {
-  if (!value) return undefined;
-  const out: SpanMap = [];
-  for (let start = 0; start <= value.length;) {
-    const next = value.indexOf(";", start);
-    const part = value.slice(start, next < 0 ? value.length : next);
-    start = next < 0 ? value.length + 1 : next + 1;
-    const a = part.indexOf(":"), b = part.indexOf(":", a + 1);
-    if (a < 0 || b < 0 || part.indexOf(":", b + 1) >= 0) return null;
-    const t = Number(part.slice(0, a)), s = Number(part.slice(a + 1, b)), n = Number(part.slice(b + 1));
-    if (!Number.isInteger(t) || !Number.isInteger(s) || !Number.isInteger(n) || t < 0 || s < 0 || n < 0) return null;
-    out.push([t, s, n]);
-  }
-  return out;
 }
 
 export function plainSpanAttrs(span: Span | undefined, spanMap?: SpanMap): SpanDomAttrs | undefined {
@@ -89,56 +63,21 @@ export function coarseSpanAttrs(span: Span | undefined): SpanDomAttrs | undefine
 
 /** Exact click mapping for inline code/verbatim nodes. lsdoc's span includes the
  *  symmetric Markdown backtick run or Org `=`/`~` delimiters, while `text` is
- *  the rendered literal body. When the remaining bytes split evenly between
- *  the two delimiters, expose only the body span as byte-exact plain text. Fall
- *  back to edge-only mapping for a parser shape that cannot prove symmetry. */
+ *  the rendered literal body. Shares `literalBodySpan` with renderedText.ts. */
 export function literalSpanAttrs(text: string, span: Span | undefined): SpanDomAttrs | undefined {
   if (!span) return undefined;
-  const extra = span[1] - span[0] - utf8ByteLength(text);
-  if (extra < 2 || extra % 2 !== 0) return coarseSpanAttrs(span);
-  const delimiter = extra / 2;
-  return plainSpanAttrs([span[0] + delimiter, span[1] - delimiter]);
-}
-
-function byteAttr(el: Element, name: string): number | null {
-  const value = el.getAttribute(name);
-  if (value == null || value === "") return null;
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 0 ? n : null;
-}
-
-function spanDataFromElement(el: Element): SpanDomData | null {
-  const start = byteAttr(el, "data-so");
-  if (start == null) return null;
-  const end = byteAttr(el, "data-se");
-  if (end == null) return { kind: "coarse", start, end: byteAttr(el, "data-sce") };
-  if (end < start) return null;
-  const spanMap = decodeSpanMap(el.getAttribute("data-sm"));
-  if (spanMap === null) return null;
-  return { kind: "plain", span: [start, end], spanMap };
-}
-
-function elementFromNode(node: Node): Element | null {
-  return node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+  const body = literalBodySpan(text, span);
+  return body ? plainSpanAttrs(body) : coarseSpanAttrs(span);
 }
 
 function closestSpanElement(root: Element, node: Node): Element | null {
-  let el = elementFromNode(node);
+  let el = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
   while (el && root.contains(el)) {
     if (el.hasAttribute("data-so")) return el;
     if (el === root) break;
     el = el.parentElement;
   }
   return null;
-}
-
-/** Finds a foreign-source marker on the node's path within root. O(ancestor depth). */
-export function hasForeignSourceWithin(root: Element, node: Node, includeRoot = false): boolean {
-  for (let el = elementFromNode(node); el; el = el.parentElement) {
-    if (el === root) return includeRoot && el.hasAttribute(FOREIGN_SOURCE_ATTR);
-    if (el.hasAttribute(FOREIGN_SOURCE_ATTR)) return root.contains(el);
-  }
-  return false;
 }
 
 /** An endpoint must belong to this source. A snapping endpoint also refuses a
