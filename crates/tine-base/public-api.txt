@@ -270,6 +270,7 @@ pub mod tine_base::macro_names
 pub const tine_base::macro_names::QUERY_MACRO_NAMES: [&str; 2]
 pub fn tine_base::macro_names::is_query_macro_name(&str) -> bool
 pub mod tine_base::media_mime
+pub fn tine_base::media_mime::entries() -> impl core::iter::traits::iterator::Iterator<Item = (&'static str, &'static str)>
 pub fn tine_base::media_mime::from_extension(&str) -> &'static str
 pub fn tine_base::media_mime::from_path(&str) -> &'static str
 pub mod tine_base::persistent

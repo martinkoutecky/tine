@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Native asset serving recognizes `.flv`, `.avi`, and `.wma` with their media MIME types via the shared Rust media table.
+- In-page Find & Replace now replaces only exact rendered plain text (skipping non-plain constructs such as Org `:PROPERTIES:` chips) and refuses single Replace on unmounted blocks while Replace All still replaces them.
 - Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.
@@ -44,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- In-page Find & Replace no longer falls back to another pane after the Find pane closes, replaces plain text beside reference-count badges without touching hidden properties, and handles blocks with `U+E000` or more than 6,400 matches (GH #208).
 - Links targeting a Windows drive letter without a slash or backslash after the colon (such as `C:docs/note.txt`, `<C:docs/note.txt>`, `file:///C:` or `/C:docs/note.txt`) are now refused in the editor, HTML export, the raw HTML sanitizer and the desktop file, PDF and image openers: they render as text and open nothing. Rooted drive links (`C:/…`, `C:\…`) still open as before. (A string check before any filesystem call; tested on Linux.)
 - Escape from a board selection range returns to the card it started on after the board changes underneath it, unless the range was extended again after that change.
 - Keyboard single-cell navigation on a board now clamps to each column's cards and skips empty columns instead of selecting empty slots, leaving the board at a column's bottom on Down and at the left edge on Left, while keeping range selection and moving cards into empty columns unchanged.

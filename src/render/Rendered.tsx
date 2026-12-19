@@ -1,8 +1,10 @@
 import { t } from "../i18n";
 import { Show, Switch, Match, useContext, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode } from "../document";
+import { render } from "solid-js/web";
+import { pageByName, blockPageReadOnly, blockExternalId, formatForBlock, node as docNode, type OutlineScope, type Node as ReadonlyNode } from "../document";
 import { authoredBlockLine } from "./block";
-import { renderedProperties, type Facets } from "./facets";
+import { effectiveHeadingLevel, facetsOf, renderedProperties, type Facets } from "./facets";
+import { withDetachedReadRoot } from "./shown";
 import { blockDirAttr } from "./textDirection";
 import { AstBody } from "./body";
 import { codeSourceCaret } from "../editor/codeFence";
@@ -59,6 +61,26 @@ export function Rendered(props: Parameters<typeof RenderedContent>[0]): JSX.Elem
   // One Solid boundary per displayed block, no extra healthy DOM, parser work,
   // graph reads or writes. The editor is outside it, so raw text remains repairable.
   return <BlockRenderBoundary raw={props.node().raw}><RenderedContent {...props} /></BlockRenderBoundary>;
+}
+
+/** Mount one detached synchronous read view for `blockId`, run `read(root)` with
+ *  exact-hit authorization, and dispose in `finally`. Returns null when the block
+ *  is missing or has no own `[data-rendered-block]` root (macro host, annotation). */
+export function withReadView<T>(blockId: string, ownerDoc: Document, read: (root: HTMLElement) => T): T | null {
+  const n = docNode(blockId);
+  if (!n) return null;
+  const fmt = formatForBlock(blockId), facets = facetsOf(n.raw, fmt);
+  if (detectMacro(n.raw, fmt) || annotationInfo(facets.properties)) return null;
+  const host = ownerDoc.createElement("div");
+  let dispose: (() => void) | undefined;
+  try {
+    dispose = render(() => <Rendered id={blockId} node={() => n} fmt={() => fmt} facets={() => facets}
+      headingLevel={() => effectiveHeadingLevel(facets, 0)} macro={() => null} inertBody />, host);
+    const root = host.querySelector<HTMLElement>("[data-rendered-block]");
+    return root ? withDetachedReadRoot(root, read) : null;
+  } finally {
+    dispose?.();
+  }
 }
 
 function RenderedContent(props: {

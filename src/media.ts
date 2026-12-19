@@ -7,15 +7,7 @@ import { assetNameFormat } from "./assetSettings";
 import type { Format } from "./types";
 
 import { journalClock } from "./journal";
-// Image extensions Tine renders as <img> (unchanged from the prior inline check).
-export const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
-// OG's media format sets (deps/.../config.cljs): reused so a clone graph stays
-// compatible. We recognize these for INSERTION (the `![]` media form, like OG)
-// and RENDERING (inline <video>/<audio> with an external-open fallback).
-export const VIDEO_EXTS = ["mp4", "webm", "mov", "flv", "avi", "mkv", "m4v", "ogv"];
-export const AUDIO_EXTS = ["mp3", "ogg", "oga", "wav", "m4a", "flac", "wma", "aac", "opus", "mpeg"];
-
-export type MediaKind = "image" | "video" | "audio";
+import { MEDIA_MIME } from "./render/wasm/lsdoc_wasm_bytes";
 
 /** Lowercased extension of a file name or web path. */
 export function extOf(name: string): string {
@@ -27,13 +19,9 @@ export function isPdfTarget(name: string): boolean {
   return extOf(name) === "pdf";
 }
 
-export function mediaKind(name: string): MediaKind | null {
-  const e = extOf(name);
-  if (IMAGE_EXTS.includes(e)) return "image";
-  if (VIDEO_EXTS.includes(e)) return "video";
-  if (AUDIO_EXTS.includes(e)) return "audio";
-  return null;
-}
+/** MIME type from the single Rust table (`crates/tine-base/src/media_mime.rs`),
+ *  shipped via `wasm_window_constants` so insertion works before wasm init. */
+export const mediaMime = (name: string): string => (Object.hasOwn(MEDIA_MIME, extOf(name)) ? MEDIA_MIME[extOf(name)] : "application/octet-stream");
 
 export interface AssetMarkdownOptions {
   /** Original source filename. The stored name may differ because of Tine's
@@ -71,13 +59,15 @@ function orgLabel(label: string): string {
 export function assetMarkdown(name: string, options: AssetMarkdownOptions = {}): string {
   const target = assetRelativeTarget(name, options.pagePath);
   const label = options.label ?? name;
-  const kind = mediaKind(name);
+  const mime = mediaMime(name);
+  // Keep Logseq/develop insertion form: ico/apng insert as links, not embeds.
+  const embed = mime !== "application/octet-stream" && mime !== "image/x-icon" && mime !== "image/apng";
   if (options.format === "org") {
-    if (kind === "image") return `[[${target}]]`;
+    if (embed && mime.startsWith("image/")) return `[[${target}]]`;
     return `[[${target}][${orgLabel(label)}]]`;
   }
   if (isPdfTarget(name)) return `![${markdownLabel(label)}](${target})`;
-  if (kind) return `![](${target})`;
+  if (embed) return `![](${target})`;
   return `[${markdownLabel(label)}](${target})`;
 }
 

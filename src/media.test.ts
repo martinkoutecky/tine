@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
-  mediaKind,
+  mediaMime,
   assetMarkdown,
   assetFileName,
   captureAssetFileName,
@@ -10,21 +10,26 @@ import {
 import { DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT } from "./assetSettings";
 
 describe("media helpers", () => {
-  it("mediaKind by extension (case-insensitive, literal punctuation)", () => {
-    expect(mediaKind("a.png")).toBe("image");
-    expect(mediaKind("../assets/clip.MP4")).toBe("video");
-    expect(mediaKind("voice.m4a")).toBe("audio");
-    expect(mediaKind("doc.pdf")).toBe(null);
-    expect(mediaKind("../assets/x?1.webm")).toBe("video");
-    expect(mediaKind("plain")).toBe(null);
+  it("mediaMime by extension from the single Rust table (case-insensitive, literal punctuation)", () => {
+    expect(mediaMime("a.png")).toBe("image/png");
+    expect(mediaMime("../assets/clip.MP4")).toBe("video/mp4");
+    expect(mediaMime("voice.m4a")).toBe("audio/mp4");
+    expect(mediaMime("doc.pdf")).toBe("application/octet-stream");
+    expect(mediaMime("../assets/x?1.webm")).toBe("video/webm");
+    expect(mediaMime("plain")).toBe("application/octet-stream");
+    expect(mediaMime("favicon.ico")).toBe("image/x-icon");
+    expect(mediaMime("anim.apng")).toBe("image/apng");
+    expect(mediaMime("old.flv")).toBe("video/x-flv");
+    expect(mediaMime("old.avi")).toBe("video/x-msvideo");
+    expect(mediaMime("old.wma")).toBe("audio/x-ms-wma");
   });
 
   it("classifies double-extension diagram assets by their LAST extension (GH #38)", () => {
     // A convention-named editable SVG is an image (its last ext is .svg), so it
     // renders through the normal image pipeline.
-    expect(mediaKind("../assets/flow.drawio.svg")).toBe("image");
-    expect(mediaKind("sketch.excalidraw.svg")).toBe("image");
-    expect(mediaKind("../assets/sketch.excalidraw.png")).toBe("image");
+    expect(mediaMime("../assets/flow.drawio.svg")).toBe("image/svg+xml");
+    expect(mediaMime("sketch.excalidraw.svg")).toBe("image/svg+xml");
+    expect(mediaMime("../assets/sketch.excalidraw.png")).toBe("image/png");
   });
 
   it("assetMarkdown: Logseq-compatible embeds for PDF and inline media", () => {
@@ -32,6 +37,13 @@ describe("media helpers", () => {
     expect(assetMarkdown("song.mp3")).toBe("![](../assets/song.mp3)");
     expect(assetMarkdown("pic.png")).toBe("![](../assets/pic.png)");
     expect(assetMarkdown("paper.pdf")).toBe("![paper.pdf](../assets/paper.pdf)");
+    expect(assetMarkdown("old.flv")).toBe("![](../assets/old.flv)");
+    expect(assetMarkdown("old.avi")).toBe("![](../assets/old.avi)");
+    expect(assetMarkdown("old.wma")).toBe("![](../assets/old.wma)");
+    expect(assetMarkdown("a.ico")).toBe("[a.ico](../assets/a.ico)");
+    expect(assetMarkdown("a.ico", { format: "org" })).toBe("[[../assets/a.ico][a.ico]]");
+    expect(assetMarkdown("a.apng")).toBe("[a.apng](../assets/a.apng)");
+    expect(assetMarkdown("a.apng", { format: "org" })).toBe("[[../assets/a.apng][a.apng]]");
   });
 
   it("assetMarkdown: keeps the original PDF label when a template renames the stored file", () => {

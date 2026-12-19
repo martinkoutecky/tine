@@ -103,6 +103,7 @@ const CONTAINERS = new Set(["WindowOverlays"]);
 /** Window roots that are not workspace surfaces, with the reason. */
 const ROOT_EXEMPT: Record<string, string> = {
   Capture: "The quick-capture window is a single-surface webview with its own realm; its root IS the surface.",
+  Rendered: "withReadView mounts one detached single-block read view synchronously and disposes it in finally; Rendered already wraps RenderedContent in BlockRenderBoundary.",
 };
 
 type Source = { file: string; source: string };

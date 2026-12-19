@@ -17,6 +17,8 @@ import { closeContextMenu, openPageContextMenu } from "./ui";
 import { setToasts } from "./toasts";
 import type { PaneSnapshot } from "./navigation/router";
 import { Block } from "./render/BlockView";
+import { Rendered } from "./render/Rendered";
+import { facetsOf } from "./render/facets";
 import { ContextMenu } from "./render/ContextMenu";
 import { InPageFind } from "./references/view/InPageFind";
 import { blk, installBlockEditorLifecycle, mount, page } from "./tests/blockEditorTestkit";
@@ -92,7 +94,7 @@ describe("GH #338: Find opens without a keyboard", () => {
 
   it("Enter in the replace field replaces the active match only", async () => {
     loadSingle(page(NAME, [blk("a", "foo foo")]));
-    const { root, dispose } = mount(() => <InPageFind />);
+    const { root, dispose } = mount(() => <><main data-pane-id="main"><Block id="a" /></main><InPageFind /></>);
     try {
       openInPageFind();
       setInPageFindQuery("foo");
@@ -156,7 +158,9 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
   const { root, dispose } = mount(() => (
     <main data-pane-id="main">
       <Block id="a" />
-      <div class="ls-block" data-block-id="a"><div class="block-content">foo parent typed</div></div>
+      <div class="ls-block" data-block-id="a">
+        <Rendered id="a" node={() => doc.byId.a} fmt={() => "md"} facets={() => facetsOf(doc.byId.a.raw, "md")} headingLevel={() => null} macro={() => null} inertBody />
+      </div>
       <InPageFind />
     </main>
   ));

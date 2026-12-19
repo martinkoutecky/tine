@@ -23,19 +23,22 @@ function appendText(text: string, node: Text, slots: Slot[] | undefined, start: 
   return text;
 }
 
+function isFindText(root: Element, node: Text): boolean {
+  const parent = node.parentElement;
+  if (!parent || !node.length) return false;
+  const hidden = parent.closest('[aria-hidden="true"]');
+  if (hidden && root.contains(hidden)) return false;
+  const control = parent.closest("button,input,textarea,select");
+  return !control || control === root || control.hasAttribute("data-inpage-find-text");
+}
+
 /** One mounted Find read. Only actual Text contributes, including badges. */
 export function findParts(root: HTMLElement) {
   const parts: Slot[] = [];
   let text = "";
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-    const parent = node.parentElement;
-    if (!parent || !node.length) continue;
-    const hidden = parent.closest('[aria-hidden="true"]');
-    if (hidden && root.contains(hidden)) continue;
-    const control = parent.closest("button,input,textarea,select");
-    if (control && control !== root && !control.hasAttribute("data-inpage-find-text")) continue;
-    text = appendText(text, node, parts, text.length);
+    if (isFindText(root, node)) text = appendText(text, node, parts, text.length);
   }
 
   /** Ordered UTF-16 hits start on the right of a join and end on the left. */
@@ -107,6 +110,9 @@ export class ShownText {
     const slot = this.slots?.find(s => s.start <= at && at <= s.end);
     return slot ? { node: slot.node, offset: at - slot.start } : null;
   }
+
+  /** Map each Text node inside this leaf to its UTF-16 start offset. */
+  textStarts() { return new Map(this.slots?.map(s => [s.node, s.start])); }
 }
 
 // This body's parser source and optional live-host code action share one context.
@@ -168,6 +174,16 @@ function shownCard(root: Element, card: Element, buffer: () => string, format: P
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
+declare const exactHitBrand: unique symbol;
+/** Raw UTF-16 slice proven from a block's own rendered plain leaves. */
+export type ExactHit = { readonly [exactHitBrand]: true; readonly blockId: string; readonly raw: string; readonly start: number; readonly end: number };
+export const exactHitCountsForTests = { leaves: 0, segments: 0, rawConversions: 0 };
+const detachedRoots = new WeakSet<Element>();
+/** Authorize one detached synchronous `<Rendered>` root for `exactHit` during `read`. */
+export function withDetachedReadRoot<T>(root: HTMLElement, read: (root: HTMLElement) => T): T {
+  detachedRoots.add(root);
+  try { return read(root); } finally { detachedRoots.delete(root); }
+}
 type Exact = { range: Boundary; edge: "start" | "end" };
 type Proof = { rawBytes: Uint8Array } & (Pick<Exact, "edge"> | { sourceByte: number });
 type Request = { range: Boundary } | ({ root: Element; bytes: () => Uint8Array } & (Exact | { sourceByte: number }));
@@ -234,21 +250,23 @@ export function mountedEditor(
   utf8: TextEncoder, prefix: (text: string, offset: number) => number,
   decode: (bytes: Uint8Array, byte: number) => number,
 ) {
+  function ownedPlain(root: Element, el: Element, claim: PlainClaim): boolean {
+    if (foreign(root, el, el === root)) return false;
+    for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
+      if (!root.contains(up)) return false;
+      if (!up.hasAttribute("data-so")) continue;
+      const outer = attributes(up);
+      if (!outer) return false;
+      const [start, end] = outer.kind === "plain" ? outer.span : [outer.start, outer.end];
+      if (claim.span[0] < start || (end != null && claim.span[1] > end)) return false;
+    }
+    return true;
+  }
+
   function read(el: Element, claim: PlainClaim, request: Request) {
     const runs = new PlainRuns(claim);
     if ("sourceByte" in request && !runs.includes(request.sourceByte)) return null;
-    if ("root" in request) {
-      const { root } = request;
-      if (foreign(root, el, el === root)) return null;
-      for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
-        if (!root.contains(up)) return null;
-        if (!up.hasAttribute("data-so")) continue;
-        const outer = attributes(up);
-        if (!outer) return null;
-        const [start, end] = outer.kind === "plain" ? outer.span : [outer.start, outer.end];
-        if (claim.span[0] < start || (end != null && claim.span[1] > end)) return null;
-      }
-    }
+    if ("root" in request && !ownedPlain(request.root, el, claim)) return null;
     const shown = ShownText.read(el, "range" in request ? request.range : "inverse");
     const text = utf8.encode(shown.text);
     const at = shown.caret == null ? -1 : prefix(shown.text, shown.caret);
@@ -258,7 +276,7 @@ export function mountedEditor(
     return result && { shown, text, byte: result.byte, hits: result.hits };
   }
 
-  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md") => {
+  const bind = (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md") => {
     let encoded: Uint8Array | undefined, visible: string | undefined;
     const bytes = () => encoded ??= utf8.encode(raw);
     const buffer = () => visible ??= splitProps(raw, hide, format).visible;
@@ -305,5 +323,112 @@ export function mountedEditor(
       return null;
     }
     return { at, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
+  };
+
+  type LeafIdx = { bytes: Uint8Array; runs: SpanMap; starts: Map<Text, number>; map: Int32Array | null; cur: number };
+  type RawIdx = { bytes: Uint8Array; toUtf16: (b: number) => number | null; leaves: WeakMap<Element, LeafIdx | null> };
+  const createExactHitMemo = () => new Map<string, RawIdx>();
+
+  function analyzeLeaf(root: Element, leaf: Element, rawIdx: RawIdx): LeafIdx | null {
+    if (rawIdx.leaves.has(leaf)) return rawIdx.leaves.get(leaf)!;
+    exactHitCountsForTests.leaves++;
+    const claim = attributes(leaf);
+    const fail = () => (rawIdx.leaves.set(leaf, null), null);
+    if (claim?.kind !== "plain" || leaf.closest("[data-rendered-block]") !== root || !ownedPlain(root, leaf, claim)) return fail();
+    const shown = ShownText.read(leaf, "inverse"), bytes = utf8.encode(shown.text);
+    const runs: SpanMap = claim.spanMap?.length ? claim.spanMap : [[0, claim.span[0], claim.span[1] - claim.span[0]]];
+    for (let prevT = 0, r = 0; r < runs.length; r++) {
+      const [t, s, len] = runs[r];
+      if (t < prevT || len < 0 || t + len > bytes.length || s + len > rawIdx.bytes.length) return fail();
+      for (let i = 0; i < len; i++) if (bytes[t + i] !== rawIdx.bytes[s + i]) return fail();
+      prevT = t + len;
+    }
+    let map: Int32Array | null = null;
+    if (bytes.length !== shown.text.length) {
+      map = new Int32Array(shown.text.length + 1).fill(-1);
+      for (let u = 0, b = 0; u < shown.text.length;) {
+        const c = shown.text.codePointAt(u)!;
+        map[u] = b; b += utf8Len(c); u += c > 0xffff ? 2 : 1;
+      }
+      map[shown.text.length] = bytes.length;
+    }
+    const idx: LeafIdx = { bytes, runs, starts: shown.textStarts(), map, cur: 0 };
+    rawIdx.leaves.set(leaf, idx);
+    return idx;
+  }
+
+  function mapSlice(idx: LeafIdx, start: number, end: number): [number, number] | null {
+    const { runs } = idx;
+    if (start < 0 || end <= start || end > idx.bytes.length || !runs.length) return null;
+    const hit = (k: number) => k < runs.length && runs[k][0] <= start && start < runs[k][0] + runs[k][2];
+    let i = hit(idx.cur) ? idx.cur : hit(idx.cur + 1) ? idx.cur + 1 : -1;
+    if (i < 0) {
+      let lo = 0, hi = runs.length - 1;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (runs[m][0] <= start) lo = m + 1; else hi = m - 1; }
+      i = hi;
+    }
+    let cur = start, srcStart = -1, srcEnd = -1;
+    while (cur < end) {
+      exactHitCountsForTests.segments++;
+      if (i < 0 || i >= runs.length) return null;
+      const [t, s, len] = runs[i++];
+      if (len <= 0 || t > cur || cur >= t + len) return null;
+      const runSrc = s + (cur - t), take = Math.min(end, t + len) - cur;
+      if (srcStart < 0) srcStart = srcEnd = runSrc; else if (runSrc !== srcEnd) return null;
+      cur += take; srcEnd += take;
+    }
+    idx.cur = Math.max(0, i - 1);
+    return [srcStart, srcEnd];
+  }
+
+  function exactHit(root: Element, blockId: string, raw: string, range: Range, memo = createExactHitMemo()): ExactHit | null {
+    const { startContainer: sc, endContainer: ec, startOffset: so, endOffset: eo } = range;
+    if (root.getAttribute("data-rendered-block") !== blockId || (!root.isConnected && !detachedRoots.has(root))
+      || sc.nodeType !== Node.TEXT_NODE || ec.nodeType !== Node.TEXT_NODE || !root.contains(sc) || !root.contains(ec)) return null;
+    const st = sc as Text, et = ec as Text;
+    if (so < 0 || eo < 0 || so > st.length || eo > et.length || (st === et && so >= eo)
+      || (st !== et && !(st.compareDocumentPosition(et) & Node.DOCUMENT_POSITION_FOLLOWING))) return null;
+    const rawIdx = memo.get(raw) ?? (memo.set(raw, { bytes: utf8.encode(raw), toUtf16: strictUtf8ToUtf16(raw), leaves: new WeakMap() }), memo.get(raw)!);
+    let srcStart = -1, srcEnd = -1, painted = "";
+    const step = (node: Text, a: number, b: number): boolean => {
+      if (a >= b) return true;
+      const leaf = isFindText(root, node) ? closest(root, node) : null;
+      const idx = leaf && analyzeLeaf(root, leaf, rawIdx), base = idx?.starts.get(node);
+      if (!idx || base === undefined) return false;
+      const mapped = mapSlice(idx, idx.map ? idx.map[base + a] : base + a, idx.map ? idx.map[base + b] : base + b);
+      if (!mapped || (srcStart >= 0 && mapped[0] !== srcEnd)) return false;
+      if (srcStart < 0) srcStart = mapped[0];
+      srcEnd = mapped[1]; painted += node.data.slice(a, b);
+      return true;
+    };
+    if (st === et) { if (!step(st, so, eo)) return null; }
+    else {
+      const w = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      w.currentNode = st;
+      for (let n: Text | null = st; n; n = w.nextNode() as Text | null) {
+        if (!step(n, n === st ? so : 0, n === et ? eo : n.length)) return null;
+        if (n === et) break;
+      }
+    }
+    const start = srcStart < 0 ? null : rawIdx.toUtf16(srcStart), end = srcEnd <= srcStart ? null : rawIdx.toUtf16(srcEnd);
+    return start !== null && end !== null && end > start && raw.slice(start, end) === painted ? ({ blockId, raw, start, end } as ExactHit) : null;
+  }
+
+  return Object.assign(bind, { exactHit, createExactHitMemo });
+}
+
+const utf8Len = (c: number) => (c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4);
+
+function strictUtf8ToUtf16(raw: string): (target: number) => number | null {
+  let byte = 0, unit = 0;
+  return (target) => {
+    if (target < 0) return null;
+    if (target < byte) byte = unit = 0;
+    while (unit < raw.length && byte < target) {
+      exactHitCountsForTests.rawConversions++;
+      const c = raw.codePointAt(unit)!;
+      byte += utf8Len(c); unit += c > 0xffff ? 2 : 1;
+    }
+    return byte === target ? unit : null;
   };
 }

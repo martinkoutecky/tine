@@ -26,10 +26,11 @@ it.each(["", " \ue001"])("badge and hidden digit %s", async tail => {
     const hits = inPageFindMatches();
     const result = replaceAllInPageFindMatches("X");
     expect(hits).toHaveLength(2);
-    expect(result).toEqual({ replaced: 0, skipped: 2, refused: "unprovable" });
+    // Exact provenance replaces the exact prose `1`, skips the badge `1`, and never touches hidden `secret:: 1`.
+    expect(result).toEqual({ replaced: 1, skipped: 1 });
     expect(badge).toBe("1");
     expect(text).not.toContain("secret");
-    expect(node("b")?.raw).toBe(raw);
+    expect(node("b")?.raw).toBe("X" + tail + "\nsecret:: 1");
   } finally {
     setInPageFindQuery("");
     closeInPageFind({restoreFocus:false});
@@ -76,8 +77,11 @@ it.each(["single", "all"])("binds %s to the read copy while its sibling is editi
     const replace = action === "single" ? replaceActiveInPageFindMatch : replaceAllInPageFindMatches;
     await search("1", 1);
     expect(inPageFindMatches().filter(m => m.blockId === "b")).toHaveLength(3);
-    expect(replace("X")).toMatchObject({ replaced: 0, refused: "unprovable" });
+    expect(replace("X")).toEqual(action === "single" ? { replaced: 1, skipped: 0 } : { replaced: 2, skipped: 1 });
+    expect(node("b")?.raw).toBe(action === "single" ? "X alpha 1 beta" : "X alpha X beta");
+    expect(undo()).toBe(true);
     expect(node("b")?.raw).toBe(raw);
+    startEditing("b", 0, owner!);
     expect(maybeEditorIn(root)?.value()).toBe(raw);
     await search("alpha", 0);
     expect(replace("X")).toEqual({ replaced: 1, skipped: 0 });

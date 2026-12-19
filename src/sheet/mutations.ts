@@ -7,7 +7,7 @@ import { authoredBlockExcerpt } from "../render/block";
 import { pushToast } from "../toasts";
 import { serializeColAggregates, serializeColWidths, sheetConfigFromRaw } from "./config";
 import type { AggregateFn } from "./aggregate";
-import { looksLikeDelimitedText, parseDelimitedText, serializeTsv } from "./tsv";
+import { looksLikeDelimitedText, parseDelimitedText, serializeTsv, tsvCell } from "./tsv";
 import type { FieldId } from "./fields";
 import { invalidateMatrixDimensions } from "./matrix";
 
@@ -102,13 +102,6 @@ function cellIdAt(gridId: string, row: number, col: number): string | null {
   return rowId ? (docNode(rowId)?.children[col] ?? null) : null;
 }
 
-function cellText(blockId: string | null): string {
-  const text = blockId ? authoredBlockExcerpt(docNode(blockId)?.raw ?? "", formatForBlock(blockId)) : "";
-  // The external clipboard flavor is TSV: tabs/newlines are flattened to spaces
-  // so a cell body cannot escape into extra external rows or columns.
-  return text.replace(/[\t\r\n]+/g, " ");
-}
-
 /** Replace a cell's visible text while KEEPING its hidden built-in properties
  *  (id::/collapsed::) and sheet config props: clearing or overwriting a cell must never orphan a
  *  ((ref)) pointing at it (review finding). Fence-aware via splitProps. */
@@ -133,7 +126,7 @@ function escapeHtml(s: string): string {
 
 function tableToHtml(rows: readonly (readonly string[])[]): string {
   return `<table><tbody>${rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(tsvCell(cell))}</td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
 }
 
@@ -394,14 +387,18 @@ export function setBoardGroupBy(gridId: string, field: FieldId | ""): void {
 
 export function sheetSelectionText(sel: SheetMutationSelection): { text: string; html: string } {
   if (sel.kind === "cell") {
-    const text = cellText(cellIdAt(sel.gridId, sel.row, sel.col));
+    const id = cellIdAt(sel.gridId, sel.row, sel.col);
+    const text = tsvCell(id ? authoredBlockExcerpt(docNode(id)?.raw ?? "", formatForBlock(id)) : "");
     return { text, html: escapeHtml(text) };
   }
   const rect = rectForSheetSelection(sel);
   const rows: string[][] = [];
   for (let row = rect.top; row <= rect.bottom; row++) {
     const out: string[] = [];
-    for (let col = rect.left; col <= rect.right; col++) out.push(cellText(cellIdAt(sel.gridId, row, col)));
+    for (let col = rect.left; col <= rect.right; col++) {
+      const id = cellIdAt(sel.gridId, row, col);
+      out.push(id ? authoredBlockExcerpt(docNode(id)?.raw ?? "", formatForBlock(id)) : "");
+    }
     rows.push(out);
   }
   return { text: serializeTsv(rows), html: tableToHtml(rows) };
@@ -712,7 +709,7 @@ export function structuralSheetPasteNode(text: string): OutlineNode | null {
 }
 
 function cellHasVisibleTextOrChildren(id: string): boolean {
-  return cellText(id).trim() !== "" || (docNode(id)?.children.length ?? 0) > 0;
+  return authoredBlockExcerpt(docNode(id)?.raw ?? "", formatForBlock(id)).trim() !== "" || (docNode(id)?.children.length ?? 0) > 0;
 }
 
 function pushPasteOverwriteToast(): void {
