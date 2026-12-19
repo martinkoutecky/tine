@@ -1,6 +1,7 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. focusedSurface and focusFullscreen have separate
- * entry points to avoid startup cycles. src/document never imports src/actions
+ * over that selection. focusedSurface, focusFullscreen and blockLinkCopy have
+ * separate entry points to avoid startup cycles with navigation and backend.
+ * src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -89,3 +90,4 @@ export { LONG_PRESS_DELAY, LONG_PRESS_MOVE_TOLERANCE, createLongPress, dispatchL
 export { RowPosition, bindRowHost, bindRowPosition, rowHostOf, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
 export { applySheetViewSlashAction } from "./sheetViewSlash";
 export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
+export { focusableElements, trapTab } from "./focusableElements";

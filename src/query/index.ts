@@ -17,3 +17,4 @@ export { nextResultIndex } from "./resultNavigation";
 export { type SidebarQuery, sameSidebarQuery, validSidebarQuery } from "./sidebarQuery";
 export { type QueryRoutePatch, applyQueryRoutePatch, normalizeQueryPresentation } from "./queryRoutePatch";
 export { resultDrafts, retainResultDraft } from "./queryResultDrafts";
+export { ResultWriteTargetContext, captureResultDraft, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive, type ResultRow } from "./queryResultIdentity";

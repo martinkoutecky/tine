@@ -11,7 +11,7 @@ import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
 import { QueryMacro } from "../query/QueryMacro";
 import { EmbedMacro } from "./EmbedMacro";
 import { timetrackingEnabled, openDatePicker } from "../ui";
-import { ResultWriteTargetContext } from "../components/queryResultIdentity";
+import { ResultWriteTargetContext } from "../query";
 import { PropertyRows } from "./PropertyRows";
 import { taskCheckboxState } from "../markers";
 import { logbookInfo, type LogbookInfo } from "../logbook";

@@ -2,7 +2,7 @@ import { Rich } from "./i18n/Rich";
 import type { AppPlatform, Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
-import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
+import { DeepLinkGraphChoice } from "./navigation/views";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { Sidebar } from "./components/Sidebar";
@@ -30,7 +30,7 @@ import { installReloadOnFocus, refreshingFromDisk, subscribeWatcherFreshness, tr
 import { subscribeAssetChanges } from "./assetRefresh";
 import { initConflictPolicy } from "./conflictPolicy";
 import { RightSidebar } from "./components/RightSidebar";
-import { RenderedSelectionToolbar } from "./components/RenderedSelectionToolbar";
+import { RenderedSelectionToolbar } from "./actions/views";
 import {
   DrawerBackground,
   MobileDrawerController,
@@ -95,7 +95,7 @@ import { initRefCompletionSettings } from "./refCompletionSettings";
 import { initPasteSettings } from "./pasteSettings";
 import { initHoverPreviewSettings } from "./hoverPreviewSettings";
 import { initNavSettings, mobileNavigationAtBottom, showWorkspaces } from "./navSettings";
-import { initCommentIdentity, initCommentNamePrompt, probeGraphGit } from "./comments";
+import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { initLocalFileSettings } from "./localFileSettings";
 import { loadLinkSchemeSettings } from "./linkSchemeSettings";
 import { initAssetSettings } from "./assetSettings";
@@ -1389,7 +1389,7 @@ export function App(): JSX.Element {
               toolbar carries the same group at its leading end (GH #598). */}
           <FailureBoundary region="The keyboard toolbar"><MobileKeyboardToolbar navigation={navigationAtBottom() ? NavigationActions : undefined} /></FailureBoundary>
           <DrawerBackground class="drawer-floating-background" blockedBy="any">
-            <FailureBoundary region="The selection toolbar"><RenderedSelectionToolbar /></FailureBoundary>
+            <FailureBoundary region="The selection toolbar"><RenderedSelectionToolbar onComment={(live) => { const held = captureRenderedCommentSelection(live); if (held) openSelectedComment(held); }} /></FailureBoundary>
           </DrawerBackground>
         </>}
         recovery={<FailureBoundary region="Unsaved recovery"><UnsavedRecovery /></FailureBoundary>}

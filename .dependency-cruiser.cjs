@@ -42,17 +42,17 @@ module.exports = {
     },
     {
       name: "navigation-index-only",
-      comment: "src/navigation is entered through src/navigation/index.ts only (tests and mocks excepted)",
+      comment: "src/navigation is entered through src/navigation/index.ts or src/navigation/views.ts only (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/navigation/", pathNot: "^src/navigation/index\\.ts$" },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|views)\\.ts$" },
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, views, focusedSurface or focusFullscreen (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusedSurface, focusFullscreen or blockLinkCopy (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy)\\.ts$" },
     },
     {
       name: "document-below-actions",

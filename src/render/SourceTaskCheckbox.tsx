@@ -20,7 +20,7 @@ import { leadingMarker, taskCheckboxState } from "../markers";
 import { pushToast } from "../toasts";
 import { flashTaskToggle } from "../actions";
 import { toggleBlockCheckbox } from "./blockParts";
-import { noticeChangedResults, resolveResultRow, type ResultRow } from "../components/queryResultIdentity";
+import { noticeChangedResults, resolveResultRow, type ResultRow } from "../query";
 
 /** A durable reference to a block plus its exact owner page. */
 export type LoadedBlockRef = ReturnType<typeof blockRef>;

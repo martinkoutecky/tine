@@ -87,17 +87,20 @@ test("src/prefs is entered through its index only, and imports only the toasts a
 test("src/navigation is entered through its index only", () => {
   const navigation = {
     "src/navigation/index.ts": 'export { open } from "./open";\n',
+    "src/navigation/views.ts": 'export { Dialog } from "./Dialog";\n',
+    "src/navigation/Dialog.tsx": "export const Dialog = () => null;\n",
     "src/navigation/open.ts": "export const open = 1;\n",
     "src/navigation/inside.ts": 'import { open } from "./open";\nexport const y = open;\n',
     "src/navigation/navigation.test.ts": 'import { open } from "./open";\nexport const t = open;\n',
-    "src/site.ts": 'import { open } from "./navigation";\nexport const z = open;\n',
+    "src/site.ts": 'import { open } from "./navigation";\nimport { Dialog } from "./navigation/views";\nexport const z = [open, Dialog];\n',
     "src/deep.test.ts": 'export { open } from "./navigation/open";\n',
   };
   assert.deepEqual(violations(navigation), []);
   assert.deepEqual(violations({
     ...navigation,
-    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport type O = typeof open;\n',
+    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport { Dialog } from "./navigation/Dialog";\nexport type O = typeof open;\n',
   }), [
+    "navigation-index-only: src/deep.ts -> src/navigation/Dialog.tsx",
     "navigation-index-only: src/deep.ts -> src/navigation/inside.ts",
     "navigation-index-only: src/deep.ts -> src/navigation/open.ts",
   ]);
@@ -107,10 +110,11 @@ test("src/actions is entered through its index only, and src/document never impo
   const actions = {
     ...documentFolder,
     "src/actions/index.ts": 'export { select } from "./selection";\n',
+    "src/actions/blockLinkCopy.ts": "export const copyBlockLink = 1;\n",
     "src/actions/selection.ts": 'import { a } from "../document";\nexport const select = a;\n',
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
-    "src/keys.ts": 'import { select } from "./actions";\nexport const k = select;\n',
+    "src/keys.ts": 'import { select } from "./actions";\nimport { copyBlockLink } from "./actions/blockLinkCopy";\nexport const k = [select, copyBlockLink];\n',
     "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
   };
   assert.deepEqual(violations(actions), []);

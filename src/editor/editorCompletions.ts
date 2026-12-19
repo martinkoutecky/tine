@@ -19,7 +19,7 @@ import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } fro
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
-import type { liveWriteTarget } from "../components/queryResultIdentity";
+import type { liveWriteTarget } from "../query";
 import type { PageEntry } from "../types";
 import { applySheetViewSlashAction } from "../actions";
 import type { editorAssets } from "./editorAssets";

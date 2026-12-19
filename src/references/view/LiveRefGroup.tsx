@@ -25,7 +25,6 @@ import { readOr } from "../../resourceRead";
 import { openPageProps } from "../../ui";
 import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
-import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../components/queryResultIdentity";
 import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
 import { preserveAboveViewport } from "../../scrollContainer";
@@ -39,7 +38,7 @@ import { CommentSurface } from "../../comments";
 import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../../document";
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
-import { retainResultDraft } from "../../query";
+import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, retainResultDraft, syntheticResultRowLive } from "../../query";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.
