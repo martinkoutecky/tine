@@ -10,7 +10,7 @@
 /// form's `body.split('\n')` would (one trailing terminator is not a line of
 /// its own). The last line's terminator is that trailing terminator, or `""`.
 /// Lines never contain `\r` or `\n`. O(n), no copy of the text.
-pub(super) fn split(source: &str) -> (Vec<&str>, Vec<&'static str>) {
+pub(crate) fn split(source: &str) -> (Vec<&str>, Vec<&'static str>) {
     let (mut lines, mut ends) = pieces(source);
     if ends.is_empty() || lines.last() != Some(&"") {
         ends.push("");
@@ -28,7 +28,7 @@ pub(super) fn split(source: &str) -> (Vec<&str>, Vec<&'static str>) {
 /// `source` cut at every terminator, as `source.split('\n')` cuts its LF form:
 /// one more line than terminators (the last may be empty), and the terminator
 /// after each line but the last. Lines never contain `\r` or `\n`. O(n), no copy.
-pub(super) fn pieces(source: &str) -> (Vec<&str>, Vec<&'static str>) {
+pub(crate) fn pieces(source: &str) -> (Vec<&str>, Vec<&'static str>) {
     let (mut lines, mut ends) = (Vec::new(), Vec::new());
     let bytes = source.as_bytes();
     let (mut start, mut i) = (0, 0);
@@ -53,15 +53,15 @@ pub(super) fn pieces(source: &str) -> (Vec<&str>, Vec<&'static str>) {
 
 /// The terminator a new line gets in `existing` (`doc::line_convention`; as
 /// before K01a), LF for a new file.
-pub(super) fn convention(existing: Option<&str>) -> &'static str {
-    existing.map_or("\n", tine_text::doc::line_convention)
+pub fn convention(existing: Option<&str>) -> &'static str {
+    existing.map_or("\n", crate::doc::line_convention)
 }
 
 /// Give a whole-page rewrite's LF `content` the existing file's convention
 /// (one convention, even for a mixed-ending file). `layout_retention` output
 /// never comes here: its reused lines keep their own terminators, and it may
 /// hold no `\r` at all in a mixed-ending file (GH #110 fidelity gate).
-pub(super) fn restore(content: String, existing: Option<&str>) -> String {
+pub fn restore(content: String, existing: Option<&str>) -> String {
     let ending = convention(existing);
     if ending != "\n" && !content.contains('\r') {
         content.replace('\n', ending)

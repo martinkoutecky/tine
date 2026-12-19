@@ -14,11 +14,32 @@ import type { Format } from "../render/ast";
 
 const CLOSERS: Record<Format, readonly string[]> = { md: ["`", "``"], org: ["~", "="] };
 
+function utf16Span(text: string, at: (byte: number) => number, [a, b]: readonly [number, number], trimEnds: boolean): [number, number] {
+  const start = at(a), end = at(b);
+  return [start, trimEnds ? start + text.slice(start, end).trimEnd().length : end];
+}
+
 /** The parser's literal ranges of `text` as UTF-16 `[start, end)` pairs; empty before the parser is ready. */
-export function literalSpans(text: string, format: Format): [number, number][] {
+export function literalSpans(text: string, format: Format, trimEnds = false): [number, number][] {
   if (!parserReady()) return [];
   const at = utf8ToUtf16Cursor(text);
-  return blockRegions(text, format).literals.map(([a, b]) => [at(a), at(b)]);
+  return blockRegions(text, format).literals.map((range) => utf16Span(text, at, range, trimEnds));
+}
+
+/** Lazy UTF-16 literal-span query over lsdoc's sorted, merged ranges; throws if the parser is cold. */
+export function literalSource(text: string, format: Format, trimEnds: boolean) {
+  const ranges = blockRegions(text, format).literals;
+  if (!ranges.length) return null;
+  const at = utf8ToUtf16Cursor(text);
+  const spans: [number, number][] = [];
+  let i = 0, last = 0;
+  return (offset: number): [number, number] | undefined => {
+    if (offset < last) i = 0;
+    for (last = offset; i < ranges.length; i++) {
+      if (i === spans.length) spans.push(utf16Span(text, at, ranges[i], trimEnds));
+      if (spans[i][1] > offset) return spans[i][0] <= offset ? spans[i] : undefined;
+    }
+  };
 }
 
 export function rangeInLiteral(text: string, format: Format, from: number, to: number): boolean {
@@ -34,6 +55,5 @@ export function rangeInLiteral(text: string, format: Format, from: number, to: n
 
 /** Whether UTF-16 offset `at` of `text` lies inside literal source (a parser literal as it stands). */
 export function offsetInLiteral(text: string, format: Format, at: number): boolean {
-  if (!parserReady()) return true;
-  return literalSpans(text, format).some(([a, b]) => a <= at && at < b);
+  return !parserReady() || literalSource(text, format, false)?.(at) !== undefined;
 }

@@ -4,7 +4,7 @@
   "crates/tine-text/src/doc.rs": 1,
   "crates/tine-text/src/logbook.rs": 2,
   "crates/tine-query/src/print.rs": 1,
-  "crates/tine-store/src/model/parse_depth.rs": 1,
+  "crates/tine-text/src/parse_depth.rs": 1,
   "crates/tine-store/src/query/page_properties.rs": 3,
   "src/render/RefBlocks.tsx": 1,
   "src/document/model.ts": 1,
