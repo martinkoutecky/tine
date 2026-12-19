@@ -24,6 +24,7 @@ import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type Drawer
 import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
+import { DONE_MARKERS } from "./markers";
 import { pref, setPref, type PrefValue } from "./prefs";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
@@ -345,7 +346,7 @@ export function agendaTql(): string {
   const lo = `-${agendaDaysBack()}d`;
   const ahead = agendaDaysAheadInEffect();
   const hi = `${ahead < 0 ? "" : "+"}${ahead}d`;
-  return `@block and (scheduled between '${lo}' and '${hi}' or deadline between '${lo}' and '${hi}') and not (task in ('DONE', 'CANCELED', 'CANCELLED'))`;
+  return `@block and (scheduled between '${lo}' and '${hi}' or deadline between '${lo}' and '${hi}') and not (task in (${DONE_MARKERS.map((m) => `'${m}'`).join(", ")}))`;
 }
 
 // Block id of a "/Query" block whose QueryBuilder opens its add-filter picker once on mount.

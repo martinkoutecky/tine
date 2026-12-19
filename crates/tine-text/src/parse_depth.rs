@@ -1,15 +1,13 @@
 //! Pure source depth admission for Markdown and Org page text.
 
-use super::PARSE_INPUT_MAX_DEPTH;
-use tine_text::doc;
+use crate::doc;
 
-/// Whether source text is within the parser and renderer nesting ceiling
-/// (`PARSE_INPUT_MAX_DEPTH` = 128 levels, inclusive). List-item columns define
-/// outline depth; callouts, quotes, and paired inline delimiters have separate
-/// ceilings and do not consume outline levels. Fenced code and literal
-/// src/example/export/comment bodies are excluded. Org headline levels are
-/// checked separately by the path-aware reader. Pure, O(n).
-pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
+/// Whether source text is within `max_depth` nesting levels (inclusive).
+/// List-item columns define outline depth; callouts, quotes, and paired inline
+/// delimiters have separate ceilings and do not consume outline levels. Fenced
+/// code and literal src/example/export/comment bodies are excluded. Org
+/// headline levels are checked separately by the path-aware reader. Pure, O(n).
+pub fn within_limit(input: &str, max_depth: usize) -> bool {
     let input: &str = &doc::normalize_line_endings(input); // a lone `\r` ends a line (K01a)
     let lines: Vec<_> = input.lines().collect();
     // lsdoc's fence rule, transcribed (`v2/source.rs::is_fence_marker_line`,
@@ -78,7 +76,7 @@ pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
                 bullet_columns.pop();
             }
             bullet_columns.push(indent);
-            if bullet_columns.len() > PARSE_INPUT_MAX_DEPTH {
+            if bullet_columns.len() > max_depth {
                 return false;
             }
         }
@@ -100,7 +98,7 @@ pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
                 literal = Some(name);
             } else if literal.is_none() && !name.is_empty() {
                 containers.push(name);
-                if containers.len() > PARSE_INPUT_MAX_DEPTH {
+                if containers.len() > max_depth {
                     return false;
                 }
             }
@@ -121,7 +119,7 @@ pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
             }
         }
         // Spaced (`> > >`) and list-prefixed (`- > >`) staircases nest too.
-        if tine_text::bound::line_quote_depth(body) > PARSE_INPUT_MAX_DEPTH {
+        if crate::bound::line_quote_depth(body) > max_depth {
             return false;
         }
         // Inline parsing starts afresh for each source line. Only paired
@@ -156,7 +154,7 @@ pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
             }
             if matches!(byte, b'[' | b'{' | b'(') {
                 depth += 1;
-                if depth > PARSE_INPUT_MAX_DEPTH {
+                if depth > max_depth {
                     return false;
                 }
             } else {
