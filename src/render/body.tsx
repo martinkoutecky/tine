@@ -1,6 +1,6 @@
 import { calloutParts } from "./previewItems";
 import { isInlineFlow, type Blocks, shownBlock } from "./renderedText";
-import { bindCard, BodySourceContext, StaticReadContext, type CodeEditAction } from "./shown";
+import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
@@ -48,7 +48,6 @@ function loadHljs() {
 // syntax-highlighted once highlight.js loads. The highlight result is memoized
 // (highlightAuto is expensive) so re-renders don't re-tokenize.
 function CodeBlock(props: { code: string; lang: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
-  if (useContext(StaticReadContext)) return <pre class="code-block" {...(props.spanAttrs ?? {})}>{props.code}</pre>;
   const editSource = useContext(BodySourceContext)?.codeEditAction;
   const lines = createMemo(() => (props.code.endsWith("\n") ? props.code.slice(0, -1) : props.code).split("\n"));
   const [hljs] = createResource(loadHljs);
@@ -380,15 +379,14 @@ function bodyBlocks(parsed: AstBlock[], raw: string): AstBlock[] {
   );
 }
 
-function renderBody(raw: string, format: Format, blockId?: string, headingLevel?: number | null, macroExpansion = false, inPeek = false, codeEditAction?: CodeEditAction, untitled = false, staticRead = false): JSX.Element {
+function renderBody(raw: string, format: Format, blockId?: string, headingLevel?: number | null, macroExpansion = false, inPeek = false, codeEditAction?: CodeEditAction, untitled = false): JSX.Element {
   // One parse supplies both the visible body and its property-dependent table
   // presentation. This stays on AstBody's path, so SheetGrid cells inherit it.
   const parsed = parseBody(raw, format, untitled);
   const properties = parsedPropertiesOf(parsed);
   const blocks = bodyBlocks(parsed, raw);
   // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
-  const beginQuery = inPeek && !staticRead ? null : inspectBeginQuery(raw, format, blocks);
-  if (staticRead && beginQuery) return null;
+  const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
   return beginQuery
     ? <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />
     : <BodySourceContext.Provider value={{ raw, codeEditAction }}>
@@ -420,9 +418,6 @@ function PlaceholderText(props: { raw: string }): JSX.Element {
 /** `untitled`: `raw` is no block (a page's opening text): nothing on its first
  *  line is lifted as a block header (`parseBlock`). */
 export function AstBody(props: { raw: string; blockId?: string; format?: Format; headingLevel?: number | null; macroExpansion?: boolean; codeEditAction?: CodeEditAction; untitled?: boolean }): JSX.Element {
-  if (useContext(StaticReadContext)) {
-    return parserReady() ? renderBody(props.raw, props.format ?? "md", props.blockId, props.headingLevel, props.macroExpansion ?? false, true, undefined, props.untitled, true) : <span />;
-  }
   // P1 block-render virtualization (see docs/adr): defer the synchronous parse +
   // AST→DOM build until the block is near the viewport. Render-once-keep: once a
   // block has rendered (latched by id in `renderedBlocks`) it renders eagerly

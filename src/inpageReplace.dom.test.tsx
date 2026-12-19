@@ -92,7 +92,7 @@ describe("GH #338: Find opens without a keyboard", () => {
 
   it("Enter in the replace field replaces the active match only", async () => {
     loadSingle(page(NAME, [blk("a", "foo foo")]));
-    const { root, dispose } = mount(() => <><main data-pane-id="main"><Block id="a" /></main><InPageFind /></>);
+    const { root, dispose } = mount(() => <InPageFind />);
     try {
       openInPageFind();
       setInPageFindQuery("foo");
@@ -156,6 +156,7 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
   const { root, dispose } = mount(() => (
     <main data-pane-id="main">
       <Block id="a" />
+      <div class="ls-block" data-block-id="a"><div class="block-content">foo parent typed</div></div>
       <InPageFind />
     </main>
   ));
@@ -184,130 +185,4 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
     expect(doc.byId.a.raw).toBe("foo parent typed" + suffix);
     expect(doc.byId.b.raw).toBe("foo child");
   } finally { dispose(); }
-});
-
-describe("F1: single Replace works without a data-rendered-block root (open editor & sheet-table title cell)", () => {
-  it("replaces an active match in a block open in the editor (no rendered copy)", async () => {
-    loadSingle(page(NAME, [blk("a", "foo parent"), blk("b", "foo sibling")]));
-    startEditing("a", 0);
-    const { root, dispose } = mount(() => (
-      <main data-pane-id="main">
-        <Block id="a" />
-        <Block id="b" />
-        <InPageFind />
-      </main>
-    ));
-    try {
-      expect(root.querySelector('[data-rendered-block="a"]')).toBeNull();
-      openInPageFind();
-      setInPageFindQuery("foo");
-      const { refreshInPageFindHighlights } = await import("./inpageFind");
-      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-      await refreshInPageFindHighlights();
-      expect(replaceActiveInPageFindMatch("bar")).toEqual({ replaced: 1, skipped: 0 });
-      expect(doc.byId.a.raw).toBe("bar parent");
-      expect(doc.byId.b.raw).toBe("foo sibling");
-      expect(undo()).toBe(true);
-      expect(doc.byId.a.raw).toBe("foo parent");
-    } finally { dispose(); }
-  });
-
-  it("never writes another occurrence than the highlighted one when the read view draws a block ref differently (review db40c6974 F1)", async () => {
-    const U = "6650f7a1-0000-4000-8000-000000000001";
-    loadSingle(page(NAME, [blk("a", `[needle](((${U}))) and needle`), blk(U, "target")]));
-    startEditing("a", 0);
-    const { dispose } = mount(() => (
-      <main data-pane-id="main">
-        <Block id="a" />
-        <InPageFind />
-      </main>
-    ));
-    try {
-      openInPageFind();
-      setInPageFindQuery("needle");
-      const { refreshInPageFindHighlights } = await import("./inpageFind");
-      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-      await refreshInPageFindHighlights();
-      const outcome = replaceActiveInPageFindMatch("X");
-      // Either the highlighted (first) occurrence is written, or nothing is.
-      expect(doc.byId.a.raw).not.toBe(`[needle](((${U}))) and X`);
-      if (outcome.replaced) expect(doc.byId.a.raw).toBe(`[X](((${U}))) and needle`);
-      else expect(doc.byId.a.raw).toBe(`[needle](((${U}))) and needle`);
-    } finally { dispose(); }
-  });
-
-  it.each([
-    ["TODO foo bar", "TODO X bar"],
-    ["foo [[p]] foo", "X [[p]] foo"],
-    ["foo\nkey:: v", "X\nkey:: v"],
-    ["needle $needle$ needle", "X $needle$ needle"],
-  ])("still writes the highlighted occurrence of an ordinary block open in the editor: %j (check-wrender2-locator F1)", async (raw, after) => {
-    const q = raw.startsWith("needle") ? "needle" : "foo";
-    loadSingle(page(NAME, [blk("a", raw)]));
-    startEditing("a", 0);
-    const { dispose } = mount(() => (
-      <main data-pane-id="main">
-        <Block id="a" />
-        <InPageFind />
-      </main>
-    ));
-    try {
-      openInPageFind();
-      setInPageFindQuery(q);
-      const { refreshInPageFindHighlights } = await import("./inpageFind");
-      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-      await refreshInPageFindHighlights();
-      expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
-      expect(doc.byId.a.raw).toBe(after);
-    } finally { dispose(); }
-  });
-
-  it("replaces an active match in a sheet-table title cell (TitleBody/AstBody has no data-rendered-block)", async () => {
-    const tbl = { ...blk("tbl", "Table\ntine.view:: table"), properties: [["tine.view", "table"]] as [string, string][], children: [blk("row1", "foo parent")] };
-    loadSingle(page(NAME, [tbl]));
-    const { root, dispose } = mount(() => (
-      <main data-pane-id="main">
-        <Block id="tbl" />
-        <InPageFind />
-      </main>
-    ));
-    try {
-      const cell = root.querySelector('.sheet-cell.sheet-title-cell[data-block-id="row1"]');
-      expect(cell).not.toBeNull();
-      expect(cell!.querySelector('[data-rendered-block]')).toBeNull();
-      openInPageFind();
-      setInPageFindQuery("foo");
-      const { refreshInPageFindHighlights } = await import("./inpageFind");
-      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-      await refreshInPageFindHighlights();
-      expect(replaceActiveInPageFindMatch("bar")).toEqual({ replaced: 1, skipped: 0 });
-      expect(doc.byId.row1.raw).toBe("bar parent");
-      expect(undo()).toBe(true);
-      expect(doc.byId.row1.raw).toBe("foo parent");
-    } finally { dispose(); }
-  });
-
-  it("replaces an active match in a render-error fallback or mixed-code fragment without data-rendered-block", async () => {
-    loadSingle(page(NAME, [blk("a", "foo fallback"), blk("b", "before foo\n```js\nconst x = 1;\n```\nafter foo")]));
-    const { root, dispose } = mount(() => (
-      <main data-pane-id="main">
-        <div class="ls-block" data-block-id="a"><pre class="block-content block-render-raw">foo fallback</pre></div>
-        <div class="ls-block" data-block-id="b"><div data-code-fragment="" class="block-content mixed-code-before">before foo</div></div>
-      </main>
-    ));
-    try {
-      expect(root.querySelector('[data-rendered-block]')).toBeNull();
-      openInPageFind();
-      setInPageFindQuery("foo");
-      const { refreshInPageFindHighlights, activateInPageFindIndex } = await import("./inpageFind");
-      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-      await refreshInPageFindHighlights();
-      expect(replaceActiveInPageFindMatch("bar")).toEqual({ replaced: 1, skipped: 0 });
-      expect(doc.byId.a.raw).toBe("bar fallback");
-      activateInPageFindIndex(0);
-      await refreshInPageFindHighlights();
-      expect(replaceActiveInPageFindMatch("bar")).toEqual({ replaced: 1, skipped: 0 });
-      expect(doc.byId.b.raw).toBe("before bar\n```js\nconst x = 1;\n```\nafter foo");
-    } finally { dispose(); }
-  });
 });

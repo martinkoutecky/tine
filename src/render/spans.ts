@@ -1,7 +1,6 @@
 import type { TypoSeg } from "./typography";
 import type { Span, SpanMap } from "./ast";
-import { mountedEditor, type ExactHit, type SpanDomData } from "./shown";
-export type { ExactHit };
+import { mountedEditor, type SpanDomData } from "./shown";
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
@@ -28,7 +27,6 @@ export interface SpanDomAttrs {
 export const editorProjection = mountedEditor(
   closestSpanElement, spanDataFromElement, hasForeignSourceWithin, UTF8, utf16ToUtf8ByteOffset, decodedPrefixLength,
 );
-export const { exactHit, createExactHitMemo } = editorProjection;
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));

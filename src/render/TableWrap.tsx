@@ -1,6 +1,5 @@
-import { onCleanup, onMount, useContext, type JSX } from "solid-js";
+import { onCleanup, onMount, type JSX } from "solid-js";
 import { listen, newResizeObserver, requestFrame } from "../windowRealm";
-import { StaticReadContext } from "./shown";
 import "../components/tableWrap.css";
 
 /** Retain the long-cell marker for presentation consumers. Prose may also break
@@ -28,7 +27,6 @@ export function tableBleedGeometry(normalLeft: number, normalWidth: number, natu
  * A table inside a query box or a sheet cell never bleeds: the box is its
  * viewport (the wrap is 100% of it and scrolls inside it, tableWrap.css). */
 export function TableWrap(props: { children: JSX.Element }): JSX.Element {
-  if (useContext(StaticReadContext)) return <>{props.children}</>;
   let el!: HTMLDivElement;
   onMount(() => {
     // A table can mount before its block is attached to the page (a Linked

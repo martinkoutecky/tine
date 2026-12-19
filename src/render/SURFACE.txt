@@ -15,7 +15,6 @@ CopyButton
 DiskOrMineChoice  # why: share whole-file choices with PDF review; batch-crate-wrender-R1b
 Editor
 EmbedNavExitContext
-ExactHit  # why: Replace writes only renderer-validated exact plain leaves; batch-unit-wrender2
 ExternalChangeBar  # why: show a held disk update on a page; batch-crate-wrender-R1b
 InlineText
 JournalFeedDays  # why: mount journal feed days in the page view; batch-crate-wrender-R1b
@@ -33,10 +32,8 @@ RefBlocks
 Rendered
 SurfaceContext
 captureReadingViewport  # why: hold reading position during page and code reflow; batch-crate-wrender-R1b
-createExactHitMemo  # why: Replace All shares one per-leaf provenance memo per action; batch-unit-wrender2
 createPinnedPathRecovery  # why: retry pinned page reads; batch-crate-wrender-R1b
 detectMacro
-exactHit  # why: Find and Replace resolve exact raw slices from mounted plain leaves; batch-unit-wrender2
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
 readingScrollerSelector  # why: find reading panes for code reflow; batch-crate-wrender-R1b
@@ -46,4 +43,3 @@ renderInlines
 renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
 renderedSelectionRoot  # why: the toolbar can end editing before asking for exact endpoints; batch-rendered-selection
 visiblePageProperties
-withReadView  # why: Replace All resolves exact hits on unpainted blocks through the renderer; batch-unit-wrender2
