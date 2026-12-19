@@ -1,7 +1,7 @@
 import { msg } from "./i18n";
 /** External navigation over the existing backend, graph-switch and pane route
  * doors. Scans only on explicit opening and never writes; Copy link (which may
- * stamp identity) lives in components/blockLinkCopy.ts with the other reference creators.
+ * stamp identity) lives in actions/blockLinkCopy.ts with the other reference creators.
  * A stale graph binding cancels outstanding resolution/copy. Errors are shown,
  * with no creation or current-graph fallback. Native queue installation returns
  * an idempotent disposer and drains again after subscription (cold/warm race). */
@@ -15,13 +15,12 @@ import { fromFile as file, fromRow } from "./names";
 import { focusedPaneId, current as currentRouter, open, parseTineLink, parseAppRoute, type AppRoute } from "./navigation";
 import { pushToast } from "./toasts";
 import { admitPageFile, captureEmptyPage, loadedPage, reportPageLoadRefusal } from "./document";
-import { hasTextCaret, paneSurface } from "./actions";
+import { focusPageTrailing, hasTextCaret, paneSurface } from "./actions";
 import { journalClock } from "./journal";
 import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
-import { focusPageTrailing } from "./actions";
-import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
+import { chooseLinkGraph } from "./navigation/views";
 
 import type { LinkDelivery, LinkTarget } from "./ipc.gen";
 export type { LinkTarget } from "./ipc.gen";

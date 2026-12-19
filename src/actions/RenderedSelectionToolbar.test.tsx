@@ -12,6 +12,7 @@ import { pageByName } from "../document/model";
 import type { BlockDto } from "../types";
 import { Block } from "../render/BlockView";
 import { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
+import { captureRenderedCommentSelection, openSelectedComment } from "../comments";
 import { setGraphMeta } from "../graphSession";
 import { setTypographyModeSig, typographyMode } from "../ui";
 
@@ -64,7 +65,7 @@ function mountPage(surfaces = 1) {
       <For each={Array.from({ length: surfaces })}>{() => (
         <div class="surface"><For each={pageByName("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For></div>
       )}</For>
-      <RenderedSelectionToolbar />
+      <RenderedSelectionToolbar onComment={(live) => { const held = captureRenderedCommentSelection(live); if (held) openSelectedComment(held); }} />
     </>
   ));
 }

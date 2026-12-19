@@ -64,6 +64,7 @@ extendSelectionTo
 fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows; batch-unit-wactions
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
 focusPageTrailing  # why: focus or append a trailing block on a page; batch-unit-wrender-home
+focusableElements  # why: list Tab-reachable controls for modal focus traps; batch/step-wrender-components-owners
 folded  # why: single fold state read for a shown copy; batch-unit-wactions
 followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-wrender-home
 hasSelection
@@ -135,6 +136,7 @@ takeTextPress  # why: routes rendered text presses to edit or their nested surfa
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
 trackSelectionToolbarHeight  # why: measure floating selection toolbar height for placement; batch-unit-wrender-home
+trapTab  # why: keep Tab and Shift+Tab inside a modal focus trap; batch/step-wrender-components-owners
 viewportPoint  # why: clamp drag coordinates to the viewport; batch-crate-wactions-7a
 wireBlockSwipe  # why: wire block swipe gestures with cleanup; batch-unit-wrender-home
 zoomInOnTarget  # why: block zoom command moved from misclassified src/zoomCommands.ts; batch-unit-wprefs-home

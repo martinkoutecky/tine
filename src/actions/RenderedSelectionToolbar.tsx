@@ -12,8 +12,7 @@ import {
 import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "../render";
 import { selectionActionLabel } from "../editor/SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
-import { trackSelectionToolbarHeight } from "../actions";
-import { captureRenderedCommentSelection, openSelectedComment } from "../comments";
+import { trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a
 // RENDERED block keeps its native selection, handles and menu; this toolbar
@@ -28,7 +27,7 @@ import { captureRenderedCommentSelection, openSelectedComment } from "../comment
 // still the text the target was read from before it writes.
 const PRESS_WINDOW_MS = 700;
 
-export function RenderedSelectionToolbar(): JSX.Element {
+export function RenderedSelectionToolbar(props: { onComment?: (live: LocatedRenderedSelection) => void }): JSX.Element {
   const [target, setTarget] = createSignal<LocatedRenderedSelection | null>(null);
   let pressing = false;
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -114,9 +113,7 @@ export function RenderedSelectionToolbar(): JSX.Element {
     const snapshot = target();
     endPress();
     if (!snapshot) return;
-    const live = locateRenderedSelection(selectionOf(snapshot.root)) ?? snapshot;
-    const held = captureRenderedCommentSelection(live);
-    if (held) openSelectedComment(held);
+    props.onComment?.(locateRenderedSelection(selectionOf(snapshot.root)) ?? snapshot);
     setTarget(null);
   };
 
