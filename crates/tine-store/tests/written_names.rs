@@ -568,8 +568,9 @@ fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats(
                 .collect()
         };
 
-        // Under both crossed formats, written `2026-05-03` means March 5 (2026-03-05).
-        // Every dialect — simple OG, advanced datalog, TQL, and created-at — must agree.
+        // A strict ISO token is read as ISO before the title format (C2808, BEHAVIOUR.tsv:
+        // date reader crossed-format token row), so under both crossed formats `2026-05-03`
+        // is May 3. Every dialect — simple OG, advanced datalog, TQL, and created-at — agrees.
         let simple = run("(between 2026-05-03 2026-05-03)", QueryInput::MacroQuery);
         let advanced = run(
             r#"[:find (pull ?b [*]) :where (between ?b "2026-05-03" "2026-05-03")]"#,
@@ -589,8 +590,8 @@ fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats(
         ] {
             assert_eq!(rows.len(), 1, "{label} {dialect}: {rows:?}");
             assert!(
-                rows[0].contains("March fifth entry"),
-                "{label} {dialect}: expected March 5, got {rows:?}"
+                rows[0].contains("May third entry"),
+                "{label} {dialect}: expected May 3, got {rows:?}"
             );
         }
         assert_eq!(simple, advanced, "{label}: simple vs advanced");
