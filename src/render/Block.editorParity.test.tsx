@@ -9,7 +9,7 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { commandDefaults, installKeybindings } from "../actions/keybindings";
-import { setSpellcheckEnabled, spellcheckEnabled } from "../spellcheckSettings";
+import { setSpellcheckEnabled, spellcheckEnabled } from "../prefs/spellcheckSettings";
 import { blockRegions } from "./parse";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { cellOwner } from "../actions";

@@ -6,7 +6,7 @@ import { editingId, startEditing } from "../editorController";
 import { initParser } from "./parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { noteLayoutRtl, setNoteLayoutRtl } from "../noteLayoutSetting";
+import { noteLayoutRtl, setNoteLayoutRtl } from "../prefs/noteLayoutSetting";
 import { Block } from "./BlockView";
 
 const FA = "یادداشت";

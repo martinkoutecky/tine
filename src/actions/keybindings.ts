@@ -5,9 +5,9 @@ import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailabl
 import { seenStepAvailable, stepSeenChange } from "../seen/stepper";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
 import { openWorkspaceCreation } from "../workspaceCreation";
-import { showWorkspaces } from "../navSettings";
+import { showWorkspaces, zoomReset, toggleAuthorMarks } from "../prefs/state";
 import { adjustSidebarWidth } from "../sidebarSizing";
-import { openCssEditor, openCssInDefaultApp } from "../cssEditor";
+import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { isMobilePlatform } from "../nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "../workspaceWindows";
 // Configurable keyboard shortcuts. Defaults mirror OG Logseq command ids and
@@ -29,11 +29,9 @@ import {
 } from "../navigation";
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
-import { customCssDisabled, setCustomCssDisabled } from "../customCss";
-import { KNOBS, setKnob, styleKnobValues } from "../styleKnobs";
+import { customCssDisabled, setCustomCssDisabled, KNOBS, setKnob, styleKnobValues } from "../prefs/themes";
 import { isTauri } from "../backend";
-import { zoomReset } from "../zoom";
-import { zoomInOnTarget, zoomOutOneLevel } from "../zoomCommands";
+import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "../journal";
@@ -48,7 +46,6 @@ import { releaseHeldHandoffKey } from "../editor/renderedSelectionDelete";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "../followLink";
 import { openInPageFind } from "../inpageFind";
 import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
-import { toggleAuthorMarks } from "../authorMarksPref";
 import { openGuide } from "../guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "../references";
 import { installPlainPasteMenu } from "../editor/plainPasteMenu";

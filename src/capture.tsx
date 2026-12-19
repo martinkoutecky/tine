@@ -15,7 +15,7 @@ import { captureContentHeight } from "./captureFit";
 import { render } from "solid-js/web";
 import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid-js";
 import { initParser } from "./render/parse";
-import { initLinkDefault } from "./editor/linkDefault";
+import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
@@ -33,9 +33,6 @@ import { startUiLanguage } from "./i18n/preference";
 import { reportUiFailure } from "./uiFailure";
 import { latestOwner, ownedWhen, readOwned, readOwnedResource, type Owner } from "./owned";
 import { installBackendClock } from "./journal";
-import { initSpellcheckSettings } from "./spellcheckSettings";
-import { initRefCompletionSettings } from "./refCompletionSettings";
-import { initPasteSettings } from "./pasteSettings";
 import { createCaptureBlurGate, resettleIfVisible } from "./captureVisibility";
 import {
   QUICK_CAPTURE_ACK_TIMEOUT_MS,

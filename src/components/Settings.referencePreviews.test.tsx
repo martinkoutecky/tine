@@ -16,9 +16,9 @@ it("GH #824: the Reference previews switch sits beside the hover delay, is searc
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../backend");
-  const { Settings } = await import("./Settings");
+  const { Settings } = await import("../prefs/view/Settings");
   const ui = await import("../ui");
-  const previews = await import("../hoverPreviewSettings");
+  const previews = await import("../prefs/hoverPreviewSettings");
   const { setGraphMeta, graphMeta } = await import("../graphSession");
   const loaded = await backend().loadGraph("");
   if (loaded.kind === "focused_existing") throw new Error("missing graph");
@@ -65,7 +65,7 @@ it("GH #824: the Reference previews switch sits beside the hover delay, is searc
 it("GH #824: a refused config write restores the switch and says so", async () => {
   vi.resetModules();
   const { backend } = await import("../backend");
-  const previews = await import("../hoverPreviewSettings");
+  const previews = await import("../prefs/hoverPreviewSettings");
   const { setGraphMeta } = await import("../graphSession");
   const { toasts, setToasts } = await import("../toasts");
   const loaded = await backend().loadGraph("");
@@ -84,7 +84,7 @@ it("GH #824: a refused change in Chinese Settings shows no English preference la
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../backend");
-  const { Settings } = await import("./Settings");
+  const { Settings } = await import("../prefs/view/Settings");
   const { Toasts } = await import("./Toasts");
   const { setActiveLocale } = await import("../i18n");
   const { setGraphMeta } = await import("../graphSession");

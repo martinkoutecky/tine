@@ -1,6 +1,4 @@
-import { initStyleKnobs } from "../styleKnobs";
-import { initThemeGallery } from "../themeGallery";
-import { initThemePackages } from "../themes/manager";
+import { initStyleKnobs, initThemeGallery, initThemePackages } from "../prefs/themes";
 import { platformKind } from "../platform";
 import { pluginManager } from "./manager";
 import {

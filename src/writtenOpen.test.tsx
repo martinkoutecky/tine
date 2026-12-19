@@ -448,7 +448,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect((await api.getPageByPath(path))?.blocks[0].raw).toBe("Occupied");
 
     await disk.current().write(path, null);
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     row.click();
     await settle();
@@ -666,7 +666,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect(root.querySelector(".page-load-error")).not.toBeNull();
     expect(root.textContent).not.toContain("Owner body");
     expect(api.pageSubmit).not.toHaveBeenCalled();
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     row.click();
     await settle();
@@ -683,7 +683,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     ["Journal Alias", journal, false], ["Al", "pages/Owner.md", true],
   ] as const)("reuses the pending request %s (%s, pinned %s) for the same gesture", async (text, path, pinned) => {
     const { row } = await mountRequest(text);
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     if (pinned) current().togglePin(current().activeId());
     background(row);
@@ -710,7 +710,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
 
   it("retries the active failed request on another plain click without adding history", async () => {
     const { row, disk, api, root } = await mountRequest("Al");
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     background(row);
     await settle();
@@ -835,7 +835,7 @@ it.each(["selected", "file", "guide", "tag", "written"])("keeps the click proven
 
 it("reuses a pending written reference after a plain click", async () => {
   const { root } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const link = await writtenLink("Al");
   background(link);
@@ -849,7 +849,7 @@ it("reuses a pending written reference after a plain click", async () => {
 
 it("plain open with reuse off uses the display destination once", async () => {
   const { api, root } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   const ref = await writtenLink("Al");
   background(ref);
   await settle();
@@ -1497,7 +1497,7 @@ describe.each(["textarea", "cm6"] as const)("continued edits in %s", engine => {
 
 it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind => {
   const { api, row } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
   let release!: () => void, finish!: () => void;
@@ -1534,7 +1534,7 @@ it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind =
 
 it.each(["link", "Favorite"])("a stale pathless tab cannot redirect a written %s to a replacement", async surface => {
   const { api, root, row, disk } = await fixture("Bar");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const router = current();
   router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);
@@ -1557,7 +1557,7 @@ it.each(["link", "Favorite"])("a stale pathless tab cannot redirect a written %s
 
 it("a matching physical tab still wins over a stale name tab", async () => {
   const { root, row, disk } = await fixture("Bar");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const router = current();
   router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);

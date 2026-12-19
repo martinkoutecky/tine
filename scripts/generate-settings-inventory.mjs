@@ -11,7 +11,7 @@ const server = await createServer({ root, configFile: false, plugins: [solid({ s
   define: { __TINE_COMMUNITY_REGISTRY__: "true" },
 });
 try {
-  const { generatedSettingsInventory } = await server.ssrLoadModule("/src/components/settingsInventory.ts");
+  const { generatedSettingsInventory } = await server.ssrLoadModule("/src/prefs/view/settingsInventory.ts");
   const expected = generatedSettingsInventory();
   const destination = new URL("../docs/SETTINGS-INVENTORY.md", import.meta.url);
   if (process.argv.includes("--check")) {

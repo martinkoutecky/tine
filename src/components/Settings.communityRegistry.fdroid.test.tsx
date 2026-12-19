@@ -11,7 +11,7 @@ vi.mock("../plugins/registry", async (importOriginal) => {
   return { ...actual, COMMUNITY_REGISTRY_ENABLED: false };
 });
 
-const { Settings } = await import("./Settings");
+const { Settings } = await import("../prefs/view/Settings");
 const { closeSettings, openSettings } = await import("../ui");
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

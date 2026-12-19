@@ -33,7 +33,7 @@ import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";
 import { cm6Typing } from "./cm6Typing";
 import { offsetThroughRewrite } from "./caretThroughRewrite";
-import { spellcheckEnabled } from "../spellcheckSettings";
+import { spellcheckEnabled } from "../prefs/state";
 import { documentHasFocus, isNodeValue } from "../windowRealm";
 import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret } from "./codeFence";

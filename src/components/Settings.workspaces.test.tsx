@@ -3,13 +3,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { App } from "../App";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import * as ui from "../ui";
 import * as ws from "../workspaces";
 import { buildPersistedSession } from "../navigation/session";
 import { mainPaneRouter } from "../navigation/router";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";
-import { initNavSettings, setShowWorkspaces, showWorkspaces } from "../navSettings";
+import { initNavSettings, setShowWorkspaces, showWorkspaces } from "../prefs/navSettings";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 

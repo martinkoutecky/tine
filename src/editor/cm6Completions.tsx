@@ -5,7 +5,7 @@ import { editorCompletions } from "./editorCompletions";
 import { applyCompletion, pageInsert, withRefCompletionSpace } from "./autocomplete";
 import { graphOwner } from "../owned";
 import { calcSource } from "../text";
-import { spaceAfterRefCompletion } from "../refCompletionSettings";
+import { spaceAfterRefCompletion } from "../prefs/state";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker } from "../ui";
 import { ResultWriteTargetContext, liveWriteTarget } from "../components/queryResultIdentity";

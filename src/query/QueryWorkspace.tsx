@@ -72,7 +72,7 @@ import { bumpPageInventoryRev } from "../graphSession";
 import { authored, fromRow } from "../names";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
-import { searchResultsOpenInThisTab } from "../navSettings";
+import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
 import { readLatestOr, readOr } from "../resourceRead";

@@ -4,7 +4,7 @@ import { commandDefaults, installKeybindings } from "../actions/keybindings";
 import { focusPane, focusedPaneId, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { closeSettings, closeSwitcher, openSwitcher, switcherOpen, openSettings, setSidebarWidth, sidebarWidth, setRightSidebarWidth, rightSidebarWidth, setSidebarOpen, setRightSidebarOpen } from "../ui";
 import { rightSidebarMaxWidth } from "../sidebarSizing";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 const ids = ["sidebar/grow-width", "sidebar/shrink-width", "right-sidebar/grow-width", "right-sidebar/shrink-width", "go/search-tab"];
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));

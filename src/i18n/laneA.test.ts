@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_KEYS } from "../actions/keybindings";
-import { KNOBS } from "../styleKnobs";
-import { settings } from "../components/settingDefinitions";
+import { KNOBS } from "../prefs/styleKnobs";
+import { settings } from "../prefs/view/settingDefinitions";
 
 describe("localized interface tables (GH #107)", () => {
   it("keeps built-in shortcut prose deferred until a reactive consumer renders it", () => {

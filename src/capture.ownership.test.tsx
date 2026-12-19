@@ -26,8 +26,11 @@ vi.mock("./editorController", () => ({ startEditing: () => {} }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null, applyTaskWorkflow: () => {} }));
-vi.mock("./spellcheckSettings", () => ({ initSpellcheckSettings: async () => {} }));
-vi.mock("./refCompletionSettings", () => ({ initRefCompletionSettings: async () => {} }));
+vi.mock("./prefs/state", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./prefs/state")>()),
+  initSpellcheckSettings: async () => {},
+  initRefCompletionSettings: async () => {},
+}));
 vi.mock("./lsShimInstall", () => ({}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, listener: (event: { payload?: unknown }) => void) => {
@@ -75,7 +78,7 @@ describe("capture preference request ownership", () => {
     // parser is ready, so ready it here past this file's no-op parser mock.
     const { initParser } = await vi.importActual<typeof import("./render/parse")>("./render/parse");
     await initParser();
-    const { initLinkSchemeSettings } = await import("./linkSchemeSettings");
+    const { initLinkSchemeSettings } = await import("./prefs/linkSchemeSettings");
     await initLinkSchemeSettings();
     const { openOutboundLink } = await import("./render/ExternalLink");
     const pending = openOutboundLink("shortcuts://capture", false);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { applyAndroidInterfaceZoom } from "../zoom";
+import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 // GH #783 (Android): after the keyboard resized the view, a tapped line could sit above the top of the screen and
 // nothing brought it back (the toolbar rule only scrolls down; the mount-time caret reveal had already run).

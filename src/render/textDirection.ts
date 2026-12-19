@@ -15,7 +15,7 @@
 import type { Block, Format, Inline, ListItem } from "./ast";
 import { parseBody } from "./facets";
 import { parserReady } from "./parse";
-import { noteLayoutRtl } from "../noteLayoutSetting";
+import { noteLayoutRtl } from "../prefs/state";
 
 export type TextDirection = "rtl" | "ltr";
 

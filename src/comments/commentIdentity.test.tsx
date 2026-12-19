@@ -21,7 +21,7 @@ import { setGraphMeta } from "../graphSession";
 import { endEdit } from "../editorController";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { setAuthorMarksHidden } from "../authorMarksPref";
+import { setAuthorMarksHidden } from "../prefs/authorMarksPref";
 
 const PAGE = "CommentIdentity";
 let dispose: (() => void) | undefined;

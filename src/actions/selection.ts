@@ -7,7 +7,7 @@ import { activeSurface, editingId, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
 import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
-import { copyStripCollapsed } from "../copySettings";
+import { copyStripCollapsed } from "../prefs/state";
 import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 

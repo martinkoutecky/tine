@@ -12,7 +12,7 @@ import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, Format, PageDto } from "../types";
 import { Block } from "./BlockView";
-import * as mediaEditorSettings from "../mediaEditorSettings";
+import * as mediaEditorSettings from "../prefs/mediaEditorSettings";
 import { SheetCellContext } from "../sheet/context";
 
 beforeAll(async () => {

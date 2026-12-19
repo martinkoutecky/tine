@@ -2956,8 +2956,8 @@ describe("theme API 0.2 presentation on the journal title row", () => {
       unobserve() {}
       disconnect() {}
     });
-    const { applyTheme } = await import("../themeGallery");
-    const { installThemePackage, uninstallThemePackage } = await import("../themes/manager");
+    const { applyTheme } = await import("../prefs/themeGallery");
+    const { installThemePackage, uninstallThemePackage } = await import("../prefs/themes/manager");
     const { journalClock, localDateFromDayKey } = await import("../journal");
     const todayDate = localDateFromDayKey(journalClock.shown());
     const today = journalTitle(todayDate);

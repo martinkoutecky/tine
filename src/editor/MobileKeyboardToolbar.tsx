@@ -7,7 +7,7 @@ import { touchPrimary } from "../inputCapability";
 import { isRecordingAudio } from "../mediaCapture";
 import { revealCaretAboveKeyboard, scrollToClearToolbar, watchCaretReveal } from "./caretReveal";
 import { isElementNode } from "../windowRealm";
-import { cssInterfaceZoom } from "../zoom";
+import { cssInterfaceZoom } from "../prefs/state";
 
 type ToolbarIcon =
   | "outdent"

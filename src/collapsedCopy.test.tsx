@@ -14,7 +14,7 @@ import { openContextMenu, closeContextMenu, closeExportModal } from "./ui";
 import { setGraphMeta } from "./graphSession";
 import { clearTransientLayersForTest } from "./actions/transientLayers";
 import { installKeybindings } from "./actions/keybindings";
-import { setCopyStripCollapsed } from "./copySettings";
+import { setCopyStripCollapsed } from "./prefs/copySettings";
 import type { BlockDto } from "./types";
 import { bindTestHost } from "./document/host/wiring.test.support";
 

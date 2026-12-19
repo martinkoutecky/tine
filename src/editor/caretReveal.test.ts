@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let row: { top: number; bottom: number } | null = { top: 0, bottom: 20 };
 vi.mock("./caretRows", () => ({ textareaCaretRow: () => row }));
 import { caretViewRow, editorCaretRow, keyboardCaretOffset, registerCaretRowSource, revealCaret, revealCaretAboveKeyboard, revealCaretSettled } from "./caretReveal";
-import { applyAndroidInterfaceZoom } from "../zoom";
+import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 const frames: FrameRequestCallback[] = [];
 beforeEach(() => {

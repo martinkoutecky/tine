@@ -15,7 +15,7 @@ import type { QueryResult, Query, ExplainEmptyResult } from "./index";
 import * as blockHitsMod from "./blockHits";
 import { PAGES_AND_BLOCKS } from "./queryMacroSupport";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../navSettings";
+import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../prefs/navSettings";
 
 const saveFixture = vi.hoisted(() => ({
   actual: null as Record<string, unknown> | null,

@@ -3,7 +3,7 @@ import { msg, t, render, renderEnglish, type Msg } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { openExternal } from "../components/primitives";
 import { closeHelpPopup, closeSettings, helpPopupOpen, openSettings, openWelcome, toggleHelpPopup } from "../ui";
-import { showHelpButton } from "../navSettings";
+import { showHelpButton } from "../prefs/state";
 import { graphConfig } from "../graphSession";
 import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "./keybindings";
 import { shortcutBindingsConflict } from "./keys";

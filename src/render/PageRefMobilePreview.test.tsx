@@ -10,7 +10,7 @@ import { current } from "../navigation";
 import { pageByName } from "../document";
 import { readFileSync } from "node:fs";
 import { backend } from "../backend";
-import { initHoverPreviewSettings } from "../hoverPreviewSettings";
+import { initHoverPreviewSettings } from "../prefs/hoverPreviewSettings";
 
 vi.mock("../inputCapability", async (original) => ({
   ...await original<typeof import("../inputCapability")>(), touchPrimary: () => true,

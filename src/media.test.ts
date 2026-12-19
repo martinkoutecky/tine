@@ -7,7 +7,7 @@ import {
   recordingExt,
   formatAssetName,
 } from "./media";
-import { DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT } from "./assetSettings";
+import { DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT } from "./prefs/assetSettings";
 
 describe("media helpers", () => {
   it("mediaMime by extension from the single Rust table (case-insensitive, literal punctuation)", () => {

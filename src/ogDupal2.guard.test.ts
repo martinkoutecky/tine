@@ -40,7 +40,7 @@ it("I-12: page properties and raw history use the outline kernel to place or rem
 });
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
   for (const [path, prim] of [
-    ["src/components/AboutTab.tsx", "./primitives"],
+    ["src/prefs/view/AboutTab.tsx", "../../components/primitives"],
     ["src/actions/HelpShortcuts.tsx", "../components/primitives"],
   ] as const) {
     const source = read(path);

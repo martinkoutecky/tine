@@ -13,23 +13,21 @@ const STORES = new Set(["localStorage", "sessionStorage"]);
 const FILE_READS = new Set(["getAppBool", "getAppString"]);
 const FILE_WRITES = new Set(["setAppBool", "setAppString"]);
 const DIRECT_READS = new Map([
-  ["src/query/QueryMacro.tsx", ["CROSSING_NOTICE_KEY", "false"]],
   ["src/launcherRanking.ts", ["PINYIN_KEY", "fallback"]],
-  ["src/mediaEditorSettings.ts", ["e.settingKey", "defaultCommand"]],
-  ["src/nativeChrome.ts", ["KEY_NATIVE_FRAME", "startupNativeFrame"]],
+  ["src/nativeChrome.ts", ["NATIVE_FRAME.key", "startupNativeFrame"]],
 ]);
 const DIRECT_WRITES = new Map([
-  ["src/query/QueryMacro.tsx", "CROSSING_NOTICE_KEY"],
   ["src/launcherRanking.ts", "PINYIN_KEY"],
-  ["src/mediaEditorSettings.ts", "settingKey"],
-  ["src/nativeChrome.ts", "KEY_NATIVE_FRAME"],
+  ["src/prefs/mediaEditorSettings.ts", "settingKey"],
 ]);
+
+const STORAGE_DOOR = new Set(["src/prefs/index.ts", "src/prefs/settingsFile.ts"]);
 
 function sourceFiles(dir = "src"): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.posix.join(dir, entry.name);
-    return entry.isDirectory() ? (file === "src/prefs" ? [] : sourceFiles(file))
-      : /\.[jt]sx?$/.test(file) && !file.includes(".test.") && !file.endsWith(".d.ts") && !file.endsWith("/mock.ts") ? [file] : [];
+    return entry.isDirectory() ? sourceFiles(file)
+      : /\.[jt]sx?$/.test(file) && !STORAGE_DOOR.has(file) && !file.includes(".test.") && !file.endsWith(".d.ts") && !file.endsWith("/mock.ts") ? [file] : [];
   });
 }
 
@@ -90,7 +88,7 @@ it("catches each form it claims", () => {
 it("catches direct app-setting reads with a caller-provided key or fallback", () => {
   expect(uses([["src/plant.ts", 'backend().getAppBool("some-key", true); api.getAppString(key, fallback);']]))
     .toEqual(["src/plant.ts:1: getAppBool", "src/plant.ts:1: getAppString"]);
-  expect(uses([["src/nativeChrome.ts", "backend().getAppBool(KEY_NATIVE_FRAME, startupNativeFrame)"]])).toEqual([]);
+  expect(uses([["src/nativeChrome.ts", "backend().getAppBool(NATIVE_FRAME.key, startupNativeFrame)"]])).toEqual([]);
 });
 
 it("requires a preference key for generic app-setting writes", () => {
@@ -102,5 +100,5 @@ it("requires a preference key for generic app-setting writes", () => {
   ].join("\n")]])).toEqual([
     "src/plant.ts:1: setAppBool", "src/plant.ts:2: setAppString", "src/plant.ts:3: setAppString",
   ]);
-  expect(uses([["src/nativeChrome.ts", "backend().setAppBool(KEY_NATIVE_FRAME, true)"]])).toEqual([]);
+  expect(uses([["src/launcherRanking.ts", "backend().setAppBool(PINYIN_KEY, true)"]])).toEqual([]);
 });

@@ -20,7 +20,7 @@ import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import type { BlockDto } from "../../types";
 import { backend } from "../../backend";
-import { AnnotationVisibilitySettings } from "../../components/AnnotationVisibilitySettings";
+import { AnnotationVisibilitySettings } from "../../prefs/view/AnnotationVisibilitySettings";
 import { hoverHighlight, leaveHighlight, openCommentThread, tapHighlight } from "../../tests/commentEntry";
 import { editingId } from "../../editorController";
 import { consumeReplyFocus, focusCommentReply } from "../commentReplyFocus";

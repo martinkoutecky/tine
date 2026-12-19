@@ -40,7 +40,7 @@ import {
   fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
 } from "../sheet";
 import { startEditing } from "../editorController";
-import { copyStripCollapsed } from "../copySettings";
+import { copyStripCollapsed } from "../prefs/state";
 import { cutBlocks } from "./cut";
 import { copyBlockLink, copyTineLink } from "../components/blockLinkCopy";
 import type { PageKind } from "../types";

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { initNavSettings, queryTextOpen, resetQueryTextOpenForTests } from "../navSettings";
+import { initNavSettings, queryTextOpen, resetQueryTextOpenForTests } from "../prefs/navSettings";
 import {
   QueryBuilder,
   resetQueryRegistryRevisionForTests,
