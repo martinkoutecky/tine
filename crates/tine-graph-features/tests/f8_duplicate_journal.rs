@@ -392,7 +392,7 @@ fn resolving_keep_both_folds_the_stray_in_trashes_it_and_leaves_the_queue() {
     );
     assert!(!root.join(STRAY).exists(), "the stray left the graph");
     assert!(
-        trashed(&root.join("logseq/.tine-trash"))
+        trashed(&root.join("logseq/.recycle"))
             .contains(&"- shared line\n- only in stray\n".to_string()),
         "the stray's bytes are recoverable in trash"
     );

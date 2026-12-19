@@ -350,6 +350,8 @@ const TINE_OWN: &str = "logseq/.tine-";
 
 pub fn tine_own(path: &[u8]) -> bool {
     path.starts_with(TINE_OWN.as_bytes())
+        || path == b"logseq/.recycle"
+        || path.starts_with(b"logseq/.recycle/")
 }
 
 /// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
@@ -375,7 +377,7 @@ pub fn without_tine_own(
     let own: Vec<Vec<u8>> = folder
         .iter()
         .map(|e| e.name_bytes().to_vec())
-        .filter(|name| name.starts_with(b".tine-"))
+        .filter(|name| name.starts_with(b".tine-") || name.as_slice() == b".recycle")
         .collect();
     if own.is_empty() {
         return Ok(tree.id());

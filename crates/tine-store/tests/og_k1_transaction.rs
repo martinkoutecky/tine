@@ -137,7 +137,7 @@ fn run_race(kill: Option<usize>) {
         source_live || survivor_has_payload
     };
     let trashed = || {
-        fs::read_dir(root.join("logseq/.tine-trash/pages"))
+        fs::read_dir(root.join("logseq/.recycle"))
             .into_iter()
             .flatten()
             .any(|entry| fs::read(entry.unwrap().path()).unwrap() == b"- keep\n")

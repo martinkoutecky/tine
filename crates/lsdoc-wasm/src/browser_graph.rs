@@ -451,10 +451,6 @@ impl BrowserGraph {
         };
         match target {
             Ok(Some(id)) => self.delete_file_json(id.as_str(), self.version(id.as_str())),
-            // The displayed file holds a page, but not this name's.
-            Ok(None) if expected.is_some_and(|path| self.view.page(&path.into()).is_some()) => {
-                stale("stale page target".to_owned())
-            }
             Ok(None) => wire(serde_json::json!({ "deleted": null })),
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
                 wire(serde_json::json!({ "refused": { "reason": "read-only" } }))

@@ -85,7 +85,7 @@ fn g7_production_process_crashes_preserve_relaunch_survivors() {
         );
         let root = PathBuf::from(fs::read_to_string(scratch.path().join("root")).unwrap());
         let graph = root.join("graph");
-        let trash = graph.join("logseq/.tine-trash/pages");
+        let trash = graph.join("logseq/.recycle");
         let io = ProductionIo::attach(&graph, &root.join("app"), "test-graph", &trash);
         let drafts_before = drafts::scan(io.draft_files(false)).logical;
         match cut {

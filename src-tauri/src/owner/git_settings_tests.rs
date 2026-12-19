@@ -9,7 +9,7 @@ use tine_store::WriteEngine;
 mod fixtures;
 use fixtures::*;
 
-const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
+const BOTH: [&str; 3] = [".syncthing.*", "logseq/.tine-*", "logseq/.recycle"];
 
 #[test]
 fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
@@ -119,11 +119,11 @@ fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
             .0;
         assert_eq!(
             prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
-            ["logseq/.tine-*"]
+            ["logseq/.tine-*", "logseq/.recycle"]
         );
         assert_eq!(
             fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            format!("{gitignore}logseq/.tine-*\n")
+            format!("{gitignore}logseq/.tine-*\nlogseq/.recycle\n")
         );
         assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
             .unwrap()
@@ -135,9 +135,15 @@ fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
 fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
     // (the parent's rule, the lines the nested graph's own .gitignore gets)
     for (rule, added) in [
-        (Some(".syncthing.*\n"), vec!["logseq/.tine-*"]),
+        (
+            Some(".syncthing.*\n"),
+            vec!["logseq/.tine-*", "logseq/.recycle"],
+        ),
         (Some(".*\n"), vec![]),
-        (Some("**/logseq/.tine-*\n"), vec![".syncthing.*"]),
+        (
+            Some("**/logseq/.tine-*\n"),
+            vec![".syncthing.*", "logseq/.recycle"],
+        ),
         // Narrower or negated rules leave the real trash visible: not present.
         (
             Some(".*\n!**/logseq/.tine-trash/\n!**/logseq/.tine-trash/**\n"),
@@ -193,7 +199,7 @@ fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
 #[test]
 fn a_negated_trash_rule_still_gets_the_tine_line() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
-    let original = ".syncthing.*\nlogseq/.tine-*\n!logseq/.tine-trash/\n!logseq/.tine-trash/**\n";
+    let original = ".syncthing.*\nlogseq/.tine-*\nlogseq/.recycle\n!logseq/.tine-trash/\n!logseq/.tine-trash/**\n";
     write(&f.work, ".gitignore", original);
     let trash = "logseq/.tine-trash/pages/x__a.md";
     assert!(

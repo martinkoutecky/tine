@@ -251,17 +251,14 @@ fn may_hold_reference(
         }
         Err(_) => return true,
     };
-    let text = String::from_utf8_lossy(&bytes);
+    let Ok(text) = tine_store::parsed_text::admit_bytes(&bytes, file) else {
+        return text_mentions_a_name(&String::from_utf8_lossy(&bytes), map);
+    };
     let org = Format::from_path(file.as_str().as_ref()) == Format::Org;
-    if !tine_store::parse_input_depth_within_limit(&text)
-        || (org && !tine_text::org::headline_levels_within_limit(&text, 128))
-    {
-        return text_mentions_a_name(&text, map);
-    }
     std::panic::catch_unwind(|| {
-        refs::rename_rewrite_recording(&text, org, &map.0, format, None) != text
+        refs::rename_rewrite_recording(text, org, &map.0, format, None) != text
     })
-    .unwrap_or_else(|_| text_mentions_a_name(&text, map))
+    .unwrap_or_else(|_| text_mentions_a_name(text, map))
 }
 
 /// Compared under page identity's own folding (case and Unicode normal form),

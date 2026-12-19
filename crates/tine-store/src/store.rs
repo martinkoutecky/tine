@@ -796,7 +796,7 @@ impl ConfigState {
                 .and_then(|part| part.to_str())
                 .unwrap_or("dir")
                 .to_owned(),
-            asset_trash_location: graph.root.join("logseq/.tine-trash/assets"),
+            asset_trash_location: trash_root(&graph.root),
         }
     }
 }
@@ -1693,7 +1693,9 @@ impl Store {
     /// Does not require the file to exist or wait for the initial load. Cost is
     /// proportional to the path length; no content read or graph parse.
     pub fn file_id(&self, area: Area, rel: &str) -> Result<FileId, StoreError> {
-        if area == Area::Meta && rel.starts_with(".tine-") {
+        if area == Area::Meta
+            && (rel.starts_with(".tine-") || rel == ".recycle" || rel.starts_with(".recycle/"))
+        {
             return Err(StoreError::InvalidTarget(rel.into()));
         }
         let config = self.graph.current_config();
@@ -1702,7 +1704,7 @@ impl Store {
             Area::Journals => config.journals_dir.as_str(),
             Area::Assets => "assets",
             Area::Meta => "logseq",
-            Area::Trash => "logseq/.tine-trash",
+            Area::Trash => crate::model::TRASH_REL,
             Area::Graph => return self.graph_text_file_id(rel),
         };
         let id = FileId::from(format!("{directory}/{rel}"));
@@ -1820,13 +1822,9 @@ impl Store {
                 }
                 live
             }
-            Area::Meta | Area::Trash => self.graph.root.join("logseq"),
+            Area::Meta => self.graph.root.join("logseq"),
+            Area::Trash => trash_root(&self.graph.root),
             Area::Graph => self.graph.root.clone(),
-        };
-        let root = if area == Area::Trash {
-            root.join(".tine-trash")
-        } else {
-            root
         };
         let start = if let Some(rel) = under {
             let dir = self.file_id(area, rel)?;

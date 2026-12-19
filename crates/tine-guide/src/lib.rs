@@ -1150,7 +1150,7 @@ mod rename_guide_tests {
             "the branch Tine commits to and the last commit",
             "Last attempt failed",
             "Git cleanup is waiting; commits continue. Tine will retry automatically.",
-            "`.syncthing.*` for Syncthing's temporary files, and `logseq/.tine-*` for Tine's own files for this device",
+            "`.syncthing.*` for Syncthing's temporary files, `logseq/.tine-*` for Tine's own per-device files, and `logseq/.recycle` for its trash",
             "You can remove a line; Tine will not add it again",
             "Tine's commits always exclude Syncthing temporary files and Tine's own files",
             "removes them from git (not from disk) in a separate commit",

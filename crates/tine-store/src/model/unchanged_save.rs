@@ -49,12 +49,7 @@ pub(crate) fn guarded_save<B: AsRef<[u8]>, T>(
     prepare: impl FnOnce(Option<&str>) -> io::Result<(B, T)>,
 ) -> Result<(B, T), Guard> {
     let text = match old {
-        Some(bytes) => {
-            validate_parse_bytes_for_path(bytes, path).map_err(Guard::Content)?;
-            Some(std::str::from_utf8(bytes).map_err(|error| {
-                Guard::Content(io::Error::new(io::ErrorKind::InvalidData, error))
-            })?)
-        }
+        Some(bytes) => Some(validate_parse_text(bytes, path).map_err(Guard::Content)?),
         None => None,
     };
     // Refusal R-VCS-MARKERS (docs/storage-contract.md). Threat scenario: a

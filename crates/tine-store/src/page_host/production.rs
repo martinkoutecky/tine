@@ -25,7 +25,6 @@ pub(super) struct ProductionIo {
     pub(super) day_proposals: BTreeMap<String, crate::store::DayProposal>,
     bound: crate::BoundDirectory,
     drafts: PathBuf,
-    trash: PathBuf,
     page_temps: BTreeMap<String, PreparedWrite>,
     draft_temps: BTreeMap<String, PreparedWrite>,
     draft_payloads: BTreeMap<String, Vec<u8>>,
@@ -75,7 +74,7 @@ pub(super) struct ProductionIo {
     /// "redundant post-move ancestor syncs", 2026-10-21 GH3 step 2). Any entry
     /// change in an ancestor (a recreated directory) syncs the chain again;
     /// launch's best-effort syncs are not witnesses (REVIEW-2b F2).
-    trash_chain: Option<Vec<ChainId>>,
+    trash_chains: BTreeMap<PathBuf, Vec<ChainId>>,
     /// Whether custody markers are written to disk. Not on Windows
     /// (D-20261021-GQ3): after a crash a marker only makes launch redo the
     /// deletion's trash sync, and directory syncs do no I/O there, so it
@@ -118,17 +117,16 @@ impl ProductionIo {
     /// Never fails (B-Q1): a drafts directory that cannot be created or
     /// listed leaves draft I/O down, the census unknown (M1).
     #[cfg(test)]
-    pub(super) fn attach(graph: &Path, app_data: &Path, graph_id: &str, trash: &Path) -> Self {
+    pub(super) fn attach(graph: &Path, app_data: &Path, graph_id: &str, _trash: &Path) -> Self {
         let binding = tine_files::root_binding::RootBinding::new(graph);
         let bound = crate::BoundDirectory::graph(graph.to_path_buf(), binding.into());
-        Self::attach_bound(bound, app_data, graph_id, trash, true)
+        Self::attach_bound(bound, app_data, graph_id, true)
     }
 
     pub(super) fn attach_bound(
         bound: crate::BoundDirectory,
         app_data: &Path,
         graph_id: &str,
-        trash: &Path,
         owned: bool,
     ) -> Self {
         let drafts = app_data.join("drafts-v2").join(graph_id);
@@ -139,7 +137,6 @@ impl ProductionIo {
             day_proposals: BTreeMap::new(),
             bound,
             drafts,
-            trash: trash.to_path_buf(),
             page_temps: BTreeMap::new(),
             draft_temps: BTreeMap::new(),
             draft_payloads: BTreeMap::new(),
@@ -159,7 +156,7 @@ impl ProductionIo {
             storage_diag: Default::default(),
             down: None,
             untouchable: Default::default(),
-            trash_chain: None,
+            trash_chains: BTreeMap::new(),
             marker_files: cfg!(test) || !cfg!(windows),
             #[cfg(test)]
             sync_faults: BTreeMap::new(),
@@ -204,6 +201,15 @@ impl ProductionIo {
             });
         }
         self.before(phase)
+    }
+
+    fn trash_target(&self, payload: &str) -> IoResult<PathBuf> {
+        crate::model::host_trash_path(self.bound.root(), payload).ok_or_else(|| {
+            failure(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid trash payload",
+            ))
+        })
     }
 
     fn before(&mut self, phase: super::io::Phase) -> IoResult<()> {
@@ -408,6 +414,34 @@ impl ProductionIo {
 
 /// A4 custody markers: only this device's unfinished deletions (D-10).
 const CUSTODY: &str = "trash-custody";
+const QUARANTINE: &str = "unreadable";
+
+fn is_skeleton_dir(entry: &fs::DirEntry) -> io::Result<bool> {
+    let name = entry.file_name();
+    Ok((name == QUARANTINE || name == CUSTODY) && entry.file_type()?.is_dir())
+}
+
+/// Whether a `drafts-v2/<graph-id>` namespace directory holds no live state:
+/// missing, or a non-symlink directory containing only empty `unreadable`/
+/// `trash-custody` skeleton subdirectories. Any `.tmp`, draft, quarantined
+/// file, custody marker, unknown entry, or nested subdir is non-empty.
+pub fn drafts_dir_empty(dir: &Path) -> io::Result<bool> {
+    let meta = match fs::symlink_metadata(dir) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(true),
+        Err(e) => return Err(e),
+    };
+    if !meta.is_dir() || meta.is_symlink() {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if !is_skeleton_dir(&entry)? || fs::read_dir(entry.path())?.next().transpose()?.is_some() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
 
 /// Why draft I/O is down (plan v3 §4).
 enum Down {
@@ -461,10 +495,7 @@ fn listed(
 ) -> io::Result<BTreeMap<String, (PathBuf, Vec<u8>)>> {
     for entry in fs::read_dir(drafts)? {
         let entry = entry?;
-        if ((entry.file_name() == "unreadable" || entry.file_name() == CUSTODY)
-            && entry.file_type()?.is_dir())
-            || entry.file_name().to_string_lossy().ends_with(".tmp")
-        {
+        if is_skeleton_dir(&entry)? || entry.file_name().to_string_lossy().ends_with(".tmp") {
             continue;
         }
         let name = entry
@@ -876,8 +907,9 @@ impl HostIo for ProductionIo {
             }
             directories.extend(chain(root, path.parent().unwrap()).map(Path::to_path_buf));
         }
+        let trash_dir = crate::model::trash_root(root);
         directories.extend(
-            chain(root, &self.trash)
+            chain(root, &trash_dir)
                 .filter(|dir| dir.try_exists().unwrap_or(true))
                 .map(Path::to_path_buf),
         );
@@ -1122,6 +1154,14 @@ impl HostIo for ProductionIo {
         self.creating_owner(page, bytes, source)
     }
 
+    fn trash_payload(&self, page: &str, id: &str) -> String {
+        crate::model::trash_payload(&self.spellings.spelling(page), &format!("{id}__"))
+    }
+
+    fn valid_trash_payload(&self, payload: &str) -> bool {
+        self.trash_target(payload).is_ok()
+    }
+
     fn trash_move(&mut self, page: &str, payload: &str) -> MoveResult {
         let result = (|| {
             self.before(super::io::Phase::TrashMove)?;
@@ -1130,11 +1170,11 @@ impl HostIo for ProductionIo {
             if !source.try_exists().map_err(failure)? {
                 return Ok(None);
             }
-            self.graph_directory(&self.trash.clone())?;
+            let target = self.trash_target(payload)?;
+            self.graph_directory(&target.parent().expect("trash dir").to_path_buf())?;
             if let Some(graph) = &self.marks {
                 graph.transaction_note_delete(&source);
             }
-            let target = self.trash.join(payload);
             self.check_path(&source)?;
             let target = self.check_target(&target)?;
             crate::model::move_file_noreplace(&source, &target).map_err(|error| {
@@ -1173,23 +1213,25 @@ impl HostIo for ProductionIo {
 
     fn trash_sync(&mut self, _page: &str, payload: &str) -> IoResult<Witness> {
         self.before(super::io::Phase::TrashSync)?;
-        self.check_path(&self.trash.join(payload))?;
+        let target = self.trash_target(payload)?;
+        self.check_path(&target)?;
         // The recorded basename locates the payload; the trash is never listed.
         // RO3 (a) (Martin 2026-10-11): the payload's data is not synced. Tine's
         // own saves synced it already; another program's unflushed bytes are
         // R-UNFLUSHED. A payload removed meanwhile owes nothing (R-PURGE).
-        match std::fs::symlink_metadata(self.trash.join(payload)) {
+        match std::fs::symlink_metadata(&target) {
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Witness::Durable),
             Err(error) => return Err(failure(error)),
         }
-        let ids = chain_ids(self.bound.root(), &self.trash);
-        let witnessed = ids.is_some() && ids == self.trash_chain;
+        let trash_dir = target.parent().expect("trash dir");
+        let ids = chain_ids(self.bound.root(), trash_dir);
+        let witnessed = ids.is_some() && self.trash_chains.get(trash_dir) == ids.as_ref();
         // The trash directory itself always: it holds the new payload name.
         let dirs: Vec<&Path> = if witnessed {
-            chain(self.bound.root(), &self.trash).take(1).collect()
+            chain(self.bound.root(), trash_dir).take(1).collect()
         } else {
-            chain(self.bound.root(), &self.trash).collect()
+            chain(self.bound.root(), trash_dir).collect()
         };
         let result = dirs.into_iter().try_fold(Witness::Durable, |result, dir| {
             self.check_path(dir)?;
@@ -1204,7 +1246,9 @@ impl HostIo for ProductionIo {
             })
         });
         if !witnessed && matches!(result, Ok(Witness::Durable)) {
-            self.trash_chain = ids;
+            if let Some(ids) = ids {
+                self.trash_chains.insert(trash_dir.to_path_buf(), ids);
+            }
         }
         result
     }

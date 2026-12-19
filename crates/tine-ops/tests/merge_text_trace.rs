@@ -389,7 +389,7 @@ fn round15k_merge_measures_real_writer_bytes_on_one_and_sixty_blocks() {
         assert_eq!(cost.snapshot_rebuilds, 0);
         if cfg!(target_os = "linux") {
             assert_eq!(
-                cost.fsyncs, 16,
+                cost.fsyncs, 14,
                 "includes the completed host reconciliation"
             );
             assert!(cost.bytes_written <= if blocks == 1 { 304 } else { 3493 });

@@ -49,7 +49,7 @@ impl Fixture {
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
         let graph = root.path().join("graph");
         let app = root.path().join("app");
-        let trash = graph.join("logseq/.tine-trash/pages");
+        let trash = graph.join("logseq/.recycle");
         fs::create_dir_all(&graph).unwrap();
         fs::create_dir_all(&app).unwrap();
         fs::create_dir_all(&trash).unwrap();
@@ -1191,7 +1191,7 @@ fn launch_syncs_every_ancestor_of_a_nested_page() {
 #[test]
 fn launch_syncs_the_existing_trash_chain() {
     let mut f = Fixture::new();
-    let chain = ["logseq", "logseq/.tine-trash", "logseq/.tine-trash/pages"];
+    let chain = ["logseq", "logseq/.recycle"];
     let synced = relaunch(&mut f);
     for dir in chain {
         assert!(synced.contains(&f.graph.join(dir)), "{dir}: {synced:?}");
@@ -1223,7 +1223,7 @@ fn a_failed_trash_chain_sync_is_redone_before_the_next_move() {
     assert!(f.trash.is_dir() && f.graph.join("a.md").exists());
     tine_files::directory_durability::take_synced_directories();
     assert!(f.host.fs.trash_move("a.md", "p1").result.is_ok());
-    let owed = ["", "logseq", "logseq/.tine-trash"].map(|dir| f.graph.join(dir));
+    let owed = ["", "logseq"].map(|dir| f.graph.join(dir));
     assert_eq!(
         tine_files::directory_durability::take_synced_directories(),
         owed
@@ -1728,6 +1728,8 @@ fn the_adapter_never_lists_the_graph_or_its_trash() {
     assert_eq!(
         listings,
         [
+            "for entry in fs::read_dir(dir)? {",
+            "if !is_skeleton_dir(&entry)? || fs::read_dir(entry.path())?.next().transpose()?.is_some() {",
             "for entry in fs::read_dir(drafts)? {",
             "for entry in fs::read_dir(&dir).map_err(report)? {"
         ],
@@ -2065,7 +2067,7 @@ fn windows_marker_publish_under_a_long_app_data_root() {
     while app.as_os_str().len() < 280 {
         app.push("a-long-app-data-directory-name");
     }
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&trash).unwrap();
     fs::create_dir_all(&app).unwrap();
     fs::write(graph.join("a.md"), b"A").unwrap();
@@ -2820,7 +2822,7 @@ fn gh685_unreadable_os_ancestor_keeps_drafts_on() {
     let os_owned = root.path().join("data");
     let app = os_owned.join("page.tine.beta");
     let graph = root.path().join("graph");
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&app).unwrap();
     fs::create_dir_all(&trash).unwrap();
     fs::set_permissions(&os_owned, fs::Permissions::from_mode(0o311)).unwrap();
@@ -2865,7 +2867,7 @@ fn trash_ancestors_are_synced_once_per_incarnation() {
         fs::write(f.trash.join(name), name).unwrap();
     }
     let whole = chain(f);
-    assert_eq!(whole.len(), 4, "{whole:?}");
+    assert_eq!(whole.len(), 3, "{whole:?}");
     // A sync the filesystem does not offer witnesses nothing either.
     settle(f);
     take_synced_directories();

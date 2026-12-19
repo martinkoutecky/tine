@@ -439,7 +439,7 @@ describe("R4 createPage", () => {
     const submit = host.last("submit");
     expect([submit.key, submit.dto.kind]).toEqual([path, kind]);
     client.receive(mail(7, path, mailPage(2, { kind: "unchanged" }), took(submit.id, 2)));
-    expect(await creating).toEqual({ kind: "created", key: path, version: 2 });
+    expect(await creating).toEqual({ kind: "created", key: path, path, version: 2 });
   });
 
   it.each(["same name holds another key", "another name holds the key"])("refuses an addressed create when %s", async (held) => {
@@ -473,7 +473,7 @@ describe("R4 createPage", () => {
     const submit = host.last("submit");
     expect([submit.version, submit.kinds, textOf(submit.dto)]).toEqual([1, ["create-page"], "hello"]);
     client.receive(mail(7, "pages/New.md", mailPage(2, { kind: "unchanged" }), took(submit.id, 2)));
-    expect(await created).toEqual({ kind: "created", key: "pages/New.md", version: 2 });
+    expect(await created).toEqual({ kind: "created", key: "pages/New.md", path: "pages/New.md", version: 2 });
     expect(host.last("wait").needs).toEqual([{ key: "pages/New.md", version: 2 }]);
   });
 
@@ -494,7 +494,26 @@ describe("R4 createPage", () => {
     await tick();
     expect(host.last("submit").version).toBe(0);
     client.receive(mail(7, "pages/Fav.md", mailPage(5, { kind: "unchanged" }, { conflict: true }), took(host.last("submit").id, 5)));
-    expect(await favorites).toEqual({ kind: "created", key: "pages/Fav.md", version: 5 });
+    expect(await favorites).toEqual({ kind: "created", key: "pages/Fav.md", path: "pages/Fav.md", version: 5 });
+  });
+
+  it("uses host-supplied path for creation slots, format, and case-respell mail under opaque keys", async () => {
+    const { host, client } = await setup();
+    vi.spyOn(host, "keyOf").mockReturnValue("k-opaque-1");
+    vi.spyOn(host, "pathOf").mockReturnValue("pages/Alpha.org");
+    const creating = client.createPage("Alpha", page("Alpha", "hello"), { at: { path: "pages/Alpha.org" } });
+    await tick();
+    const open = host.last("open");
+    client.receive(mail(7, "k-opaque-1", mailPage(1, { kind: "no-file" }, { disk: { kind: "no-file" } }),
+      applied(open.id, 1), "pages/Alpha.org"));
+    await tick();
+    const submit = host.last("submit");
+    expect(submit.key).toBe("k-opaque-1");
+    expect(submit.dto.format).toBe("org");
+    client.receive(mail(7, "k-opaque-1", mailPage(2, { kind: "unchanged" }), took(submit.id, 2), "pages/ALPHA.org"));
+    expect(client.pathOf("Alpha")).toBe("pages/ALPHA.org");
+    expect(client.pathOfKey("k-opaque-1")).toBe("pages/ALPHA.org");
+    expect(await creating).toEqual({ kind: "created", key: "k-opaque-1", path: "pages/ALPHA.org", version: 2 });
   });
 });
 

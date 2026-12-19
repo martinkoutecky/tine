@@ -1872,7 +1872,7 @@ fn post_step_settings_failure_reports_incomplete_rename_without_replaying_pages(
         ("pages/Start.md", "- Start here\n"),
         ("pages/R.md", "- see [[Start]]\n"),
     ]);
-    disk::create_dir_all(root.join("logseq/.tine-trash/pages")).unwrap();
+    disk::create_dir_all(root.join("logseq/.recycle")).unwrap();
     let logseq = root.join("logseq");
     disk::set_permissions(&logseq, disk::Permissions::from_mode(0o555)).unwrap();
     let writable = disk::write(logseq.join("probe"), "x").is_ok();

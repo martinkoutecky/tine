@@ -199,7 +199,7 @@ fn store::Store::move_occupant
 fn store::Store::path_for_os_handoff
 struct store::FileRev
 
-## Reads (ceiling: 33)
+## Reads (ceiling: 34)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.
@@ -214,7 +214,10 @@ field store::PageRead.day
 # unreadable one) to the store, which can; the WholeGraph question left the surface.
 fn store::Store::referenced_assets
 const model::PARSE_INPUT_MAX_BYTES
+# test-oracle: hostile-input depth contract tests probe the markdown depth limit directly.
 fn model::parse_input_depth_within_limit
+# Pagehost unit Phase A: single byte-admission owner (size, UTF-8, Markdown/Org nesting).
+fn parsed_text::admit_bytes
 # Ops step 4 (26 -> 27): `parsed_text::read`, a file's text admitted as parser input (size,
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
@@ -640,7 +643,10 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 99)
+## Page host (ceiling: 101)
+# Single drafts-folder emptiness owner (Q15); re-exported at crate root so
+# src-tauri never names PageHost.
+fn page_host::drafts_dir_empty
 # Sealed host admission: submit requires a host-issued Admission token rather
 # than a raw path or unverified session/key pair.
 struct page_host::Admission
@@ -820,6 +826,8 @@ fn feature_refusal::rename_refusal
 fn feature_refusal::rename_unsaved
 fn host_write::rewrite_check
 fn host_write::rewrite_refusal
+# Single owner of spelling-incomplete recovery wording (T8, GS1) shared with CLI.
+fn host_write::spelling_incomplete
 # CLI window and host input failures share this diagnostic.
 fn feature_refusal::unsaved_in_app
 fn feature_refusal::unsaved_page
@@ -834,10 +842,10 @@ use crate::storage_diag::DraftAdoptionReason
 # GX4 S4: typed parameters/results for the existing reader registration door.
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
-use crate::page_host::{Admission,ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,HostRead,HostReadError,Opened,PageHost,PageMail,PageOperation,PublishedRevision,Reloaded,StopMode,StopState,Stopped,}
+use crate::page_host::{drafts_dir_empty,Admission,ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,HostRead,HostReadError,Opened,PageHost,PageMail,PageOperation,PublishedRevision,Reloaded,StopMode,StopState,Stopped,}
 use crate::edit_kind::EditKind
 use crate::file_kind::{is_asset_sidecar,is_graph_text}
-use crate::model::{not_utf8,parse_input_depth_within_limit,PARSE_INPUT_MAX_BYTES}
+use crate::model::{not_utf8,PARSE_INPUT_MAX_BYTES}
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
 use crate::transaction::{host_op::{EffectasHostEffect,ExpectedasHostExpected,HostInputs,HostOp,Input,SavedasHostSaved,},CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
 # CM step 2 P2/P3 (15 -> 16): the check's carriers live beside the check in

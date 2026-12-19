@@ -240,6 +240,20 @@ pub(super) trait HostIo {
     ) -> IoResult<Option<String>> {
         Ok(None)
     }
+    fn trash_payload(&self, page: &str, id: &str) -> String {
+        let leaf = std::path::Path::new(page)
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        tine_files::atomic_file::prefixed_name(&format!("{id}__"), &leaf)
+    }
+    fn valid_trash_payload(&self, payload: &str) -> bool {
+        let mut p = std::path::Path::new(payload).components();
+        matches!(
+            (p.next(), p.next()),
+            (Some(std::path::Component::Normal(_)), None)
+        )
+    }
     /// No-replace move of the page's file to the graph trash as `payload`.
     fn trash_move(&mut self, page: &str, payload: &str) -> MoveResult;
     /// Trash custody (A4): (a) check the payload still exists, then (b) sync

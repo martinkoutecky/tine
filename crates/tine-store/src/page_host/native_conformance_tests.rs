@@ -36,7 +36,7 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
                 &graph,
                 &temp.path().join("app"),
                 "native",
-                &graph.join("logseq/.tine-trash/pages"),
+                &graph.join("logseq/.recycle"),
             );
             let mut model = ModelFs::default();
             model.external("a.md", Some(Arc::from(&b"original"[..])), true);
@@ -251,7 +251,7 @@ impl ConformanceIo for NativeFs {
         };
         let graph = root.path().join("graph");
         let app = root.path().join("app");
-        let trash = graph.join("logseq/.tine-trash/pages");
+        let trash = graph.join("logseq/.recycle");
         fs::create_dir_all(&graph).unwrap();
         fs::create_dir_all(&app).unwrap();
         fs::create_dir_all(&trash).unwrap();

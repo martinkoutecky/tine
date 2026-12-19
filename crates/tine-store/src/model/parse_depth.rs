@@ -9,7 +9,7 @@ use tine_text::doc;
 /// ceilings and do not consume outline levels. Fenced code and literal
 /// src/example/export/comment bodies are excluded. Org headline levels are
 /// checked separately by the path-aware reader. Pure, O(n).
-pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
+pub(crate) fn parse_input_depth_within_limit(input: &str) -> bool {
     let input: &str = &doc::normalize_line_endings(input); // a lone `\r` ends a line (K01a)
     let lines: Vec<_> = input.lines().collect();
     // lsdoc's fence rule, transcribed (`v2/source.rs::is_fence_marker_line`,

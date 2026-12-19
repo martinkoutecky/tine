@@ -13,7 +13,7 @@ impl<'a> PagePlan<'a> {
             .map_err(|error| match error {
                 StoreError::InvalidTarget(message) => Why::Refused(Refusal::InvalidTarget(message)),
                 StoreError::Io(error)
-                    if file.as_str().starts_with("logseq/.tine-trash/")
+                    if crate::model::is_trash_rel(file.as_str())
                         && error.kind() == io::ErrorKind::NotADirectory =>
                 {
                     let target = self.store.graph.root.join(file.as_str());
@@ -241,7 +241,7 @@ impl<'a> PagePlan<'a> {
                 })
             }
             Step::Create { file, content } => {
-                if file.as_str().starts_with("logseq/.tine-trash/")
+                if crate::model::is_trash_rel(file.as_str())
                     || file.as_str().starts_with("logseq/.tine-")
                 {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
@@ -286,7 +286,9 @@ impl<'a> PagePlan<'a> {
                     .file_id(*area, &first)
                     .map_err(|_| Why::Refused(Refusal::InvalidTarget(first.clone())))?;
                 if *area == Area::Trash
-                    || (*area == Area::Meta && file.as_str().contains("/.tine-"))
+                    || (*area == Area::Meta
+                        && (crate::model::is_trash_rel(file.as_str())
+                            || file.as_str().contains("/.tine-")))
                 {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
@@ -431,7 +433,9 @@ impl<'a> PagePlan<'a> {
                 renames,
                 ..
             } => {
-                if to.as_str().starts_with("logseq/.tine-") {
+                if crate::model::is_trash_rel(to.as_str())
+                    || to.as_str().starts_with("logseq/.tine-")
+                {
                     return Err(Why::Refused(Refusal::InvalidTarget(to.as_str().into())));
                 }
                 let opaque_rev = if renames.is_none() {
@@ -511,7 +515,7 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if file.as_str().starts_with("logseq/.tine-trash/") {
+                if crate::model::is_trash_rel(file.as_str()) {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;

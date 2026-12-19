@@ -306,7 +306,7 @@ settings-ui-backup-unsupported = ساختهٔ Tine جدیدتر
 settings-ui-restore = بازیابی
 settings-ui-couldn-t-do-that = انجام نشد: { $value1 }
 settings-ui-move-the-journal-file-to-the-trash-it-s = فایل روزنوشت «{ $name }» به زباله‌دان برود؟
-    تکرار فایل دیگری برای همان روز است. به logseq/.tine-trash می‌رود (قابل بازیابی).
+    تکرار فایل دیگری برای همان روز است. به logseq/.recycle می‌رود (قابل بازیابی).
 settings-ui-duplicate-journal-days = روزهای تکراری روزنوشت
 settings-ui-these-days-have-more-than-one-file-e-g = این روزها بیش از یک فایل دارند (مثلاً <code>2026_06_26.org</code> و <code>Friday, 26-06-2026.org</code> با نام عنوان)، معمولاً مانده از تغییر قالب تاریخ. <strong>باز کردن</strong> مستقیم به فایل می‌رود (قابل‌ویرایش است و در خودش ذخیره می‌شود)؛ <strong>ادغام</strong> فایل اضافی را در روز اصلی می‌آورد؛ <strong>تغییر نام</strong> آن را صفحه‌ای معمولی می‌کند؛ <strong>زباله‌دان</strong> فایل زائد را برمی‌دارد (قابل بازیابی).
 settings-ui-conflicts = تعارض‌ها
@@ -336,10 +336,10 @@ settings-ui-moved-to-trash = { $name } به زباله‌دان رفت
 settings-ui-couldn-t-trash = به زباله‌دان نرفت: { $value1 }
 settings-asset-trash-confirmation =
     { $count } فایل پیوست ({ $size }) در زباله‌دان برای همیشه حذف شود؟
-    این کار برگشت‌پذیر نیست. فایل‌های بازیابی صفحه، روزنوشت و تعارض در logseq/.tine-trash نگه داشته می‌شوند.
+    این کار برگشت‌پذیر نیست. فایل‌های بازیابی صفحه، روزنوشت و تعارض در logseq/.recycle نگه داشته می‌شوند.
 settings-asset-trash-emptied = زباله‌دان پیوست‌ها خالی شد ({ $count } فایل)
 settings-ui-couldn-t-empty-trash = زباله‌دان خالی نشد: { $value1 }
-settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = حذف همیشگی فایل‌های پیوست در logseq/.tine-trash
+settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = حذف همیشگی فایل‌های پیوست در logseq/.recycle
 settings-ui-empty-asset-trash = خالی کردن زباله‌دان پیوست‌ها ({ $count })
 settings-trash-protected-summary = زباله‌دان بازیابی محافظت‌شده نگه داشته شد: { settings-trash-protected-pages }{ settings-trash-protected-journals }{ settings-trash-protected-conflicts }{ settings-trash-protected-other }
 settings-trash-protected-pages =
@@ -371,7 +371,7 @@ settings-trash-protected-other =
            *[0] { "" }
         }{ $other } مورد دیگر
     }
-settings-ui-files-in-assets-that-no-block-links-to-deleting = فایل‌هایی در <code>assets/</code> که هیچ بلوکی به آن‌ها پیوند ندارد. حذف بلوک هرگز رسانه‌اش را حذف نمی‌کند (برای ایمنی)، پس فایل‌های بی‌استفاده جمع می‌شوند؛ اینجا بررسی کنید و به زباله‌دان ببرید. فایل‌های حذف‌شده به <code>logseq/.tine-trash</code> می‌روند (قابل بازیابی)؛ با کلیک روی نام در برنامهٔ پیش‌فرض باز می‌شوند.
+settings-ui-files-in-assets-that-no-block-links-to-deleting = فایل‌هایی در <code>assets/</code> که هیچ بلوکی به آن‌ها پیوند ندارد. حذف بلوک هرگز رسانه‌اش را حذف نمی‌کند (برای ایمنی)، پس فایل‌های بی‌استفاده جمع می‌شوند؛ اینجا بررسی کنید و به زباله‌دان ببرید. فایل‌های حذف‌شده به <code>logseq/.recycle</code> می‌روند (قابل بازیابی)؛ با کلیک روی نام در برنامهٔ پیش‌فرض باز می‌شوند.
 settings-ui-no-orphaned-media-every-asset-is-referenced = رسانهٔ بی‌ارجاعی نیست؛ به همهٔ پیوست‌ها ارجاع داده شده. 🎉
 settings-orphaned-assets-summary = { $count } مورد بی‌ارجاع · { $size } قابل آزادسازی
 settings-ui-open-in-the-default-app = باز کردن در برنامهٔ پیش‌فرض

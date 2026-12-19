@@ -1113,7 +1113,7 @@ fn a_pulled_deletion_does_not_make_the_next_pull_diverge() {
     phone.peer_pushes(&[("pages/gone.md", None)]);
     assert_eq!(cycle(&slot, &credentials(), &GIT).code, "pulled");
     assert!(
-        phone.root.join("logseq/.tine-trash").is_dir(),
+        phone.root.join("logseq/.recycle").is_dir(),
         "the pulled deletion keeps its bytes in this device's trash"
     );
     let theirs = phone.peer_pushes(&[("pages/a.md", Some("- from the laptop\n"))]);
@@ -1122,7 +1122,7 @@ fn a_pulled_deletion_does_not_make_the_next_pull_diverge() {
     assert_eq!(head(&phone.repo), theirs);
     assert_eq!(tine_own_in(&phone.repo, theirs), Vec::<String>::new());
     assert!(
-        phone.root.join("logseq/.tine-trash").is_dir(),
+        phone.root.join("logseq/.recycle").is_dir(),
         "the trash stays on disk"
     );
     slot.background_cancelled.store(true, Ordering::Release);
@@ -1590,7 +1590,7 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
         if i % 2 == 1 {
             // The deleted page's H bytes are in the trash (A-TRASH-COUPLED).
             let kept = format!("- extra {}\n", i - 1);
-            let trash = phone.root.join("logseq/.tine-trash/pages");
+            let trash = phone.root.join("logseq/.recycle");
             assert!(
                 fs::read_dir(&trash).unwrap().flatten().any(|e| {
                     e.file_name().to_string_lossy().ends_with("__extra.md")

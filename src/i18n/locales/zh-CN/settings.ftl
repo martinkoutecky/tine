@@ -614,7 +614,7 @@ settings-ui-couldn-t-do-that = 无法执行：{ $value1 }
 
 settings-ui-move-the-journal-file-to-the-trash-it-s = 将日记文件“{ $name }”移入回收站吗？
 
-    它与另一个文件属于同一天，将移入 logseq/.tine-trash（可恢复）。
+    它与另一个文件属于同一天，将移入 logseq/.recycle（可恢复）。
 
 settings-ui-duplicate-journal-days = 同一天的重复日记
 
@@ -676,10 +676,10 @@ settings-ui-couldn-t-trash = 无法移入回收站：{ $value1 }
 settings-asset-trash-confirmation = { $count ->
     [one] 永久删除回收站中的 { $count } 个附件文件（{ $size }）吗？
 
-        此操作无法撤销。logseq/.tine-trash 中的页面、日记和冲突恢复文件会保留。
+        此操作无法撤销。logseq/.recycle 中的页面、日记和冲突恢复文件会保留。
    *[other] 永久删除回收站中的 { $count } 个附件文件（{ $size }）吗？
 
-        此操作无法撤销。logseq/.tine-trash 中的页面、日记和冲突恢复文件会保留。
+        此操作无法撤销。logseq/.recycle 中的页面、日记和冲突恢复文件会保留。
     }
 
 settings-asset-trash-emptied = { $count ->
@@ -689,7 +689,7 @@ settings-asset-trash-emptied = { $count ->
 
 settings-ui-couldn-t-empty-trash = 无法清空回收站：{ $value1 }
 
-settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = 永久删除 logseq/.tine-trash 中的附件文件
+settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = 永久删除 logseq/.recycle 中的附件文件
 
 settings-ui-empty-asset-trash = 清空附件回收站（{ $count }）
 
@@ -731,7 +731,7 @@ settings-trash-protected-other = { $other ->
         }{ $other } 个其他文件
     }
 
-settings-ui-files-in-assets-that-no-block-links-to-deleting = <code>assets/</code> 中没有块链接到的文件。删除块不会删除其媒体（安全保障），未使用文件可能逐渐累积。可在此检查并移入回收站，文件将移到 <code>logseq/.tine-trash</code>（可恢复）；点击名称可用默认应用打开。
+settings-ui-files-in-assets-that-no-block-links-to-deleting = <code>assets/</code> 中没有块链接到的文件。删除块不会删除其媒体（安全保障），未使用文件可能逐渐累积。可在此检查并移入回收站，文件将移到 <code>logseq/.recycle</code>（可恢复）；点击名称可用默认应用打开。
 
 settings-ui-no-orphaned-media-every-asset-is-referenced = 没有未引用的媒体，所有附件均被引用。🎉
 

@@ -10,8 +10,8 @@ icon:: 🛟
 	- 3. To keep parts of both, open the page: a panel at its top compares **Your unsaved edits** with **The file on disk now** block by block. Choose per block, then **Apply resolution**. When Tine still has the version you started editing from, it pre-selects each side's own change. If the file changes again before you apply, nothing is written and the comparison refreshes.
 	- 4. What you should see: the banner clears and the page saves normally again. Until you choose, that page is skipped by saving rather than silently clobbered. If Tine closes first, your unsaved text is kept, and the same comparison appears on that page after the next start, with the same banner until you choose. If the file was deleted on disk, the banner reads “*Page* was deleted on disk”: **Use disk version** accepts the deletion, and **Keep mine (overwrite)** writes your text back as the file.
 - ## Restore a deleted page or journal
-	- A failed delete keeps your unsaved text, including conflicted edits. Deleting a conflicted page discards local input only after deletion succeeds; the deleted disk file goes to the pages or journals trash below. Live conflict resolutions keep the external version in `logseq/.tine-trash/conflicts/` before replacing it.
-	- 1. Open `logseq/.tine-trash/pages/` or `logseq/.tine-trash/journals/` inside your graph. Deleted files have a timestamp followed by `__` before their original name.
+	- A failed delete keeps your unsaved text, including conflicted edits. Deleting a conflicted page discards local input only after deletion succeeds; the deleted disk file goes to `logseq/.recycle/` below. Live conflict resolutions keep the external version in `logseq/.recycle/` before replacing it.
+	- 1. Open `logseq/.recycle/` inside your graph. Deleted files have a unique prefix followed by `__` before their original path (with `/` replaced by `_`).
 	- 2. Remove the timestamp and `__`, then move the file into the configured pages or journals folder. For a page that originally lived elsewhere, you may return it to that location instead.
 	- 3. What you should see: Tine notices the restored file like any external change, and the page reappears.
 - ## Restore an earlier state of the graph
@@ -25,7 +25,7 @@ icon:: 🛟
 - ## Reconcile a duplicate journal day
 	- 1. Choose the **N conflicts** badge and open the day from the **Duplicate journal days** group, or open the day itself. Tine compares its two files block by block, the same review as a sync conflict, and lists each file with **Open**, **Rename**, and **Trash** actions. The same list stays in Settings → **Backups & recovery** → **Duplicate journal days**, which also offers **Merge**.
 	- 2. Choose which version of each differing block to keep (or keep both), then **Apply resolution**. Where the two files hold different blocks, the pre-selected choice keeps everything, as **Merge** does. A Markdown file and an Org file for one day cannot be folded together; use the file actions instead.
-	- 3. What you should see: the kept content saved as the day and the other file moved to `logseq/.tine-trash/`, where you can still recover it. Tine kept both source files until you decided rather than dropping one.
+	- 3. What you should see: the kept content saved as the day and the other file moved to `logseq/.recycle/`, where you can still recover it. Tine kept both source files until you decided rather than dropping one.
 - ## Journal days look empty
 	- Meaning: the journal file may be named after its title (for example `Jun 18th, 2026.md`) instead of its date, so Tine cannot place it in the feed.
 	- 1. Open Settings → **Backups & recovery** → **Journal files named by title**.
