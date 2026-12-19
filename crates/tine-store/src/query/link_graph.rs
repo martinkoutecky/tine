@@ -245,11 +245,14 @@ impl LinkGraph {
             self_keys.push(tine_names::page_key(&self_page).into_string());
             // A page-anchored query row of a reference-only page finds its
             // node by key, as a file row does (D-20261102-CM4 CM-REFONLY).
-            table.by_key[usize::from(format.parse_stem(&canonical).is_some())]
+            let journal_day = format
+                .parse_written(&canonical)
+                .map(|day| day.ordinal_key());
+            table.by_key[usize::from(journal_day.is_some())]
                 .entry(tine_names::page_key(&canonical).into_string())
                 .or_insert(node);
             table.virtuals.push(VirtualNode {
-                journal_day: format.parse_stem(&canonical).map(|day| day.ordinal_key()),
+                journal_day,
                 name: canonical,
             });
         }

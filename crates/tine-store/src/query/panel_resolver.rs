@@ -39,7 +39,7 @@ impl PanelResolver {
         let mut first_journal = Map::new();
         for (entry, _) in graph.pages.iter() {
             if entry.kind == PageKind::Journal {
-                if let Some(day) = format.parse_stem(&entry.name) {
+                if let Some(day) = format.parse_written(&entry.name) {
                     if !first_journal.contains_key(&day.ordinal_key()) {
                         first_journal.insert(day.ordinal_key(), entry.name.clone());
                     }
@@ -116,7 +116,7 @@ impl PanelResolver {
                     continue;
                 };
                 if entry.kind == PageKind::Journal {
-                    if let Some(day) = self.format.parse_stem(&entry.name) {
+                    if let Some(day) = self.format.parse_written(&entry.name) {
                         days.insert(day);
                     }
                 }

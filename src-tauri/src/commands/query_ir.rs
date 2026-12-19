@@ -41,18 +41,28 @@ fn print_query_text(
     view: &ViewSettings,
     dialect: PrintDialect,
     preserve_form: bool,
+    format: &tine_config::date::JournalFormat,
 ) -> Result<String, String> {
-    tine_query::print::query_print(query, view, dialect, preserve_form).map_err(|diagnostic| {
-        let reason = match diagnostic.kind {
-            tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",
-            _ => "syntax",
-        };
-        // The diagnostic travels as structure (JSON), never as prose.
-        format!(
-            "query-print-refused:{reason}:{}",
-            serde_json::to_string(&diagnostic).unwrap_or_default()
-        )
-    })
+    tine_query::print::query_print(query, view, dialect, preserve_form, format).map_err(
+        |diagnostic| {
+            let reason = match diagnostic.kind {
+                tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",
+                _ => "syntax",
+            };
+            // The diagnostic travels as structure (JSON), never as prose.
+            format!(
+                "query-print-refused:{reason}:{}",
+                serde_json::to_string(&diagnostic).unwrap_or_default()
+            )
+        },
+    )
+}
+
+fn graph_journal_format(state: &GraphContext<'_>) -> tine_config::date::JournalFormat {
+    slot_for_context(state)
+        .ok()
+        .map(|slot| slot.store.config().config.journal_format())
+        .unwrap_or_else(tine_config::date::JournalFormat::default)
 }
 
 /// Give an executing query its own binding-owned cancellation flag.
@@ -109,17 +119,32 @@ pub(crate) async fn query_print(
     view: ViewSettings,
     dialect: PrintDialect,
     preserve_form: Option<bool>,
+    state: GraphContext<'_>,
 ) -> Result<String, String> {
-    print_query_text(&query, &view, dialect, preserve_form.unwrap_or(false))
+    print_query_text(
+        &query,
+        &view,
+        dialect,
+        preserve_form.unwrap_or(false),
+        &graph_journal_format(&state),
+    )
 }
 
 /// SPEC §7.1 `query_og_expressible`: whether the OG DSL can express this
 /// filter and view (false only for an OG-inexpressible filter or a multi-key
 /// sort). A precondition of `query_print(og)`, not a guarantee: the printer can
-/// still refuse text that fails the macro-safety check. Pure.
+/// still refuse text that fails the macro-safety check.
 #[tine_interface::command]
-pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bool {
-    tine_query::print::og_expressible(&query, &view)
+pub(crate) async fn query_og_expressible(
+    query: Query,
+    view: ViewSettings,
+    state: GraphContext<'_>,
+) -> Result<bool, String> {
+    Ok(tine_query::print::og_expressible(
+        &query,
+        &view,
+        &graph_journal_format(&state),
+    ))
 }
 
 /// SPEC §7.1 `query_registry`: the observed property registry (§6.1), at most
@@ -339,10 +364,14 @@ mod tests {
 
     #[test]
     fn query_print_rejects_a_non_og_expressible_ir_with_the_diagnostic() {
+        let format = tine_config::date::JournalFormat::default();
         let og = parsed("(and (task TODO) [[Project]])", QueryTextDialect::Og);
-        let printed = print_query_text(&og.query, &og.view, PrintDialect::Og, false).unwrap();
+        let printed =
+            print_query_text(&og.query, &og.view, PrintDialect::Og, false, &format).unwrap();
         assert!(printed.starts_with('('), "{printed}");
-        assert!(tine_query::print::og_expressible(&og.query, &og.view));
+        assert!(tine_query::print::og_expressible(
+            &og.query, &og.view, &format
+        ));
         let tql_only = parsed("any(children, task = 'DONE')", QueryTextDialect::Tql);
         assert!(
             !tql_only.query.is_invalid(),
@@ -351,10 +380,17 @@ mod tests {
         );
         assert!(!tine_query::print::og_expressible(
             &tql_only.query,
-            &tql_only.view
+            &tql_only.view,
+            &format
         ));
-        let error = print_query_text(&tql_only.query, &tql_only.view, PrintDialect::Og, false)
-            .expect_err("the OG printer is partial");
+        let error = print_query_text(
+            &tql_only.query,
+            &tql_only.view,
+            PrintDialect::Og,
+            false,
+            &format,
+        )
+        .expect_err("the OG printer is partial");
         assert!(
             error.starts_with("query-print-refused:not_applicable:{"),
             "{error}"

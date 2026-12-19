@@ -502,6 +502,7 @@ mod tests {
                         day: None,
                     },
                     tine_config::date::JournalDate::today(),
+                    &tine_config::date::JournalFormat::default(),
                 );
                 let filter = expected.map(|page| {
                     Filter::rel(
@@ -657,8 +658,14 @@ mod tests {
                 let converted = &hint.rewrites[0].query;
                 assert!(!converted.is_invalid());
                 assert_eq!(converted.filter, parsed.query.evaluable_filter());
-                let printed =
-                    query_print(converted, &parsed.view, PrintDialect::Tql, false).unwrap();
+                let printed = query_print(
+                    converted,
+                    &parsed.view,
+                    PrintDialect::Tql,
+                    false,
+                    &tine_config::date::JournalFormat::default(),
+                )
+                .unwrap();
                 let again =
                     parse_query_pair(&printed, QueryTextDialect::MacroTql, &[], Registry::none());
                 assert_eq!(
@@ -691,6 +698,7 @@ mod tests {
             &titled.view,
             PrintDialect::TqlMacro,
             false,
+            &tine_config::date::JournalFormat::default(),
         )
         .unwrap();
         assert!(
@@ -740,10 +748,17 @@ mod tests {
         let hint = |text: &str| {
             parse_query_pair(text, QueryTextDialect::MacroQuery, &[], Registry::none()).og_hint
         };
+        let fmt = tine_config::date::JournalFormat::default();
         let printed = |query: &Query| {
-            assert!(og_expressible(query, &ViewSettings::default()));
-            let text = query_print(query, &ViewSettings::default(), PrintDialect::Og, false)
-                .expect("an explicit form prints");
+            assert!(og_expressible(query, &ViewSettings::default(), &fmt));
+            let text = query_print(
+                query,
+                &ViewSettings::default(),
+                PrintDialect::Og,
+                false,
+                &fmt,
+            )
+            .expect("an explicit form prints");
             let again =
                 parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], Registry::none());
             assert_eq!(again.query.normalized(), query.normalized(), "{text}");

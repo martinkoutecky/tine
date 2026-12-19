@@ -1,5 +1,6 @@
 import { beforeAll, describe, it, expect } from "vitest";
 import { quoteEdnString, unquoteEdnString, splitTrailingMap, editEdnTitle, readEdnOptions } from "./edn";
+import { setJournalFormats } from "../journal";
 
 import { initParser } from "../render/parse";
 beforeAll(initParser);
@@ -30,6 +31,18 @@ describe("edn helpers", () => {
       opts: '{:title "x"}',
     });
     expect(splitTrailingMap("(page [[a}b]])")).toEqual({ form: "(page [[a}b]])", opts: "" });
+  });
+
+  it("splits trailing options after custom-format date bounds", () => {
+    setJournalFormats("dd.MM.yyyy", "yyyy_MM_dd");
+    try {
+      expect(splitTrailingMap('(between 05.01.2026 10.01.2026) {:title "Jan"}')).toEqual({
+        form: "(between 05.01.2026 10.01.2026)",
+        opts: '{:title "Jan"}',
+      });
+    } finally {
+      setJournalFormats("MMM do, yyyy", "yyyy_MM_dd");
+    }
   });
 });
 

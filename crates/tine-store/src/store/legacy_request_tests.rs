@@ -16,7 +16,7 @@ fn develop_typed(
     name: &str,
     kind: PageKind,
 ) -> (&'static str, Vec<String>) {
-    let (lookup, lookup_kind, day) = match format.parse_stem(name) {
+    let (lookup, lookup_kind, day) = match format.parse_written(name) {
         Some(day) => (format.title(day), PageKind::Journal, Some(day)),
         None => (name.to_owned(), kind, None),
     };

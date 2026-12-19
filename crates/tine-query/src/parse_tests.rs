@@ -116,8 +116,12 @@ fn gh628_arbitrary_joins_rules_projections_and_transforms_refuse_whole() {
     }
     let source = r#"{:query [:find (pull ?b [*]) :where [?b :block/marker "TODO"]] :result-transform (fn [xs] (take 1 xs))}"#;
     let (query, _) = super::parse_query_input(source, super::QueryInput::Advanced, today, &());
-    let resolved =
-        super::resolve_for_execution(&query, &super::ir::ExecutionContext::none(), today);
+    let resolved = super::resolve_for_execution(
+        &query,
+        &super::ir::ExecutionContext::none(),
+        today,
+        &tine_config::date::JournalFormat::default(),
+    );
     assert!(!resolved.is_executable());
     assert!(resolved.report().ran.is_empty());
     assert!(resolved.query().diagnostics.iter().any(|d| d
@@ -128,12 +132,27 @@ fn gh628_arbitrary_joins_rules_projections_and_transforms_refuse_whole() {
 use super::ir::{
     Anchor, Attr, CmpOp, DiagnosticKind, ExecutionContext, Filter, Quant, Rel, Source, Value,
 };
-use super::parse::{parse_query_source, ADVANCED_UNRESOLVED_MESSAGE, ADVANCED_UNSUPPORTED_MESSAGE};
+use super::parse::{ADVANCED_UNRESOLVED_MESSAGE, ADVANCED_UNSUPPORTED_MESSAGE};
 use super::{
-    is_advanced, og, query_nesting_within_limit, query_source_within_limit, resolve_for_execution,
-    QUERY_NESTING_MAX, QUERY_SOURCE_MAX_BYTES,
+    is_advanced, og, query_nesting_within_limit, query_source_within_limit, QUERY_NESTING_MAX,
+    QUERY_SOURCE_MAX_BYTES,
 };
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
+
+fn parse_query_source(
+    query_src: &str,
+    today: JournalDate,
+) -> (super::ir::Query, super::ir::ViewSettings) {
+    super::parse::parse_query_source(query_src, today, &JournalFormat::default())
+}
+
+fn resolve_for_execution(
+    query: &super::ir::Query,
+    context: &ExecutionContext,
+    today: JournalDate,
+) -> super::ResolvedQuery {
+    super::resolve_for_execution(query, context, today, &JournalFormat::default())
+}
 
 // Fixed "today" so relative-date tests are deterministic: 2026-06-16.
 const TODAY: JournalDate = JournalDate {

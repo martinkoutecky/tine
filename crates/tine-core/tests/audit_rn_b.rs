@@ -39,8 +39,10 @@ fn audit_l7s1_03_decoded_strings_keep_authored_source_and_filter_meaning() {
                 parse_query_input(&source, QueryInput::MacroQuery, today, Registry::none()).0;
             let expected =
                 parse_query_input(&expected, QueryInput::MacroQuery, today, Registry::none()).0;
-            let resolved = resolve_for_execution(&query, &ExecutionContext::default(), today);
-            let expected = resolve_for_execution(&expected, &ExecutionContext::default(), today);
+            let fmt = tine_config::date::JournalFormat::default();
+            let resolved = resolve_for_execution(&query, &ExecutionContext::default(), today, &fmt);
+            let expected =
+                resolve_for_execution(&expected, &ExecutionContext::default(), today, &fmt);
             assert!(
                 resolved.is_executable(),
                 "{source}: {:?}",

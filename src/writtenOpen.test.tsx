@@ -1575,10 +1575,11 @@ it("a matching physical tab still wins over a stale name tab", async () => {
 it("All Pages opens pages/Collision.md and the colliding journal to their own files", async () => {
   const { root } = await fixture("Foo", {
     extra: [
+      ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM-dd Café"}\n'],
       ["journals/2026_11_09.md", "- November ninth\n"],
       ["journals/2026_11_09.org", "* November ninth duplicate\n"],
-      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
-      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+      ["pages/Collision.md", "title:: 2026-11-09 CAFÉ\n\n- Ordinary collision\n"],
+      ["pages/2026-11-09 Café%2FChild.md", "- Journal-title child\n"],
     ],
   });
   const listHost = document.createElement("div");
@@ -1607,19 +1608,32 @@ it("All Pages opens pages/Collision.md and the colliding journal to their own fi
 it("pathless page target for colliding title opens pages/Collision.md", async () => {
   const { root, api } = await fixture("Foo", {
     extra: [
+      ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM-dd Café"}\n'],
       ["journals/2026_11_09.md", "- November ninth\n"],
       ["journals/2026_11_09.org", "* November ninth duplicate\n"],
-      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
-      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+      ["pages/Collision.md", "title:: 2026-11-09 CAFÉ\n\n- Ordinary collision\n"],
+      ["pages/2026-11-09 Café%2FChild.md", "- Journal-title child\n"],
     ],
   });
-  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  current().openPageTarget(fromRow({ name: "2026-11-09 CAFÉ", pageKind: "page" }));
   await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
-  expect(current().route()).toMatchObject({ kind: "page", name: "Nov 9th, 2026/", pageKind: "page" });
-  expect(pageByName("Nov 9th, 2026/")?.id).toBe("pages/Collision.md");
+  expect(current().route()).toMatchObject({ kind: "page", name: "2026-11-09 CAFÉ", pageKind: "page" });
+  expect(pageByName("2026-11-09 CAFÉ")?.id).toBe("pages/Collision.md");
   expect(root.textContent).not.toContain("November ninth");
   await edit(root, "Ordinary collision", "pages/Collision.md", api);
   expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");
+});
+
+it("trailing-slash date page claims the day as a journal alternate in both window and Rust", async () => {
+  const { root } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Alternate day body\n"],
+    ],
+  });
+  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  await vi.waitFor(() => expect(root.textContent).toContain("November ninth"));
+  expect(root.textContent).not.toContain("Alternate day body");
 });
 
 it("namespace macro for colliding journal title lists its Child descendant", async () => {

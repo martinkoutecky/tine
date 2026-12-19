@@ -45,6 +45,7 @@ unsafe impl GlobalAlloc for Counting {
         if COUNTING.load(Ordering::Relaxed) {
             note(layout.size() as u64);
         }
+        thread_alloc_note(layout.size() as u64);
         peak_note(layout.size() as i64);
         unsafe { System.alloc(layout) }
     }
@@ -57,6 +58,7 @@ unsafe impl GlobalAlloc for Counting {
         if COUNTING.load(Ordering::Relaxed) {
             note(new_size.saturating_sub(layout.size()) as u64);
         }
+        thread_alloc_note(new_size.saturating_sub(layout.size()) as u64);
         peak_note(new_size as i64 - layout.size() as i64);
         unsafe { System.realloc(ptr, layout, new_size) }
     }
@@ -68,6 +70,22 @@ unsafe impl GlobalAlloc for Counting {
 // stable under a loaded test binary.
 thread_local! {
     static PEAK_METER: std::cell::Cell<Option<(i64, i64)>> = const { std::cell::Cell::new(None) };
+    static THREAD_ALLOCS: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+}
+
+fn thread_alloc_note(bytes: u64) {
+    let _ = THREAD_ALLOCS.try_with(|meter| {
+        if let Some((count, total)) = meter.get() {
+            meter.set(Some((count + 1, total + bytes)));
+        }
+    });
+}
+
+fn own_allocs_of<T>(f: impl FnOnce() -> T) -> (T, u64, u64) {
+    THREAD_ALLOCS.with(|meter| meter.set(Some((0, 0))));
+    let out = f();
+    let (count, bytes) = THREAD_ALLOCS.with(|meter| meter.take().unwrap_or((0, 0)));
+    (out, count, bytes)
 }
 
 fn peak_note(delta: i64) {
@@ -652,4 +670,97 @@ fn names_table_first_build_probe() {
         );
     }
     let _ = fs::remove_file(&checkpoint);
+}
+
+/// F6: query date/timestamp bounds are resolved once before the row loop, so
+/// running a `between` query does not allocate per compared row.
+#[test]
+fn between_query_allocations_do_not_grow_with_row_count() {
+    let make_graph = |rows: usize| {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("journals")).unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        let mut body = String::new();
+        for i in 0..rows {
+            body.push_str(&format!(
+                "- Task {i}\n  SCHEDULED: <2026-06-01 Mon>\n  created-at:: 1780272000000\n"
+            ));
+        }
+        fs::write(dir.path().join("journals/2026_06_01.md"), body).unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let view = store.whole_graph_reconciled().unwrap();
+        // Warm query index and PageFacts once before measuring the fresh range queries.
+        let (warm_q, warm_v) = parse_query_text("(task TODO)", IrDialect::Og, JournalDate::today());
+        let _ = view.query_ir(
+            IrRequest::Run {
+                query: &warm_q,
+                view: &warm_v,
+                context: &ExecutionContext::none(),
+            },
+            &Default::default(),
+        );
+        (dir, store, view)
+    };
+
+    let (_small_dir, small_store, small_view) = make_graph(20);
+    let (_large_dir, large_store, large_view) = make_graph(2_000);
+    let today = JournalDate::from_ordinal(20260601);
+    let context = ExecutionContext {
+        current_page: None,
+        day: Some(today.ordinal_key()),
+    };
+
+    for (label, source, dialect) in [
+        (
+            "og between",
+            "(between 2026-01-01 2026-02-01)",
+            IrDialect::Og,
+        ),
+        (
+            "tql scheduled between",
+            "scheduled between '2026-01-01' and '2026-02-01'",
+            IrDialect::Tql,
+        ),
+        (
+            "og created-at between",
+            "(between created-at 2026-01-01 2026-02-01)",
+            IrDialect::Og,
+        ),
+    ] {
+        let (q, v) = parse_query_text(source, dialect, today);
+        assert!(!q.is_invalid(), "{label}: {:?}", q.diagnostics);
+        let run = |view: &WholeGraph| {
+            own_allocs_of(|| {
+                view.query_ir(
+                    IrRequest::Run {
+                        query: &q,
+                        view: &v,
+                        context: &context,
+                    },
+                    &Default::default(),
+                )
+                .unwrap()
+                .expect("never cancelled")
+            })
+        };
+        let (small_ans, small_allocs, small_bytes) = run(&small_view);
+        let (large_ans, large_allocs, large_bytes) = run(&large_view);
+        let matches = |ans: IrAnswer| match ans {
+            IrAnswer::Result(r) => r.matched_total.unwrap_or(0),
+            _ => panic!("expected result"),
+        };
+        assert_eq!(matches(small_ans), 0, "{label}");
+        assert_eq!(matches(large_ans), 0, "{label}");
+        assert_eq!(
+            large_allocs, small_allocs,
+            "{label}: allocations grew with rows (20 rows: {small_allocs} allocs / {small_bytes} B; 2000 rows: {large_allocs} allocs / {large_bytes} B)"
+        );
+        assert_eq!(
+            large_bytes, small_bytes,
+            "{label}: allocated bytes grew with rows (20 rows: {small_bytes} B; 2000 rows: {large_bytes} B)"
+        );
+    }
+
+    small_store.close();
+    large_store.close();
 }

@@ -308,23 +308,9 @@ pub(super) enum Holder {
     Aliases(Vec<PageId>),
 }
 
-pub(super) fn holder(
-    graph: &tine_store::WholeGraph,
-    journal_format: &tine_config::date::JournalFormat,
-    name: &str,
-) -> Holder {
+pub(super) fn holder(graph: &tine_store::WholeGraph, name: &str) -> Holder {
     let page_target = graph.resolve(&tine_names::persisted_page(name));
-    let mut files = page_target.all_claimants();
-    if journal_format.parse_stem(name).is_some() {
-        for id in graph
-            .resolve(&tine_names::persisted_journal(name))
-            .all_claimants()
-        {
-            if !files.contains(&id) {
-                files.push(id);
-            }
-        }
-    }
+    let files = page_target.all_claimants();
     if !files.is_empty() {
         return Holder::Files(files);
     }
@@ -342,15 +328,10 @@ pub(super) fn holder(
 /// only linked is not used (D-20261105-CM11, CM-R9-USED). Only a
 /// namespace name lies inside a namespace (`refs::is_namespace_name`, OG
 /// `namespace-page?`; model round 10, S15): `./x` is no child of `.`.
-pub(super) fn own_child_used(
-    graph: &tine_store::WholeGraph,
-    journal_format: &tine_config::date::JournalFormat,
-    old_key: &str,
-    new: &str,
-) -> bool {
+pub(super) fn own_child_used(graph: &tine_store::WholeGraph, old_key: &str, new: &str) -> bool {
     tine_names::is_namespace_name(new)
         && refs::normalize(new).starts_with(&format!("{old_key}/"))
-        && holder(graph, journal_format, new) != Holder::Free
+        && holder(graph, new) != Holder::Free
 }
 
 /// O4's touched names of one request (model r6; Lean `touchedNames`): the
@@ -366,7 +347,6 @@ pub(super) fn own_child_used(
 /// Nothing visits a name outside the source's namespace.
 pub(super) struct Touched<'a> {
     graph: &'a tine_store::WholeGraph,
-    journal_format: &'a tine_config::date::JournalFormat,
     old_key: &'a str,
     /// The touched names, then their images, each with its image.
     names: Vec<(String, String)>,
@@ -395,7 +375,7 @@ impl<'a> Touched<'a> {
             }
         };
         let mut touch = |name: &str, touched: &mut Vec<String>| {
-            if journal_format.parse_stem(name).is_none() {
+            if journal_format.parse_written(name).is_none() {
                 add(name, touched);
             }
         };
@@ -436,7 +416,6 @@ impl<'a> Touched<'a> {
             .collect();
         Self {
             graph,
-            journal_format,
             old_key,
             names,
         }
@@ -444,8 +423,9 @@ impl<'a> Touched<'a> {
 
     /// O4 "no touched name is contested": several files claim it.
     pub(super) fn contested(&self) -> Option<RenameBlocked> {
-        self.names.iter().find_map(|(name, _)| {
-            match holder(self.graph, self.journal_format, name) {
+        self.names
+            .iter()
+            .find_map(|(name, _)| match holder(self.graph, name) {
                 Holder::Files(files) if files.len() > 1 => {
                     let mut files: Vec<String> =
                         files.iter().map(|id| id.as_str().to_owned()).collect();
@@ -456,8 +436,7 @@ impl<'a> Touched<'a> {
                     })
                 }
                 _ => None,
-            }
-        })
+            })
     }
 
     /// O4 capture (Lean `captureClaimed`): a touched name whose image is
@@ -473,7 +452,7 @@ impl<'a> Touched<'a> {
             if key.as_str() == self.old_key || key == tine_names::page_key(image) {
                 return None;
             }
-            let claimants = match holder(self.graph, self.journal_format, image) {
+            let claimants = match holder(self.graph, image) {
                 Holder::Free => return None,
                 Holder::Files(files) if survivor.is_some_and(|s| files.contains(s)) => return None,
                 Holder::Files(files) => files,
@@ -759,7 +738,7 @@ fn plan_request(
     let journal_format = config.config.journal_format();
     // O0, O2: a day is not a rename source, by its identity (every spelling
     // the graph's one date answer accepts), wherever its file is.
-    if journal_format.parse_stem(old).is_some() {
+    if journal_format.parse_written(old).is_some() {
         return Err(RenameBlocked::Day {
             name: old.to_owned(),
         }
@@ -774,7 +753,7 @@ fn plan_request(
             let entry = inventory.0.first()?;
             if let Some(day) = entry.day.filter(|_| entry.is_journal) {
                 let day = day.date();
-                if journal_format.parse_stem(&entry.name) != Some(day) {
+                if journal_format.parse_written(&entry.name) != Some(day) {
                     return Some(day.file_stem());
                 }
             }
@@ -806,9 +785,9 @@ fn plan_request(
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {
-        !entry.is_journal && journal_format.parse_stem(&entry.name).is_none()
+        !entry.is_journal && journal_format.parse_written(&entry.name).is_none()
     };
-    let destination = holder(&graph, &journal_format, new);
+    let destination = holder(&graph, new);
     // O3 first (Lean `selectCore` before `authorize`): a name another page
     // declares as an alias is refused for every answer, naming the page it
     // opens. An alias only the source's own file declares is the source's
@@ -848,7 +827,7 @@ fn plan_request(
     }
     // CM-OWN-CHILD, M-Q6: refused for a rename and a merge alike
     // (D-20261103-CMA).
-    if own_child_used(&graph, &journal_format, &old_key, new) {
+    if own_child_used(&graph, &old_key, new) {
         return Err(RenameBlocked::OwnChild {
             old: old.to_owned(),
             new: new.to_owned(),
