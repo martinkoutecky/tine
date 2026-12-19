@@ -1057,6 +1057,10 @@ export type Opened = {
  */
 key: string, 
 /**
+ * The key's current graph-relative file path (`Spellings::spelling`).
+ */
+path: string, 
+/**
  * The opened path names the key's entry under the shared entry-identity
  * rule (B1): the window's text, read from that path, is the key's. False
  * when the path only collides with a registered entry unproved (the
@@ -1202,6 +1206,10 @@ session: number,
  * The page key.
  */
 key: string, 
+/**
+ * The key's current graph-relative file path (`Spellings::spelling`).
+ */
+path: string, 
 /**
  * The page's state, None once the host released it.
  */

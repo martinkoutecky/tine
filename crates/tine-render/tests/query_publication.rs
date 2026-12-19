@@ -919,7 +919,7 @@ fn query_leaf_assets_survive_a_move_and_budget_refusal_leaves_old_output() {
         old_html
     );
     assert!(
-        !graph.join("logseq/.tine-trash/conflicts").exists(),
+        !graph.join("logseq/.recycle").exists(),
         "asset budget fails before retirement"
     );
     request.asset_budget_bytes = None;

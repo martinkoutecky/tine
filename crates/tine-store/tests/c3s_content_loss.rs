@@ -143,10 +143,7 @@ fn f2_crash_after_undo_withdraw_keeps_old_bytes_in_recovery() {
     let reopened = Store::open(&root, Default::default()).unwrap().0;
     reopened.whole_graph().unwrap();
     assert!(!root.join("assets/A.txt").exists());
-    assert!(exists_anywhere(
-        &root.join("logseq/.tine-trash/conflicts"),
-        b"- old A\n"
-    ));
+    assert!(exists_anywhere(&root.join("logseq/.recycle"), b"- old A\n"));
     reopened.close();
     let _ = fs::remove_dir_all(&root);
 }
@@ -175,7 +172,7 @@ fn f2_completed_undo_restores_old_bytes_and_leaves_no_staged_copy() {
         "- old A\n"
     );
     assert!(!exists_anywhere(
-        &root.join("logseq/.tine-trash"),
+        &root.join("logseq/.recycle"),
         b"- old A\n"
     ));
     store.close();

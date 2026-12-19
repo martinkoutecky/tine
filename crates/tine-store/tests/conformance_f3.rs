@@ -41,7 +41,7 @@ pub(super) fn restore_recovery(root: &Path, reported: &[PathBuf]) -> Vec<PathBuf
     let root = fs::canonicalize(root).unwrap();
     assert_eq!(reported.len(), 2, "restore must report both recovery roots");
     let mut roots = Vec::new();
-    for parent in ["logseq/.tine-trash", "assets/.tine-restore-recovery"] {
+    for parent in ["logseq/.recycle", "assets/.tine-restore-recovery"] {
         let matches: Vec<_> = reported
             .iter()
             .filter(|dir| dir.parent() == Some(root.join(parent).as_path()))
@@ -80,7 +80,7 @@ pub(super) fn restore_recovery(root: &Path, reported: &[PathBuf]) -> Vec<PathBuf
 pub(super) fn discover_restore_recovery(root: &Path) -> Vec<PathBuf> {
     let root = fs::canonicalize(root).unwrap();
     let mut roots = Vec::new();
-    for entry in fs::read_dir(root.join("logseq/.tine-trash")).unwrap() {
+    for entry in fs::read_dir(root.join("logseq/.recycle")).unwrap() {
         let entry = entry.unwrap();
         let name = entry.file_name();
         if restore_id(name.to_str().unwrap()) && entry.file_type().unwrap().is_dir() {
@@ -124,7 +124,7 @@ fn custody_rejects_undeclared_retained_bytes() {
         "undeclared hidden bytes counted as custody"
     );
     // Positive control: the same payload in contract conflict trash counts.
-    let declared = root.join("logseq/.tine-trash/conflicts");
+    let declared = root.join("logseq/.recycle");
     fs::create_dir_all(&declared).unwrap();
     fs::write(declared.join("old.md"), b"displaced baseline").unwrap();
     conserved(
@@ -143,7 +143,7 @@ fn restore_custody_rejects_undeclared_roots_and_checks_all_displaced_inputs() {
     let root = fs::canonicalize(dir.path()).unwrap();
     let id = "2026-10-23_12-34-56-pre-restore-extras-123-0";
     let reported = [
-        root.join("logseq/.tine-trash").join(id),
+        root.join("logseq/.recycle").join(id),
         root.join("assets/.tine-restore-recovery").join(id),
     ];
     for path in &reported {

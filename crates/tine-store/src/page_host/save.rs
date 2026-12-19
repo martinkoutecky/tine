@@ -447,13 +447,9 @@ impl<F: HostIo> Host<F> {
             SavePhase::Marker => {
                 // One fresh identity names both the marker and its payload.
                 let id = uuid::Uuid::new_v4().simple().to_string();
-                let filename = std::path::Path::new(&key).file_name().unwrap();
                 let marker = drafts::Marker {
                     page: key.clone(),
-                    payload: tine_files::atomic_file::prefixed_name(
-                        &format!("{id}__"),
-                        &filename.to_string_lossy(),
-                    ),
+                    payload: self.fs.trash_payload(&key, &id),
                 };
                 let name = format!("{id}.tcm");
                 match self

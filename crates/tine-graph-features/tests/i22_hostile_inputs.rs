@@ -64,7 +64,7 @@ fn anonymized_graph_depth_probe_when_requested() {
             ) {
                 let source = fs::read_to_string(entry.path()).unwrap();
                 assert!(
-                    tine_store::parse_input_depth_within_limit(&source),
+                    tine_store::model::parse_input_depth_within_limit(&source),
                     "anonymized graph page was refused: {}",
                     entry.path().display()
                 );
@@ -442,7 +442,7 @@ fn benign_page_at_depth_cap() {
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::create_dir_all(root.join("journals")).unwrap();
     let source = at_cap_outline("LEAF needle");
-    assert!(tine_store::parse_input_depth_within_limit(&source));
+    assert!(tine_store::model::parse_input_depth_within_limit(&source));
     let path = root.join("pages/Deep.md");
     fs::write(&path, &source).unwrap();
     fs::write(

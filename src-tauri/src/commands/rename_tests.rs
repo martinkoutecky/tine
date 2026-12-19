@@ -862,7 +862,7 @@ fn a_failed_config_write_after_the_files_moved_reaches_the_window_as_the_rename(
     std::fs::create_dir_all(dir.join("pages")).unwrap();
     // The page operation's trash chain exists and stays writable; only
     // `logseq/` itself refuses the config transaction's new file.
-    std::fs::create_dir_all(dir.join("logseq/.tine-trash/pages")).unwrap();
+    std::fs::create_dir_all(dir.join("logseq/.recycle")).unwrap();
     let config = "{:file/name-format :triple-lowbar\n :default-home {:page \"Start\"}}\n";
     std::fs::write(dir.join("logseq/config.edn"), config).unwrap();
     std::fs::write(dir.join("pages/Start.md"), "- home body\n").unwrap();
