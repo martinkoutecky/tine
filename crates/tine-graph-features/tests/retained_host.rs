@@ -28,16 +28,13 @@ fn an_unusable_journal_trash_names_the_recovery_location() {
         "journal-trash-location",
         &[("journals/2026_06_20.md", "- keep\n")],
     );
-    fs::write(root.join("logseq/.tine-trash"), "not a directory").unwrap();
+    fs::write(root.join("logseq/.recycle"), "not a directory").unwrap();
     let app = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let host = PageHost::start_for_tests(&store, app.path()).unwrap();
     let error = journals::trash_journal_file(&store, &host, "2026_06_20.md").unwrap_err();
-    assert!(
-        error.to_string().contains("logseq/.tine-trash/pages"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("logseq/.recycle"), "{error}");
     assert_eq!(
         fs::read(root.join("journals/2026_06_20.md")).unwrap(),
         b"- keep\n"

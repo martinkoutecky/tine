@@ -104,8 +104,8 @@ context-menu-ui-couldn-t-save-its-on-disk-file-was-not = 无法保存“{ $name 
 context-menu-ui-has-an-unresolved-save-conflict-this-is-the-file = “{ $name }”有未解决的保存冲突。此处显示的是磁盘文件的当前内容，未保存的更改会保留在 Tine 中，直到你解决冲突。
 
 context-menu-ui-delete-the-file-moves-to-the-graph-s-tine = { $unsaved ->
-    [discard] 删除“{ $name }”吗？文件将移入图谱的 .tine-trash 文件夹。未保存的更改也会被丢弃。
-   *[none] 删除“{ $name }”吗？文件将移入图谱的 .tine-trash 文件夹。
+    [discard] 删除“{ $name }”吗？文件将移入图谱的 .recycle 文件夹。未保存的更改也会被丢弃。
+   *[none] 删除“{ $name }”吗？文件将移入图谱的 .recycle 文件夹。
     }
 
 context-menu-ui-deleted = 已删除“{ $name }”

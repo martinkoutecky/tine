@@ -243,7 +243,7 @@ describe("Concord winner hydration (master ba80a151e9a2)", () => {
     vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id, request) => {
       const key = request.path ?? dto.id;
       queueMicrotask(() => host.deliver({ key, page: mailPage(7, dto), answer: { id, version: 7, took: false, outcome: { kind: "applied" } } }));
-      return { key, baselineEntry: true };
+      return { key, path: key, baselineEntry: true };
     });
   }
 

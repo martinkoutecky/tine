@@ -209,7 +209,7 @@ it("names the Tine line, alone or with the Syncthing line, in the same status li
   }));
   let view = mount();
   await vi.waitFor(() => expect(view.root.textContent).toContain("Tine added logseq/.tine-* to /graph/.gitignore"));
-  expect(view.root.textContent).toContain("takes copies of those files out of git (not off the disk)");
+  expect(view.root.textContent).toContain("takes copies of logseq/.tine-* files out of git (not off the disk)");
   expect(Array.from(view.root.querySelectorAll("[role=status]"), el => el.textContent).join("")).not.toContain(".syncthing.*");
   view.dispose(); document.body.innerHTML = "";
 
@@ -233,6 +233,31 @@ it("names the Tine line, alone or with the Syncthing line, in the same status li
   view = mount();
   await vi.waitFor(() => expect(view.root.textContent).toContain("couldn't confirm adding logseq/.tine-*"));
   expect(view.root.textContent).toContain("Tine's own files are still excluded from its commits");
+  view.dispose(); document.body.innerHTML = "";
+
+  // F4: upgraded autocommit graph receiving only logseq/.recycle, plus all-3 hint text.
+  status.mockResolvedValue(repo({
+    policy: "commit", last: {
+      committed_at: null, commit: null, refused: null, stale_lock: null,
+      gitignore_added: "/graph/.gitignore", gitignore_lines: ["logseq/.recycle"],
+    },
+  }));
+  view = mount();
+  await vi.waitFor(() => expect(view.root.textContent).toContain("Tine added logseq/.recycle to /graph/.gitignore."));
+  expect(view.root.textContent).toContain("Tine adds .syncthing.*, logseq/.tine-* and logseq/.recycle to the graph's .gitignore");
+  const recycleStatus = Array.from(view.root.querySelectorAll("[role=status]"), el => el.textContent).join("");
+  expect(recycleStatus).not.toContain(".syncthing.*");
+  expect(recycleStatus).not.toContain("logseq/.tine-*");
+  view.dispose(); document.body.innerHTML = "";
+
+  status.mockResolvedValue(repo({
+    policy: "commit", last: {
+      committed_at: null, commit: null, refused: null, stale_lock: null,
+      gitignore_added: "/graph/.gitignore", gitignore_lines: [".syncthing.*", "logseq/.tine-*", "logseq/.recycle"],
+    },
+  }));
+  view = mount();
+  await vi.waitFor(() => expect(view.root.textContent).toContain("Tine added .syncthing.*, logseq/.tine-*, and logseq/.recycle to /graph/.gitignore."));
   view.dispose();
 });
 

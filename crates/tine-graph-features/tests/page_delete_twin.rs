@@ -157,7 +157,7 @@ fn a_file_delete_at_a_stale_revision_or_outside_the_pages_refuses_and_writes_not
         fs::read_to_string(root.path().join(WINNER)).unwrap(),
         WINNER_BYTES
     );
-    assert!(!root.path().join("logseq/.tine-trash").exists());
+    assert!(!root.path().join("logseq/.recycle").exists());
 }
 
 /// A twin outside the configured pages and journals folders (the graph root, another folder) is a page file too:

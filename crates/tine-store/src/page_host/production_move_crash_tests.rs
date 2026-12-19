@@ -140,7 +140,7 @@ fn a_day_move_killed_at_each_write_boundary_reopens_with_every_note() {
                 "{phase:?} {n}"
             );
             // Cold relaunch on the same app data; save what it restored.
-            let trash = graph.join("logseq/.tine-trash/pages");
+            let trash = graph.join("logseq/.recycle");
             let io = ProductionIo::attach(&graph, &root.join("app"), "test-graph", &trash);
             let locks = ["a.md", "b.md", "c.md"]
                 .into_iter()

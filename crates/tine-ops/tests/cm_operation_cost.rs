@@ -103,7 +103,7 @@ fn measure_in(
             .unwrap();
     }
     if trash == Trash::Settled {
-        let folder = root.join("logseq/.tine-trash/pages");
+        let folder = root.join("logseq/.recycle");
         fs::create_dir_all(&folder).unwrap();
         // Innermost first: setting a directory's time does not touch its
         // parent's, but creating an entry does.

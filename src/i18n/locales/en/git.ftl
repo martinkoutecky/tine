@@ -12,7 +12,7 @@ git-settings-sync-heading = Sync
 git-settings-sync-hint = Sync pulls and pushes the branch's upstream, on demand with Sync now or automatically after each commit and once per interval. Tine never merges, rebases or force-pushes.
 git-settings-ignore-heading = Ignored files
 git-settings-search-hint = { git-settings-sync-hint } { git-settings-ignore-hint }
-git-settings-ignore-hint = Tine's commits leave out files git ignores. Once per device, Tine adds .syncthing.* and logseq/.tine-* to the graph's .gitignore and takes copies of those files out of git (not off the disk). If you delete a line, Tine won't add it back on this device. Syncthing conflict copies are still committed unless your own rules ignore them.
+git-settings-ignore-hint = Tine's commits leave out files git ignores. Once per device, Tine adds .syncthing.*, logseq/.tine-* and logseq/.recycle to the graph's .gitignore and takes copies of logseq/.tine-* files out of git (not off the disk); files a repository already tracks in logseq/.recycle stay tracked. If you delete a line, Tine won't add it back on this device. Syncthing conflict copies are still committed unless your own rules ignore them.
 git-settings-not-available = Git is not available on this device yet.
 git-settings-not-a-repository = This graph isn't in a git repository. You can create one here to keep its history.
 
@@ -38,23 +38,30 @@ git-settings-repack-deferred = Git cleanup is waiting; commits continue. Tine wi
 git-settings-stale-lock = { $path } has been held for over 30 minutes; a git program may have crashed. Remove it once no git command is running.
 git-settings-load-failed = Couldn't load git settings: { $error }
 git-settings-save-failed = Couldn't change git settings: { $error }
+git-settings-ignore-list =
+    { $count ->
+        [1] { $last }
+        [2] { $init } and { $last }
+       *[other] { $init }, and { $last }
+    }
 git-settings-ignore-added =
     { $which ->
-        [tine] Tine added logseq/.tine-* to { $path } to keep its own files for this device, such as its trash, out of git, so devices syncing one repository don't stop at a deleted page. Copies already in git are removed from it, not from disk, in a separate Tine commit. You can remove the line; Tine won't add it again on this device and still leaves those files out of its commits.
-        [both] Tine added .syncthing.* and logseq/.tine-* to { $path } to keep Syncthing's temporary files and Tine's own files for this device, such as its trash, out of git. Copies already in git are removed from it, not from disk, in a separate Tine commit. You can remove the lines; Tine won't add them again on this device. Conflict copies are still committed unless your own rules ignore them.
-       *[syncthing] Tine added .syncthing.* to { $path } to keep Syncthing's temporary files out of git. You can remove the line; Tine won't add it again on this device. Conflict copies are still committed unless your own rules ignore them.
+        [tine] Tine added { git-settings-ignore-list } to { $path } to keep its own files for this device, such as its trash, out of git, so devices syncing one repository don't stop at a deleted page. Tine's own per-device files already in git are removed from it, not from disk, in a separate Tine commit; files in logseq/.recycle that git already tracks stay tracked. { $count ->
+            [one] You can remove the line; Tine won't add it again on this device and still leaves those files out of its commits.
+           *[other] You can remove the lines; Tine won't add them again on this device and still leaves those files out of its commits.
+        }
+        [both] Tine added { git-settings-ignore-list } to { $path } to keep Syncthing's temporary files and Tine's own files for this device, such as its trash, out of git. Tine's own per-device files already in git are removed from it, not from disk, in a separate Tine commit; files in logseq/.recycle that git already tracks stay tracked. You can remove the lines; Tine won't add them again on this device. Conflict copies are still committed unless your own rules ignore them.
+       *[syncthing] Tine added { git-settings-ignore-list } to { $path } to keep Syncthing's temporary files out of git. You can remove the line; Tine won't add it again on this device. Conflict copies are still committed unless your own rules ignore them.
     }
-git-settings-ignore-status =
-    { $which ->
-        [tine] Tine added logseq/.tine-* to { $path }.
-        [both] Tine added .syncthing.* and logseq/.tine-* to { $path }.
-       *[syncthing] Tine added .syncthing.* to { $path }.
-    }
+git-settings-ignore-status = Tine added { git-settings-ignore-list } to { $path }.
 git-settings-ignore-failed =
     { $which ->
-        [tine] Tine couldn't confirm adding logseq/.tine-* to the graph's .gitignore. Tine's own files are still excluded from its commits. Check the file and add the line yourself if you want other git tools to ignore them too.
-        [both] Tine couldn't confirm adding .syncthing.* and logseq/.tine-* to the graph's .gitignore. Temporary files and Tine's own files are still excluded from Tine's commits. Check the file and add the lines yourself if you want other git tools to ignore them too.
-       *[syncthing] Tine couldn't confirm adding .syncthing.* to the graph's .gitignore. Temporary files are still excluded from Tine's commits. Check the file and add the line yourself if you want other git tools to ignore them too.
+        [tine] Tine couldn't confirm adding { git-settings-ignore-list } to the graph's .gitignore. Tine's own files are still excluded from its commits. { $count ->
+            [one] Check the file and add the line yourself if you want other git tools to ignore them too.
+           *[other] Check the file and add the lines yourself if you want other git tools to ignore them too.
+        }
+        [both] Tine couldn't confirm adding { git-settings-ignore-list } to the graph's .gitignore. Temporary files and Tine's own files are still excluded from Tine's commits. Check the file and add the lines yourself if you want other git tools to ignore them too.
+       *[syncthing] Tine couldn't confirm adding { git-settings-ignore-list } to the graph's .gitignore. Temporary files are still excluded from Tine's commits. Check the file and add the line yourself if you want other git tools to ignore them too.
     }
 git-settings-remote = Remote: { $name } ({ $url })
 git-settings-sync-unusable = Tine can't sync here: { $message }

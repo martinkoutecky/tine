@@ -298,7 +298,7 @@ fn dirty(repo: &Repository) -> Vec<String> {
         .unwrap()
         .iter()
         .filter_map(|e| e.path().ok().map(str::to_string))
-        .filter(|p| !p.starts_with("logseq/.tine-"))
+        .filter(|p| !p.starts_with("logseq/.tine-") && !p.starts_with("logseq/.recycle/"))
         .collect()
 }
 
@@ -313,8 +313,8 @@ fn remove_lock(repo: &Repository) {
     std::fs::remove_file(repo.path().join("index.lock")).unwrap();
 }
 
-fn trashed(graph: &Graph, kind: &str, name: &str) -> bool {
-    std::fs::read_dir(graph.root.join("logseq/.tine-trash").join(kind))
+fn trashed(graph: &Graph, _kind: &str, name: &str) -> bool {
+    std::fs::read_dir(graph.root.join("logseq/.recycle"))
         .map(|dir| {
             dir.flatten()
                 .any(|e| e.file_name().to_string_lossy().ends_with(name))

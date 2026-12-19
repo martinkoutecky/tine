@@ -50,7 +50,30 @@ fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
         .join(test)
         .join(case);
     let actual = disk_tree(root);
-    let expected = disk_tree(&fixture);
+    let mut expected: Vec<(String, Vec<u8>)> = disk_tree(&fixture)
+        .into_iter()
+        .map(|(path, bytes)| {
+            if let Some((_, leaf)) = path
+                .strip_prefix("logseq/.tine-trash/")
+                .and_then(|rest| rest.split_once("__"))
+            {
+                let mapped = if leaf == "child.md" && case == "namespace" {
+                    "pages_a___child.md".to_owned()
+                } else {
+                    let folder = if test.starts_with("journal_clients_") || leaf == "Loose.md" {
+                        "journals"
+                    } else {
+                        "pages"
+                    };
+                    format!("{folder}_{leaf}")
+                };
+                (format!("logseq/.recycle/__{mapped}"), bytes)
+            } else {
+                (path, bytes)
+            }
+        })
+        .collect();
+    expected.sort();
     for (index, (path, bytes)) in expected.iter().enumerate() {
         match actual.get(index) {
             Some((found_path, found)) if found_path == path => {
@@ -101,9 +124,9 @@ fn disk_tree(root: &std::path::Path) -> Vec<(String, Vec<u8>)> {
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/");
-                if rel.contains("/.tine-trash/") {
-                    if let Some((prefix, name)) = rel.rsplit_once("__") {
-                        if let Some((parent, _)) = prefix.rsplit_once('/') {
+                if rel.contains("/.recycle/") {
+                    if let Some((parent, file)) = rel.rsplit_once('/') {
+                        if let Some((_, name)) = file.split_once("__") {
                             rel = format!("{parent}/__{name}");
                         }
                     }
@@ -1425,7 +1448,7 @@ fn old_vs_new_matrix_on_identical_fixtures() {
     assets::trash_asset(&store, "photo.png").unwrap();
     assert!(!a.join("assets/photo.png").exists());
     let trash_payloads = |root: &PathBuf| {
-        let mut files = fs::read_dir(root.join("logseq/.tine-trash/assets"))
+        let mut files = fs::read_dir(root.join("logseq/.recycle"))
             .unwrap()
             .map(|entry| {
                 let entry = entry.unwrap();
@@ -1441,7 +1464,7 @@ fn old_vs_new_matrix_on_identical_fixtures() {
     };
     assert_eq!(
         format!("{:?}", trash_payloads(&a)),
-        "[(\"photo.png\", [111, 110, 101])]"
+        "[(\"assets_photo.png\", [111, 110, 101])]"
     );
 
     for (index, bytes) in [b"first".as_slice(), b"second".as_slice()]
@@ -1502,7 +1525,7 @@ fn trash_retries_external_write_without_losing_its_bytes() {
     store.inject_fault(FaultPoint::Stage2Mismatch);
     assets::trash_asset(&store, "throwaway").unwrap();
     assert!(!root.join("assets/throwaway").exists());
-    let trash = root.join("logseq/.tine-trash/assets");
+    let trash = root.join("logseq/.recycle");
     assert!(fs::read_dir(trash)
         .unwrap()
         .flatten()
@@ -1598,11 +1621,9 @@ fn asset_error_names_the_absolute_trash_location() {
     let (a, store) = fixture("trash-display");
     let shown = assets::error_for_user(
         &store,
-        std::io::Error::other("could not create trash directory logseq/.tine-trash/assets: x"),
+        std::io::Error::other("could not create trash directory logseq/.recycle: x"),
     );
-    let trash = fs::canonicalize(&a)
-        .unwrap()
-        .join("logseq/.tine-trash/assets");
+    let trash = fs::canonicalize(&a).unwrap().join("logseq/.recycle");
     assert_eq!(
         shown,
         format!("could not create trash directory {}: x", trash.display())
@@ -1614,7 +1635,7 @@ fn blocked_trash_keeps_asset_and_legacy_error_text() {
     let _integration_guard = crate::integration_lock();
     let (a, store) = fixture("blocked-new");
     fs::create_dir_all(a.join("logseq")).unwrap();
-    fs::write(a.join("logseq/.tine-trash"), b"blocked").unwrap();
+    fs::write(a.join("logseq/.recycle"), b"blocked").unwrap();
     fs::write(a.join("assets/photo.png"), b"safe").unwrap();
     store.refresh(tine_store::Depth::Stamps).unwrap();
     let new_error = assets::trash_asset(&store, "photo.png")
@@ -1628,14 +1649,12 @@ fn blocked_trash_keeps_asset_and_legacy_error_text() {
     #[cfg(unix)]
     assert_eq!(
         new_error,
-        "could not create trash directory logseq/.tine-trash/assets: Not a directory (os error 20)"
+        "could not create trash directory logseq/.recycle: Not a directory (os error 20)"
     );
     #[cfg(not(unix))]
     assert!(
         new_error.starts_with("could not create trash directory ")
-            && new_error
-                .replace('\\', "/")
-                .contains("logseq/.tine-trash/assets"),
+            && new_error.replace('\\', "/").contains("logseq/.recycle"),
         "{new_error}"
     );
 }

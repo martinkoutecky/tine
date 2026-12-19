@@ -132,6 +132,7 @@ interface Acquisition {
 interface Page {
   name: string;
   key: string | null;
+  path: string | null;
   /** The host holds the page for this window (model `on`). */
   on: boolean;
   /** The host version the window's text is authored on (model `bv`); null: none. */
@@ -402,6 +403,14 @@ export class HostClient {
     return this.pages.get(name)?.key ?? null;
   }
 
+  pathOf(name: string): string | null {
+    return this.pages.get(name)?.path ?? null;
+  }
+
+  pathOfKey(key: string): string | null {
+    return this.byKey.get(key)?.path ?? null;
+  }
+
   isOpen(name: string): boolean {
     return !!this.pages.get(name)?.on;
   }
@@ -601,7 +610,7 @@ export class HostClient {
    * submit due now, and return once the answered version is published. */
   async createPage(name: string, dto: PageDto,
     options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number }; requireExpected?: boolean } = {}):
-    Promise<{ kind: "created"; key: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
+    Promise<{ kind: "created"; key: string; path: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
       | { kind: "refused"; refusal: Refusal | null }> {
     if (options.at && !this.creationSlotMatches(name, options.at.path, true))
       return { kind: "refused", refusal: "conflict" };
@@ -619,8 +628,8 @@ export class HostClient {
       const expected = options.expected ?? { kind: "no-file" };
       const current = sameToken(disk, expected);
       if (!current && (!options.expected || options.requireExpected)) return { kind: "exists" };
-      // The page is held in the format of the file its key names (ORG-CREATED-FORMAT).
-      const held = inFileFormat(dto, page.key!);
+      // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
+      const held = inFileFormat(dto, page.path!);
       this.doc.install(name, { kind: "page", dto: held });
       page.editSeq += 1;
       this.editClock += 1;
@@ -630,16 +639,16 @@ export class HostClient {
       const version = page.needed;
       await this.saveNow([page.key!]);
       return await this.published([{ key: page.key!, version }])
-        ? { kind: "created", key: page.key!, version } : { kind: "unpublished" };
+        ? { kind: "created", key: page.key!, path: page.path!, version } : { kind: "unpublished" };
     } finally {
       release();
     }
   }
 
   creationSlotMatches(name: string, path: string, opening = false): boolean {
-    const key = this.pages.get(name)?.key;
-    if (key !== path && !(opening && !key)) return false;
-    for (const slot of this.pages.values()) if (slot.name !== name && slot.key === path) return false;
+    const slotPath = this.pages.get(name)?.path;
+    if (slotPath !== path && !(opening && !slotPath)) return false;
+    for (const slot of this.pages.values()) if (slot.name !== name && slot.path === path) return false;
     return true;
   }
 
@@ -793,6 +802,7 @@ export class HostClient {
       return;
     }
     if (page.phase.kind === "sending") { page.stash.push(mail); return; }
+    page.path = mail.path;
     const answer = mail.answer;
     if (answer && page.phase.kind === "inFlight" && answer.id === page.phase.id) this.answer(page, mail);
     else this.push(page, mail);
@@ -906,7 +916,7 @@ export class HostClient {
   private state(name: string): Page {
     let page = this.pages.get(name);
     if (!page) {
-      page = { name, key: null, on: false, version: null, editSeq: 0, sentSeq: 0, phase: { kind: "idle" }, stash: [],
+      page = { name, key: null, path: null, on: false, version: null, editSeq: 0, sentSeq: 0, phase: { kind: "idle" }, stash: [],
         baseline: null, observed: null, notice: null, held: null, needed: null, pending: new PendingBases(), reviewBase: null, waited: null, waiting: null, retry: null, refusal: null, refs: new Set(),
         kinds: [], timer: null, burst: null, waiters: [], answered: [], watches: [] };
       this.pages.set(name, page);
@@ -947,6 +957,7 @@ export class HostClient {
       if (this.pages.get(page.name) !== page || page.phase.kind !== "sending" || page.phase.id !== id) return;
       if ("reason" in reply) { this.admitted(page, id, reply); return; }
       page.key = reply.key;
+      page.path = reply.path;
       if (page.baseline) page.baseline.entry = reply.baselineEntry;
       this.byKey.set(reply.key, page);
       const mine = this.unrouted.filter((mail) => mail.key === reply.key);
@@ -1110,6 +1121,7 @@ export class HostClient {
     page.on = false;
     if (page.key) this.byKey.delete(page.key);
     page.key = null;
+    page.path = null;
     page.version = null;
   }
 

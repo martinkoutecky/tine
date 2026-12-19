@@ -65,7 +65,7 @@ fn recovery_has(root: &Path, expected: &[u8]) -> bool {
             }
         })
     }
-    walk(&root.join("logseq/.tine-trash"), expected)
+    walk(&root.join("logseq/.recycle"), expected)
         || walk(&root.join("assets/.tine-restore-recovery"), expected)
 }
 #[test]

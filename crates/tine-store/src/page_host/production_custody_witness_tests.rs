@@ -286,7 +286,7 @@ fn a_launch_without_decided_sources_takes_no_witness_evidence() {
     use crate::watch::DIRECTORY_IDENTITIES as DIR_IDS;
     let root = tempfile::tempdir().unwrap();
     let (graph, app) = (root.path().join("graph"), root.path().join("app"));
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&app).unwrap();
     let mut pages = BTreeSet::new();
     for dir in ["a", "b/c", "d"] {
@@ -434,7 +434,7 @@ fn launch_witness_cost_for_1000_pairs_under_4_directories() {
     use crate::page_host::production::DIR_SYNCS;
     let root = tempfile::tempdir().unwrap();
     let (graph, app) = (root.path().join("graph"), root.path().join("app"));
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&app).unwrap();
     let mut pages = BTreeSet::new();
     let mut sources = Vec::new();

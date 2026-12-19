@@ -217,7 +217,7 @@ fn a_failed_config_write_after_the_page_files_moved_reports_the_rename() {
     fs::write(dir.join("pages/Ref.md"), "- see [[Start]]\n").unwrap();
     // The page operation's trash chain exists and stays writable; only
     // `logseq/` itself refuses the config transaction's new file.
-    fs::create_dir_all(dir.join("logseq/.tine-trash/pages")).unwrap();
+    fs::create_dir_all(dir.join("logseq/.recycle")).unwrap();
     let store = open(&dir);
     let logseq = dir.join("logseq");
     fs::set_permissions(&logseq, fs::Permissions::from_mode(0o555)).unwrap();
