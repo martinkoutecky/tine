@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
-import { CaptureCtx, Editor, type CaptureApi } from "./BlockView";
+import { CaptureCtx, type CaptureApi } from "./BlockView";
+import { Editor } from "../editor/ClassicBlockEditor";
 import { backend } from "../backend";
 import { blockProperty, isDirty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

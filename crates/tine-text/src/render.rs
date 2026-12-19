@@ -76,7 +76,11 @@ pub fn visit_visible_tags(
             Block::FootnoteDef { inline, .. } if include_footnotes => inline,
             _ => continue,
         };
-        visit_inline_tags(inlines, &mut visit);
+        visit_inlines(inlines, |inline| {
+            if let Inline::Tag { children, span } = inline {
+                visit(&tag_text(children), *span);
+            }
+        });
     }
 }
 
@@ -86,21 +90,30 @@ pub(crate) fn tag_text(children: &[Inline]) -> String {
     name
 }
 
+/// Visit every inline node in pre-order iteratively (stack-safe). The one
+/// inline-container traversal shared by tag, macro and reference readers.
 #[cfg_attr(target_arch = "wasm32", inline(never))]
-fn visit_inline_tags(inlines: &[Inline], visit: &mut impl FnMut(&str, Option<Span>)) {
-    for inline in inlines {
-        let children = match inline {
-            Inline::Tag { children, span } => {
-                visit(&tag_text(children), *span);
-                children
+pub(crate) fn visit_inlines<'a>(nodes: &'a [Inline], mut visit: impl FnMut(&'a Inline)) {
+    let mut stack = vec![nodes];
+    while let Some(mut slice) = stack.pop() {
+        while let Some((inline, rest)) = slice.split_first() {
+            visit(inline);
+            slice = rest;
+            let children = match inline {
+                Inline::Link { label, .. } => label.as_slice(),
+                Inline::Tag { children, .. }
+                | Inline::Emphasis { children, .. }
+                | Inline::Subscript { children, .. }
+                | Inline::Superscript { children, .. } => children.as_slice(),
+                _ => &[],
+            };
+            if !children.is_empty() {
+                if !slice.is_empty() {
+                    stack.push(slice);
+                }
+                slice = children;
             }
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. } => children,
-            Inline::Link { label, .. } => label,
-            _ => continue,
-        };
-        visit_inline_tags(children, visit);
+        }
     }
 }
 

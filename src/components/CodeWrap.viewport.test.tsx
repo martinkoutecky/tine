@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
-import { captureReadingViewport } from "../render/readingViewportAnchor";
+import { captureReadingViewport } from "../navigation/readingViewportAnchor";
 import { registerWindow } from "../windowRealm";
 
 afterEach(() => {

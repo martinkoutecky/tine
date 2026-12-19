@@ -5,20 +5,10 @@
 //! with no edit, would publish). No lock, no disk, no graph cache.
 
 use super::*;
-use tine_text::page_header::{header_root, promotable_first_root};
-use tine_text::{layout_retention, line_endings};
+use tine_text::layout_retention::{self, SaveError};
 
 #[cfg(test)]
 mod tests;
-
-/// Count one whole-document serialization (a layout-retaining render or a
-/// whole-page serializer run).
-fn counted_serialization() {
-    #[cfg(test)]
-    tine_text::doc::counted_serialization();
-    #[cfg(all(not(test), feature = "test-faults"))]
-    tine_base::cost_counters::save_serialization();
-}
 
 /// How a page save's content firewalls refuse ([`guarded_save`]).
 pub(crate) enum Guard {
@@ -145,34 +135,16 @@ pub(super) fn save_content(
     path: &Path,
     base: Option<(&str, &Document, &doc::SerializeOpts)>,
 ) -> io::Result<(String, Document)> {
-    let existing = base.map(|(source, _, _)| source);
     let old = base.map(|(_, old, _)| old);
-    let default_opts = doc::SerializeOpts::default();
-    let opts = base.map_or(&default_opts, |(_, _, opts)| opts);
-    let format = Format::from_path(path);
-    let dto_is_org = format.is_org();
-    // Data-preservation firewall for page-header properties (GH #163).
-    // A frontend/store bug once reclassified a suffix of the page pre-block
-    // as the first outline block (`A::` stayed in the header while `B::` and
-    // `C::` were serialized as `- B::` / indented continuation text).  The
-    // string helper used by the gear panel was correct, so helper tests could
-    // not protect the actual DTO -> disk boundary.  No Tine editing command
-    // intentionally moves an existing page-header property line into the
-    // outline; promotion keeps property lines in the pre-block.  Refuse both
-    // normal and force writes that do so, leaving the original bytes intact.
-    let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
+    let dto_is_org = Format::from_path(path).is_org();
     if let Some(existing_doc) = old {
-        // A nonempty disk preamble is authoritative. If a contradictory DTO
-        // drops it while presenting a first-root header candidate, refusing
-        // the save is safer than either overwriting the preamble or silently
-        // keeping the candidate as a bullet. The same validator protects
-        // the Store-backed keep-mine path.
+        let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
         if existing_doc
             .pre_block
             .as_deref()
             .is_some_and(|pre| !pre.is_empty())
             && doc.pre_block.as_deref().unwrap_or("").is_empty()
-            && header_root(first)
+            && tine_text::page_header::header_root(first)
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -186,73 +158,13 @@ pub(super) fn save_content(
             ));
         }
     }
-    // Match OG's pre-block serialization decision at one native boundary:
-    // a genuinely headerless Markdown page may author a qualifying first
-    // root through the ordinary editor, but the persisted/cache shape is an
-    // unbulleted page header. Existing nonempty preambles were rejected above.
-    if old
-        .and_then(|p| p.pre_block.as_deref())
-        .unwrap_or("")
-        .is_empty()
-        && promotable_first_root(doc.pre_block.as_deref(), first, dto_is_org)
-    {
-        doc.pre_block = Some(doc.roots.remove(0).raw().to_owned());
-    }
-    let (content, mut parsed) = match format {
-        Format::Md => {
-            let retained = existing
-                .zip(old)
-                .and_then(|(source, old)| layout_retention::serialize(&doc, source, old, opts));
-            // Retained lines carry their own terminators; only a
-            // whole-page rewrite takes the file's convention.
-            let (mut content, reparsed) = retained.unwrap_or_else(|| {
-                counted_serialization();
-                let content = line_endings::restore(doc::serialize_with(&doc, opts), existing);
-                let (parsed, _) = parse_page(format, &content, false);
-                (content, parsed)
-            });
-            if let Some(e) = existing {
-                if e != content && old == Some(&reparsed) {
-                    content = e.to_string(); // A5
-                }
-            }
-            (content, reparsed)
-        }
-        Format::Org => {
-            // Corruption firewall: never write a .org file Tine cannot
-            // reproduce byte-for-byte. Such a page is served read-only (the
-            // editor blocks edits), but defend the write path too — a stale
-            // editor or a direct save must not rewrite it. The org model is
-            // LF-canonical and its bodies are verbatim, so the serializer is
-            // byte-exact up to line terminators, which
-            // `layout_retention::restore_org` puts back line by line (K01a).
-            let mut round_trip = None;
-            if let Some((e, old)) = existing.zip(old) {
-                counted_serialization();
-                let serialized = tine_text::org::serialize_org_detect(old, Some(e));
-                if serialized != tine_text::doc::normalize_line_endings(e) {
-                    return Err(io::Error::new(
-                        io::ErrorKind::PermissionDenied,
-                        "org file is read-only (does not round-trip)",
-                    ));
-                }
-                // The serializer reads only what document equality compares
-                // (pre-block, raw text, children): an unchanged document's
-                // bytes are the firewall's.
-                round_trip = (*old == doc).then_some(serialized);
-            }
-            let content = round_trip.unwrap_or_else(|| {
-                counted_serialization();
-                tine_text::org::serialize_org_detect(&doc, existing)
-            });
-            let content = match existing.zip(old) {
-                Some((source, old)) => layout_retention::restore_org(content, &doc, source, old),
-                None => content,
-            };
-            let (parsed, _) = parse_page(format, &content, false);
-            (content, parsed)
-        }
-    };
+    let (content, mut parsed) =
+        layout_retention::save_page(&mut doc, dto_is_org, base).map_err(|err| match err {
+            SaveError::OrgReadOnly => io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "org file is read-only (does not round-trip)",
+            ),
+        })?;
     carry_saved_runtime_ids(&mut parsed.roots, &doc.roots);
     Ok((content, parsed))
 }

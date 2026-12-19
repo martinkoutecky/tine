@@ -47,7 +47,7 @@ it("a title above a quote keeps its property before the quoted body", () => {
 it("quote collapse preserves CRLF content bytes", () => {
   const raw = "> first\r\n> second";
   const collapsed = rawWithCollapsed(raw, true, "md");
-  expect(collapsed).toBe(`collapsed:: true\n${raw}`);
+  expect(collapsed).toBe(`collapsed:: true\r\n${raw}`);
   expect(rawWithCollapsed(collapsed, false, "md")).toBe(raw);
 });
 

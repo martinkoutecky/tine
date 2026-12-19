@@ -26,22 +26,6 @@ export function literalSpans(text: string, format: Format, trimEnds = false): [n
   return blockRegions(text, format).literals.map((range) => utf16Span(text, at, range, trimEnds));
 }
 
-/** Lazy UTF-16 literal-span query over lsdoc's sorted, merged ranges; throws if the parser is cold. */
-export function literalSource(text: string, format: Format, trimEnds: boolean) {
-  const ranges = blockRegions(text, format).literals;
-  if (!ranges.length) return null;
-  const at = utf8ToUtf16Cursor(text);
-  const spans: [number, number][] = [];
-  let i = 0, last = 0;
-  return (offset: number): [number, number] | undefined => {
-    if (offset < last) i = 0;
-    for (last = offset; i < ranges.length; i++) {
-      if (i === spans.length) spans.push(utf16Span(text, at, ranges[i], trimEnds));
-      if (spans[i][1] > offset) return spans[i][0] <= offset ? spans[i] : undefined;
-    }
-  };
-}
-
 export function rangeInLiteral(text: string, format: Format, from: number, to: number): boolean {
   if (!parserReady()) return true;
   if (literalSpans(text, format).some(([a, b]) => a < to && b > from)) return true;
@@ -55,5 +39,11 @@ export function rangeInLiteral(text: string, format: Format, from: number, to: n
 
 /** Whether UTF-16 offset `at` of `text` lies inside literal source (a parser literal as it stands). */
 export function offsetInLiteral(text: string, format: Format, at: number): boolean {
-  return !parserReady() || literalSource(text, format, false)?.(at) !== undefined;
+  if (!parserReady()) return true;
+  const toU16 = utf8ToUtf16Cursor(text);
+  for (const range of blockRegions(text, format).literals) {
+    const [start, end] = utf16Span(text, toU16, range, false);
+    if (end > at) return start <= at;
+  }
+  return false;
 }

@@ -11,7 +11,7 @@ import { QueryMacro } from "./QueryMacro";
 import { BeginQuery } from "./BeginQuery";
 import { inspectBeginQuery } from "../render/beginQuery";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { splitTrailingMap, readEdnOptions } from "./edn";
+import { splitTrailingMap, readEdnOptions } from "../render/edn";
 import { QueryDisplay } from "./QueryDisplay";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn() }));

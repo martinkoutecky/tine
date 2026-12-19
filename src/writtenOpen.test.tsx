@@ -32,7 +32,7 @@ import { mockPageHost } from "./mockPageHost";
 import { applyNameDelta, installNameIndex, resolveName } from "./nameIndex";
 import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
-import { ContextMenu } from "./render/ContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { writtenProposal } from "./routeTypes";

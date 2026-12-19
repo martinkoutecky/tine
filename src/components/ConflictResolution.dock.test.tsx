@@ -16,7 +16,7 @@ vi.mock("../document", async (importOriginal) => ({
   isSaving: () => false,
   isConflicted: () => false,
 }));
-import { PageConflictResolution } from "../render/ConflictResolution";
+import { PageConflictResolution } from "./ConflictResolution";
 import { requestConflictReview } from "../liveConflicts";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

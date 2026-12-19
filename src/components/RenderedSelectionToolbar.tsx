@@ -10,9 +10,9 @@ import {
   selectRenderedRange,
 } from "../editor/renderedSelection";
 import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "../render";
-import { selectionActionLabel } from "./SelectionActionLabel";
+import { selectionActionLabel } from "../editor/SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
-import { trackSelectionToolbarHeight } from "../render/block/selectionToolbarPlacement";
+import { trackSelectionToolbarHeight } from "../actions";
 import { captureRenderedCommentSelection, openSelectedComment } from "../comments";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a

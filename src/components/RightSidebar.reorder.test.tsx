@@ -14,7 +14,7 @@ import { loadSingle } from "../document/workingSet";
 import { current } from "../navigation";
 import { fromRow, resolveForPlacement } from "../names";
 import { applySidebarSession, openSidebarTarget, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";
-import { rowReorderClickSuppressed } from "./rowReorder";
+import { rowReorderClickSuppressed } from "../actions";
 import { RightSidebar } from "./RightSidebar";
 import type { PageDto } from "../types";
 

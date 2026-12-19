@@ -4,7 +4,7 @@ import { captureEditIntent, startEditing, type EditorSelection } from "../editor
 import { commentFromEditor } from "../comments";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
-import { rowPosition, rowPositionOf, selectAtPosition } from "../render/block/embedRowHost";
+import { rowPosition, rowPositionOf, selectAtPosition } from "../actions";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";

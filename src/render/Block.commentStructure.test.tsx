@@ -7,7 +7,7 @@ import { insertEmptyChildBlock, node, pageByName, resetStore, setRaw } from "../
 import { loadSingle } from "../document/workingSet";
 import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { beginDrag, dragId, dropInd } from "./blockGestures";
+import { beginDrag, dragId, dropInd } from "../actions/blockGestures";
 import { Block, SurfaceContext } from "./BlockView";
 import type { BlockDto } from "../types";
 import { blockRegions } from "./parse";

@@ -8,36 +8,22 @@ BulletOpenContext
 CaptureApi
 CaptureCtx
 CollapseSurfaceContext
-ConflictBar  # why: show unresolved saves across panes; batch-crate-wrender-R1b
-ConflictFileRow  # why: let settings display a journal conflict file; batch-crate-wrender-R1b
-ConflictOverview  # why: show the conflict queue in the app; batch-crate-wrender-R1b
 CopyButton
-DiskOrMineChoice  # why: share whole-file choices with PDF review; batch-crate-wrender-R1b
-Editor
 EmbedNavExitContext
-ExternalChangeBar  # why: show a held disk update on a page; batch-crate-wrender-R1b
 InlineText
-JournalFeedDays  # why: mount journal feed days in the page view; batch-crate-wrender-R1b
 LocatedRenderedSelection  # why: toolbar edits require a renderer-validated exact range; batch-rendered-selection
 OutlineScopeContext
-PageConflictPanel  # why: show conflict review for the current page; batch-crate-wrender-R1b
-PageLoadError  # why: display page read failures; batch-crate-wrender-R1b
 PagePropertyValue
 PageRef
 PeekPopup
-PinnedPathRefusal  # why: type the page refusal callback; batch-crate-wrender-R1b
 PropertyKey
 RENDERED_BLOCK_ATTR  # why: the toolbar restores its selection on a rerendered instance; batch-rendered-selection
 RefBlocks
 Rendered
 SurfaceContext
-captureReadingViewport  # why: hold reading position during page and code reflow; batch-crate-wrender-R1b
-createPinnedPathRecovery  # why: retry pinned page reads; batch-crate-wrender-R1b
 detectMacro
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
-readingScrollerSelector  # why: find reading panes for code reflow; batch-crate-wrender-R1b
-refusedPageOpen  # why: check page open refusals; batch-crate-wrender-R1b
 renderBlocks
 renderInlines
 renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection

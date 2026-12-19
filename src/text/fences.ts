@@ -152,3 +152,28 @@ export function displayMathOpenAfter(text: string, format: Format = "md"): boole
 export function closesDisplayMath(line: string): boolean {
   return line.includes(MATH_DELIM);
 }
+
+/** End of editable UTF-16 payload in a closed parser fence, in constant time. */
+export function codeBodyEnd(text: string, fence: LiteralContainer): number {
+  const separatorSize = text.slice(fence.closeStart - 2, fence.closeStart) === "\r\n" ? 2 : 1;
+  return Math.max(fence.openEnd, fence.closeStart - separatorSize);
+}
+
+/** On the info string's language: past the separator whitespace after the delimiter
+ * (`#+BEGIN_SRC python`, "``` js"), so typing replaces or extends the language rather
+ * than gluing text onto the delimiter. A bare Org source or example delimiter needs a
+ * space when a language is typed, never just on activation. O(opener length). */
+export function languageEntry(text: string, fence: LiteralContainer): { at: number; separator: string } {
+  let at = fence.delimEnd;
+  while (text[at] === " " || text[at] === "\t") at++;
+  return { at, separator: (fence.kind === "src" || fence.kind === "example") && text.slice(fence.start, fence.delimEnd).trimStart().startsWith("#") && at === fence.delimEnd ? " " : "" };
+}
+
+/** Map a rendered fence's start byte in `text` to its language caret in this
+ * fragment's visible source, or null for an unmappable span. O(fragment text),
+ * cached parser regions; no writes. */
+export function codeSourceCaret(text: string, format: Format, sourceByte: number): number | null {
+  const start = utf8ToUtf16Cursor(text)(sourceByte);
+  const fence = codeFences(text, format).find(f => f.start === start);
+  return fence ? languageEntry(text, fence).at : null;
+}

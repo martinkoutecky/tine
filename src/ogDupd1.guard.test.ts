@@ -14,12 +14,12 @@ function regexes(source: string): string[] {
 }
 describe("OG-DUPD1 parser ownership", () => {
   it("I-12: annotation metadata comes from facetsOf and pageHeaderProperties; imitate editor/annotation.ts", () => {
-    const source = read("src/editor/annotation.ts");
+    const source = read("src/render/annotation.ts");
     expect(regexes(source), "I-12: metadata belongs to the parser and PDF paths belong to the shared Rust resolver").toEqual([]);
-    expect(callsImported("src/editor/annotation.ts", "pdf_asset_file", "src/render/wasm/lsdoc_wasm", "pdfAssetFile"), "I-12: PDF paths use the same resolver as the highlights writer").toBe(true);
-    expect(callsImported("src/editor/annotation.ts", "facetsOf", "src/render/facets"), "I-12: block annotation metadata is read through facetsOf").toBe(true);
-    expect(callsImported("src/render/BlockView.tsx", "annotationInfo", "src/editor/annotation"), "I-12: Block reads annotation metadata through annotationInfo").toBe(true);
-    expect(callsImported("src/editor/annotation.ts", "pageHeaderProperties", "src/document"), "I-12: page annotations read pageHeaderProperties").toBe(true);
+    expect(callsImported("src/render/annotation.ts", "pdf_asset_file", "src/render/wasm/lsdoc_wasm", "pdfAssetFile"), "I-12: PDF paths use the same resolver as the highlights writer").toBe(true);
+    expect(callsImported("src/render/annotation.ts", "facetsOf", "src/render/facets"), "I-12: block annotation metadata is read through facetsOf").toBe(true);
+    expect(callsImported("src/editor/ClassicBlockEditor.tsx", "annotationInfo", "src/render/annotation"), "I-12: ClassicBlockEditor reads annotation metadata through annotationInfo").toBe(true);
+    expect(callsImported("src/render/annotation.ts", "pageHeaderProperties", "src/document"), "I-12: page annotations read pageHeaderProperties").toBe(true);
   });
   it("I-12: loaded collision and merge identity read accepted ids; imitate blockIdentity.ts existingBlockId", () => {
     const model = read("src/document/model.ts");

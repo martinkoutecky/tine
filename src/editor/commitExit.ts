@@ -1,12 +1,12 @@
 import { blockWritable, finishPageHeaderEdit, rawToWrite, setRaw, type PendingEdit } from "../document";
 import type { Format } from "../render/ast";
-import { serializeCalcExitCommit } from "./calc";
+import { serializeCalcExitCommit } from "../text";
 import { editorCommitRecovery } from "./commitRecovery";
 import { leadingMarker } from "../markers";
-import type { blockNodeBinding } from "./nodeBinding";
+import type { blockNodeBinding } from "../document";
 import { normalizePlanning } from "./planning";
 import type { HidePolicy } from "../text";
-import type { propertyEditorSession } from "./propertySession";
+import type { propertyEditorSession } from "../render/propertySession";
 
 /** Retain the accepted task state through incomplete typed markers. setRaw
  * owns the clock transition and always receives the current reattached history. */
