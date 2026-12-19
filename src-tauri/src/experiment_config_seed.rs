@@ -24,10 +24,10 @@
 //!   WebKit, which discards it. The graph still opens from the copied
 //!   `tine-settings.json` (`last_graph_path`).
 
-use crate::device_io::{copy_tree, publish_directory_entry as publish};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use tine_files::no_replace::{copy_tree, publish_directory_entry as publish};
 
 /// App-data entries that make up "my config", relative to the app-data dir:
 /// device settings (known graphs, last graph, preferences), per-graph sessions

@@ -1,6 +1,6 @@
 //! Live config under the writer. Only external reads can reject a baseline.
 use super::*;
-use crate::model::{file_source::CONFIG_FILE, read_config_at, FileSource};
+use crate::model::{memory_graph::CONFIG_FILE, read_config_at, FileSource};
 
 pub(super) struct Observation {
     last: Option<Stamp>,

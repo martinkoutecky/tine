@@ -20,7 +20,7 @@ fn collect_restore(core: &Core) -> RestoreBaseline {
                 continue;
             };
             if kind.is_dir() {
-                if crate::asset_watch::in_restore_recovery(
+                if tine_files::asset_watch::in_restore_recovery(
                     path.strip_prefix(&assets).unwrap_or(&path),
                 ) {
                     continue;

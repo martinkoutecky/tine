@@ -4,10 +4,10 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_interface::query_error_wire::{query_error, reference_error};
 use tine_names::{Day, PageId, PageKind};
 use tine_ops::pages::RenameReport;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_store::{HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;
@@ -420,16 +420,18 @@ fn omit_result_formats(payload: &mut Value) {
 /// rather than re-derives; nothing here decides what a form means.
 fn og_hint_payload(
     log: Log,
-    hint: &tine_core::query::wire_parse::OgQueryHint,
+    hint: &tine_query::wire_parse::OgQueryHint,
     view: &tine_query::ir::ViewSettings,
     format: &tine_config::date::JournalFormat,
 ) -> Result<Value, ErrorBody> {
     use tine_query::print::{og_expressible, query_print, PrintDialect};
+    use tine_text::bound::parse_inline_bounded as inline;
     let mut value = to_value(log, hint)?;
     if let Some(rewrites) = value.get_mut("rewrites").and_then(Value::as_array_mut) {
+        let print = |q| query_print(q, view, PrintDialect::Og, false, format, inline).ok();
         for (slot, rewrite) in rewrites.iter_mut().zip(&hint.rewrites) {
             let text = og_expressible(&rewrite.query, view, format)
-                .then(|| query_print(&rewrite.query, view, PrintDialect::Og, false, format).ok())
+                .then(|| print(&rewrite.query))
                 .flatten();
             if let Some(slot) = slot.as_object_mut() {
                 slot.insert("text".into(), json!(text));

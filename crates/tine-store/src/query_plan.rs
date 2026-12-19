@@ -13,11 +13,10 @@ use tine_core::query_plan::{
     ExplainNode, MatchEvidence, MatchSpan, ObjectiveMatchClass, QueryDiagnostic, QueryExecution,
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
 };
-use tine_core::search_query::{Matcher, Term};
-use tine_names::refs;
-use tine_names::{page_key, PageEntry, PageKind};
+use tine_names::{page_key, refs, PageEntry, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::{SortDir, ViewSettings};
+use tine_query::search_query::{Matcher, Term};
 use tine_query::sort::{compare_sort_decorations, SortDecor};
 use tine_text::doc::DocBlock;
 pub(crate) mod completion;
@@ -857,7 +856,7 @@ fn match_text(plan: &QueryPlan, pred: &TextPredicate, original: &str) -> Option<
         }
         TextMatchMode::Regex => {
             let re = plan.regexes.get(&pred.clause_id)?;
-            let spans = tine_core::search_query::regex_spans(re, original, MAX_EVIDENCE_SPANS)
+            let spans = tine_query::search_query::regex_spans(re, original, MAX_EVIDENCE_SPANS)
                 .into_iter()
                 .map(|span| MatchSpan {
                     start: span.start,

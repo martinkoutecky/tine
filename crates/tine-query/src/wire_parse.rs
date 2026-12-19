@@ -1,17 +1,16 @@
 //! The `{query, view}` pair every `query_parse` returns, and the ONE function
 //! that produces it (SPEC §7.1, §4.1).
 //!
-//! It lives in tine-core rather than in the Tauri command layer because the
+//! It lives in tine-query rather than in the Tauri command layer because the
 //! query publisher and the frontend's `parseQuery` share the merge order
 //! §4.1 fixes.
 
-use super::registry::Registry;
-use std::sync::LazyLock;
-use tine_base::edn::js_whitespace;
-use tine_query::ir::{
+use crate::ir::{
     Attr, CmpOp, Filter, Leaf, Query, ScopedDisplaySettings, Source, Value, ViewSettings,
 };
-use tine_query::{FormFamily, QueryInput};
+use crate::{FormFamily, IndexRead, QueryInput};
+use std::sync::LazyLock;
+use tine_base::edn::js_whitespace;
 
 /// The wire dialect a `query_parse` caller names.
 ///
@@ -250,13 +249,13 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
     if query
         .diagnostics
         .iter()
-        .any(|d| d.message == tine_query::og::DATE_WINDOW_REFUSAL)
+        .any(|d| d.message == crate::og::DATE_WINDOW_REFUSAL)
     {
         let mut converted = query.clone();
         converted.filter = query.evaluable_filter();
         converted
             .diagnostics
-            .retain(|d| d.message != tine_query::og::DATE_WINDOW_REFUSAL);
+            .retain(|d| d.message != crate::og::DATE_WINDOW_REFUSAL);
         return Some(OgQueryHint {
             bare: vec![],
             no_conditions: false,
@@ -282,10 +281,10 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
     };
     if has_bare(&query.filter, Attr::Task) {
         bare.push(BareHead::Task);
-        let open: Vec<&str> = tine_text::MARKERS
+        let open: Vec<&str> = tine_base::MARKERS
             .iter()
             .copied()
-            .filter(|marker| !tine_text::DONE_MARKERS.contains(marker))
+            .filter(|marker| !tine_base::DONE_MARKERS.contains(marker))
             .collect();
         rewrites.push(OgHintRewrite {
             rewrite: OgRewrite::OpenTasks,
@@ -293,7 +292,7 @@ pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
         });
         rewrites.push(OgHintRewrite {
             rewrite: OgRewrite::AnyTask,
-            query: rewrite(Attr::Task, tine_text::MARKERS),
+            query: rewrite(Attr::Task, tine_base::MARKERS),
         });
     }
     if has_bare(&query.filter, Attr::Priority) {
@@ -320,9 +319,9 @@ pub fn parse_query_pair(
     text: &str,
     dialect: QueryTextDialect,
     block_properties: &[(String, String)],
-    registry: &Registry,
+    registry: &dyn IndexRead,
 ) -> ParsedQuery {
-    let (query, parsed_view, current_page_input) = tine_query::parse_query_input_details(
+    let (query, parsed_view, current_page_input) = crate::parse_query_input_details(
         text,
         dialect.input(),
         tine_config::date::JournalDate::today(),
@@ -330,15 +329,15 @@ pub fn parse_query_pair(
     );
     // OG components/query.cljs query: table? is options OR the host property
     // OR ends-with? on the trimmed query string. Keep this answer in Rust.
-    let legacy_table = tine_query::query_edn::options(query.source.og_options())
+    let legacy_table = crate::query_edn::options(query.source.og_options())
         .is_some_and(|options| options.table)
         || block_properties.iter().any(|(key, value)| {
-            tine_text::property_keys::fold_property_key(key) == "query-table"
+            tine_base::property_key::fold_property_key(key) == "query-table"
                 && !matches!(value.trim(), "false" | "nil")
         })
-        || matches!(&query.source, tine_query::ir::Source::Og { original, .. }
+        || matches!(&query.source, crate::ir::Source::Og { original, .. }
             if original.trim_end().ends_with("table"));
-    let scoped = tine_query::view::read_scoped_display_settings(block_properties);
+    let scoped = crate::view::read_scoped_display_settings(block_properties);
     let og_hint = og_query_hint(&query);
     let mut end = 0;
     let mut utf16 = 0;
@@ -354,7 +353,7 @@ pub fn parse_query_pair(
         og_hint,
         query,
         legacy_table,
-        view: tine_query::view::merge_block_property_view(&parsed_view, block_properties),
+        view: crate::view::merge_block_property_view(&parsed_view, block_properties),
         scoped,
         current_page_tokens,
         current_page_input,
@@ -366,8 +365,8 @@ pub fn parse_query_pair(
 /// presentation wins over the singular one (default list); a present scoped
 /// draft replaces the singular display wholesale — it does not inherit from
 /// the query text — while an absent one inherits the merged singular view.
-pub fn anchored_view(parsed: &ParsedQuery, anchor: tine_query::ir::Anchor) -> ViewSettings {
-    use tine_query::ir::{Anchor, ViewKind};
+pub fn anchored_view(parsed: &ParsedQuery, anchor: crate::ir::Anchor) -> ViewSettings {
+    use crate::ir::{Anchor, ViewKind};
     let page = matches!(anchor, Anchor::Page);
     let scoped_presentation = if page {
         parsed.scoped.page_presentation
@@ -401,11 +400,11 @@ pub fn anchored_view(parsed: &ParsedQuery, anchor: tine_query::ir::Anchor) -> Vi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_query::ir::Anchor;
+    use crate::ir::Anchor;
 
     #[test]
     fn current_page_uses_effective_edn_inputs() {
-        use tine_query::ir::{ExecutionContext, Quant, Rel};
+        use crate::ir::{ExecutionContext, Quant, Rel};
         let vector =
             "[:find (pull ?b [*]) :in $ ?p :where [?page :block/name ?p] [?b :block/page ?page]]";
         let mut cases = vec![
@@ -488,14 +487,13 @@ mod tests {
                 format!("{vector}{options}"),
                 format!("{{:query {vector}{options}}}"),
             ] {
-                let parsed =
-                    parse_query_pair(&source, QueryTextDialect::MacroQuery, &[], Registry::none());
+                let parsed = parse_query_pair(&source, QueryTextDialect::MacroQuery, &[], &());
                 let page = if parsed.current_page_input {
                     "Focused"
                 } else {
                     "Owner"
                 };
-                let resolved = tine_query::resolve_for_execution(
+                let resolved = crate::resolve_for_execution(
                     &parsed.query,
                     &ExecutionContext {
                         current_page: Some(page.into()),
@@ -536,8 +534,7 @@ mod tests {
             ("<% current page\u{2029}%>", false),
         ] {
             let source = format!("(and [[🪴]] {token})");
-            let parsed =
-                parse_query_pair(&source, QueryTextDialect::MacroQuery, &[], Registry::none());
+            let parsed = parse_query_pair(&source, QueryTextDialect::MacroQuery, &[], &());
             let expected_span = if focused {
                 vec![(12, 12 + token.encode_utf16().count())]
             } else {
@@ -577,7 +574,7 @@ mod tests {
             "(task TODO)",
             QueryTextDialect::MacroQuery,
             &properties,
-            Registry::none(),
+            &(),
         );
         assert_eq!(
             parsed
@@ -616,18 +613,8 @@ mod tests {
             "tine.result-kinds".to_string(),
             "pages-and-blocks".to_string(),
         )];
-        let a = parse_query_pair(
-            "(task TODO)",
-            QueryTextDialect::MacroQuery,
-            &with,
-            Registry::none(),
-        );
-        let b = parse_query_pair(
-            "(task TODO)",
-            QueryTextDialect::MacroQuery,
-            &[],
-            Registry::none(),
-        );
+        let a = parse_query_pair("(task TODO)", QueryTextDialect::MacroQuery, &with, &());
+        let b = parse_query_pair("(task TODO)", QueryTextDialect::MacroQuery, &[], &());
         assert_eq!(
             serde_json::to_value(&a).unwrap(),
             serde_json::to_value(&b).unwrap()
@@ -640,7 +627,7 @@ mod tests {
     /// it; nothing here writes).
     #[test]
     fn scheduled_deadline_windows_refuse_and_convert_in_every_position() {
-        use tine_query::print::{query_print, PrintDialect};
+        use crate::print::{query_print, PrintDialect};
         for field in ["scheduled", "deadline"] {
             let window = format!("(between {field} today +7d)");
             for text in [
@@ -650,8 +637,7 @@ mod tests {
                 format!("(not {window})"),
                 format!("(and (task TODO) (or (not {window}) (priority A)))"),
             ] {
-                let parsed =
-                    parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], Registry::none());
+                let parsed = parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], &());
                 assert!(parsed.query.is_invalid(), "must refuse: {text}");
                 let hint = parsed.og_hint.expect("conversion cue");
                 assert_eq!(hint.rewrites.len(), 1);
@@ -664,10 +650,10 @@ mod tests {
                     PrintDialect::Tql,
                     false,
                     &tine_config::date::JournalFormat::default(),
+                    tine_text::bound::parse_inline_bounded,
                 )
                 .unwrap();
-                let again =
-                    parse_query_pair(&printed, QueryTextDialect::MacroTql, &[], Registry::none());
+                let again = parse_query_pair(&printed, QueryTextDialect::MacroTql, &[], &());
                 assert_eq!(
                     again.query.normalized(),
                     converted.normalized(),
@@ -681,7 +667,7 @@ mod tests {
                 &format!("(between {field} today +7d)"),
                 QueryTextDialect::MacroQuery,
                 &[],
-                Registry::none()
+                &()
             )
             .query
             .is_invalid());
@@ -690,7 +676,7 @@ mod tests {
             "(between scheduled today +7d) {:title \"My window\" :collapsed? true}",
             QueryTextDialect::MacroQuery,
             &[],
-            Registry::none(),
+            &(),
         );
         let hint = titled.og_hint.unwrap();
         let printed = query_print(
@@ -699,6 +685,7 @@ mod tests {
             PrintDialect::TqlMacro,
             false,
             &tine_config::date::JournalFormat::default(),
+            tine_text::bound::parse_inline_bounded,
         )
         .unwrap();
         assert!(
@@ -709,7 +696,7 @@ mod tests {
             "(and (between deadline today +7d) (unknown x))",
             QueryTextDialect::MacroQuery,
             &[],
-            Registry::none(),
+            &(),
         );
         assert!(
             broken.og_hint.unwrap().rewrites.is_empty(),
@@ -729,8 +716,7 @@ mod tests {
                 format!("(not {window})"),
                 format!("(and (task TODO) (or (not {window}) (priority A)))"),
             ] {
-                let parsed =
-                    parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], Registry::none());
+                let parsed = parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], &());
                 if !parsed.query.is_invalid() {
                     accepted.push(text);
                 }
@@ -744,10 +730,9 @@ mod tests {
 
     #[test]
     fn the_og_hint_names_bare_heads_and_offers_round_tripping_rewrites() {
-        use tine_query::print::{og_expressible, query_print, PrintDialect};
-        let hint = |text: &str| {
-            parse_query_pair(text, QueryTextDialect::MacroQuery, &[], Registry::none()).og_hint
-        };
+        use crate::print::{og_expressible, query_print, PrintDialect};
+        let hint =
+            |text: &str| parse_query_pair(text, QueryTextDialect::MacroQuery, &[], &()).og_hint;
         let fmt = tine_config::date::JournalFormat::default();
         let printed = |query: &Query| {
             assert!(og_expressible(query, &ViewSettings::default(), &fmt));
@@ -757,10 +742,10 @@ mod tests {
                 PrintDialect::Og,
                 false,
                 &fmt,
+                tine_text::bound::parse_inline_bounded,
             )
             .expect("an explicit form prints");
-            let again =
-                parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], Registry::none());
+            let again = parse_query_pair(&text, QueryTextDialect::MacroQuery, &[], &());
             assert_eq!(again.query.normalized(), query.normalized(), "{text}");
             assert!(
                 again.og_hint.is_none(),
@@ -812,7 +797,7 @@ mod tests {
             "@block and task in ()",
             QueryTextDialect::MacroTql,
             &[],
-            Registry::none(),
+            &(),
         );
         assert_eq!(tine.og_hint, None, "Tine's dialect reads it literally");
     }

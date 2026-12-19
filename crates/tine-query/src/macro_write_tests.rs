@@ -47,7 +47,8 @@ fn query_envelopes_keep_bytes_and_report_existing_refusals() {
             check_macro_argument(
                 argument,
                 family,
-                &tine_config::date::JournalFormat::default()
+                &tine_config::date::JournalFormat::default(),
+                tine_text::bound::parse_inline_bounded,
             )
             .is_ok(),
             accepted,

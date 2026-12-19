@@ -2,9 +2,9 @@
 use crate::publication_sources::{parsed_query, run_query};
 use crate::quick_share::snapshot_graph;
 use std::fs;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::query_plan::QueryHit;
 use tine_query::ir::FriendlyPageMatchScope;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::{print, publish_query, quick_share};
 use tine_store::{Cancel, SearchRequest, Store};
 

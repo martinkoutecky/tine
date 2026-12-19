@@ -128,42 +128,16 @@ pub(crate) fn stamp_metadata(path: &Path) -> Option<Stamp> {
     stamp_from_metadata(&fs::symlink_metadata(path).ok()?)
 }
 
-/// The one stamp producer per platform. `metadata` must not follow symlinks:
-/// `fs::symlink_metadata(path)` and `DirEntry::metadata()` both qualify. On
-/// Windows the latter comes from the directory listing (FindNextFileW), so
-/// stamping a walk's entries opens no file (GH #623; spec §1 stamp, Q8).
+/// The one stamp producer per platform (delegates to `tine_files::stamp`).
+/// `metadata` must not follow symlinks: `fs::symlink_metadata(path)` and
+/// `DirEntry::metadata()` both qualify. On Windows the latter comes from the
+/// directory listing (FindNextFileW), so stamping a walk's entries opens no
+/// file (GH #623; spec §1 stamp, Q8).
 pub(crate) fn stamp_from_metadata(metadata: &fs::Metadata) -> Option<Stamp> {
-    if !metadata.file_type().is_file() {
-        return None;
-    }
-    #[cfg(unix)]
-    let (identity, changed) = {
-        use std::os::unix::fs::MetadataExt;
-        (
-            ((metadata.dev() as u128) << 64) | metadata.ino() as u128,
-            metadata.ctime() as i128 * 1_000_000_000 + metadata.ctime_nsec() as i128,
-        )
-    };
-    #[cfg(windows)]
-    let (identity, changed) = {
-        use std::os::windows::fs::MetadataExt;
-        (
-            metadata.creation_time() as u128,
-            metadata.last_write_time() as i128,
-        )
-    };
-    #[cfg(not(any(unix, windows)))]
-    let (identity, changed) = (
-        metadata
-            .created()
-            .ok()
-            .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
-            .map_or(0, |duration| duration.as_nanos()),
-        0,
-    );
+    let (modified, len, identity, changed) = tine_files::stamp::from_metadata(metadata)?.parts();
     Some(Stamp {
-        modified: metadata.modified().ok(),
-        len: metadata.len(),
+        modified,
+        len,
         identity,
         changed,
         rev: None,

@@ -66,7 +66,7 @@ fn the_graphs_hidden_list_applies_after_normalization() {
 #[test]
 fn task_checkbox_state_covers_exactly_the_document_markers() {
     let _integration_guard = crate::integration_lock();
-    for marker in tine_text::MARKERS {
+    for marker in tine_base::MARKERS {
         let expected = match *marker {
             "DONE" => Some(true),
             "CANCELED" | "CANCELLED" => None,

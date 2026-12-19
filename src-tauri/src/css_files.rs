@@ -307,7 +307,7 @@ mod tests {
         changed();
         assert_eq!(global_read(&path).unwrap().text, "in-place");
         drain();
-        crate::device_io::atomic_write(&path, b"renamed").unwrap();
+        tine_files::atomic_file::atomic_write(&path, b"renamed").unwrap();
         changed();
         assert_eq!(global_read(&path).unwrap().text, "renamed");
         drain();

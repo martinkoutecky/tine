@@ -6,9 +6,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use tine_base::key_fold::page_key;
+use tine_base::property_key::fold_property_key;
 use tine_config::date::JournalFormat;
 use tine_config::FileNameFormat;
-use tine_text::property_keys::fold_property_key;
 
 use crate::identity::{ancestors, persisted_page, PageId};
 use crate::target::Inventory;

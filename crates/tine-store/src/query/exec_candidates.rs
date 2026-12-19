@@ -48,7 +48,7 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
                 },
         } => pred
             .props_key()
-            .map(|key| Req::Need(Need::Key(tine_text::property_keys::fold_property_key(&key)))),
+            .map(|key| Req::Need(Need::Key(tine_base::property_key::fold_property_key(&key)))),
         Filter::Leaf {
             leaf:
                 Leaf::Rel {

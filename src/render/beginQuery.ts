@@ -1,7 +1,7 @@
 import type { Block as AstBlock, Format } from "./ast";
 import { parseBody } from "./facets";
 import { query_edn_json } from "./wasm/lsdoc_wasm.js";
-import { BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";
+import { BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";
 import { queryListOptions, type QueryListOptions } from "./queryListOptions";
 
 // The BEGIN_QUERY recognizer, free of components so non-rendering callers (the find-in-page host
@@ -15,6 +15,7 @@ export function wholeBeginQueryPayload(raw: string): string | null {
   // Reject other blocks before copying the source across the Wasm boundary.
   if (!raw.startsWith("#+") && raw[0] !== " " && raw[0] !== "\t") return null;
   if (raw.trimStart().slice(0, BEGIN_QUERY_OPENER.length).toUpperCase() !== BEGIN_QUERY_OPENER) return null;
+  if (raw.trimEnd().slice(-BEGIN_QUERY_CLOSER.length).toUpperCase() !== BEGIN_QUERY_CLOSER) return null;
   const edges = JSON.parse(query_edn_json(raw, "begin_query_payload", "")) as [number, number] | null;
   return edges === null ? null : raw.slice(edges[0], raw.length - edges[1]);
 }

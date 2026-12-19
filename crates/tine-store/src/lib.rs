@@ -92,7 +92,6 @@ mod outside_roots_tests;
 #[cfg(test)]
 mod upcoming_query_tests;
 pub use model::{not_utf8, PARSE_INPUT_MAX_BYTES};
-mod asset_watch;
 #[cfg(all(test, feature = "test-faults"))]
 mod atomic_file_store_tests;
 mod launch_diag;
@@ -121,7 +120,6 @@ pub use root_binding::BoundDirectory;
 mod merge_reader_guard_tests;
 #[cfg(test)]
 mod page_state;
-mod path_identity;
 #[cfg(test)]
 mod production_index_guard_tests;
 #[cfg(not(target_arch = "wasm32"))]

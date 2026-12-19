@@ -34,10 +34,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tine_names::PageKind;
 
+use tine_base::property_key::fold_property_key;
 use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_query::ir::{Leaf, NearDir, Quant, Rel};
 use tine_text::doc::DocBlock;
-use tine_text::property_keys::fold_property_key;
 
 use super::{pre_blocks_with_config, PanelResolver};
 use crate::model::ReadSnapshot;
@@ -85,7 +85,7 @@ impl LinkGraph {
             .as_deref()
             .map(tine_names::page_key)
             .filter(|key| !key.is_empty());
-        let parse_config = tine_core::query::atom::ParseConfig::from_config(config);
+        let parse_config = tine_config::ParseConfig::from_config(config);
 
         let mut table = LinkGraph::default();
         // Per node: its own key and the key the panel excludes as `self_page`.
@@ -545,8 +545,8 @@ mod cancellation_tests {
 
     use tine_query::ir::ExecutionContext;
 
-    use tine_core::query::registry::Registry;
     use tine_core::query::QueryRows;
+    use tine_query::registry::Registry;
     use tine_query::{parse_query_input, QueryInput};
 
     use super::{LinkGraph, CHECK_EVERY};

@@ -1,7 +1,7 @@
 use super::query_cache::{QUERY_CACHE_MAX_BYTES, QUERY_CACHE_MAX_ENTRIES};
 use super::*;
 use std::fs;
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;

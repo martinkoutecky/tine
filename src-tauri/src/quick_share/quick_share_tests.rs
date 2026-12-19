@@ -998,7 +998,7 @@ fn preparation_capacity_preserves_reviewed_previews() {
     let f = fixture(mock.endpoints());
     let request = QueryExportRequest {
         argument: "@page and name = 'Project'".into(),
-        dialect: tine_core::query::wire_parse::QueryTextDialect::MacroTql,
+        dialect: tine_query::wire_parse::QueryTextDialect::MacroTql,
         properties: vec![],
         current_page: Some("Project".into()),
         textual_current_page: None,
@@ -1077,7 +1077,7 @@ fn prepare_then_create_uploads_the_previewed_text_not_a_later_edit() {
     f.connect();
     let request = QueryExportRequest {
         argument: "@page and name = 'Project'".into(),
-        dialect: tine_core::query::wire_parse::QueryTextDialect::MacroTql,
+        dialect: tine_query::wire_parse::QueryTextDialect::MacroTql,
         properties: vec![],
         current_page: Some("Project".into()),
         textual_current_page: None,
