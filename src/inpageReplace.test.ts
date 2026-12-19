@@ -80,7 +80,7 @@ describe("one-producer replace: only what find counts, only proven content range
     expect(replaceOneBlock("a-drop-b", "drop", "").raw).toBe("a--b");
   });
 
-  it("replaces content inside image alt, block-ref labels, fenced code, and plain property values while skipping inline math and value targets", () => {
+  it("replaces content inside image alt, block-ref labels, fenced code, and visible property values while skipping inline math", () => {
     expect(replaceOneBlock("see ![image.png](../assets/image_1700000000000_0.png) image", "image", "X"))
       .toEqual({ raw: "see ![X.png](../assets/image_1700000000000_0.png) X", replaced: 2, skipped: 0 });
     expect(replaceOneBlock(`[needle](((${ID}))) and needle`, "needle", "X"))
@@ -95,12 +95,18 @@ describe("one-producer replace: only what find counts, only proven content range
       .toEqual({ raw: "X\nkey:: X", replaced: 2, skipped: 0 });
     expect(replaceOneBlock("body needle\n:PROPERTIES:\n:note: needle\n:END:", "needle", "X", undefined, "org"))
       .toEqual({ raw: "body X\n:PROPERTIES:\n:note: X\n:END:", replaced: 2, skipped: 0 });
-    expect(replaceOneBlock("key:: [[needle]], needle", "needle", "X"))
-      .toEqual({ raw: "key:: [[needle]], X", replaced: 1, skipped: 1 });
-    expect(replaceOneBlock("key:: #needle needle", "needle", "X"))
-      .toEqual({ raw: "key:: #needle X", replaced: 1, skipped: 1 });
-    expect(replaceOneBlock("body\ntags:: needle, other", "needle", "X"))
-      .toEqual({ raw: "body\ntags:: needle, other", replaced: 0, skipped: 1 });
+  });
+
+  it("replaces quoted property values on Replace All as on develop (F3)", () => {
+    expect(replaceOneBlock('key:: "needle, x"', "needle", "X"))
+      .toEqual({ raw: 'key:: "X, x"', replaced: 1, skipped: 0 });
+  });
+
+  it("replaces a highlighted match inside a fenced code block on single Replace (F4)", () => {
+    expect(replaceOneBlock("foo\n```js\nfoo\n```\nfoo", "foo", "X", 1))
+      .toEqual({ raw: "foo\n```js\nX\n```\nfoo", replaced: 1, skipped: 0 });
+    expect(replaceOneBlock("x\n```js\nvar js\nvar js\n```\nplain js", "js", "X", 0))
+      .toEqual({ raw: "x\n```js\nvar X\nvar js\n```\nplain js", replaced: 1, skipped: 0 });
   });
 
   it("skips names, targets, URLs, and syntax chrome while replacing every writable occurrence (R1)", () => {

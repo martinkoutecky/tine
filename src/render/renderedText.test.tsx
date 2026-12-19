@@ -162,6 +162,24 @@ describe("exportOutline rendered mode", () => {
     });
     expect(text).toBe("- parent → x\n\t- child [[P]]");
   });
+
+  it("keeps rendered export unchanged for code languages, property order, key case, duplicates, and raw values (F1)", () => {
+    const opts = {
+      content: "rendered" as const,
+      indent: "dashes" as const,
+      stripLinks: false,
+      removeEmphasis: false,
+      removeTags: false,
+      removeProperties: false,
+      newlineAfterBlock: false,
+      typographicGlyphs: false,
+    };
+    expect(exportOutline([{ raw: "code\n```js\nvar x\n```", children: [] }], opts)).toBe("- code\n  var x");
+    expect(exportOutline([{ raw: "#+BEGIN_SRC python\nprint(1)\n#+END_SRC", format: "org", children: [] }], opts)).toBe("- print(1)");
+    expect(exportOutline([{ raw: "title\nFoo_Bar:: x\na:: 1\na:: 2", children: [] }], opts)).toBe("- title\n  Foo_Bar:: x\n  a:: 1\n  a:: 2");
+    expect(exportOutline([{ raw: "title\nkey:: [x](https://a.com) **b** ((uuid))", children: [] }], opts)).toBe("- title\n  key:: [x](https://a.com) **b** ((uuid))");
+    expect(exportOutline([{ raw: "title\nkey:: v\n```js\nx\n```", children: [] }], opts)).toBe("- title\n  key:: v\n  x");
+  });
 });
 
 describe("renderedBlockText pieces provenance invariant", () => {
@@ -219,17 +237,13 @@ describe("renderedBlockText pieces provenance invariant", () => {
     const mathBody = mathPieces.find(p => p.text === "$needle$");
     expect(mathBody?.meta.kind).toBe("coarse");
     expect(mathBody?.meta.kind === "coarse" && mathBody.meta.writeSpan).toBeUndefined();
-    const { pieces: propPieces } = renderedBlockText("a\nkey:: [[needle]], needle", "md", FIND_OPTS, "pieces");
-    const propKey = propPieces.find(p => p.text === "key");
-    const propRef = propPieces.find(p => p.text === "[[needle]]");
-    const propVal = propPieces.find(p => p.text === ", needle");
-    expect(propKey?.meta.kind === "chrome" && propKey.meta.writeSpan).toBeUndefined();
-    expect(propRef?.meta.kind === "chrome" && propRef.meta.writeSpan).toBeUndefined();
-    expect(propVal?.meta.kind === "chrome" && propVal.meta.writeSpan).toEqual([18, 26]);
+    const { pieces: propPieces } = renderedBlockText("a\nkey:: val", "md", FIND_OPTS, "pieces");
+    const propRow = propPieces.find(p => p.text === "key:: val");
+    expect(propRow?.meta.kind).toBe("legacy-property");
     const { pieces: codePieces } = renderedBlockText("```js\nvar js\n```", "md", FIND_OPTS, "pieces");
-    const codeLang = codePieces.find(p => p.text === "js");
+    expect(codePieces.find(p => p.text === "js")).toBeUndefined();
     const codeBody = codePieces.find(p => p.text === "var js");
-    expect(codeLang?.meta.kind === "coarse" && codeLang.meta.writeSpan).toBeUndefined();
+    expect(codeBody?.meta.kind === "coarse" && codeBody.meta.fallbackSelector).toBe("code");
     expect(codeBody?.meta.kind === "coarse" && codeBody.meta.writeSpan).toEqual([6, 12]);
     const { pieces: tagPieces } = renderedBlockText("#tag plain", "md", FIND_OPTS, "pieces");
     const tag = tagPieces.find(p => p.text === "tag");

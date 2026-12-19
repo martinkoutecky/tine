@@ -2,6 +2,7 @@ import { renderedBlockText, type RenderedPiece, type RenderedTextOptions } from 
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd } from "../editor/codeBodyEnd";
 import { codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { blockRegions, type RegionProperty } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import type { Format, Span, SpanMap } from "./ast";
 
@@ -14,13 +15,10 @@ const renderedTextOptions: RenderedTextOptions = {
   removeProperties: false,
 };
 
-export function buildBlockFindModel(
-  raw: string, format: Format, hiddenProperties?: readonly string[], linkableProperties?: readonly string[],
-): BlockFindModel {
-  const opts = hiddenProperties?.length || linkableProperties?.length
-    ? { ...renderedTextOptions, hiddenProperties, linkableProperties } : renderedTextOptions;
+export function buildBlockFindModel(raw: string, format: Format, hiddenProperties?: readonly string[]): BlockFindModel {
+  const opts = hiddenProperties?.length ? { ...renderedTextOptions, hiddenProperties } : renderedTextOptions;
   const { text, pieces } = renderedBlockText(raw, format, opts, "pieces");
-  return { raw, text, pieces };
+  return { raw, format, text, pieces };
 }
 
 type Slot = { node: Text; start: number; end: number };
@@ -373,7 +371,7 @@ export type FindAnchor =
   | { kind: "coarse-span"; span: Span; localOrdinal: number; fallbackSelector?: string }
   | { kind: "chrome"; selector: string; localOrdinal: number }
   | { kind: "mixed" };
-export interface BlockFindModel { readonly raw: string; readonly text: string; readonly pieces: readonly RenderedPiece[] }
+export interface BlockFindModel { readonly raw: string; readonly format: Format; readonly text: string; readonly pieces: readonly RenderedPiece[] }
 export interface ProducedOccurrence {
   readonly start: number; readonly end: number;
   readonly source: WritableSourceRange | null;
@@ -392,7 +390,70 @@ function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, span
 
 function writeSpec(meta: RenderedPiece["meta"]): { span: Span; spanMap?: SpanMap } | null {
   return meta.kind === "plain" ? { span: meta.span, spanMap: meta.spanMap }
-    : meta.writeSpan ? { span: meta.writeSpan, spanMap: meta.writeSpanMap } : null;
+    : meta.kind === "coarse" && meta.writeSpan ? { span: meta.writeSpan, spanMap: meta.writeSpanMap } : null;
+}
+
+// Legacy request (DEFERRED: specs/areas/DEFERRED.tsv, step property-row-spans):
+// keep develop's occurrence answer for property rows (raw `k:: v` in AST order;
+// Replace All writes proved value bytes, single Replace refuses unspanned chrome)
+// and code-language labels (omitted from Find count, matching develop) until
+// PropertyRows, PagePropertyValue and CodeLanguage emit spans directly.
+function legacyPropertyAndLabelOccurrences(
+  model: BlockFindModel,
+  pieceIdx: number,
+  hit: { start: number; end: number },
+  cache: { verified?: Map<number, { startByte: number; u: number; b: number } | null>; rawBytes: () => Uint8Array },
+  toUtf16: (b: number) => number,
+  nextOrd: (key: string) => number,
+): { source: WritableSourceRange | null; anchor: FindAnchor } {
+  const p = model.pieces[pieceIdx];
+  if (p.meta.kind !== "legacy-property") return { source: null, anchor: { kind: "mixed" } };
+  const { key, value } = p.meta;
+  const relStart = hit.start - p.start, relEnd = hit.end - p.start;
+  if (relEnd <= key.length) {
+    return { source: null, anchor: { kind: "chrome", selector: ".block-properties .prop-key", localOrdinal: nextOrd("h:.block-properties .prop-key") } };
+  }
+  const valOff = key.length + 3;
+  if (relStart < valOff) return { source: null, anchor: { kind: "mixed" } };
+  const anchor: FindAnchor = { kind: "chrome", selector: ".block-properties .prop-value", localOrdinal: nextOrd("h:.block-properties .prop-value") };
+  if (!cache.verified) {
+    cache.verified = new Map();
+    const regions = blockRegions(model.raw, model.format);
+    if (!regions.quarantined) {
+      const rawBytes = cache.rawBytes();
+      const byBlock = new Map<string, { rps: RegionProperty[]; ri: number }>();
+      for (let idx = 0; idx < model.pieces.length; idx++) {
+        const m = model.pieces[idx].meta;
+        if (m.kind !== "legacy-property" || !m.span) continue;
+        const bkey = `${m.span[0]}:${m.span[1]}`;
+        let group = byBlock.get(bkey);
+        if (!group) {
+          const [s0, s1] = m.span;
+          group = { rps: regions.properties.filter(rp => rp.line[0] >= s0 && rp.line[1] <= s1), ri: 0 };
+          byBlock.set(bkey, group);
+        }
+        const j = group.rps.findIndex((rp, k) => k >= group.ri && rp.key.toLowerCase() === m.key.toLowerCase());
+        const rp = j >= 0 ? group.rps[(group.ri = j + 1) - 1] : undefined;
+        if (rp) {
+          const valBytes = UTF8.encode(m.value);
+          const span: Span = [rp.value_range[0], Math.min(rp.line[1], rp.value_range[0] + valBytes.length)];
+          cache.verified.set(idx, proveRuns(valBytes, rawBytes, span) ? { startByte: span[0], u: 0, b: 0 } : null);
+        }
+      }
+    }
+  }
+  const vp = cache.verified.get(pieceIdx);
+  if (!vp) return { source: null, anchor };
+  const stepByte = (target: number) => {
+    if (target < vp.u) vp.u = vp.b = 0;
+    if (target > vp.u) { vp.b += utf16ToUtf8ByteOffset(value.slice(vp.u, target), target - vp.u); vp.u = target; }
+    return vp.startByte + vp.b;
+  };
+  const byteStart = stepByte(relStart - valOff), byteEnd = stepByte(relEnd - valOff);
+  const start = toUtf16(byteStart), end = toUtf16(byteEnd);
+  const source = model.raw.slice(start, end) === model.text.slice(hit.start, hit.end)
+    ? ({ raw: model.raw, start, end, byteStart, byteEnd } as WritableSourceRange) : null;
+  return { source, anchor };
 }
 
 /** Produce every Find occurrence in one block with its exact verified source range (or null) and highlight anchor. */
@@ -401,13 +462,15 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
   if (!hits.length) return [];
   const { raw, text, pieces } = model;
   let rawBytes: Uint8Array | undefined;
+  const getRawBytes = () => rawBytes ??= UTF8.encode(raw);
   const toUtf16 = utf8ToUtf16Cursor(raw);
   const verified = new Map<number, { runs: SpanMap; u: number; b: number; ri: number } | null>();
+  const legacyCache = { rawBytes: getRawBytes };
   const verify = (idx: number) => {
     let v = verified.get(idx);
     if (v !== undefined) return v;
     const p = pieces[idx], spec = writeSpec(p.meta);
-    const runs = spec ? proveRuns(UTF8.encode(p.text), rawBytes ??= UTF8.encode(raw), spec.span, spec.spanMap) : null;
+    const runs = spec ? proveRuns(UTF8.encode(p.text), getRawBytes(), spec.span, spec.spanMap) : null;
     v = runs ? { runs, u: 0, b: 0, ri: 0 } : null;
     verified.set(idx, v);
     return v;
@@ -428,6 +491,11 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
     let source: WritableSourceRange | null = null, anchor: FindAnchor = { kind: "mixed" };
     const first = pieces[firstIdx], last = pieces[lastIdx];
     if (first && last && first.start <= hit.start && last.end >= hit.end) {
+      if (firstIdx === lastIdx && first.meta.kind === "legacy-property") {
+        const legacy = legacyPropertyAndLabelOccurrences(model, firstIdx, hit, legacyCache, toUtf16, nextOrd);
+        out.push({ start: hit.start, end: hit.end, source: legacy.source, singleSource: null, anchor: legacy.anchor });
+        continue;
+      }
       let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1;
       let sameCoarse = first.meta.kind === "coarse" && !!first.meta.span;
       let sameChrome = first.meta.kind === "chrome";
@@ -470,7 +538,9 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         if (raw.slice(start, end) === text.slice(hit.start, hit.end)) source = { raw, start, end, byteStart, byteEnd } as WritableSourceRange;
       }
     }
-    out.push({ start: hit.start, end: hit.end, source, singleSource: anchor.kind === "plain-bytes" ? source : null, anchor });
+    const singleWritable = anchor.kind === "plain-bytes"
+      || (anchor.kind === "coarse-span" && anchor.fallbackSelector === "code");
+    out.push({ start: hit.start, end: hit.end, source, singleSource: singleWritable ? source : null, anchor });
   }
   return out;
 }
