@@ -57,11 +57,14 @@ mod tests {
     use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
 
     fn rename(text: &str, org: bool, from: &str, to: &str) -> String {
-        tine_core::refs::rename_rewrite(
+        tine_names::refs::rename_rewrite(
             text,
             org,
             &[(from.to_owned(), to.to_owned())],
-            FileNameFormat::TripleLowbar,
+            tine_names::refs::RenameFormat::with_names(
+                FileNameFormat::TripleLowbar,
+                tine_store::query_rename_macros(),
+            ),
         )
     }
 

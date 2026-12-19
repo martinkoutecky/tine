@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashSet};
-use tine_core::asset_refs::{collect_live_asset_refs, is_live};
 use tine_core::lsdoc::ast::{Inline, Url};
+use tine_names::asset_refs::{collect_live_asset_refs, is_live};
 use tine_names::link::{classify, link_destination, Destination, Origin, Pdf};
 
 const DESTS: &[&str] = &[
@@ -68,7 +68,7 @@ const EXTRA_TEXTS: &[&str] = &[
 
 fn live(text: &str) -> BTreeSet<String> {
     let mut set = HashSet::new();
-    collect_live_asset_refs(text, &mut set);
+    collect_live_asset_refs(text, tine_core::html_sanitize::sanitize, &mut set);
     set.into_iter().collect()
 }
 
@@ -280,5 +280,19 @@ fn repeated_pdf_boundaries() {
             assert!(bytes <= small * 5);
         }
         println!("COST {n} {} {} {}", text.len(), names.len(), bytes);
+    }
+}
+
+#[test]
+fn liveness_decodes_html_entities_through_sanitizer() {
+    for (text, name) in [
+        ("<img src=\"../assets/r&#101;al.png\">", "real.png"),
+        ("<img src=\"../&#97;ssets/e.png\">", "e.png"),
+    ] {
+        let kept = live(text);
+        assert!(
+            is_live(name, |n| kept.contains(n)),
+            "{text:?} missed {name:?}"
+        );
     }
 }

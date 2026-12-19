@@ -324,6 +324,10 @@ impl serde_core::ser::Serialize for tine_text::block_regions::Property
 pub fn tine_text::block_regions::Property::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for tine_text::block_regions::Property
 pub fn tine_text::block_regions::Property::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_text::block_regions::PropertyValueCode<'a>
+impl<'a> tine_text::block_regions::PropertyValueCode<'a>
+pub fn tine_text::block_regions::PropertyValueCode<'a>::literal_at(&mut self, usize) -> bool
+pub fn tine_text::block_regions::PropertyValueCode<'a>::new(&'a str, &'a tine_text::block_regions::BlockRegions, bool) -> Self
 pub struct tine_text::block_regions::Range(pub usize, pub usize)
 impl tine_text::block_regions::Range
 pub fn tine_text::block_regions::Range::contains(&self, usize) -> bool

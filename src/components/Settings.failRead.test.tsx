@@ -5,7 +5,7 @@ import { graphMeta, setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { openSettings, closeSettings } from "../ui";
 import { toasts, setToasts } from "../toasts";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { current } from "../navigation";
 
 afterEach(() => { closeSettings(); setGraphMeta(null); setToasts([]); vi.restoreAllMocks(); document.body.innerHTML = ""; });

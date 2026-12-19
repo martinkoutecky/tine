@@ -205,14 +205,17 @@ pub fn guide_link_renames() -> HashMap<String, String> {
         .collect()
 }
 
-pub fn rewrite_bundled_guide_links(markdown: &str, renames: &HashMap<String, String>) -> String {
+pub fn rewrite_bundled_guide_links(
+    markdown: &str,
+    renames: &HashMap<String, String>,
+    queries: &dyn tine_names::rename::QueryMacros,
+) -> String {
     // Markdown has no `file:` page links, so the filename format is not consulted.
-    tine_core::refs::rename_rewrite_keyed(
-        markdown,
-        false,
-        renames,
+    let fmt = tine_names::refs::RenameFormat::with_names(
         tine_config::FileNameFormat::TripleLowbar,
-    )
+        queries,
+    );
+    tine_names::refs::rename_rewrite_keyed(markdown, false, renames, fmt)
 }
 
 #[cfg(test)]

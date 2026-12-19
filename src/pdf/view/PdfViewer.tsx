@@ -15,7 +15,7 @@ import { activePane, current as currentRouter, open } from "../../navigation";
 import { pushToast } from "../../toasts";
 import { trackAssetWrite } from "../../document";
 import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
-import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../zoom";
+import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../prefs/state";
 import type { Highlight, Rect } from "../../ipc.gen";
 import { isMac } from "../../nativeChrome";
 import { touchCapable } from "../../inputCapability";

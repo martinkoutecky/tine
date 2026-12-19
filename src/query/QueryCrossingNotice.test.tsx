@@ -34,7 +34,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import type { ParsedQuery } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { RefGroup } from "../types";
-import { resetQueryTextOpenForTests } from "../navSettings";
+import { resetQueryTextOpenForTests } from "../prefs/navSettings";
 
 beforeAll(async () => {
   await initParser();

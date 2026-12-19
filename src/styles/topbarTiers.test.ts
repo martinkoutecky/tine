@@ -12,7 +12,7 @@
 // optional actions stay inline down to a 333px content box (RECEIPT-og-926-b.md).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { placeToolbarActions, toolbarActions } from "../toolbarChoice";
+import { placeToolbarActions, toolbarActions } from "../prefs/toolbarChoice";
 
 const css = readFileSync("src/styles/topbar.css", "utf8");
 function tier(length: string): string {

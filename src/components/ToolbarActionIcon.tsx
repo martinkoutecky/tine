@@ -1,7 +1,7 @@
 import { Match, Switch } from "solid-js";
 import { JournalsIcon } from "./JournalsIcon";
 import { ShareIcon } from "../references";
-import type { ToolbarActionId } from "../toolbarChoice";
+import type { ToolbarActionId } from "../prefs/state";
 
 /** Chrome glyphs shared by the toolbar and its customization list. */
 export function ToolbarActionIcon(props: { id: ToolbarActionId; light?: boolean }) {

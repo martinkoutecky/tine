@@ -3,7 +3,7 @@ import { fromRow } from "./names";
 import { msg, renderEnglish } from "./i18n";
 import { readFileSync } from "node:fs";
 import { mainPaneRouter } from "./navigation/router";
-import { setNavReuseTabs } from "./navSettings";
+import { setNavReuseTabs } from "./prefs/navSettings";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 // S1 (ADR 0073): shared items reach a journal only through the quick-capture

@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileBool } from "../prefs";
 import { revisionOwner, writeOwned } from "../owned";
-import { loadPreference, preferenceRevision, preferenceChangedElsewhere, writePreference } from "../preferenceWrites";
+import { loadPreference, preferenceRevision, preferenceChangedElsewhere, writePreference } from "../prefs/state";
 
 const SETTING = filePref("experimental_cm6_editor");
 const thisWindow = crypto.randomUUID();

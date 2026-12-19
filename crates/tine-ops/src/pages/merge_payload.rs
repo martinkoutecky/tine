@@ -7,7 +7,8 @@ use std::{
     ops::Range,
     sync::Arc,
 };
-use tine_core::{cm_check::Content, model::PageDto, refs};
+use tine_core::model::PageDto;
+use tine_names::{cm_check::Content, refs};
 use tine_store::io_error::RealizationError;
 use tine_text::doc::native::{NativeDocument as Header, NativeLine as Line};
 use tine_text::text_trace::{self, Placement, Role, TextTrace, TraceError};
@@ -385,16 +386,15 @@ fn reading(name: &str, format: &refs::RenameFormat<'_>) -> String {
 /// The survivor keeps its header and blocks; the source header is allocated
 /// as O6 says, in input order. Failure returns no writable proposal.
 /// O(changed bytes), no graph scan/I/O.
-pub fn propose<'f>(
+pub fn propose(
     target: &PageDto,
     target_text: &str,
     _source: &PageDto,
     source_text: &str,
     links: &HashMap<String, String>,
     org: bool,
-    format: impl Into<refs::RenameFormat<'f>>,
+    format: refs::RenameFormat<'_>,
 ) -> Result<MergeProposal, RealizationFailure> {
-    let format = format.into();
     let (target_proposal, target_read) =
         refs::rename_described_proposal(target_text, org, links, format)
             .map_err(|e| RealizationError::Trace(e).at(MergePart::Survivor))?;

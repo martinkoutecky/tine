@@ -7,7 +7,7 @@ import { backend } from "../backend";
 import { setToasts, toasts } from "../toasts";
 import { linkScheme } from "../names";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
-import { initLinkSchemeSettings } from "../linkSchemeSettings";
+import { initLinkSchemeSettings } from "../prefs/linkSchemeSettings";
 import schemes from "../../src-tauri/external-link-schemes.json";
 import { refusedLinkScheme } from "../names";
 

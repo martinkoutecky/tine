@@ -1,12 +1,11 @@
 import { Show, For, createMemo, createSignal, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
 import { imeOwnsKey, shortcutKey } from "../shortcutKey";
-import { autoEmbedVideoLinks } from "../pasteSettings";
+import { autoEmbedVideoLinks, spellcheckEnabled } from "../prefs/state";
 import { msg, t as translate } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { videoInsertion } from "../videoUrl";
 import { reportUiFailure } from "../uiFailure";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
-import { spellcheckEnabled } from "../spellcheckSettings";
 import { pasteAsLinkEdit } from "../references";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";

@@ -35,4 +35,4 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
 # The EDN read counters the declaration tests assert on, and the text doors
 # passed into query's caller-supplied test seams.
 tine-base = { path = "../tine-base", features = ["test-faults"] }
-tine-text = { path = "../tine-text" }
+tine-text = { path = "../tine-text", features = ["test-counters"] }

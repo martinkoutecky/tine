@@ -10,7 +10,6 @@ use tine_query::QueryDialect;
 
 #[cfg(test)]
 mod ir_wire_tests;
-pub(crate) mod page_names;
 
 /// Result of an advanced (datalog) query run over Tine's recognized clause
 /// subset, so the UI shows "ran X; ignored Y" rather than a blunt "unsupported".

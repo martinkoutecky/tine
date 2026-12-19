@@ -9,8 +9,8 @@ it("renders graph and device save failures in Chinese and follows a live languag
   const { setActiveLocale } = await import("../i18n");
   const { setGraphMeta } = await import("../graphSession");
   const { changeShowBrackets } = await import("../ui");
-  const { setAssetNameFormat } = await import("../assetSettings");
-  const { setNavReuseTabs, navReuseTabs } = await import("../navSettings");
+  const { setAssetNameFormat } = await import("../prefs/assetSettings");
+  const { setNavReuseTabs, navReuseTabs } = await import("../prefs/navSettings");
   const { toasts, setToasts } = await import("../toasts");
   const { Toasts } = await import("./Toasts");
   const loaded = await backend().loadGraph("");

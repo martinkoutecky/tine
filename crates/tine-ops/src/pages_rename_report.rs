@@ -5,7 +5,7 @@
 use std::io;
 use std::sync::Arc;
 
-use tine_core::refs;
+use tine_names::refs;
 
 /// What [`super::rename_or_merge_page`] did, and the page files it wrote.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -266,4 +266,4 @@ pub(super) fn survivor_check(
     }
 }
 
-type Observed = tine_core::cm_check::Content;
+type Observed = tine_names::cm_check::Content;

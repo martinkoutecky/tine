@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use tine_core::refs;
+use tine_names::refs;
 use tine_pagehost::sync_diff;
 use tine_text::{doc, org};
 
@@ -35,7 +35,10 @@ fn k1_org_reference_rename_handles_unicode_directives() {
                 &raw,
                 true,
                 &renames,
-                tine_config::FileNameFormat::TripleLowbar
+                refs::RenameFormat::with_names(
+                    tine_config::FileNameFormat::TripleLowbar,
+                    tine_store::query_rename_macros(),
+                ),
             ),
             format!("* Example [[New]]\n{directive}\n")
         );

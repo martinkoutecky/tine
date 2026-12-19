@@ -24,8 +24,10 @@ import { createEffect, createRoot, createSignal } from "solid-js";
 import { backend } from "./backend";
 import { touchGestures } from "./inputCapability";
 import { advanceRevision, currentRevision, ownedWhen, readOwned, revisionOwner, serializeDurable } from "./owned";
+import { filePref } from "./prefs";
 
-export const KEY_NATIVE_FRAME = "native_window_frame";
+const NATIVE_FRAME = filePref("native_window_frame");
+export const KEY_NATIVE_FRAME = NATIVE_FRAME.key;
 
 declare global {
   // Set by Tauri before frontend code runs. Unlike the saved preference, this
@@ -144,7 +146,7 @@ const nativeFramePref = {};
 export async function setNativeFrame(on: boolean): Promise<void> {
   if (isMac) return;
   const revision = advanceRevision(nativeFramePref);
-  await serializeDurable(nativeFramePref, ownedWhen(), () => backend().setAppBool(KEY_NATIVE_FRAME, on));
+  await serializeDurable(nativeFramePref, ownedWhen(), () => backend().setAppBool(NATIVE_FRAME.key, on));
   if (currentRevision(nativeFramePref) === revision) setNativeFramePreferenceSig(on);
 }
 
@@ -156,7 +158,7 @@ export async function initNativeChrome(): Promise<void> {
   const owner = revisionOwner(nativeFramePref, currentRevision(nativeFramePref));
   let on = startupNativeFrame;
   try {
-    const read = await readOwned(owner, backend().getAppBool(KEY_NATIVE_FRAME, startupNativeFrame));
+    const read = await readOwned(owner, backend().getAppBool(NATIVE_FRAME.key, startupNativeFrame));
     if (read.kind === "stale") return;
     on = read.value;
   } catch {

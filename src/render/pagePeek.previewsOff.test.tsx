@@ -10,7 +10,7 @@ import { closeContextMenu, contextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
 import { clearTransientLayersForTest } from "../transientLayers";
-import { initHoverPreviewSettings, previewsEnabled } from "../hoverPreviewSettings";
+import { initHoverPreviewSettings, previewsEnabled } from "../prefs/hoverPreviewSettings";
 import type { GraphMeta } from "../types";
 
 // GH #824 / D-20261110-TT: Logseq's `:ui/enable-tooltip?` (served as

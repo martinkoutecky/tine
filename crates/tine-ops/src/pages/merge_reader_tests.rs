@@ -98,7 +98,10 @@ fn reader_redesign_preserves_parent_bytes_and_refusal_provenance() {
                         source,
                         &Default::default(),
                         org,
-                        store.config().file_name_format,
+                        tine_names::refs::RenameFormat::with_names(
+                            store.config().file_name_format,
+                            tine_store::query_rename_macros(),
+                        ),
                     );
                     if let Err(RealizationFailure {
                         part: MergePart::Source,
@@ -217,7 +220,10 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                     &text,
                     &links,
                     org,
-                    store.config().file_name_format,
+                    tine_names::refs::RenameFormat::with_names(
+                        store.config().file_name_format,
+                        tine_store::query_rename_macros(),
+                    ),
                 )
                 .unwrap();
                 let reads = tine_text::doc::native::take_outline_reads();
@@ -289,7 +295,10 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
                                 &source,
                                 &links,
                                 true,
-                                store.config().file_name_format,
+                                tine_names::refs::RenameFormat::with_names(
+                                    store.config().file_name_format,
+                                    tine_store::query_rename_macros(),
+                                ),
                             ) {
                                 Ok(p) => format!("ok:{:?}", p.text),
                                 Err(e) => format!("err:{e:?}"),
@@ -321,7 +330,7 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
 #[test]
 fn identical_clashing_directive_merges_as_a_leftover_quote() {
     use tine_base::format::Format;
-    use tine_core::cm_check;
+    use tine_names::cm_check;
     let cases = [
         ("#+id: [[One]], [[Two Words]]\n", "#+id: [[One]], [[Two Words]]\n*\n#+BEGIN_QUOTE\n#+id: [[One]], [[Two Words]]\n#+END_QUOTE\n"),
         ("#+id: [[One]], [[Two Words]]\r\n", "#+id: [[One]], [[Two Words]]\r\n*\r\n#+BEGIN_QUOTE\r\n#+id: [[One]], [[Two Words]]\r\n#+END_QUOTE\r\n"),
@@ -379,13 +388,14 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
             text,
             &Default::default(),
             true,
-            names,
+            tine_names::refs::RenameFormat::with_names(names, tine_store::query_rename_macros()),
         )
         .unwrap_or_else(|e| panic!("{text:?}: {e:?}"));
         assert_eq!(proposal.text, merged, "{text:?}");
-        let observe = |t: &str| cm_check::observe(t, Format::Org, names);
+        let q = tine_store::query_rename_macros();
+        let observe = |t: &str| cm_check::observe(t, Format::Org, names, q);
         let expected = cm_check::expected(
-            &cm_check::Rename::none(None, names),
+            &cm_check::Rename::none(None, names, q),
             Format::Org,
             cm_check::Expect::Survivor {
                 source: &observe(text),
@@ -406,7 +416,7 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
 #[test]
 fn a_no_break_space_header_line_is_content_for_insertion() {
     use tine_base::format::Format;
-    use tine_core::cm_check;
+    use tine_names::cm_check;
     let dir = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(dir.path(), Default::default())
         .unwrap()
@@ -428,13 +438,14 @@ fn a_no_break_space_header_line_is_content_for_insertion() {
             &source,
             &Default::default(),
             false,
-            names,
+            tine_names::refs::RenameFormat::with_names(names, tine_store::query_rename_macros()),
         )
         .unwrap();
         assert_eq!(proposal.text, format!("{target}{source}"));
-        let observe = |t: &str| cm_check::observe(t, Format::Md, names);
+        let q = tine_store::query_rename_macros();
+        let observe = |t: &str| cm_check::observe(t, Format::Md, names, q);
         let expected = cm_check::expected(
-            &cm_check::Rename::none(None, names),
+            &cm_check::Rename::none(None, names, q),
             Format::Md,
             cm_check::Expect::Survivor {
                 source: &observe(&source),

@@ -5335,10 +5335,13 @@ name = "tine-names"
 version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
+ "memchr",
  "serde",
  "serde_json",
+ "sha2",
  "tine-base",
  "tine-config",
+ "tine-query",
  "tine-text",
  "ts-rs",
  "unicode-normalization",

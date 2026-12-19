@@ -380,7 +380,7 @@ fn parity(root: &Path) -> (usize, usize) {
         while let Some(block) = stack.pop() {
             for reference in block.projection().reference_source().explicit {
                 let key = page_key(&reference.name);
-                for name in tine_core::refs::namespace_refs(key.as_str()) {
+                for name in tine_names::refs::namespace_refs(key.as_str()) {
                     if format.parse_stem(name).is_none()
                         && graph.resolve(&tine_names::persisted_page(name)).is_absent()
                     {

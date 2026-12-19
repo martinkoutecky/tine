@@ -23,7 +23,7 @@ pub(super) struct PathMembership {
 fn page_names(entry: &PageEntry, doc: &Document, config: &ParseConfig) -> BTreeSet<String> {
     #[cfg(test)]
     PAGES.with(|count| count.set(count.get() + 1));
-    let page = tine_core::refs::normalize(&entry.name);
+    let page = tine_names::refs::normalize(&entry.name);
     let mut names = BTreeSet::new();
     let mut add = |block: &tine_text::doc::DocBlock, _: &PathRefCounts| {
         names.extend(closure_names(

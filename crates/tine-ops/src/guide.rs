@@ -136,7 +136,7 @@ pub fn copy_guide_into_graph(
 ) -> io::Result<GuideCopyResult> {
     let Some(viewed) = GUIDE_TEMPLATES
         .iter()
-        .find(|template| tine_core::refs::same_page(template.title, title))
+        .find(|template| tine_names::refs::same_page(template.title, title))
     else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -162,7 +162,8 @@ pub fn copy_guide_into_graph(
             .expect("absent guide has proposal")
             .leaf()
             .to_owned();
-        let markdown = rewrite_bundled_guide_links(template.markdown, &renames);
+        let q = tine_store::query_rename_macros();
+        let markdown = rewrite_bundled_guide_links(template.markdown, &renames, q);
         let markdown = markdown
             .strip_prefix(&format!("title:: {}\n", template.title))
             .map(|rest| format!("title:: {name}\n{rest}"))

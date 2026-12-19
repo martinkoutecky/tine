@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { AudioOverlay } from "../components/AudioOverlay";
 import { ExternalLink } from "./ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
-import { initLinkSchemeSettings } from "../linkSchemeSettings";
+import { initLinkSchemeSettings } from "../prefs/linkSchemeSettings";
 import * as panes from "../navigation/panes";
 import { setToasts } from "../toasts";
 import { setAudioPlayer } from "../ui";

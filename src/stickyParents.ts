@@ -4,7 +4,7 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import { filePref, readFileString } from "./prefs";
-import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./preferenceWrites";
+import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./prefs/state";
 import { readOwned, revisionOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { msg } from "./i18n";
