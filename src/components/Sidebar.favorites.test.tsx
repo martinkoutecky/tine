@@ -13,7 +13,7 @@ import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages }
 import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../navSettings";
-import { Sidebar } from "./Sidebar";
+import { Sidebar } from "../navigation/Sidebar";
 import { ContextMenu } from "./ContextMenu";
 
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };

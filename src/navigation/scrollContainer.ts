@@ -1,4 +1,4 @@
-import { elementFromPointIn, newResizeObserver, windowOf } from "./windowRealm";
+import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
 import { batch } from "solid-js";
 
 /** Resolve on mount, after insertion, in the element's own realm. Using the

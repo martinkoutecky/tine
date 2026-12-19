@@ -1,5 +1,5 @@
 import { msg } from "../i18n";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "../navigation/leaf";
 import { blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";

@@ -20,7 +20,7 @@ import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { loadedDayDestination, type PageTarget } from "../routeTypes";
+import { loadedDayDestination, type PageTarget } from "../navigation/leaf";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";

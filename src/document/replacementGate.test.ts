@@ -13,7 +13,7 @@ import { loadSingle, reloadDisposition, reloadPageIfStillSafe, registerPaneRoute
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "../editorController";
 import type { BlockDto, PageDto } from "../types";
-import type { Route } from "../routeTypes";
+import type { Route } from "../navigation/routeTypes";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, mailPage, type TestHost } from "./host/wiring.test.support";
 

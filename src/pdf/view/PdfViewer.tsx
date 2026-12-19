@@ -19,7 +19,7 @@ import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../zoom";
 import type { Highlight, Rect } from "../../ipc.gen";
 import { isMac } from "../../nativeChrome";
 import { touchCapable } from "../../inputCapability";
-import { pdfTakesOverPane } from "../../viewportClass";
+import { pdfTakesOverPane } from "../../navigation/leaf";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../../transientLayers";
 import { acquirePdfHighlightState } from "./pdfHighlightState";
 import { readOnlyPdfHighlights } from "./pdfReadOnlyHighlights";

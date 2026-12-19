@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { setNavReuseTabs } from "../navSettings";
 import { flushSession, restoreSession, scheduleSessionSave } from "./session";
-import { type Route } from "../routeTypes";
+import { type Route } from "./routeTypes";
 import { fromRow } from "../names";
 import { current, focusedPaneId, open, paneRouter, resetPaneLayoutToSingle, splitPane } from ".";
-import { installSessionPersistence } from "../sessionPersistence";
+import { installSessionPersistence } from "./sessionPersistence";
 import { tabRoute } from "./router";
 
 const page = (name: string) => ({ kind: "page", name, pageKind: "page" } as const);

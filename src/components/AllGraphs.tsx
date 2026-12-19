@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
-import { graphNavigationActions, type GraphNavigationActions } from "./Sidebar";
+import { graphNavigationActions, type GraphNavigationActions } from "../navigation/views";
 import { graphRowMenuActions } from "./graphRowMenu";
 import { canRevealInFileManager } from "../nativeChrome";
 import { writeClipboardText } from "../clipboard";

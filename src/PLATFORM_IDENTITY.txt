@@ -30,7 +30,6 @@ src/components/GraphVerification.tsx isMobilePlatform x1  # why: native-api; rep
 src/components/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
 src/components/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/components/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
-src/components/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
 src/components/Welcome.tsx osDrawsWindowControls x1  # why: window-chrome; draw our own window controls only where the OS does not
 src/components/Welcome.tsx platform-literal x1  # why: native-api; iOS opens graphs only inside the app's own containers
 src/components/Welcome.tsx platformKind x1  # why: native-api; iOS opens graphs only inside the app's own containers
@@ -38,8 +37,6 @@ src/components/WindowChrome.tsx isMobilePlatform x1  # why: window-chrome; mobil
 src/ctrlArrowAlias.ts isMac x1  # why: os-convention; macOS text fields already bind Ctrl+P / Ctrl+N to line movement, other platforms do not (GH #986)
 src/debug.ts navigator.userAgent x1  # why: native-api; diagnostic log line names the host
 src/debug.ts platformKind x1  # why: native-api; diagnostic log line names the host
-src/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
-src/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/document/edits/share.ts platform-literal x1  # why: host-event; legacy Android share handling
 src/editableEmoji.ts browserPlatform x1  # why: os-convention; emoji font stack differs per OS
 src/editableEmoji.ts navigator.userAgent x1  # why: os-convention; emoji font stack differs per OS
@@ -54,7 +51,10 @@ src/graph.ts platformKind x4  # why: native-api; folder picking and graph contai
 src/keybindings.ts browserPlatform x1  # why: os-convention; the macOS Cmd key convention
 src/keybindings.ts isMobilePlatform x7  # why: native-api; hide and guard both desktop-only CSS default-app handoffs; GH #805 enables the app Quit shortcut only on desktop hosts
 src/keybindings.ts navigator.platform x1  # why: os-convention; mod key is Cmd on macOS
+src/navigation/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
 src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
+src/navigation/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
+src/navigation/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention
 src/pdf/view/pdfFind.ts isMobilePlatform x1  # why: memory-cap; find-text cache bytes

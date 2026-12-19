@@ -1,4 +1,4 @@
-import type { DayDestination as SelectedDay, Route } from "../routeTypes";
+import type { DayDestination as SelectedDay, Route } from "../navigation/leaf";
 import type { PageKind } from "../types";
 
 declare const intentBrand: unique symbol;

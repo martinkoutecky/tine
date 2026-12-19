@@ -26,7 +26,7 @@ import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
   splitRootAtEdge, togglePaneMaximize, installMouseHistory, routedPage,
-  decodeNavIntent, openTodayInSidebar, requestAppQuit,
+  decodeNavIntent, openTodayInSidebar, requestAppQuit, followLinkUnderCaret, openLinkUnderCaretInSidebar, goHome,
 } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
@@ -43,7 +43,6 @@ import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as
 import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, commandFor } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
-import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { openInPageFind } from "./inpageFind";
 import { toggleCommentMargin } from "./comments";
 import { stepPageComment } from "./comments";
@@ -70,7 +69,6 @@ import { openGuide } from "./guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { installPlainPasteMenu } from "./editor/plainPasteMenu";
-import { goHome } from "./homePage";
 import { favoritesPageShown, writeFavoritesToConfig } from "./favorites";
 import { pluginManager } from "./plugins";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./plugins";

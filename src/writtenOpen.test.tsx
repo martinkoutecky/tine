@@ -1,5 +1,5 @@
 import { useEditorKind } from "./tests/editorKind";
-import { openConfiguredHomePage, openHomeBackground } from "./homePage";
+import { openConfiguredHomePage, openHomeBackground } from "./navigation/homePage";
 import { closePane, focusPane } from "./navigation";
 import { fromRow } from "./names";
 import { openBlockInSidebar, openSidebarTarget, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
@@ -20,8 +20,8 @@ import { AllPages } from "./references/view/AllPages";
 import { PaneTree } from "./App";
 import { backend } from "./backend";
 import { invalidateBinding } from "./binding";
-import { RightSidebar } from "./components/RightSidebar";
-import { Sidebar } from "./components/Sidebar";
+import { RightSidebar } from "./navigation/RightSidebar";
+import { Sidebar } from "./navigation/Sidebar";
 import { bindHost, flushPage, loadRoutedPage, node, pageByName, resetStore, setRaw } from "./document";
 import { forgetPage } from "./document/workingSet";
 import { applyConfigDerivedState } from "./graph";
@@ -35,7 +35,7 @@ import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./components/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
-import { writtenProposal } from "./routeTypes";
+import { writtenProposal } from "./navigation/routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
 import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
@@ -1463,7 +1463,7 @@ describe.each(["textarea", "cm6"] as const)("continued edits in %s", engine => {
   useEditorKind(engine);
   it.each(["caret", "home", "day"])("typing in the same editor retires a delayed %s visit", async kind => {
     const { api, root } = await fixture("Al");
-    const { followLinkUnderCaret } = await import("./followLink");
+    const { followLinkUnderCaret } = await import("./navigation");
     setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
     const block = root.querySelector<HTMLElement>(".page [data-block-id]")!;
     pointerClick(block.querySelector(".block-content")!);

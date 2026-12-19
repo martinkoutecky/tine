@@ -1,6 +1,6 @@
 import { clearOnBindingInvalidated } from "./binding";
 import { newIntersectionObserver, onEachWindow, windowOf } from "./windowRealm";
-import { batchViewportChanges, cachedScrollContainer } from "./scrollContainer";
+import { batchViewportChanges, cachedScrollContainer } from "./navigation/leaf";
 
 // Shared "near the viewport" lazy-mount primitive.
 // =================================================

@@ -162,7 +162,7 @@ try {
       const [{ createComponent }, { render }, { LiveRefGroup }, { QueryGroup }, { backend }, { scrollContainer }] = await Promise.all([
         import("/node_modules/.vite/deps/solid-js.js"), import("/node_modules/.vite/deps/solid-js_web.js"),
         import("/src/references/view/LiveRefGroup.tsx"), import("/src/query/QueryGroup.tsx"), import("/src/backend.ts"),
-        import("/src/scrollContainer.ts"),
+        import("/src/navigation/scrollContainer.ts"),
       ]);
       const getPage = backend().getPage;
       backend().getPage = async () => null;

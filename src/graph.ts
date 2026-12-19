@@ -20,10 +20,10 @@ import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
-  rewritePagesAcrossPanes, open, hasRestoredSession,
+  rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
-import { selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./routeTypes";
+import { selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./navigation/leaf";
 import { journalClock, localDayKey, onDayRollover, setJournalFormats } from "./journal";
 import { changed } from "./changeKeys";
 import { errorFamily } from "./errorFamily";
@@ -42,7 +42,6 @@ import { maybeShowGuideAnnouncement } from "./guide";
 import { editingId, endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
-import { openConfiguredHomePage } from "./homePage";
 import { isPublishedExport } from "./publishedBackend";
 import { clearWorkspaces } from "./workspaces";
 import { reportUiFailure } from "./uiFailure";

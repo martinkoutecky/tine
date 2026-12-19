@@ -108,7 +108,7 @@ import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { activeWindow, listen } from "../windowRealm";
-import { settingsPhoneLayout } from "../viewportClass";
+import { settingsPhoneLayout } from "../navigation/leaf";
 import { filePref, pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
-import { installMainViewportLayout, isSinglePaneShell, isTabletViewport, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./viewportClass";
+import { installMainViewportLayout, isSinglePaneShell, isTabletViewport, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./navigation/viewportClass";
 import { touchCapable, touchGestures, touchPrimary } from "./inputCapability";
 import { mainWindow } from "./windowRealm";
 

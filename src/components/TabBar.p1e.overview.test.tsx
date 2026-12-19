@@ -6,7 +6,7 @@ import { setPaneSel, paneSel } from "../actions/paneSelect";
 import { type PaneSnapshot } from "../navigation/router";
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
-import { TabBar } from "./TabBar";
+import { TabBar } from "../navigation/TabBar";
 
 const initialElementFromPoint = document.elementFromPoint;
 

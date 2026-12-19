@@ -7,14 +7,14 @@ import { selectBlock, selectedIds, mergeSelection, moveSelection } from "../acti
 import { pageToDto } from "../document/convert";
 import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../navigation/router";
 import { resetPaneLayoutToSingle, setFocusedPaneId, splitPane, paneRouter } from "../navigation/panes";
-import { PaneContext } from "../paneContext";
+import { PaneContext } from "../navigation";
 import { endEdit, noteSurfaceFocused } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { PageView } from "./Page";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { SurfaceContext } from "../render/BlockView";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
 import type { PageRead } from "../types";

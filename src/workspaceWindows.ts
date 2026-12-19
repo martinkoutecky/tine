@@ -26,7 +26,7 @@ import {
   createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
   scheduleSessionSave, type PaneSnapshot, type ParsedWindow, type WindowGeometry, type WorkspaceWindowSession,
 } from "./navigation";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/leaf";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./zoom";
 import { MAX_WORKSPACE_WINDOWS, isHTMLElementNode, mainWindow, registerWindow } from "./windowRealm";

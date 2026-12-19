@@ -6,7 +6,7 @@ import { Rich } from "../i18n/Rich";
 import { TableWrap } from "../render/TableWrap";
 import { For, Show, Switch, Match, createComputed, createEffect, createMemo, createSignal, createUniqueId, onCleanup, useContext, type JSX } from "solid-js";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport } from "../scrollContainer";
+import { preserveAboveViewport } from "../navigation/leaf";
 import { SurfaceContext } from "../render";
 import { backend } from "../backend";
 import { isPublishedExport, isQuickShareViewer } from "../publishedBackend";
@@ -40,7 +40,6 @@ import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary,
 import type { Format, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "./queryResultCache";
 import { bothFamilies } from "./queryTwin";
-import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
@@ -48,7 +47,7 @@ import { authored, fromRow } from "../names";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay, journalClock } from "../journal";
-import { linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
+import { configuredHomePage, linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,

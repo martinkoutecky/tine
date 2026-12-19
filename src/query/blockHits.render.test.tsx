@@ -10,7 +10,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetTabsToJournals, type PaneRouter } from "../navigation/router";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryResult, Query, ExplainEmptyResult } from "./index";
 import * as blockHitsMod from "./blockHits";
 import { PAGES_AND_BLOCKS } from "./queryMacroSupport";

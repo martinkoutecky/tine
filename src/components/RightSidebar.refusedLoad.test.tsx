@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { ensurePageLoaded, pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
 import { applySidebarSession, setRightSidebar } from "../ui";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import type { PageDto } from "../types";
 
 beforeAll(async () => { await initParser(); });

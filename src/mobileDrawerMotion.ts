@@ -1,6 +1,6 @@
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import type { DrawerSide } from "./mobileDrawers";
-import { mobileDrawerMode } from "./viewportClass";
+import { mobileDrawerMode } from "./navigation/leaf";
 import { rootIsRtl } from "./render/textDirection";
 import { windowOf } from "./windowRealm";
 

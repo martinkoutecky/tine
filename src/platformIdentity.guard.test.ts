@@ -173,7 +173,7 @@ function plantedTree(files: Record<string, string>): { scan: Map<string, number>
 
 describe("platform identity is an allowlist (D-20261018-W1)", () => {
   it("keeps viewport media queries and drawer classification in viewportClass", () => {
-    const outsideOwner = sourceFiles(SRC).filter(path => path !== join(SRC, "viewportClass.ts"));
+    const outsideOwner = sourceFiles(SRC).filter(path => path !== join(SRC, "navigation", "viewportClass.ts"));
     const classifier = /\(\s*(?:max|min)-(?:width|height)\s*:\s*\d|\b(?:isMobileDrawerViewport|mobileDrawerMatches)\s*\(/;
     expect(outsideOwner.filter(path => classifier.test(readFileSync(path, "utf8"))).map(path => relative(ROOT, path))).toEqual([]);
   });
@@ -227,7 +227,7 @@ describe("platform identity is an allowlist (D-20261018-W1)", () => {
 
   it("ignores room and input reads", () => {
     const quiet = identityReads(
-      `import { touchPrimary } from "./inputCapability";\nimport { tabStripFits } from "./viewportClass";\nconst q = matchMedia("(pointer: coarse)");\n`,
+      `import { touchPrimary } from "./inputCapability";\nimport { tabStripFits } from "./navigation/viewportClass";\nconst q = matchMedia("(pointer: coarse)");\n`,
     );
     expect([...quiet]).toEqual([]);
   });

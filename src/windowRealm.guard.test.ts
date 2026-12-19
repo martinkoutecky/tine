@@ -53,7 +53,7 @@ const REALM_ALLOW: Record<string, string> = {
     "Installed only on touch platforms (App.tsx returns on platform === 'desktop'); workspace windows are desktop-only.",
   "src/navigation/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",
-  "src/viewportClass.ts *":
+  "src/navigation/viewportClass.ts *":
     "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",
   "src/inputCapability.ts *":
     "Pointer capability (pointer/any-pointer media features) is a device-wide fact asked of the main window; a workspace window shares the same input devices.",
@@ -85,19 +85,19 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/components/MobileDrawerShell.tsx mainWindow.document.removeEventListener":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.document.activeElement":
+  "src/navigation/RightSidebar.tsx mainWindow.document.activeElement":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.innerWidth":
+  "src/navigation/RightSidebar.tsx mainWindow.innerWidth":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.addEventListener":
+  "src/navigation/RightSidebar.tsx mainWindow.addEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.removeEventListener":
+  "src/navigation/RightSidebar.tsx mainWindow.removeEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.querySelector":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.activeElement":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
-  "src/outlineViewport.ts mainWindow.addEventListener":
+  "src/navigation/outlineViewport.ts mainWindow.addEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
   "src/print.ts mainWindow.document.querySelectorAll":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",

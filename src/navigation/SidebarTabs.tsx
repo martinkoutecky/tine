@@ -8,9 +8,11 @@
 // tree (src/navigation/tabTree.ts); this list only derives depth and what collapse hides.
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { ReferenceDisclosure } from "./ReferenceDisclosure";
+import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { EmojiText } from "../render/emoji";
-import { current as currentRouter, tabDepths, type Tab } from "../navigation";
+import { focusedRouter as currentRouter } from "./panes";
+import { tabDepths } from "./tabTree";
+import type { Tab } from "./router";
 import { MAIN_WINDOW_ID } from "../windowRealm";
 import { openActionContextMenu } from "../ui";
 import { closeOffered, tabFullTitle, tabTitle } from "./TabBar";

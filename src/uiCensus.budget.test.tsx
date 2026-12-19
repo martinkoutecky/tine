@@ -17,7 +17,7 @@ import { describeControl, controlsIn, measureContextMenus, mount, required, sett
 import { App } from "./App";
 import { Settings } from "./components/Settings";
 import { QueryActions } from "./query/QueryActions";
-import { RightSidebar } from "./components/RightSidebar";
+import { RightSidebar } from "./navigation/RightSidebar";
 import { WindowControls } from "./components/WindowChrome";
 import { backend } from "./backend";
 import { saveToolbarChoice, toolbarActions } from "./toolbarChoice";

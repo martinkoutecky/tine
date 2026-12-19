@@ -1,11 +1,10 @@
 import { Rich } from "./i18n/Rich";
 import type { AppPlatform, Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
-import { installTineLinks } from "./deepLinkNavigation";
+import { RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
-import { Sidebar } from "./components/Sidebar";
 import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon } from "./references";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./components/Page";
@@ -16,7 +15,6 @@ import { ConflictOverview } from "./components/ConflictOverview";
 import { AllPages, Namespaces } from "./references";
 import { AllGraphs } from "./components/AllGraphs";
 import { KeyedPdfViewer } from "./pdf";
-import { TabBar, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./components/TabBar";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TopbarOverflowMenu } from "./components/TopbarOverflowMenu";
 import { toolbarActions, toolbarChoice, initToolbarChoice, type ToolbarActionId } from "./toolbarChoice";
@@ -29,7 +27,6 @@ import { CalendarJump } from "./components/CalendarJump";
 import { installReloadOnFocus, refreshingFromDisk, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { subscribeAssetChanges } from "./assetRefresh";
 import { initConflictPolicy } from "./conflictPolicy";
-import { RightSidebar } from "./components/RightSidebar";
 import { RenderedSelectionToolbar } from "./components/RenderedSelectionToolbar";
 import {
   DrawerBackground,
@@ -56,11 +53,9 @@ import {
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
   type LayoutNode, appBackAvailable, dispatchAppBack,
   createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
-  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
-} from "./navigation";
+  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage, PaneContext } from "./navigation";
 import { fromRow, highlight } from "./names";
-import type { PdfRoute, QueryRoute } from "./routeTypes";
-import { PaneContext } from "./paneContext";
+import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, type PdfRoute, type QueryRoute } from "./navigation/leaf";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
@@ -109,13 +104,11 @@ import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
-import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClass";
 import { endEdit } from "./editorController";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { assetKey, currentPdfOwnership, drainPdfWork } from "./pdf";
-import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { gitLifecycleEdge } from "./gitLifecycle";
 import { initSettingsLayout } from "./settingsLayout";

@@ -1,6 +1,6 @@
 import { backend, type TypedCall } from "../../backend";
 import { clearOnBindingInvalidated } from "../../binding";
-import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../routeTypes";
+import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
 import { graphMeta } from "../../graphSession";
 import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../ipc.gen";
 import { journalClock, journalTitle } from "../../journal";

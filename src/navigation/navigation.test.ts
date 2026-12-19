@@ -7,7 +7,7 @@ import { installPageIndex } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { tabRoute } from "./router";
-import { type Route } from "../routeTypes";
+import { type Route } from "./routeTypes";
 import { canonicalDisplay, fromRow, resolveForPlacement } from "../names";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";

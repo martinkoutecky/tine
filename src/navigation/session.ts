@@ -4,19 +4,19 @@ import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../backend";
 import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, normalizeQueryPresentation } from "../query";
-import { parseBlockPos, type QueryRoute } from "../routeTypes";
+import { parseBlockPos, type QueryRoute } from "./routeTypes";
 import { blockPositionRef } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { dismissToast, pushToastUnique } from "../toasts";
-import { isSinglePaneShell } from "../viewportClass";
-import { installSessionPersistence } from "../sessionPersistence";
+import { isSinglePaneShell } from "./viewportClass";
+import { installSessionPersistence } from "./sessionPersistence";
 import { mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab } from "./router";
 import {
   allPaneIds,
   feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./panes";
-import type { Route } from "../routeTypes";
+import type { Route } from "./routeTypes";
 import type { WindowGeometry } from "../ipc.gen";
 import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "../ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";

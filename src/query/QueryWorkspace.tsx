@@ -39,7 +39,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "./index";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import type { QueryPresentation, QueryRoute } from "../routeTypes";
+import type { QueryPresentation, QueryRoute } from "../navigation/leaf";
 import type {
   MatchSpan,
   PageDto,

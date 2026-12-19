@@ -4,7 +4,7 @@ import { QuickSwitcher } from "./QuickSwitcher";
 import { installKeybindings } from "../../keybindings";
 import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../../transientLayers";
 import { takeDrawerOpener } from "../../mobileDrawers";
-import { installMainViewportLayout, mobileDrawerMode } from "../../viewportClass";
+import { installMainViewportLayout, mobileDrawerMode } from "../../navigation/viewportClass";
 import { activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../../ui";
 import { layoutPaneIds, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 

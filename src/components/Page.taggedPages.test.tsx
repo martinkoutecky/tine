@@ -3,7 +3,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { TaggedPages } from "../references/view/TaggedPages";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { PageView } from "./Page";
 import { backend } from "../backend";

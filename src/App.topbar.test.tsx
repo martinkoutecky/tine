@@ -4,7 +4,7 @@ import { App } from "./App";
 import { setLeftSidebarOpen } from "./ui";
 import { closeShareDialog, shareTarget } from "./shareState";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "./navigation/router";
-import { type Route } from "./routeTypes";
+import { type Route } from "./navigation/routeTypes";
 import { fromRow } from "./names";
 import { applySidebarSession, rightSidebar } from "./ui";
 import { journalClock, journalTitle } from "./journal";

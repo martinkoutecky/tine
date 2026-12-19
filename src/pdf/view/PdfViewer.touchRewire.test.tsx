@@ -6,7 +6,7 @@ import { KeyedPdfViewer } from "./PdfViewer";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
 import { clearTransientLayersForTest } from "../../transientLayers";
 import { makePdfRoute } from "../../navigation/router";
-import type { PdfRoute } from "../../routeTypes";
+import type { PdfRoute } from "../../navigation/routeTypes";
 import { installTouchMedia, setTouchInput } from "../../tests/touchMediaTestkit";
 
 // Review r1 of D-20261018-W1: the PDF viewer registered its touch

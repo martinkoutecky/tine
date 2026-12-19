@@ -1,4 +1,4 @@
-import { revealOutlineBlock } from "./outlineViewport";
+import { revealOutlineBlock } from "./navigation/leaf";
 import { captureEditorScrollAnchor } from "./editor/scrollAnchor";
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";

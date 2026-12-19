@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { installMainViewportLayout } from "../viewportClass";
+import { installMainViewportLayout } from "../navigation/leaf";
 import { initParser } from "../render/parse";
 import { flushAll, isDirty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -19,7 +19,7 @@ import { applySidebarSession, closeRightSidebarSafely, dismissMobileDrawer, righ
 import { MobileDrawerController } from "./MobileDrawerShell";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "./hostConflict.test.support";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 
 const PAGE_NAME = "R1 close safety";
 const BLOCK_ID = "r1-sidebar-block";

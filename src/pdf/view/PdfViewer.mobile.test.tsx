@@ -10,7 +10,7 @@ import {
   topTransientLayer,
 } from "../../transientLayers";
 import { makePdfRoute } from "../../navigation/router";
-import type { PdfRoute } from "../../routeTypes";
+import type { PdfRoute } from "../../navigation/routeTypes";
 
 // A phone: a finger is the primary input and the shell is single-pane (the PDF takeover).
 vi.mock("../../inputCapability", async (importOriginal) => ({
@@ -18,8 +18,8 @@ vi.mock("../../inputCapability", async (importOriginal) => ({
   touchPrimary: () => true,
   touchCapable: () => true,
 }));
-vi.mock("../../viewportClass", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../viewportClass")>()),
+vi.mock("../../navigation/viewportClass", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../navigation/viewportClass")>()),
   isSinglePaneShell: () => true,
   pdfTakesOverPane: () => true,
 }));

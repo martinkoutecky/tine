@@ -9,7 +9,7 @@ vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME:
 vi.unmock("../editor/cm6Setting");
 
 import { Block, SurfaceContext } from "../render/BlockView";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { backend } from "../backend";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

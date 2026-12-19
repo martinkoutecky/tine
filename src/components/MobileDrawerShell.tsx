@@ -8,7 +8,7 @@ import {
   type DrawerDismissReason,
   type DrawerSide,
 } from "../mobileDrawers";
-import { installMainViewportLayout, mobileDrawerMode } from "../viewportClass";
+import { installMainViewportLayout, mobileDrawerMode } from "../navigation/leaf";
 import { mainWindow } from "../windowRealm";
 import { rootIsRtl } from "../render/textDirection";
 import { createDrawerMotion, dragMobileDrawer, settleMobileDrawer } from "../mobileDrawerMotion";
