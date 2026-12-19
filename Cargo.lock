@@ -5490,6 +5490,7 @@ dependencies = [
  "tine-interface",
  "tine-names",
  "tine-ops",
+ "tine-pagehost",
  "tine-query",
  "tine-render",
  "tine-store",

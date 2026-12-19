@@ -77,6 +77,14 @@ export function readSizeCounts(root) {
   delete baseline["src/components/Block.tsx"];
   baseline["src/pdf/view/PdfViewer.tsx"] = baseline["src/components/PdfViewer.tsx"];
   delete baseline["src/components/PdfViewer.tsx"];
+  // Pagehost move (12/19): the page host runtime moved into crates/tine-pagehost.
+  for (const file of Object.keys(baseline)) {
+    const moved = file.match(/^crates\/tine-store\/src\/(page_host\/.*|page_state\/.*|host_write\.rs)$/);
+    if (moved) {
+      baseline[`crates/tine-pagehost/src/${moved[1]}`] = baseline[file];
+      delete baseline[file];
+    }
+  }
   // Render home (12/19): the render unit moved into crates/tine-render.
   baseline["crates/tine-render/src/render.rs"] = baseline["crates/tine-graph-features/src/render.rs"];
   delete baseline["crates/tine-graph-features/src/render.rs"];
