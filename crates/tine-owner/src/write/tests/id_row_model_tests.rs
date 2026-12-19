@@ -345,7 +345,7 @@ fn block_edit_matches_id_row_model_table_every_cell() {
 #[test]
 fn block_edit_changed_cells_since_e1b33416b() {
     let changed: &[(&str, &[&str], &[&str], &str)] = &[
-        // e1b33416b accepted moving blank before U, breaking AuthoredId::of_regions.
+        // e1b33416b accepted moving blank before U (reordering the primary id rows).
         ("blank_after_id_reordered_before", &[U, ""], &["", U], ""),
         // e1b33416b accepted reordering blank after U.
         ("blank_before_id_reordered_after", &["", U], &[U, ""], ""),
@@ -401,13 +401,146 @@ fn block_edit_changed_cells_since_e1b33416b() {
                 old_ids,
                 "{ext}:{label}"
             );
-            if old_ids.first() == Some(&U) {
-                assert_eq!(
-                    AuthoredId::of_regions(&reg).map(|a| a.as_str()),
-                    Some(U),
-                    "{ext}:{label}: AuthoredId::of_regions stays intact"
-                );
-            }
+            assert_eq!(
+                AuthoredId::of_regions(&reg).map(|a| a.as_str()),
+                Some(U),
+                "{ext}:{label}: AuthoredId::of_regions stays intact"
+            );
         }
+    }
+}
+
+/// Regression proof (REG-CLI-EDIT-BLANK-ID-LOSS): on develop, sending a blank
+/// `id:: ` (or `:id:`) row against a block that already has a blank row before
+/// `id:: U` matched `current.id == ""`, was accepted, and deleted `id:: U`.
+#[test]
+fn block_edit_refuses_blank_row_that_would_delete_existing_id() {
+    for org in [false, true] {
+        let ext = if org { "org" } else { "md" };
+        let initial = make_block(org, &["", U]);
+        let rel = format!("pages/blank_before.{ext}");
+        let owner = TestOwner::seeded(&[(rel.clone(), initial.clone())]);
+        let show = owner
+            .call("page.show", json!({"name": "blank_before"}))
+            .unwrap();
+        let handle = format!(
+            "blank_before/{}",
+            show["page"]["blocks"][0]["handle"].as_str().unwrap()
+        );
+        for (label, sent) in [("one_blank", &[""][..]), ("two_blanks", &["", ""][..])] {
+            let err = owner
+                .call(
+                    "block.edit",
+                    json!({"handle": handle, "text": make_edit(org, sent)}),
+                )
+                .expect_err(&format!("{ext}:{label}: must refuse instead of deleting U"));
+            assert_eq!(err.code, "refused", "{ext}:{label}");
+            assert_eq!(
+                err.detail.as_ref().and_then(|d| d.get("reason")),
+                Some(&json!("identity-change")),
+                "{ext}:{label}"
+            );
+            assert_eq!(
+                err.message,
+                format!("block.edit refuses to replace existing id {U} with supplied id "),
+                "{ext}:{label}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(owner.root.join(&rel)).unwrap(),
+                initial,
+                "{ext}:{label}: file must stay untouched"
+            );
+            let doc = owner.store.page(&PageId::from(rel.as_str())).unwrap().doc;
+            let reg = block_regions::parse(&doc.blocks[0].raw, org);
+            assert_eq!(AuthoredId::of_regions(&reg).map(|a| a.as_str()), Some(U));
+        }
+    }
+}
+
+/// `block.show`, `block.edit` (UUID and positional handles), `block.delete`
+/// (broken-ref confirmation via `removal_refs`), and graph block-ref lookup all
+/// share `AuthoredId::of_regions` on a block with a blank row before `id:: U`.
+#[test]
+fn block_show_edit_delete_and_refs_agree_on_blank_before_id() {
+    for org in [false, true] {
+        let ext = if org { "org" } else { "md" };
+        let target_rel = format!("pages/target.{ext}");
+        let ref_rel = format!("pages/referrer.{ext}");
+        let ref_body = if org {
+            format!("* sees (({U}))\n")
+        } else {
+            format!("- sees (({U}))\n")
+        };
+        let owner = TestOwner::seeded(&[
+            (target_rel.clone(), make_block(org, &["", U])),
+            (ref_rel, ref_body),
+        ]);
+
+        // 1. block.show U succeeds (index + matches_doc_block + resolve_on agree).
+        let shown = owner
+            .call("block.show", json!({"uuid": U}))
+            .expect(&format!("{ext}: block.show must find U after blank row"));
+        assert_eq!(shown["block"]["group"]["page"], "target", "{ext}");
+        assert!(
+            shown["block"]["group"]["blocks"][0]["handle"]
+                .as_str()
+                .is_some(),
+            "{ext}: host_preview must resolve via AuthoredId::of_regions"
+        );
+
+        // 2. Graph block-ref lookup resolves ((U)) to target.
+        let graph = owner.store.whole_graph_reconciled().unwrap();
+        let resolved = graph.blocks(&[U.to_string()], true).unwrap();
+        assert_eq!(
+            resolved[0].as_ref().map(|g| g.page.as_str()),
+            Some("target"),
+            "{ext}: resolve_blocks must find U"
+        );
+
+        // 3. block.edit addressed by U refuses replacing U with W naming U.
+        let err = owner
+            .call(
+                "block.edit",
+                json!({"handle": U, "text": make_edit(org, &[W])}),
+            )
+            .expect_err(&format!("{ext}: block.edit U -> W must refuse"));
+        assert_eq!(
+            err.message,
+            format!("block.edit refuses to replace existing id {U} with supplied id {W}"),
+            "{ext}"
+        );
+
+        // 4. block.edit addressed by U accepts plain edit and preserves ["", U].
+        owner
+            .call("block.edit", json!({"handle": U, "text": "edited"}))
+            .expect(&format!("{ext}: block.edit U plain text must succeed"));
+        let doc = owner
+            .store
+            .page(&PageId::from(target_rel.as_str()))
+            .unwrap()
+            .doc;
+        let reg = block_regions::parse(&doc.blocks[0].raw, org);
+        assert_eq!(
+            reg.primary_id_rows().collect::<Vec<_>>(),
+            vec!["", U],
+            "{ext}"
+        );
+        assert_eq!(AuthoredId::of_regions(&reg).map(|a| a.as_str()), Some(U));
+
+        // 5. block.delete U sees incoming ((U)) reference via removal_refs and asks confirmation.
+        let del_err = owner
+            .call("block.delete", json!({"handle": U}))
+            .expect_err(&format!("{ext}: block.delete U must ask confirmation"));
+        assert_eq!(del_err.code, "refused", "{ext}");
+        assert_eq!(
+            del_err.detail.as_ref().and_then(|d| d.get("reason")),
+            Some(&json!("confirmation")),
+            "{ext}"
+        );
+        assert_eq!(
+            del_err.detail.as_ref().and_then(|d| d.get("broken_refs")),
+            Some(&json!(1)),
+            "{ext}"
+        );
     }
 }

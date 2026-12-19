@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- `tine edit` on a block with only blank `id::` (or Org `:id:`) rows now accepts assigning an id; on a block with a real id after a blank row or with duplicate/blank rows, it accepts sending the block's existing id rows back verbatim or keeping only its real id, refuses sending only blank id rows instead of deleting the real id (internal REG-CLI-EDIT-BLANK-ID-LOSS), and matches `tine block show`, UUID handles, block references and delete reference counts by reading the first non-blank primary id row.
 - Pasting Org outlines now keeps `:PROPERTIES:` drawers, `:LOGBOOK:` / planning lines, and column-0 body lines attached to their headline instead of splitting them into separate blocks.
 - Property-key validation in the properties panel and page-property writer now follows Logseq's property-name rule (allowing keys such as `a+b` and `a'b`, refusing `#tag`, `a;b`, `a/b/c`, `a/2`, and refusing `end` or spaces in Org), and prepending a page property or folding a CRLF block preserves CRLF line endings.
 - Folding a Markdown block ending in a blockquote now writes `collapsed:: true` before the quote so the fold takes effect, and folding a block with no property group writes `collapsed:: true` after its title line.

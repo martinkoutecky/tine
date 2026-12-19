@@ -20,7 +20,7 @@ use tine_store::{
     feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
     StoreError, WholeGraph, Why,
 };
-use tine_text::authored::IdOperand;
+use tine_text::authored::{AuthoredId, IdOperand};
 use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
@@ -1092,11 +1092,13 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
     Ok(reply)
 }
 
-/// Raw CLI reads may be sent back verbatim. A copied buffer from another block
-/// must not silently replace, add, blank, or drop an authored identity.
+/// Raw CLI reads may be sent back verbatim. An edit on a block with no authored
+/// identity (no `id` row or only blank `id` rows) may assign an id. On a block
+/// with an existing authored identity, a copied buffer from another block must
+/// not replace, blank, reorder, or add a foreign or blank `id` row.
 fn bad_edit_id(cur: &BlockRegions, joined: &str, org: bool) -> Option<String> {
+    let id = AuthoredId::of_regions(cur)?.as_str();
     let old: Vec<&str> = cur.primary_id_rows().collect();
-    let id = old.iter().copied().find(|v| !v.is_empty())?;
     let (want, after_regions) = (IdOperand::handle(id), block_regions::parse(joined, org));
     let after: Vec<&str> = after_regions.primary_id_rows().collect();
     let eq = |(a, b): (&&str, &&str)| IdOperand::handle(*a).matches_authored(b);
