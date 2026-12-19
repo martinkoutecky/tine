@@ -4,7 +4,7 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { node, pageByName, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
+import { node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
 import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "../editorController";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { graphEpoch } from "../graphSession";
@@ -180,7 +180,7 @@ export function editorCompletions(props: CompletionAdapter) {
       return;
     }
     if (t.kind === "advanced-command") {
-      const fmt = pageByName(node(props.id)?.page)?.format ?? "md";
+      const fmt = formatForBlock(props.id);
       setAcItems(filterAdvancedBlockCommands(t.query).map((command) => {
         const insertion = advancedBlockInsertion(command, fmt);
         return { get label() { return command.label; }, insert: insertion.insert, caret: insertion.caret };

@@ -5,7 +5,7 @@ import { t } from "../i18n";
  * them reads or writes anything beyond its arguments and, for the two toggles,
  * the block they name. */
 import { For, type JSX } from "solid-js";
-import { node as docNode, pageByName, setRaw } from "../document";
+import { formatForBlock, node as docNode, setRaw } from "../document";
 import { literalBlockOfLine } from "./literalLines";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
@@ -15,7 +15,7 @@ import { logbookWithSecondSupport, timetrackingEnabled, workflow } from "../ui";
 // still reach DONE / no marker; a label click never removes completion.
 export function toggleBlockMarkerLabel(id: string) {
   const raw = toggleMarkerLabel(docNode(id).raw, {
-    format: formatForBlockId(id),
+    format: formatForBlock(id),
     enabled: timetrackingEnabled(),
     withSeconds: logbookWithSecondSupport(),
   });
@@ -26,16 +26,12 @@ export function toggleBlockMarkerLabel(id: string) {
 // Toggle the task checkbox (OG check/uncheck): open → DONE (rolling a repeater
 // forward instead), DONE → the workflow's open marker. Used by the block checkbox.
 export function toggleBlockCheckbox(id: string) {
-  const raw = toggleTaskDone(docNode(id).raw, workflow(), formatForBlockId(id), {
-    format: formatForBlockId(id),
+  const raw = toggleTaskDone(docNode(id).raw, workflow(), formatForBlock(id), {
+    format: formatForBlock(id),
     enabled: timetrackingEnabled(),
     withSeconds: logbookWithSecondSupport(),
   });
   if (raw !== null) setRaw(id, raw, { timetracking: false });
-}
-
-export function formatForBlockId(id: string): "md" | "org" {
-  return pageByName(docNode(id)?.page)?.format ?? "md";
 }
 
 export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
