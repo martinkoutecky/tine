@@ -178,10 +178,10 @@ function outlineLiteralScanners(source: string): string[] {
 }
 
 describe("OG-P11B one parser door", () => {
-  it("I-12: outline literals belong to render/parse.ts blockRegions via inlineLiteral, never a fence/src recognizer", () => {
+  it("I-12: outline paste delegates to Rust via render/parse.ts and inlineLiteral uses blockRegions, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
     const literal = readFileSync("src/text/inlineLiteral.ts", "utf8");
-    expect(source).toContain('from "./inlineLiteral"');
+    expect(source).toContain('from "../render/parse"');
     expect(literal).toMatch(/blockRegions\((\w+), format\)\.literals/);
     expect(outlineLiteralScanners(source)).toEqual([]);
     expect(outlineLiteralScanners(literal)).toEqual([]);
@@ -337,8 +337,9 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(preamble, "I-12: PageHeader::candidate is computed from header.whole").toMatch(/candidate\s*=\s*header\.whole/);
     expect(header, "I-12: is_page_header_candidate reads page_header(raw).candidate").toMatch(/fn is_page_header_candidate[\s\S]{0,120}page_header\(raw\)\.candidate/);
     const unchanged = readFileSync("crates/tine-store/src/model/unchanged_save.rs", "utf8");
+    const layoutRetention = readFileSync("crates/tine-text/src/layout_retention.rs", "utf8");
     expect(unchanged).toContain("header_root(");
-    expect(unchanged).toContain("promotable_first_root(");
+    expect(layoutRetention).toContain("promotable_first_root(");
     const storeFiles = readdirSync("crates/tine-store/src", { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile() && e.name.endsWith(".rs"))
       .map((e) => join(e.parentPath, e.name));

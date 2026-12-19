@@ -4,7 +4,7 @@
 //!
 //! The window's swipe check reads the same answer through lsdoc-wasm.
 
-use crate::bound::parse_inline_bounded;
+use crate::bound::parse_property_references_bounded;
 use crate::{block_regions, property_refs};
 use crate::{BlockText, Positions};
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
@@ -109,53 +109,52 @@ pub enum RewriteTarget {
     MacroLink(SlottedPageRef),
 }
 
-/// The page links of one macro's argument text, as [`RewriteTarget::MacroLink`]s.
-fn collect_macro_links(
-    name: &str,
-    span: Option<&Span>,
+/// Extract `RewriteTarget::MacroLink`s from an already macro-disabled inline
+/// parse `nodes` (either `property_refs::Reading::skipped` or one bounded
+/// `lsdoc::property_references` read of a body macro), keeping only links
+/// inside `allowed` (when given). One macro-link reader for bodies and values.
+fn push_macro_range(
+    range: Range<usize>,
+    raw: &str,
+    is_org: bool,
+    targets: &mut Vec<RewriteTarget>,
+) {
+    let fmt = if is_org { "org" } else { "md" };
+    if let Some(nodes) = parse_property_references_bounded(&raw[range.clone()], fmt) {
+        push_macro_links(
+            &nodes,
+            SpanMapper::Direct(range.start),
+            raw,
+            is_org,
+            None,
+            targets,
+        );
+    }
+}
+
+fn push_macro_links(
+    nodes: &[Inline],
     mapper: SpanMapper,
     raw: &str,
     is_org: bool,
-    projection: &mut Collector<'_>,
+    allowed: Option<&[Range<usize>]>,
+    targets: &mut Vec<RewriteTarget>,
 ) {
-    let Some(targets) = projection.source.rewrite_targets.as_mut() else {
-        return;
+    let (mut inner, mut slotted) = (ReferenceSourceProjection::default(), Vec::new());
+    let mut collector = Collector {
+        source: &mut inner,
+        slots: Some(&mut slotted),
     };
-    if name.eq_ignore_ascii_case("embed") || super::is_query_macro_name(name) {
-        return;
-    }
-    let Some(range) = span.and_then(|span| mapper.map(span, raw.len())) else {
-        return;
-    };
-    // `{{name argument}}`: parse the argument text in place, so its link
-    // spans are offsets in `raw`.
-    let node = &raw[range.clone()];
-    let start = 2 + name.len();
-    let Some(argument) = node
-        .strip_prefix("{{")
-        .and_then(|inner| inner.strip_suffix("}}"))
-        .and_then(|inner| inner.get(name.len()..))
-    else {
-        return;
-    };
-    let Some(nodes) = parse_inline_bounded(argument, if is_org { "org" } else { "markdown" })
-    else {
-        return;
-    };
-    let mut inner = ReferenceSourceProjection::default();
-    let mut slotted = Vec::new();
-    walk_inlines(
-        &nodes,
-        SpanMapper::direct(range.start + start),
-        raw,
-        is_org,
-        &mut Collector {
-            source: &mut inner,
-            slots: Some(&mut slotted),
-        },
-    );
+    visit_inline_refs(nodes, mapper, raw, is_org, &mut collector);
     slots::mark_nested(&mut slotted);
-    slotted.retain(|r| r.rule == "explicit_link" || r.rule == "explicit_nested_link");
+    slotted.retain(|r| {
+        (r.rule == "explicit_link" || r.rule == "explicit_nested_link")
+            && allowed.is_none_or(|spans| {
+                spans
+                    .iter()
+                    .any(|s| s.start <= r.range.start && r.range.end <= s.end)
+            })
+    });
     slotted.sort_by_key(|r| (r.range.start, std::cmp::Reverse(r.range.end)));
     targets.extend(slotted.into_iter().map(RewriteTarget::MacroLink));
 }
@@ -171,10 +170,6 @@ enum SpanMapper {
 }
 
 impl SpanMapper {
-    fn direct(raw_offset: usize) -> Self {
-        Self::Direct(raw_offset)
-    }
-
     fn map(self, span: &Span, raw_len: usize) -> Option<Range<usize>> {
         match self {
             Self::Block(positions) => positions.cut(*span),
@@ -197,20 +192,27 @@ impl SpanMapper {
     }
 }
 
-use crate::render::bare_inline_text;
 use block_regions::unbracket;
 
 fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
-    let mut text = String::new();
-    bare_inline_text(label, &mut text);
-    let (kind, value) = match url {
-        Url::PageRef { v } => ("page_ref", v.as_str()),
-        Url::Search { v } => ("search", v.as_str()),
-        Url::File { v } => ("file", v.as_str()),
+    let (kind, value, text) = match url {
+        Url::PageRef { v } => ("page_ref", v.as_str(), String::new()),
+        Url::Search { v } => ("search", v.as_str(), String::new()),
+        Url::File { v } => {
+            // OG `get-page-reference` / `lsdoc::refs::first_label_value`: plain, code,
+            // verbatim, nested link, or tag only (never emphasis or split markup).
+            let text = match label.first()? {
+                Inline::Plain { text, .. }
+                | Inline::Code { text, .. }
+                | Inline::Verbatim { text, .. } => text.clone(),
+                Inline::NestedLink { content, .. } => content.clone(),
+                Inline::Tag { children, .. } => crate::render::tag_text(children),
+                _ => return None,
+            };
+            ("file", v.as_str(), text)
+        }
         _ => return None,
     };
-    // Evidence names a file link by its label, never its file name, so the
-    // file-name format is not consulted.
     block_regions::reference_target_name(kind, value, &text, is_org)
 }
 
@@ -250,7 +252,7 @@ fn push_explicit_range(
     }
 }
 
-fn walk_inlines(
+fn visit_inline_refs(
     inlines: &[Inline],
     mapper: SpanMapper,
     raw: &str,
@@ -258,143 +260,136 @@ fn walk_inlines(
     projection: &mut Collector<'_>,
 ) {
     let raw_len = raw.len();
-    for inline in inlines {
-        match inline {
-            Inline::Link {
-                url, label, span, ..
-            } => {
-                // A block UUID link is parser-owned syntax. It does not name a
-                // page and must not become a plain page mention either.
-                if matches!(url, Url::BlockRef { .. }) {
-                    if let Some(range) = span.as_ref().and_then(|span| mapper.map(span, raw_len)) {
-                        projection.source.withheld_ranges.push(range);
-                    }
-                }
-                if is_org && matches!(url, Url::File { .. }) {
-                    if let (Some(targets), Some(range)) = (
-                        projection.source.rewrite_targets.as_mut(),
-                        span.as_ref().and_then(|span| mapper.map(span, raw_len)),
-                    ) {
-                        targets.push(RewriteTarget::FileLink(range));
-                    }
-                }
-                if let Some(name) = link_page_name(url, label, is_org) {
-                    let next = projection.source.explicit.len();
-                    push_explicit(
-                        projection,
-                        name,
-                        span.as_ref(),
-                        mapper,
-                        raw_len,
-                        "explicit_link",
-                    );
-                    if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next))
-                    {
-                        reference.slot = slots::link(raw, reference, url, label, mapper, is_org);
-                    }
-                }
-                walk_inlines(label, mapper, raw, is_org, projection);
-            }
-            Inline::NestedLink { content, span } => {
-                if let Some(range) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
-                    let levels = block_regions::nested_reference_ranges(content);
-                    if levels.is_empty() && !content.trim().is_empty() {
-                        push_explicit_range(
-                            projection,
-                            unbracket(content).to_owned(),
-                            range.clone(),
-                            raw_len,
-                            "explicit_nested_link",
-                        );
-                    }
-                    for body in levels {
-                        if content[body.clone()].trim().is_empty() {
-                            continue;
-                        }
-                        let at = range.start + body.start..range.start + body.end;
-                        push_explicit_range(
-                            projection,
-                            content[body].to_owned(),
-                            range.clone(),
-                            raw_len,
-                            "explicit_nested_link",
-                        );
-                        if let Some(reference) =
-                            projection.slots.as_mut().and_then(|s| s.last_mut())
-                        {
-                            reference.reference.range = at.start - 2..at.end + 2;
-                            reference.slot = NameSlot::whole(at);
-                        }
-                    }
+    crate::render::visit_inlines(inlines, |inline| match inline {
+        Inline::Link {
+            url, label, span, ..
+        } => {
+            // A block UUID link is parser-owned syntax. It does not name a
+            // page and must not become a plain page mention either.
+            if matches!(url, Url::BlockRef { .. }) {
+                if let Some(range) = span.as_ref().and_then(|span| mapper.map(span, raw_len)) {
+                    projection.source.withheld_ranges.push(range);
                 }
             }
-            Inline::Tag { children, span } => {
+            if is_org && matches!(url, Url::File { .. }) {
+                if let (Some(targets), Some(range)) = (
+                    projection.source.rewrite_targets.as_mut(),
+                    span.as_ref().and_then(|span| mapper.map(span, raw_len)),
+                ) {
+                    targets.push(RewriteTarget::FileLink(range));
+                }
+            }
+            if let Some(name) = link_page_name(url, label, is_org) {
                 let next = projection.source.explicit.len();
                 push_explicit(
                     projection,
-                    crate::render::tag_text(children),
+                    name,
                     span.as_ref(),
                     mapper,
                     raw_len,
-                    "explicit_tag",
+                    "explicit_link",
                 );
                 if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
-                    let range = &reference.range;
-                    // A PageRef child drops its brackets when the reader
-                    // names the tag. NestedLink content retains them, and
-                    // glued text makes the complete child sequence its name.
-                    let bracketed = matches!(
-                        children.as_slice(),
-                        [Inline::Link {
-                            url: Url::PageRef { .. },
-                            ..
-                        }]
-                    );
-                    reference.slot = NameSlot::whole(if bracketed {
-                        range.start + 3..range.end - 2
-                    } else {
-                        range.start + 1..range.end
-                    });
-                }
-                walk_inlines(children, mapper, raw, is_org, projection);
-            }
-            Inline::Macro { name, span, .. } if name != "embed" => {
-                collect_macro_links(name, span.as_ref(), mapper, raw, is_org, projection)
-            }
-            Inline::Macro { name, args, span } if name == "embed" => {
-                let next = projection.source.explicit.len();
-                let value = args.join(", ");
-                let arg = value.trim();
-                push_explicit(
-                    projection,
-                    block_regions::embed_page(arg).unwrap_or(arg).to_owned(),
-                    span.as_ref(),
-                    mapper,
-                    raw_len,
-                    "explicit_embed",
-                );
-                if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
-                    let node = &raw[reference.range.clone()];
-                    // A block embed has no page-name run. It must never be
-                    // rewritten as though its complete macro were a name.
-                    reference.slot = NameSlot::whole(reference.range.start..reference.range.start);
-                    if let (Some(open), Some(close)) = (node.find("[["), node.rfind("]]")) {
-                        reference.slot = NameSlot::whole(
-                            reference.range.start + open + 2..reference.range.start + close,
-                        );
-                    }
+                    reference.slot = slots::link(raw, reference, url, label, mapper, is_org);
                 }
             }
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. } => {
-                walk_inlines(children, mapper, raw, is_org, projection)
-            }
-            // Code/verbatim and the remaining opaque inline forms are deliberately
-            // not plain-reference search ranges.
-            _ => {}
         }
-    }
+        Inline::NestedLink { content, span } => {
+            if let Some(range) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
+                let levels = block_regions::nested_reference_ranges(content);
+                if levels.is_empty() && !content.trim().is_empty() {
+                    push_explicit_range(
+                        projection,
+                        unbracket(content).to_owned(),
+                        range.clone(),
+                        raw_len,
+                        "explicit_nested_link",
+                    );
+                }
+                for body in levels {
+                    if content[body.clone()].trim().is_empty() {
+                        continue;
+                    }
+                    let at = range.start + body.start..range.start + body.end;
+                    push_explicit_range(
+                        projection,
+                        content[body].to_owned(),
+                        range.clone(),
+                        raw_len,
+                        "explicit_nested_link",
+                    );
+                    if let Some(reference) = projection.slots.as_mut().and_then(|s| s.last_mut()) {
+                        reference.reference.range = at.start - 2..at.end + 2;
+                        reference.slot = NameSlot::whole(at);
+                    }
+                }
+            }
+        }
+        Inline::Tag { children, span } => {
+            let next = projection.source.explicit.len();
+            push_explicit(
+                projection,
+                crate::render::tag_text(children),
+                span.as_ref(),
+                mapper,
+                raw_len,
+                "explicit_tag",
+            );
+            if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
+                let range = &reference.range;
+                // A PageRef child drops its brackets when the reader
+                // names the tag. NestedLink content retains them, and
+                // glued text makes the complete child sequence its name.
+                let bracketed = matches!(
+                    children.as_slice(),
+                    [Inline::Link {
+                        url: Url::PageRef { .. },
+                        ..
+                    }]
+                );
+                reference.slot = NameSlot::whole(if bracketed {
+                    range.start + 3..range.end - 2
+                } else {
+                    range.start + 1..range.end
+                });
+            }
+        }
+        Inline::Macro { name, span, .. }
+            if !name.eq_ignore_ascii_case("embed") && !super::is_query_macro_name(name) =>
+        {
+            if let (Some(targets), Some(range)) = (
+                projection.source.rewrite_targets.as_mut(),
+                span.as_ref().and_then(|span| mapper.map(span, raw_len)),
+            ) {
+                push_macro_range(range, raw, is_org, targets);
+            }
+        }
+        Inline::Macro { name, args, span } if name == "embed" => {
+            let next = projection.source.explicit.len();
+            let value = args.join(", ");
+            let arg = value.trim();
+            push_explicit(
+                projection,
+                block_regions::embed_page(arg).unwrap_or(arg).to_owned(),
+                span.as_ref(),
+                mapper,
+                raw_len,
+                "explicit_embed",
+            );
+            if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
+                let node = &raw[reference.range.clone()];
+                // A block embed has no page-name run. It must never be
+                // rewritten as though its complete macro were a name.
+                reference.slot = NameSlot::whole(reference.range.start..reference.range.start);
+                if let (Some(open), Some(close)) = (node.find("[["), node.rfind("]]")) {
+                    reference.slot = NameSlot::whole(
+                        reference.range.start + open + 2..reference.range.start + close,
+                    );
+                }
+            }
+        }
+        _ => {}
+    });
 }
 
 fn walk_list_item(
@@ -404,7 +399,7 @@ fn walk_list_item(
     is_org: bool,
     projection: &mut Collector<'_>,
 ) {
-    walk_inlines(&item.name, mapper, raw, is_org, projection);
+    visit_inline_refs(&item.name, mapper, raw, is_org, projection);
     walk_blocks(&item.content, mapper, raw, is_org, projection);
     for child in &item.items {
         walk_list_item(child, mapper, raw, is_org, projection);
@@ -589,46 +584,48 @@ fn project_property_value(
             reference.slot.in_macro = matches!(member.within, Within::Macro(_));
         }
     }
-    if projection.source.rewrite_targets.is_none() {
+    let Some(targets) = projection.source.rewrite_targets.as_mut() else {
         return;
-    }
-    // The body walk over the owner's parse of the value, on a scratch
-    // projection, keeping only its targets. A non-page link's label is not
-    // walked (`ast-link?`); an Org file link stays a rewrite target.
-    let (nodes, offset) = (reading.nodes, offset + reading.lead);
-    let mut scratch = ReferenceSourceProjection {
-        rewrite_targets: projection.source.rewrite_targets.take(),
-        ..Default::default()
     };
-    let collector = &mut Collector {
-        source: &mut scratch,
-        slots: None,
-    };
-    for node in &nodes {
-        match node {
-            Inline::Link { url, span, .. }
-                if !matches!(url, Url::PageRef { .. } | Url::BlockRef { .. }) =>
-            {
-                if let (true, Url::File { .. }, Some(targets), Some(range)) = (
-                    is_org,
-                    url,
-                    collector.source.rewrite_targets.as_mut(),
-                    span.as_ref()
-                        .and_then(|span| SpanMapper::direct(offset).map(span, raw_len)),
-                ) {
-                    targets.push(RewriteTarget::FileLink(range));
-                }
+    let mapper = SpanMapper::Direct(offset + reading.lead);
+    let mut macro_spans = Vec::new();
+    let mut record = |inline: &Inline| match inline {
+        Inline::Link {
+            url: Url::File { .. },
+            span,
+            ..
+        } if is_org => {
+            if let Some(r) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
+                targets.push(RewriteTarget::FileLink(r));
             }
-            node => walk_inlines(
-                std::slice::from_ref(node),
-                SpanMapper::direct(offset),
-                raw,
-                is_org,
-                collector,
-            ),
+        }
+        Inline::Macro { name, span, .. }
+            if !name.eq_ignore_ascii_case("embed") && !super::is_query_macro_name(name) =>
+        {
+            if let Some(r) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
+                macro_spans.push(r);
+            }
+        }
+        _ => {}
+    };
+    for node in &reading.nodes {
+        // A non-page link's label is not walked (`ast-link?`).
+        if matches!(node, Inline::Link { url, .. } if !matches!(url, Url::PageRef { .. } | Url::BlockRef { .. }))
+        {
+            record(node);
+        } else {
+            crate::render::visit_inlines(std::slice::from_ref(node), &mut record);
         }
     }
-    projection.source.rewrite_targets = scratch.rewrite_targets;
+    if !macro_spans.is_empty() {
+        if let Some(skipped) = reading.skipped.as_deref() {
+            push_macro_links(skipped, mapper, raw, is_org, Some(&macro_spans), targets);
+        } else {
+            for range in macro_spans {
+                push_macro_range(range, raw, is_org, targets);
+            }
+        }
+    }
 }
 
 /// The `#+key: value` lines of a Markdown block that stand on their own (a
@@ -739,11 +736,11 @@ fn walk_blocks(
                 span,
                 ..
             } => {
-                walk_inlines(inline, mapper, raw, is_org, projection);
+                visit_inline_refs(inline, mapper, raw, is_org, projection);
                 project_headline_tags(htags, span.as_ref(), mapper, raw, projection);
             }
             Block::Paragraph { inline, .. } | Block::FootnoteDef { inline, .. } => {
-                walk_inlines(inline, mapper, raw, is_org, projection)
+                visit_inline_refs(inline, mapper, raw, is_org, projection)
             }
             Block::Quote { children, .. } | Block::Custom { children, .. } => {
                 walk_blocks(children, mapper, raw, is_org, projection)
@@ -756,12 +753,12 @@ fn walk_blocks(
             Block::Table { header, rows, .. } => {
                 if let Some(header) = header {
                     for cell in header {
-                        walk_inlines(cell, mapper, raw, is_org, projection);
+                        visit_inline_refs(cell, mapper, raw, is_org, projection);
                     }
                 }
                 for row in rows {
                     for cell in row {
-                        walk_inlines(cell, mapper, raw, is_org, projection);
+                        visit_inline_refs(cell, mapper, raw, is_org, projection);
                     }
                 }
             }

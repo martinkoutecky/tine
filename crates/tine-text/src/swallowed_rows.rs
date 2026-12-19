@@ -20,11 +20,13 @@ use lsdoc::ast::{Block, Inline};
 /// follows the quote. O(bytes of those trailing rows).
 #[inline(never)]
 pub(crate) fn add_regions(raw: &str, blocks: &[Block], at: Positions, out: &mut BlockRegions) {
-    let found = rows(raw, blocks, at);
+    let mut found = tail_rows(raw, blocks, at);
     if found.is_empty() {
         return;
     }
+    found.reverse();
     let region = out.property_regions.len();
+    out.swallowed_region.0 = Some(region);
     out.property_regions
         .push(Range(found[0].0 .0, found.last().unwrap().0 .1));
     for (line, key_range, value_range) in found {
@@ -79,8 +81,9 @@ fn final_quote(blocks: &[Block]) -> Option<&Block> {
         .filter(|b| matches!(b, Block::Quote { .. }))
 }
 
-/// The swallowed `(line, key, value)` ranges of [`add_regions`], in source order.
-fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<(Range, Range, Range)> {
+/// Swallowed `(line, key, value)` ranges of `blocks`'s final quote in reverse
+/// source order, only when non-empty quote content precedes them.
+fn tail_rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<(Range, Range, Range)> {
     let Some(Block::Quote { span: quote, .. }) = final_quote(blocks) else {
         return Vec::new();
     };
@@ -116,11 +119,9 @@ fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<(Range, Range,
             trimmed_range(raw, Range(ks + vr.start, ks + vr.end)),
         ));
     }
-    if slice[..end].trim().is_empty() {
-        return Vec::new();
-    }
-    found.reverse();
-    found
+    (!slice[..end].trim().is_empty())
+        .then_some(found)
+        .unwrap_or_default()
 }
 
 /// How a Markdown block relates to quotes (GH #721 follow-up F1/F3). Writers use
@@ -138,16 +139,11 @@ pub(crate) struct QuoteTail {
     pub titleless: Option<usize>,
 }
 
-/// Parse a Markdown block only when it can contain a `>` blockquote.
-/// The one Rust pre-check ahead of lsdoc's quote AST for raw-text callers.
 fn parse_quoted(raw: &str) -> Option<BlockText> {
     raw.contains('>')
         .then(|| BlockText::titled(raw, Format::Markdown))
 }
 
-/// The quote facts of one raw Markdown block, or `None` when it has no
-/// titleless first quote and does not end in a quote. One parse, only for a
-/// block containing `>`, and only on the add/relocate paths of a property edit.
 pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
     let text = parse_quoted(raw)?;
     let (blocks, at) = (text.tree(), text.positions());
@@ -169,25 +165,8 @@ pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
         _ => false,
     };
     let titleless = blocks.iter().find(|b| !untitled(b)).and_then(quote_line);
-    let start = final_quote(blocks).and_then(quote_line);
+    let start = blocks.last().and_then(quote_line);
     (start.is_some() || titleless.is_some()).then_some(QuoteTail { start, titleless })
-}
-
-/// The swallowed `(line, key, value)` ranges of `raw`'s final quote.
-pub(crate) fn swallowed(raw: &str) -> Vec<(Range, Range, Range)> {
-    parse_quoted(raw).map_or_else(Vec::new, |text| rows(raw, text.tree(), text.positions()))
-}
-
-/// The lines of the swallowed rows whose field is `key`, empty unless
-/// `key` is one of [`SWALLOWED_KEYS`] (so an ordinary property edit never parses).
-pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
-    if !SWALLOWED_KEYS.iter().any(|k| same_field(k, key)) {
-        return Vec::new();
-    }
-    swallowed(raw)
-        .into_iter()
-        .filter_map(|(l, k, _)| same_field(k.slice(raw), key).then_some(l))
-        .collect()
 }
 
 /// Remove the swallowed rows' text from the render AST so they are not painted
@@ -197,7 +176,7 @@ pub(crate) fn swallowed_lines(raw: &str, key: &str) -> Vec<Range> {
 pub fn strip_swallowed_rows(raw: &str, text: &mut BlockText) {
     let positions = text.positions();
     let blocks = text.tree_mut();
-    let Some(&(first, _, _)) = rows(raw, blocks, positions).first() else {
+    let Some((first, _, _)) = tail_rows(raw, blocks, positions).pop() else {
         return;
     };
     let start = trimmed_range(raw, first).0;
@@ -245,37 +224,35 @@ mod tests {
         }
     }
 
+    fn swallowed_keys(raw: &str) -> Vec<String> {
+        let regions = crate::block_regions::parse(raw, false);
+        regions
+            .properties
+            .iter()
+            .filter(|p| regions.is_swallowed(p))
+            .map(|p| p.key.clone())
+            .collect()
+    }
+
     /// GH #721 review B1: an uppercase `ID::` row lsdoc folds into a quote is
     /// never claimed (lsdoc's facets do not see it as an id).
     #[test]
     fn a_swallowed_id_row_is_not_claimed() {
-        let read = |raw| BlockText::titled(raw, Format::Markdown);
         for raw in ["> a\nID:: x", "> a\nId:: x"] {
-            let text = read(raw);
-            assert!(
-                rows(raw, text.tree(), text.positions()).is_empty(),
-                "{raw:?}"
-            );
+            assert!(swallowed_keys(raw).is_empty(), "{raw:?}");
         }
         // Since lsdoc v0.5.9 the quote ends at `ID::` (as mldoc), so `ID:: x` is a
         // Properties node the backend sees; only the swallowed `collapsed::` row
         // above it is claimed.
         let raw = "> a\ncollapsed:: true\nID:: x";
-        let text = read(raw);
-        let blocks = text.tree();
+        let text = BlockText::titled(raw, Format::Markdown);
         assert!(
-            matches!(blocks.last(), Some(Block::Properties { .. })),
-            "{blocks:?}"
+            matches!(text.tree().last(), Some(Block::Properties { .. })),
+            "{:?}",
+            text.tree()
         );
-        let found = rows(raw, blocks, text.positions());
-        assert_eq!(
-            found.iter().map(|r| r.1.slice(raw)).collect::<Vec<_>>(),
-            ["collapsed"],
-            "{raw:?}"
-        );
-        let raw = "> a\ncollapsed:: true";
-        let text = read(raw);
-        assert_eq!(rows(raw, text.tree(), text.positions()).len(), 1);
+        assert_eq!(swallowed_keys(raw), ["collapsed"], "{raw:?}");
+        assert_eq!(swallowed_keys("> a\ncollapsed:: true").len(), 1);
     }
 
     #[test]
@@ -289,10 +266,7 @@ mod tests {
                 "logseq.order-list_type",
             ] {
                 let raw = format!("> quote{nl}{key}:: number");
-                let text = BlockText::titled(&raw, Format::Markdown);
-                let found = rows(&raw, text.tree(), text.positions());
-                assert_eq!(found.len(), 1, "{raw:?}");
-                assert_eq!(found[0].1.slice(&raw), key, "{raw:?}");
+                assert_eq!(swallowed_keys(&raw), [key], "{raw:?}");
                 let mut stripped = BlockText::titled(&raw, Format::Markdown);
                 strip_swallowed_rows(&raw, &mut stripped);
                 assert!(!stripped.json().contains(key), "{raw:?}");
@@ -301,11 +275,7 @@ mod tests {
         // Stacked valid rows above an underscore order-list-type are both claimed.
         for upper in ["collapsed:: true", "tine.author:: Ada"] {
             let raw = format!("> quote\n{upper}\nlogseq.order_list_type:: number");
-            let text = BlockText::titled(&raw, Format::Markdown);
-            let keys: Vec<_> = rows(&raw, text.tree(), text.positions())
-                .into_iter()
-                .map(|(_, k, _)| k.slice(&raw))
-                .collect();
+            let keys = swallowed_keys(&raw);
             assert_eq!(keys.len(), 2, "{raw:?}: {keys:?}");
             assert_eq!(keys[1], "logseq.order_list_type");
         }
@@ -316,11 +286,7 @@ mod tests {
             "> quote\nlogseq.order_list_type\u{a0}:: number",
             "> quote\ntine_author:: Ada",
         ] {
-            let text = BlockText::titled(rejected, Format::Markdown);
-            assert!(
-                rows(rejected, text.tree(), text.positions()).is_empty(),
-                "{rejected:?}"
-            );
+            assert!(swallowed_keys(rejected).is_empty(), "{rejected:?}");
         }
     }
 
@@ -339,25 +305,7 @@ mod tests {
         );
         assert_eq!(
             count(&|| {
-                let _ = swallowed("Title\nbody\ncollapsed:: true");
-            }),
-            0
-        );
-        assert_eq!(
-            count(&|| {
-                let _ = swallowed_lines("Title\n> quote\nowner:: x", "owner");
-            }),
-            0
-        );
-        assert_eq!(
-            count(&|| {
                 let _ = quote_tail("Title\n> quote");
-            }),
-            1
-        );
-        assert_eq!(
-            count(&|| {
-                let _ = swallowed("Title\n> quote\nlogseq.order_list_type:: number");
             }),
             1
         );
@@ -372,6 +320,23 @@ mod tests {
                 let _ = crate::block_regions::parse("Title\n> quote\ncollapsed:: true", false);
             }),
             1
+        );
+        // Editing a swallowed fold row reuses BlockRegions' swallowed_region with no
+        // second parse for swallowed-row lookup (only parse + quote_tail + debug verify).
+        let regions = crate::block_regions::parse("Title\n> quote\ncollapsed:: true", false);
+        assert_eq!(
+            count(&|| {
+                let _ = regions.apply(
+                    "Title\n> quote\ncollapsed:: true",
+                    false,
+                    crate::block_regions::Edit::Property {
+                        key: "collapsed".into(),
+                        value: None,
+                        exact: false,
+                    },
+                );
+            }),
+            if cfg!(debug_assertions) { 1 } else { 0 }
         );
     }
 

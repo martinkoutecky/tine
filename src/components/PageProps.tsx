@@ -131,6 +131,7 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
     return props.scope.kind === "block" ? value.trim() : value;
   };
   const write = (key: string, value: string | null) => writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+  const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const heading = createMemo(() => scopeLabel(props.scope));
   return (
     <div
@@ -149,8 +150,8 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
           when={writable()}
           fallback={<div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div>}
         >
-          <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} write={write} />}</For>
-          <AddRow exists={(key) => !!property(key)} own={own} write={write} />
+          <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} />}</For>
+          <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} />
         </Show>
         <div class="pp-foot">
           <button class="pp-done" onClick={closePageProps}>{t("page-props-done")}</button>
@@ -162,7 +163,7 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
 
 type Write = (key: string, value: string | null) => boolean;
 
-function Field(props: { saved: string; spec: PagePropSpec; write: Write }): JSX.Element {
+function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org"; write: Write }): JSX.Element {
   // The value last written or read; only a real local edit writes (see commit).
   let saved = props.saved;
   const write = (value: string | null) => props.write(props.spec.key, value);
@@ -200,7 +201,7 @@ function Field(props: { saved: string; spec: PagePropSpec; write: Write }): JSX.
   // A key outside the editable grammar is shown
   // read-only: rewriting it would keep a key some Tine readers cannot see.
   const removable = !PAGE_PROP_SPECS.some((spec) => spec.key === props.spec.key);
-  const editable = isEditablePropertyKey(props.spec.key);
+  const editable = isEditablePropertyKey(props.spec.key, props.format);
   return (
     <div class="pp-field">
       <div class="pp-row-head">
@@ -235,7 +236,7 @@ function Field(props: { saved: string; spec: PagePropSpec; write: Write }): JSX.
   );
 }
 
-function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; write: Write }): JSX.Element {
+function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; format: "md" | "org"; write: Write }): JSX.Element {
   const [key, setKey] = createSignal("");
   const [value, setValue] = createSignal("");
   // isEditablePropertyKey is the grammar every Tine reader finds again, so an
@@ -246,7 +247,7 @@ function AddRow(props: { exists: (key: string) => boolean; own: () => [string, s
   const refusal = createMemo(() => {
     const k = trimmed();
     if (!k) return null;
-    if (!isEditablePropertyKey(k)) return t("page-prose-key-grammar");
+    if (!isEditablePropertyKey(k, props.format)) return t("page-prose-key-grammar");
     if (machineManaged(props.own(), k)) return t("page-prose-key-managed", { key: k });
     if (props.exists(k)) return t("page-prose-key-exists", { key: k });
     return null;

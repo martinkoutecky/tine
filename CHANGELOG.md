@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Pasting Org outlines now keeps `:PROPERTIES:` drawers, `:LOGBOOK:` / planning lines, and column-0 body lines attached to their headline instead of splitting them into separate blocks.
+- Property-key validation in the properties panel and page-property writer now follows Logseq's property-name rule (allowing keys such as `a+b` and `a'b`, refusing `#tag`, `a;b`, `a/b/c`, `a/2`, and refusing `end` or spaces in Org), and prepending a page property or folding a CRLF block preserves CRLF line endings.
+- Folding a Markdown block ending in a blockquote now writes `collapsed:: true` before the quote so the fold takes effect, and folding a block with no property group writes `collapsed:: true` after its title line.
+- Copying blocks or inserting a template now strips `custom_id` / `:CUSTOM_ID:` alongside `id` (leaving `custom-id` intact, as Logseq does), and page rename leaves formatted file-link labels (such as `[**Old**](file:x.md)`) untouched to match backlinks.
+- Opening a Markdown page whose first childless bullet is `- title:: …` (with no `id::`) now resolves that title on cold open, matching save-time promotion.
+- Saving edits to mixed-line-ending Markdown files now pairs surviving lines by content so untouched lines keep their original line endings and continuation layout.
 - Native asset serving recognizes `.flv`, `.avi`, and `.wma` with their media MIME types via the shared Rust media table.
 - Bare web `.ico` and `.apng` URLs in blocks render as images instead of links.
 - Deleted pages, journals, assets, sync-conflict copies, and case-respell leftovers now move to Logseq's `logseq/.recycle/` folder instead of `logseq/.tine-trash/`. Existing files already in `logseq/.tine-trash/` stay untouched on disk, remain counted in Settings, and **Empty asset trash** reclaims Tine's trashed assets from both folders while keeping pages, journals, conflict recovery files, unknown or extensionless files, folders, and Logseq's own `.recycle` entries. With git autocommit on, Tine adds `logseq/.recycle` to `.gitignore` once per device; Tine never commits a new file there, and a repository that already tracks that folder keeps tracking it.

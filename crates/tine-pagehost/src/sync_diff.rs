@@ -1168,11 +1168,7 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
                     .apply(
                         b.raw(),
                         b.is_org(),
-                        tine_text::block_regions::Edit::Property {
-                            key: "id".into(),
-                            value: None,
-                            exact: false,
-                        },
+                        tine_text::block_regions::Edit::StripCopy { template: false },
                     )
                     .expect("parsed copy")
             } else {

@@ -40,11 +40,16 @@ describe("isEditablePropertyKey = the intersection of every Tine reader (shared 
     }
   });
 
-  it("over printable ASCII, a key is editable iff each character is in the shared page-header class", () => {
-    // The Rust test pins that accepted keys pass parse_property_line and logbook.
+  it("over printable ASCII, a key is editable iff OG valid-property-name? admits it", () => {
+    // M1 key-admission: matches `property_keys::block_property_key_formats` (EDN keyword grammar).
+    const forbidden = new Set(Array.from(':"|^()[]{}\\;,@`~'));
     for (let code = 0x21; code <= 0x7e; code++) {
       const c = String.fromCharCode(code);
-      expect(isEditablePropertyKey(`a${c}b`), c).toBe(/[A-Za-z0-9_./-]/.test(c));
+      expect(isEditablePropertyKey(`a${c}b`), c).toBe(!forbidden.has(c));
     }
+    expect(isEditablePropertyKey("end", "md")).toBe(true);
+    expect(isEditablePropertyKey("end", "org")).toBe(false);
+    expect(isEditablePropertyKey("a/b/c", "md")).toBe(false);
+    expect(isEditablePropertyKey("a/2", "md")).toBe(false);
   });
 });

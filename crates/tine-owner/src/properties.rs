@@ -106,7 +106,7 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             ) {
                 next.pre_block = Some(next.blocks.remove(0).raw);
             }
-            let parts = tine_text::page_property_edit::set(
+            let parts = tine_text::block_regions::set_page_properties(
                 &[next.pre_block.clone().unwrap_or_default()],
                 doc.format == Format::Org,
                 &args.key,
