@@ -26,6 +26,7 @@ pub mod line_endings;
 pub mod logbook;
 pub mod org;
 mod outline;
+pub mod property_value_code;
 pub use outline::{paste_outline, PasteNode};
 pub mod page_filename;
 pub mod page_header;

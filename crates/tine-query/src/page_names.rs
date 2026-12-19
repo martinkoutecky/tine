@@ -76,7 +76,8 @@ pub fn macro_page_names(
 mod tests {
     use super::macro_page_names;
     use tine_config::date::JournalFormat;
-    use tine_text::block_regions::{self, take_property_value_code_reads, PropertyValueCode};
+    use tine_text::block_regions;
+    use tine_text::property_value_code::{take_property_value_code_reads, PropertyValueCode};
 
     const OLD: &str = "{{tine-query @page and name = 'Old'}}";
 

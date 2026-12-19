@@ -40,8 +40,9 @@ pub(crate) mod test_query_macros {
     use super::{QueryMacroPages, QueryMacros};
     use std::ops::Range;
     use tine_config::date::JournalFormat;
-    use tine_text::block_regions::{BlockRegions, PropertyValueCode};
+    use tine_text::block_regions::BlockRegions;
     use tine_text::bound::parse_inline_bounded;
+    use tine_text::property_value_code::PropertyValueCode;
 
     pub(crate) struct TestQueryMacros;
 

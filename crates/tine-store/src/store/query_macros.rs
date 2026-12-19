@@ -7,8 +7,9 @@ use tine_query::{
     macro_dialect, macro_text::check_macro_argument, page_names::macro_page_names,
     print::respell_page_operand, query_macro_extents,
 };
-use tine_text::block_regions::{BlockRegions, PropertyValueCode};
+use tine_text::block_regions::BlockRegions;
 use tine_text::bound::parse_inline_bounded;
+use tine_text::property_value_code::PropertyValueCode;
 
 pub(super) struct QueryRenameMacros;
 
