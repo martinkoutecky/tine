@@ -206,7 +206,11 @@ fn collect(
         for node in nodes {
             match node {
                 Inline::Link {
-                    url, label, image, ..
+                    url,
+                    full,
+                    label,
+                    image,
+                    ..
                 } => {
                     let origin = match (md, *image) {
                         (true, true) => Origin::MdEmbed,
@@ -215,7 +219,13 @@ fn collect(
                         (false, _) if label.is_empty() => Origin::OrgBare,
                         (false, _) => Origin::OrgLink,
                     };
-                    keep(classify(Destination::Link { url }, origin));
+                    keep(classify(
+                        Destination::Link {
+                            url,
+                            full: Some(full),
+                        },
+                        origin,
+                    ));
                     owner(label, md, keep);
                 }
                 // The macro's URL is the first token of the parser's first argument.

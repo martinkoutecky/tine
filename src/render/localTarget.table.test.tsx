@@ -10,9 +10,8 @@ import { render } from "solid-js/web";
 import table from "../../fixtures/local-target-cases.json";
 import { InlineText } from "./inline";
 import { initParser, parseBlock } from "./parse";
-import { urlDest } from "./urlDest";
 import {
-  filePathUrl, localTarget, resolveFileTarget,
+  filePathUrl, linkDestination, localTarget, resolveFileTarget,
   type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin,
 } from "../names";
 import type { Inline } from "./ast";
@@ -25,7 +24,7 @@ import type { GraphMeta } from "../types";
 import { pageIdentityKey } from "../pageIdentity";
 import { iconImage } from "../pageIconImage";
 import { rawHtmlPresentation } from "./htmlSanitize";
-import { mediaKind, type MediaKind } from "../media";
+import { isPdfTarget, mediaKind, type MediaKind } from "../media";
 
 interface Row {
   id: string;
@@ -89,7 +88,7 @@ function destinationOf(row: Row): { destination: LocalDestination; link: Link | 
   }
   const link = first(blocks, "link") as Link | null;
   if (!link) return { destination: { text: row.source }, link: null };
-  return { destination: { url: link.url }, link };
+  return { destination: { url: link.url, full: link.full }, link };
 }
 
 export function describeTarget(t: LocalTarget): string {
@@ -123,8 +122,7 @@ function mediaOf(t: LocalTarget): MediaKind | null {
 
 function resolved(r: LocalRoute): string {
   if (r.kind === "drive") return r.path;
-  if (r.kind === "outside_file") return resolveFileTarget({ kind: "outside", reason: r.reason, path: r.path }, ROOT);
-  if (r.kind === "graph_file") return resolveFileTarget({ kind: "graph", path: r.path }, ROOT);
+  if (r.kind === "outside_file" || r.kind === "graph_file") return resolveFileTarget(r, ROOT);
   throw new Error(`not a file route: ${r.kind}`);
 }
 
@@ -163,7 +161,7 @@ function projected(row: Row, t: LocalTarget, link: Link | null): string {
   if (row.origin === "md-embed") {
     if (r.kind === "attachment") return av ? `media:${r.name}` : `image:${r.name}`;
     if (r.kind === "web") return av ? "media-web" : "image-web";
-    if (["graph_file", "outside_file", "drive", "fragment"].includes(r.kind)) return av ? "media:none" : "none";
+    if (["graph_file", "outside_file", "drive", "fragment"].includes(r.kind) && !isPdfTarget(t.dest)) return av ? "media:none" : "none";
   }
   if (r.kind === "web" && row.origin === "md-link" && /^https?:\/\//i.test(link!.full.trimStart()) && (av || media === "image")) {
     return av ? "media-web" : "image-web";
@@ -172,7 +170,7 @@ function projected(row: Row, t: LocalTarget, link: Link | null): string {
   if (r.kind === "graph_file") return `graph-file:${r.path}`;
   if (r.kind === "outside_file" || r.kind === "drive") return `open:${filePathUrl(resolved(r))}`;
   if (r.kind === "file_url") return `open:${r.url}`;
-  return `open:${link ? urlDest(link.url) : row.dest ?? row.source}`;
+  return `open:${link ? linkDestination(link.url, link.full) : row.dest ?? row.source}`;
 }
 
 const ticks = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -204,6 +202,8 @@ async function rendered(row: Row): Promise<string> {
     if (media) return /^https?:/.test(media.getAttribute("src") ?? "") ? "media-web" : "media:none";
     const img = host.querySelector("img");
     if (img) return /^https?:/.test(img.getAttribute("src") ?? "") ? "image-web" : "image:none";
+    const refused = host.querySelector("span.unsafe-link");
+    if (refused) return "inert";
     const anchor = host.querySelector("a");
     if (!anchor) return "none";
     anchor.click();

@@ -1,4 +1,4 @@
-import { urlDest } from "./urlDest";
+import { linkDestination } from "../names";
 import type { JSX } from "solid-js";
 // Rendered-text flattening of a block body — what the block LOOKS like as plain
 // text (typographic glyphs, entity unicode, no markup markers), for the
@@ -249,7 +249,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         const label = s.label?.length ? shownInline(s.label, o) : "";
         if (label) out += label;
         else if (s.url.type === "page_ref") out += o.stripLinks ? s.url.v : `[[${s.url.v}]]`;
-        else out += s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : urlDest(s.url);
+        else out += s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : linkDestination(s.url, s.full);
         break;
       }
       case "nested_link":

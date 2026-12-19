@@ -72,7 +72,8 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     match find(&nodes, "link") {
         Some(link) => {
             let url: Url = serde_json::from_value(link["url"].clone()).unwrap();
-            classify(Destination::Link { url: &url }, origin)
+            let full = link["full"].as_str();
+            classify(Destination::Link { url: &url, full }, origin)
         }
         None => classify(Destination::Text(source), origin),
     }
@@ -150,7 +151,7 @@ fn table_owner_matches_all_recorded_rows() {
 #[test]
 fn table_cost() {
     let rows = rows();
-    let inputs: Vec<(Url, Origin)> = rows
+    let inputs: Vec<(Url, Option<String>, Origin)> = rows
         .iter()
         .filter(|row| row.get("dest").is_none() && row["origin"] != "img-macro")
         .filter_map(|row| {
@@ -161,14 +162,21 @@ fn table_cost() {
             let nodes = serde_json::to_value(&nodes).ok()?;
             let link = find(&nodes, "link")?;
             let url = serde_json::from_value(link["url"].clone()).ok()?;
-            Some((url, parse_origin(row["origin"].as_str()?)?))
+            let full = link["full"].as_str().map(str::to_owned);
+            Some((url, full, parse_origin(row["origin"].as_str()?)?))
         })
         .collect();
     let started = std::time::Instant::now();
     const ROUNDS: u32 = 1000;
     for _ in 0..ROUNDS {
-        for (url, origin) in &inputs {
-            std::hint::black_box(classify(Destination::Link { url }, *origin));
+        for (url, full, origin) in &inputs {
+            std::hint::black_box(classify(
+                Destination::Link {
+                    url,
+                    full: full.as_deref(),
+                },
+                *origin,
+            ));
         }
     }
     let per_table = started.elapsed() / ROUNDS;
@@ -227,23 +235,32 @@ fn owner_holds_no_decoder_or_whitespace_set() {
     assert_eq!(js_trim("\u{85}a"), "\u{85}a");
 }
 
-fn parsed(source: &str, format: &str) -> Url {
+fn parsed(source: &str, format: &str) -> (Url, Option<String>) {
     let nodes = tine_text::bound::parse_inline_bounded(source, format).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     let link = find(&nodes, "link").unwrap();
-    serde_json::from_value(link["url"].clone()).unwrap()
+    (
+        serde_json::from_value(link["url"].clone()).unwrap(),
+        link["full"].as_str().map(str::to_owned),
+    )
 }
 
-fn owner_of(url: &Url, origin: Origin) -> String {
-    describe(&classify(Destination::Link { url }, origin))
+fn owner_of((url, full): &(Url, Option<String>), origin: Origin) -> String {
+    describe(&classify(
+        Destination::Link {
+            url,
+            full: full.as_deref(),
+        },
+        origin,
+    ))
 }
 
 #[test]
-fn complex_destination_is_logseqs_rule() {
+fn link_destination_and_ambiguous_drive_refusal() {
     for suffix in ["3", "search", "page=4"] {
-        let url = parsed(&format!("[[../assets/a.pdf::{suffix}][x]]"), "org");
+        let link = parsed(&format!("[[../assets/a.pdf::{suffix}][x]]"), "org");
         assert_eq!(
-            owner_of(&url, Origin::OrgLink),
+            owner_of(&link, Origin::OrgLink),
             format!("attachment:a.pdf://:{suffix}")
         );
     }
@@ -251,49 +268,111 @@ fn complex_destination_is_logseqs_rule() {
         (
             "[x](C://docs/note.txt \"see C:docs/note.txt here\")",
             Origin::MdLink,
-            "drive:C:/docs/note.txt",
+            "drive:C://docs/note.txt",
         ),
         (
             "[x](C://docs/a\\(1\\).txt)",
             Origin::MdLink,
-            "drive:C:/docs/a(1).txt",
+            "drive:C://docs/a(1).txt",
         ),
         (
             "[x](C\\://docs/n.txt)",
             Origin::MdLink,
-            "drive:C:/docs/n.txt",
+            "drive:C://docs/n.txt",
         ),
         (
             "[x](C:\\/\\/docs/n.txt)",
             Origin::MdLink,
-            "drive:C:/docs/n.txt",
+            "drive:C://docs/n.txt",
         ),
         (
             "[x](C://docs\\\\n.txt)",
             Origin::MdLink,
-            "drive:C:/docs/n.txt",
+            "drive:C://docs/n.txt",
         ),
         (
             "[x](<C://docs/n.txt>)",
             Origin::MdLink,
-            "drive:C:/docs/n.txt",
+            "drive:C://docs/n.txt",
         ),
         (
             "![x](file:///tmp/a.txt \"file:////tmp/a.txt\")",
             Origin::MdEmbed,
-            "outside-absolute:/tmp/a.txt",
+            "file-url:file:///tmp/a.txt",
         ),
         (
             "[file:////s/x](file:///tmp/a.txt)",
             Origin::MdLink,
-            "outside-absolute:/tmp/a.txt",
+            "file-url:file:///tmp/a.txt",
         ),
         (
             "<file:///tmp/a\\_b.txt>",
             Origin::MdLink,
-            "outside-absolute:/tmp/a_b.txt",
+            "file-url:file:///tmp/a_b.txt",
         ),
         ("[x](https://e.test/a\\_b \"t\")", Origin::MdLink, "web"),
+        // D-20261218-DRL: drive letter without slash after colon is refused everywhere.
+        ("<C:docs/note.txt>", Origin::MdLink, "refused-malformed"),
+        ("<c:docs/note.txt>", Origin::MdLink, "refused-malformed"),
+        ("<C:docs/note>", Origin::MdLink, "refused-malformed"),
+        ("[x](C:docs/note.txt)", Origin::MdLink, "refused-malformed"),
+        (
+            "[x](C%3Adocs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](%43:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](file:C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](file:/C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](file://C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](file:///C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](file:////C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        ("[x](file:///C:)", Origin::MdLink, "refused-malformed"),
+        ("[x](file:///C|)", Origin::MdLink, "refused-malformed"),
+        (
+            "[x](file:///a/../C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "[x](docs/../C:docs/note.txt)",
+            Origin::MdLink,
+            "refused-malformed",
+        ),
+        (
+            "![x](C:docs/note.pdf)",
+            Origin::MdEmbed,
+            "refused-malformed",
+        ),
+        (
+            "![x](file:///C:docs/note.pdf)",
+            Origin::MdEmbed,
+            "refused-malformed",
+        ),
     ];
     let mut failures = Vec::new();
     for (source, origin, want) in cases {
@@ -302,37 +381,82 @@ fn complex_destination_is_logseqs_rule() {
             failures.push(format!("{source}: {owner} != {want}"));
         }
     }
+    for (source, origin, want) in [
+        (
+            "[[C:docs/note.txt][x]]",
+            Origin::OrgLink,
+            "refused-malformed",
+        ),
+        (
+            "[[C:docs/note.txt][C://evil]]",
+            Origin::OrgLink,
+            "refused-malformed",
+        ),
+        (
+            "[[%43:docs/note.txt][x]]",
+            Origin::OrgLink,
+            "refused-malformed",
+        ),
+        ("[[C:docs/note.txt]]", Origin::OrgBare, "refused-malformed"),
+        ("[[file:C:docs]]", Origin::OrgBare, "refused-malformed"),
+        ("[[file:C:docs][x]]", Origin::OrgLink, "refused-malformed"),
+        (
+            "[[file:C:docs/note.txt][x]]",
+            Origin::OrgLink,
+            "refused-malformed",
+        ),
+        (
+            "[[file:///C:docs/note.txt][x]]",
+            Origin::OrgLink,
+            "refused-malformed",
+        ),
+        (
+            "[[C://docs/note.txt][x]]",
+            Origin::OrgLink,
+            "drive:C://docs/note.txt",
+        ),
+    ] {
+        let owner = owner_of(&parsed(source, "org"), origin);
+        if owner != want {
+            failures.push(format!("{source}: {owner} != {want}"));
+        }
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
-fn complex_destination_reads_the_fields() {
-    assert_eq!(complex_destination("C", "docs/n.txt"), "C://docs/n.txt");
+fn link_destination_distinguishes_ambiguous_drive_from_slashed_drive() {
+    let complex = |p: Option<&str>, l: Option<&str>| Url::Complex {
+        protocol: p.map(str::to_owned),
+        link: l.map(str::to_owned),
+    };
     assert_eq!(
-        complex_destination("https", "e.test/a_b"),
+        link_destination(
+            &complex(Some("C"), Some("docs/n.txt")),
+            Some("<C:docs/n.txt>")
+        ),
+        "C:docs/n.txt"
+    );
+    assert_eq!(
+        link_destination(
+            &complex(Some("C"), Some("docs/n.txt")),
+            Some("[[C:docs/n.txt][x]]")
+        ),
+        "C:docs/n.txt"
+    );
+    assert_eq!(
+        link_destination(
+            &complex(Some("C"), Some("docs/n.txt")),
+            Some("[[C://docs/n.txt][x]]")
+        ),
+        "C://docs/n.txt"
+    );
+    assert_eq!(
+        link_destination(&complex(Some("https"), Some("e.test/a_b")), None),
         "https://e.test/a_b"
     );
-    assert_eq!(complex_destination("file", "/tmp/a.txt"), "/tmp/a.txt");
-    assert_eq!(
-        complex_destination("FILE", "/tmp/a.txt"),
-        "FILE:///tmp/a.txt"
-    );
-    for (format, a, b) in [
-        ("org", "[[C:docs/n.txt][x]]", "[[C://docs/n.txt][x]]"),
-        ("md", "<C:docs/n.txt>", "<C://docs/n.txt>"),
-        ("md", "[x](file:////s/a.txt)", "[x](file://s/a.txt)"),
-    ] {
-        assert_eq!(parsed(a, format), parsed(b, format), "{a} / {b}");
-        let origin = if format == "md" {
-            Origin::MdLink
-        } else {
-            Origin::OrgLink
-        };
-        assert_eq!(
-            owner_of(&parsed(a, format), origin),
-            owner_of(&parsed(b, format), origin)
-        );
-    }
+    assert_eq!(link_destination(&complex(Some(""), Some("x")), None), "x");
+    assert_eq!(link_destination(&complex(Some("x"), None), None), "");
 }
 
 #[test]
@@ -425,63 +549,64 @@ fn export_asset_helpers_preserve_contract() {
 #[test]
 fn file_target_pdf_and_org_stem_rules() {
     assert_eq!(
-        file_link_target("file:../a.txt"),
-        Some(FileTarget::Outside {
+        classify(Destination::Text("file:../a.txt"), Origin::MdLink).route(),
+        &Route::OutsideFile {
             reason: OutsideReason::Escapes,
             path: "../a.txt".into(),
-        })
+        }
     );
     assert_eq!(
-        file_link_target("C:\\a.txt"),
-        Some(FileTarget::Outside {
-            reason: OutsideReason::Absolute,
+        classify(Destination::Text("C:\\a.txt"), Origin::MdLink).route(),
+        &Route::Drive {
             path: "C:/a.txt".into(),
-        })
+        }
     );
-    assert_eq!(file_link_target("file:///tmp/a.txt"), None);
-    assert_eq!(file_link_target("https://x/a.txt"), None);
+    assert!(matches!(
+        classify(Destination::Text("file:///tmp/a.txt"), Origin::MdLink).route(),
+        Route::FileUrl { .. }
+    ));
+    assert!(matches!(
+        classify(Destination::Text("https://x/a.txt"), Origin::MdLink).route(),
+        Route::Web { .. }
+    ));
 
+    let pdf_path = |url: &str| match classify(Destination::Text(url), Origin::MdEmbed).pdf() {
+        Some(Pdf::OutsideReader { path, .. }) if !path.is_empty() => Some(path.clone()),
+        _ => None,
+    };
     assert_eq!(
-        external_pdf_path("file:///tmp/paper.pdf").as_deref(),
+        pdf_path("file:///tmp/paper.pdf").as_deref(),
         Some("/tmp/paper.pdf")
     );
     assert_eq!(
-        external_pdf_path("file:///C:\\My%20papers\\paper.pdf").as_deref(),
+        pdf_path("file:///C:\\My%20papers\\paper.pdf").as_deref(),
         Some("C:/My papers/paper.pdf")
     );
     assert_eq!(
-        external_pdf_path("file://server/share/paper.pdf").as_deref(),
+        pdf_path("file://server/share/paper.pdf").as_deref(),
         Some("//server/share/paper.pdf")
     );
-    assert_eq!(external_pdf_path("file:///tmp/a%00.pdf"), None);
-    assert_eq!(external_pdf_path("file:///tmp/a%zz.pdf"), None);
-    assert_eq!(external_pdf_path("file:///tmp/paper.pdf#section"), None);
+    assert_eq!(pdf_path("file:///tmp/a%00.pdf"), None);
+    assert_eq!(pdf_path("file:///tmp/a%zz.pdf"), None);
+    assert_eq!(pdf_path("file:///tmp/paper.pdf#section"), None);
+    assert_eq!(pdf_path("file:///C:docs/paper.pdf"), None);
 
-    let target = file_link_target("file:../papers/a%20b.pdf").unwrap();
-    let (abs, path) = match &target {
-        FileTarget::Outside {
-            reason: OutsideReason::Absolute,
-            path,
-        } => (true, path.as_str()),
-        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => (false, path.as_str()),
+    let rel_pdf = |dest: &str| match classify_in(
+        Destination::Text(dest),
+        Origin::MdEmbed,
+        "/home/user/graph",
+    )
+    .pdf()
+    {
+        Some(Pdf::OutsideReader { path, .. }) if !path.is_empty() => Some(file_path_url(path)),
+        _ => None,
     };
     assert_eq!(
-        relative_pdf_url_parts("file:../papers/a%20b.pdf", abs, path, "/home/user/graph")
-            .as_deref(),
+        rel_pdf("file:../papers/a%20b.pdf").as_deref(),
         Some("file:///home/user/papers/a%20b.pdf")
     );
-    let assets_target = file_link_target("file:assets/a.pdf").unwrap();
-    let (abs, path) = match &assets_target {
-        FileTarget::Outside {
-            reason: OutsideReason::Absolute,
-            path,
-        } => (true, path.as_str()),
-        FileTarget::Outside { path, .. } | FileTarget::Graph { path } => (false, path.as_str()),
-    };
-    assert_eq!(
-        relative_pdf_url_parts("file:assets/a.pdf", abs, path, "/home/user/graph"),
-        None
-    );
+    assert_eq!(rel_pdf("file:assets/a.pdf"), None);
+    assert_eq!(rel_pdf("C:docs/paper.pdf"), None);
 
     let html_local = classify(
         Destination::Text("file:///C:/pics/a.png"),
@@ -495,6 +620,22 @@ fn file_target_pdf_and_org_stem_rules() {
                 reason: OutsideReason::Absolute,
             } if path == "C:/pics/a.png"
     ));
+    assert_eq!(
+        classify(
+            Destination::Text("file://C:pics/a.png"),
+            Origin::HtmlResource
+        )
+        .route(),
+        &Route::RefusedMalformed
+    );
+    assert_eq!(
+        classify(
+            Destination::Text("file:///C:pics/a.png"),
+            Origin::HtmlResource
+        )
+        .route(),
+        &Route::RefusedMalformed
+    );
 
     let fref = file_reference(
         "[[file:pages/a___b.org][Label]]",
@@ -507,4 +648,5 @@ fn file_target_pdf_and_org_stem_rules() {
         fref.replace_stem("[[file:pages/a___b.org][Label]]", "c___d"),
         "[[file:pages/c___d.org][Label]]"
     );
+    assert!(file_reference("[[file:C:docs/a.org][Label]]", FileNameFormat::TripleLowbar).is_none());
 }

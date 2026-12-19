@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 use tine_core::asset_refs::{collect_live_asset_refs, is_live};
 use tine_core::lsdoc::ast::{Inline, Url};
-use tine_names::link::{classify, complex_destination, Destination, Origin, Pdf};
+use tine_names::link::{classify, link_destination, Destination, Origin, Pdf};
 
 const DESTS: &[&str] = &[
     "../assets/doc.pdf",
@@ -79,6 +79,7 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
             let target = match node {
                 Inline::Link {
                     ref url,
+                    ref full,
                     image,
                     label,
                     ..
@@ -89,7 +90,13 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                         (_, _, true) => Origin::OrgBare,
                         _ => Origin::OrgLink,
                     };
-                    classify(Destination::Link { url }, origin)
+                    classify(
+                        Destination::Link {
+                            url,
+                            full: Some(full),
+                        },
+                        origin,
+                    )
                 }
                 // PDF macros use argument widening, not the img owner route.
                 Inline::Macro { name, args, .. } if name == "pdf" => {
@@ -145,12 +152,9 @@ fn isolated_destinations_keep_owner_assets() {
         let nodes = parse(source, row["format"].as_str().unwrap());
         let dest = row["dest"].as_str().map(str::to_owned).or_else(|| {
             nodes.into_iter().find_map(|node| match node {
-                Inline::Link { url, .. } => match url {
+                Inline::Link { url, full, .. } => match url {
                     Url::Search { v } | Url::File { v } | Url::PageRef { v } => Some(v),
-                    Url::Complex {
-                        protocol: Some(p),
-                        link: Some(l),
-                    } => Some(complex_destination(&p, &l)),
+                    url @ Url::Complex { .. } => Some(link_destination(&url, Some(&full))),
                     _ => None,
                 },
                 Inline::Macro { args, .. } => {
@@ -185,8 +189,8 @@ fn reader_assets_survive_ambiguous_spans() {
         "![x](\ta?b.PdF#page=2)",
         "[x](a %23.PdF#page=2)",
         "[[ [x](part#2.pdf)",
-        "file://a.pdf",
-        "file://a%2Epdf",
+        "[[file:a.pdf]]",
+        "[[file:a%2Epdf]]",
         "![x](dir#2/doc.p%64f#page=2)",
         "{{img a#b.p%64f#page=2}}",
     ] {

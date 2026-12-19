@@ -19,7 +19,11 @@ fn pdf_url_path(url: &str) -> Result<std::path::PathBuf, String> {
         return Err("external-pdf-invalid-link".into());
     }
     let parsed = tauri::Url::parse(url).map_err(|error| error.to_string())?;
-    if parsed.scheme() != "file" || parsed.query().is_some() || parsed.fragment().is_some() {
+    if parsed.scheme() != "file"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || tine_names::link::is_ambiguous_drive(parsed.as_str())
+    {
         return Err("external-pdf-invalid-link".into());
     }
     Ok(parsed

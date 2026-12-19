@@ -174,7 +174,7 @@ pub fn walk_inlines_mut<E>(
 fn emit_inline_text<const DRAWN: bool>(
     inlines: &[Inline],
     out: &mut String,
-    complex_dest: &mut impl FnMut(&Url, &mut String),
+    complex_dest: &mut impl FnMut(&Url, &str, &mut String),
 ) {
     for inline in inlines {
         match inline {
@@ -197,8 +197,8 @@ fn emit_inline_text<const DRAWN: bool>(
             Inline::Link { label, .. } if !label.is_empty() => {
                 emit_inline_text::<DRAWN>(label, out, complex_dest);
             }
-            Inline::Link { url, .. } if DRAWN && matches!(url, Url::Complex { .. }) => {
-                complex_dest(url, out);
+            Inline::Link { url, full, .. } if DRAWN && matches!(url, Url::Complex { .. }) => {
+                complex_dest(url, full, out);
             }
             Inline::Link { url, .. } => out.push_str(match url {
                 Url::PageRef { v }
@@ -218,7 +218,7 @@ fn emit_inline_text<const DRAWN: bool>(
 }
 
 pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
-    emit_inline_text::<false>(inlines, out, &mut |_, _| {});
+    emit_inline_text::<false>(inlines, out, &mut |_, _, _| {});
 }
 
 /// Flatten a block tree into whitespace-collapsed search plain text, sharing the
@@ -226,9 +226,9 @@ pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
 /// references omitted, unlabelled complex links delegated to `complex_dest`).
 pub fn flatten_search_blocks(
     blocks: &[Block],
-    mut complex_dest: impl FnMut(&Url, &mut String),
+    mut complex_dest: impl FnMut(&Url, &str, &mut String),
 ) -> String {
-    fn walk(blocks: &[Block], out: &mut String, dest: &mut impl FnMut(&Url, &mut String)) {
+    fn walk(blocks: &[Block], out: &mut String, dest: &mut impl FnMut(&Url, &str, &mut String)) {
         for b in blocks {
             match b {
                 Block::Paragraph { inline, .. }
@@ -669,7 +669,7 @@ mod tests {
             "see #tag [shown](((6512f0a2-1111-4111-8111-111111111111))) ((6512f0a2-1111-4111-8111-111111111111)) https://a.test/x",
             false,
         );
-        let flat = super::flatten_search_blocks(&parsed, |url, out| {
+        let flat = super::flatten_search_blocks(&parsed, |url, _full, out| {
             if let Url::Complex {
                 protocol: Some(p),
                 link: Some(l),

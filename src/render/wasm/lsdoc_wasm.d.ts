@@ -175,15 +175,7 @@ export function last_panic(): string;
  */
 export function link_anchor_route(dest: string): number;
 
-export function link_asset_destination(name: string): string;
-
 export function link_browser_handoff(dest: string, confirmed_scheme: string | null | undefined, same_origin: boolean, resolved_href: string | null | undefined, valid_url: boolean): string;
-
-export function link_external_pdf_path(dest: string): string | undefined;
-
-export function link_file_path_url(path: string): string;
-
-export function link_file_target(dest: string): string | undefined;
 
 export function link_has_web_prefix(dest: string): boolean;
 
@@ -191,13 +183,7 @@ export function link_media_http_allowed(value: string, protocol: string, has_hos
 
 export function link_preview_resource(dest: string): number;
 
-export function link_published_asset_url(name: string): string | undefined;
-
 export function link_refused_scheme(scheme: string): boolean;
-
-export function link_relative_pdf_url(dest: string, is_absolute: boolean, target_path: string, root: string): string | undefined;
-
-export function link_resolve_file(kind: string, path: string, root: string): string;
 
 export function link_scheme_name(dest: string): string | undefined;
 
@@ -214,12 +200,15 @@ export function linkable_property_names(value: string, is_org: boolean): string[
 
 /**
  * The one owner of "which local target does this destination name". A parser
- * link node arrives as its `url` fields. `url_type` is 0 for a plain text
- * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
- * 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
- * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
- * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
- * the owner in `link` without a protocol, returning a name or empty string.
+ * link node arrives as its `url` fields (`v` carries `full` for Complex /
+ * mode 9; `protocol` carries optional `root` for modes 0..=5). `url_type` is
+ * 0 for plain text in `v`, else the Url tag (1..=6); `origin` indexes the
+ * list below. Mode 7 (Search/Org PageRef) and 8 (Org File) with PageIcon bind
+ * `v` to the owner in `link`, returning a name or "". With `origin == 0`:
+ * mode 9 formats a Complex URL (`link_destination`), 10 formats a `file:` URL
+ * (`file_path_url`), 11 writes `../assets/<encoded>` (`asset_destination`),
+ * 12 writes a published asset URL (`AssetName::export_url`, "" on None), and
+ * 13 resolves a file route (`v` = path, `protocol` = kind, `link` = root).
  * Invalid requests return `null`.
  */
 export function local_target_json(url_type: number, v: string, protocol: string | null | undefined, link: string | null | undefined, origin: number): string;
@@ -534,18 +523,11 @@ export interface InitOutput {
     readonly journal_day_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly last_panic: () => [number, number];
     readonly link_anchor_route: (a: number, b: number) => number;
-    readonly link_asset_destination: (a: number, b: number) => [number, number];
     readonly link_browser_handoff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
-    readonly link_external_pdf_path: (a: number, b: number) => [number, number];
-    readonly link_file_path_url: (a: number, b: number) => [number, number];
-    readonly link_file_target: (a: number, b: number) => [number, number];
     readonly link_has_web_prefix: (a: number, b: number) => number;
     readonly link_media_http_allowed: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly link_preview_resource: (a: number, b: number) => number;
-    readonly link_published_asset_url: (a: number, b: number) => [number, number];
     readonly link_refused_scheme: (a: number, b: number) => number;
-    readonly link_relative_pdf_url: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
-    readonly link_resolve_file: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly link_scheme_name: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];

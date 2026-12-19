@@ -53,6 +53,12 @@ fn external_pdf_reader_refuses_missing_non_pdf_directory_and_large_file() {
         "file:../paper.pdf",
         "file:/tmp/paper.pdf",
         "https://example.org/paper.pdf",
+        "file:///C:docs/paper.pdf",
+        "file://C:docs/paper.pdf",
+        "file:///C%3Adocs/paper.pdf",
+        "file://localhost/C:docs/paper.pdf",
+        "file:///a/../C:docs/paper.pdf",
+        "file:///C:",
     ] {
         assert!(read_pdf(link).is_err(), "{link}");
     }

@@ -21,7 +21,10 @@ use tine_text::editor_text::js_blank;
 use tine_text::editor_text::js_trim;
 use tine_text::page_filename::decode_uri_component as strict_decode;
 
-use super::scheme::{anchor_route, scheme_route, AnchorRoute, SchemeRoute};
+use super::scheme::{
+    anchor_route, drive_colon, is_ambiguous_drive, route as scheme_anchor_route,
+    search_allows_page_ref, strip_file_scheme, AnchorRoute,
+};
 
 /// Where a destination was written. The route can depend on it (Markdown
 /// embeds and Org links can open the outside PDF reader).
@@ -45,19 +48,18 @@ impl Origin {
     }
 }
 
-/// A parser link node's `url`, or the text of a macro argument, HTML
-/// attribute or page icon value. A link's destination is the parser's `v`,
-/// or for a `Complex` URL [`complex_destination`] of its fields; the link's
-/// source text is never read.
+/// A parser link node's `url` (with its optional source `full` slice so
+/// `Complex` URLs preserve whether the author wrote `:` or `://`), or the
+/// text of a macro argument, HTML attribute or page icon value.
 #[derive(Debug, Clone, Copy)]
 pub enum Destination<'a> {
-    Link { url: &'a Url },
+    Link { url: &'a Url, full: Option<&'a str> },
     Text(&'a str),
 }
 
 /// A name under the graph's `assets/` folder; empty means the folder itself.
 /// Only this module constructs one.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AssetName(String);
 
 impl AssetName {
@@ -152,13 +154,6 @@ pub enum OutsideReason {
     Escapes,
 }
 
-/// A classified local file-link target (in-graph relative or explicitly outside).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FileTarget {
-    Graph { path: String },
-    Outside { reason: OutsideReason, path: String },
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Route {
     PageRef {
@@ -204,36 +199,43 @@ pub enum Route {
     RefusedMalformed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pdf {
     /// Tine's reader with highlights, keyed on this name.
     AssetReader {
         name: AssetName,
         label: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
         page: Option<u32>,
     },
-    /// The outside-file reader; `fallback` is the asset reader used where the
-    /// outside reader is unavailable (mobile, or no graph root).
+    /// The outside-file reader; `path` holds the resolved local or UNC path
+    /// when openable (an explicit `file://` PDF, or a relative PDF resolved
+    /// against a non-empty graph root); `fallback` is the asset reader used
+    /// where the outside reader is unavailable.
     OutsideReader {
+        path: String,
         fallback: Option<AssetName>,
-        #[serde(skip_serializing_if = "String::is_empty")]
         label: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
         page: Option<u32>,
     },
 }
 
 /// Sealed link classification owned by `tine_names::link`. Only [`classify`]
-/// constructs one.
+/// and [`classify_in`] construct one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
+    dest: String,
+    decision: AnchorRoute,
     route: Route,
     pdf: Option<Pdf>,
 }
 
 impl Link {
+    pub fn dest(&self) -> &str {
+        &self.dest
+    }
+    pub fn decision(&self) -> AnchorRoute {
+        self.decision
+    }
     pub fn route(&self) -> &Route {
         &self.route
     }
@@ -249,8 +251,8 @@ impl Link {
     }
     /// The JSON the TypeScript wrapper reads (`src/names/`). Written by
     /// hand for the route to keep the browser parser small. O(answer bytes).
+    #[inline(never)]
     pub fn to_json(&self) -> String {
-        // The kind with its closing quote, then the field's key when it has one.
         let (head, value) = match &self.route {
             Route::PageRef { name } => (r#"page_ref","name":"#, Some(name.as_str())),
             Route::BlockRef { id } => (r#"block_ref","id":"#, Some(id.as_str())),
@@ -267,7 +269,11 @@ impl Link {
             Route::PageRelative { path } => (r#"page_relative","path":"#, Some(path.as_str())),
             Route::RefusedMalformed => (r#"refused_malformed""#, None),
         };
-        let mut out = String::from(r#"{"route":{"kind":""#);
+        let mut out = String::from(r#"{"dest":"#);
+        push_quoted(&mut out, &self.dest);
+        out.push_str(r#","decision":""#);
+        out.push_str(self.decision.as_str());
+        out.push_str(r#"","route":{"kind":""#);
         out.push_str(head);
         if let Some(value) = value {
             push_quoted(&mut out, value);
@@ -284,123 +290,153 @@ impl Link {
             });
         }
         out.push_str(r#"},"pdf":"#);
-        out.push_str(&serde_json::to_string(&self.pdf).unwrap_or_else(|_| "null".into()));
+        push_pdf(&mut out, self.pdf.as_ref());
         out.push('}');
         out
     }
-    fn of(route: Route) -> Link {
-        Link { route, pdf: None }
-    }
 }
 
-/// Decide the route and identities of one destination. O(destination bytes).
+/// The authored destination text of a parsed `Url` (replacing the window's
+/// `urlDest`). For a `Complex` URL with an empty protocol, uses the bare link;
+/// when `full` shows a single-letter drive written without `://` (`<C:docs>` or
+/// `[[C:docs][x]]`, including percent-encoded letter `%43:docs`), preserves the
+/// single `:` so the ambiguous drive is refused rather than turned into `C://`.
+/// O(destination bytes).
 #[inline(never)]
-pub fn classify(dest: Destination<'_>, origin: Origin) -> Link {
-    if origin == Origin::PageIcon {
-        return match dest {
-            Destination::Link {
-                url: Url::Search { v } | Url::File { v } | Url::PageRef { v },
-                ..
-            } => page_icon(v),
-            Destination::Text(text) => page_icon(text),
-            _ => Link::of(Route::RefusedMalformed),
-        };
-    }
-    let (text, search) = match dest {
-        Destination::Link { url } => match url {
-            Url::BlockRef { v } => return Link::of(Route::BlockRef { id: v.clone() }),
-            // OG `show-link?`: a bare Org reference to an asset or media file
-            // is an image, so a file rather than a page.
-            Url::PageRef { v } if origin == Origin::OrgBare && org_bare_image(v) => {
-                (v.clone(), false)
+pub fn link_destination(url: &Url, full: Option<&str>) -> String {
+    match url {
+        Url::Complex {
+            protocol: Some(p),
+            link: Some(l),
+        } if !p.is_empty() => {
+            let dbl = format!("{p}://{l}");
+            if let Some(raw) = full.filter(|raw| !raw.contains(&dbl)) {
+                let single = format!("{p}:{l}");
+                if raw.contains(&single) && is_ambiguous_drive(&single) {
+                    return single;
+                }
             }
-            // Design: a bare Org drive link names the drive file, not a page.
-            Url::PageRef { v }
-                if origin == Origin::OrgBare && is_drive(&percent_decode(js_trim(v))) =>
-            {
-                return path_target(v, SchemeRoute::Drive, origin);
-            }
-            Url::PageRef { v } => return Link::of(Route::PageRef { name: v.clone() }),
-            Url::Search { v } => (v.clone(), true),
-            Url::File { v } | Url::EmbedData { v } => (v.clone(), false),
-            Url::Complex {
-                protocol: Some(p),
-                link: Some(l),
-            } => (complex_destination(p, l), false),
-            // The parser always fills both fields.
-            Url::Complex { .. } => return Link::of(Route::RefusedMalformed),
-        },
-        Destination::Text(arg) if origin == Origin::ImgMacro => {
-            let url = arg.split_whitespace().next().unwrap_or_default();
-            (url.to_owned(), false)
+            dbl
         }
-        Destination::Text(text) => (text.to_owned(), false),
-    };
-    if origin == Origin::HtmlResource {
-        return html_resource(&text);
-    }
-    let decision = scheme_route(&text);
-    // Dotless scheme-less search targets, `C:/folder` included, are page references.
-    if search
-        && matches!(decision, SchemeRoute::Relative | SchemeRoute::Drive)
-        && search_target_is_page(&text)
-    {
-        return Link::of(Route::PageRef { name: text });
-    }
-    match decision {
-        SchemeRoute::Drop => Link::of(Route::Refused),
-        SchemeRoute::Web => Link::of(web(text)),
-        SchemeRoute::Mail => Link::of(Route::Mail),
-        SchemeRoute::Defer(scheme) => Link::of(Route::AppScheme { scheme }),
-        _ => path_target(&text, decision, origin),
+        Url::Complex { link, .. } => link.clone().unwrap_or_default(),
+        Url::PageRef { v }
+        | Url::BlockRef { v }
+        | Url::Search { v }
+        | Url::File { v }
+        | Url::EmbedData { v } => v.clone(),
     }
 }
 
-/// Classify a graph-relative or outside file link from an authored destination.
-/// Schemes, absolute `file://` URLs, anchors, and dotless page-like destinations
-/// return `None`. O(destination bytes).
-pub fn file_link_target(dest: &str) -> Option<FileTarget> {
-    let mut path = js_trim(dest);
-    let route = anchor_route(path);
-    if route == AnchorRoute::File {
-        path = path.get(5..).unwrap_or_default();
-        if matches!(path.as_bytes().first(), Some(b'/' | b'\\')) {
-            return None;
+/// Decide the route and identities of one destination without a graph root.
+/// O(destination bytes).
+pub fn classify(dest: Destination<'_>, origin: Origin) -> Link {
+    classify_in(dest, origin, "")
+}
+
+/// Decide the route, authored destination, anchor policy and PDF reader
+/// identity of one destination, resolving relative outside PDFs against `root`
+/// when non-empty. The single owner asked by the renderer, nearest-link,
+/// raw-HTML sanitizer, PDF viewer, asset collector and export. O(bytes).
+#[inline(never)]
+pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
+    let text = match dest {
+        Destination::Link { url, full } if origin != Origin::PageIcon => {
+            link_destination(url, full)
         }
-    } else if !route.is_scheme_less() {
-        return None;
+        Destination::Link {
+            url: Url::Search { v } | Url::File { v } | Url::PageRef { v },
+            ..
+        } => v.clone(),
+        Destination::Link { .. } => String::new(),
+        Destination::Text(arg) if origin == Origin::ImgMacro => {
+            arg.split_whitespace().next().unwrap_or_default().to_owned()
+        }
+        Destination::Text(t) => t.to_owned(),
+    };
+    let (decision, route, pdf) = 'out: {
+        if origin == Origin::PageIcon {
+            break 'out match icon_path(&text, true) {
+                Some(path) => (AnchorRoute::Relative, Route::PageRelative { path }, None),
+                None => (AnchorRoute::Drop, Route::RefusedMalformed, None),
+            };
+        }
+        if let Destination::Link { url, .. } = dest {
+            match url {
+                Url::BlockRef { .. } => {
+                    break 'out (
+                        AnchorRoute::Relative,
+                        Route::BlockRef { id: text.clone() },
+                        None,
+                    );
+                }
+                Url::PageRef { .. }
+                    if matches!(origin, Origin::OrgBare | Origin::OrgLink)
+                        && is_ambiguous_drive(&text) =>
+                {
+                    break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
+                }
+                Url::PageRef { .. } if !(origin == Origin::OrgBare && org_bare_image(&text)) => {
+                    break 'out (
+                        AnchorRoute::Relative,
+                        Route::PageRef { name: text.clone() },
+                        None,
+                    );
+                }
+                Url::Complex { link: None, .. } => {
+                    break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
+                }
+                _ => {}
+            }
+        }
+        if origin == Origin::HtmlResource {
+            break 'out html_resource(&text);
+        }
+        if matches!(
+            dest,
+            Destination::Link {
+                url: Url::Search { .. },
+                ..
+            }
+        ) && search_allows_page_ref(&text)
+            && search_target_is_page(&text)
+        {
+            break 'out (
+                AnchorRoute::Relative,
+                Route::PageRef { name: text.clone() },
+                None,
+            );
+        }
+        if is_ambiguous_drive(&text) {
+            break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
+        }
+        let mut scheme = String::new();
+        match scheme_anchor_route(&text, Some(&mut scheme)) {
+            AnchorRoute::Drop => (AnchorRoute::Drop, Route::Refused, None),
+            AnchorRoute::Web => (AnchorRoute::Web, web(text.clone()), None),
+            AnchorRoute::Mail => (AnchorRoute::Mail, Route::Mail, None),
+            AnchorRoute::Defer => (AnchorRoute::Defer, Route::AppScheme { scheme }, None),
+            anchor => path_target(&text, anchor, origin, root),
+        }
+    };
+    Link {
+        dest: text,
+        decision,
+        route,
+        pdf,
     }
-    if matches!(path.as_bytes().first(), None | Some(b'#' | b'*')) {
-        return None;
-    }
-    let slashed = slash(path);
-    let decoded = strict_decode(&slashed).unwrap_or(slashed);
-    if decoded.as_bytes().first() == Some(&b'/') || is_drive_slash(&decoded) {
-        return Some(FileTarget::Outside {
-            reason: OutsideReason::Absolute,
-            path: decoded,
-        });
-    }
-    if !decoded.as_bytes().contains(&b'.') {
-        return None;
-    }
-    Some(match graph_relative(&decoded) {
-        Route::OutsideFile { path, reason } => FileTarget::Outside { reason, path },
-        Route::GraphFile { path } => FileTarget::Graph { path },
-        _ => return None,
-    })
 }
 
 /// Parse an absolute `file://` PDF URL without touching the filesystem.
 /// Returns the decoded local or UNC path when the URL is a valid `file://`
-/// PDF without query, fragment, NUL or invalid percent-escapes. O(URL bytes).
-pub fn external_pdf_path(dest: &str) -> Option<String> {
+/// PDF without query, fragment, NUL, ambiguous drive, or invalid escapes.
+#[inline(never)]
+fn file_url_pdf_path(dest: &str) -> Option<String> {
     let after = after_file_slashes(dest)?;
     if before_suffix(after) != after {
         return None;
     }
     let slashed = slash(after);
-    let (host, raw_path) = if slashed.starts_with('/') || is_drive(&slashed) {
+    let (host, raw_path) = if slashed.starts_with('/') || drive_colon(&slashed, false).is_some() {
         ("", slashed.as_str())
     } else {
         let slash = slashed.find('/')?;
@@ -416,41 +452,13 @@ pub fn external_pdf_path(dest: &str) -> Option<String> {
         out.push_str(&decoded);
         return Some(out);
     }
-    if let Some(rest) = decoded.strip_prefix('/').filter(|r| is_drive_slash(r)) {
+    if let Some(rest) = decoded
+        .strip_prefix('/')
+        .filter(|r| drive_colon(r, false) == Some(Some(b'/')))
+    {
         return Some(rest.to_owned());
     }
     Some(decoded)
-}
-
-pub fn relative_pdf_url_parts(
-    dest: &str,
-    absolute: bool,
-    target_path: &str,
-    root: &str,
-) -> Option<String> {
-    if root.is_empty() || absolute {
-        return None;
-    }
-    let trimmed = js_trim(dest);
-    let has_file_or_sep = anchor_route(trimmed) == AnchorRoute::File
-        || trimmed.bytes().any(|b| b == b'/' || b == b'\\');
-    if !has_file_or_sep {
-        return None;
-    }
-    let path = join_root(root, target_path);
-    if path.as_bytes().contains(&0) || !is_pdf(&path) {
-        return None;
-    }
-    let mut assets = join_root(root, "assets");
-    assets.push('/');
-    if path
-        .as_bytes()
-        .get(..assets.len())
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(assets.as_bytes()))
-    {
-        return None;
-    }
-    Some(file_path_url(&path))
 }
 
 /// Turn a resolved local or UNC filesystem path into a `file:` URL, encoding
@@ -470,7 +478,7 @@ pub fn file_path_url(path: &str) -> String {
         if !first {
             out.push('/');
         }
-        if first && is_drive_root(part) {
+        if first && drive_colon(part, false) == Some(None) {
             out.push_str(part);
         } else {
             push_uri_component(&mut out, part);
@@ -478,20 +486,6 @@ pub fn file_path_url(path: &str) -> String {
         first = false;
     }
     out
-}
-
-/// The destination of a parser `Complex` URL, built from its fields as
-/// Logseq does (`frontend/components/block.cljs`, `string-of-url`): the bare
-/// `link` for the protocol `file` (exact case), otherwise
-/// `protocol://link`. The parser drops what stood between `protocol:` and
-/// `link`, so `C:x` and `C://x` (and `file://` and `file:////`) arrive alike
-/// and are read alike, as in Logseq. O(link bytes).
-pub fn complex_destination(protocol: &str, link: &str) -> String {
-    if protocol == "file" {
-        link.to_owned()
-    } else {
-        [protocol, "://", link].concat()
-    }
 }
 
 /// Resolve a file route against the graph root bound when the user acted.
@@ -527,7 +521,10 @@ fn join_root(root: &str, relative: &str) -> String {
             match part {
                 "" | "." => {}
                 ".." => {
-                    if segments.last().is_some_and(|last| !is_drive_root(last)) {
+                    if segments
+                        .last()
+                        .is_some_and(|last| drive_colon(last, false) != Some(None))
+                    {
                         segments.pop();
                     }
                 }
@@ -540,103 +537,176 @@ fn join_root(root: &str, relative: &str) -> String {
     out
 }
 
+/// Whether `path` resolved against `root` falls inside `<root>/assets/` (any case).
+#[inline(never)]
+fn inside_root_assets(root: &str, joined: &str) -> bool {
+    let mut assets = join_root(root, "assets");
+    assets.push('/');
+    joined
+        .as_bytes()
+        .get(..assets.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(assets.as_bytes()))
+}
+
 /// A scheme-less, file: or drive destination: attachment, graph file, drive
 /// file or outside file, with its PDF identity.
-fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> Link {
+#[inline(never)]
+fn path_target(
+    dest: &str,
+    anchor: AnchorRoute,
+    origin: Origin,
+    root: &str,
+) -> (AnchorRoute, Route, Option<Pdf>) {
+    let frag = || {
+        (
+            anchor,
+            Route::Fragment {
+                href: dest.to_owned(),
+            },
+            None,
+        )
+    };
+    let last = |s: &str| s.rsplit(['/', '\\']).next().unwrap_or_default().to_owned();
     let mut text = js_trim(dest);
-    if matches!(decision, SchemeRoute::File) {
+    // Preserve T10 NBSP recheck: trimming non-ASCII whitespace (e.g. `\u00A0https://...`)
+    // must not promote a non-local scheme into a local file route.
+    let eff = if text.len() != dest.len() {
+        anchor_route(text)
+    } else {
+        anchor
+    };
+    if eff == AnchorRoute::File {
         text = text.get(5..).unwrap_or_default();
         if matches!(text.as_bytes().first(), Some(b'/' | b'\\')) {
-            return file_url(dest.trim(), origin);
+            return if anchor == AnchorRoute::File {
+                file_url(dest, origin)
+            } else {
+                frag()
+            };
         }
+    } else if !eff.is_scheme_less() {
+        return frag();
     }
     if matches!(text.as_bytes().first(), None | Some(b'#' | b'*')) {
-        return Link::of(Route::Fragment {
-            href: dest.to_owned(),
-        });
+        return frag();
     }
-    let (text, page) = if decision == SchemeRoute::Relative {
+    let (page_text, page) = if eff == AnchorRoute::Relative {
         page_suffix(text)
     } else {
         (text, None)
     };
-    let attachment = (decision == SchemeRoute::Relative)
-        .then(|| attachment_name(text))
-        .flatten();
-    let decoded = slash(&percent_decode(text));
-    let mut target = if is_drive(&decoded) {
-        if decoded.as_bytes().get(2) != Some(&b'/') {
-            // `C:docs` is relative to a drive's current folder: never opened.
-            return Link::of(Route::RefusedMalformed);
-        }
-        Link::of(Route::Drive {
-            path: normalize_drive(&decoded),
-        })
-    } else if let Some(name) = attachment {
-        Link::of(Route::Attachment { name })
-    } else if decoded.starts_with('/') {
-        Link::of(Route::OutsideFile {
-            path: decoded.clone(),
-            reason: OutsideReason::Absolute,
-        })
-    } else if !decoded.contains('.') {
-        return Link::of(Route::Fragment {
-            href: dest.to_owned(),
-        });
-    } else {
-        Link::of(graph_relative(&decoded))
-    };
-    if is_pdf(target.attachment().map_or(&decoded, AssetName::as_str)) {
-        let last = |s: &str| s.rsplit(['/', '\\']).next().unwrap_or_default().to_owned();
-        let reader = |name| Pdf::AssetReader {
-            name,
-            label: last(text),
-            page,
-        };
-        let graph = matches!(target.route, Route::GraphFile { .. });
-        target.pdf = if let Some(name) = target.attachment() {
-            Some(reader(name.clone()))
-        } else if graph && !decoded.contains('/') {
-            Some(reader(AssetName(decoded)))
-        } else if origin.opens_pdf_reader() {
-            let fallback = graph.then(|| AssetName(last(&decoded)));
-            Some(Pdf::OutsideReader {
-                fallback,
-                label: last(text),
+    let lossy = slash(&percent_decode(page_text));
+    if eff == AnchorRoute::Relative && drive_colon(&lossy, false).is_none() {
+        if let Some(name) = attachment_name(page_text) {
+            let pdf = is_pdf(name.as_str()).then(|| Pdf::AssetReader {
+                name: name.clone(),
+                label: last(page_text),
                 page,
-            })
-        } else {
-            None
-        };
+            });
+            return (anchor, Route::Attachment { name }, pdf);
+        }
     }
-    target
+    let slashed = slash(text);
+    let decoded = strict_decode(&slashed).unwrap_or(slashed);
+    let route = if drive_colon(&decoded, false) == Some(Some(b'/')) {
+        Route::Drive { path: decoded }
+    } else if decoded.starts_with('/') {
+        Route::OutsideFile {
+            path: decoded,
+            reason: OutsideReason::Absolute,
+        }
+    } else if !decoded.as_bytes().contains(&b'.') {
+        return frag();
+    } else {
+        graph_relative(&decoded)
+    };
+    let (path_str, is_graph, is_rel) = match &route {
+        Route::GraphFile { path } => (path.as_str(), true, true),
+        Route::OutsideFile { path, reason } => {
+            (path.as_str(), false, *reason == OutsideReason::Escapes)
+        }
+        Route::Drive { path } => (path.as_str(), false, false),
+        _ => ("", false, false),
+    };
+    let has_sep = dest.bytes().any(|b| b == b'/' || b == b'\\');
+    let mut pdf = None;
+    if eff == AnchorRoute::Relative
+        && is_graph
+        && !lossy.as_bytes().contains(&b'/')
+        && is_pdf(&lossy)
+    {
+        pdf = Some(Pdf::AssetReader {
+            name: AssetName(lossy),
+            label: last(page_text),
+            page,
+        });
+    } else if origin.opens_pdf_reader() && is_rel {
+        let can_outside = (eff == AnchorRoute::File || has_sep)
+            && !path_str.as_bytes().contains(&0)
+            && is_pdf(path_str);
+        let fallback = ((eff == AnchorRoute::Relative || origin == Origin::OrgLink)
+            && is_graph
+            && drive_colon(&lossy, false).is_none()
+            && is_pdf(&lossy))
+        .then(|| AssetName(last(&lossy)));
+        let outside = (can_outside && !root.is_empty())
+            .then(|| join_root(root, path_str))
+            .filter(|p| !inside_root_assets(root, p));
+        if outside.is_some()
+            || (can_outside && root.is_empty())
+            || (!can_outside && fallback.is_some())
+        {
+            let openable = outside.is_some();
+            pdf = Some(Pdf::OutsideReader {
+                path: outside.unwrap_or_default(),
+                fallback,
+                label: last(page_text),
+                page: if openable { None } else { page },
+            });
+        }
+    }
+    let route = if pdf.is_none() && is_pdf(path_str) && !has_sep {
+        if eff == AnchorRoute::File {
+            Route::FileUrl {
+                url: dest.to_owned(),
+            }
+        } else {
+            Route::Fragment {
+                href: dest.to_owned(),
+            }
+        }
+    } else {
+        route
+    };
+    (anchor, route, pdf)
 }
 
 /// The text after a leading `file://` (any case), if it has one.
 fn after_file_slashes(url: &str) -> Option<&str> {
-    url.get(..7)
-        .filter(|p| p.eq_ignore_ascii_case("file://"))
-        .and(url.get(7..))
+    strip_file_scheme(url).and_then(|rest| rest.strip_prefix("//"))
 }
 
-fn file_url(url: &str, origin: Origin) -> Link {
-    let mut target = Link::of(Route::FileUrl {
-        url: url.to_owned(),
-    });
-    // A `file://` URL names a PDF when its path ends in `.pdf` and it carries
-    // no query or fragment (no URL parser: it would double the wasm module).
-    let pdf = after_file_slashes(url).is_some()
-        && before_suffix(url) == url
-        && !url.contains("%00")
-        && is_pdf(&percent_decode(url));
-    if origin.opens_pdf_reader() && pdf {
-        target.pdf = Some(Pdf::OutsideReader {
-            fallback: None,
-            label: String::new(),
-            page: None,
-        });
-    }
-    target
+#[inline(never)]
+fn file_url(dest: &str, origin: Origin) -> (AnchorRoute, Route, Option<Pdf>) {
+    let trimmed = dest.trim();
+    let pdf = origin
+        .opens_pdf_reader()
+        .then(|| {
+            file_url_pdf_path(dest).map(|path| Pdf::OutsideReader {
+                path,
+                fallback: None,
+                label: String::new(),
+                page: None,
+            })
+        })
+        .flatten();
+    (
+        AnchorRoute::File,
+        Route::FileUrl {
+            url: trimmed.to_owned(),
+        },
+        pdf,
+    )
 }
 
 /// The name after the first folder literally written `assets` (any case). A
@@ -691,6 +761,7 @@ fn attachment_path(raw: &str) -> Option<&str> {
 /// `parents`, a `..` removes the segment before it; one with nothing before
 /// it to remove is kept when `segments` started empty and dropped otherwise
 /// (a drive root clamps it). O(path bytes).
+#[inline(never)]
 pub fn push_segments<'a>(segments: &mut Vec<&'a str>, path: &'a str, parents: bool) {
     let floor = segments.len();
     for part in path.split('/') {
@@ -722,59 +793,46 @@ fn graph_relative(path: &str) -> Route {
     }
 }
 
-fn normalize_drive(path: &str) -> String {
-    let (drive, rest) = path.split_at_checked(2).unwrap_or((path, ""));
-    let mut segments = vec![drive];
-    push_segments(&mut segments, rest, true);
-    let mut out = segments.join("/");
-    if segments.len() == 1 {
-        out.push('/');
-    }
-    out
-}
-
 /// Raw HTML and Hiccup resources: only an absolute local `<img src>` is read;
-/// everything else stays with the browser.
-fn html_resource(src: &str) -> Link {
+/// ambiguous drive paths are refused; everything else stays with the browser.
+#[inline(never)]
+fn html_resource(src: &str) -> (AnchorRoute, Route, Option<Pdf>) {
+    if is_ambiguous_drive(src) {
+        return (AnchorRoute::Drop, Route::RefusedMalformed, None);
+    }
     let file = after_file_slashes(src);
     let local = src.starts_with('/') && !src.starts_with("//")
         || file.is_some()
         || src.starts_with("\\\\")
-        || is_drive(src) && matches!(src.as_bytes().get(2), Some(b'/' | b'\\'));
+        || matches!(drive_colon(src, false), Some(Some(b'/' | b'\\')));
     if !local {
-        return Link::of(match anchor_route(src) {
+        let anchor = anchor_route(src);
+        let route = match anchor {
             AnchorRoute::Web => web(src.to_owned()),
             AnchorRoute::Drop | AnchorRoute::Defer | AnchorRoute::Mail => Route::Refused,
             _ => Route::Fragment {
                 href: src.to_owned(),
             },
-        });
+        };
+        return (anchor, route, None);
     }
     let path = file.unwrap_or(src);
     let path = strict_decode(path).unwrap_or_else(|| path.to_owned());
     // `/C:/x` names the drive path `C:/x`.
     let drive = path
         .strip_prefix('/')
-        .filter(|rest| is_drive(rest) && matches!(rest.as_bytes().get(2), Some(b'/' | b'\\')));
-    Link::of(match drive {
+        .filter(|rest| matches!(drive_colon(rest, false), Some(Some(b'/' | b'\\'))));
+    let route = match drive {
         Some(drive) => Route::Drive {
             path: drive.to_owned(),
         },
-        None if is_drive(&path) => Route::Drive { path },
+        None if drive_colon(&path, false).is_some() => Route::Drive { path },
         None => Route::OutsideFile {
             path,
             reason: OutsideReason::Absolute,
         },
-    })
-}
-
-/// Page icons keep their page-relative rule; a malformed escape or a `:`, `\`,
-/// `?`, `#` or leading `/` refuses the icon.
-fn page_icon(value: &str) -> Link {
-    match icon_path(value, true) {
-        Some(path) => Link::of(Route::PageRelative { path }),
-        None => Link::of(Route::RefusedMalformed),
-    }
+    };
+    (AnchorRoute::File, route, None)
 }
 
 fn icon_path(value: &str, file: bool) -> Option<String> {
@@ -811,6 +869,7 @@ pub fn icon_asset(value: &str, page: &str, file: bool) -> Option<String> {
         .then_some(rel)
 }
 
+#[inline(never)]
 fn org_bare_image(target: &str) -> bool {
     let lead = target
         .bytes()
@@ -879,22 +938,9 @@ pub fn is_pdf(name: &str) -> bool {
         .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case(b".pdf"))
 }
 
-fn is_drive(path: &str) -> bool {
-    let b = path.as_bytes();
-    b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':'
-}
-
-fn is_drive_slash(path: &str) -> bool {
-    is_drive(path) && path.as_bytes().get(2) == Some(&b'/')
-}
-
 #[inline(never)]
-fn slash(s: &str) -> String {
+pub(super) fn slash(s: &str) -> String {
     s.replace('\\', "/")
-}
-
-fn is_drive_root(segment: &str) -> bool {
-    segment.len() == 2 && is_drive(segment)
 }
 
 /// OG `search-link-cp`: a dotless search target is a page, unless blank, an
@@ -945,6 +991,7 @@ pub fn pdf_asset_file(path: &str) -> String {
 
 /// Decode `%XX` percent-escapes (UTF-8 aware, like JS `decodeURIComponent`). An
 /// invalid or truncated escape is left literal rather than dropped.
+#[inline(never)]
 pub fn percent_decode(s: &str) -> String {
     if !s.contains('%') {
         return s.to_string();
@@ -973,6 +1020,47 @@ fn hex_nibble(c: u8) -> Option<u8> {
         b'A'..=b'F' => Some(c - b'A' + 10),
         _ => None,
     }
+}
+
+#[inline(never)]
+fn push_pdf(out: &mut String, pdf: Option<&Pdf>) {
+    use std::fmt::Write;
+    let put = |out: &mut String, k: &str, v: &str| {
+        out.push_str(k);
+        push_quoted(out, v);
+    };
+    let page = match pdf {
+        None => return out.push_str("null"),
+        Some(Pdf::AssetReader { name, label, page }) => {
+            out.push_str(r#"{"kind":"asset_reader""#);
+            put(out, r#","name":"#, name.as_str());
+            put(out, r#","label":"#, label);
+            *page
+        }
+        Some(Pdf::OutsideReader {
+            path,
+            fallback,
+            label,
+            page,
+        }) => {
+            out.push_str(r#"{"kind":"outside_reader""#);
+            if !path.is_empty() {
+                put(out, r#","path":"#, path);
+            }
+            match fallback {
+                Some(n) => put(out, r#","fallback":"#, n.as_str()),
+                None => out.push_str(r#","fallback":null"#),
+            }
+            if !label.is_empty() {
+                put(out, r#","label":"#, label);
+            }
+            *page
+        }
+    };
+    if let Some(n) = page {
+        let _ = write!(out, r#","page":{n}"#);
+    }
+    out.push('}');
 }
 
 #[inline(never)]

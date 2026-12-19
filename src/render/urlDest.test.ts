@@ -1,9 +1,16 @@
-import { expect, it } from "vitest";
-import { urlDest } from "./urlDest";
-it("preserves browser destinations, including the empty-protocol policy", () => {
-  for (const type of ["page_ref", "block_ref", "search", "file", "embed_data"] as const) expect(urlDest({ type, v: "x" })).toBe("x");
-  expect(urlDest({ type: "complex", protocol: "https", link: "example.org" })).toBe("https://example.org");
-  expect(urlDest({ type: "complex", protocol: "", link: "x" })).toBe("x");
-  expect(urlDest({ type: "complex", link: "x" })).toBe("x");
-  expect(urlDest({ type: "complex" })).toBe("");
+import { beforeAll, expect, it } from "vitest";
+import { initParser } from "./parse";
+import { linkDestination } from "../names";
+
+beforeAll(initParser);
+
+it("formats destinations through tine_names::link, preserving empty-protocol and ambiguous-drive forms", () => {
+  for (const type of ["page_ref", "block_ref", "search", "file", "embed_data"] as const) expect(linkDestination({ type, v: "x" })).toBe("x");
+  expect(linkDestination({ type: "complex", protocol: "https", link: "example.org" })).toBe("https://example.org");
+  expect(linkDestination({ type: "complex", protocol: "", link: "x" })).toBe("x");
+  expect(linkDestination({ type: "complex", link: "x" })).toBe("x");
+  expect(linkDestination({ type: "complex" })).toBe("");
+  expect(linkDestination({ type: "complex", protocol: "C", link: "docs/note.txt" }, "C:docs/note.txt")).toBe("C:docs/note.txt");
+  expect(linkDestination({ type: "complex", protocol: "C", link: "docs/note.txt" }, "[[C:docs/note.txt][x]]")).toBe("C:docs/note.txt");
+  expect(linkDestination({ type: "complex", protocol: "C", link: "docs/note.txt" }, "[[C://docs/note.txt][x]]")).toBe("C://docs/note.txt");
 });
