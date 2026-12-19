@@ -40,8 +40,8 @@ it("I-12: page properties and raw history use the outline kernel to place or rem
 });
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
   for (const [path, prim] of [
-    ["src/render/AboutTab.tsx", "../components/primitives"],
-    ["src/components/HelpShortcuts.tsx", "./primitives"],
+    ["src/components/AboutTab.tsx", "./primitives"],
+    ["src/actions/HelpShortcuts.tsx", "../components/primitives"],
   ] as const) {
     const source = read(path);
     expect(source).toContain(`from "${prim}"`);
@@ -65,12 +65,12 @@ it("I-12: external opening, month stepping and option publication use components
   expect(check).not.toContain("fn trailing_newlines(");
 });
 it("I-12: board field and formula reference codecs belong to sheet/boardColumns.ts", () => {
-  for (const path of ["src/render/ContextMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
+  for (const path of ["src/components/ContextMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
     const source = read(path);
     expect(source).toContain("formulaReferenceName");
     expect(source).not.toContain("function formulaReferenceName(");
   }
-  const menu = read("src/render/ContextMenu.tsx");
+  const menu = read("src/components/ContextMenu.tsx");
   expect(menu).toContain("groupFieldForToken(props.groupBy)");
   expect(menu).not.toContain('raw.startsWith("formula.")');
 });

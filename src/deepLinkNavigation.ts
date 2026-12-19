@@ -20,7 +20,7 @@ import { journalClock } from "./journal";
 import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
-import { focusPageTrailing } from "./components/pageTrailing";
+import { focusPageTrailing } from "./actions";
 import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
 
 import type { LinkDelivery, LinkTarget } from "./ipc.gen";

@@ -8,7 +8,7 @@ import { renderInlines } from "./inline";
 import { contextMenu, closeContextMenu } from "../ui";
 import { current } from "../navigation";
 import { resetStore } from "../document";
-import { LONG_PRESS_DELAY } from "./longPress";
+import { LONG_PRESS_DELAY } from "../actions/longPress";
 
 // GH #231: on mobile, a deliberate long-press on a page link must raise the
 // same relevant context menu as desktop right-click — while quick tap keeps

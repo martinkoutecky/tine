@@ -8,7 +8,7 @@ import { facetsOf } from "../../render/facets";
 import { appendThreadForPassage } from "../commentActions";
 import { t } from "../../i18n";
 import { passageKey } from "../commentGroups";
-import { blockNodeBinding } from "../../editor/nodeBinding";
+import { blockNodeBinding } from "../../document";
 
 export const CommentGroupContext = createContext<() => readonly string[]>();
 export function quoteInGroup(id: string): () => boolean {

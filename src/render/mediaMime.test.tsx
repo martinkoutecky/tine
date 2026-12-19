@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import * as wasm from "./wasm/lsdoc_wasm";
 import { AstBody } from "./body";
-import { AudioOverlay } from "./AudioOverlay";
+import { AudioOverlay } from "../components/AudioOverlay";
 import { setAudioPlayer } from "../ui";
 
 afterEach(() => { setAudioPlayer(null); document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); });

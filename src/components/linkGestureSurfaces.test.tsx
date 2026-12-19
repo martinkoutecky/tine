@@ -30,7 +30,7 @@ import { PageView } from "./Page";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { PageInventoryEntryWire, QueryExecution, QueryHit } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
-import { LONG_PRESS_DELAY } from "../render/longPress";
+import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 

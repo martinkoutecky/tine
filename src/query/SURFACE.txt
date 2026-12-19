@@ -27,7 +27,6 @@ PropertyOperatorId
 Query
 QueryAggFn
 QueryDisplayDraft
-QueryListOptions
 QueryPrintDialect
 QueryReport
 QueryResult
@@ -52,8 +51,6 @@ builderLeafKind
 builderRoot
 contentFilter
 displayPropertyPatch
-editEdnTitle
-ednSlice
 effectiveTypeOf
 encodePropertyLeaf
 filterChildren
@@ -95,15 +92,10 @@ propertyOperatorLabel
 propertyOperators
 queryBlockFace  # why: live and static queries share block presentation precedence; batch-export
 queryDisplaySettings
-queryListOptions
 queryScopedDisplayPropertyPatch
 querySentence
 querySummary
 queryWorkspaceDsl  # why: sharing reads the authored workspace source; batch-query
-quoteEdnString
-readEdn
-readEdnOptions
-readImageMetaSpans
 registryRowFor
 removeAt
 replaceAt
@@ -119,10 +111,8 @@ setOp
 sourceOptions
 sourceOriginal
 sourcePrintDialect
-splitTrailingMap
 taskFilter
 toggleDisabledAt
-unquoteEdnString
 unwrapAt
 validSidebarQuery  # why: sidebar validates restored reviews; batch-crate-wfeatures-F1b
 withoutHostBlock  # why: query execution excludes the originating block; batch-query

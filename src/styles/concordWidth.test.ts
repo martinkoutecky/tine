@@ -19,7 +19,7 @@ describe("Concord review width", () => {
   });
 
   it("the width rule keys on the class the resolver actually renders", () => {
-    const source = fs.readFileSync(path.join(root, "src/render/ConflictResolution.tsx"), "utf8");
+    const source = fs.readFileSync(path.join(root, "src/components/ConflictResolution.tsx"), "utf8");
     // The slot, not the panel: the dock reparents the panel into its sheet.
     expect(source).toContain('class="page-conflict-slot"');
   });
