@@ -105,3 +105,72 @@ fn a_property_only_preamble_settles_at_the_first_bullet() {
     let prefix = streamed(text, Format::Md);
     assert_eq!(prefix, "title:: Early\nalias:: e\n\n- first\n");
 }
+
+fn streamed_lines_and_title(text: &str, format: Format) -> (usize, Option<String>) {
+    let total_lines = text.split_inclusive('\n').count();
+    let mut prefix = String::new();
+    for (idx, line) in text.split_inclusive('\n').enumerate() {
+        prefix.push_str(line);
+        match preamble_read(&prefix, format) {
+            PreambleRead::Settled(title) => return (idx + 1, title),
+            PreambleRead::More => {}
+            PreambleRead::Whole => {
+                return (total_lines, page_title_from_preamble(text, format));
+            }
+        }
+    }
+    (total_lines, page_title_from_preamble(&prefix, format))
+}
+
+#[test]
+fn first_root_title_discovery_is_bounded_by_leading_property_lines() {
+    let cases = [
+        ("- title:: Foo\n", "- body\n", Some("Foo"), 2),
+        ("- title:: Foo\n  tags:: bar\n", "- body\n", Some("Foo"), 3),
+        ("- title:: Foo\n  tags:: bar\n", "  prose line\n", None, 3),
+        ("- tags:: x\n", "- body\n", None, 2),
+        (
+            "- id:: 11111111-1111-4111-8111-111111111111\n",
+            "- body\n",
+            None,
+            1,
+        ),
+        ("- \n", "- body\n", None, 1),
+        ("-\n", "- body\n", None, 1),
+        ("- title:: Foo\n\n", "- body\n", Some("Foo"), 3),
+        ("- title:: Foo\n\n", "  prose line\n", None, 3),
+        (
+            "- title:: Foo\n  id:: 11111111-1111-4111-8111-111111111111\n",
+            "- body\n",
+            None,
+            3,
+        ),
+        ("- title:: Foo\n", "  - child\n", Some("Foo"), 2),
+    ];
+    for (head, body_line, expected_title, max_lines) in cases {
+        let small = format!("{head}{body_line}");
+        let large = format!("{head}{}", body_line.repeat(10_000));
+        let (small_lines, small_title) = streamed_lines_and_title(&small, Format::Md);
+        let (large_lines, large_title) = streamed_lines_and_title(&large, Format::Md);
+        assert_eq!(
+            small_title,
+            page_title_from_preamble(&small, Format::Md),
+            "small title mismatch for {head:?}"
+        );
+        assert_eq!(
+            large_title,
+            page_title_from_preamble(&large, Format::Md),
+            "large title mismatch for {head:?}"
+        );
+        assert_eq!(small_title.as_deref(), expected_title, "head={head:?}");
+        assert_eq!(large_title.as_deref(), expected_title, "head={head:?}");
+        assert_eq!(
+            large_lines, small_lines,
+            "10,000-line body read {large_lines} lines vs {small_lines} for 1-line body ({head:?})"
+        );
+        assert!(
+            large_lines <= max_lines,
+            "expected <= {max_lines} lines for {head:?}, read {large_lines}"
+        );
+    }
+}

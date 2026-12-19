@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../src/backend";
 import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
-import { ContextMenu } from "../../src/render/ContextMenu";
+import { ContextMenu } from "../../src/components/ContextMenu";
 import { LinkedReferences } from "../../src/references/view/LinkedReferences";
 import { UnlinkedReferences } from "../../src/references/view/UnlinkedReferences";
 import { QueryActions } from "../../src/query/QueryActions";

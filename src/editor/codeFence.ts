@@ -1,6 +1,4 @@
-import { codeBodyEnd } from "./codeBodyEnd";
-import { codeFences, type LiteralContainer } from "../text";
-import { utf8ByteToUtf16Offset } from "../render/spans";
+import { codeBodyEnd, codeFences, languageEntry, type LiteralContainer } from "../text";
 
 export interface CodeFenceShape {
   /** Info-string language id ("" when none). "calc" is excluded — those
@@ -17,24 +15,6 @@ export function codeLanguageCaret(text: string, format: "md" | "org", bodyStart?
   return fence ? languageEntry(text, fence).at : 0;
 }
 
-/** On the info string's language: past the separator whitespace after the delimiter
- * (`#+BEGIN_SRC python`, "``` js"), so typing replaces or extends the language rather
- * than gluing text onto the delimiter. A bare Org source or example delimiter needs a
- * space when a language is typed, never just on activation. O(opener length). */
-export function languageEntry(text: string, fence: LiteralContainer): { at: number; separator: string } {
-  let at = fence.delimEnd;
-  while (text[at] === " " || text[at] === "\t") at++;
-  return { at, separator: (fence.kind === "src" || fence.kind === "example") && text.slice(fence.start, fence.delimEnd).trimStart().startsWith("#") && at === fence.delimEnd ? " " : "" };
-}
-
-/** Map a rendered fence's start byte in `text` to its language caret in this
- * fragment's visible source, or null for an unmappable span. O(fragment text),
- * cached parser regions; no writes. */
-export function codeSourceCaret(text: string, format: "md" | "org", sourceByte: number): number | null {
-  const start = utf8ByteToUtf16Offset(text, sourceByte);
-  const fence = codeFences(text, format).find(f => f.start === start);
-  return fence ? languageEntry(text, fence).at : null;
-}
 
 /** The code container that IS the whole block's wrapper: the parser's first fence, source or
  *  example container (or the open fence being typed) starting at column zero of the text.

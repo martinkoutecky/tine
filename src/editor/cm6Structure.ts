@@ -7,7 +7,7 @@ import { isPermittedTabGesture, isTabLikeEvent, surfacePane, type FoldView } fro
 import { editorCommandTable } from "./editorCommands";
 import type { Edit } from "../text";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
-import { rowPosition, selectAtPosition, type RowHost } from "../render/block/embedRowHost";
+import { rowPosition, selectAtPosition, type RowHost } from "../actions";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";

@@ -24,6 +24,9 @@ fn window_constant_declarations() -> String {
     ])
     .unwrap();
     let video = serde_json::to_string(&tine_text::render::window_video()).unwrap();
+    let media_mime: std::collections::BTreeMap<&str, &str> =
+        tine_base::media_mime::entries().collect();
+    let media_mime = serde_json::to_string(&media_mime).unwrap();
     format!(
         "export const TASK_MARKERS = {markers} as const;\n\
          export const QUERY_MACRO_NAMES = {macro_names} as const;\n\
@@ -34,7 +37,8 @@ fn window_constant_declarations() -> String {
          export const ASSET_INGRESS_MAX_MIB = {ASSET_INGRESS_MAX_MIB};\n\
          export const ASSET_INGRESS_MAX_BYTES = {ASSET_INGRESS_MAX_BYTES};\n\
          export const DESKTOP_RECORDING_MAX_BYTES = {MAX_RECORDING_BYTES};\n\
-         export const VIDEO = {video} as const;\n"
+         export const VIDEO = {video} as const;\n\
+         export const MEDIA_MIME: Readonly<Record<string, string>> = {media_mime};\n"
     )
 }
 

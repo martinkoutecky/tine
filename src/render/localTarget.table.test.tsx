@@ -24,7 +24,7 @@ import type { GraphMeta } from "../types";
 import { pageIdentityKey } from "../pageIdentity";
 import { iconImage } from "../pageIconImage";
 import { rawHtmlPresentation } from "./htmlSanitize";
-import { isPdfTarget, mediaKind, type MediaKind } from "../media";
+import { isPdfTarget, mediaMime } from "../media";
 
 interface Row {
   id: string;
@@ -64,6 +64,18 @@ it.each([
     host.querySelector("a")!.click();
     expect(open).toHaveBeenCalledWith(name, label, 3);
   } finally { dispose(); setGraphMeta({ root: ROOT } as GraphMeta); }
+});
+
+it.each(["ico", "apng"] as const)("renders bare web .%s URLs as images and resolves Org .%s page icons as images", (ext) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text={`https://example.test/icon.${ext}`} format="md" />, host);
+  try {
+    expect(host.querySelector("img.inline-image")?.getAttribute("src")).toBe(`https://example.test/icon.${ext}`);
+    expect(host.querySelector("a.external-link")).toBeNull();
+  } finally { dispose(); }
+  expect(iconImage(`[[file:../assets/a.${ext}]]`, "pages/P.org")).toEqual({ rel: null });
+  expect(iconImage(`[[../assets/a.${ext}]]`, "pages/P.org")).toEqual({ rel: null });
 });
 
 type Link = Extract<Inline, { k: "link" }>;
@@ -109,15 +121,15 @@ export function describeTarget(t: LocalTarget): string {
   return route + pdf;
 }
 
-/** The media kind of the owner's file or web URL, from the one classifier
- * (media.ts) the renderer uses; the owner answers no media kind. */
-function mediaOf(t: LocalTarget): MediaKind | null {
+/** The media kind of the owner's file or web URL, from the one Rust MIME
+ * table the renderer uses; the link-target owner answers no media kind. */
+function mediaOf(t: LocalTarget): "image" | "video" | "audio" | null {
   const r = t.route;
   if (t.pdf) return null;
-  if (r.kind === "attachment") return mediaKind(r.name);
-  if (r.kind === "graph_file" || r.kind === "outside_file" || r.kind === "drive") return mediaKind(r.path);
-  if (r.kind === "web") return mediaKind(r.path);
-  return null;
+  const path = r.kind === "attachment" ? r.name
+    : r.kind === "graph_file" || r.kind === "outside_file" || r.kind === "drive" || r.kind === "web" ? r.path : "";
+  const mime = mediaMime(path);
+  return mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : null;
 }
 
 function resolved(r: LocalRoute): string {

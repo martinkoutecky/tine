@@ -115,7 +115,7 @@ pub fn page_parts_with_property(
 ) -> Result<String, JsValue> {
     let parts: Vec<String> =
         serde_json::from_str(parts_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    let next = tine_text::page_property_edit::set(&parts, is_org, key, value.as_deref())
+    let next = tine_text::block_regions::set_page_properties(&parts, is_org, key, value.as_deref())
         .map_err(|e| JsValue::from_str(&e))?;
     Ok(serde_json::to_string(&next).unwrap())
 }
@@ -619,6 +619,9 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     for v in array(regions, "property_regions").iter() {
         r.property_regions.push(range(&v)?);
     }
+    if let Some(idx) = get(regions, "swallowed_region").as_f64() {
+        r.set_swallowed_region(idx as usize);
+    }
     // Omitted from the JSON when no region is opaque.
     let opaque = get(regions, "opaque_regions");
     if !opaque.is_undefined() {
@@ -860,6 +863,12 @@ pub fn outline_max_depth() -> usize {
 pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     let nodes: Vec<outline::OutlineNode> = outline_request(nodes)?;
     Ok(serde_json::to_string(&outline::paste_ids(&nodes, is_org)).unwrap())
+}
+
+/// Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+#[wasm_bindgen]
+pub fn paste_outline_json(text: &str, is_org: bool, plain: bool) -> String {
+    serde_json::to_string(&tine_text::paste_outline(text, text_format(is_org), plain)).unwrap()
 }
 
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {

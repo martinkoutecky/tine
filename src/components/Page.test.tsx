@@ -24,7 +24,7 @@ import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import type { RefGroup } from "../ipc.gen";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { openPageContextMenu } from "../ui";
 import { installDiskHost } from "../diskHost.test.support";
 import { loadRoutedPage } from "../document/workingSet";

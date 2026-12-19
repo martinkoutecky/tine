@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { GraphNamePrompt } from "../render/GraphNamePrompt";
+import { GraphNamePrompt } from "./GraphNamePrompt";
 import { askGraphName } from "../graphNamePrompt";
 import { invalidateBinding } from "../binding";
 import { readFileSync } from "node:fs";

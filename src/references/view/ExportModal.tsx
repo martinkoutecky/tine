@@ -13,7 +13,7 @@ import { writeClipboardText } from "../../clipboard";
 import { resolveBlockBatched, resolvedBlockRefSync } from "../../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../../embedTarget";
 import { visibleBody } from "../../render/block";
-import { splitTrailingMap } from "../../query";
+import { splitTrailingMap } from "../../render/edn";
 import { formFamilyForMacroName, isQueryMacroName } from "../../text";
 import { builtin_macro } from "../../render/wasm/lsdoc_wasm.js";
 import {

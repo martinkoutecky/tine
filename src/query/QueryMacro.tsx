@@ -18,7 +18,7 @@ import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
 import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
-import { createQueryFold } from "../components/macroFold";
+import { createQueryFold } from "../actions/views";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
@@ -27,28 +27,9 @@ import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
 import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
-import {
-  editEdnTitle,
-  readEdnOptions,
-  queryListOptions,
-  macroTextDialect,
-  sourceOptions,
-  sourceOriginal,
-  sourcePrintDialect,
-  type ExecutionContext,
-  type ExplainEmptyResult,
-  type ParsedQuery,
-  type Query,
-  type QueryPrintDialect,
-  type Source,
-  type ViewSettings,
-  savedDslToFriendlySearch,
-  displayPropertyPatch,
-  isLegacyBareColumnList,
-  isQuerySheetFace,
-  mergeQueryAggregateValue,
-  queryBlockFace,
-} from "./index";
+import { macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect, type ExecutionContext, type ExplainEmptyResult, type ParsedQuery, type Query, type QueryPrintDialect, type Source, type ViewSettings, savedDslToFriendlySearch, displayPropertyPatch, isLegacyBareColumnList, isQuerySheetFace, mergeQueryAggregateValue, queryBlockFace } from "./index";
+import { editEdnTitle, readEdnOptions } from "../render/edn";
+import { queryListOptions } from "../render/queryListOptions";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
 import { authoredBlockExcerpt } from "../render/block";

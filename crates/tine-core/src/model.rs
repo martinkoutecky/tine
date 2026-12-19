@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
 use tine_text::block_text::text_format;
-use tine_text::page_header::title_property_in;
+use tine_text::page_header::{page_header_text, title_property_in};
 
 /// First nonempty `title::` in the preamble; Org also accepts `#+title:` and
 /// `:title:`. The preamble is exactly the page model's `pre_block`: the text
@@ -20,7 +20,7 @@ use tine_text::page_header::title_property_in;
 /// settled. `None` when no supported title precedes that boundary. Cost one
 /// lsdoc outline parse, O(content bytes); no I/O or error.
 pub fn page_title_from_preamble(content: &str, format: Format) -> Option<String> {
-    page_title_line(content, format).map(|line| content[line.value].to_owned())
+    page_title_from_header(content, format)
 }
 
 /// How much of a page [`page_title_from_preamble`] needs, for a reader that
@@ -43,10 +43,13 @@ pub enum PreambleRead {
 /// Settled only while every line before the first block is blank, a property
 /// line or an Org directive/drawer line: those cannot open a literal region
 /// (fence, `#+BEGIN_…`) that a later line closes and that would hide the
-/// block line (an unclosed fence in a prefix does not hide it). Any other
-/// preamble line answers [`PreambleRead::Whole`]. Cost O(last line) per
-/// line; one lsdoc outline parse of the prefix at a line starting with `-`,
-/// `#` or `*`. Pure, infallible.
+/// block line (an unclosed fence in a prefix does not hide it). When a
+/// Markdown page starts with a properties-only first bullet (`- key:: val`),
+/// streaming reads only that first block's leading property lines and settles
+/// at the first non-property line or second block, never the whole file. Any
+/// other preamble line answers [`PreambleRead::Whole`]. Cost O(last line) per
+/// inert line; bounded by the preamble or first block's leading property lines,
+/// never page size. Pure, infallible.
 pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     let body = prefix.strip_suffix('\n').unwrap_or(prefix);
     let body = body.strip_suffix('\r').unwrap_or(body);
@@ -58,13 +61,24 @@ pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     if inert {
         return PreambleRead::More;
     }
+    if format == Format::Md && prefix.trim_start().starts_with('-') {
+        let read = tine_text::doc::read_native_page(prefix, false, false);
+        let doc = &read.document;
+        if doc.pre_block.is_none() && !read.headers.is_empty() {
+            if read.headers.len() > 1 {
+                return PreambleRead::Settled(page_title_from_header(prefix, format));
+            }
+            let raw = doc.roots.first().map(|b| b.raw());
+            return page_header_text(None, raw)
+                .map_or(PreambleRead::Settled(None), |_| PreambleRead::More);
+        }
+    }
     if trimmed.starts_with(['-', '#', '*']) {
         let end = preamble_end(prefix, format);
         if end < prefix.len() {
-            return PreambleRead::Settled(
-                page_title_line_before(prefix, format, end)
-                    .map(|line| prefix[line.value].to_owned()),
-            );
+            let pre = &prefix[..end];
+            let title = (!pre.trim().is_empty()).then(|| page_title_from_header(pre, format));
+            return PreambleRead::Settled(title.flatten());
         }
     }
     PreambleRead::Whole
@@ -108,21 +122,12 @@ pub fn page_title_from_header(content: &str, format: Format) -> Option<String> {
     title_name_span(content, format).map(|value| content[value].to_owned())
 }
 
-/// Preamble-only title, used by file classification and streaming reads.
-struct TitleLine {
-    value: std::ops::Range<usize>,
-}
-
 /// Byte length of the page's preamble: where the outline authority opens the
 /// first block, else the whole text (as `doc::parse`/`org::parse_org` read it).
 fn preamble_end(content: &str, format: Format) -> usize {
     // Same length as `content` (a lone `\r` becomes `\n`), so offsets carry over.
     let text = tine_text::org::lone_cr_to_lf(content);
     tine_text::doc::first_header_start(&text, text_format(format.is_org())).unwrap_or(text.len())
-}
-
-fn page_title_line(content: &str, format: Format) -> Option<TitleLine> {
-    page_title_line_before(content, format, preamble_end(content, format))
 }
 
 pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops::Range<usize>> {
@@ -149,14 +154,6 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
         .map?
         .native(doc.pre_block.is_none().then_some(0), value.start);
     Some(start..start + value.len())
-}
-
-fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
-    let text = tine_text::org::lone_cr_to_lf(content);
-    let regions = tine_text::block_regions::parse_document(&text[..end], format == Format::Org);
-    Some(TitleLine {
-        value: title_property_in(&regions)?,
-    })
 }
 
 /// If `stem` is a sync tool's conflict copy of another file, return the base file

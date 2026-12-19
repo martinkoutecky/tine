@@ -36,7 +36,7 @@ export const TEMPLATE_VARS: { label: string; insert: string }[] = [
   { label: "time", insert: "<% time %>" },
 ];
 
-function clock(d: Date): string {
+export function clock(d = journalClock.now()): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 

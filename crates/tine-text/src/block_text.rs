@@ -494,7 +494,7 @@ mod tests {
             }),
             ("page writer", |t| {
                 let parts = ["old:: x\n".to_string()];
-                std::hint::black_box(crate::page_property_edit::set(
+                std::hint::black_box(crate::block_regions::set_page_properties(
                     &parts,
                     false,
                     "old",

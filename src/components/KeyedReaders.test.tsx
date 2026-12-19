@@ -8,7 +8,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { resetStore } from "../document";
 import { InlineText } from "../render/inline";
 import { EmbedMacro } from "../render/EmbedMacro";
-import { SidebarFavorites } from "../render/SidebarFavorites";
+import { SidebarFavorites } from "./SidebarFavorites";
 import type { ChangeSummary } from "../changeSummary";
 import type { BlockDto, RefGroup } from "../types";
 

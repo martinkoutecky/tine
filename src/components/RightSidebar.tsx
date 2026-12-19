@@ -10,7 +10,7 @@ import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sid
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
-import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "../actions";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
 import { mobileDrawerMode } from "../viewportClass";

@@ -1437,82 +1437,40 @@ mod tests {
         }
     }
 
-    /// Review round 2, finding 1 (model r6 O1 with O7; manager ruling): the
-    /// evidence names a formatted label by its text (`[**Old**](file:x.md)`
-    /// names `Old`). One contiguous run is respelled and the formatting stays;
-    /// a name split by markup, or a new name the formatted label cannot hold,
-    /// leaves the label and reports it. Never a silent drop.
+    /// M6b (TX-walk-runs): file-link labels follow OG `get-page-reference` /
+    /// `lsdoc::refs::first_label_value` — formatted labels (`[**Old**](file:x.md)`,
+    /// `[[file:x.org][*Old*]]`) and split markup labels are not page references,
+    /// so rename leaves them untouched with zero unrealized reports; plain labels
+    /// still respell or report when a new name cannot be spelled.
     #[test]
     fn a_formatted_file_link_label_is_respelled_in_its_run_or_reported() {
         let proposal = |text: &str, org: bool, to: &str| {
             let map = HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
             crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar).unwrap()
         };
-        for (text, org, to, after) in [
-            (
-                "- [**Old**](file:x.md)\n",
-                false,
-                "New",
-                "- [**New**](file:x.md)\n",
-            ),
-            (
-                "- [*Old*](../pages/x.md)\n",
-                false,
-                "New",
-                "- [*New*](../pages/x.md)\n",
-            ),
-            (
-                "* h [[file:x.org][*Old*]]\n",
-                true,
-                "New",
-                "* h [[file:x.org][*New*]]\n",
-            ),
-            // Residual F1: the spelling is the one the parser reads back as
-            // the name, escaped for `a]b` and as it is for `a*b`, which the
-            // parser reads inside the emphasis as `a*b` (the reader's name is
-            // asserted in `a_label_respelling_reads_as_the_new_name_or_is_reported`).
-            (
-                "- [**Old**](file:x.md)\n",
-                false,
-                "a]b",
-                "- [**a\\]b**](file:x.md)\n",
-            ),
-            (
-                "- [**Old**](file:x.md)\n",
-                false,
-                "a*b",
-                "- [**a*b**](file:x.md)\n",
-            ),
+        for (text, org, to) in [
+            ("- [**Old**](file:x.md)\n", false, "New"),
+            ("- [*Old*](../pages/x.md)\n", false, "New"),
+            ("* h [[file:x.org][*Old*]]\n", true, "New"),
+            ("- [**Ol**_d_](file:x.md)\n", false, "New"),
+            ("- [Ol`d`](file:x.md)\n", false, "New"),
+            ("* h [[file:x.org][*Ol*d]]\n", true, "New"),
+            ("- [**Ol**d](file:x.md)\n", false, "New"),
         ] {
             let p = proposal(text, org, to);
-            assert_eq!(p.text, after, "{text}");
+            assert_eq!(p.text, text, "{text}");
             assert!(p.unrealized.is_empty(), "{text}: {:?}", p.unrealized);
         }
-        // Split by markup as the parser reads it (it names `Old` through the
-        // formatting and the code span).
-        for (text, org, to, label) in [
-            ("- [**Ol**_d_](file:x.md)\n", false, "New", "**Ol**_d_"),
-            ("- [Ol`d`](file:x.md)\n", false, "New", "Ol`d`"),
-            ("* h [[file:x.org][*Ol*d]]\n", true, "New", "*Ol*d"),
-            // A new name no spelling of the label holds: a line break.
-            ("- [**Old**](file:x.md)\n", false, "a\nb", "**Old**"),
-        ] {
-            let p = proposal(text, org, to);
-            assert_eq!(p.text, text, "{text} -> {to}: left as it is");
-            let [site] = p.unrealized.as_slice() else {
-                panic!("{text} -> {to}: one reported site: {:?}", p.unrealized);
-            };
-            assert_eq!(site.reason, super::Unrealized::LinkLabel, "{text}");
-            assert_eq!(site.kind, super::SiteKind::Link, "{text}");
-            assert_eq!(&text[site.range.clone()], label, "{text}");
-        }
-        // `**Ol**d` is no emphasis to the Markdown parser (a letter follows the
-        // closing `**`): the link names the page `**Ol**d`, so it is no site
-        // of `Old`, neither respelled nor reported.
-        let text = "- [**Ol**d](file:x.md)\n";
-        let p = proposal(text, false, "New");
+        // Plain label with a new name no spelling of the label holds: reported.
+        let text = "- [Old](file:x.md)\n";
+        let p = proposal(text, false, "a\nb");
         assert_eq!(p.text, text);
-        assert!(p.unrealized.is_empty(), "{:?}", p.unrealized);
+        let [site] = p.unrealized.as_slice() else {
+            panic!("{text}: one reported site: {:?}", p.unrealized);
+        };
+        assert_eq!(site.reason, super::Unrealized::LinkLabel);
+        assert_eq!(site.kind, super::SiteKind::Link);
+        assert_eq!(&text[site.range.clone()], "Old");
     }
 
     /// Review round 2, residual F1 (manager ruling, 2026-11-16): a label's
@@ -1535,10 +1493,8 @@ mod tests {
         let mut respelled = Vec::new();
         for (text, org) in [
             ("- [Old](file:x.md)\n", false),
-            ("- [**Old**](file:x.md)\n", false),
             ("- ![Old](../pages/x.md)\n", false),
             ("* h [[file:x.org][Old]]\n", true),
-            ("* h [[file:x.org][*Old*]]\n", true),
         ] {
             for to in [
                 r"New\\Tail",
