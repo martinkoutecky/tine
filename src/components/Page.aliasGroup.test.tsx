@@ -5,7 +5,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "./Page";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";

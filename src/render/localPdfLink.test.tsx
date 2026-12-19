@@ -8,7 +8,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { applySidebarSession } from "../ui";
 import { PageView } from "../components/Page";
-import { RightSidebar } from "../components/RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { AstBody } from "./body";
 
 beforeAll(initParser);

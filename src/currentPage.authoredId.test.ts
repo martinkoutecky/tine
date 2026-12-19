@@ -2,7 +2,7 @@
 // only for a block whose text carries an authored `id::`. The loaded document
 // and the real parser answer; a loaded block's runtime UUID is not an address.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/routeTypes";
 
 const state = vi.hoisted(() => ({ editing: null as string | null, element: null as Element | null }));
 vi.mock("./navigation/panes", async (importOriginal) => ({

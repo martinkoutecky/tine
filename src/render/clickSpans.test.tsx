@@ -5,7 +5,7 @@ import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { clickBeyondRenderedEnd, editorProjection } from "./spans";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
-import { PaneContext } from "../paneContext";
+import { PaneContext } from "../navigation/paneContext";
 
 beforeAll(async () => {
   await initParser();

@@ -6,7 +6,7 @@ const featureEntries = {
   },
   references: {
     "section-state": ["document/workingSet\\.ts", "referenceSectionState\\.ts"],
-    "namespace-tree": ["components/Sidebar\\.tsx", "view/Namespace\\.tsx"],
+    "namespace-tree": ["navigation/Sidebar\\.tsx", "view/Namespace\\.tsx"],
   },
   pdf: {
     "graph-ownership": ["graph\\.ts", "pdfOwnership\\.ts"],
@@ -69,10 +69,23 @@ module.exports = {
     },
     {
       name: "navigation-index-only",
-      comment: "src/navigation is entered through src/navigation/index.ts or src/navigation/views.ts only (tests and mocks excepted)",
+      comment: "src/navigation is entered through index, leaf or views only (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|views)\\.ts$" },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|leaf|views)\\.ts$" },
+    },
+    {
+      name: "navigation-leaf-clean",
+      comment: "src/navigation/leaf.ts and its five leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
+      severity: "error",
+      from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$" },
+      to: { pathNot: [
+        "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$",
+        "^src/(?:windowRealm|binding|inputCapability|types|ipc\\.gen)\\.ts$",
+        "^src/(?:names|query)/index\\.ts$",
+        "^solid-js$",
+        "^node_modules/solid-js/",
+      ] },
     },
     {
       name: "actions-index-only",

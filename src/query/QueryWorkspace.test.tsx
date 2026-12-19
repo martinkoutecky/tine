@@ -4,7 +4,7 @@ import { initParser } from "../render/parse";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter } from "../navigation/router";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
 import type { ResolvedWire } from "../ipc.gen";
 import type { Query } from "./queryIr";

@@ -1,6 +1,6 @@
 /** Shared outline/reference window observation. One observer per scroller and
  * margin, one geometry transaction per delivery. No per-group layout polling. */
-import { batchViewportChanges, cachedScrollContainer } from "../scrollContainer";
+import { batchViewportChanges, cachedScrollContainer } from "./scrollContainer";
 import { newIntersectionObserver, newResizeObserver, windowOf } from "../windowRealm";
 
 type Receive = (entry: IntersectionObserverEntry, margin: number) => void;

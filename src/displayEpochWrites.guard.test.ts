@@ -19,7 +19,7 @@ const DISPLAY_ONLY: Record<string, string> = {
   "src/owned.ts": "graphOwner: the display owner for render/read results",
   "src/inpageFind.ts": "find-in-page highlight/reveal; display only",
   "src/navigation/router.ts": "route/tab navigation continuations; display only",
-  "src/deepLinkNavigation.ts": "deep-link navigation; display only",
+  "src/navigation/deepLinkNavigation.ts": "deep-link navigation; display only",
 };
 
 function sources(dir: string): string[] {

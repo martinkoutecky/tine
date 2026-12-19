@@ -1,19 +1,20 @@
-import { msg } from "./i18n";
+import { msg } from "../i18n";
 // Graph home page: the ONE answer to "which page is home" (I-12). OG reads
 // config.edn `:default-home {:page "..."}` (state/get-default-home) and keeps it
 // only while that page exists (container.cljs `get-default-home-if-valid`); the
 // :home route then redirects there, else shows the Journals feed. `g h` and
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
-import { fromFile as file } from "./names";
-import { backend } from "./backend";
-import { graphConfig } from "./graphSession";
-import { pageIdentityKey } from "./pageIdentity";
-import { graphOwner, latestOwner, readOwned } from "./owned";
-import { captureTyping } from "./editorController";
-import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { current, open, allPaneIds, focusedPaneId, paneRouter } from "./navigation";
-import { pushToast } from "./toasts";
+import { fromFile as file } from "../names";
+import { backend } from "../backend";
+import { graphConfig } from "../graphSession";
+import { pageIdentityKey } from "../pageIdentity";
+import { graphOwner, latestOwner, readOwned } from "../owned";
+import { captureTyping } from "../editorController";
+import { focusedSurfaceOwner } from "../actions/focusedSurface";
+import { open } from "./open";
+import { allPaneIds, focusedPaneId, focusedRouter as current, paneRouter } from "./panes";
+import { pushToast } from "../toasts";
 
 /** Configured home page name, trimmed (the backend keeps the config value
  *  untrimmed and drops only blank ones); null when none. O(1), no I/O. */

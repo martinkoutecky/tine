@@ -15,13 +15,13 @@
  * Static export reads the document independently of DOM.
  */
 import { createRoot, createSignal } from "solid-js";
-import { clearOnBindingInvalidated } from "./binding";
-import { mainWindow } from "./windowRealm";
+import { clearOnBindingInvalidated } from "../binding";
+import { mainWindow } from "../windowRealm";
 
 type Window = { host: HTMLElement; reveal: () => void };
 const windows = new Map<string, Set<Window>>();
 const [printing, setPrintingOutline] = createRoot(() => createSignal(false));
-export const printingOutline: () => boolean = printing;
+export function printingOutline(): boolean { return printing(); }
 let printWindow: typeof mainWindow | undefined;
 const printOwners = new Set<object>();
 const beforePrint = () => setPrintingOutline(true);

@@ -3,7 +3,7 @@
 // result edits in place. No comments panel, no second comment index.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { RightSidebar } from "../../components/RightSidebar";
+import { RightSidebar } from "../../navigation/RightSidebar";
 import { backend } from "../../backend";
 import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";

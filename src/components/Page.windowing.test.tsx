@@ -10,7 +10,7 @@ import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";
 import { installKeybindings } from "../actions/keybindings";
 import { PageView } from "./Page";

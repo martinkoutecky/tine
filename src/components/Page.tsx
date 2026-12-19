@@ -1,4 +1,4 @@
-import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget } from "../navigation";
+import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext } from "../navigation";
 import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
@@ -13,8 +13,7 @@ import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
-import { loadedDayDestination } from "../routeTypes";
-import { PaneContext } from "../paneContext";
+import { loadedDayDestination } from "../navigation/leaf";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";

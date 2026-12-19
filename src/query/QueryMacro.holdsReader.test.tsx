@@ -13,7 +13,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { RefGroup } from "../types";
-import * as scrollContainer from "../scrollContainer";
+import * as scrollContainer from "../navigation/scrollContainer";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {

@@ -2,7 +2,7 @@
 // swaps the sidebar's Journals entry for the configured home page.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Sidebar } from "./Sidebar";
+import { Sidebar } from "../navigation/Sidebar";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
 import { backend } from "../backend";

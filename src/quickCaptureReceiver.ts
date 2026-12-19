@@ -6,7 +6,7 @@ import { msg } from "./i18n";
 import { graphConfig } from "./graphSession";
 import { journalClock, journalTitle, type Selected } from "./journal";
 import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
-import type { PageTarget } from "./routeTypes";
+import type { PageTarget } from "./navigation/leaf";
 import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,

@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { Show, createEffect, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { PaneEdgeHighlights, PaneSelectHint, PaneTree } from "../App";
-import { TabBar } from "./TabBar";
+import { TabBar } from "../navigation/views";
 import { FailureBoundary } from "./FailureBoundary";
 import { WindowOverlays } from "./WindowOverlays";
 import {

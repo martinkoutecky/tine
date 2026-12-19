@@ -3,8 +3,9 @@
 
 import type { Format } from "./ast";
 import { MARKERS, headerTokens } from "../markers";
-import { acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy } from "../text";
-import { blockRegions, parserReady, type BlockRegions } from "./parse";
+import { BUILTIN_HIDE, acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy, type PropFormat } from "../text";
+import { blockRegions, parseBlock, parserReady, type BlockRegions } from "./parse";
+import { inlineLabel } from "./inlineLabel";
 import {
   authored_body_json,
   split_linkable_property as splitLinkableProperty,
@@ -139,4 +140,17 @@ export function crumbLineLabel(raw: string, format: Format): string {
   if (!parserReady()) return literalBlockLine(raw) || "…";
   const [lines, blank] = authoredBody(raw, format);
   return blank ?? lines[0];
+}
+
+const MAX_TITLE = 32;
+
+/** Short plain-text summary of a zoomed-into block for tab labels: drops hidden
+ *  property lines and reads the first non-empty line through the parser (I-12). */
+export function blockSummary(raw: string, format: PropFormat, truncate = true): string {
+  const line = firstBlockSourceLine(raw, format, BUILTIN_HIDE);
+  const first = line && parserReady() ? parseBlock(line, format === "org")[0] : undefined;
+  const text = first && "inline" in first && Array.isArray(first.inline) ? inlineLabel(first.inline, "bare") : line;
+  const marker = first && "marker" in first && first.marker ? `${first.marker} ` : "";
+  const plain = (marker + text).replace(/\s+/g, " ").trim();
+  return truncate && plain.length > MAX_TITLE ? plain.slice(0, MAX_TITLE - 1).trimEnd() + "…" : plain;
 }

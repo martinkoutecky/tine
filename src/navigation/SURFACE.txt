@@ -1,7 +1,7 @@
-AppRoute  # why: dispatch native app routes; batch-navigation
 LayoutNode
 NavDirection  # why: type pane and sheet movement; batch-crate-wnavigation-7b
 OpenTarget
+PaneContext  # why: pane context for page and embed views; batch/unit-wnavigation-home
 PaneRouter
 PaneSnapshot
 ParsedWindow  # why: reopen saved workspace windows; batch-navigation
@@ -22,6 +22,7 @@ blockLink  # why: copy authored block links; batch-navigation
 buildPersistedSession  # why: capture the active workspace; batch-navigation
 captureReadingViewport  # why: hold reading position during page and code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 closePane
+configuredHomePage  # why: read configured graph home page for query macros; batch/unit-wnavigation-home
 createAndroidRootCloseCoordinator  # why: coordinate durable Android exit; batch-navigation
 createPinnedPathRecovery  # why: retry refused path-pinned routes when publication or exact-path probe recovers; batch/step-wrender-components-owners
 createSafeCloseCoordinator  # why: prepare app closure; batch-crate-wnavigation-7b
@@ -38,6 +39,8 @@ flushSession
 focusPane
 focusedPaneId
 followChangedIdentity  # why: move config.edn home and favorites when a file's title:: changes its page identity; batch-unit-wnavigation
+followLinkUnderCaret  # why: follow link under caret from keyboard commands; batch/unit-wnavigation-home
+goHome  # why: navigate to configured home page or journals feed; batch/unit-wnavigation-home
 graphLink  # why: copy graph links; batch-navigation
 hasRestoredSession  # why: choose the graph landing; batch-navigation
 installAndroidBackHandler  # why: listen for native Back; batch-navigation
@@ -55,14 +58,13 @@ linkMouseDown
 mainRouter
 makeQueryRoute
 moveActiveTabInDirection
-moveTabToPane
-moveTabToSeamSplit
-moveTabToSplitPane
 navDirectionForKey  # why: map sheet arrow keys; batch-crate-wnavigation-7b
 observeViewportWindow  # why: observe visible blocks and references; batch-crate-wnavigation-7b
 open
+openConfiguredHomePage  # why: open configured home page on graph load without a saved session; batch/unit-wnavigation-home
 openJournalDay  # why: follow inline journal links; batch-crate-wnavigation-7b
 openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-wnavigation-7b
+openLinkUnderCaretInSidebar  # why: open link under caret in right sidebar from keyboard commands; batch/unit-wnavigation-home
 openPdf
 openPdfNotes
 openTodayInSidebar  # why: handle the journal shortcut; batch-crate-wnavigation-7b
@@ -70,9 +72,7 @@ pageLink  # why: copy and report page links; batch-navigation
 pageTargetFromFeedPage
 pageTargetFromRoute
 paneRouter
-parseAppRoute  # why: recognize app routes; batch-navigation
 parsePersistedSession  # why: validate parked workspaces; batch-navigation
-parseTineLink  # why: resolve external addresses; batch-navigation
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
 readingScrollerSelector  # why: find reading panes for code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
@@ -96,8 +96,6 @@ splitPane
 splitPaneAtSeam
 splitRootAtEdge
 subscribeCurrentPage  # why: answer native page requests; batch-crate-wnavigation-7b
-tabDepths  # why: indent sidebar tabs; batch-navigation
 togglePaneMaximize
 visibleLayoutNode
 whereOf
-windowOfPane

@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { closeContextMenu, contextMenu } from "../ui";
 import { dismissTopTransient } from "../actions/transientLayers";
-import { GraphSwitcher } from "./Sidebar";
+import { GraphSwitcher } from "../navigation/Sidebar";
 
 afterEach(() => { closeContextMenu(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 

@@ -5,7 +5,7 @@ import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../na
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { pageIdentityKey } from "../pageIdentity";
 import { refreshPageIndex } from "../pageIndex";
-import { writtenProposal, type PageLocation, type Route } from "../routeTypes";
+import { writtenProposal, type PageLocation, type Route } from "./routeTypes";
 import type { PageRead } from "../types";
 import { followPagesInNavigation, renamePageInNavigation } from "../ui";
 import { rewritePageTargetAcrossPanes } from "./panes";

@@ -1,4 +1,4 @@
-import { selectedJournalDay } from "../routeTypes";
+import { selectedJournalDay } from "../navigation/leaf";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
@@ -15,8 +15,7 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { isPdfTarget } from "../media";
-import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
-import { PaneContext } from "../paneContext";
+import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext } from "../navigation";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";

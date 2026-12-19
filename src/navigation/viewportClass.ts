@@ -1,7 +1,7 @@
 // Shell layout follows available room and input capability.
 import { createSignal, onCleanup } from "solid-js";
-import { touchPrimary } from "./inputCapability";
-import { mainWindow } from "./windowRealm";
+import { touchPrimary } from "../inputCapability";
+import { mainWindow } from "../windowRealm";
 
 function watchLayoutQuery(query: MediaQueryList | undefined, setMatches: (matches: boolean) => void): () => void {
   if (!query) return () => {};
@@ -12,9 +12,9 @@ function watchLayoutQuery(query: MediaQueryList | undefined, setMatches: (matche
 }
 
 const drawerQuery = () => mainWindow?.matchMedia?.("(max-width: 639px)");
-const [mobileDrawerMode, setMobileDrawerMode] = createSignal(drawerQuery()?.matches ?? false);
+const [drawerMode, setMobileDrawerMode] = createSignal(drawerQuery()?.matches ?? false);
 const [viewportTick, bumpViewportTick] = createSignal(0);
-export { mobileDrawerMode };
+export function mobileDrawerMode(): boolean { return drawerMode(); }
 
 /** Observe drawer width and split-pane room for the mounted main shell. */
 export function installMainViewportLayout(): () => void {

@@ -1,9 +1,8 @@
 import { Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { observeViewportWindow } from "../navigation";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport } from "../scrollContainer";
+import { preserveAboveViewport, printingOutline } from "../navigation/leaf";
 import { inPageFindOpen } from "../inpageFind";
-import { printingOutline } from "../outlineViewport";
 import { trackRetirementPin } from "../retirementPins";
 import { queueReferenceCommit } from "../references";
 
