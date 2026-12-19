@@ -135,12 +135,16 @@ pub(crate) async fn query_print(
 /// sort). A precondition of `query_print(og)`, not a guarantee: the printer can
 /// still refuse text that fails the macro-safety check.
 #[tine_interface::command]
-pub(crate) fn query_og_expressible(
+pub(crate) async fn query_og_expressible(
     query: Query,
     view: ViewSettings,
     state: GraphContext<'_>,
-) -> bool {
-    tine_query::print::og_expressible(&query, &view, &graph_journal_format(&state))
+) -> Result<bool, String> {
+    Ok(tine_query::print::og_expressible(
+        &query,
+        &view,
+        &graph_journal_format(&state),
+    ))
 }
 
 /// SPEC §7.1 `query_registry`: the observed property registry (§6.1), at most
