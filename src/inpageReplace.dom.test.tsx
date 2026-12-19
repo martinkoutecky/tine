@@ -236,6 +236,32 @@ describe("F1: single Replace works without a data-rendered-block root (open edit
     } finally { dispose(); }
   });
 
+  it.each([
+    ["TODO foo bar", "TODO X bar"],
+    ["foo [[p]] foo", "X [[p]] foo"],
+    ["foo\nkey:: v", "X\nkey:: v"],
+    ["needle $needle$ needle", "X $needle$ needle"],
+  ])("still writes the highlighted occurrence of an ordinary block open in the editor: %j (check-wrender2-locator F1)", async (raw, after) => {
+    const q = raw.startsWith("needle") ? "needle" : "foo";
+    loadSingle(page(NAME, [blk("a", raw)]));
+    startEditing("a", 0);
+    const { dispose } = mount(() => (
+      <main data-pane-id="main">
+        <Block id="a" />
+        <InPageFind />
+      </main>
+    ));
+    try {
+      openInPageFind();
+      setInPageFindQuery(q);
+      const { refreshInPageFindHighlights } = await import("./inpageFind");
+      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+      await refreshInPageFindHighlights();
+      expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+      expect(doc.byId.a.raw).toBe(after);
+    } finally { dispose(); }
+  });
+
   it("replaces an active match in a sheet-table title cell (TitleBody/AstBody has no data-rendered-block)", async () => {
     const tbl = { ...blk("tbl", "Table\ntine.view:: table"), properties: [["tine.view", "table"]] as [string, string][], children: [blk("row1", "foo parent")] };
     loadSingle(page(NAME, [tbl]));

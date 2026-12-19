@@ -702,46 +702,42 @@ function centerInPageFindOccurrence(blockEl: HTMLElement, range: Range): boolean
 }
 
 
-/** DOM Ranges for every non-overlapping match of `query` in `root`, O(parts + hits). */
 /** Which occurrence in a detached read view of `match`'s block is the match find
- * highlighted, or null when that is not provable. Find counted either the block's
- * find text or a drawn piece of the block; the view must show that same text, up
- * to whitespace between its parts (the view and the find text join code and prose
- * differently), with the same occurrences. A view that draws a block ref or a
- * media label differently fails, so the write never moves to another occurrence
- * (review db40c6974 F1). */
+ * highlighted, or null when that is not provable. The view and the text find
+ * counted (the block's find text, or a drawn piece of it) draw markers, brackets,
+ * properties and math differently, so they are compared by their occurrences:
+ * the same number, in order. A view that draws a block ref or a media label
+ * differently shows a different number, so the write never moves to another
+ * occurrence (review db40c6974 F1, check-wrender2-locator F1). A drawn piece is
+ * located in the view first, when it occurs there once. */
 export function readViewOrdinal(root: HTMLElement, match: InPageFindMatch, query = state.query()): number | null {
   const q = query.trim();
   if (!q) return null;
   const accents = searchRemoveAccents();
   const text = findParts(root).text;
   const shown = findTextOccurrences(text, q, accents);
-  const bare = (t: string) => t.replace(/\s+/g, "");
-  let counted: string | undefined;
-  if (match.dom) {
-    const element = match.scopeId ? findScopeElement(match.scopeId) : null;
-    const block = [...element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []]
-      .find(b => b.dataset.blockId === match.blockId);
-    const drawn = block ? findContentRoot(block, "display") : null;
-    counted = drawn ? findParts(drawn).text : undefined;
-  } else {
-    const raw = docNode(match.blockId)?.raw;
-    const format = findScopes().find(s => s.id === match.scopeId)?.format;
-    counted = raw === undefined || !format ? undefined : inPageFindBlockText(match.blockId, raw, format);
+  if (!match.dom) {
+    const found = state.matches().filter(m => m.blockId === match.blockId && m.scopeId === match.scopeId && !m.dom);
+    return shown.length === found.length ? match.ordinalInBlock : null;
   }
-  if (!counted) return null;
-  const whole = bare(text), piece = bare(counted);
-  const at = whole.indexOf(piece);
-  if (!piece || at < 0 || whole.indexOf(piece, at + 1) >= 0) return null;
-  // Occurrences of the view inside the counted piece, in non-whitespace offsets.
-  const nonWs = (t: string, end: number) => bare(t.slice(0, end)).length;
-  const inPiece = shown.filter(o => nonWs(text, o.start) >= at && nonWs(text, o.end) <= at + piece.length);
-  const own = findTextOccurrences(counted, q, accents);
+  const element = match.scopeId ? findScopeElement(match.scopeId) : null;
+  const block = [...element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []]
+    .find(b => b.dataset.blockId === match.blockId);
+  const drawn = block ? findContentRoot(block, "display") : null;
+  if (!drawn) return null;
+  const piece = findParts(drawn).text;
+  const own = findTextOccurrences(piece, q, accents);
+  if (shown.length === own.length) return match.ordinalInBlock;
+  // A drawn piece of the block (a code fragment): its occurrences inside the view.
+  const at = piece ? text.indexOf(piece) : -1;
+  if (at < 0 || text.indexOf(piece, at + 1) >= 0) return null;
+  const inPiece = shown.filter(o => o.start >= at && o.end <= at + piece.length);
   if (inPiece.length !== own.length) return null;
   const hit = inPiece[match.ordinalInBlock];
   return hit ? shown.indexOf(hit) : null;
 }
 
+/** DOM Ranges for every non-overlapping match of `query` in `root`, O(parts + hits). */
 export function inPageFindRanges(root: HTMLElement, query = state.query()): Range[] {
   const q = query.trim();
   if (!q) return [];
