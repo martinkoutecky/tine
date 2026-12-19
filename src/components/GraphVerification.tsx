@@ -7,7 +7,7 @@ import { msg, t } from "../i18n";
 // The report lists file paths, never file contents; nothing is uploaded.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { reportUiFailure } from "../uiFailure";
 import { dbg } from "../debug";
 import {

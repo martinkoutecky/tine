@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { commandDefaults, installKeybindings, paletteCommands } from "../keybindings";
+import { commandDefaults, installKeybindings, paletteCommands } from "../actions/keybindings";
 import { initParser } from "../render/parse";
 import { STYLE_KNOBS_KEY, initStyleKnobs, styleKnobValues } from "../styleKnobs";
 import { useEditorKind } from "../tests/editorKind";

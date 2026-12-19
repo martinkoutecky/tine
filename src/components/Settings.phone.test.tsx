@@ -7,7 +7,7 @@ import { closeSettings, openSettings, settingsOpen } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetStore } from "../document";
 import { installEdgeSwipe } from "../actions/edgeSwipe";
-import { dismissTopTransient } from "../transientLayers";
+import { dismissTopTransient } from "../actions/transientLayers";
 import { settingEntries } from "./settingsRegistry";
 import { setActiveLocale } from "../i18n";
 

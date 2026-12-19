@@ -1,10 +1,62 @@
 /** The cell selection: which grid cells are selected.
- * The value's shape (`SheetSel`) and the grid geometry stay in src/sheet; installing a cell selection, with the
- * block selection and the edit yielding, is `selectCells` in ./selection. An edit that starts under an owner without
- * the `sheet:` prefix of `cellOwner` clears it; a graph switch resets it with the block selection (./selection). */
+ * Installing a cell selection, with the block selection and the edit yielding, is `selectCells` in ./selection.
+ * An edit that starts under an owner without the `sheet:` prefix of `cellOwner` clears it;
+ * a graph switch resets it with the block selection (./selection). */
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import type { SheetCellCtx, CellSel, RangeSel, SheetSel } from "../sheet";
+
+export interface SheetPoint {
+  row: number;
+  col: number;
+}
+
+export interface SheetCellCtx {
+  gridId: string;
+  /** Render-surface identity (pane / containing sheet). */
+  surfaceId: string;
+  /** Stable row identity for sorted/query-backed tables. */
+  rowId?: string;
+  /** Stable column/group identity for boards where one row can appear in multiple columns. */
+  columnId?: string;
+  row: number;
+  col: number;
+}
+
+export interface CellSel extends SheetCellCtx {
+  kind: "cell";
+}
+
+export interface RangeSel {
+  kind: "range";
+  gridId: string;
+  surfaceId: string;
+  anchor: SheetPoint;
+  focus: SheetPoint;
+  anchorRowId?: string;
+  focusRowId?: string;
+  anchorColumnId?: string;
+  focusColumnId?: string;
+}
+
+export interface RowSeamSel {
+  kind: "row-seam";
+  gridId: string;
+  surfaceId: string;
+  anchor: SheetPoint;
+  col: number;
+  at: number;
+}
+
+export interface ColSeamSel {
+  kind: "col-seam";
+  gridId: string;
+  surfaceId: string;
+  anchor: SheetPoint;
+  row: number;
+  at: number;
+}
+
+export type SheetSel = CellSel | RangeSel | RowSeamSel | ColSeamSel;
 
 const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
 const selectionOwners = new ChangeKeyRegistry();

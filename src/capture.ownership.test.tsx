@@ -23,7 +23,7 @@ vi.mock("./document", () => ({
   deleteBlock: () => {}, setRaw: () => {}, node: () => null,
 }));
 vi.mock("./editorController", () => ({ startEditing: () => {} }));
-vi.mock("./keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
+vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null, applyTaskWorkflow: () => {} }));
 vi.mock("./spellcheckSettings", () => ({ initSpellcheckSettings: async () => {} }));

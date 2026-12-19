@@ -91,7 +91,7 @@ it("offers Settings for the typed asset refusal, without parsing its message", a
 
 it("pins the overlay window while open, so focusing another window does not remount it (review F10)", async () => {
   const { registerWindow, setActiveWindowId, MAIN_WINDOW_ID } = await import("../windowRealm");
-  const { overlayWindowId } = await import("../transientLayers");
+  const { overlayWindowId } = await import("../actions/transientLayers");
   const frame = document.createElement("iframe"); document.body.append(frame);
   const unregister = registerWindow("ws-f10", frame.contentWindow!);
   try {

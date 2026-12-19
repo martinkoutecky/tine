@@ -9,7 +9,7 @@ import {
   resetPaneLayoutToSingle,
   splitPane,
 } from "./navigation/panes";
-import { runGlobalCommand } from "./keybindings";
+import { runGlobalCommand } from "./actions/keybindings";
 import type { PaneSnapshot } from "./navigation/router";
 import { exitPaneSelect } from "./actions/paneSelect";
 

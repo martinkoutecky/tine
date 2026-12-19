@@ -2,9 +2,9 @@
 // the bounded image-byte route, with canvas fallback for other browser formats.
 // Shared by inline and lightbox copy buttons.
 
-import { writeClipboardAssetFile, writeClipboardImage } from "./clipboard";
+import { writeClipboardAssetFile, writeClipboardImage } from "./actions";
 import { assetNameForBlobUrl } from "./assetCache";
-import { CLIPBOARD_BYTE_LIMIT_ERROR, CLIPBOARD_IMAGE_MAX_PIXELS } from "./clipboardImage";
+import { CLIPBOARD_BYTE_LIMIT_ERROR, CLIPBOARD_IMAGE_MAX_PIXELS } from "./actions/clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { dismissToast, pushToast } from "./toasts";
 import { msg } from "./i18n";

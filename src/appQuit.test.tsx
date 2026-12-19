@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { App } from "./App";
-import { commandDefaults, installKeybindings } from "./keybindings";
+import { commandDefaults, installKeybindings } from "./actions/keybindings";
 import { setLeftSidebarOpen } from "./ui";
 import { initializeWorkspaces, resetWorkspacesForTest } from "./workspaces";
 

@@ -161,11 +161,11 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       if (url) await answered.openExternal(url);
     },
     async writeText(text) {
-      const { writeClipboardTextStrict } = await import("./clipboard");
+      const { writeClipboardTextStrict } = await import("./actions");
       await writeClipboardTextStrict(text);
     },
     async writeRich(text) {
-      const { writeClipboardTextStrict } = await import("./clipboard");
+      const { writeClipboardTextStrict } = await import("./actions");
       await writeClipboardTextStrict(text);
     },
     async confirm(message, _options) {

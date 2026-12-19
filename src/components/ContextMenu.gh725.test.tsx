@@ -7,7 +7,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { backend } from "../backend";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -17,7 +17,7 @@ import { favoritesLayout, isFavoriteBlock, seedFavorites } from "../favorites";
 import { layoutToMarkdown } from "../favoritesLayout";
 import { setGraphMeta } from "../graphSession";
 import { closeContextMenu, openContextMenu } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { setToasts } from "../toasts";
 import type { BlockDto, PageRead } from "../types";
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { renderInlines } from "../render/inline";
 import { lightbox, setLightbox } from "../ui";
-import { dismissTopTransient, topTransientLayer } from "../transientLayers";
+import { dismissTopTransient, topTransientLayer } from "../actions/transientLayers";
 import { Lightbox } from "./Toasts";
 
 const inlineImage = (url: string) => renderInlines([{ k: "link", url: { type: "complex", protocol: "https", link: url.slice(8) }, full: `![image](${url})`, image: true, label: [{ k: "plain", text: "image" }] }]);

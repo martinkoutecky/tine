@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "./Settings";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { closeSettings, openSettings } from "../ui";
-import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../actions/transientLayers";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const marker = "P1D1-B-FOCUS-WITNESS: registry overwrote the Advanced trigger";

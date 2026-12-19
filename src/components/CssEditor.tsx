@@ -1,7 +1,7 @@
 import { Show, createEffect, onCleanup, type JSX } from "solid-js";
 import { cssEditorSession, cssEditorText, setCssEditorText, cssEditorProblem, cssEditorBusy, flushCssEditor, closeCssEditor, closeCssEditorOnOutsideClick, cancelCssEditor, reloadCssEditor, checkCssEditorDisk } from "../cssEditor";
 import { DialogActions } from "./DialogActions";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { t } from "../i18n";
 import { graphTransitioning } from "../ui";
 import { onEachWindow } from "../windowRealm";

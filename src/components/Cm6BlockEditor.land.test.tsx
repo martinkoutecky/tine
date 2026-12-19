@@ -8,9 +8,9 @@ import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";
 import { editorIn } from "../tests/editorDriver";
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
-import { installKeybindings } from "../keybindings";
-import * as clipboard from "../clipboard";
+import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
+import { installKeybindings } from "../actions/keybindings";
+import * as clipboard from "../actions/clipboard";
 import { backend } from "../backend";
 
 let dispose: (() => void) | undefined;

@@ -1,7 +1,7 @@
 import { afterAll, expect, it, vi } from "vitest";
 
 vi.hoisted(() => vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "Mac OS X", language: "en-US" }));
-import { commandDefaults } from "./keybindings";
+import { commandDefaults } from "./actions/keybindings";
 import { eventToBindingString } from "./actions";
 
 afterAll(() => vi.unstubAllGlobals());

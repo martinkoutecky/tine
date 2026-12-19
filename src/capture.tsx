@@ -1,4 +1,3 @@
-import { imeOwnsKey } from "./shortcutKey";
 import { t } from "./i18n";
 import { dbg, initDebug } from "./debug";
 import { Toasts } from "./components/Toasts";
@@ -23,8 +22,8 @@ import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
-import { installKeybindings } from "./keybindings";
-import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+import { installKeybindings } from "./actions/keybindings";
+import { commandFor, bindOutlineSelection, createOutlineOwner, imeOwnsKey, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";

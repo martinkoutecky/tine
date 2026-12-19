@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./keybindings";
+import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./actions/keybindings";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "./ui";
 import { commentMarginHidden } from "./comments/commentMarginPref";
 import { authorMarksHidden, setAuthorMarksHidden } from "./authorMarksPref";

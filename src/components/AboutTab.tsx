@@ -5,7 +5,7 @@ import { settings } from "./settingDefinitions";
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { ownedWhen, readOwned } from "../owned";
 import { APP_PRODUCT_NAME } from "../appIdentity";
-import { writeClipboardTextStrict } from "../clipboard";
+import { writeClipboardTextStrict } from "../actions";
 import { isTauri } from "../backend";
 import { platformKind } from "../platform";
 import { checkForUpdateNow, openReleasesPage, isMsixPackaged, packagedBy } from "../update";

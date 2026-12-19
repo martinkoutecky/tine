@@ -1,11 +1,9 @@
 import { Show, For, createMemo, createSignal, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
-import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import { autoEmbedVideoLinks } from "../pasteSettings";
 import { msg, t as translate } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { videoInsertion } from "../videoUrl";
 import { reportUiFailure } from "../uiFailure";
-import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
 import { spellcheckEnabled } from "../spellcheckSettings";
 import { pasteAsLinkEdit } from "../references";
 import { touchPrimary } from "../inputCapability";
@@ -16,10 +14,7 @@ import { pushToast } from "../toasts";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { captureBinding, bindingCurrent } from "../binding";
 import { graphOwner, readOwned } from "../owned";
-import { registerTransientLayer } from "../transientLayers";
-import { ctrlArrowCaret, editorKey } from "../ctrlArrowAlias";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
-import { registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "../editorCommandBridge";
 import { commentEditorHide, marginNavigation } from "../comments";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
 import {
@@ -35,8 +30,8 @@ import {
   takeHistoryEditorSelectionFor,
 } from "../editorController";
 import { codeFences, caretInFence, caretOnOpeningFence, caretInDisplayMath, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, wrapLink, isPasteableUrl, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret } from "../text";
-import { pageByName, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, depthOf, pinPageWhileDrafting, type PasteIdLookup, node as docNode, blockNodeBinding, prevVisible, type PendingEdit } from "../document";
-import { surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER, isPermittedTabGesture, isTabLikeEvent, selectionToolbarPlacement, rowPosition, selectAtPosition } from "../actions";
+import { clearClipboardPayload, pageByName, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, isBlockMoving, depthOf, pinPageWhileDrafting, type PasteIdLookup, node as docNode, blockNodeBinding, prevVisible, type PendingEdit } from "../document";
+import { editorKey, imeOwnsKey, normalizeClipboardText, readClipboardText, registerFocusedEditorCommandBridge, registerTransientLayer, shortcutKey, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER, isPermittedTabGesture, isTabLikeEvent, selectionToolbarPlacement, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import {
   SheetCellContext, structuralSheetPasteNode, editsLikeOutline, gridBlocksCommand, gridEntry,
   gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters,
@@ -65,7 +60,7 @@ import { insertYoutubeTimestamp } from "./youtubeTimestampEdit";
 import { editorAssets } from "./editorAssets";
 import { clipboardEventFlavors } from "./clipboardFlavors";
 import { EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, ctrlArrowCaret, textareaCaretLineRect } from "./caretRows";
 import { revealCaretColumn, revealCaretSettled } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";

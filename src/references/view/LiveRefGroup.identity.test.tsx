@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { ensurePageLoaded, node, resetStore, setBlockProperty } from "../../document";
 import { isSelected, selectedIds } from "../../actions";
 import { editingId, endEdit } from "../../editorController";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
 import type { BlockDto, PageDto } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";

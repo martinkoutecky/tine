@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AllGraphs } from "./AllGraphs";
-import { commandDefaults } from "../keybindings";
+import { commandDefaults } from "../actions/keybindings";
 
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
 

@@ -10,14 +10,14 @@ import { describe, expect, it } from "vitest";
 // popup. Resolve the realm through the blessed helpers in src/windowRealm.ts
 // (windowOf / documentOf / activeDocument / onEachWindow / requestFrame /
 // newResizeObserver / isElementNode ...). Exemplar conversions:
-// src/keybindings.ts installKeybindings (onEachWindow) and src/lazyObserve.ts
+// src/actions/keybindings.ts installKeybindings (onEachWindow) and src/lazyObserve.ts
 // (one observer per window). Process-wide uses are listed with a reason in
 // REALM_ALLOW below.
 
 const BLESSED = "src/windowRealm.ts";
 const RULE = "I-12/OG-MULTIWINDOW P2: resolve the window realm through src/windowRealm.ts " +
   "(windowOf(el), activeDocument(), onEachWindow(...), requestFrame(...), newResizeObserver(...), isElementNode(...)); " +
-  "exemplars: installKeybindings in src/keybindings.ts, src/lazyObserve.ts.";
+  "exemplars: installKeybindings in src/actions/keybindings.ts, src/lazyObserve.ts.";
 
 /** Events whose meaning is the whole JS process (or main's own page lifecycle),
  * which the global window is the right owner for. */

@@ -38,9 +38,8 @@ import {
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
 import { InPageFind } from "./references";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import { installFileDrop } from "./filedrop";
-import { installBlockSelectionDrag } from "./blockDrag";
 import { applyCustomCssChange, applyGraphConfigChange, installDailyJournalTemplate, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
 import { installPageIndex } from "./pageIndex";
@@ -73,10 +72,9 @@ import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { restoreDrawerFocus } from "./mobileDrawers";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
-import { paneSurface, installEdgeSwipe, paneSel, samePaneTarget } from "./actions";
+import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri } from "./backend";

@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { graphNameRequest, type GraphNameRequest } from "../graphNamePrompt";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { refuseStaleWrite } from "../binding";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";

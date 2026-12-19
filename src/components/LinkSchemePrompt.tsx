@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { linkSchemeRequest, type LinkSchemeRequest } from "../linkSchemePrompt";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import "./LinkSchemePrompt.css";

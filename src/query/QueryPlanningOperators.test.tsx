@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 
 afterEach(() => { clearTransientLayersForTest(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 

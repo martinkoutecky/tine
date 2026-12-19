@@ -1,4 +1,4 @@
-import { shortcutKey } from "./shortcutKey";
+import { shortcutKey } from "./actions";
 import { msg } from "./i18n";
 // Interface zoom (UI scale) — like a browser's Ctrl +/-/0. Scales the WHOLE
 // webview uniformly (fonts, spacing, images, the PDF pane, everything) via the

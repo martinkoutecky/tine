@@ -1,5 +1,4 @@
-import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected, dropSelection, setDragSelectionSuppressed } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected, dropSelection, focusOnMount, registerTransientLayer, setDragSelectionSuppressed, type CellSel, type SheetCellCtx } from "../actions";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
@@ -13,7 +12,7 @@ import { facetsOf } from "../render/facets";
 import { InlineText } from "../render";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "./context";
+import { SheetCellContext } from "./context";
 import {
   addEmptyTagColumn,
   clearSelectedSheetInstance,
@@ -25,7 +24,6 @@ import {
   rebaseSelectedRange,
   setCellSel,
   startCellEditing,
-  type CellSel,
 } from "./selection";
 import {
   cycleField,
@@ -52,7 +50,6 @@ import { SurfaceContext } from "../render";
 import { authoredBlockLine } from "../render/block";
 import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
-import { registerTransientLayer } from "../transientLayers";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";
 interface RowRecord extends FormulaEvalRow {}

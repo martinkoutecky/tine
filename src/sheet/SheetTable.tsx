@@ -1,5 +1,4 @@
-import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, focusOnMount, primaryPress, sheetControlAt, takeTextPress, type CellSel, type SheetCellCtx } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
@@ -16,7 +15,7 @@ import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "./context";
+import { SheetCellContext } from "./context";
 import {
   handleCellSelectionKey,
   clearSelectedSheetInstance,
@@ -25,7 +24,6 @@ import {
   rebaseSelectedRange,
   setCellSel,
   startCellEditing,
-  type CellSel,
 } from "./selection";
 import { beginCellPointerSelection, sheetGridIdFromEventTarget } from "./pointerSelection";
 import {

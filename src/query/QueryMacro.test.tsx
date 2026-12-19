@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
 import { Block, CollapseSurfaceContext } from "../render/BlockView";
 import { clearResultFolds, copyIn, folded, resultView } from "../actions";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";

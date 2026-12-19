@@ -13,7 +13,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "../components/hostConflict.test.support";

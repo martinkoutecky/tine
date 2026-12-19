@@ -23,14 +23,14 @@ vi.mock("./backend", async (importOriginal) => {
 });
 import { MAIN_WINDOW_ID, registerWindow } from "./windowRealm";
 import { closeInPageFind, inPageFindOpen } from "./inpageFind";
-import { commandDefaults, installKeybindings, paletteCommands, goAdjacentJournal, runGlobalCommand } from "./keybindings";
+import { commandDefaults, installKeybindings, paletteCommands, goAdjacentJournal, runGlobalCommand } from "./actions/keybindings";
 import { eventToBindingString, isPermittedTabGesture } from "./actions";
 import { applySidebarSession, openSidebarTarget, rightSidebar, rightSidebarOpen, closeSettings, settingsOpen, closeSwitcher, focusMode, openSwitcher, setFocusMode, setWorkflow, switcherEmbryo, switcherMode, switcherOpen, switcherPluginBlock } from "./ui";
 import { makePdfRoute } from "./navigation/router";
 import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
 import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { journalClock, journalTitle } from "./journal";
-import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
+import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
 import { exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { resetStore, setRaw, undo } from "./document";
 import { clearSelection, hasSelection, moveSelection, selectBlock, selectedIds } from "./actions";
@@ -43,7 +43,8 @@ import type { PaneSnapshot } from "./navigation/router";
 import type { GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { backend } from "./backend";
-import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES, clearClipboardPayload, peekClipboardPayload } from "./clipboard";
+import { clearClipboardPayload, peekClipboardPayload } from "./document";
+import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "./document/clipboardSlot";
 
 const pluginGraphMeta: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, display_root: "/plugin-test", root: "/plugin-test", preferred_workflow: "now",

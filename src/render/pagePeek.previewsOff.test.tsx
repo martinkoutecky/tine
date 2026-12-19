@@ -5,11 +5,11 @@ import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { LONG_PRESS_DELAY } from "../actions/longPress";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { initHoverPreviewSettings, previewsEnabled } from "../hoverPreviewSettings";
 import type { GraphMeta } from "../types";
 

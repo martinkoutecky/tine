@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { commandDefaults, paletteCommands, runGlobalCommand } from "./keybindings";
+import { commandDefaults, paletteCommands, runGlobalCommand } from "./actions/keybindings";
 import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { clearSelection, selectBlock } from "./actions";

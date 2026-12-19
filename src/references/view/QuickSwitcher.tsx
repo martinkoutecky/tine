@@ -1,4 +1,3 @@
-import { imeOwnsKey, shortcutKey } from "../../shortcutKey";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
@@ -13,11 +12,10 @@ import {
   type Where,
 } from "../../navigation";
 import { authored, fromFile as file, fromRow, sameDestination } from "../../names";
-import { createLongPress } from "../../actions";
-import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
+import { createLongPress, dismissTopTransient, imeOwnsKey, registerTransientLayer, shortcutKey, shouldOpenTextContextMenu } from "../../actions";
 import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
-import { paletteCommands } from "../../keybindings";
+import { paletteCommands } from "../../actions/keybindings";
 import { fuzzyScore } from "../../editor/autocomplete";
 import { nextResultIndex, SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
@@ -25,7 +23,6 @@ import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../launcherRanking";
-import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
 import { readOr } from "../../resourceRead";

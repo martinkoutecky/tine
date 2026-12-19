@@ -26,8 +26,8 @@ import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "..
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
-import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing } from "../actions";
-import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
+import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
@@ -50,7 +50,6 @@ import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded } from "../guide";
 import { rendersAsPageHeader } from "../text";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
 import type { AuthorNeighbors } from "../render/authorRuns";

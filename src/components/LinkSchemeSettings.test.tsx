@@ -6,7 +6,7 @@ import { LinkSchemePrompt } from "./LinkSchemePrompt";
 import { initLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../linkSchemeSettings";
 import { Settings } from "./Settings";
 import { openSettings, closeSettings } from "../ui";
-import { dismissTopTransient } from "../transientLayers";
+import { dismissTopTransient } from "../actions/transientLayers";
 import { setToasts, toasts } from "../toasts";
 import { invalidateBinding } from "../binding";
 

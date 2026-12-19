@@ -11,7 +11,7 @@ import { exportSheets } from "../../sheet";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 import { trapTab } from "../../components/focusableElements";
 import { pushToast } from "../../toasts";
 import { dbg } from "../../debug";

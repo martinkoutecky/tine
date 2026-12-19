@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { createSignal, createEffect, onCleanup, For, Show } from "solid-js";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import type { LinkTarget } from "../deepLinkNavigation";
 import "./DeepLinkGraphChoice.css";
 import { documentOf } from "../windowRealm";

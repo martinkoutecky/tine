@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { CssEditor } from "./CssEditor";
 import { openCssEditor, closeCssEditor, setCssEditorText, flushCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, retireGraphCssEditor } from "../cssEditor";
 import { installBackgroundFlush } from "../backgroundFlush";
-import { dismissTopTransient } from "../transientLayers";
+import { dismissTopTransient } from "../actions/transientLayers";
 
 afterEach(async () => {
   retireGraphCssEditor();

@@ -11,7 +11,7 @@ import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { useEditorKind } from "../tests/editorKind";
 import type { EditorKind } from "../tests/editorDriver";
 

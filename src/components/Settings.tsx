@@ -1,5 +1,4 @@
 import { fromFile as fileTarget, fromRow } from "../names";
-import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
 import { Rich } from "../i18n/Rich";
@@ -66,8 +65,8 @@ import { MEDIA_EDITORS, type MediaEditor } from "../mediaEditors";
 import { detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand } from "../mediaEditorSettings";
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
-import { commandDefaults } from "../keybindings";
-import { eventToBindingString, bindingAlternatives, shortcutValue, setKeybindingsSuspended } from "../actions";
+import { commandDefaults } from "../actions/keybindings";
+import { eventToBindingString, bindingAlternatives, imeOwnsKey, registerModalLayer, registerTransientLayer, shortcutValue, setKeybindingsSuspended } from "../actions";
 import { ShortcutsSettingsPane } from "../actions/views";
 import { Field, Toggle, settingLabel, settingAttributes, settingDescription, settingHint } from "./settingsField";
 import { TraySettings } from "./TraySettings";
@@ -102,7 +101,6 @@ import {
   resetLauncherRanking,
   setLauncherRankingEnabled,
 } from "../launcherRanking";
-import { registerModalLayer, registerTransientLayer } from "../transientLayers";
 import { JOURNAL_TITLE_FORMATS } from "../journalTitleFormats";
 import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";

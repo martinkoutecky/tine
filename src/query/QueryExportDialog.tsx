@@ -12,7 +12,7 @@ import type { QueryPublicationRequest } from "../types";
 import { readOr } from "../resourceRead";
 import { initQueryExportBudget, queryExportBudgetBytes } from "./queryExportBudget";
 import { activeWindow, listen } from "../windowRealm";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { FolderExportMembership } from "../references";
 import { saveExportComments } from "../comments";
 

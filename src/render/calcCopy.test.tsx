@@ -9,7 +9,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc, pageByName } from "../document/model";
 import { startEditing } from "../editorController";
 import { Block } from "./BlockView";
-import { clearClipboardPayload } from "../clipboard";
+import { clearClipboardPayload } from "../document";
 import { backend } from "../backend";
 
 beforeAll(async () => {

@@ -4,7 +4,7 @@ import { msg } from "../i18n";
 // `{{embed ((uuid))}}` (GH #279). Both persist the block's id:: through the
 // ordinary guarded save before the link is handed out, so a pasted link never
 // points at an id that exists only in memory.
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { ensureBlockId } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { pushToast } from "../toasts";

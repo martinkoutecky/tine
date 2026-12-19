@@ -3,7 +3,7 @@ import { node, undo } from "../document";
 import { selectBlock } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { endEdit } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";

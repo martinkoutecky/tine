@@ -1,4 +1,4 @@
-import type { EditorOriginalKey } from "../ctrlArrowAlias";
+import type { EditorOriginalKey } from "../actions";
 import { codeFences, rangeInLiteral, calcSource, languageEntry } from "../text";
 import { typoTypeReplace } from "../render/typography";
 import { fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";

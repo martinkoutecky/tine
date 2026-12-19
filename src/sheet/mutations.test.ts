@@ -29,7 +29,7 @@ import { parseDelimitedText } from "./tsv";
 import { setToasts, toasts } from "../toasts";
 import { observeMatrixDimensions } from "./matrix";
 import { backend } from "../backend";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions/clipboard";
 import { outlineMaxDepth, outlineDepth } from "../text/outline";
 
 let counter = 0;

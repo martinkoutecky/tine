@@ -1,16 +1,15 @@
-import { fromRow } from "./names";
-import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
-import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
-import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
-import { seenStepAvailable, stepSeenChange } from "./seen/stepper";
-import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
-import { openWorkspaceCreation } from "./workspaceCreation";
-import { showWorkspaces } from "./navSettings";
-import { adjustSidebarWidth } from "./sidebarSizing";
-import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
-import { isMobilePlatform } from "./nativeChrome";
-import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
-import { browserPlatform } from "./browserPlatform";
+import { fromRow } from "../names";
+import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "../ipc.gen";
+import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "../pageCollapse";
+import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "../seen/seenState";
+import { seenStepAvailable, stepSeenChange } from "../seen/stepper";
+import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
+import { openWorkspaceCreation } from "../workspaceCreation";
+import { showWorkspaces } from "../navSettings";
+import { adjustSidebarWidth } from "../sidebarSizing";
+import { openCssEditor, openCssInDefaultApp } from "../cssEditor";
+import { isMobilePlatform } from "../nativeChrome";
+import { openWorkspaceWindow, workspaceWindowsSupported } from "../workspaceWindows";
 // Configurable keyboard shortcuts. Defaults mirror OG Logseq command ids and
 // bindings; users override them via config.edn `:shortcuts {:cmd "binding"}`
 // or OG vectors such as `:shortcuts {:cmd ["mod+k" "mod+j"]}`.
@@ -21,59 +20,41 @@ import { browserPlatform } from "./browserPlatform";
 // (Block.tsx) resolve keys through the same merged binding table, so every
 // listed command is remappable from config.edn.
 
-import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, focusMode, exitFocusMode, carryDays, showBrackets, changeShowBrackets, openPdfExport, dismissMobileDrawer } from "./ui";
+import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, carryDays, showBrackets, changeShowBrackets, openPdfExport } from "../ui";
 import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
-  layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
-  splitRootAtEdge, togglePaneMaximize, installMouseHistory, routedPage,
-  decodeNavIntent, openTodayInSidebar, requestAppQuit,
-} from "./navigation";
-import { pushToast } from "./toasts";
-import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
-import { customCssDisabled, setCustomCssDisabled } from "./customCss";
-import { KNOBS, setKnob, styleKnobValues } from "./styleKnobs";
-import { restoreDrawerFocus } from "./mobileDrawers";
-import { isTauri } from "./backend";
-import { zoomReset } from "./zoom";
-import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
-import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
+  layoutHasMultiplePanes, layoutRoot, moveActiveTabInDirection, splitPane,
+  togglePaneMaximize, installMouseHistory, routedPage,
+  openTodayInSidebar, requestAppQuit,
+} from "../navigation";
+import { pushToast } from "../toasts";
+import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
+import { customCssDisabled, setCustomCssDisabled } from "../customCss";
+import { KNOBS, setKnob, styleKnobValues } from "../styleKnobs";
+import { isTauri } from "../backend";
+import { zoomReset } from "../zoom";
+import { zoomInOnTarget, zoomOutOneLevel } from "../zoomCommands";
+import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";
-import { journalTitle, parseJournalTitle, journalClock } from "./journal";
-import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
-import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, commandFor } from "./actions";
-import { editingId, startEditing } from "./editorController";
-import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
-import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
-import { openInPageFind } from "./inpageFind";
-import { toggleCommentMargin } from "./comments";
-import { stepPageComment } from "./comments";
-import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./comments";
-import { toggleAuthorMarks } from "./authorMarksPref";
-import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./comments";
-import {
-  cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
-  containingGridCell,
-} from "./sheet";
-import {
-  bindingAlternatives,
-  enterPaneSelect,
-  exitPaneSelect,
-  movePaneSelection,
-  nearestPaneInDirection,
-  paneSel,
-  previousPaneSelectionTarget,
-  readingOrderPanes,
-  takeBlockSelectionForPaneReturn,
-  type PaneDirection,
-} from "./actions";
-import { openGuide } from "./guide";
-import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
+import { journalTitle, parseJournalTitle, journalClock } from "../journal";
+import { undo, redo, toggleUndoRedoMode, node as docNode, loadedPage } from "../document";
+import { installBindings, isMac } from "./keys";
+import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch } from "./dispatch";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
-import { installPlainPasteMenu } from "./editor/plainPasteMenu";
-import { goHome } from "./homePage";
-import { favoritesPageShown, writeFavoritesToConfig } from "./favorites";
-import { pluginManager } from "./plugins";
-import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./plugins";
+import { bindingAlternatives } from "./shortcutBindings";
+import { nearestPaneInDirection, readingOrderPanes, type PaneDirection } from "./paneSelect";
+import { editingId } from "../editorController";
+import { releaseHeldHandoffKey } from "../editor/renderedSelectionDelete";
+import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "../followLink";
+import { openInPageFind } from "../inpageFind";
+import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
+import { toggleAuthorMarks } from "../authorMarksPref";
+import { openGuide } from "../guide";
+import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "../references";
+import { installPlainPasteMenu } from "../editor/plainPasteMenu";
+import { goHome } from "../homePage";
+import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
+import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, pluginManager, type OwnedPluginBlockSnapshot } from "../plugins";
 
 /** Open the adjacent journal route (+1 next, -1 previous) from the current
  * journal date, or today's local date on another route. O(1) before navigation;
@@ -138,32 +119,10 @@ interface CommandDef {
   global?: boolean;
 }
 
-const isMac = typeof navigator !== "undefined" && browserPlatform("", navigator.platform).macKeyboard;
 function focusPaneByNumber(n: number) {
   if (!layoutHasMultiplePanes()) return;
   const pane = readingOrderPanes(layoutRoot())[n - 1];
   if (pane) focusPane(pane.paneId);
-}
-
-function editSelectedBlock(): boolean {
-  const id = singleSelectedId();
-  if (!id || !docNode(id)) return false;
-  if (editSelectedGridChild(id, "start")) return true;
-  clearSelection();
-  startEditing(id);
-  return true;
-}
-
-function editSelectedGridChild(id: string, caret: "start" | "end"): boolean {
-  const scope = selectionScope();
-  // A cell scope excludes its fixed host; an ordinary zoom includes its root.
-  if (!scope?.forceExpandedRoot || scope.roots.includes(scope.forceExpandedRoot)) return false;
-  const cell = containingGridCell(id, "");
-  if (!cell || cellBlockId(cell) !== scope.forceExpandedRoot) return false;
-  const surface = focusedGridSurface(cell.gridId);
-  if (surface === null) return false;
-  openGridTarget({ blockId: id, cell: { ...cell, surfaceId: surface }, caret });
-  return true;
 }
 
 function focusPaneInDirection(dir: PaneDirection) {
@@ -178,110 +137,11 @@ function moveActiveTab(dir: PaneDirection) {
   moveActiveTabInDirection(focusedPaneId(), dir);
 }
 
-function enterPaneSelectFromFocus() {
-  const ids = layoutPaneIds();
-  const focused = focusedPaneId();
-  enterPaneSelect(ids.includes(focused) ? focused : ids[0] ?? "main");
-}
-
 const seenRoutedPage = () => routedPage()?.name ?? null;
 
 /** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
   const target = pageTargetFromRoute(currentRouter().route()); if (target) open(target, "sidebar");
-}
-
-function firstVisibleBlockInFocusedPane(): string | null {
-  const currentRoute = currentRouter().route();
-  return currentRoute.kind === "page"
-    ? pageVisibleOrder(currentRoute.name)[0] ?? null
-    : visibleOrder()[0] ?? null;
-}
-
-function restoreBlockSelectionAfterPaneReturn(previous: string | null) {
-  if (hasSelection()) return;
-  const target = previous && docNode(previous) ? previous : firstVisibleBlockInFocusedPane();
-  if (target) selectBlock(target, null, paneSurface(focusedPaneId()));
-}
-
-// Materialize a split at the selected seam/edge. Two flavors (Martin's Jul 8
-// ruling): Enter = a plain MIRROR split (the new pane keeps the duplicated
-// content, no dialog — the quick "same thing side by side"); typing = an
-// embryo split with the switcher prefilled with the typed char (the quick
-// "open/create THAT page in a new split"; embryo mode already hides commands).
-function materializePaneSelection(prefill: string | null) {
-  const target = paneSel();
-  if (!target || target.kind === "pane") return;
-  const source = previousPaneSelectionTarget() ?? focusedPaneId();
-  const paneId =
-    target.kind === "seam"
-      ? splitPaneAtSeam(target.path, source)
-      : target.kind === "pane-edge"
-        ? // Split ONLY that pane, new pane on the chosen side.
-          splitPane(target.paneId, target.side === "left" || target.side === "right" ? "row" : "col", {
-            position: target.side === "left" || target.side === "top" ? "before" : "after",
-          })
-        : splitRootAtEdge(target.side, source);
-  if (!paneId) return;
-  exitPaneSelect();
-  if (prefill === null) focusPane(paneId); // mirror split — done
-  else openSwitcher({ mode: "embryo", paneId, prefill });
-}
-
-// Exported for src/navModel.contract.test.ts — the shared nav-model invariants
-// (ADR 0034) drive this handler and the sheet's handleCellSelectionKey with the
-// same key sequences.
-export function handlePaneSelectKey(e: KeyboardEvent): boolean {
-  const target = paneSel();
-  if (!target) return false;
-  // Ctrl+K on a seam/edge = split with an empty embryo switcher (same gesture
-  // as typing, for people who reach for Ctrl+K by reflex). On a pane target it
-  // falls through to the global handler, which now acts on the selected pane.
-  // A mod-chord, so it is a surface command, not nav — handled before decoding.
-  if (commandFor(e, "window") === "go/search") {
-    if (target.kind !== "pane") {
-      materializePaneSelection("");
-      return true;
-    }
-    exitPaneSelect(); // switcher takes over; a lingering ring would lie
-    return false;
-  }
-  const intent = decodeNavIntent(e);
-  if (!intent) return false;
-  switch (intent.kind) {
-    // Span extension (tree-aligned widening rungs) is backlogged; until it
-    // exists, shift+arrow steps like a plain arrow rather than going dead.
-    case "extend":
-    case "step": {
-      const next = movePaneSelection(layoutRoot(), intent.dir);
-      // Focus follows pane selection: Ctrl+K (and every focused-pane command)
-      // acts on the pane you SEE selected, not a stale earlier focus.
-      if (next.kind === "pane") focusPane(next.paneId);
-      return true;
-    }
-    case "dismiss":
-      const previous = takeBlockSelectionForPaneReturn();
-      exitPaneSelect();
-      restoreBlockSelectionAfterPaneReturn(previous);
-      return true;
-    case "activate":
-      if (target.kind === "pane") {
-        const previous = takeBlockSelectionForPaneReturn();
-        exitPaneSelect();
-        focusPane(target.paneId);
-        restoreBlockSelectionAfterPaneReturn(previous);
-      } else {
-        materializePaneSelection(null); // Enter on a seam/edge = mirror split
-      }
-      return true;
-    case "remove":
-      if (target.kind !== "pane") return false;
-      if (closePane(target.paneId)) enterPaneSelect(focusedPaneId()); // stay in the mode on the survivor
-      return true;
-    case "overtype":
-      if (target.kind !== "pane") materializePaneSelection(intent.char);
-      return true; // swallow stray typing even on a pane target
-  }
 }
 
 function openSwitcherKeepingSelection(opts: Parameters<typeof openSwitcher>[0]): void {
@@ -780,21 +640,6 @@ export function commandDefaults(): { id: string; label: string; english: string;
   return [...COMMANDS, ...pluginCommandDefs()].filter(c => !c.hidden?.()).map((c) => ({ id: c.id, label: render(c.label), english: renderEnglish(c.label), binding: c.binding, alias: c.alias, scope: shortcutScope(c) }));
 }
 
-function focusedGridSurface(gridId: string): string | null {
-  const paneId = focusedPaneId(), expected = paneSurface(paneId);
-  if (typeof document === "undefined") return expected;
-  const esc = (value: string) =>
-    typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
-  const pane = queryAllWindows<HTMLElement>(`[data-pane-id="${esc(paneId)}"]`);
-  if (!pane) return expected;
-  const surfaces = new Set(
-    [...pane.querySelectorAll<HTMLElement>(`[data-sheet-grid-id="${esc(gridId)}"][data-sheet-surface-id]`)]
-      .map((grid) => grid.dataset.sheetSurfaceId)
-      .filter((surface): surface is string => !!surface)
-  );
-  return surfaces.size === 1 ? [...surfaces][0] : null;
-}
-
 export interface Command {
   id: string;
   binding: string;
@@ -849,10 +694,7 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   // One set of listeners per Tine window (OG-MULTIWINDOW P1): a shortcut typed
   // in a workspace window reaches the same handler, and its window's listeners
   // go away with it. The dispatcher's are registered first, so each window keeps develop's listener order.
-  const uninstallDispatch = installDispatch({ swallowHeldHandoffRepeat, openRenderedSelectionInEditor,
-    dismissMobileDrawer, restoreDrawerFocus, handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode,
-    handleCellSelectionKey, handleSheetPasteEvent, editSelectedBlock, editSelectedGridChild, focusedGridSurface,
-    enterGridEdit, currentRouter });
+  const uninstallDispatch = installDispatch();
   const uninstallWindows = onEachWindow((win, id) => {
     win.addEventListener("keyup", releaseHeldHandoffKey, true);
     win.addEventListener("blur", releaseHeldHandoffKey);

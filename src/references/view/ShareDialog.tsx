@@ -11,7 +11,7 @@ import { readLatestOr, readOr } from "../../resourceRead";
 import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeShareDialog, openQueryExportThen, openQuickShare, type ShareTarget } from "../../shareState";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 import type { QueryPublicationRequest } from "../../types";
 import { QueryBuilder, type BuilderSession } from "../../query/ui";
 import { QueryLivePreview } from "../../query/ui";

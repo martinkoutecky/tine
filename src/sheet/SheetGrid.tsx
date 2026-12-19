@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
+import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress, type SheetCellCtx, type SheetSel } from "../actions";
 import { noteRenderedCommentCell } from "../comments";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { sheetClickOffset, sheetCellMenu } from "./interactions";
@@ -15,7 +15,7 @@ import {
   type MatrixCell,
 } from "./matrix";
 import { collectAggregateColumns } from "./aggregate";
-import { SheetCellContext, type SheetCellCtx } from "./context";
+import { SheetCellContext } from "./context";
 import {
   colSeamSel,
   growSheetEdge,
@@ -23,7 +23,6 @@ import {
   registerSheetViewAdapter,
   setCellSel,
   startCellEditing,
-  type SheetSel,
 } from "./selection";
 import {
   beginCellPointerSelection,

@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { clearSeededFacets } from "./facets";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";
 import { resetStore, setCollapsed, undo } from "../document";
 import { pageToDto } from "../document/convert";

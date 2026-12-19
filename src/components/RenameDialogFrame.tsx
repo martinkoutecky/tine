@@ -1,5 +1,5 @@
 import { onCleanup, onMount, type JSX } from "solid-js";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { documentOf } from "../windowRealm";
 import "./RenameAliasDialog.css";
 

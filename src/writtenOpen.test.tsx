@@ -32,7 +32,7 @@ import { mockPageHost } from "./mockPageHost";
 import { applyNameDelta, installNameIndex, resolveName } from "./nameIndex";
 import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
-import { ContextMenu } from "./components/ContextMenu";
+import { ContextMenu } from "./actions/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { writtenProposal } from "./routeTypes";
@@ -719,7 +719,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     current().setActiveTab(tab.id);
     await settle();
     expect(root.querySelector(".page-load-error")).not.toBeNull();
-    const { runGlobalCommand } = await import("./keybindings");
+    const { runGlobalCommand } = await import("./actions/keybindings");
     const { rightSidebar } = await import("./ui");
     expect(runGlobalCommand("sidebar/open-current-page")).toBe(true);
     await settle();
@@ -740,7 +740,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
 
   it.each(["transfer", "shadow", "removal"])("offers no current page while an alias %s is pending", async change => {
     const { row, disk, api } = await mountRequest("Al");
-    const { runGlobalCommand } = await import("./keybindings");
+    const { runGlobalCommand } = await import("./actions/keybindings");
     const { rightSidebar } = await import("./ui");
     const { routedPage, pageTargetFromRoute } = await import("./navigation");
     await disk.current().write("pages/Owner.md", "- Old owner body");

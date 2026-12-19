@@ -5,8 +5,7 @@ import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, 
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, editingId, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
-import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
-import type { SheetSel } from "../sheet";
+import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
 import { pushToast } from "../toasts";

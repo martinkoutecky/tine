@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
 import { TopbarOverflowMenu, type TopbarOverflowMenuProps } from "./TopbarOverflowMenu";
 import { toolbarActions } from "../toolbarChoice";
 

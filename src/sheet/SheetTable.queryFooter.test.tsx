@@ -6,7 +6,7 @@ import { Block } from "../render/BlockView";
 import { backend } from "../backend";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";

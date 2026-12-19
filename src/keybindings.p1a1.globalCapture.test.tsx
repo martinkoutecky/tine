@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, startEditing } from "./editorController";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import { setKeybindingsSuspended } from "./actions";
 import { initParser } from "./render/parse";
 import { resetStore } from "./document";
@@ -11,7 +11,7 @@ import { clearSelection } from "./actions";
 import { loadSingle } from "./document/workingSet";
 import type { BlockDto, PageDto } from "./types";
 import { focusMode, setFocusMode } from "./ui";
-import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
+import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
 import { pageByName } from "./document";
 import { Block } from "./render/BlockView";
 

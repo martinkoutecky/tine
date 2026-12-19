@@ -21,7 +21,7 @@ import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
 import { readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { activeElement, isElementTag } from "./windowRealm";
-import { focusedEditorCommandBridge } from "./editorCommandBridge";
+import { focusedEditorCommandBridge } from "./actions";
 
 type CaretContext = { text: string; caret: number; format: Format };
 

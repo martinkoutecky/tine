@@ -6,7 +6,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } f
 import { pdfExportPage, closePdfExport } from "../../ui";
 import { exportPagePdf, DEFAULT_PRINT_OPTS } from "../../print";
 import type { PrintOpts } from "../../types";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 import { activeWindow, isElementNode, listen } from "../../windowRealm";
 import { pref, setPref } from "../../prefs";
 

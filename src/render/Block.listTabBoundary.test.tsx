@@ -7,7 +7,7 @@ import { doc, pageByName } from "../document/model";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { startEditing, endEdit } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 
 beforeAll(() => initParser());

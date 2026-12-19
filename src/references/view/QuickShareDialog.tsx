@@ -9,7 +9,7 @@ import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeQuickShare, quickShareDefinition } from "../../shareState";
 import { GRAPH_CHANGED, finishSharePending, markSharePending, shareValue, shareGistId, pendingRecordId } from "../../quickShare/definitions";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 import type { QueryPublicationRequest } from "../../types";
 import {
   quickShareConnectText, quickShareErrorText, quickShareSize,

@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { HelpPopup } from "../actions/views";
 import { Settings } from "./Settings";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { closeHelpPopup, closeSettings, openSettings, toggleHelpPopup } from "../ui";
 import {
   clearTransientLayersForTest,
   registerTransientLayer,
   setTransientLayerTokenForTest,
   topTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

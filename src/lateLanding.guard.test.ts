@@ -21,7 +21,7 @@ const EXEMPT: Record<string, string> = {
   "src/plugins/registry.ts#loadVerifiedCachedRegistry": "device-local verified registry cache load has no graph or route landing",
   "src/assetSettings.ts#initAssetSettings": "preference revision gates the device-local signal",
   "src/backgroundFlush.ts#installBackgroundFlush.flush": "close coordinator owns and reports flush outcome",
-  "src/clipboard.ts#copyBlockOutline": "clipboard slot generation owns rollback of a failed native write",
+  "src/actions/clipboard.ts#copyBlockOutline": "clipboard slot generation owns rollback of a failed native write",
   "src/components/primitives.ts#openExternal": "external link has no in-app result landing",
   "src/copySettings.ts#initCopySettings": "preference revision gates each device-local signal",
   "src/debug.ts#dbg": "best-effort process log has no UI landing",
@@ -69,7 +69,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/plugins/registry.ts#loadVerifiedCachedRegistry": ["loadPluginRegistryCache"],
   "src/assetSettings.ts#initAssetSettings": ["getAppString"],
   "src/backgroundFlush.ts#installBackgroundFlush.flush": ["flushAll", "flushAll"],
-  "src/clipboard.ts#copyBlockOutline": ["writeRich"],
+  "src/actions/clipboard.ts#copyBlockOutline": ["writeRich"],
   "src/components/primitives.ts#openExternal": ["openExternal"],
   "src/copySettings.ts#initCopySettings": ["getAppBool", "getAppBool"],
   "src/debug.ts#dbg": ["debugLog"],
@@ -186,7 +186,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
 // Owner parameters do not prove provenance to this syntax scan.
 const OWNER_PARAM_HELPERS = new Set([
   "src/App.tsx#installMobileExternalLinkHandler",
-  "src/carry.ts#ensureLoaded",
+  "src/actions/carry.ts#ensureLoaded",
   "src/capture.tsx#Capture.refreshCaptureConfig", // both callers pass their latestOwner show/submit token
   "src/references/view/ExportModal.tsx#warmMacro",
   "src/query/queryResultsCopy.ts#readSourcePage", // its caller passes graphOwner(current)
