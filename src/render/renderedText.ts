@@ -35,8 +35,8 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
 }
 
 export type RenderedPieceMeta =
-  | { kind: "plain"; span: Span; spanMap?: SpanMap }
-  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true }
+  | { kind: "plain"; span: Span; spanMap?: SpanMap; hostSpan?: Span }
+  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true; hostSpan?: Span }
   | { kind: "chrome"; selector: string }
   | { kind: "legacy-property"; span?: Span; key: string; value: string; topLevel?: true };
 
@@ -44,19 +44,19 @@ export interface RenderedPiece { start: number; end: number; text: string; meta:
 
 interface PieceCollector {
   buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions; rawBytes: () => Uint8Array;
-  forceCoarse?: { span?: Span; keepWrite: boolean }; callout?: { lead: Inline; span?: Span; text: string; empty: boolean }; topProp?: boolean;
+  forceCoarse?: { span?: Span; keepWrite: boolean }; hostSpan?: Span; callout?: { lead: Inline; span?: Span; text: string; empty: boolean }; topProp?: boolean;
 }
 
 let collector: PieceCollector | null = null;
 
 function emit(text: string, meta: RenderedPieceMeta): string {
   if (collector && text) {
-    const fc = collector.forceCoarse, deny = collector.quarantined || (fc && !fc.keepWrite);
+    const fc = collector.forceCoarse, deny = collector.quarantined || (fc && !fc.keepWrite), hs = collector.hostSpan;
     const w = !deny && (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
       : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined);
     const resolved: RenderedPieceMeta = fc ? { kind: "coarse", span: fc.span, ...(deny ? { noWrite: true as const } : w) }
       : deny && meta.kind === "coarse" ? { kind: "coarse", span: meta.span, fallbackSelector: meta.fallbackSelector, noWrite: true } : meta;
-    collector.buf.push({ start: 0, end: 0, text, meta: resolved });
+    collector.buf.push({ start: 0, end: 0, text, meta: hs && (resolved.kind === "plain" || resolved.kind === "coarse") ? { ...resolved, hostSpan: hs } : resolved });
   }
   return text;
 }
@@ -80,6 +80,12 @@ function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T):
   const prev = collector.forceCoarse;
   collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
   try { return fn(); } finally { collector.forceCoarse = prev; }
+}
+
+function withHostSpan<T>(span: Span | undefined, fn: () => T): T {
+  if (!collector || !span || collector.hostSpan) return fn();
+  collector.hostSpan = span;
+  try { return fn(); } finally { collector.hostSpan = undefined; }
 }
 
 /** The `<…>`(active) / `[…]`(inactive) display text of a timestamp inline —
@@ -323,7 +329,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         const explicit = s.full.startsWith("![") || (s.full.startsWith("[") && (!s.full.startsWith("[[") || s.full.includes("][") || !s.full.endsWith("]]")));
         const label = s.label?.length
           ? (!explicit ? withCoarse(s.span, false, () => shownInline(s.label!, o))
-            : !s.image && s.url.type !== "block_ref" ? shownInline(s.label, o)
+            : !s.image && s.url.type !== "block_ref" ? withHostSpan(s.span, () => shownInline(s.label!, o))
             : withCoarse(s.span, true, () => shownInline(s.label!, o)))
           : "";
         if (label) out += label;

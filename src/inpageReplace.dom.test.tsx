@@ -875,4 +875,88 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       vi.unstubAllGlobals();
     }
   });
+
+  it("highlights and replaces flattened PDF link labels across Read, Edit, and SheetTitle without breaking fallback labels", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+    const cases: { name: string; raw: string; format: "md" | "org"; query: string; k: number; single: string; all: string }[] = [
+      { name: "bold pdf asset", raw: "[**needle**](a.pdf)", format: "md", query: "needle", k: 0, single: "[**X**](a.pdf)", all: "[**X**](a.pdf)" },
+      { name: "surrounded pdf asset", raw: "foo [label foo](../assets/doc.pdf) foo", format: "md", query: "foo", k: 1, single: "foo [label X](../assets/doc.pdf) foo", all: "X [label X](../assets/doc.pdf) X" },
+      { name: "multi-hit pdf asset", raw: "[foo **foo**](a.pdf)", format: "md", query: "foo", k: 1, single: "[foo **X**](a.pdf)", all: "[X **X**](a.pdf)" },
+      { name: "org external pdf", raw: "see [[file:///tmp/a.pdf][needle]] end", format: "org", query: "needle", k: 0, single: "see [[file:///tmp/a.pdf][X]] end", all: "see [[file:///tmp/a.pdf][X]] end" },
+      { name: "inline code before plain in pdf label", raw: "[`needle` needle](a.pdf)", format: "md", query: "needle", k: 1, single: "[`needle` X](a.pdf)", all: "[`X` X](a.pdf)" },
+    ];
+    try {
+      for (const mode of ["read", "edit", "title"] as const) {
+        for (const c of cases) {
+          registry.clear();
+          const { dispose } = await mountAndFind(c.raw, c.query, mode, c.format);
+          try {
+            activateInPageFindIndex(c.k);
+            await frame();
+            await refreshInPageFindHighlights();
+            if (mode !== "edit") {
+              const r = registry.get("tine-find-active")?.[0];
+              expect(r?.toString(), `${c.name} (${mode}) highlight`).toBe(c.query);
+              expect(r!.startContainer.parentElement?.closest("a.pdf-link"), `${c.name} (${mode}) in pdf-link`).not.toBeNull();
+              if (c.name === "inline code before plain in pdf label") {
+                expect(r!.startOffset, `${c.name} (${mode}) hits second needle`).toBeGreaterThan(r!.startContainer.textContent!.indexOf("needle") + 1);
+              }
+            }
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} (${mode}) single raw`).toBe(c.single);
+            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+            if (mode === "read") {
+              replaceAllInPageFindMatches("X");
+              expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.all);
+            }
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
+      }
+
+      // When the PDF link's chrome prefix collides with the query, drawn count disagrees with producer count so single Replace refuses rather than mis-targeting.
+      registry.clear();
+      const { dispose: dPrefix } = await mountAndFind("[📄](a.pdf)", "📄", "read", "md");
+      try {
+        activateInPageFindIndex(0);
+        await frame();
+        await refreshInPageFindHighlights();
+        expect(registry.get("tine-find-active")).toBeUndefined();
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe("[📄](a.pdf)");
+        expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("[X](a.pdf)");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        dPrefix();
+      }
+
+      // Unlabeled PDF links keep their fallback filename labels.
+      for (const [raw, format, expected] of [
+        ["![](../assets/paper.pdf)", "md", "paper.pdf"],
+        ["[[file:///tmp/a.pdf]]", "org", "a.pdf"],
+      ] as const) {
+        const { dispose } = await mountAndFind(raw, expected, "read", format);
+        try {
+          expect(document.querySelector("a.pdf-link")?.textContent).toContain(expected);
+        } finally {
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

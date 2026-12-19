@@ -122,13 +122,13 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   // Projection transactions change the local coordinate space only. Never
   // publish those replacements as edits or run completion/typing transforms.
   const showText = (v: EditorView, text: string, anchor: number, head = anchor) => {
-    const limit = (n: number) => Math.max(0, Math.min(text.length, n));
-    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text },
+    const norm = text.replace(/\r\n?/g, "\n"), limit = (n: number) => Math.max(0, Math.min(norm.length, n));
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: norm },
       selection: { anchor: limit(anchor), head: limit(head) }, annotations: projection.of(true) });
   };
   const syncView = () => {
     if (!view || updating || !current() || typing.active() || edit.recovery.held()) return;
-    const text = shown(), before = view.state.doc.toString(), s = view.state.selection.main;
+    const text = shown().replace(/\r\n?/g, "\n"), before = view.state.doc.toString(), s = view.state.selection.main;
     if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
     view.contentDOM.classList.toggle("code-edit", codeEditing());
   };

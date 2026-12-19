@@ -367,7 +367,7 @@ export function mountedEditor(
 declare const WRITABLE_SOURCE_BRAND: unique symbol;
 export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; readonly raw: string; readonly start: number; readonly end: number; readonly byteStart: number; readonly byteEnd: number }
 export type FindAnchor =
-  | { kind: "plain-bytes"; byteStart: number; byteEnd: number }
+  | { kind: "plain-bytes"; byteStart: number; byteEnd: number; coarse?: { span: Span; localOrdinal: number; localCount: number } }
   | { kind: "coarse-span"; span: Span; localOrdinal: number; localCount: number; fallbackSelector?: string }
   | { kind: "chrome"; selector: string; localOrdinal: number; prop?: { key: string; value: string; rowOrdinal: number; unique: boolean; topLevel: boolean } }
   | { kind: "mixed" };
@@ -488,12 +488,14 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
       }
       let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1;
       const fMeta = first.meta;
-      let sameCoarse = fMeta.kind === "coarse" && !!fMeta.span, sameChrome = fMeta.kind === "chrome";
+      const fHost = fMeta.kind === "plain" || fMeta.kind === "coarse" ? fMeta.hostSpan : undefined;
+      let sameCoarse = fMeta.kind === "coarse" && !!fMeta.span, sameChrome = fMeta.kind === "chrome", sameHost = !!fHost;
       for (let k = firstIdx; k <= lastIdx; k++) {
         const p = pieces[k], pm = p.meta;
         if (sameCoarse && (pm.kind !== "coarse" || pm.span?.[0] !== (fMeta as { span?: Span }).span![0]
           || pm.span?.[1] !== (fMeta as { span?: Span }).span![1] || pm.fallbackSelector !== (fMeta as { fallbackSelector?: string }).fallbackSelector)) sameCoarse = false;
         if (sameChrome && (pm.kind !== "chrome" || pm.selector !== (fMeta as { selector: string }).selector)) sameChrome = false;
+        if (sameHost && ((pm.kind !== "plain" && pm.kind !== "coarse") || pm.hostSpan?.[0] !== fHost![0] || pm.hostSpan?.[1] !== fHost![1])) sameHost = false;
         const vp = verify(k);
         if (!vp) { allWritable = contiguous = false; continue; }
         const b0 = stepUtf8(p.text, vp, Math.max(hit.start, p.start) - p.start), b1 = stepUtf8(p.text, vp, Math.min(hit.end, p.end) - p.start);
@@ -518,20 +520,26 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         const start = toUtf16(byteStart), end = toUtf16(byteEnd);
         if (raw.slice(start, end) === text.slice(hit.start, hit.end)) source = { raw, start, end, byteStart, byteEnd } as WritableSourceRange;
       }
+      const hostOrd = sameHost && fHost ? nextOrd(`l:${fHost[0]}:${fHost[1]}`) : -1;
       if (sameCoarse && fMeta.kind === "coarse" && fMeta.span) {
         const [s0, s1] = fMeta.span;
         anchor = { kind: "coarse-span", span: fMeta.span, localOrdinal: nextOrd(`c:${s0}:${s1}:${fMeta.fallbackSelector ?? ""}`), localCount: 0, fallbackSelector: fMeta.fallbackSelector };
       } else if (sameChrome && fMeta.kind === "chrome") {
         anchor = { kind: "chrome", selector: fMeta.selector, localOrdinal: nextOrd(`h:${fMeta.selector}`) };
       } else if (fMeta.kind === "plain" && last.meta.kind === "plain" && byteStart >= 0 && byteEnd > byteStart) {
-        anchor = { kind: "plain-bytes", byteStart, byteEnd };
+        anchor = { kind: "plain-bytes", byteStart, byteEnd, ...(sameHost && fHost ? { coarse: { span: fHost, localOrdinal: hostOrd, localCount: 0 } } : {}) };
       }
     }
-    out.push({ start: hit.start, end: hit.end, source, singleSource: anchor.kind === "plain-bytes" ? source : null, anchor });
+    out.push({ start: hit.start, end: hit.end, source, singleSource: anchor.kind === "plain-bytes" && !anchor.coarse ? source : null, anchor });
   }
-  for (const occ of out) if (occ.anchor.kind === "coarse-span") {
-    const a = occ.anchor;
-    a.localCount = ord.get(`c:${a.span[0]}:${a.span[1]}:${a.fallbackSelector ?? ""}`) ?? 1;
+  for (const occ of out) {
+    if (occ.anchor.kind === "coarse-span") {
+      const a = occ.anchor;
+      a.localCount = ord.get(`c:${a.span[0]}:${a.span[1]}:${a.fallbackSelector ?? ""}`) ?? 1;
+    } else if (occ.anchor.kind === "plain-bytes" && occ.anchor.coarse) {
+      const c = occ.anchor.coarse;
+      c.localCount = ord.get(`l:${c.span[0]}:${c.span[1]}`) ?? 1;
+    }
   }
   return out;
 }
@@ -607,8 +615,11 @@ export function findRootRanges(
     if (!anchor || anchor.kind === "mixed") return null;
     if (anchor.kind === "plain-bytes") {
       const a = pointForByte(anchor.byteStart, "start"), b = pointForByte(anchor.byteEnd, "end");
-      if (!a || !b) return null;
-      const r = createRangeIn(root); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); return r;
+      if (a && b) { const r = createRangeIn(root); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); return r; }
+      if (!anchor.coarse) return null;
+      const el = coarseTarget(root, anchor.coarse.span);
+      const rs = el && !ownSel(el, "[data-so][data-se]").length ? rangesIn(el) : [];
+      return rs.length === anchor.coarse.localCount ? rs[anchor.coarse.localOrdinal] ?? null : null;
     }
     if (anchor.kind === "chrome") return ownSel(root, anchor.selector).flatMap(rangesIn)[anchor.localOrdinal] ?? null;
     const match = coarseTarget(root, anchor.span), sel = anchor.fallbackSelector;
@@ -628,11 +639,16 @@ export function proveSingleSource(
   const { source, anchor } = match;
   if (!source || !anchor) return null;
   const spanBacked = !!root && isSpanBackedRoot(root, blockId);
-  if (anchor.kind === "coarse-span") {
+  if (anchor.kind === "coarse-span" || anchor.kind === "plain-bytes") {
+    const c = anchor.kind === "coarse-span" ? anchor : anchor.coarse;
+    if (!c) return null;
     if (!spanBacked) return source;
-    const el = coarseTarget(root!, anchor.span), els = el ? (anchor.fallbackSelector ? ownSel(el, anchor.fallbackSelector) : [el]) : [];
+    const el = coarseTarget(root!, c.span);
+    if (anchor.kind === "plain-bytes" && el && ownSel(el, "[data-so][data-se]").length) return source;
+    const sel = anchor.kind === "coarse-span" ? anchor.fallbackSelector : undefined;
+    const els = el ? (sel ? ownSel(el, sel) : [el]) : [];
     const drawn = els.flatMap(e => { const t = findParts(e).text; return findSpans(t).map(h => t.slice(h.start, h.end)); });
-    return els.length && drawn.length === anchor.localCount && drawn[anchor.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
+    return els.length && drawn.length === c.localCount && drawn[c.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
   }
   if (anchor.kind !== "chrome" || !anchor.prop?.unique) return null;
   const { key, value, rowOrdinal, topLevel } = anchor.prop;
