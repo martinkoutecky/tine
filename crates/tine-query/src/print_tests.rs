@@ -15,6 +15,7 @@ fn query_print(
         dialect,
         preserve_form,
         &JournalFormat::default(),
+        tine_text::bound::parse_inline_bounded,
     )
 }
 

@@ -2458,7 +2458,7 @@ pub enum IrAnswer {
     /// and report say why).
     ExplainEmpty(tine_query::ir::ExplainEmptyResult),
     /// This generation's registry.
-    Registry(Arc<tine_core::query::registry::Registry>),
+    Registry(Arc<tine_query::registry::Registry>),
 }
 
 /// Test oracle: answer shape of [`WholeGraph::query`].
@@ -2902,7 +2902,7 @@ impl WholeGraph {
         &self,
         request: IrRequest<'_>,
         cancel: &Cancel,
-    ) -> Result<Option<IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit> {
+    ) -> Result<Option<IrAnswer>, tine_query::statistics::StatisticsResourceLimit> {
         crate::query::exec::query_ir(&self.graph, request, &|| cancel.0.load(Ordering::Acquire))
     }
 

@@ -299,7 +299,7 @@ impl<'a> core::marker::StructuralPartialEq for tine_store::InventoryScope<'a>
 pub enum tine_store::store::IrAnswer
 pub tine_store::store::IrAnswer::Available(bool)
 pub tine_store::store::IrAnswer::ExplainEmpty(tine_query::ir::ExplainEmptyResult)
-pub tine_store::store::IrAnswer::Registry(alloc::sync::Arc<tine_core::query::registry::Registry>)
+pub tine_store::store::IrAnswer::Registry(alloc::sync::Arc<tine_query::registry::Registry>)
 pub tine_store::store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::QueryResult>)
 impl core::clone::Clone for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::clone(&self) -> tine_store::store::IrAnswer
@@ -745,7 +745,7 @@ pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
 pub fn tine_store::store::WholeGraph::preview_block(&self, &tine_text::authored::IdOperand, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
-pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
+pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
 pub fn tine_store::store::WholeGraph::search(&self, &tine_store::store::SearchRequest, &tine_store::store::Cancel) -> core::result::Result<tine_core::query_plan::QueryExecution, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::served<T>(&self, T) -> tine_store::store::Served<T>
@@ -1166,7 +1166,7 @@ impl<'a> core::marker::StructuralPartialEq for tine_store::InventoryScope<'a>
 pub enum tine_store::IrAnswer
 pub tine_store::IrAnswer::Available(bool)
 pub tine_store::IrAnswer::ExplainEmpty(tine_query::ir::ExplainEmptyResult)
-pub tine_store::IrAnswer::Registry(alloc::sync::Arc<tine_core::query::registry::Registry>)
+pub tine_store::IrAnswer::Registry(alloc::sync::Arc<tine_query::registry::Registry>)
 pub tine_store::IrAnswer::Result(alloc::boxed::Box<tine_core::query::QueryResult>)
 impl core::clone::Clone for tine_store::store::IrAnswer
 pub fn tine_store::store::IrAnswer::clone(&self) -> tine_store::store::IrAnswer
@@ -1351,7 +1351,7 @@ pub tine_store::QuerySubscription::Search::page_match_scope: tine_query::ir::Fri
 pub tine_store::QuerySubscription::Search::source: alloc::string::String
 pub tine_store::QuerySubscription::Search::transliteration: bool
 pub tine_store::QuerySubscription::Source
-pub tine_store::QuerySubscription::Source::dialect: tine_core::query::wire_parse::QueryTextDialect
+pub tine_store::QuerySubscription::Source::dialect: tine_query::wire_parse::QueryTextDialect
 pub tine_store::QuerySubscription::Source::source: alloc::string::String
 pub tine_store::QuerySubscription::Unlinked
 pub tine_store::QuerySubscription::Unlinked::name: alloc::string::String
@@ -2037,7 +2037,7 @@ pub fn tine_store::store::WholeGraph::page_icons(&self, &[alloc::string::String]
 pub fn tine_store::store::WholeGraph::page_modified(&self) -> alloc::vec::Vec<(alloc::string::String, i64)>
 pub fn tine_store::store::WholeGraph::preview_block(&self, &tine_text::authored::IdOperand, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
-pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
+pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
 pub fn tine_store::store::WholeGraph::search(&self, &tine_store::store::SearchRequest, &tine_store::store::Cancel) -> core::result::Result<tine_core::query_plan::QueryExecution, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::served<T>(&self, T) -> tine_store::store::Served<T>

@@ -30,15 +30,16 @@
 //! `BlockProjection.refs_page`, which aggregates the whole block's refs without
 //! saying which property value produced each (K11).
 
+use crate::ir::ObservedType;
 use tine_base::format::Format;
+use tine_base::property_key::fold_property_key;
 use tine_config::date::JournalDate;
-use tine_query::ir::ObservedType;
-use tine_text::property_keys::fold_property_key;
+use tine_config::ParseConfig;
 
-pub use tine_config::ParseConfig;
-use tine_text::property_keys::{
-    reference_parsing_suppressed, separated_by_commas, LINKABLE_BUILT_IN_PROPERTY_KEYS,
-};
+/// Supplies `(page_refs, comma_plain_segments)` for one trimmed property value
+/// under its folded key `key_norm`, or empty vectors when reference parsing is
+/// suppressed.
+pub type PropertyMembers = fn(&str, &str, bool, &ParseConfig) -> (Vec<String>, Vec<String>);
 
 /// The comparison form of an atom's text: NFC-lowercased and trimmed.
 pub fn atom_key(text: &str) -> String {
@@ -90,36 +91,11 @@ pub struct Atom {
     pub ordinal: u32,
 }
 
-/// The normalized keys whose value shows each comma item as a page link on
-/// screen: [`separated_by_commas`] keys that [`reference_parsing_suppressed`]
-/// does not exclude (OG `property-cp` renders a ref set only for a parsed
-/// value). Built-ins first, then configured keys in config order, no repeats.
-/// O(configured keys).
-pub fn linkable_property_keys(config: &ParseConfig) -> Vec<String> {
-    let mut keys: Vec<String> = Vec::new();
-    for key in LINKABLE_BUILT_IN_PROPERTY_KEYS.iter().copied().chain(
-        config
-            .separated_by_commas
-            .iter()
-            .map(|key| key.trim_start_matches(':')),
-    ) {
-        let key = fold_property_key(key);
-        if !reference_parsing_suppressed(&key, config) && !keys.contains(&key) {
-            keys.push(key);
-        }
-    }
-    keys
-}
-
 /// OG `gp-util/wrapped-by-quotes?`: a trimmed value of length > 1 starting and
 /// ending with `"`.
 fn wrapped_by_quotes(value: &str) -> bool {
     value.len() > 1 && value.starts_with('"') && value.ends_with('"')
 }
-
-/// The value's members: OG `parse-property-refs` (`text.cljs:100-163`), from
-/// the one owner. OG returns a set; Tine keeps text order (K19).
-use tine_text::property_refs::{members, Grammar, Kind};
 
 /// The ONE atomizer (SPEC §6.2), as Tine runs it. `key` is the raw source key;
 /// it is normalized with the existing [`fold_property_key`] before every rule
@@ -129,6 +105,7 @@ pub fn property_atoms(
     value: &str,
     format: AtomFormat,
     config: &ParseConfig,
+    members: PropertyMembers,
 ) -> Vec<Atom> {
     let key_norm = fold_property_key(key);
     let trimmed = value.trim();
@@ -137,8 +114,6 @@ pub fn property_atoms(
         // atoms (§3.3) — the `IsBlank` case.
         return Vec::new();
     }
-
-    let suppressed = reference_parsing_suppressed(&key_norm, config);
 
     // Step 2 — a quoted value is one atom, quotes included (K19). OG checks this
     // after the unparsed-key branch and so do we; for a step-1 key OG returns the
@@ -150,57 +125,26 @@ pub fn property_atoms(
     let mut atoms: Vec<Atom> = Vec::new();
     let mut seen = AtomDeduper::default();
 
-    // Step 3 — refs, plus comma segments for a comma-configured key. Skipped
-    // entirely for a step-1 key (A1).
-    if !suppressed {
-        let (refs, segments) = refs_and_segments(&key_norm, trimmed, format, config);
-        for text in refs {
-            push_atom(&mut atoms, &mut seen, text, AtomOrigin::Ref, config);
-        }
-        for text in segments {
-            push_atom(&mut atoms, &mut seen, text, AtomOrigin::Plain, config);
-        }
-        if !atoms.is_empty() {
-            return atoms;
-        }
+    // Step 3 — refs, plus comma segments for a comma-configured key. Empty for
+    // a step-1 key where reference parsing is suppressed (A1).
+    let (refs, segments) = members(&key_norm, trimmed, format == AtomFormat::Org, config);
+    for text in refs {
+        push_atom(&mut atoms, &mut seen, text, AtomOrigin::Ref, config);
     }
-
-    // Step 4 — OG parse-property fallback: one string (Martin D2).
-    push_atom(
-        &mut atoms,
-        &mut seen,
-        trimmed.to_string(),
-        AtomOrigin::Plain,
-        config,
-    );
+    for text in segments {
+        push_atom(&mut atoms, &mut seen, text, AtomOrigin::Plain, config);
+    }
+    if atoms.is_empty() {
+        // Step 4 — OG parse-property fallback: one string (Martin D2).
+        push_atom(
+            &mut atoms,
+            &mut seen,
+            trimmed.to_string(),
+            AtomOrigin::Plain,
+            config,
+        );
+    }
     atoms
-}
-
-/// The page refs of one property value, and for a comma-configured key its
-/// comma-split plain segments, both in text order and not yet de-duplicated: OG
-/// `parse-property-refs` (`text.cljs:157-163`). The caller has already ruled out
-/// a step-1 key and a quoted value. Too deep for the bounded door (I-22) means
-/// no refs and no segments.
-fn refs_and_segments(
-    key_norm: &str,
-    trimmed: &str,
-    format: AtomFormat,
-    config: &ParseConfig,
-) -> (Vec<String>, Vec<String>) {
-    let grammar = if separated_by_commas(key_norm, config) {
-        Grammar::Linkable
-    } else {
-        Grammar::Parsed
-    };
-    let (mut refs, mut segments) = (Vec::new(), Vec::new());
-    for member in members(trimmed, format == AtomFormat::Org, grammar) {
-        if member.kind == Kind::Plain {
-            segments.push(member.name);
-        } else {
-            refs.push(member.name);
-        }
-    }
-    (refs, segments)
 }
 
 /// Member-bytes budget of [`property_value_completions`]' spelling pass.
@@ -221,16 +165,17 @@ pub fn property_value_completions(
     value: &str,
     format: AtomFormat,
     config: &ParseConfig,
+    members: PropertyMembers,
 ) -> Vec<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Vec::new();
     }
     let key_norm = fold_property_key(key);
-    if reference_parsing_suppressed(&key_norm, config) || wrapped_by_quotes(trimmed) {
+    if wrapped_by_quotes(trimmed) {
         return vec![trimmed.to_string()];
     }
-    let (refs, segments) = refs_and_segments(&key_norm, trimmed, format, config);
+    let (refs, segments) = members(&key_norm, trimmed, format == AtomFormat::Org, config);
     // OG's reference set: exact-string distinct (no case folding).
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut members: Vec<String> = Vec::new();
@@ -388,7 +333,13 @@ mod tests {
     }
 
     fn completions(key: &str, value: &str, config: &ParseConfig) -> Vec<String> {
-        property_value_completions(key, value, AtomFormat::Markdown, config)
+        property_value_completions(
+            key,
+            value,
+            AtomFormat::Markdown,
+            config,
+            tine_text::property_refs::property_members,
+        )
     }
 
     #[test]
@@ -461,7 +412,13 @@ mod tests {
         assert_eq!(completions("authors", "Ann, Bob", &config), ["Ann, Bob"]);
         // Org values use the Org inline grammar for the same rule.
         assert_eq!(
-            property_value_completions("tags", "[[a]], [[b]]", AtomFormat::Org, &config),
+            property_value_completions(
+                "tags",
+                "[[a]], [[b]]",
+                AtomFormat::Org,
+                &config,
+                tine_text::property_refs::property_members,
+            ),
             ["[[a]]", "[[b]]"]
         );
     }
@@ -483,7 +440,13 @@ mod tests {
     }
 
     fn md(key: &str, value: &str, config: &ParseConfig) -> Vec<Atom> {
-        property_atoms(key, value, AtomFormat::Markdown, config)
+        property_atoms(
+            key,
+            value,
+            AtomFormat::Markdown,
+            config,
+            tine_text::property_refs::property_members,
+        )
     }
 
     // --- SPEC §6.2 frozen fixture vectors ---------------------------------
@@ -723,8 +686,20 @@ mod tests {
     #[test]
     fn org_and_markdown_read_the_same_ref_through_their_own_grammar() {
         let config = config();
-        let markdown = property_atoms("k", "[[a]]", AtomFormat::Markdown, &config);
-        let org = property_atoms("k", "[[a]]", AtomFormat::Org, &config);
+        let markdown = property_atoms(
+            "k",
+            "[[a]]",
+            AtomFormat::Markdown,
+            &config,
+            tine_text::property_refs::property_members,
+        );
+        let org = property_atoms(
+            "k",
+            "[[a]]",
+            AtomFormat::Org,
+            &config,
+            tine_text::property_refs::property_members,
+        );
         assert_eq!(texts(&markdown), vec!["a"]);
         assert_eq!(texts(&org), vec!["a"]);
     }

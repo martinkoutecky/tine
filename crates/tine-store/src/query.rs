@@ -7,6 +7,7 @@
 
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
 use std::borrow::Cow;
+use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
@@ -20,7 +21,7 @@ use tine_core::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
 use tine_text::doc::{DocBlock, Document};
-use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
+use tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
 pub(crate) mod eval;
 pub(crate) mod exec;
 mod export_hydration;
@@ -843,13 +844,13 @@ pub(crate) fn reference_invalidation_names(graph: &ReadSnapshot, target: &str) -
 }
 
 fn page_property_block(entry: &PageEntry, pre: &str) -> Option<DocBlock> {
-    page_property_block_with_config(entry, pre, &tine_core::query::atom::ParseConfig::default())
+    page_property_block_with_config(entry, pre, &tine_config::ParseConfig::default())
 }
 
 fn page_property_block_with_config(
     entry: &PageEntry,
     pre: &str,
-    config: &tine_core::query::atom::ParseConfig,
+    config: &tine_config::ParseConfig,
 ) -> Option<DocBlock> {
     let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
     let raw = page_property_raw(pre, is_org);
@@ -876,7 +877,7 @@ fn page_property_block_with_config(
 pub(crate) fn pre_blocks_with_config(
     entry: &PageEntry,
     pre: &str,
-    config: &tine_core::query::atom::ParseConfig,
+    config: &tine_config::ParseConfig,
 ) -> impl Iterator<Item = DocBlock> {
     let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
     let (raw, prose) = tine_text::page_properties::pre_block_parts(pre, is_org);
@@ -918,7 +919,7 @@ fn mark_pre_block_dto(dto: &mut BlockDto, block: &DocBlock) {
 
 /// A pre-block referencing block `uuid`, as a page-property or preamble row.
 fn page_property_referrers(entry: &PageEntry, pre: &str, uuid: &str) -> Vec<BlockDto> {
-    pre_blocks_with_config(entry, pre, &tine_core::query::atom::ParseConfig::default())
+    pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::default())
         .filter(|block| block.projection().block_refs().iter().any(|r| r == uuid))
         .map(|block| pre_block_dto(&block))
         .collect()
@@ -998,11 +999,7 @@ fn explicit_reference_names_where(
         .filter(|_| include_header)
         .into_iter()
         .flat_map(|pre| {
-            pre_blocks_with_config(
-                entry,
-                pre,
-                &tine_core::query::atom::ParseConfig::from_config(config),
-            )
+            pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::from_config(config))
         })
     {
         names.extend(
@@ -1131,7 +1128,7 @@ fn collect_reference_occurrences_bounded(
                     pre_blocks_with_config(
                         entry,
                         pre,
-                        &tine_core::query::atom::ParseConfig::from_config(config),
+                        &tine_config::ParseConfig::from_config(config),
                     )
                 })
                 .enumerate()
@@ -1436,7 +1433,7 @@ pub(crate) fn backlink_filter_context(
                 for block in pre_blocks_with_config(
                     page,
                     pre,
-                    &tine_core::query::atom::ParseConfig::from_config(graph.config()),
+                    &tine_config::ParseConfig::from_config(graph.config()),
                 ) {
                     if ids.contains(&*block.uuid.text()) {
                         let entry = backlink_filter_entry(
@@ -1650,21 +1647,18 @@ pub(crate) fn page_affects_backlinks(
     // Invalidation shares the live graph's property-reference policy with reads.
     let needles = reference_occurrences::ReferenceNeedles::new(&names_norm);
     if doc.pre_block.as_deref().is_some_and(|pre| {
-        pre_blocks_with_config(
-            entry,
-            pre,
-            &tine_core::query::atom::ParseConfig::from_config(config),
+        pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::from_config(config)).any(
+            |block| {
+                block_reference_evidence(
+                    &block,
+                    &canonical,
+                    &needles,
+                    ReferenceKind::Explicit,
+                    &config,
+                )
+                .is_some()
+            },
         )
-        .any(|block| {
-            block_reference_evidence(
-                &block,
-                &canonical,
-                &needles,
-                ReferenceKind::Explicit,
-                &config,
-            )
-            .is_some()
-        })
     }) {
         return true;
     }
@@ -1694,15 +1688,18 @@ pub(crate) fn page_affects_unlinked(
     let (canonical, names_norm) = invalidation_page_names(real_pages, aliases, journal, target);
     let needles = reference_occurrences::ReferenceNeedles::new(&names_norm);
     if doc.pre_block.as_deref().is_some_and(|pre| {
-        pre_blocks_with_config(
-            entry,
-            pre,
-            &tine_core::query::atom::ParseConfig::from_config(config),
-        )
-        .any(|block| {
-            block_reference_evidence(&block, &canonical, &needles, ReferenceKind::Plain, &config)
+        pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::from_config(config)).any(
+            |block| {
+                block_reference_evidence(
+                    &block,
+                    &canonical,
+                    &needles,
+                    ReferenceKind::Plain,
+                    &config,
+                )
                 .is_some()
-        })
+            },
+        )
     }) {
         return true;
     }
@@ -1817,11 +1814,7 @@ pub(crate) fn changed_reference_source_blocks<'a>(
         .filter(|_| header_changed)
         .into_iter()
         .flat_map(|pre| {
-            pre_blocks_with_config(
-                entry,
-                pre,
-                &tine_core::query::atom::ParseConfig::from_config(config),
-            )
+            pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::from_config(config))
         })
         .collect();
     (header, blocks)
@@ -1993,7 +1986,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
                 .map(|key| fold_property_key(key.trim_start_matches(':'))),
         )
         .collect();
-    let parse_config = tine_core::query::atom::ParseConfig::from_config(graph.config());
+    let parse_config = tine_config::ParseConfig::from_config(graph.config());
     let mut items = 0usize;
     let mut bytes = 0usize;
     let exceeded = std::cell::Cell::new(false);
@@ -2046,11 +2039,12 @@ pub(crate) fn autocomplete_property_facets_scoped(
                 AutocompleteFacets::ValuesOf(wanted) if norm != wanted => return,
                 AutocompleteFacets::ValuesOf(_) => {}
             }
-            for completion in tine_core::query::atom::property_value_completions(
+            for completion in tine_query::atom::property_value_completions(
                 &key,
                 &value,
                 index::atom_format(entry),
                 &parse_config,
+                tine_text::property_refs::property_members,
             ) {
                 offer(key.clone(), completion);
                 if exceeded.get() {

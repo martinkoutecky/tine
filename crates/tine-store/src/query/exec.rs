@@ -25,11 +25,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use tine_config::date::JournalDate;
+use tine_config::ParseConfig;
 use tine_core::model::{BlockDto, RefGroup};
-use tine_core::query::atom::ParseConfig;
-use tine_core::query::path_refs::{PathRefCounts, PathRefVisitor};
-use tine_core::query::registry::Registry;
-use tine_core::query::statistics::{StatisticsFold, StatisticsResourceLimit};
 use tine_core::query::AdvancedResult;
 use tine_core::query::{PageRow, QueryResult, QueryRows};
 use tine_core::refs;
@@ -41,7 +38,10 @@ use tine_query::ir::{
 use tine_query::og::rebase_to_block;
 #[cfg(test)]
 use tine_query::parse_query_text;
+use tine_query::path_refs::{PathRefCounts, PathRefVisitor};
+use tine_query::registry::Registry;
 use tine_query::sort::{compare_sort_decorations, SortDecor};
+use tine_query::statistics::{StatisticsFold, StatisticsResourceLimit};
 use tine_query::view::{explain_empty_plan, statistics_execution_view};
 use tine_query::{
     parse_query_input, resolve_for_execution, QueryDialect, QueryInput, ResolvedQuery,
@@ -391,7 +391,7 @@ impl Plan {
             node.journal_day,
             &[],
             &[],
-            tine_core::query::atom::AtomFormat::Markdown,
+            tine_query::atom::AtomFormat::Markdown,
             self.today,
             &self.compiled,
             config,

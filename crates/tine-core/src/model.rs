@@ -960,8 +960,8 @@ impl GraphMeta {
             show_brackets: config.show_brackets,
             enable_tooltip: config.enable_tooltip,
             enable_journals: config.enable_journals,
-            linkable_property_keys: crate::query::atom::linkable_property_keys(
-                &crate::query::atom::ParseConfig::from_config(config),
+            linkable_property_keys: tine_text::property_keys::linkable_property_keys(
+                &tine_config::ParseConfig::from_config(config),
             ),
             doc_mode_enter_for_new_block: config.doc_mode_enter_for_new_block,
             logical_outdenting: config.logical_outdenting,

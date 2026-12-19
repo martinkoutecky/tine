@@ -144,7 +144,7 @@ pub struct Header {
     pub role: HeaderRole,
     pub form: NativeForm,
     /// The parser's property key, normalized as the parser compares keys
-    /// (`tine_text::property_keys::fold_property_key`).
+    /// (`tine_base::property_key::fold_property_key`).
     pub key: String,
     pub text: Vec<Atom>,
 }
@@ -220,6 +220,7 @@ impl<'a> Rename<'a> {
     /// macro, however many tokens it holds.
     fn macro_legal(&self, q: &Arc<QueryMacro>) -> bool {
         use tine_query::macro_text::check_macro_argument;
+        use tine_text::bound::parse_inline_bounded;
         let key = Arc::as_ptr(q) as usize;
         if let Some((_, legal)) = self.macros.borrow().get(&key) {
             return *legal;
@@ -243,7 +244,7 @@ impl<'a> Rename<'a> {
             &tokens,
             &self.substitution,
             |native, to| respell_page_operand(family, native, to, tag_for),
-            |candidate| check_macro_argument(candidate, family, days).is_ok(),
+            |candidate| check_macro_argument(candidate, family, days, parse_inline_bounded).is_ok(),
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));
@@ -533,7 +534,7 @@ fn map_content(rename: &Rename, skip: bool, c: &Content) -> Content {
                     .find(|s| s.kind == SiteKind::PropertyKey)
                     .map_or_else(
                         || h.key.clone(),
-                        |s| tine_text::property_keys::fold_property_key(&s.name),
+                        |s| tine_base::property_key::fold_property_key(&s.name),
                     );
                 Header {
                     key,

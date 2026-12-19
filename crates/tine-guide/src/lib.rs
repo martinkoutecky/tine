@@ -893,7 +893,7 @@ mod search_guide_tests {
                 &text,
                 tine_query::QueryInput::Tql,
                 tine_config::date::JournalDate::from_ordinal(20261018),
-                tine_core::query::registry::Registry::none(),
+                tine_query::registry::Registry::none(),
             );
             assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
             checked += 1;
@@ -2028,7 +2028,7 @@ mod query_guide_tests {
             example,
             tine_query::QueryInput::Og,
             today,
-            tine_core::query::registry::Registry::none(),
+            tine_query::registry::Registry::none(),
         );
         let result = tine_query::resolve_for_execution(
             &query,

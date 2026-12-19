@@ -18,30 +18,27 @@ use std::collections::HashMap;
 /// the same page, and popping one of them must not drop the name.
 pub type PathRefCounts = HashMap<String, usize>;
 
+/// Expands one normalized page name into itself and its namespace ancestors.
+pub trait RefExpander {
+    /// Yield `name` and any namespace ancestors of `name`.
+    fn expand<'a>(&self, name: &'a str) -> impl Iterator<Item = &'a str>;
+}
+
 /// Enter a node: its normalized references join the ancestor multiset.
-pub fn push_refs(refs: &[String], counts: &mut PathRefCounts) {
-    for reference in refs
-        .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
-    {
+pub fn push_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
+    for reference in refs.iter().flat_map(|name| expand.expand(name)) {
         *counts.entry(reference.to_owned()).or_default() += 1;
     }
 }
 
 /// Leave a node: its normalized references leave the ancestor multiset.
-pub fn pop_refs(refs: &[String], counts: &mut PathRefCounts) {
-    for reference in refs
-        .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
-    {
-        let remove = if let Some(count) = counts.get_mut(reference) {
+pub fn pop_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
+    for reference in refs.iter().flat_map(|name| expand.expand(name)) {
+        if let Some(count) = counts.get_mut(reference) {
             *count -= 1;
-            *count == 0
-        } else {
-            false
-        };
-        if remove {
-            counts.remove(reference);
+            if *count == 0 {
+                counts.remove(reference);
+            }
         }
     }
 }
@@ -49,18 +46,17 @@ pub fn pop_refs(refs: &[String], counts: &mut PathRefCounts) {
 /// Whether `normalized` is in one block's path-refs closure.
 ///
 /// The closure is the block's own normalized refs and their namespace ancestors,
-/// its ancestors' expanded refs, and the
-/// normalized name of the page it lives on. `page_key` is that page name
-/// already put through [`crate::refs::normalize`] by the caller, because every
-/// caller has it hoisted out of its own loop.
+/// its ancestors' expanded refs, and the normalized name of the page it lives
+/// on. `page_key` is already normalized by the caller.
 pub fn closure_contains(
     page_key: &str,
     own: &[String],
     ancestors: &PathRefCounts,
+    expand: &impl RefExpander,
     normalized: &str,
 ) -> bool {
     own.iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| expand.expand(name))
         .any(|name| name == normalized)
         || ancestors.contains_key(normalized)
         || page_key == normalized
@@ -70,10 +66,15 @@ pub fn closure_contains(
 ///
 /// Sorted so the answer is deterministic: the closure itself is a set, so the
 /// order is free to be the canonical one.
-pub fn closure_names(page_key: &str, own: &[String], ancestors: &PathRefCounts) -> Vec<String> {
+pub fn closure_names(
+    page_key: &str,
+    own: &[String],
+    ancestors: &PathRefCounts,
+    expand: &impl RefExpander,
+) -> Vec<String> {
     let mut names: Vec<String> = own
         .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| expand.expand(name))
         .map(str::to_owned)
         .chain(ancestors.keys().cloned())
         .chain(std::iter::once(page_key.to_owned()))
@@ -98,6 +99,7 @@ pub trait PathRefVisitor<'a, N> {
     fn leave(&mut self, node: &'a N) {
         let _ = node;
     }
+    /// Stop traversing early once `true`.
     fn done(&self) -> bool {
         false
     }
@@ -116,16 +118,18 @@ where
 ///
 /// `track` is the walk's existing escape hatch: a query that never reads
 /// `refs` does not pay for the counters. Producers always track.
-pub fn dfs_path_refs<'a, N: 'a, C, R, V>(
+pub fn dfs_path_refs<'a, N: 'a, C, R, E, V>(
     nodes: &'a [N],
     children: &C,
     refs: &R,
+    expand: &E,
     counts: &mut PathRefCounts,
     track: bool,
     visitor: &mut V,
 ) where
     C: for<'x> Fn(&'x N) -> &'x [N],
     R: for<'x> Fn(&'x N) -> &'x [String],
+    E: RefExpander,
     V: PathRefVisitor<'a, N>,
 {
     for node in nodes {
@@ -134,11 +138,19 @@ pub fn dfs_path_refs<'a, N: 'a, C, R, V>(
         }
         visitor.enter(node, counts);
         if track {
-            push_refs(refs(node), counts);
+            push_refs(refs(node), expand, counts);
         }
-        dfs_path_refs(children(node), children, refs, counts, track, visitor);
+        dfs_path_refs(
+            children(node),
+            children,
+            refs,
+            expand,
+            counts,
+            track,
+            visitor,
+        );
         if track {
-            pop_refs(refs(node), counts);
+            pop_refs(refs(node), expand, counts);
         }
         visitor.leave(node);
     }
@@ -148,27 +160,72 @@ pub fn dfs_path_refs<'a, N: 'a, C, R, V>(
 mod tests {
     use super::*;
 
+    struct SlashNamespaces;
+    impl RefExpander for SlashNamespaces {
+        fn expand<'a>(&self, name: &'a str) -> impl Iterator<Item = &'a str> {
+            let mut prefixes: Vec<&'a str> = name
+                .match_indices('/')
+                .filter(|(i, _)| *i > 0)
+                .map(|(i, _)| &name[..i])
+                .collect();
+            if !name.is_empty() {
+                prefixes.push(name);
+            }
+            prefixes.into_iter()
+        }
+    }
+
     #[test]
     fn namespace_closure_membership_rows_and_counted_pop_agree() {
         let own = names(&["a/b/c", "a/b"]);
         let mut counts = PathRefCounts::new();
-        push_refs(&own, &mut counts);
-        push_refs(&names(&["a/d"]), &mut counts);
-        pop_refs(&own, &mut counts);
+        push_refs(&own, &SlashNamespaces, &mut counts);
+        push_refs(&names(&["a/d"]), &SlashNamespaces, &mut counts);
+        pop_refs(&own, &SlashNamespaces, &mut counts);
         assert_eq!(
-            closure_names("home", &[], &counts),
+            closure_names("home", &[], &counts, &SlashNamespaces),
             names(&["a", "a/d", "home"])
         );
-        assert!(closure_contains("home", &[], &counts, "a"));
-        assert!(!closure_contains("home", &[], &counts, "a/b"));
+        assert!(closure_contains(
+            "home",
+            &[],
+            &counts,
+            &SlashNamespaces,
+            "a"
+        ));
+        assert!(!closure_contains(
+            "home",
+            &[],
+            &counts,
+            &SlashNamespaces,
+            "a/b"
+        ));
         assert_eq!(
-            closure_names("home", &own, &counts),
+            closure_names("home", &own, &counts, &SlashNamespaces),
             names(&["a", "a/b", "a/b/c", "a/d", "home"])
         );
-        assert!(closure_contains("home", &own, &counts, "a/b"));
-        assert!(!closure_contains("home", &own, &counts, "a/bb"));
+        assert!(closure_contains(
+            "home",
+            &own,
+            &counts,
+            &SlashNamespaces,
+            "a/b"
+        ));
+        assert!(!closure_contains(
+            "home",
+            &own,
+            &counts,
+            &SlashNamespaces,
+            "a/bb"
+        ));
         // Owning-page identity does not itself imply namespace ancestry.
-        assert!(!closure_contains("a/b", &[], &PathRefCounts::new(), "a"));
+        assert!(!closure_contains(
+            "a/b",
+            &[],
+            &PathRefCounts::new(),
+            &SlashNamespaces,
+            "a"
+        ));
     }
 
     fn names(refs: &[&str]) -> Vec<String> {
@@ -192,16 +249,17 @@ mod tests {
 
     /// `(block id, closure name)` rows in walk order, as a producer emits them.
     fn closure_rows(page: &str, roots: &[Node]) -> Vec<(u32, String)> {
-        let page_key = crate::refs::normalize(page);
+        let page_key = tine_base::key_fold::page_key(page).into_string();
         let mut rows = Vec::new();
         dfs_path_refs(
             roots,
             &|node: &Node| &node.children[..],
             &|node: &Node| &node.refs[..],
+            &SlashNamespaces,
             &mut PathRefCounts::new(),
             true,
             &mut |node: &Node, ancestors: &PathRefCounts| {
-                for name in closure_names(&page_key, &node.refs, ancestors) {
+                for name in closure_names(&page_key, &node.refs, ancestors, &SlashNamespaces) {
                     rows.push((node.id, name));
                 }
             },

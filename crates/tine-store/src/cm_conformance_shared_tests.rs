@@ -28,6 +28,7 @@ use tine_names::PageKind;
 
 use serde_json::{json, Value};
 use tine_base::format::Format;
+use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
 use tine_core::model::{page_title_from_preamble, RefGroup};
@@ -37,7 +38,6 @@ use tine_names::{decode_page_name, encode_page_name, page_key, PageId};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 use tine_text::doc::{self, DocBlock, Document};
-use tine_text::property_keys::fold_property_key;
 
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
 

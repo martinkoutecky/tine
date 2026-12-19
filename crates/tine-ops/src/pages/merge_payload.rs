@@ -471,7 +471,7 @@ pub fn propose<'f>(
             for line in &mut headers[file].lines {
                 if let Some((key, _)) = &mut line.property {
                     if let Some(to) = rewritten_keys.get(&line.key) {
-                        *key = tine_text::property_keys::fold_property_key(to);
+                        *key = tine_base::property_key::fold_property_key(to);
                     }
                 }
             }

@@ -111,7 +111,7 @@ pub struct tine_render::publish_query::QueryExportRequest
 pub tine_render::publish_query::QueryExportRequest::argument: alloc::string::String
 pub tine_render::publish_query::QueryExportRequest::asset_budget_bytes: core::option::Option<u64>
 pub tine_render::publish_query::QueryExportRequest::current_page: core::option::Option<alloc::string::String>
-pub tine_render::publish_query::QueryExportRequest::dialect: tine_core::query::wire_parse::QueryTextDialect
+pub tine_render::publish_query::QueryExportRequest::dialect: tine_query::wire_parse::QueryTextDialect
 pub tine_render::publish_query::QueryExportRequest::folder: core::option::Option<alloc::string::String>
 pub tine_render::publish_query::QueryExportRequest::host_block_id: core::option::Option<alloc::string::String>
 pub tine_render::publish_query::QueryExportRequest::include_comments: core::option::Option<bool>

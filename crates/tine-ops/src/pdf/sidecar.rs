@@ -359,8 +359,18 @@ mod tests {
             let out = write_highlights(&highlights, &source);
             let record = RECORD.replace('\n', newline);
             assert!(out.contains(&record), "untouched record changed: {out}");
-            let before = tine_query::query_edn::read(&source).unwrap();
-            let after = tine_query::query_edn::read(&out).unwrap();
+            let before = tine_base::edn::read(
+                &source,
+                tine_base::edn::QUERY_BYTES,
+                tine_base::edn::Mode::SpanCodec,
+            )
+            .unwrap();
+            let after = tine_base::edn::read(
+                &out,
+                tine_base::edn::QUERY_BYTES,
+                tine_base::edn::Mode::SpanCodec,
+            )
+            .unwrap();
             let old_vec = &before.children[1];
             let new_vec = &after.children[1];
             assert_eq!(

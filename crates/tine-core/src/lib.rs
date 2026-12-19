@@ -25,7 +25,6 @@ pub mod query_plan;
 mod reference_evidence_name_slot_tests;
 pub mod reference_occurrences;
 pub mod refs;
-pub mod search_query;
 pub mod template;
 pub mod vcs_markers;
 

@@ -53,6 +53,7 @@ use tine_query::macro_text::check_macro_argument;
 use tine_query::print::respell_page_operand;
 use tine_query::query_macro_extents;
 use tine_text::block_text::text_format;
+use tine_text::bound::parse_inline_bounded;
 use tine_text::doc::DocBlock;
 use tine_text::reference_evidence::RewriteTarget;
 use tine_text::text_trace::{TextTrace, TraceError};
@@ -938,7 +939,7 @@ fn block_edits(
             &query.names,
             &renames.substitution,
             |token, to| respell_page_operand(family, token, to, tag_for),
-            |candidate| check_macro_argument(candidate, family, days).is_ok(),
+            |candidate| check_macro_argument(candidate, family, days, parse_inline_bounded).is_ok(),
         ) {
             Ok(query_edits) => {
                 for edit in query_edits {

@@ -3,11 +3,11 @@
 use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
-use tine_core::query::atom::ParseConfig;
+use tine_base::property_key::fold_property_key;
+use tine_config::ParseConfig;
 use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
 use tine_text::doc::{DocBlock, Document};
-use tine_text::property_keys::fold_property_key;
 use tine_text::BlockId;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
@@ -32,7 +32,7 @@ pub enum QuerySubscription {
         /// Query source without outer macro delimiters.
         source: String,
         /// The same wire dialect supplied to query_parse.
-        dialect: tine_core::query::wire_parse::QueryTextDialect,
+        dialect: tine_query::wire_parse::QueryTextDialect,
     },
     /// Both families of a friendly Search tab, using execution's text plan.
     Search {
@@ -142,11 +142,11 @@ impl QueryTarget {
             }
             QuerySubscription::Source { source, dialect } => {
                 let parsed = graph.with_pages(|pages| {
-                    tine_core::query::wire_parse::parse_query_pair(
+                    tine_query::wire_parse::parse_query_pair(
                         source,
                         *dialect,
                         &[],
-                        &graph.query_index().registry(pages),
+                        &*graph.query_index().registry(pages),
                     )
                 });
                 Self::plan(

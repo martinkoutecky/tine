@@ -14,7 +14,6 @@ ts = ["dep:ts-rs"]
 ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-text = { path = "../tine-text" }
 # Keep this pin IN SYNC with the other lsdoc pins
 # (scripts/wasm-artifacts.mjs checks every pinned manifest).
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
@@ -24,6 +23,16 @@ sqlparser = { version = "0.62", features = ["visitor"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+regex = "1"
+
+# Browser build (wasm32): regex without its default `perf` engines (about 150 KB
+# of wasm; natively they stay on).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+
 [dev-dependencies]
-# The EDN read counters the declaration tests assert on.
+# The EDN read counters the declaration tests assert on, and the text doors
+# passed into query's caller-supplied test seams.
 tine-base = { path = "../tine-base", features = ["test-faults"] }
+tine-text = { path = "../tine-text" }

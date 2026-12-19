@@ -8,7 +8,6 @@ use crate::block_regions;
 use std::ops::Range;
 
 mod walk;
-use crate::property_keys::{reference_parsing_suppressed, separated_by_commas};
 use tine_base::macro_names::is_query_macro_name;
 use tine_config::ParseConfig;
 #[cfg(test)]
@@ -259,7 +258,7 @@ mod tests {
                 assert!(is_og_built_in_property_key(&spelling), "{spelling:?}");
                 assert_eq!(
                     is_og_built_in_property_key(&spelling),
-                    !property_key_eligible(&crate::property_keys::fold_property_key(&spelling)),
+                    !property_key_eligible(&tine_base::property_key::fold_property_key(&spelling)),
                 );
             }
         }
@@ -274,12 +273,12 @@ mod tests {
         // GJ5 S2: the once-normalized built-in set answers exactly what the
         // former per-call normalization of every built-in answered.
         let reference = |key: &str| {
-            let key = crate::property_keys::fold_property_key(key);
+            let key = tine_base::property_key::fold_property_key(key);
             !key.is_empty()
                 && !OTHER_BUILT_IN_SPELLINGS
                     .iter()
                     .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
-                    .any(|built_in| crate::property_keys::fold_property_key(built_in) == key)
+                    .any(|built_in| tine_base::property_key::fold_property_key(built_in) == key)
         };
         let mut keys: Vec<String> = [
             "",
@@ -315,7 +314,7 @@ mod tests {
         }
         for key in keys {
             assert_eq!(
-                property_key_eligible(&crate::property_keys::fold_property_key(&key)),
+                property_key_eligible(&tine_base::property_key::fold_property_key(&key)),
                 reference(&key),
                 "{key:?}"
             );

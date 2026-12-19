@@ -22,11 +22,6 @@ fn date_token(token: &str, format: &JournalFormat) -> bool {
         || crate::date_token::is_timestamp_token(token, format)
 }
 
-/// Exactly one form, allowing trivia and discards before and after it.
-pub fn read(source: &str) -> Option<Form> {
-    edn::read(source, edn::QUERY_BYTES, Mode::SpanCodec)
-}
-
 fn map(source: &str) -> Option<Form> {
     edn::read(source, edn::QUERY_BYTES, Mode::Edn).filter(|form| form.kind == Kind::Map)
 }

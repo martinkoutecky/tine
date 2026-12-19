@@ -101,11 +101,7 @@ fn presentation_is_the_plans_row_gates() {
                 block_rows,
                 query.removes_block_children(),
                 false,
-                || {
-                    Arc::new(tine_core::query::registry::Registry::empty(
-                        &Default::default(),
-                    ))
-                },
+                || Arc::new(tine_query::registry::Registry::empty(&Default::default())),
                 || Arc::new(Default::default()),
             );
             let gates = plan.checkpoint_parts();

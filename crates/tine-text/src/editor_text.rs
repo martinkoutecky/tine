@@ -14,8 +14,9 @@
 use crate::block_regions::{self, BlockRegions};
 use serde::{Deserialize, Serialize};
 
-use crate::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
+use crate::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
 use crate::tine_keys::{AUTHOR, COMMENT_QUOTE, COMMENT_QUOTE_PREFIX, COMMENT_QUOTE_SUFFIX};
+use tine_base::property_key::fold_property_key;
 const COMMENT_HIDDEN: [&str; 4] = [
     COMMENT_QUOTE,
     COMMENT_QUOTE_PREFIX,

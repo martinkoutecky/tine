@@ -1,6 +1,6 @@
+use tine_base::property_key::fold_property_key;
 use tine_text::doc::Document;
 use tine_text::page_header::page_property_lines;
-use tine_text::property_keys::fold_property_key;
 
 /// Extract property pairs and parser-tokenized tags from the document preblock.
 /// A properties-only first root is excluded, unlike document_aliases. Malformed

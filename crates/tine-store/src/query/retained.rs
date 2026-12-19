@@ -7,7 +7,7 @@
 use serde::Serialize;
 use std::io::{self, Write};
 
-pub(in crate::query) fn parse_config_bytes(config: &tine_core::query::atom::ParseConfig) -> usize {
+pub(in crate::query) fn parse_config_bytes(config: &tine_config::ParseConfig) -> usize {
     serialized_bytes(&(
         &config.separated_by_commas,
         &config.ignored_page_references_keywords,

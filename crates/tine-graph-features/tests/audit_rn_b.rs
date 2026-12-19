@@ -3,10 +3,10 @@
 //! query_dsl.cljs::parse uses reader/read-string; query_custom.cljs::custom-query
 //! sends authored entity bindings to query-react, without inventing page hops.
 use std::fs;
-use tine_core::query::registry::Registry;
 use tine_core::query::{QueryResult, QueryRows};
 use tine_ops::config;
 use tine_query::ir::ExecutionContext;
+use tine_query::registry::Registry;
 use tine_query::{parse_query_input, QueryInput};
 use tine_render::print;
 use tine_store::{IrAnswer, IrRequest, Store};

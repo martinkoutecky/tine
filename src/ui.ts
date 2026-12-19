@@ -25,6 +25,7 @@ import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
 import { DONE_MARKERS } from "./markers";
+import { QUERY_MACRO_NAMES } from "./text";
 import { pref, setPref, type PrefValue } from "./prefs";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
@@ -332,7 +333,7 @@ export function setAgendaDaysAhead(n: number) {
  * `:block/marker "NIL"` default).
  */
 export function agendaQuery(): string {
-  return `tine-query ${agendaTql()}`;
+  return `${QUERY_MACRO_NAMES[1]} ${agendaTql()}`;
 }
 
 /** The agenda's days ahead: the graph's `:scheduled/future-days` when its config.edn sets it, else this device's

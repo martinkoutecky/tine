@@ -6,10 +6,8 @@ use super::{Document, PageEntry, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use tine_base::persistent::Map;
-use tine_core::query::{
-    atom::ParseConfig,
-    path_refs::{closure_names, PathRefCounts},
-};
+use tine_config::ParseConfig;
+use tine_query::path_refs::{closure_names, PathRefCounts};
 
 #[derive(Clone, Default)]
 pub(super) struct PathMembership {
@@ -32,6 +30,7 @@ fn page_names(entry: &PageEntry, doc: &Document, config: &ParseConfig) -> BTreeS
             &page,
             &block.projection().refs_norm(),
             &PathRefCounts::new(),
+            &crate::query::eval::Ns,
         ));
     };
     for block in doc
