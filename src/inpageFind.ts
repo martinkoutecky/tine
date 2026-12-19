@@ -2,7 +2,7 @@ import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode } from "./document";
-import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, type BlockFindModel, type FindAnchor, type WritableSourceRange } from "./render/shown";
+import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, proveSingleSource, type BlockFindModel, type FindAnchor, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
@@ -556,18 +556,32 @@ function rootRanges(root: HTMLElement, matches: readonly InPageFindMatch[], quer
   return findRootRanges(root, first.blockId, raw, matches, text => findTextOccurrences(text, q, accents), createRangeIn);
 }
 
+function matchElements(match: InPageFindMatch) {
+  const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
+  return scope?.querySelectorAll<HTMLElement>(match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId)) ?? [];
+}
+
+/** Active match with singleSource decided by shown.ts against the live root (if any). */
+export function inPageFindActiveMatch(): InPageFindMatch | undefined {
+  const match = inPageFindMatches()[state.activeIndex()];
+  const q = state.query().trim();
+  if (!match || !match.source || match.singleSource || !q) return match;
+  const kind = match.surfaceId ? "surface" : match.dom ? "display" : "outline";
+  let root: HTMLElement | null = null;
+  if (typeof document !== "undefined") for (const el of matchElements(match)) if ((root = findContentRoot(el, kind) || null)) break;
+  const singleSource = proveSingleSource(root, match.blockId, formatForBlock(match.blockId), match, text => findTextOccurrences(text, q, searchRemoveAccents()));
+  return singleSource ? { ...match, singleSource } : match;
+}
+
 /** First eligible copy drawing this match, including offscreen copies. */
 function activeDrawing(match: InPageFindMatch, group?: readonly InPageFindMatch[]) {
-  const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
-  const selector = match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId);
-  const list = group && group.length ? group : [match];
-  const idx = Math.max(0, list.indexOf(match));
-  for (const element of scope?.querySelectorAll<HTMLElement>(selector) ?? []) {
+  const list = group && group.length ? group : [match], idx = Math.max(0, list.indexOf(match));
+  const kind = match.surfaceId ? "surface" : match.dom ? "display" : "outline";
+  for (const element of matchElements(match)) {
     findCountsForTests.copies++;
-    const root = findContentRoot(element, match.surfaceId ? "surface" : match.dom ? "display" : "outline");
+    const root = findContentRoot(element, kind);
     if (!root) continue;
-    const hits = rootRanges(root, list, state.query());
-    const range = hits[idx];
+    const hits = rootRanges(root, list, state.query()), range = hits[idx];
     if (range) return { element, range, hits };
   }
   return null;

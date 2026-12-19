@@ -188,7 +188,7 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
 });
 
 describe("one-producer highlight and replace agreement across Read, Edit, and SheetTitle", () => {
-  it("grants single Replace to span-backed fenced code while refusing non-span-backed constructs across Read, Edit, and SheetTitle", async () => {
+  it("writes drawn content constructs on their highlighted occurrence while refusing inline math across Read, Edit, and SheetTitle", async () => {
     const registry = new Map<string, Range[]>();
     vi.stubGlobal("CSS", { highlights: registry });
     vi.stubGlobal("Highlight", class extends Array<Range> {});
@@ -199,12 +199,12 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
 
     const refId = "6501f00a-0000-4000-8000-000000000001";
     const cases: { name: string; raw: string; format?: "md" | "org"; query: string; k: number; singleExpected?: string; allExpected: string; allReplaced: number; allSkipped: number; selector?: string }[] = [
-      { name: "image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, allExpected: "see ![X.png](../assets/image_1700000000000_0.png) X", allReplaced: 2, allSkipped: 0, selector: ".inline-image-missing, .inline-image-unavailable" },
-      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, allExpected: `[X](((${refId}))) and X`, allReplaced: 2, allSkipped: 0, selector: ".block-ref" },
+      { name: "image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, singleExpected: "see ![X.png](../assets/image_1700000000000_0.png) image", allExpected: "see ![X.png](../assets/image_1700000000000_0.png) X", allReplaced: 2, allSkipped: 0, selector: ".inline-image-missing, .inline-image-unavailable" },
+      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, singleExpected: `[X](((${refId}))) and needle`, allExpected: `[X](((${refId}))) and X`, allReplaced: 2, allSkipped: 0, selector: ".block-ref" },
       { name: "inline math", raw: "needle $needle$ needle", query: "needle", k: 1, allExpected: "X $needle$ X", allReplaced: 2, allSkipped: 1, selector: ".math" },
       { name: "fenced code", raw: "foo\n```js\nfoo\n```\nfoo", query: "foo", k: 1, singleExpected: "foo\n```js\nX\n```\nfoo", allExpected: "X\n```js\nX\n```\nX", allReplaced: 3, allSkipped: 0, selector: "code" },
-      { name: "md property value", raw: "needle\nkey:: needle", query: "needle", k: 1, allExpected: "X\nkey:: X", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
-      { name: "org property value", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, allExpected: "body X\n:PROPERTIES:\n:note: X\n:END:", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
+      { name: "md property value", raw: "needle\nkey:: needle", query: "needle", k: 1, singleExpected: "needle\nkey:: X", allExpected: "X\nkey:: X", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
+      { name: "org property value", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, singleExpected: "body needle\n:PROPERTIES:\n:note: X\n:END:", allExpected: "body X\n:PROPERTIES:\n:note: X\n:END:", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
     ];
     try {
       for (const mode of ["read", "edit", "title"] as const) {
@@ -369,7 +369,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     }
   });
 
-  it.each(["read", "edit"] as const)("quoted property value replaces on Replace All under legacy request (F3, %s)", async mode => {
+  it.each(["read", "edit", "title"] as const)("quoted property value replaces on single Replace and Replace All (%s)", async mode => {
     const registry = new Map<string, Range[]>();
     vi.stubGlobal("CSS", { highlights: registry });
     vi.stubGlobal("Highlight", class extends Array<Range> {});
@@ -381,7 +381,9 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       const { dispose } = await mountAndFind(raw, "needle", mode);
       try {
         await refreshInPageFindHighlights();
-        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe('key:: "X, x"');
+        expect(undo()).toBe(true);
         expect(doc.byId.a.raw).toBe(raw);
         expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 0 });
         expect(doc.byId.a.raw).toBe('key:: "X, x"');
@@ -396,7 +398,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     }
   });
 
-  it("property rows keep single Replace refused while span-backed body text highlights and writes by offset", async () => {
+  it("property rows and body text each highlight and write their own occurrence by offset", async () => {
     const registry = new Map<string, Range[]>();
     vi.stubGlobal("CSS", { highlights: registry });
     vi.stubGlobal("Highlight", class extends Array<Range> {});
@@ -414,7 +416,9 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
         const r0 = registry.get("tine-find-active")?.[0];
         expect(r0).toBeDefined();
         expect(r0!.startContainer.parentElement?.closest(".prop-value")).not.toBeNull();
-        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("key:: X\nbody needle");
+        expect(undo()).toBe(true);
         expect(doc.byId.a.raw).toBe(raw);
 
         activateInPageFindIndex(1);
@@ -439,6 +443,94 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
         setInPageFindQuery("");
         closeInPageFind({ restoreFocus: false });
         second.dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("single Replace writes every proven H1 input class across Read, Edit, and SheetTitle and refuses where proof fails", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+    const refId = "6501f00a-0000-4000-8000-000000000001";
+
+    const writableClasses: {
+      name: string; raw: string; format?: "md" | "org"; query: string; k: number;
+      expected: string; selector: string; inTitle?: boolean;
+    }[] = [
+      { name: "md property", raw: "needle\nkey:: needle", query: "needle", k: 1, expected: "needle\nkey:: X", selector: ".prop-value" },
+      { name: "case-folded key", raw: "Key:: Needle", query: "needle", k: 0, expected: "Key:: X", selector: ".prop-value" },
+      { name: "quoted md property", raw: 'key:: "needle, x"', query: "needle", k: 0, expected: 'key:: "X, x"', selector: ".prop-value" },
+      { name: "org property drawer", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, expected: "body needle\n:PROPERTIES:\n:note: X\n:END:", selector: ".prop-value" },
+      { name: "quoted org property", raw: ':PROPERTIES:\n:note: "needle, x"\n:END:', format: "org", query: "needle", k: 0, expected: ':PROPERTIES:\n:note: "X, x"\n:END:', selector: ".prop-value" },
+      { name: "page pre-block title", raw: "title:: needle\nalias:: needle", query: "needle", k: 0, expected: "title:: X\nalias:: needle", selector: ".prop-value" },
+      { name: "page pre-block alias", raw: "title:: needle\nalias:: needle", query: "needle", k: 1, expected: "title:: needle\nalias:: X", selector: ".prop-value" },
+      { name: "list-item property", raw: "- item\n  key:: needle", query: "needle", k: 0, expected: "- item\n  key:: X", selector: ".prop-value" },
+      { name: "nested list-item property", raw: "intro\n- item\n  key:: needle", query: "needle", k: 0, expected: "intro\n- item\n  key:: X", selector: ".prop-value" },
+      { name: "crlf md property", raw: "body\r\nkey:: needle", query: "needle", k: 0, expected: "body\r\nkey:: X", selector: ".prop-value" },
+      { name: "crlf org property", raw: "body\r\n:PROPERTIES:\r\n:note: needle\r\n:END:", format: "org", query: "needle", k: 0, expected: "body\r\n:PROPERTIES:\r\n:note: X\r\n:END:", selector: ".prop-value" },
+      { name: "drawn image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, expected: "see ![X.png](../assets/image_1700000000000_0.png) image", selector: ".inline-image-missing, .inline-image-unavailable", inTitle: true },
+      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, expected: `[X](((${refId}))) and needle`, selector: ".block-ref", inTitle: true },
+      { name: "calc body first hit", raw: "before 1\n```calc\n1 + 1\n```\nafter 1", query: "1", k: 1, expected: "before 1\n```calc\nX + 1\n```\nafter 1", selector: ".calc-in", inTitle: true },
+      { name: "calc body second hit", raw: "before 1\n```calc\n1 + 1\n```\nafter 1", query: "1", k: 2, expected: "before 1\n```calc\n1 + X\n```\nafter 1", selector: ".calc-in", inTitle: true },
+    ];
+
+    const refusedClasses: { name: string; raw: string; query: string; k: number; modes: readonly ("read" | "edit" | "title")[] }[] = [
+      { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
+      { name: "identical duplicate keys", raw: "body\na:: needle\na:: needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
+      { name: "case-folded duplicate keys", raw: "body\nKey:: needle\nkey:: x", query: "needle", k: 0, modes: ["read", "edit", "title"] },
+      { name: "link in property value", raw: "body\nkey:: [x](https://needle.com) needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
+      { name: "loaded external image alt", raw: "![needle](https://example.com/a.png) needle", query: "needle", k: 0, modes: ["read", "title"] },
+    ];
+
+    try {
+      for (const mode of ["read", "edit", "title"] as const) {
+        for (const c of writableClasses) {
+          registry.clear();
+          const { dispose } = await mountAndFind(c.raw, c.query, mode, c.format ?? "md");
+          try {
+            activateInPageFindIndex(c.k);
+            await frame();
+            await refreshInPageFindHighlights();
+            const activeRange = registry.get("tine-find-active")?.[0];
+            if (mode === "read" || (mode === "title" && c.inTitle)) {
+              expect(activeRange?.toString().toLowerCase(), `${c.name} (${mode}) highlight`).toBe(c.query.toLowerCase());
+              expect(activeRange!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode}) selector`).not.toBeNull();
+            }
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+            expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
+      }
+
+      for (const c of refusedClasses) {
+        for (const mode of c.modes) {
+          registry.clear();
+          const { dispose } = await mountAndFind(c.raw, c.query, mode);
+          try {
+            activateInPageFindIndex(c.k);
+            await frame();
+            await refreshInPageFindHighlights();
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) refused`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+            expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged`).toBe(c.raw);
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
       }
     } finally {
       vi.unstubAllGlobals();

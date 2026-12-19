@@ -33,15 +33,15 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
 
 export type RenderedPieceMeta =
   | { kind: "plain"; span: Span; spanMap?: SpanMap }
-  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap }
+  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; imageAlt?: true }
   | { kind: "chrome"; selector: string }
-  | { kind: "legacy-property"; span?: Span; key: string; value: string };
+  | { kind: "legacy-property"; span?: Span; key: string; value: string; topLevel?: true };
 
 export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
 
 interface PieceCollector {
-  buf: RenderedPiece[]; quarantined: boolean; regions: BlockRegions;
-  forceCoarse?: { span?: Span; keepWrite: boolean }; calloutLead?: Inline; calloutSpan?: Span;
+  buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions;
+  forceCoarse?: { span?: Span; keepWrite: boolean; imageAlt?: true }; calloutLead?: Inline; calloutSpan?: Span; topProp?: boolean;
 }
 
 let collector: PieceCollector | null = null;
@@ -49,10 +49,9 @@ let collector: PieceCollector | null = null;
 function emit(text: string, meta: RenderedPieceMeta): string {
   if (collector && text) {
     const fc = collector.forceCoarse;
-    const resolved: RenderedPieceMeta = !fc ? meta
-      : fc.keepWrite && meta.kind === "plain" ? { kind: "coarse", span: fc.span, writeSpan: meta.span, writeSpanMap: meta.spanMap }
-      : fc.keepWrite && meta.kind === "coarse" && meta.writeSpan ? { kind: "coarse", span: fc.span, writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap }
-      : { kind: "coarse", span: fc.span };
+    const w = fc?.keepWrite ? (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
+      : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined) : undefined;
+    const resolved: RenderedPieceMeta = !fc ? meta : { kind: "coarse", span: fc.span, ...w, ...(fc.imageAlt ? { imageAlt: true as const } : {}) };
     collector.buf.push({ start: 0, end: 0, text, meta: resolved });
   }
   return text;
@@ -60,10 +59,10 @@ function emit(text: string, meta: RenderedPieceMeta): string {
 const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?: Span) =>
   emit(text, { kind: "coarse", span, fallbackSelector, writeSpan });
 
-function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T): T {
+function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T, imageAlt?: true): T {
   if (!collector) return fn();
   const prev = collector.forceCoarse;
-  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
+  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite, imageAlt: prev?.imageAlt ?? imageAlt };
   try { return fn(); } finally { collector.forceCoarse = prev; }
 }
 
@@ -301,7 +300,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         const label = s.label?.length
           ? (!explicit ? withCoarse(s.span, false, () => shownInline(s.label!, o))
             : !s.image && s.url.type !== "block_ref" ? shownInline(s.label, o)
-            : withCoarse(s.span, true, () => shownInline(s.label!, o)))
+            : withCoarse(s.span, true, () => shownInline(s.label!, o), s.image || undefined))
           : "";
         if (label) out += label;
         else {
@@ -352,14 +351,10 @@ function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, in
   const bodyMark = collector?.buf.length ?? 0;
   const head = item.name?.length ? shownInline(item.name, o) + coarse(": ") : "";
   const body = joinBlockLines(item.content, o).join("\n");
-  if (collector) {
-    for (const p of collector.buf.splice(bodyMark)) {
-      if (!p.text.includes("\n")) { collector.buf.push(p); continue; }
-      p.text.split("\n").forEach((part, k) => {
-        if (k > 0) coarse(`\n${pad}  `);
-        if (part) emit(part, p.meta.kind === "plain" || p.meta.kind === "legacy-property" || (p.meta.kind === "coarse" && p.meta.writeSpan) ? { kind: "coarse", span: p.meta.span } : p.meta);
-      });
-    }
+  if (collector) for (const p of collector.buf.splice(bodyMark)) {
+    if (!p.text.includes("\n")) { collector.buf.push(p); continue; }
+    const splitMeta: RenderedPieceMeta = p.meta.kind === "chrome" || (p.meta.kind === "coarse" && !p.meta.writeSpan) ? p.meta : { kind: "coarse", span: p.meta.span };
+    p.text.split("\n").forEach((part, k) => { if (k) coarse(`\n${pad}  `); if (part) emit(part, splitMeta); });
   }
   const bodyLines = (head + body).split("\n");
   const lines = [`${pad}${bullet}${bodyLines[0] ?? ""}`, ...bodyLines.slice(1).map(l => `${pad}  ${l}`)];
@@ -393,8 +388,8 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       const lang = "lang" in b ? b.lang.toLowerCase() : "";
       const body = b.code.replace(/\n$/, "");
       const lb = collector && !collector.quarantined && b.span
-        ? collector.regions.literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
-      return coarse(body, b.span, lang === "calc" ? undefined : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
+        ? collector.regions().literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
+      return coarse(body, b.span, lang === "calc" ? ".calc-in" : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
     }
     case "quote": {
       if (!o) return p!.quote(context!, b);
@@ -417,11 +412,12 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "properties": {
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
+      const topLevel = collector?.topProp ? true as const : undefined;
       let emitted = 0;
       return b.props.flatMap(([k, v]) => {
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) coarse("\n");
-        return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v })];
+        return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v, topLevel })];
       });
     }
     case "hr": return o ? [coarse("---", b.span)] : p!.hr(context!, b);
@@ -460,43 +456,34 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
   const prev = collector;
-  const active = output === "pieces" ? { buf: [] as RenderedPiece[], quarantined: isQuarantined(blocks), regions: blockRegions(raw, format) } : null;
+  let regionsCache: BlockRegions | undefined;
+  const active: PieceCollector | null = output === "pieces" ? { buf: [], quarantined: isQuarantined(blocks), regions: () => regionsCache ??= blockRegions(raw, format) } : null;
   collector = active;
   try {
     const lines: string[] = [];
     for (const b of blocks) {
       const mark = active?.buf.length ?? 0;
+      if (active) active.topProp = b.kind === "properties";
       const ls = shownBlock(b, o);
-      if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) {
-        if (active) active.buf.length = mark;
-        continue;
-      }
+      if (active) active.topProp = false;
+      if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) { if (active) active.buf.length = mark; continue; }
       if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
-        if (active) return { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) };
-        return output === "lines" ? ls : ls[0];
+        return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) } : output === "lines" ? ls : ls[0];
       }
       if (active && lines.length) active.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
       lines.push(...ls);
     }
     while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
     const text = lines.join("\n");
-    if (active) return { text, pieces: finalizePieces(active.buf, text.length) };
-    return output === "lines" ? text.split("\n") : text;
-  } finally {
-    collector = prev;
-  }
+    return active ? { text, pieces: finalizePieces(active.buf, text.length) } : output === "lines" ? text.split("\n") : text;
+  } finally { collector = prev; }
 }
 
 function finalizePieces(buf: RenderedPiece[], limit: number): RenderedPiece[] {
   const out: RenderedPiece[] = [];
-  let pos = 0;
-  for (const p of buf) {
-    if (pos >= limit) break;
-    const take = Math.min(p.text.length, limit - pos);
-    if (take > 0) {
-      out.push({ start: pos, end: pos + take, text: take === p.text.length ? p.text : p.text.slice(0, take), meta: take === p.text.length ? p.meta : { kind: "coarse" } });
-      pos += take;
-    }
+  for (let i = 0, pos = 0; i < buf.length && pos < limit; i++) {
+    const p = buf[i], take = Math.min(p.text.length, limit - pos);
+    if (take > 0) { out.push({ start: pos, end: pos + take, text: take === p.text.length ? p.text : p.text.slice(0, take), meta: take === p.text.length ? p.meta : { kind: "coarse" } }); pos += take; }
   }
   return out;
 }

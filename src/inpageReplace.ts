@@ -17,6 +17,7 @@ import {
   paintInPageFindNow,
   findTextOccurrences,
   inPageFindActiveIndex,
+  inPageFindActiveMatch,
   inPageFindMatches,
   inPageFindOpenPaneId,
   inPageFindQuery,
@@ -83,9 +84,8 @@ function reportRefusedUnit(): InPageReplaceOutcome {
 
 /** Replace find's active match, then move to the next match. */
 export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()): InPageReplaceOutcome {
-  const matches = inPageFindMatches();
   const index = inPageFindActiveIndex();
-  const match = matches[index];
+  const match = inPageFindActiveMatch();
   const query = inPageFindQuery();
   if (!match) return { replaced: 0, skipped: 0, refused: "no-match" };
   const scopeId = inPageFindOpenPaneId();
