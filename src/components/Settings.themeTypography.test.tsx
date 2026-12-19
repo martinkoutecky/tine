@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
-import { applyTheme, applyThemeTypography, selectedThemeColors, selectedThemeTypography } from "../themeGallery";
-import { installThemePackage, installedThemes, uninstallThemePackage } from "../themes/manager";
+import { applyTheme, applyThemeTypography, selectedThemeColors, selectedThemeTypography } from "../prefs/themeGallery";
+import { installThemePackage, installedThemes, uninstallThemePackage } from "../prefs/themes/manager";
 
 // GH #760: an installed package that declares typography gets its own
 // "Use typography" action (independent of "Use colors"), a Typography selector
@@ -11,7 +11,7 @@ import { installThemePackage, installedThemes, uninstallThemePackage } from "../
 // is not installed on this device.
 
 const presence = vi.hoisted(() => ({ missing: new Set<string>() }));
-vi.mock("../themes/fontAvailability", () => ({
+vi.mock("../prefs/themes/fontAvailability", () => ({
   fontPresence: (name: string) => (presence.missing.has(name) ? "missing" : "installed"),
 }));
 

@@ -1,17 +1,17 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { toasts, setToasts } from "./toasts";
-import { assetNameFormat, setAssetNameFormat, initAssetSettings } from "./assetSettings";
+import { assetNameFormat, setAssetNameFormat, initAssetSettings } from "./prefs/assetSettings";
 import { launcherRankingEnabled, setLauncherRankingEnabled } from "./launcherRanking";
-import { mediaEditorCommand, setMediaEditorCommand } from "./mediaEditorSettings";
-import { copyStripCollapsed, setCopyStripCollapsed } from "./copySettings";
-import { navReuseTabs, setNavReuseTabs } from "./navSettings";
-import { allowLocalFileImages, setAllowLocalFileImages } from "./localFileSettings";
-import { spellcheckEnabled, setSpellcheckEnabled } from "./spellcheckSettings";
-import { linkAutocompletePolicy, setLinkAutocompletePolicy } from "./editor/linkDefault";
-import { selectedThemeColors, applyTheme } from "./themeGallery";
-import { setSmoothScroll, smoothScrollEnabled } from "./smoothScroll";
-import { initThemePackages } from "./themes/manager";
+import { mediaEditorCommand, setMediaEditorCommand } from "./prefs/mediaEditorSettings";
+import { copyStripCollapsed, setCopyStripCollapsed } from "./prefs/copySettings";
+import { navReuseTabs, setNavReuseTabs } from "./prefs/navSettings";
+import { allowLocalFileImages, setAllowLocalFileImages } from "./prefs/localFileSettings";
+import { spellcheckEnabled, setSpellcheckEnabled } from "./prefs/spellcheckSettings";
+import { linkAutocompletePolicy, setLinkAutocompletePolicy } from "./prefs/linkDefault";
+import { selectedThemeColors, applyTheme } from "./prefs/themeGallery";
+import { setSmoothScroll, smoothScrollEnabled } from "./prefs/smoothScroll";
+import { initThemePackages } from "./prefs/themes/manager";
 import { changeStickyParents, stickyParents } from "./stickyParents";
 
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };

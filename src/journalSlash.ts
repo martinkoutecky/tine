@@ -3,7 +3,7 @@ import { pageByName } from "./document";
 import { applyCompletion, pageInsert, withRefCompletionSpace } from "./editor/autocomplete";
 import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { captureAssetEditor, assetEditorIsCurrent } from "./assetLanding";
-import { spaceAfterRefCompletion } from "./refCompletionSettings";
+import { spaceAfterRefCompletion } from "./prefs/state";
 import { openDatePicker } from "./ui";
 import { pushToast } from "./toasts";
 

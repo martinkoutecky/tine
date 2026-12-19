@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
 import { filePref, readFileString } from "../prefs";
-import { loadPreference, seedPreference, writePreference } from "../preferenceWrites";
+import { loadPreference, seedPreference, writePreference } from "../prefs/state";
 
 // "Your name" (margin dialogue, D-20261017-LD1): the name a comment or reply you
 // write carries as `tine.author::`, so a graph shared through git shows who wrote

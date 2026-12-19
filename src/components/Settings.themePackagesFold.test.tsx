@@ -17,8 +17,8 @@ vi.mock("../plugins/registry", async (original) => ({
   communityThemes: () => THEMES,
 }));
 
-const { ThemeSettings } = await import("./ThemeSettings");
-const { Settings } = await import("./Settings");
+const { ThemeSettings } = await import("../prefs/view/ThemeSettings");
+const { Settings } = await import("../prefs/view/Settings");
 const { closeSettings, openSettings } = await import("../ui");
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

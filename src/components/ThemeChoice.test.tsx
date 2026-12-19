@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { ThemeChoice } from "./ThemeChoice";
+import { ThemeChoice } from "../prefs/view/ThemeChoice";
 import { Rich } from "../i18n/Rich";
 import { msg, setActiveLocale } from "../i18n";
 

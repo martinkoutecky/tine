@@ -5,7 +5,7 @@ import { installKeybindings, paletteCommands } from '../keybindings';
 import { commandFor } from '../actions';
 import { closeSettings, openSettings, setShortcutOverrides, shortcutOverrides } from '../ui';
 import { clearTransientLayersForTest } from '../transientLayers';
-import { Settings } from './Settings';
+import { Settings } from '../prefs/view/Settings';
 const tick=()=>new Promise(r=>setTimeout(r,0));
 let dispose=()=>{},keys=()=>{};
 afterEach(()=>{dispose();keys();clearTransientLayersForTest();closeSettings();setShortcutOverrides({});localStorage.removeItem('logseq-claude.shortcuts');document.body.innerHTML=''});

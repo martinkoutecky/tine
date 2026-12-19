@@ -7,7 +7,7 @@ import { bindingOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { holdExternalActivity } from "../externalActivity";
 import { assetMarkdown, assetFileName, captureAssetFileName, recordingExt } from "../media";
 import { MEDIA_EDITORS } from "../mediaEditors";
-import { resolveMediaEditorCommand } from "../mediaEditorSettings";
+import { resolveMediaEditorCommand } from "../prefs/state";
 import { refreshAssetOnReturn } from "../assetRefresh";
 import { seedAssetBlob } from "../assetCache";
 import { clipboardSizeAllowed } from "../clipboardImage";

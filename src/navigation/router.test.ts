@@ -6,7 +6,7 @@ import {
   sameRoute,
   resetTabsToJournals,
 } from "./router";
-import { setNavReuseTabs } from "../navSettings";
+import { setNavReuseTabs } from "../prefs/navSettings";
 import { doc, setDoc } from "../document/model";
 import { flushPage, isDirty, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";

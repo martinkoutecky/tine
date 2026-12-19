@@ -1,5 +1,4 @@
-import { settingLabel, settingAttributes, settingDescription } from "./settingsField";
-import { settings } from "./settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription, settings } from "../prefs/settingsForm";
 import { msg, t } from "../i18n";
 // Settings → Help & diagnostics → "Verify synchronized graph": fingerprint the
 // exact bytes of this device's Markdown and Org files and compare them with the

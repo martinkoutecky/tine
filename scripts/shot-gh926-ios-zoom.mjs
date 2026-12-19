@@ -59,7 +59,7 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.evaluate(async () => {
-    (await import("/src/spellcheckSettings.ts")).setSpellcheckEnabled(true);
+    (await import("/src/prefs/state.ts")).setSpellcheckEnabled(true);
     const session = await import("/src/graphSession.ts");
     // The reporter's case: a long iOS sandbox path (synthetic); Settings > Graph
     // shows the backend's display_root, the folder inside Documents (IOS-PATH-926).
@@ -261,7 +261,7 @@ try {
     });
   }
   await check("1: with Workspaces hidden, the optional actions stay on the bar", async () => {
-    await page.evaluate(async () => (await import("/src/navSettings.ts")).setShowWorkspaces(false));
+    await page.evaluate(async () => (await import("/src/prefs/state.ts")).setShowWorkspaces(false));
     await openHome(1);
     const bar = await page.evaluate(() => ({
       optional: [...document.querySelectorAll(".topbar .topbar-optional-action")].filter((b) => b.getClientRects().length).length,
@@ -269,7 +269,7 @@ try {
       offScreen: [...document.querySelectorAll(".topbar button")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > innerWidth + 0.5).map((b) => b.title),
     }));
     await page.screenshot({ path: `${out}/${label}-1-home-no-workspaces.png` });
-    await page.evaluate(async () => (await import("/src/navSettings.ts")).setShowWorkspaces(true));
+    await page.evaluate(async () => (await import("/src/prefs/state.ts")).setShowWorkspaces(true));
     assert.deepEqual(bar, { optional: 4, trigger: false, offScreen: [] });
   });
 } finally {

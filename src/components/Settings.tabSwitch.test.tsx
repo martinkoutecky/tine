@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Suspense } from "solid-js";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

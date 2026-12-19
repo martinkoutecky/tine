@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { galleryThemes } from "./index";
-import { parseThemeManifest, themeManifestCss } from "../../themes/manifest";
+import { parseThemeManifest, themeManifestCss } from "../../prefs/themes/manifest";
 
 // Native controls (checkboxes, number spinners, scrollbars) follow `color-scheme`. Tine's only
 // dark signal is the mode attribute `html[data-theme="dark"]` (themePreference.ts), and the

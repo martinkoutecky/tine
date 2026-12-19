@@ -12,7 +12,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
 import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { setNavReuseTabs } from "../navSettings";
+import { setNavReuseTabs } from "../prefs/navSettings";
 import { Sidebar } from "./Sidebar";
 import { ContextMenu } from "./ContextMenu";
 
