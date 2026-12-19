@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseBlock } from "./render/parse";
 import { anchorDecision, linkScheme, localTarget, previewResourceDecision, rememberableLinkScheme } from "./names";
-import { mediaKind } from "./media";
+import { mediaMime } from "./media";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = (name: string) => readFileSync(path.join(root, name), "utf8");
@@ -35,8 +35,9 @@ describe("one local asset owner", () => {
 });
 
 describe("one media classifier", () => {
-  it("is media.ts; core keeps no media inventory and exports none", () => {
-    expect(source("src/media.ts")).toMatch(/VIDEO_EXTS = \[/);
+  it("is Rust media_mime via MEDIA_MIME; media.ts and link target keep no extension tables", () => {
+    expect(source("src/media.ts")).not.toMatch(/IMAGE_EXTS|VIDEO_EXTS|AUDIO_EXTS|\bfunction mediaKind\b/);
+    expect(source("src/media.ts")).toMatch(/MEDIA_MIME/);
     const owner = source("crates/tine-names/src/link/target.rs");
     for (const own of [/MEDIA_EXTS/, /fn media_kind/, /fn media_inventory/, /enum Media\b/]) expect(owner).not.toMatch(own);
     expect(source("crates/lsdoc-wasm/src/lib.rs")).not.toMatch(/media_inventory/);
@@ -49,7 +50,7 @@ describe("one media classifier", () => {
     expect(answer.route.kind).toBe("web");
     const url = "https://example.test/clip.mKv?x=1#play";
     expect(localTarget({ text: url }, "md-embed").route).toEqual({ kind: "web", path: "https://example.test/clip.mKv", url });
-    expect(mediaKind("https://example.test/clip.mKv")).toBe("video");
+    expect(mediaMime("https://example.test/clip.mKv")).toBe("video/x-matroska");
   });
 });
 

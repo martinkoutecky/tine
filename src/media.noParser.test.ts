@@ -20,7 +20,7 @@ vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
   return out;
 });
 
-import { assetMarkdown, mediaKind } from "./media";
+import { assetMarkdown, mediaMime } from "./media";
 
 beforeEach(() => { wasm.down = true; });
 afterEach(() => { wasm.down = false; });
@@ -34,10 +34,10 @@ describe("a stored asset's reference needs no parser", () => {
     expect(assetMarkdown("a.png", { format: "org" })).toBe("[[../assets/a.png]]");
   });
 
-  it("answers the media kind, any extension case", () => {
-    expect(mediaKind("https://example.test/clip.mKv")).toBe("video");
-    expect(mediaKind("clip.MKV")).toBe("video");
-    expect(mediaKind("../assets/a#1.Ogg")).toBe("audio");
-    expect(mediaKind("a.txt")).toBeNull();
+  it("answers the media MIME without calling wasm, any extension case", () => {
+    expect(mediaMime("https://example.test/clip.mKv")).toBe("video/x-matroska");
+    expect(mediaMime("clip.MKV")).toBe("video/x-matroska");
+    expect(mediaMime("../assets/a#1.Ogg")).toBe("audio/ogg");
+    expect(mediaMime("a.txt")).toBe("application/octet-stream");
   });
 });
