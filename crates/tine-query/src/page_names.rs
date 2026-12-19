@@ -1,21 +1,23 @@
 //! The page-name arguments of a block's query macros, as the query readers
-//! take them (D-20261031-CMQ): the one reading the rename writer
-//! (`refs_rename::query_edits`) and the model check (`cm_check::observe`)
-//! both iterate. A parser-level answer, not part of either.
+//! take them (D-20261031-CMQ): the one reading the rename writer and the model
+//! check both iterate. A parser-level answer, not part of either.
 
 use std::collections::HashMap;
 use std::ops::Range;
-use tine_query::macro_text::split_trailing_map;
-use tine_query::{macro_dialect, query_macro_extents, FormFamily};
 use tine_text::block_regions;
 
+use crate::macro_text::split_trailing_map;
+use crate::{macro_dialect, query_macro_extents, FormFamily};
+
 /// One query macro read for its page names.
-pub(crate) struct MacroPageNames {
-    /// The macro's name (`query`, `tine-query`) and its whole argument.
+pub struct MacroPageNames {
+    /// The macro's name (`query`, `tine-query`).
     pub name: String,
+    /// The macro's whole argument text.
     pub argument: String,
+    /// The query dialect of [`Self::name`].
     pub family: FormFamily,
-    /// Where `argument` starts in the block's raw text.
+    /// Where [`Self::argument`] starts in the block's raw text.
     pub argument_start: usize,
     /// Each page-name token (its range in the raw text) and the name it reads.
     pub names: Vec<(Range<usize>, String)>,
@@ -27,8 +29,8 @@ pub(crate) struct MacroPageNames {
 /// macro the query readers do not take as written (over a limit, an advanced
 /// query, an argument that is not where its extent says) has no names.
 /// Cost: one extent scan of `raw`; each macro's form parsed once; a property
-/// value read for code at most once ([`PropertyValueCode`]).
-pub(crate) fn macro_page_names(
+/// value read for code at most once (`PropertyValueCode`).
+pub fn macro_page_names(
     raw: &str,
     regions: &block_regions::BlockRegions,
     is_org: bool,
@@ -51,15 +53,15 @@ pub(crate) fn macro_page_names(
             argument_start + extent.argument.len() - extent.argument.trim_start().len();
         if raw.get(argument_start..argument_end) != Some(extent.argument.as_str())
             || !raw[form_start..].starts_with(form.as_str())
-            || !tine_query::query_source_within_limit(&form)
-            || !tine_query::query_nesting_within_limit(&form)
+            || !crate::query_source_within_limit(&form)
+            || !crate::query_nesting_within_limit(&form)
         {
             continue;
         }
         let names = match family {
-            FormFamily::Tql => tine_query::tql::page_name_literals(&form),
-            FormFamily::Edn if tine_query::is_advanced(&form) => Vec::new(),
-            FormFamily::Edn => tine_query::og::page_name_arguments(&form, days),
+            FormFamily::Tql => crate::tql::page_name_literals(&form),
+            FormFamily::Edn if crate::is_advanced(&form) => Vec::new(),
+            FormFamily::Edn => crate::og::page_name_arguments(&form, days),
         };
         out.push(MacroPageNames {
             name: extent.name,
@@ -131,5 +133,78 @@ impl<'a> PropertyValueCode<'a> {
 #[cfg(test)]
 thread_local! {
     /// Property values read for code on this thread (tests reset it first).
-    pub(crate) static VALUE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static VALUE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{macro_page_names, VALUE_PARSES};
+    use tine_config::date::JournalFormat;
+    use tine_text::block_regions;
+
+    const OLD: &str = "{{tine-query @page and name = 'Old'}}";
+
+    fn value_reads() -> usize {
+        VALUE_PARSES.with(|reads| reads.replace(0))
+    }
+
+    fn value_of(n: usize, mark: &str) -> String {
+        (0..n)
+            .map(|i| {
+                if i % 2 == 1 {
+                    format!("{mark}{OLD}{mark}")
+                } else {
+                    OLD.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn a_value_with_many_macros_is_read_once() {
+        let days = JournalFormat::default();
+        for n in [1, 2, 10, 400] {
+            let md = value_of(n, "`");
+            let org = value_of(n, "~");
+            for (raw, is_org) in [
+                (format!("x\nq:: {md}"), false),
+                (format!("x\n:PROPERTIES:\n:Q: {org}\n:END:"), true),
+            ] {
+                let regions = block_regions::parse(&raw, is_org);
+                value_reads();
+                let found = macro_page_names(&raw, &regions, is_org, &days);
+                assert_eq!(found.len(), n.div_ceil(2), "n = {n}, org = {is_org}");
+                assert_eq!(value_reads(), 1, "n = {n}, org = {is_org}");
+            }
+        }
+    }
+
+    #[test]
+    fn values_without_a_macro_are_not_read() {
+        let days = JournalFormat::default();
+        let raw = format!("{OLD}\na:: plain\nb:: `code`\nc:: {{{{embed [[Keep]]}}}}");
+        let regions = block_regions::parse(&raw, false);
+        value_reads();
+        let found = macro_page_names(&raw, &regions, false, &days);
+        assert_eq!(found.len(), 1);
+        assert_eq!(value_reads(), 0);
+    }
+
+    #[test]
+    fn each_value_holding_a_macro_is_read_once() {
+        let days = JournalFormat::default();
+        let pre = format!("type:: {OLD} {OLD}");
+        let b1 = format!("x {OLD}\na:: {OLD} `{OLD}` {OLD}\nb:: plain `code`\nc:: `{OLD}`");
+        let b2 = format!("y\nd:: {OLD}");
+        value_reads();
+        let r0 = block_regions::parse_document(&pre, false);
+        assert_eq!(macro_page_names(&pre, &r0, false, &days).len(), 2);
+        let r1 = block_regions::parse(&b1, false);
+        assert_eq!(macro_page_names(&b1, &r1, false, &days).len(), 3);
+        let r2 = block_regions::parse(&b2, false);
+        assert_eq!(macro_page_names(&b2, &r2, false, &days).len(), 1);
+        // type, a, c, d.
+        assert_eq!(value_reads(), 4);
+    }
 }

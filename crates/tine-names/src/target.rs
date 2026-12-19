@@ -6,8 +6,8 @@
 //! [`Provisional`].
 use crate::claims::{day_lookup, named_lookup, ClaimLookup, Claims};
 use crate::identity::{
-    ancestors, compare_page_claimants, encode_page_name, Address, Day, Invalid, Origin, PageEntry,
-    PageId, PageKind,
+    ancestors, compare_page_claimants, encode_page_name, persisted_journal, persisted_page,
+    subject, Address, Day, Invalid, Origin, PageEntry, PageId, PageKind,
 };
 use crate::name_claims::{rank_owner, select_claimants_from};
 use crate::name_publication::{NameDestination, ResolvedWire};

@@ -1,10 +1,10 @@
 //! Match projected reference evidence against page names without reparsing the block.
 
 use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
-use crate::refs;
 use std::ops::Range;
 use std::sync::OnceLock;
 use tine_names::page_key;
+use tine_names::refs;
 use tine_text::property_keys::fold_property_key;
 use tine_text::reference_evidence::{ProjectedPageRef, ReferenceSource};
 

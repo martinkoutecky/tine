@@ -3,8 +3,6 @@
 //! belong to `tine-store`), no GUI dependencies — fully unit
 //! testable without the Tauri shell.
 
-pub mod asset_refs;
-pub mod cm_check;
 #[cfg(test)]
 mod config_tests;
 pub mod corpus;
@@ -15,16 +13,12 @@ pub mod projection;
 #[cfg(test)]
 mod projection_document_tests;
 pub use lsdoc::markdown_property_line;
-#[cfg(test)]
-#[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]
-mod key_ref_tests;
 pub mod query;
 pub mod query_plan;
 #[cfg(test)]
 #[path = "reference_evidence/name_slot_tests.rs"]
 mod reference_evidence_name_slot_tests;
 pub mod reference_occurrences;
-pub mod refs;
 pub mod search_query;
 pub mod template;
 pub mod vcs_markers;

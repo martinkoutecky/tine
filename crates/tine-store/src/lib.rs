@@ -70,9 +70,8 @@ mod test_support;
 mod cm_conformance_tests;
 #[cfg(test)]
 mod derived_cache_fuzz_tests;
-pub use tine_outline::edit_kind;
-pub mod file_kind;
 pub use edit_kind::EditKind;
+pub use tine_outline::edit_kind;
 #[cfg(test)]
 mod gh221_malformed_html_tests;
 #[cfg(test)]
@@ -92,7 +91,6 @@ pub mod model;
 mod outside_roots_tests;
 #[cfg(test)]
 mod upcoming_query_tests;
-pub use file_kind::{is_asset_sidecar, is_graph_text};
 pub use model::{not_utf8, parse_input_depth_within_limit, PARSE_INPUT_MAX_BYTES};
 mod asset_watch;
 #[cfg(all(test, feature = "test-faults"))]
@@ -164,8 +162,8 @@ pub use store::checkpoint::CheckpointWrite;
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::faults::FaultPoint;
 pub use store::{
-    Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Depth, FacetPolicy,
-    FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory, InventoryEntry,
+    query_rename_macros, Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Depth,
+    FacetPolicy, FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
     InventoryScope, IrAnswer, IrRequest, Listing, LoadError, OpenError, OpenOptions, Origin,
     PageRead, PageReadSource, PageRefusal, PlanView, QueryError, SaveBase, SearchRequest, Served,
     Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,

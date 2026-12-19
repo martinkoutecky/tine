@@ -2,6 +2,7 @@
 //! each, with a wrong output per rule that the check must reject.
 
 use super::*;
+use crate::rename::TestQueryMacros as Q;
 use tine_config::date::JournalFormat;
 
 const NAMES: FileNameFormat = FileNameFormat::Legacy;
@@ -22,9 +23,9 @@ fn header_coverage_work_is_linear() {
                 })
                 .collect();
             let text = format!("{header}{}", if org { "* body\n" } else { "- body\n" });
-            STEPS.with(|s| s.set(0));
+            counters::STEPS.with(|s| s.set(0));
             let observed = observe(&text, if org { Format::Org } else { Format::Md });
-            let steps = STEPS.with(|s| s.get());
+            let steps = counters::STEPS.with(|s| s.get());
             assert_eq!(observed.header.len(), n);
             assert!(
                 steps <= 12 * n + 10,
@@ -35,7 +36,7 @@ fn header_coverage_work_is_linear() {
 }
 
 fn observe(text: &str, format: Format) -> Content {
-    super::observe(text, format, NAMES)
+    super::observe(text, format, NAMES, &Q)
 }
 
 fn md(text: &str) -> Content {
@@ -45,7 +46,7 @@ fn md(text: &str) -> Content {
 /// The expected reading of a referrer `before` under `old` → `new`.
 fn renamed(old: &str, new: &str, before: &str, format: Format) -> Semantic {
     let days = JournalFormat::new(Some("yyyy/MM/dd"), None);
-    let rename = Rename::new(old, new, Some(&days), NAMES);
+    let rename = Rename::new(old, new, Some(&days), NAMES, &Q);
     let content = observe(before, format);
     expected(
         &rename,
@@ -67,7 +68,7 @@ fn rename_ok(old: &str, new: &str, before: &str, after: &str, format: Format) ->
 
 /// The expected survivor of merging page `A` (`source`) into `B` (`target`).
 fn merged(source: &str, target: &str, format: Format) -> Semantic {
-    let rename = Rename::new("A", "B", None, NAMES);
+    let rename = Rename::new("A", "B", None, NAMES, &Q);
     expected(
         &rename,
         format,
@@ -276,7 +277,7 @@ fn header_children_follow_the_leftover_and_a_reordered_block_is_refused() {
 fn a_survivor_header_may_be_permuted_and_nothing_else() {
     let (source, target) = ("j:: J\n- s\n", "x:: X\n- t\n");
     assert!(merge_ok(source, target, "j:: J\nx:: X\n- t\n- s\n"));
-    let rename = Rename::new("A", "B", None, NAMES);
+    let rename = Rename::new("A", "B", None, NAMES, &Q);
     let content = md("x:: X\ny:: Y\n- t\n");
     let want = expected(
         &rename,
@@ -350,20 +351,14 @@ fn an_org_merge_joins_quotes_the_leftover_and_unites_aliases() {
 
 #[test]
 fn a_conflicted_file_that_stays_is_skipped() {
-    let text = "<<<<<<< a\n=======\n>>>>>>> b\n- [[Old]]\n";
-    assert!(skip_file(text, Format::Md, "pages/R.md", "pages/R.md"));
-    assert!(!skip_file(text, Format::Md, "pages/R.md", "pages/S.md"));
-    assert!(!skip_file(
-        "- [[Old]]\n",
-        Format::Md,
-        "pages/R.md",
-        "pages/R.md"
-    ));
+    assert!(skip_file(true, "pages/R.md", "pages/R.md"));
+    assert!(!skip_file(true, "pages/R.md", "pages/S.md"));
+    assert!(!skip_file(false, "pages/R.md", "pages/R.md"));
 }
 
 #[test]
 fn expected_path_moves_only_a_renamed_page() {
-    let rename = Rename::new("Old", "New/x", None, FileNameFormat::Legacy);
+    let rename = Rename::new("Old", "New/x", None, FileNameFormat::Legacy, &Q);
     assert_eq!(
         expected_path(&rename, "pages/Old.md", "Old", false),
         "pages/New%2Fx.md"
@@ -432,7 +427,7 @@ fn a_namespace_property_key_follows_the_rename() {
 /// key: the source's `old::` becomes `new::` and clashes with the survivor's.
 #[test]
 fn a_renamed_key_clashes_under_its_new_key() {
-    let rename = Rename::new("A", "B", None, NAMES);
+    let rename = Rename::new("A", "B", None, NAMES, &Q);
     let want = expected(
         &rename,
         Format::Md,
@@ -550,9 +545,9 @@ fn preamble_prose_reads_as_the_outlines_block() {
 /// Steps (sites visited, keys, identities and header entries compared) for
 /// `f`, from a reset counter.
 fn steps(f: impl FnOnce()) -> usize {
-    STEPS.with(|n| n.set(0));
+    counters::STEPS.with(|n| n.set(0));
     f();
-    STEPS.with(|n| n.get())
+    counters::STEPS.with(|n| n.get())
 }
 
 /// Review round 2, finding 4: a merge whose source has 10,000 header

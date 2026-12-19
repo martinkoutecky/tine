@@ -8,6 +8,7 @@
 //! compared with [`observe`] of the row's after text, and each after path with [`expected_path`].
 
 use super::*;
+use crate::rename::TestQueryMacros as Q;
 use serde_json::Value;
 use tine_config::date::JournalFormat;
 use tine_config::FileNameFormat;
@@ -35,14 +36,15 @@ fn merge_input_observation_matches_the_page_reader() {
                         lines.push(format!("{child}child {block} [[Keep]]"));
                     }
                     let text = lines.join(line_break);
+                    let fmt = crate::refs::RenameFormat::with_names(NAMES, &Q);
                     let (proposal, _) = crate::refs::rename_described_proposal(
                         &text,
                         format.is_org(),
                         &renames,
-                        NAMES,
+                        fmt,
                     )
                     .unwrap();
-                    let observed = observe(&text, format, NAMES);
+                    let observed = observe(&text, format, NAMES, &Q);
                     assert_eq!(proposal.observed.as_deref(), Some(&observed), "{text:?}");
                 }
             }
@@ -102,10 +104,10 @@ fn page_name(file: &Value) -> String {
         file["path"].as_str().unwrap(),
         file["text"].as_str().unwrap(),
     );
-    crate::model::page_title_from_preamble(text, format_of(file)).unwrap_or_else(|| {
+    crate::page_title::page_title_from_preamble(text, format_of(file)).unwrap_or_else(|| {
         let stem = path.rsplit('/').next().unwrap();
         let stem = stem.rsplit_once('.').map_or(stem, |(s, _)| s);
-        tine_names::decode_page_name(stem, NAMES)
+        crate::decode_page_name(stem, NAMES)
     })
 }
 
@@ -158,7 +160,7 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
         (true, Some(s), Some(t)) => (page_name(s), page_name(t)),
         _ => (old_key.to_owned(), new_key.to_owned()),
     };
-    let rename = Rename::new(&old, &destination, Some(days), NAMES);
+    let rename = Rename::new(&old, &destination, Some(days), NAMES, &Q);
     let kept: Vec<&Value> = before
         .iter()
         .filter(|f| survivor.is_none() || Some(*f) != source)
@@ -179,8 +181,9 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
         if h["path"] != want_path.as_str() {
             return Err(format!("path {want_path:?}, after {}", h["path"]));
         }
-        let content = observe(text, format, NAMES);
-        let absorbed = source.map(|s| observe(s["text"].as_str().unwrap(), format_of(s), NAMES));
+        let content = observe(text, format, NAMES, &Q);
+        let absorbed =
+            source.map(|s| observe(s["text"].as_str().unwrap(), format_of(s), NAMES, &Q));
         let input = match (is_survivor, &absorbed) {
             (true, Some(s)) => Expect::Survivor {
                 source: s,
@@ -188,11 +191,15 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
             },
             _ => Expect::File {
                 content: &content,
-                skip: skip_file(text, format, path, &want_path),
+                skip: skip_file(
+                    text.lines().any(|line| line.starts_with("<<<<<<<")),
+                    path,
+                    &want_path,
+                ),
             },
         };
         let want = expected(&rename, format, input);
-        let got = observe(h["text"].as_str().unwrap(), format_of(h), NAMES);
+        let got = observe(h["text"].as_str().unwrap(), format_of(h), NAMES, &Q);
         if !matches(&want, &got, is_survivor) {
             return Err(format!("{path}: expected {want:#?}\nobserved {got:#?}"));
         }
@@ -239,7 +246,7 @@ fn expected_matches_every_admitted_witness_row() {
 #[test]
 fn the_reexpressed_header_row_reads_as_intended() {
     let roles = |text: &str| -> Vec<HeaderRole> {
-        observe(text, Format::Md, NAMES)
+        observe(text, Format::Md, NAMES, &Q)
             .header
             .iter()
             .map(|h| h.role)
@@ -247,7 +254,7 @@ fn the_reexpressed_header_row_reads_as_intended() {
     };
     let (_, _, text) = REEXPRESSED[0];
     assert_eq!(roles(text), [HeaderRole::Title, HeaderRole::Aliases]);
-    let kid = &observe(text, Format::Md, NAMES).blocks[0];
+    let kid = &observe(text, Format::Md, NAMES, &Q).blocks[0];
     assert!(kid.under_header && kid.depth == 1);
     let row = fixture("header_children_leftover");
     let original = row["before"][0]["text"].as_str().unwrap();

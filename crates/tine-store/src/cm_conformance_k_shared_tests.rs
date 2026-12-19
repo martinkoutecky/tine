@@ -132,7 +132,7 @@ pub fn model_input(spec: &GraphSpec) -> Value {
     let more: Vec<_> = all
         .iter()
         .flat_map(|s| {
-            let mut names = tine_core::refs::namespace_refs(s)
+            let mut names = tine_names::refs::namespace_refs(s)
                 .map(str::to_owned)
                 .collect::<Vec<_>>();
             if let Some(day) = journal.parse_stem(s) {
@@ -167,7 +167,7 @@ pub fn model_input(spec: &GraphSpec) -> Value {
 }
 
 /// Tine's page for an inventory entry, as the model's (kind, key).
-fn entry_page(journal: &JournalFormat, e: &super::super::store_crate::InventoryEntry) -> Page {
+fn entry_page(journal: &JournalFormat, e: &tine_names::Row) -> Page {
     if e.is_journal {
         let key = match e.day {
             Some(d) => ordinal_token(d.ordinal()),
@@ -436,7 +436,7 @@ fn tree_rows(rows: &Value) -> BTreeMap<Page, BTreeSet<Page>> {
 /// marks `namespace_day`).
 fn compare_trees(
     journal: &JournalFormat,
-    real: &[&super::super::store_crate::InventoryEntry],
+    real: &[&tine_names::Row],
     pages: &BTreeSet<Page>,
     model: &Value,
 ) -> Vec<Diff> {
@@ -642,7 +642,7 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
         }
         let mut keys = BTreeSet::new();
         for s in &spelled {
-            for u in tine_core::refs::namespace_refs(s) {
+            for u in tine_names::refs::namespace_refs(s) {
                 keys.insert(page_key(u).into_string());
                 keys.insert(page_key(&key(journal, u)).into_string());
             }

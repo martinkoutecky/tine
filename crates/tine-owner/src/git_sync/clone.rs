@@ -330,7 +330,7 @@ fn check_tree(repo: &git2::Repository, tree: &git2::Tree<'_>, folds: bool) -> Re
             let name = entry
                 .name()
                 .map_err(|_| refused("Clone requires UTF-8 file names."))?;
-            if folds && !names.insert(tine_store::file_kind::fold_entry_name(name)) {
+            if folds && !names.insert(tine_names::fold_file_name(name)) {
                 return Err(refused("This repository contains names differing only in case or Unicode normalization. This device cannot store both; rename one in the remote repository before cloning."));
             }
             if entry.kind() == Some(git2::ObjectType::Tree) {

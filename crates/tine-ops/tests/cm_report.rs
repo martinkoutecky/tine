@@ -6,7 +6,7 @@
 //! (`rename_page_as`) and asserts the report the dialog shows and the bytes
 //! on disk.
 use super::*;
-use tine_core::refs::SiteKind;
+use tine_names::refs::SiteKind;
 use tine_ops::pages::{Disposition, RenameReport};
 
 fn report(store: &Arc<Store>, old: &str, new: &str) -> RenameReport {

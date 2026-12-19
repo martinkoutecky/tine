@@ -10,7 +10,7 @@
 //! `[[n]]` opens them and page queries see them.
 //!
 //! Seeds (model `pageSeedKeys`): the proper namespace prefixes
-//! ([`tine_core::refs::namespace_refs`], the same closure references use, Q6)
+//! ([`tine_names::refs::namespace_refs`], the same closure references use, Q6)
 //! of every non-blank active page file's name (journals included; OG's
 //! outer `extract` skips blank content, so an empty file supplies its own page
 //! but no parents) and of every referenced name. A seed key is a parent page
@@ -44,7 +44,7 @@ use std::collections::BTreeMap;
 /// keys dropped: a prefix of only spaces or slashes names no page). The
 /// publication's inventory delta asks it which parents a changed name moves.
 pub(crate) fn parent_prefixes(name: &str) -> impl Iterator<Item = (&str, String)> {
-    tine_core::refs::namespace_refs(name)
+    tine_names::refs::namespace_refs(name)
         .filter(move |prefix| prefix.len() < name.len())
         .map(|prefix| (prefix, tine_names::page_key(prefix).into_string()))
         .filter(|(_, key)| !key.is_empty())

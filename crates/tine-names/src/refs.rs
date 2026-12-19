@@ -4,7 +4,8 @@
 
 use tine_config::FileNameFormat;
 
-use tine_names::page_key;
+use crate::page_key;
+use crate::rename::QueryMacros;
 
 /// Comparison form for page identity. NFC composition requires allocation; this
 /// deliberately delegates to the canonical key so cache scans cannot drift.
@@ -20,39 +21,47 @@ pub fn normalize(name: &str) -> String {
 
 /// OG's page-reference closure: the name and each nonempty namespace ancestor
 /// (only the name itself when it is not a namespace name,
-/// [`tine_names::is_namespace_name`]). Inputs retain their spelling; callers fold page
+/// [`crate::is_namespace_name`]). Inputs retain their spelling; callers fold page
 /// identity before comparing. Work and output depend only on this name, never
 /// on graph size.
 pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
-    tine_names::ancestors(name)
+    crate::ancestors(name)
         .chain(std::iter::once(name))
         .filter(|name| !name.is_empty())
 }
 
 /// How a rename spells the names it writes: the graph's file-name format
-/// (Org `file:` link stems) and its journal format, whose days are never
-/// respelled (model O2: "Days ... are never respelled"; D-20261106-R13 C2C3).
-/// A bare [`FileNameFormat`] converts with no journal format, for a text that
-/// holds no day (the bundled Guide's links, tests).
+/// (Org `file:` link stems), its optional journal format whose days are never
+/// respelled (model O2: "Days ... are never respelled"; D-20261106-R13 C2C3),
+/// and the required query-macro dialect hooks ([`QueryMacros`]).
 #[derive(Clone, Copy)]
 pub struct RenameFormat<'a> {
     pub names: FileNameFormat,
     pub days: Option<&'a tine_config::date::JournalFormat>,
+    pub queries: &'a dyn QueryMacros,
 }
 
 impl<'a> RenameFormat<'a> {
-    /// A graph's rename spelling: its file-name and journal formats.
-    pub fn new(names: FileNameFormat, days: &'a tine_config::date::JournalFormat) -> Self {
+    /// A graph's rename spelling: its file-name format, journal format, and query hooks.
+    pub fn new(
+        names: FileNameFormat,
+        days: &'a tine_config::date::JournalFormat,
+        queries: &'a dyn QueryMacros,
+    ) -> Self {
         Self {
             names,
             days: Some(days),
+            queries,
         }
     }
-}
 
-impl From<FileNameFormat> for RenameFormat<'_> {
-    fn from(names: FileNameFormat) -> Self {
-        Self { names, days: None }
+    /// Rename spelling without a journal date format (e.g. bundled Guide markdown).
+    pub fn with_names(names: FileNameFormat, queries: &'a dyn QueryMacros) -> Self {
+        Self {
+            names,
+            days: None,
+            queries,
+        }
     }
 }
 
@@ -64,200 +73,60 @@ impl From<FileNameFormat> for RenameFormat<'_> {
 // `normalize`, `rename_*` (whose sites come from the same evidence, `refs_rename.rs`)
 // and the bracket-link and block-ref helpers.
 
-/// Read a `[label](target)` starting at the leading `[`. The target is read with
-/// BALANCED parens, so a URL that contains parens — `((uuid))`, `…/Foo_(bar)` — is
-/// captured whole instead of stopping at the first `)`. Returns (label, target,
-/// bytes consumed); only ASCII brackets are matched, so byte slicing is safe.
-#[cfg(test)]
-pub fn read_bracket_link(rest: &str) -> Option<(&str, &str, usize)> {
-    let bytes = rest.as_bytes();
-    if bytes.first() != Some(&b'[') {
-        return None;
-    }
-    let label_end = rest.find(']')?;
-    if bytes.get(label_end + 1) != Some(&b'(') {
-        return None;
-    }
-    let url_start = label_end + 2;
-    let mut depth = 1usize;
-    let mut j = url_start;
-    while j < bytes.len() {
-        match bytes[j] {
-            b'(' => depth += 1,
-            b')' => {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            _ => {}
-        }
-        j += 1;
-    }
-    if depth != 0 || j == url_start {
-        return None;
-    }
-    Some((&rest[1..label_end], &rest[url_start..j], j + 1))
-}
-
-/// The inner uuid if `url` is exactly a `((uuid))` block-ref target.
-#[cfg(test)]
-pub fn as_block_ref(url: &str) -> Option<&str> {
-    url.trim()
-        .strip_prefix("((")
-        .and_then(|s| s.strip_suffix("))"))
-        .map(str::trim)
-}
-
 #[path = "refs_rename.rs"]
 pub(crate) mod rename;
 
-/// The one reference rewrite a page rename applies to a page's text: every
-/// place the reference evidence says names a renamed page (links, tags,
-/// embeds, nested-link names, linkable property members, property keys) and
-/// every page-name argument of a query or macro, respelled for the new name;
-/// every other byte is kept ([`rename`] has the classes and the declared OG
-/// differences). Keys are raw old names, normalized here; values are display
-/// names. The store's rename steps and the rename planner both call this, so
-/// they cannot disagree on whether a rename changes a file. Pure, O(text).
-pub fn rename_rewrite<'f>(
-    text: &str,
-    is_org: bool,
-    renames: &[(String, String)],
-    file_name_format: impl Into<RenameFormat<'f>>,
-) -> String {
-    rename_rewrite_recording(text, is_org, renames, file_name_format, None)
-}
-
-/// [`rename_rewrite`] that also records its edits: if supplied, `rewritten`
-/// receives distinct old/new logical-name pairs of edits actually spliced into
-/// the text (including macro/query/file-link targets). Rejected, overlapping
-/// and byte-identical edits contribute nothing. Recording costs O(name bytes)
-/// per proposed edit and retains unique pairs, with no additional parse or I/O.
-pub fn rename_rewrite_recording<'f>(
-    text: &str,
-    is_org: bool,
-    renames: &[(String, String)],
-    file_name_format: impl Into<RenameFormat<'f>>,
-    rewritten: Option<&mut std::collections::HashSet<(String, String)>>,
-) -> String {
-    let renames: std::collections::HashMap<String, String> = renames
-        .iter()
-        .map(|(from, to)| (normalize(from), to.clone()))
-        .collect();
-    rename::rewrite_page(
-        text,
-        is_org,
-        &rename::Renames::new(&renames, file_name_format.into(), rewritten.is_some()),
-        rewritten,
-    )
-}
-
-pub use rename::{RenameProposal, Site, SiteKind, Unrealized};
-
-/// Prepare the physical span rewrite with its checked complete-text certificate
-/// and covered sites that could not be realized. O(page bytes), no I/O.
-pub fn rename_proposal<'f>(
-    text: &str,
-    is_org: bool,
-    renames: &std::collections::HashMap<String, String>,
-    format: impl Into<RenameFormat<'f>>,
-) -> Result<RenameProposal, tine_text::text_trace::TraceError> {
-    rename::proposal(
-        text,
-        is_org,
-        &rename::Renames::new(renames, format.into(), true),
-    )
-}
-
-/// A rename proposal and native reader coordinates from its same input parse.
-/// Merge allocation needs both; neither caller parses the input again.
-/// O(file bytes + projections), transient file-local data, no I/O.
-pub fn rename_described_proposal<'f>(
-    text: &str,
-    is_org: bool,
-    renames: &std::collections::HashMap<String, String>,
-    format: impl Into<RenameFormat<'f>>,
-) -> Result<
-    (RenameProposal, tine_text::doc::native::NativeDocument),
-    tine_text::text_trace::TraceError,
-> {
-    rename::described_proposal(
-        text,
-        is_org,
-        &rename::Renames::new(renames, format.into(), true),
-    )
-}
-
-/// [`rename_rewrite`] with the renames already keyed by `normalize(old)`.
-pub fn rename_rewrite_keyed<'f>(
-    text: &str,
-    is_org: bool,
-    renames: &std::collections::HashMap<String, String>,
-    file_name_format: impl Into<RenameFormat<'f>>,
-) -> String {
-    rename::rewrite_page(
-        text,
-        is_org,
-        &rename::Renames::new(renames, file_name_format.into(), false),
-        None,
-    )
-}
-
-/// [`rename_rewrite_keyed`] for one held block's raw body.
-/// `rewritten` records applied edits as [`rename_rewrite_recording`] does.
-pub fn rename_block_raw<'f>(
-    raw: &str,
-    is_org: bool,
-    renames: &std::collections::HashMap<String, String>,
-    file_name_format: impl Into<RenameFormat<'f>>,
-    rewritten: Option<&mut std::collections::HashSet<(String, String)>>,
-) -> String {
-    rename::rewrite_block(
-        raw,
-        is_org,
-        &rename::Renames::new(renames, file_name_format.into(), rewritten.is_some()),
-        rewritten,
-    )
-}
-
-/// [`rename_rewrite_keyed`] for a held page DTO's `pre_block`: its page
-/// properties. `rewritten` records applied edits as
-/// [`rename_rewrite_recording`] does.
-pub fn rename_pre_block<'f>(
-    pre: &str,
-    is_org: bool,
-    renames: &std::collections::HashMap<String, String>,
-    file_name_format: impl Into<RenameFormat<'f>>,
-    rewritten: Option<&mut std::collections::HashSet<(String, String)>>,
-) -> String {
-    rename::rewrite_pre_block(
-        pre,
-        is_org,
-        &rename::Renames::new(renames, file_name_format.into(), rewritten.is_some()),
-        rewritten,
-    )
-}
-
-/// Whether a held block or pre-block needs a rename write or an O7 report.
-/// Target-only sites (macro arguments, queries, Org file stems) may have no
-/// reference selecting their page; unspellable ones still need a report.
-/// Reuses the local rewrite walk and its spelling decisions, O(text bytes),
-/// without a page parse, graph scan or I/O.
-pub fn rename_target_needs_report_or_write(
-    raw: &str,
-    org: bool,
-    pre_block: bool,
-    pages: &std::collections::HashMap<String, String>,
-    format: RenameFormat<'_>,
-) -> bool {
-    let renames = rename::Renames::new(pages, format, false);
-    rename::target_needs_report_or_write(raw, org, pre_block, &renames)
-}
+pub use rename::{
+    rename_block_raw, rename_described_proposal, rename_pre_block, rename_proposal, rename_rewrite,
+    rename_rewrite_keyed, rename_rewrite_recording, rename_target_needs_report_or_write,
+    RenameProposal, Site, SiteKind, Unrealized,
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(crate) fn for_tests(names: FileNameFormat) -> RenameFormat<'static> {
+        RenameFormat::with_names(names, &crate::rename::TestQueryMacros)
+    }
+
+    fn read_bracket_link(rest: &str) -> Option<(&str, &str, usize)> {
+        let bytes = rest.as_bytes();
+        if bytes.first() != Some(&b'[') {
+            return None;
+        }
+        let label_end = rest.find(']')?;
+        if bytes.get(label_end + 1) != Some(&b'(') {
+            return None;
+        }
+        let url_start = label_end + 2;
+        let mut depth = 1usize;
+        let mut j = url_start;
+        while j < bytes.len() {
+            match bytes[j] {
+                b'(' => depth += 1,
+                b')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            j += 1;
+        }
+        if depth != 0 || j == url_start {
+            return None;
+        }
+        Some((&rest[1..label_end], &rest[url_start..j], j + 1))
+    }
+
+    fn as_block_ref(url: &str) -> Option<&str> {
+        url.trim()
+            .strip_prefix("((")
+            .and_then(|s| s.strip_suffix("))"))
+            .map(str::trim)
+    }
 
     /// CM step 2 batch 14 (S8 follow-up): OG `namespace-page?` excludes `./x`,
     /// `../x` and URLs, so such a name gives no namespace parents and no
@@ -290,7 +159,7 @@ mod tests {
             "https:/x/y",
         ] {
             assert_eq!(refs(name), [name], "{name}");
-            assert!(!tine_names::is_namespace_name(name), "{name}");
+            assert!(!crate::is_namespace_name(name), "{name}");
         }
         // OG's `url?` tests the origin, so these are namespaces.
         for name in [
@@ -302,7 +171,7 @@ mod tests {
             "C:/x/y",
             "blob:foo/bar",
         ] {
-            assert!(tine_names::is_namespace_name(name), "{name}");
+            assert!(crate::is_namespace_name(name), "{name}");
             assert!(refs(name).len() > 1, "{name}");
         }
     }
@@ -314,7 +183,7 @@ mod tests {
             raw,
             is_org,
             &[(from.to_owned(), to.to_owned())],
-            FileNameFormat::TripleLowbar,
+            for_tests(FileNameFormat::TripleLowbar),
         )
     }
 
@@ -322,7 +191,13 @@ mod tests {
     fn rename_in_block(raw: &str, from: &str, to: &str, is_org: bool) -> String {
         let mut map = std::collections::HashMap::with_capacity(1);
         map.insert(normalize(from), to.to_string());
-        rename_block_raw(raw, is_org, &map, FileNameFormat::TripleLowbar, None)
+        rename_block_raw(
+            raw,
+            is_org,
+            &map,
+            for_tests(FileNameFormat::TripleLowbar),
+            None,
+        )
     }
 
     /// The rewrite of a page whose text starts with page properties.
@@ -424,7 +299,7 @@ mod tests {
                 "tags:: #foo+bar, #foo., c++\n",
                 false,
                 &[("foo".into(), "New".into()), ("c++".into(), "Cpp".into())],
-                FileNameFormat::TripleLowbar,
+                for_tests(FileNameFormat::TripleLowbar),
             ),
             "tags:: #foo+bar, #New., Cpp\n"
         );
@@ -585,10 +460,10 @@ mod tests {
             let raw = format!("[[file:./pages/{old_stem}.org][page]]");
             let expected = format!(
                 "[[file:./pages/{}.org][page]]",
-                tine_names::encode_page_name(new_title, format)
+                crate::encode_page_name(new_title, format)
             );
             assert_eq!(
-                rename_block_raw(&raw, true, &renames, format, None),
+                rename_block_raw(&raw, true, &renames, for_tests(format), None),
                 expected
             );
         }
@@ -670,7 +545,7 @@ mod rename_site_tests {
             text,
             org,
             &[(from.to_owned(), to.to_owned())],
-            FileNameFormat::TripleLowbar,
+            tests::for_tests(FileNameFormat::TripleLowbar),
         )
     }
 
@@ -968,7 +843,7 @@ mod tql_near_seed_rename_tests {
                 raw,
                 false,
                 &renames,
-                tine_config::FileNameFormat::TripleLowbar
+                super::tests::for_tests(tine_config::FileNameFormat::TripleLowbar)
             ),
             "- {{tine-query @page and near(name in ([[Project archive]], [[Notes]]), 2)}}\n"
         );
