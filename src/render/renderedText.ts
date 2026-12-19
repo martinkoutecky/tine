@@ -65,6 +65,45 @@ const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?
 const noWrite = (text: string, span?: Span, fallbackSelector?: string) =>
   emit(text, { kind: "coarse", span, fallbackSelector, noWrite: true });
 
+function emitHtml(text: string, span: Span | undefined): string {
+  if (!collector || !text) return text;
+  let base = -1;
+  if (span && !collector.quarantined) {
+    const rb = collector.rawBytes(), tb = UTF8.encode(text);
+    if (span[1] - span[0] === tb.length) base = span[0];
+    else for (let i = Math.max(0, span[0]), end = Math.min(rb.length, span[1]) - tb.length; tb.length && i <= end; i++) {
+      if (tb.every((b, j) => rb[i + j] === b)) { if (base >= 0) { base = -1; break; } base = i; }
+    }
+  }
+  let i = 0, textStart = 0, byteOff = 0;
+  const flush = (end: number) => {
+    if (end <= textStart) return;
+    const seg = text.slice(textStart, end), len = UTF8.encode(seg).length;
+    if (base >= 0) coarse(seg, span, undefined, [base + byteOff, base + byteOff + len]);
+    else noWrite(seg, span);
+    byteOff += len;
+  };
+  while (i < text.length) {
+    if (text[i] === "<" && (text.startsWith("<!--", i) || (i + 1 < text.length && /[A-Za-z/?!]/.test(text[i + 1])))) {
+      flush(i);
+      let end = text.length;
+      if (text.startsWith("<!--", i)) { const close = text.indexOf("-->", i + 4); if (close >= 0) end = close + 3; }
+      else for (let j = i + 2, q = ""; j < text.length; j++) {
+        const ch = text[j];
+        if (q) { if (ch === q) q = ""; } else if (ch === '"' || ch === "'") q = ch; else if (ch === ">") { end = j + 1; break; }
+      }
+      const tag = text.slice(i, end);
+      noWrite(tag, span);
+      byteOff += UTF8.encode(tag).length;
+      i = textStart = end;
+      continue;
+    }
+    i++;
+  }
+  flush(text.length);
+  return text;
+}
+
 function footnoteNameSpan(span: Span | undefined, name: string): Span | undefined {
   if (!collector || !span || !name) return undefined;
   const rb = collector.rawBytes(), len = UTF8.encode(name).length;
@@ -303,7 +342,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         out += body ? emit(s.text, { kind: "plain", span: body }) : noWrite(s.text, s.span);
         break;
       }
-      case "inline_html": if (!o) return p!.inline_html(context!, s); out += coarse(s.text, s.span); break;
+      case "inline_html": if (!o) return p!.inline_html(context!, s); out += emitHtml(s.text, s.span); break;
       case "target": if (!o) return p!.target(context!, s); out += coarse(s.text, s.span); break;
       case "break":
       case "hardbreak": if (!o) return p!.br(context!, s); out += noWrite("\n", s.span); break;
@@ -449,7 +488,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     }
     case "hr": return o ? [noWrite("---", b.span)] : p!.hr(context!, b);
     case "displayed_math": return o ? noWrite(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
-    case "raw_html": return o ? coarse(b.text, b.span).split("\n") : p!.raw_html(context!, b);
+    case "raw_html": return o ? emitHtml(b.text, b.span).split("\n") : p!.raw_html(context!, b);
     case "latex_env": return o ? noWrite(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
     case "footnote_def": return o ? [noWrite("[") + coarse(b.name, b.span, ":scope > .footnote-ref:first-child", footnoteNameSpan(b.span, b.name)) + noWrite("] ") + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
     case "hiccup": return o ? [coarse(b.v, b.span)] : p!.hiccup(context!, b);

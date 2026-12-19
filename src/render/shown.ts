@@ -1,5 +1,5 @@
 import { isCalcLang, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
-import { isQuotedPagePropertyValue, propertyKeyNorm } from "./block";
+import { propertyKeyNorm } from "./block";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { blockRegions } from "./parse";
@@ -369,7 +369,7 @@ export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; r
 export type FindAnchor =
   | { kind: "plain-bytes"; byteStart: number; byteEnd: number; coarse?: { span: Span; localOrdinal: number; localCount: number } }
   | { kind: "coarse-span"; span: Span; localOrdinal: number; localCount: number; fallbackSelector?: string }
-  | { kind: "chrome"; selector: string; localOrdinal: number; prop?: { key: string; value: string; rowOrdinal: number; unique: boolean; topLevel: boolean } }
+  | { kind: "chrome"; selector: string; localOrdinal: number; prop?: { key: string; value: string; rowOrdinal: number; unique: boolean } }
   | { kind: "mixed" };
 export interface BlockFindModel { readonly raw: string; readonly format: Format; readonly text: string; readonly pieces: readonly RenderedPiece[] }
 export interface ProducedOccurrence {
@@ -411,7 +411,7 @@ function legacyPropertyAndLabelOccurrences(
 ): { source: WritableSourceRange | null; anchor: FindAnchor } {
   const p = model.pieces[pieceIdx];
   if (p.meta.kind !== "legacy-property") return { source: null, anchor: { kind: "mixed" } };
-  const { key, value, topLevel } = p.meta, relStart = hit.start - p.start, relEnd = hit.end - p.start, valOff = key.length + 3;
+  const { key, value } = p.meta, relStart = hit.start - p.start, relEnd = hit.end - p.start, valOff = key.length + 3;
   if (relEnd <= key.length) return { source: null, anchor: { kind: "chrome", selector: ".block-properties .prop-key", localOrdinal: nextOrd("h:.block-properties .prop-key") } };
   if (relStart < valOff) return { source: null, anchor: { kind: "mixed" } };
   if (!cache.verified) {
@@ -440,7 +440,7 @@ function legacyPropertyAndLabelOccurrences(
   const vp = cache.verified.get(pieceIdx);
   const anchor: FindAnchor = {
     kind: "chrome", selector: ".block-properties .prop-value", localOrdinal: nextOrd("h:.block-properties .prop-value"),
-    prop: { key, value, rowOrdinal: nextOrd(`pv:${pieceIdx}`), unique: !!vp?.unique, topLevel: !!topLevel },
+    prop: { key, value, rowOrdinal: nextOrd(`pv:${pieceIdx}`), unique: !!vp?.unique },
   };
   if (!vp) return { source: null, anchor };
   const byteStart = vp.startByte + stepUtf8(value, vp, relStart - valOff), byteEnd = vp.startByte + stepUtf8(value, vp, relEnd - valOff);
@@ -631,7 +631,7 @@ export function findRootRanges(
 
 /** Sole owner of single-Replace write right: grants any occurrence whose drawn text proves equal to its written text. */
 export function proveSingleSource(
-  root: HTMLElement | null, blockId: string, format: Format,
+  root: HTMLElement | null, blockId: string,
   match: { source: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor?: FindAnchor },
   findSpans: (text: string) => { start: number; end: number }[],
 ): WritableSourceRange | null {
@@ -650,11 +650,8 @@ export function proveSingleSource(
     const drawn = els.flatMap(e => { const t = findParts(e).text; return findSpans(t).map(h => t.slice(h.start, h.end)); });
     return els.length && drawn.length === c.localCount && drawn[c.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
   }
-  if (anchor.kind !== "chrome" || !anchor.prop?.unique) return null;
-  const { key, value, rowOrdinal, topLevel } = anchor.prop;
-  if (!spanBacked || (topLevel && root!.classList.contains("sheet-cell-body"))) {
-    return isQuotedPagePropertyValue(value) || renderedBlockText(value, format, renderedTextOptions) === value ? source : null;
-  }
+  if (anchor.kind !== "chrome" || !anchor.prop?.unique || !spanBacked) return null;
+  const { key, value, rowOrdinal } = anchor.prop;
   const slot = ownSel(root!, anchor.selector).flatMap(el => findSpans(findParts(el).text).map((_, inRow) => ({ el, inRow })))[anchor.localOrdinal];
   const pk = slot?.el.closest(".prop")?.querySelector<HTMLElement>(".prop-key");
   return slot && slot.inRow === rowOrdinal && pk && propertyKeyNorm(findParts(pk).text.trim()) === propertyKeyNorm(key) && findParts(slot.el).text === value ? source : null;

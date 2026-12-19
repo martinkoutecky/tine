@@ -130,6 +130,10 @@ describe("one-producer replace: only what find counts, only proven content range
       .toEqual({ raw: "TODO foo", replaced: 0, skipped: 1 });
     expect(replaceOneBlock("> [!NOTE] title\n> body", "NOTE", "X"))
       .toEqual({ raw: "> [!NOTE] title\n> body", replaced: 0, skipped: 1 });
+    expect(replaceOneBlock("<span>needle</span> needle", "span", "X"))
+      .toEqual({ raw: "<span>needle</span> needle", replaced: 0, skipped: 2 });
+    expect(replaceOneBlock("<span>needle</span> needle", "needle", "X"))
+      .toEqual({ raw: "<span>X</span> X", replaced: 2, skipped: 0 });
   });
 });
 

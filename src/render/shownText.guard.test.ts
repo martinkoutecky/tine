@@ -82,6 +82,7 @@ it("reads loaded Find text through the one reduction, with no forwarder or secon
   expect(findPolicy(replace)).toBe(false);
   const loaded = shown.slice(shown.indexOf("const renderedTextOptions"), shown.indexOf("type Slot"));
   expect(loaded.match(/\brenderedBlockText\(/g)).toHaveLength(1);
+  expect(shown.match(/\brenderedBlockText\(/g)).toHaveLength(1);
   expect(/resolve|true/.test(loaded)).toBe(false);
   // Planted negatives.
   expect(forwards('export { findParts } from "./shown";')).toBe(true);

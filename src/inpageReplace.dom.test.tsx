@@ -237,7 +237,8 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
               // SheetTitle's AstBody omits property chips (columns hold them), so k=1 never shifts onto body prose.
               expect(activeRange, `${c.name} (${mode})`).toBeUndefined();
             }
-            if (c.singleExpected) {
+            const canSingle = c.singleExpected && (c.selector !== ".prop-value" || mode === "read");
+            if (canSingle) {
               expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 1, skipped: 0 });
               expect(doc.byId.a.raw, `${c.name} single (${mode})`).toBe(c.singleExpected);
               expect(undo()).toBe(true);
@@ -245,7 +246,7 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
               await frame();
               await refreshInPageFindHighlights();
             } else {
-              // Non-span-backed constructs refuse single Replace so single Replace never writes a mismatched occurrence.
+              // Non-span-backed or undrawn constructs refuse single Replace so single Replace never writes a mismatched occurrence.
               expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
               expect(doc.byId.a.raw, `${c.name} single (${mode})`).toBe(c.raw);
             }
@@ -381,10 +382,15 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       const { dispose } = await mountAndFind(raw, "needle", mode);
       try {
         await refreshInPageFindHighlights();
-        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
-        expect(doc.byId.a.raw).toBe('key:: "X, x"');
-        expect(undo()).toBe(true);
-        expect(doc.byId.a.raw).toBe(raw);
+        if (mode === "read") {
+          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw).toBe('key:: "X, x"');
+          expect(undo()).toBe(true);
+          expect(doc.byId.a.raw).toBe(raw);
+        } else {
+          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw).toBe(raw);
+        }
         expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 0 });
         expect(doc.byId.a.raw).toBe('key:: "X, x"');
       } finally {
@@ -497,14 +503,20 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
             await frame();
             await refreshInPageFindHighlights();
             const activeRange = registry.get("tine-find-active")?.[0];
+            const drawnProp = c.selector !== ".prop-value" || mode === "read" || (mode === "title" && !!c.inTitle);
             if (mode === "read" || (mode === "title" && c.inTitle)) {
               expect(activeRange?.toString().toLowerCase(), `${c.name} (${mode}) highlight`).toBe(c.query.toLowerCase());
               expect(activeRange!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode}) selector`).not.toBeNull();
             }
-            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
-            expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
-            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
-            expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+            if (drawnProp) {
+              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+              expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+              expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+            } else {
+              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) refused`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged`).toBe(c.raw);
+            }
           } finally {
             endEdit("blur");
             setInPageFindQuery("");
@@ -957,6 +969,90 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       }
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses single Replace on property values with links or tags in Edit mode and sheet cells (Round 8 F3)", async () => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+
+    const cases = [
+      { name: "page link in property value", raw: "body\nkey:: [[needle]], needle" },
+      { name: "tag in property value", raw: "body\nkey:: #needle needle" },
+      { name: "standalone page link property", raw: "key:: [[needle]], needle" },
+      { name: "standalone tag property", raw: "key:: #needle needle" },
+    ];
+    for (const mode of ["edit", "title"] as const) {
+      for (const c of cases) {
+        const { dispose } = await mountAndFind(c.raw, "needle", mode);
+        try {
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged`).toBe(c.raw);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    }
+  });
+
+  it("refuses rewriting HTML tag names, attributes, and URLs on Replace All and single Replace while keeping HTML text writable (Round 8 F6)", async () => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+
+    const refused = [
+      { name: "leading raw html span tag", raw: "<span>needle</span> needle", query: "span", skipped: 2 },
+      { name: "inline html span tag", raw: "a <span>x</span> b", query: "span", skipped: 2 },
+      { name: "raw html div tag", raw: "text\n<div>x</div>", query: "div", skipped: 2 },
+      { name: "inline html anchor href", raw: 'a <a href="https://needle.com">x</a> b', query: "needle", skipped: 1 },
+      { name: "raw html class attribute", raw: 'text\n<div class="needle">x</div>', query: "needle", skipped: 1 },
+      { name: "raw html quoted attr with >", raw: 'text\n<span title="a>b">needle</span>', query: "b", skipped: 1 },
+      { name: "inline html comment", raw: "a <!-- span --> needle b", query: "span", skipped: 1 },
+    ];
+    for (const mode of ["read", "edit", "title"] as const) {
+      for (const c of refused) {
+        const { dispose } = await mountAndFind(c.raw, c.query, mode);
+        try {
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} single raw (${mode})`).toBe(c.raw);
+          expect(replaceAllInPageFindMatches("X"), `${c.name} all (${mode})`).toEqual({ replaced: 0, skipped: c.skipped, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.raw);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    }
+
+    // HTML text content stays writable while tag names and URLs in the same element are skipped.
+    for (const [raw, query, expected, replaced, skipped] of [
+      ["<span>needle</span> needle", "needle", "<span>X</span> X", 2, 0],
+      ['text\n<span title="a>b">needle</span>', "needle", 'text\n<span title="a>b">X</span>', 1, 0],
+      ['a <a href="https://needle.com">needle</a> b', "needle", 'a <a href="https://needle.com">X</a> b', 1, 1],
+      ["text\n  <div>needle</div>", "needle", "text\n  <div>X</div>", 1, 0],
+    ] as const) {
+      const { dispose } = await mountAndFind(raw, query, "read");
+      try {
+        await refreshInPageFindHighlights();
+        expect(replaceAllInPageFindMatches("X"), raw).toEqual({ replaced, skipped });
+        expect(doc.byId.a.raw, raw).toBe(expected);
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        dispose();
+      }
     }
   });
 });

@@ -569,7 +569,7 @@ export function inPageFindActiveMatch(): InPageFindMatch | undefined {
   const kind = match.surfaceId ? "surface" : match.dom ? "display" : "outline";
   let root: HTMLElement | null = null;
   if (typeof document !== "undefined") for (const el of matchElements(match)) if ((root = findContentRoot(el, kind) || null)) break;
-  const singleSource = proveSingleSource(root, match.blockId, formatForBlock(match.blockId), match, text => findTextOccurrences(text, q, searchRemoveAccents()));
+  const singleSource = proveSingleSource(root, match.blockId, match, text => findTextOccurrences(text, q, searchRemoveAccents()));
   return singleSource ? { ...match, singleSource } : match;
 }
 
