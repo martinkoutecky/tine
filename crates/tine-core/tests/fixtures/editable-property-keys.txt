@@ -4,7 +4,8 @@
 # Rust readers `doc::parse_property_line` and `logbook::is_md_property_line`).
 # `+key` must be accepted and read back by every reader; `-key` must be refused
 # by the panel because at least one Tine reader would not find it again.
-# The rule: Unicode letters, marks and numbers, plus `_`, `.`, `/` and `-`.
+# The rule: OG valid-property-name? (`property_keys::block_property_key_formats`),
+# enforced across block, page and window property writers (M1 key-admission).
 +status
 +Status
 +owner
@@ -21,14 +22,16 @@
 +é
 +a/b
 +a.b
++a'b
++a+b
 +logseq.order-list-type
 -
 -a b
 -a:b
 -a::b
 -#tag
--a'b
--a+b
+-a/b/c
+-a/2
 -[[x]]
 - a
 -a 

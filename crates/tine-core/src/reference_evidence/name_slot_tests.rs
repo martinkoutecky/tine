@@ -309,7 +309,7 @@ fn reader_name_extents_and_nesting_come_from_the_same_projection() {
 fn escaped_name_runs_keep_all_native_bytes() {
     for raw in [
         r"[[New\\\\Tail]]",
-        r"[**New\\\\Tail**](file:x.md)",
+        r"[New\\\\Tail](file:x.md)",
         r"tags:: New\\\\Tail, Other",
     ] {
         let block = DocBlock::new(raw);
@@ -321,6 +321,11 @@ fn escaped_name_runs_keep_all_native_bytes() {
             .unwrap();
         assert_eq!(&raw[r.slot.run().unwrap().clone()], r"New\\\\Tail");
     }
+    // M6b (OG first-label-value): formatted file-link labels are not page references.
+    assert!(DocBlock::new(r"[**New\\\\Tail**](file:x.md)")
+        .read_for_rename()
+        .explicit
+        .is_empty());
 }
 
 #[test]

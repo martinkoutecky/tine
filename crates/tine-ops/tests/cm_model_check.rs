@@ -1093,7 +1093,29 @@ fn plain_markdown_labels_pass_the_model_check() {
 
 #[test]
 fn formatted_markdown_labels_pass_the_model_check() {
-    label_spellings("- [**", "**](file:x.md)\n", false);
+    let _guard = crate::integration_lock();
+    // Formatted file-link labels are not page references (matching backlinks and OG).
+    let before = "- [**Old**](file:x.md)\n";
+    let (root, store) = fixture(
+        "check-formatted-md-label",
+        &[("pages/Old.md", "- source\n"), ("pages/r.md", before)],
+    );
+    let app_data = tempfile::tempdir().unwrap();
+    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let report = rename_page_as(
+        &store,
+        &host,
+        "Old",
+        "New",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(report.outcome, RenameOutcome::Renamed);
+    assert!(report.site_exceptions.is_empty());
+    assert_eq!(fs::read_to_string(root.join("pages/r.md")).unwrap(), before);
 }
 
 #[test]
@@ -1113,12 +1135,36 @@ fn org_labels_pass_the_model_check() {
 
 #[test]
 fn emphasized_org_labels_pass_the_model_check() {
-    label_spellings("* h [[file:x.org][*", "*]]\n", true);
+    let _guard = crate::integration_lock();
+    // Emphasized Org file-link labels are not page references (matching backlinks and OG).
+    let before = "* h [[file:x.org][*Old*]]\n";
+    let (root, store) = fixture(
+        "check-formatted-org-label",
+        &[("pages/Old.md", "- source\n"), ("pages/r.org", before)],
+    );
+    let app_data = tempfile::tempdir().unwrap();
+    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let report = rename_page_as(
+        &store,
+        &host,
+        "Old",
+        "New",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(report.outcome, RenameOutcome::Renamed);
+    assert!(report.site_exceptions.is_empty());
+    assert_eq!(
+        fs::read_to_string(root.join("pages/r.org")).unwrap(),
+        before
+    );
 }
 
-/// A split name has no contiguous replacement run: O7 leaves and reports
-/// it while admitting the rename. Spaces around a requested name are trimmed
-/// by the existing name-request boundary, before either writer or check.
+/// Formatted/split file-link labels are not page references (matching backlinks
+/// and OG), so a rename leaves them untouched without reporting an exception.
 #[test]
 fn unspellable_labels_are_left_and_reported_by_the_transaction() {
     let _guard = crate::integration_lock();
@@ -1145,12 +1191,11 @@ fn unspellable_labels_are_left_and_reported_by_the_transaction() {
         .unwrap();
         assert!(root.join("pages/New.md").exists());
         assert_eq!(fs::read_to_string(root.join(path)).unwrap(), before);
-        let [site] = report.site_exceptions.as_slice() else {
-            panic!("{:?}", report.site_exceptions)
-        };
-        assert_eq!(site.path, path);
-        assert_eq!(site.kind, tine_names::refs::SiteKind::Link);
-        assert_eq!(site.disposition, tine_ops::pages::Disposition::Unspellable);
+        assert!(
+            report.site_exceptions.is_empty(),
+            "{:?}",
+            report.site_exceptions
+        );
     }
 }
 
@@ -1360,15 +1405,15 @@ fn macro_file_labels_share_the_name_run_and_keep_the_macro_guard() {
     for (org, before, new_text, guarded_text) in [
         (
             false,
-            "- {{renderer [**Old**](file:Old.md)}}\n- [[Old]]\n",
-            "- {{renderer [**New**](file:Old.md)}}\n- [[New]]\n",
-            "- {{renderer [**Old**](file:Old.md)}}\n- [[bad}name]]\n",
+            "- {{renderer [Old](file:Old.md)}}\n- [[Old]]\n",
+            "- {{renderer [New](file:Old.md)}}\n- [[New]]\n",
+            "- {{renderer [Old](file:Old.md)}}\n- [[bad}name]]\n",
         ),
         (
             true,
-            "* {{renderer [[file:Old.org][*Old*]]}}\n* [[Old]]\n",
-            "* {{renderer [[file:Old.org][*New*]]}}\n* [[New]]\n",
-            "* {{renderer [[file:Old.org][*Old*]]}}\n* [[bad}name]]\n",
+            "* {{renderer [[file:Old.org][Old]]}}\n* [[Old]]\n",
+            "* {{renderer [[file:Old.org][New]]}}\n* [[New]]\n",
+            "* {{renderer [[file:Old.org][Old]]}}\n* [[bad}name]]\n",
         ),
     ] {
         for (to, expected, exceptions) in [("New", new_text, 0), ("bad}name", guarded_text, 1)] {
@@ -1424,10 +1469,8 @@ fn a_damaged_labels_actual_name_is_refused_before_writing() {
     let new = format!("New{BUG}");
     for (prefix, suffix, org) in [
         ("- [", "](file:x.md)\n", false),
-        ("- [**", "**](file:x.md)\n", false),
         ("- ![", "](file:x.md)\n", false),
         ("* h [[file:x.org][", "]]\n", true),
-        ("* h [[file:x.org][*", "*]]\n", true),
     ] {
         let src = format!("pages/{old}.md");
         let path = if org { "pages/r.org" } else { "pages/r.md" };

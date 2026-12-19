@@ -560,10 +560,14 @@ fn a_markdown_file_link_label_is_respelled_with_its_formatting() {
     for (before, after) in [
         ("- [Old](file:x.md)\n", "- [New](file:x.md)\n"),
         ("- [Old](../pages/x.md)\n", "- [New](../pages/x.md)\n"),
-        ("- [**Old**](file:x.md)\n", "- [**New**](file:x.md)\n"),
     ] {
         case("Old", "New", before, after, before, MD);
     }
+    // M6b (OG first-label-value / lsdoc::refs): a formatted file-link label is
+    // not a page reference, so rename leaves it intact.
+    let formatted = "- [**Old**](file:x.md)\n";
+    assert_eq!(written("Old", "New", formatted, MD), formatted);
+    assert!(accepts("Old", "New", formatted, formatted, MD));
 }
 
 /// A name split by markup in a Markdown file-link label (`O**ld**`) has no

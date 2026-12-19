@@ -90,60 +90,29 @@ pub(super) fn link(
     if !label_name {
         return NameSlot::whole(extent);
     }
-    fn runs(
-        nodes: &[Inline],
-        name: &str,
-        mapper: SpanMapper,
-        raw: &str,
-        found: &mut Vec<Range<usize>>,
-    ) {
-        let len = raw.len();
-        for node in nodes {
-            match node {
-                Inline::Plain {
-                    text,
-                    span: Some(span),
-                    ..
-                } if text == name => {
-                    if let Some(range) = mapper.map(span, len) {
-                        found.push(range);
-                    }
-                }
-                Inline::Code {
-                    text,
-                    span: Some(span),
-                    ..
-                }
-                | Inline::Verbatim {
-                    text,
-                    span: Some(span),
-                    ..
-                } if text == name => {
-                    if let Some(range) = mapper.map(span, len) {
-                        let source = &raw[range.clone()];
-                        let mut matches = source.match_indices(text);
-                        if let (Some((at, _)), None) = (matches.next(), matches.next()) {
-                            found.push(range.start + at..range.start + at + text.len());
-                        }
-                    }
-                }
-                Inline::Emphasis { children, .. }
-                | Inline::Subscript { children, .. }
-                | Inline::Superscript { children, .. } => runs(children, name, mapper, raw, found),
-                _ => {}
-            }
+    let (span, exact, text) = match label.first() {
+        Some(Inline::Plain { text, span, .. }) => (span, true, text.as_str()),
+        Some(Inline::Code { text, span, .. } | Inline::Verbatim { text, span, .. }) => {
+            (span, false, text.as_str())
         }
-    }
-    let mut found = Vec::new();
-    runs(label, &reference.name, mapper, raw, &mut found);
-    let run = if found.len() == 1 { found.pop() } else { None };
-    NameSlot {
-        extent,
-        nested: false,
-        encoding: false,
-        in_macro: false,
-        label: Some(Box::new(LabelRun(run))),
-    }
+        _ => (&None, false, ""),
+    };
+    let run = (text == reference.name)
+        .then(|| span.as_ref().and_then(|s| mapper.map(s, raw.len())))
+        .flatten()
+        .and_then(|r| {
+            if exact {
+                return Some(r);
+            }
+            let mut m = raw[r.clone()].match_indices(text);
+            match (m.next(), m.next()) {
+                (Some((at, _)), None) => Some(r.start + at..r.start + at + text.len()),
+                _ => None,
+            }
+        });
+    let mut slot = NameSlot::whole(extent);
+    slot.label = Some(Box::new(LabelRun(run)));
+    slot
 }
 
 /// Name intervals, rather than node intervals, decide nesting. The equal

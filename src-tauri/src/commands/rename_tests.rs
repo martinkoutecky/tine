@@ -601,9 +601,9 @@ fn real_merge_refusals_name_the_source_or_survivor_and_preserve_both_files() {
         ),
         (
             "- source\n",
-            "- title:: other\n",
+            "alias:: #a\\_b\n- target\n",
             "md",
-            "survivorIdentity",
+            "aliasSpelling",
             "target",
         ),
     ] {
