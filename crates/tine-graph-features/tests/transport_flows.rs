@@ -149,11 +149,11 @@ fn asset_path_import_read_and_trash_summary_keep_one_file_semantics() {
     let _integration_guard = crate::integration_lock();
     let fixture = Fixture::new();
     let store = fixture.store();
-    let source = fixture.0.with_extension("source.bin");
+    let source = fixture.0.with_extension("source.pdf");
     std::fs::write(&source, b"media").unwrap();
     let name = assets::choose_import_name(
         source.file_name().and_then(|name| name.to_str()),
-        Some("kept.bin"),
+        Some("kept.pdf"),
     )
     .unwrap();
     let name = assets::import_asset(
@@ -165,7 +165,7 @@ fn asset_path_import_read_and_trash_summary_keep_one_file_semantics() {
         },
     )
     .unwrap();
-    assert_eq!(name, "kept.bin");
+    assert_eq!(name, "kept.pdf");
     const TEST_ASSET_MAX_BYTES: u64 = 5;
     assert_eq!(
         assets::read_asset(&store, &name, TEST_ASSET_MAX_BYTES).unwrap(),
@@ -177,7 +177,7 @@ fn asset_path_import_read_and_trash_summary_keep_one_file_semantics() {
         std::fs::canonicalize(&fixture.0)
             .unwrap()
             .join("assets")
-            .join("kept.bin")
+            .join("kept.pdf")
     );
     assert_eq!(
         assets::choose_import_name(
@@ -188,6 +188,7 @@ fn asset_path_import_read_and_trash_summary_keep_one_file_semantics() {
         "bad asset name"
     );
     assets::trash_asset(&store, &name).unwrap();
+    // A known asset type: only those empty with "Empty asset trash" (pagehost unit 2 F3).
     let stats = assets::asset_trash_stats(&store).unwrap();
     assert_eq!((stats.count, stats.bytes), (1, 5));
     std::fs::remove_file(source).unwrap();
