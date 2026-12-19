@@ -77,6 +77,9 @@ export function readSizeCounts(root) {
   delete baseline["src/components/Block.tsx"];
   baseline["src/pdf/view/PdfViewer.tsx"] = baseline["src/components/PdfViewer.tsx"];
   delete baseline["src/components/PdfViewer.tsx"];
+  // Render home (12/19): the render unit moved into crates/tine-render.
+  baseline["crates/tine-render/src/render.rs"] = baseline["crates/tine-graph-features/src/render.rs"];
+  delete baseline["crates/tine-graph-features/src/render.rs"];
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, lines(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }
