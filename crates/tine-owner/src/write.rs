@@ -20,11 +20,10 @@ use tine_store::{
     feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
     StoreError, WholeGraph, Why,
 };
-use tine_text::authored::{AuthoredId, IdOperand};
-use tine_text::block_regions::{self, block_ids, BlockRegions};
+use tine_text::authored::IdOperand;
+use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
-use tine_text::property_keys::normalized_property_key_eq;
 
 use crate::claimants::{resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
@@ -865,7 +864,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
             // text; a key the text names replaces its retained row in the join.
             let joined = set_text_with_policy(&old, org, &new_text, &HidePolicy::All)
                 .map_err(|e| kernel_refused(page, e))?;
-            if let Some(msg) = bad_edit_id(&old, &current, &joined, org) {
+            if let Some(msg) = bad_edit_id(&current, &joined, org) {
                 return Err(refused("identity-change", Some(page), msg));
             }
             let transitioned = tine_text::logbook::apply_edit_transition_at(
@@ -1095,41 +1094,27 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
 
 /// Raw CLI reads may be sent back verbatim. A copied buffer from another block
 /// must not silently replace, add, blank, or drop an authored identity.
-fn bad_edit_id(old: &str, cur: &BlockRegions, joined: &str, org: bool) -> Option<String> {
-    let id = match AuthoredId::of_regions(cur) {
-        Some(id) => id.as_str().to_owned(),
-        None if cur.id.is_some() => block_ids(old, org).into_iter().next()?,
-        None => return None,
-    };
-    let (want, after) = (IdOperand::handle(&id), block_regions::parse(joined, org));
-    // A blank `id::` row the block already had may come back unchanged (review 17e5bca1e F1); a new one may not.
-    let is_blank_id = |p: &&block_regions::Property| {
-        p.primary && normalized_property_key_eq(&p.key, "id") && p.value.trim().is_empty()
-    };
-    let mut kept_blank = cur.properties.iter().filter(is_blank_id).count();
-    let bad = after.properties.iter().find(|p| {
-        p.primary && normalized_property_key_eq(&p.key, "id") && {
-            let v = p.value.trim();
-            if v.is_empty() {
-                let new = kept_blank == 0;
-                kept_blank = kept_blank.saturating_sub(1);
-                new
-            } else {
-                !want.matches_authored(v) && !block_ids(old, org).contains(&v.to_lowercase())
-            }
-        }
-    });
-    // The first non-blank primary id row must be the block's id: a blank row the block already had may stand
-    // before it (review 2211ce6c3 F1).
-    let first = block_ids(joined, org).into_iter().next();
-    (bad.is_some() || first.is_none_or(|v| !want.matches_authored(&v))).then(|| {
-        let s = bad.map_or("", |p| p.value.trim());
+fn bad_edit_id(cur: &BlockRegions, joined: &str, org: bool) -> Option<String> {
+    let old: Vec<&str> = cur.primary_id_rows().collect();
+    let id = old.iter().copied().find(|v| !v.is_empty())?;
+    let (want, after_regions) = (IdOperand::handle(id), block_regions::parse(joined, org));
+    let after: Vec<&str> = after_regions.primary_id_rows().collect();
+    let eq = |(a, b): (&&str, &&str)| IdOperand::handle(*a).matches_authored(b);
+    let ok = (after.len() == old.len() && old.iter().zip(&after).all(eq))
+        || (!after.is_empty() && after.iter().all(|v| want.matches_authored(v)));
+    (!ok).then(|| {
+        let s = after
+            .iter()
+            .copied()
+            .find(|v| !want.matches_authored(v))
+            .unwrap_or("");
         format!("block.edit refuses to replace existing id {id} with supplied id {s}")
     })
 }
 
 #[cfg(test)]
 mod tests {
+    mod id_row_model_tests;
     mod page_refusal_tests;
 
     #[test]
