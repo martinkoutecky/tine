@@ -13,7 +13,7 @@ import { readEdnOptions } from "../render/edn";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { paletteCommands, installKeybindings } from "../keybindings";
+import { paletteCommands, installKeybindings } from "../actions/keybindings";
 import type { RefGroup } from "../types";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));

@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "./facets";
 import { initParser } from "./parse";
 import { endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";

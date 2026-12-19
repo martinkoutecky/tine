@@ -23,7 +23,6 @@ use persistent::{EntryList, Pages};
 use tine_text::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
-pub(crate) mod file_source;
 pub(crate) mod fileless_names;
 #[cfg(any(test, feature = "test-faults"))]
 pub(crate) mod index_oracle;
@@ -31,11 +30,12 @@ pub(crate) mod index_oracle;
 pub(crate) mod index_oracle_tests;
 #[cfg(test)]
 mod md_fidelity_corpus_tests;
+pub(crate) mod memory_graph;
 pub(crate) mod namespace_parents;
 mod page_icons;
 mod page_identity;
 pub(crate) mod page_parse;
-pub(crate) use file_source::FileSource;
+pub(crate) use memory_graph::FileSource;
 mod path_membership;
 pub(crate) mod referenced_names;
 mod template_names;
@@ -227,7 +227,7 @@ pub(crate) fn read_parse_input_in<'a>(
     source: &'a FileSource,
     path: &Path,
 ) -> io::Result<std::borrow::Cow<'a, str>> {
-    if let Some(text) = source.memory_parse_text(path) {
+    if let Some(text) = memory_graph::memory_parse_text(source, path) {
         return text;
     }
     let (bytes, _) = read_parse_bytes_in(source, path)?;
@@ -238,7 +238,7 @@ pub(crate) fn read_parse_input_in<'a>(
 
 /// The bytes of `path` in `source`, and its length when it was opened.
 pub(crate) fn read_parse_bytes_in(source: &FileSource, path: &Path) -> io::Result<(Vec<u8>, u64)> {
-    let mut opened = source.open(path)?;
+    let mut opened = memory_graph::open(source, path)?;
     let bytes = read_parse_reader(&mut opened.reader, opened.len)?;
     Ok((bytes, opened.len))
 }
@@ -2843,7 +2843,7 @@ impl Graph {
     /// A graph over `source` under the config it holds at
     /// `logseq/config.edn`: the one config read of a graph open.
     fn open_from(root: PathBuf, source: FileSource) -> Graph {
-        let path = root.join(file_source::CONFIG_FILE);
+        let path = root.join(memory_graph::CONFIG_FILE);
         let (config, problem, config_source) = read_config_at(&source, &path, false)
             .expect("a read that keeps no previous config answers");
         let journal_format = config.journal_format();
@@ -3952,7 +3952,7 @@ impl Graph {
         // (which could expose an arbitrary file outside the graph), and recheck
         // canonical containment immediately before the read to close rename /
         // symlink-swap races between directory scanning and reconciliation.
-        match self.source.graph_file(&self.root, path) {
+        match memory_graph::graph_file(&self.source, &self.root, path) {
             Ok(true) => {}
             Ok(false) => return SyncFileResult::Excluded,
             Err(error) => return SyncFileResult::ReadFailed(error),

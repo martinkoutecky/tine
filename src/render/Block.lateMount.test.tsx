@@ -9,7 +9,7 @@ import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { backend } from "../backend";
 import { applySidebarSession, setRightSidebar, rightSidebarOpen } from "../ui";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";
 
 const cleanups: (() => void)[] = [];

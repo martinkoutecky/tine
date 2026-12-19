@@ -1,5 +1,5 @@
 import { dslBlockHits } from "./blockHits";
-import { focusOnMount } from "../focusOnMount";
+import { focusOnMount } from "../actions";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
 import { Rich } from "../i18n/Rich";

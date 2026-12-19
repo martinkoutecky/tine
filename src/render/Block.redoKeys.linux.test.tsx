@@ -11,7 +11,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import type { ShortcutBinding } from "../ipc.gen";
 import { Block } from "./BlockView";
 

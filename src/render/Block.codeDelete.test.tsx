@@ -3,13 +3,13 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";
 import { node, pageByName, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeContextMenu, contextMenu } from "../ui";
 import { Block } from "./BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 
 beforeAll(initParser);
 afterEach(() => { endEdit("page-navigation"); closeContextMenu(); resetStore(); document.body.innerHTML = ""; });

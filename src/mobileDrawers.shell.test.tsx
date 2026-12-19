@@ -9,7 +9,7 @@ import {
 import { activeDrawer, rightSidebarOpen, setLeftSidebarOpen, setRightSidebarOpen, sidebarOpen } from "./ui";
 import { takeDrawerOpener } from "./mobileDrawers";
 import { mobileDrawerMode } from "./navigation/viewportClass";
-import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
+import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
 
 type MediaListener = EventListenerOrEventListenerObject;
 

@@ -4,7 +4,7 @@ import { backend } from "../../backend";
 import { ShareDialog, SHARE_REVIEW_DEBOUNCE_MS } from "./ShareDialog";
 import { closeQueryExport, queryExportRequest } from "../../ui";
 import { closeQuickShare, closeShareDialog, openShareDialog, queryExportAfter, quickShareDefinition, quickShareRequest, shareTarget } from "../../shareState";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { toasts, setToasts } from "../../toasts";
 
 const doc = vi.hoisted(() => ({
@@ -211,7 +211,7 @@ it("closes on Escape through the transient layer and traps Tab inside the dialog
   const root = await open({ page: "Project" });
   const dialog = root.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog.getAttribute("aria-modal")).toBe("true");
-  const { dismissTopTransient } = await import("../../transientLayers");
+  const { dismissTopTransient } = await import("../../actions/transientLayers");
   expect(dismissTopTransient("escape")).toBe(true);
   expect(shareTarget()).toBeNull();
 });

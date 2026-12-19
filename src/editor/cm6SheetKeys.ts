@@ -1,8 +1,7 @@
 import { EditorSelection } from "@codemirror/state";
-import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw, type PendingEdit } from "../document";
-import type { SheetCellCtx } from "../sheet";
+import type { EditorNavigationKey, SheetCellCtx } from "../actions";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { editsLikeOutline, gridBlocksCommand } from "../sheet";
 import { sheetKeyIntent, type KeyMode } from "./keyIntent";

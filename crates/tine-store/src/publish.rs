@@ -39,10 +39,11 @@ pub fn publication_page_identities(
     files: Vec<(String, Arc<Vec<u8>>)>,
     generated: Option<(&str, &[u8])>,
 ) -> io::Result<(Config, Vec<PageIdentity>, Option<Document>)> {
+    use crate::model::memory_graph::Content;
     let graph = Graph::in_memory_with_config(
         files
             .into_iter()
-            .map(|(path, bytes)| (path, crate::model::file_source::Content::Bytes(bytes), None))
+            .map(|(path, bytes)| (path, Content::Bytes(bytes), None))
             .collect(),
     )?;
     let pages = graph.physical_page_identities()?;

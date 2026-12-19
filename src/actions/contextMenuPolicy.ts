@@ -1,8 +1,8 @@
-import { touchPrimary } from "./inputCapability";
-import { isLongPressContextMenu } from "./actions";
-import { isElementNode, isElementTag, isMouseEventValue } from "./windowRealm";
-import { textFieldOf } from "./actions";
-import { BLOCK_SURFACE_ATTR } from "./render/blockSurface";
+import { touchPrimary } from "../inputCapability";
+import { isLongPressContextMenu } from "./longPress";
+import { isElementNode, isElementTag, isMouseEventValue } from "../windowRealm";
+import { textFieldOf } from "./keys";
+import { BLOCK_SURFACE_ATTR } from "../render/blockSurface";
 
 /** Desktop code editors with a caret offer the existing block actions; selected
  * text retains its native menu. Ordinary rows keep right-click, but on a

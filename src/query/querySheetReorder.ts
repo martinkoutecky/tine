@@ -1,6 +1,5 @@
 // **Reordering a condition inside the query sheet (SPEC §7.4, P6).** The pointer loop itself is NOT here: …
-import { registerTransientLayer } from "../transientLayers";
-import { beginRowReorderDrag } from "../actions";
+import { beginRowReorderDrag, registerTransientLayer } from "../actions";
 import { documentOf } from "../windowRealm";
 
 /** The live drop position: which list, which sibling, and which side of it. */

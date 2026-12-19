@@ -1030,7 +1030,15 @@ impl Store {
             return Err(failed(parent, std::io::Error::new(std::io::ErrorKind::InvalidInput,
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
-        let root = crate::path_identity::new_graph_root(parent, destination)?;
+        if tine_files::path_identity::is_windows_wsl_rootfs_parent(parent)
+            .map_err(|e| OpenError::Io(e.into()))?
+        {
+            return Err(failed(
+                parent,
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, "wsl-rootfs"),
+            ));
+        }
+        let root = parent.join(destination);
         let new_root = crate::model::write_target::checked_new_graph_root(parent, &root)
             .map_err(|error| failed(&root, error))?;
         match crate::model::create_graph_dir(&new_root) {
@@ -1644,7 +1652,7 @@ impl Store {
         let asset_recovery = self
             .graph
             .assets_path()
-            .join(crate::asset_watch::ASSET_RECOVERY);
+            .join(tine_files::asset_watch::ASSET_RECOVERY);
         match fs::read_dir(asset_recovery) {
             Ok(entries) => {
                 for entry in entries {

@@ -8,7 +8,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   topTransientLayer,
-} from "../../transientLayers";
+} from "../../actions/transientLayers";
 import { makePdfRoute } from "../../navigation/router";
 import type { PdfRoute } from "../../navigation/routeTypes";
 

@@ -10,7 +10,7 @@ import { endEdit, startEditing } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
+import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
 
 afterEach(() => {
   endEdit("page-navigation");

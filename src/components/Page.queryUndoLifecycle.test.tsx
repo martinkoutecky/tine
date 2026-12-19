@@ -4,7 +4,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { endEdit } from "../editorController";
 import type { Filter, Query } from "../query/queryIr";
 import { initParser } from "../render/parse";

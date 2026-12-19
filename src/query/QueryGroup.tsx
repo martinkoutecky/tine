@@ -6,12 +6,10 @@ import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { fromRow } from "../names";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { LiveRefGroup } from "../references";
 import { requestFrame } from "../windowRealm";
-import { bindOutlineSelection, createOutlineOwner } from "../actions";
-import { registerQueryResultList, type QueryResultList } from "../collapseCommandSurface";
+import { bindOutlineSelection, createOutlineOwner, shouldOpenTextContextMenu, registerQueryResultList, type QueryResultList } from "../actions";
 
 interface QueryGroupProps { group: () => RefGroup | undefined; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; /** The query block these results belong to (GH #792). */ hostBlockId?: string; bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> }; resultList?: QueryResultList }
 

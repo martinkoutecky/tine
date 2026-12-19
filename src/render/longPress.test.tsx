@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createLongPress, LONG_PRESS_DELAY, LONG_PRESS_MOVE_TOLERANCE } from "../actions/longPress";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
+import { shouldOpenTextContextMenu } from "../actions/contextMenuPolicy";
 
 // GH #231: a deliberate long-press on a link must surface the same context
 // menu desktop right-click gives. The recognizer dispatches a SYNTHETIC

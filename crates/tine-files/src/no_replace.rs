@@ -246,6 +246,38 @@ thread_local! {
     pub static REFUSE_NOREPLACE_FLAG: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Copy regular files and directories; symlinks and special files are skipped
+/// (following one could read outside the source tree). Each copied file goes
+/// through [`crate::atomic_file::atomic_write_new`] and keeps its source
+/// permissions; each copied directory is synced through
+/// [`crate::directory_durability::sync_directory_entry`].
+pub fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+    let kind = std::fs::symlink_metadata(from)?.file_type();
+    if kind.is_dir() {
+        std::fs::create_dir_all(to)?;
+        for child in std::fs::read_dir(from)? {
+            let child = child?;
+            copy_tree(&child.path(), &to.join(child.file_name()))?;
+        }
+        crate::directory_durability::sync_directory_entry(to)
+    } else if kind.is_file() {
+        // Reuse the audited device publication path. A copy is one existing
+        // file format, and its source is read-only throughout the operation.
+        crate::atomic_file::atomic_write_new(to, &std::fs::read(from)?)?;
+        std::fs::set_permissions(to, std::fs::metadata(from)?.permissions())
+    } else {
+        Ok(())
+    }
+}
+
+/// Move `from` to `to` without replacing an existing entry, then sync `to`'s
+/// parent directory entry.
+pub fn publish_directory_entry(from: &Path, to: &Path) -> io::Result<()> {
+    move_file_noreplace(from, to)?;
+    to.parent()
+        .map_or(Ok(()), crate::directory_durability::sync_directory_entry)
+}
+
 #[cfg(windows)]
 fn move_windows(src: &Path, dest: &Path) -> io::Result<()> {
     // The shared path form: past MAX_PATH as `\\?\` (REVIEW-2b-r2 R2).

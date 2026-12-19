@@ -10,7 +10,7 @@ import { loadFeed, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { flushAll, resetStore, undo } from "./document";
 import { extendSelectionTo, hasSelection, selectBlock, selectedIds } from "./actions";
-import { commandDefaults, paletteCommands } from "./keybindings";
+import { commandDefaults, paletteCommands } from "./actions/keybindings";
 import { installReferenceChangeCounter, setToasts, toasts } from "./toasts";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import type { BlockDto } from "./types";

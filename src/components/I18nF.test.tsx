@@ -11,7 +11,7 @@ import type { ConflictObject, DiffRow } from "../ipc.gen";
 import type { Filter, Query } from "../query/queryIr";
 import { PdfOutlineTree } from "../pdf/view/PdfOutlineTree";
 import { SheetAggregateFooterCell } from "../sheet/SheetAggregateFooter";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { closeContextMenu } from "../ui";
 import { buildBoardColumns } from "../sheet/boardColumns";
 

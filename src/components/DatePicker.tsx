@@ -1,4 +1,4 @@
-import { imeOwnsKey } from "../shortcutKey";
+import { imeOwnsKey, registerTransientLayer, ctrlArrowAlias } from "../actions";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { stepMonth } from "./primitives";
@@ -9,12 +9,10 @@ import {
   fieldLabel, readField, writeFieldVisibly, type FieldId, daysInCalendarMonth,
   parseIsoDateLike, utcCalendarMillis,
 } from "../sheet";
-import { registerTransientLayer } from "../transientLayers";
 import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 
 import { parseRepeater, type RepMode } from "../text";
 import { journalClock, journalTitle, localCalendarDate } from "../journal";
-import { ctrlArrowAlias } from "../ctrlArrowAlias";
 import { keepCaretThroughRewrite } from "../editor/restoreMovedSelection";
 import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 const MONTHS = [

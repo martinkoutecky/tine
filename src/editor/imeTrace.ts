@@ -1,4 +1,4 @@
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
+import { focusedEditorCommandBridge } from "../actions";
 import { activeElement, documentOf } from "../windowRealm";
 
 // GH #767: which events a keyboard sends for one Enter press in a block editor. Console-only, like

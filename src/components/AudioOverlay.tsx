@@ -11,7 +11,7 @@ import { audioPlayer, setAudioPlayer } from "../ui";
 import { backend, isTauri } from "../backend";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
-import { registerTransientLayer } from "../transientLayers";
+import { registerTransientLayer } from "../actions";
 import { reportUiFailure } from "../uiFailure";
 import { readOr } from "../resourceRead";
 import { localTarget, mediaSource } from "../names";

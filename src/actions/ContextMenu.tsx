@@ -1,12 +1,8 @@
-import { imeOwnsKey } from "../shortcutKey";
 import { PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "../pageIconImage";
-import { toggleCommentMargin } from "../comments";
-import { commentMarginHidden } from "../comments";
+import { captureRenderedCommentSelection, collapseComments, commentMarginHidden, openSelectedComment, toggleCommentMargin } from "../comments";
 import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenState";
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
-import { focusOnMount } from "../focusOnMount";
 import { Rich } from "../i18n/Rich";
-import { boardGroupField as groupFieldForToken, formulaReferenceNames } from "../sheet";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
@@ -16,40 +12,38 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { pushToast } from "../toasts";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
 import { loadedDayDestination, type PageTarget } from "../navigation/leaf";
-import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
-import { setPageProperty } from "../document";
-import { carryDay } from "../carry";
+import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
-import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds, cellSel, cellOwner } from "../actions";
-import { renameDestination, renameOrMergePage, renameOutcomeMessage } from "../graph";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode } from "../document";
+import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { cellSel, cellOwner } from "./cellSelection";
+import { imeOwnsKey } from "./shortcutKey";
+import { focusOnMount } from "./focusOnMount";
+import { copyBlockOutline, writeClipboardText } from "./clipboard";
+import { registerTransientLayer } from "./transientLayers";
+import { renameDestination, renameOrMergePage, renameOutcomeMessage } from "../graph"; // also installs the document rename's navigation refresh handler
 import { createNamedResolution } from "../nameIndex";
-import { removeAuthor, removeAuthorTarget } from "../references";
-import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
-import { captureRenderedCommentSelection, collapseComments, openSelectedComment } from "../comments";
-import { threadRootOf } from "../document";
+import { editOccurrence, removeAuthor, removeAuthorTarget, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
 import {
+  boardGroupField as groupFieldForToken, formulaReferenceNames,
   canFlatten, flatten, hierarchify, canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid,
   appendSheetCellChild, deleteColumn, setBoardGroupBy, cellBlockId, cellForBlockId, focusCell, setCellSel,
   fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
 } from "../sheet";
 import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../prefs/state";
-import { copyBlockOutline, writeClipboardText } from "../clipboard";
-import { cutBlocks } from "../cut";
-import { copyBlockLink, copyTineLink } from "../actions/blockLinkCopy";
+import { cutBlocks } from "./cut";
+import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
-import { registerTransientLayer } from "../transientLayers";
 import { openInPageFind } from "../inpageFind";
 import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";

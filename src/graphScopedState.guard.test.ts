@@ -63,7 +63,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/document/model.ts#doc": "the document store itself; resetStore replaces it on every switch",
   "src/document/model.ts#pageRecordByName": "derived record tokens by page name; the index memo reconciles removals when resetStore replaces doc.pages on a graph switch",
   "src/document/model.ts#pageStructureRevisions": "dependency counters keyed by page name, no content; a name reused in another graph only re-runs a reader once",
-  "src/editorCommandBridge.ts#focusedEditorBridge": "the focused editor's command bridge; unregistered when that editor unmounts, and resetStore ends the edit",
+  "src/actions/editorCommandBridge.ts#focusedEditorBridge": "the focused editor's command bridge; unregistered when that editor unmounts, and resetStore ends the edit",
   "src/editorController.ts#pendingHistoryEditorRestore": "caret selection hint consumed by the mounting editor; never written back",
   "src/favorites.ts#layout": "graph preference reseeded on open; its writes capture bindingOwner (writeGraphSignal)",
   "src/graphSession.ts#graphMeta": "the open graph's identity (the binding itself)",
@@ -283,7 +283,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/sheet/queryHydration.ts#hydrationClaims",
   "src/sheet/selection.ts#adapters",
   "src/slowBackend.ts#inFlight",
-  "src/transientLayers.ts#layers",
+  "src/actions/transientLayers.ts#layers",
   "src/prefs/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
 ]);
 const LEGACY_COLLECTION_COUNT = 35;
@@ -317,7 +317,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/navigation/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
   "src/comments/view/CommentParts.tsx#replyFocusRequest": "focuses the mounted reply draft after editor teardown and consumes the request; no graph write. The graphScopedSignal reads null after binding invalidation, and the composer checks its own thread id, surface, request identity and connected input before focusing",
   "src/comments/view/CommentResolutionScope.tsx#replyFocusRequest": "reveals resolved cards only in the mounted page that owns the requested root; no graph write. The graphScopedSignal reads null on binding invalidation, and this component's state dies with its page",
-  "src/components/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
+  "src/actions/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",

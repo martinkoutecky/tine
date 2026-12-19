@@ -1,7 +1,7 @@
 import { admitWrittenRoute, adoptPageRead } from "./writtenAdmission";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
-import { beginRowReorderDrag, ownSelectionSurface, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
+import { beginRowReorderDrag, dismissOnOutsidePointer, ownSelectionSurface, registerTransientLayer, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
@@ -14,7 +14,6 @@ import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
 import { mobileDrawerMode } from "./viewportClass";
 import type { PageTarget } from "./routeTypes";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "../components/MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";

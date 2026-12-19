@@ -1,6 +1,6 @@
-import { captureBinding, bindingCurrent } from "./binding";
-import { cancelClipboardCutGrant, clipboardWriteRevision, copyBlockOutline, peekClipboardPayload } from "./clipboard";
-import { buildClipboardPayload, node as docNode } from "./document";
+import { captureBinding, bindingCurrent } from "../binding";
+import { copyBlockOutline } from "./clipboard";
+import { buildClipboardPayload, cancelClipboardCutGrant, clipboardWriteRevision, node as docNode, peekClipboardPayload } from "../document";
 
 function sourceSnapshot(ids: string[]): string {
   const blocks: unknown[] = [];

@@ -3,7 +3,8 @@
 // counter is the number of times `doc.byId` is enumerated during the command.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload } from "./clipboard";
+import { copyBlockOutline } from "./actions/clipboard";
+import { clearClipboardPayload, peekClipboardPayload } from "./document";
 import { buildClipboardPayload, deleteBlock, loadFeed, pasteClipboardPayload, redo, resetStore, undo } from "./document";
 import { doc, hasLoadedIdentityCollision, loadedHolders } from "./document/model";
 import { initParser } from "./render/parse";

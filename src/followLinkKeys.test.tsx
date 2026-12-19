@@ -1,6 +1,6 @@
 import { editorIn, type EditorDriver } from "./tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import * as navigation from "./navigation/open";
 
 // GH #274 at the real entry: a Ctrl+O / Ctrl+Shift+O keydown reaches the

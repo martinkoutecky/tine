@@ -12,7 +12,7 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { PageView } from "./Page";
 import * as blockIdentity from "../blockIdentity";
 import * as documentApi from "../document";

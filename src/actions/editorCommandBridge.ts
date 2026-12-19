@@ -1,5 +1,5 @@
 import { createSignal, type Accessor } from "solid-js";
-import type { SheetCellCtx } from "./sheet";
+import type { SheetCellCtx } from "./cellSelection";
 
 export type MobileEditorCommandId =
   | "editor/outdent"

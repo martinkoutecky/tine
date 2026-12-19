@@ -27,10 +27,17 @@ module.exports = {
   forbidden: [
     {
       name: "document-index-only",
-      comment: "src/document is entered through src/document/index.ts only (tests and mocks excepted)",
+      comment: "src/document is entered through src/document/index.ts only (clipboardSlot is locked to copyBlockOutline's module; tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/document/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/document/", pathNot: "^src/document/index\\.ts$" },
+      to: { path: "^src/document/", pathNot: "^src/document/(?:index|clipboardSlot)\\.ts$" },
+    },
+    {
+      name: "document-clipboard-slot-only",
+      comment: "publishClipboardPayload and rollbackClipboardPayload stay off document/index.ts so only copyBlockOutline can create a cut grant",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/document/", "^src/actions/clipboard\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
+      to: { path: "^src/document/clipboardSlot\\.ts$" },
     },
     {
       name: "prefs-entry-only",
@@ -50,7 +57,7 @@ module.exports = {
       name: "prefs-css-editor-only",
       comment: "src/prefs/cssEditor.ts imports graph/ui and stays out of prefs/themes so Quick Capture does not load graph state",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|keybindings)\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|actions/keybindings)\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/prefs/cssEditor\\.ts$" },
     },
     {
@@ -82,10 +89,45 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, views, focusedSurface, focusFullscreen or blockLinkCopy (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusedSurface, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy|carry|clipboardImage|keybindings|shortcutKey|transientLayers)\\.ts$" },
+    },
+    {
+      name: "actions-shortcut-key-only",
+      comment: "Only navigation/navProtocol and capture enter the zero-import shortcutKey leaf directly so graph/navigation and Capture do not pull actions/index for imeOwnsKey",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:navigation/navProtocol\\.ts|capture\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/shortcutKey\\.ts$" },
+    },
+    {
+      name: "actions-transient-layers-only",
+      comment: "Only mobileDrawers, GraphNamePrompt and LinkSchemePrompt enter transientLayers directly to keep ui -> mobileDrawers cycle-free and standalone prompts/Capture off actions/index",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:mobileDrawers\\.ts|components/(?:GraphNamePrompt|LinkSchemePrompt)\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/transientLayers\\.ts$" },
+    },
+    {
+      name: "actions-carry-only",
+      comment: "Only Page enters carry directly outside actions so Page tests do not pull keybindings",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/components/Page\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/carry\\.ts$" },
+    },
+    {
+      name: "actions-clipboard-image-only",
+      comment: "Only backend, copyImage and editorAssets enter the pure PNG/size clipboardImage leaf without pulling actions/index",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:backend|copyImage|editor/editorAssets)\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/clipboardImage\\.ts$" },
+    },
+    {
+      name: "actions-keybindings-only",
+      comment: "Only App, capture, Settings and QuickSwitcher enter keybindings directly so actions/index stays below navigation and features",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:App|capture|prefs/view/Settings|references/view/QuickSwitcher)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/keybindings\\.ts$" },
     },
     {
       name: "document-below-actions",
@@ -241,7 +283,7 @@ module.exports = {
       comment: "Non-view modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
       severity: "error",
       from: { path: "^src/prefs/", pathNot: ["^src/prefs/view/", "\\.test\\."] },
-      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/(?:shortcutKey|keybindings|editorController)\\.ts$" },
+      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/editorController\\.ts$" },
     },
   ],
   options: {

@@ -14,7 +14,7 @@ import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { clearRecent, recentPages, setRecentPages } from "../ui";
 import { graphEpoch, setGraphMeta } from "../graphSession";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { acceptPageMoves, bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { STALE_VERSION } from "../document/host/protocol";

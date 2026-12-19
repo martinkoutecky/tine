@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { installKeybindings, paletteCommands } from "./keybindings";
+import { installKeybindings, paletteCommands } from "./actions/keybindings";
 import { commandFor, editorCommandFor, shortcutBindingsConflict } from "./actions";
 import { closeSwitcher, switcherOpen } from "./ui";
 import { bindingAlternatives, shortcutValue } from "./actions/shortcutBindings";

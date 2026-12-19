@@ -1,4 +1,4 @@
-import { imeOwnsKey } from "../../shortcutKey";
+import { imeOwnsKey, dismissTopTransient, registerTransientLayer } from "../../actions";
 import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
@@ -24,7 +24,6 @@ import {
   setInPageReplaceOpen,
   setInPageReplaceText,
 } from "../../inpageReplace";
-import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { onEachWindow } from "../../windowRealm";
 import { makeQueryRoute, open, paneRouter } from "../../navigation";
 import { requestReferenceSearch } from "../referenceSectionState";

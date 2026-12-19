@@ -1,4 +1,4 @@
-import { cellOwner, copyIn, folded, isPermittedTabGesture, rowPosition, type FoldView, type RowHost } from "../actions";
+import { cellOwner, copyIn, folded, isPermittedTabGesture, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { listLineAt } from "../render/blockParts";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
@@ -8,7 +8,7 @@ import {
 import { startEditing, type EditorSelection } from "../editorController";
 import { msg } from "../i18n";
 import {
-  gridEditKey, gridNestedBlock, type SheetCellCtx, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,
+  gridEditKey, gridNestedBlock, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,
   sheetOutlineNeighbor, cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit,
   selectTopRowSeamAfterEdit,
 } from "../sheet";

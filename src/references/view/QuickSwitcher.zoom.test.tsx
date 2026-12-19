@@ -5,7 +5,7 @@ import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { focusedPaneId, resetPaneLayoutToSingle } from "../../navigation/panes";
 import { makePdfRoute } from "../../navigation/router";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../prefs/zoom";
-import { shortcutKey } from "../../shortcutKey";
+import { shortcutKey } from "../../actions";
 import { activePane, current as currentRouter, installPaneFocusTracking } from "../../navigation";
 import { checkDocumentZoom, focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 

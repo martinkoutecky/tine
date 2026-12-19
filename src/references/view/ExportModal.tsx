@@ -9,7 +9,7 @@ import { pushToast } from "../../toasts";
 import { graphMeta } from "../../graphSession";
 import { exportNodesFor, formatForPage } from "../../document";
 import { backend } from "../../backend";
-import { writeClipboardText } from "../../clipboard";
+import { writeClipboardText, registerModalLayer } from "../../actions";
 import { resolveBlockBatched, resolvedBlockRefSync } from "../../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../../embedTarget";
 import { visibleBody } from "../../render/block";
@@ -33,7 +33,6 @@ import {
 } from "../../render/export";
 import type { Format } from "../../render/ast";
 import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../../types";
-import { registerModalLayer } from "../../transientLayers";
 import { activeWindow, listen } from "../../windowRealm";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../../youtubeTimestamp";
 import { pref, setPref } from "../../prefs";

@@ -247,8 +247,7 @@ pub(crate) fn is_fixed_temp_name(name: &str) -> bool {
 /// shipped one could have written as a temp, i.e. a [`temp_path`] temp of any
 /// target with a current or legacy tag ([`parse_temp_name`]), or a
 /// [`fixed_temp_name`], numbers as the writers format them. The one answer:
-/// the graph and asset watchers, Git autocommit and pull resume (through the
-/// app's `device_io` copy of this file) only ask it. A user's file spelled
+/// the graph and asset watchers, Git autocommit and pull resume only ask it. A user's file spelled
 /// exactly like one is taken as scratch: it is a name Tine writes. Guarded by
 /// `tests/temp_name_owner_guard.rs`. O(name length), no I/O.
 pub fn is_temp_name(name: &str) -> bool {
@@ -1233,9 +1232,7 @@ pub fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .publish_and_sync(true)
 }
 
-/// [`atomic_write`], owner-only ([`Mode::Private`];
-/// temp tag `.private`). Only the app's `device_io` calls it.
-#[allow(dead_code)]
+/// [`atomic_write`], owner-only ([`Mode::Private`]; temp tag `.private`).
 pub fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
     PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Private, TempTag::Private)?
         .publish_and_sync(false)

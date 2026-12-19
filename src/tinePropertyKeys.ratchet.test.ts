@@ -47,7 +47,7 @@ const PASS_THROUGH: Record<string, [number, string]> = {
   "crates/tine-owner/src/properties.rs": [1, "`tine prop set BLOCK key value`: the key the CLI user names"],
   "crates/tine-text/src/block_regions/page.rs": [1, "the shared page-property form/owner writer: the user's key"],
   "crates/tine-text/src/editor_text.rs": [2, "paste translation writes the source block's parser-accepted keys in the destination format"],
-  "src/components/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
+  "src/actions/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
   "src/editor/FormulaEditor.tsx": [2, "`tine.formula.<name>` for the user's formula name"],
   "src/query/QueryMacro.tsx": [3, "query view keys from its `tine.*` writes table and displayPropertyPatch"],
   "src/components/PageProps.tsx": [2, "the properties form writes the key the user typed"],

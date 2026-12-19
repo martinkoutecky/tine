@@ -14,7 +14,7 @@ import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../prefs/navSettings";
 import { Sidebar } from "../navigation/Sidebar";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
 function setRect(el: Element, top: number) {

@@ -1,8 +1,7 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
-import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
-  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView } from "../../actions";
+import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
@@ -28,7 +27,6 @@ import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
 import { preserveAboveViewport, printingOutline, registerOutlineWindow } from "../../navigation/leaf";
 import { useOwnerWindow } from "../../windowRealm";
-import { registerQueryResultFold, type QueryResultList } from "../../collapseCommandSurface";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
 import { BlockList } from "../../render";

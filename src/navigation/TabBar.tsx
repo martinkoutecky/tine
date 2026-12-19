@@ -8,7 +8,7 @@ import type { Route } from "./routeTypes";
 import { formatForBlock, node as docNode } from "../document";
 import { EmojiText } from "../render/emoji";
 import { blockSummary } from "../render/block";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";
 

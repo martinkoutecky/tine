@@ -40,7 +40,7 @@
 //! Never an authority: nothing refuses, delays or fails on the ledger. It is
 //! off the save path (fed from the store's change feed after commit), lives in
 //! app data outside every graph root (`<app_data>/`[`LEDGER_DIR`]`/<root-id>/`),
-//! and every write is `device_io::atomic_write` (temp + fsync + rename +
+//! and every write is `tine_files::atomic_file::atomic_write` (temp + fsync + rename +
 //! directory sync). Worker errors are logged and dropped. A caller must not
 //! need to know the layout, the worker, or retention.
 //!

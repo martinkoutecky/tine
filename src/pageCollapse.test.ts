@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { commandDefaults, runGlobalCommand } from "./keybindings";
+import { commandDefaults, runGlobalCommand } from "./actions/keybindings";
 import { appendFeed, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { resetStore, undo, setCollapsedDeep, setCollapsedTrees } from "./document";

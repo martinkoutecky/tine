@@ -15,7 +15,7 @@ import { Settings } from "../prefs/view/Settings";
 import { openSettings, closeSettings, setJournalConflicts, openPageContextMenu, closeContextMenu } from "../ui";
 import { paneRouter, splitPane, resetPaneLayoutToSingle } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageRead } from "../types";
 import type { ConflictObject, SyncConflictDiff } from "../ipc.gen";

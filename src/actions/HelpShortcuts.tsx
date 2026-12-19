@@ -5,13 +5,13 @@ import { openExternal } from "../components/primitives";
 import { closeHelpPopup, closeSettings, helpPopupOpen, openSettings, openWelcome, toggleHelpPopup } from "../ui";
 import { showHelpButton } from "../prefs/state";
 import { graphConfig } from "../graphSession";
-import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "../keybindings";
+import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "./keybindings";
 import { shortcutBindingsConflict } from "./keys";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { ShortcutBinding } from "../ipc.gen";
 import { EmojiText } from "../render/emoji";
 import { openGuide } from "../guide";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { dismissOnOutsidePointer, registerTransientLayer } from "./transientLayers";
 import "../styles/help.css";
 
 const REPO = "https://github.com/martinkoutecky/tine";

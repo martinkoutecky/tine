@@ -4,8 +4,8 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { audioPlayer, setAudioPlayer } from "../ui";
 import { AudioOverlay } from "./AudioOverlay";
-import { installKeybindings } from "../keybindings";
-import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
+import { installKeybindings } from "../actions/keybindings";
+import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../actions/transientLayers";
 import { setToasts, toasts } from "../toasts";
 
 afterEach(() => {

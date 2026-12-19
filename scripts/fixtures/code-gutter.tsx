@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../src/backend";
 import { emptyPage, setRaw, node } from "../../src/document";
 import { selectBlock } from "../../src/actions";
-import { installKeybindings } from "../../src/keybindings";
+import { installKeybindings } from "../../src/actions/keybindings";
 import { EditorView } from "@codemirror/view";
 import { PageView } from "../../src/components/Page";
 import { mainPaneRouter } from "../../src/navigation/router";

@@ -1,13 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import {
-  clearClipboardPayload,
-  copyBlockOutline,
-  peekClipboardPayload,
-  type ClipboardBlock,
-  type ClipboardPayloadData,
-} from "./clipboard";
-import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, pageByName, pasteClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
+import { copyBlockOutline } from "./actions/clipboard";
+import { buildClipboardPayload, clearClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, pageByName, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo, type ClipboardPayloadData } from "./document";
+import { type ClipboardBlock } from "./document/clipboardSlot";
 import { markDirty } from "./document/host/wiring";
 import { forgetPage, reloadPage } from "./document/workingSet";
 import { historyPageOnlyMode } from "./document/history";
