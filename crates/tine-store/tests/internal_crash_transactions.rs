@@ -51,7 +51,7 @@ fn recovery_has(root: &Path, expected: &[u8]) -> bool {
             }
         })
     }
-    walk(&root.join("logseq/.tine-trash"), expected)
+    walk(&root.join("logseq/.recycle"), expected)
         || walk(&root.join("assets/.tine-restore-recovery"), expected)
 }
 
@@ -297,7 +297,7 @@ fn failed_rewritten_move_removes_its_trash_copy_during_rollback() {
     assert!(matches!(tx.commit(), crate::TxOutcome::NotCommitted { .. }));
     assert_eq!(fs::read(root.join("assets/Old.md")).unwrap(), old);
     assert!(!root.join("assets/New.md").exists());
-    let trash = root.join("logseq/.tine-trash");
+    let trash = root.join("logseq/.recycle");
     fn count_files(path: &Path) -> usize {
         fs::read_dir(path)
             .map(|entries| {

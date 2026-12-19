@@ -44,7 +44,7 @@ fn o8_a_failed_step_keeps_the_whole_old_settings_record_and_reports_pages_done()
     let _guard = crate::integration_lock();
     let settings = "{:default-home {:page \"A\"} :favorites [\"A\" \"A/child\"] :tine/favorites-page \"A/layout\"}\n";
     let (root, store) = with_config("failed-record", settings, &[("pages/A.md", "- source\n")]);
-    fs::create_dir_all(root.join("logseq/.tine-trash/pages")).unwrap();
+    fs::create_dir_all(root.join("logseq/.recycle")).unwrap();
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let directory = root.join("logseq");

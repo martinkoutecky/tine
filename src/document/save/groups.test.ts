@@ -76,7 +76,7 @@ function hostRequests(host: TestHost, initial: Loaded[] = []) {
     const version = file?.version ?? 0;
     queueMicrotask(() => host.deliver({ key, page: mailPage(version, file?.dto ?? null),
       answer: { id, version, took: false, outcome: { kind: "applied" } } }));
-    return { key, baselineEntry: true };
+    return { key, path: key, baselineEntry: true };
   });
   const submit = vi.spyOn(api, "pageSubmit").mockImplementation(async (_session, id, key, dto, version, _resolve, kinds) => {
     if (await record({ request: "submit", pages: [dto], kinds })) return refusedMove();

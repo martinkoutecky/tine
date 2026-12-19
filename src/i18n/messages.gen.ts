@@ -1028,11 +1028,12 @@ export interface MessageArgs {
   "git-settings-branch": { "branch": string | number };
   "git-settings-commits-heading": {};
   "git-settings-hint": {};
-  "git-settings-ignore-added": { "path": string | number; "which": string | number };
-  "git-settings-ignore-failed": { "which": string | number };
+  "git-settings-ignore-added": { "count": number; "init": string | number; "last": string | number; "path": string | number; "which": string | number };
+  "git-settings-ignore-failed": { "count": number; "init": string | number; "last": string | number; "which": string | number };
   "git-settings-ignore-heading": {};
   "git-settings-ignore-hint": {};
-  "git-settings-ignore-status": { "path": string | number; "which": string | number };
+  "git-settings-ignore-list": { "count": number; "init": string | number; "last": string | number };
+  "git-settings-ignore-status": { "count": number; "init": string | number; "last": string | number; "path": string | number };
   "git-settings-interval": {};
   "git-settings-interval-aria": {};
   "git-settings-label": {};

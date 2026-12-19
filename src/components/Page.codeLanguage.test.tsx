@@ -48,7 +48,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("code language source in %s", kin
         vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id) => {
           queueMicrotask(() => host.deliver({ key: dto.id, page: mailPage(1, dto),
             answer: { id, version: 1, took: false, outcome: { kind: "applied" } } }));
-          return { key: dto.id, baselineEntry: true };
+          return { key: dto.id, path: dto.id, baselineEntry: true };
         });
         const submits = vi.spyOn(backend(), "pageSubmit");
         const reads = vi.mocked(backend().getPage).mock.calls.length;

@@ -52,7 +52,7 @@ fn page(raw: &str) -> PageDto {
 }
 
 fn staged_copies(root: &Path) -> Vec<Vec<u8>> {
-    let Ok(entries) = fs::read_dir(root.join("logseq/.tine-trash/conflicts")) else {
+    let Ok(entries) = fs::read_dir(root.join("logseq/.recycle")) else {
         return Vec::new();
     };
     entries
@@ -188,7 +188,7 @@ fn a_stale_resolution_writes_and_stages_nothing() {
     assert!(matches!(outcome, Err(Why::Conflict { .. })), "{outcome:?}");
     assert_eq!(fs::read_to_string(&file).unwrap(), newer);
     assert!(
-        !root.join("logseq/.tine-trash").exists(),
+        !root.join("logseq/.recycle").exists(),
         "a refused resolve must not materialize a trash directory"
     );
     let _ = fs::remove_dir_all(&root);

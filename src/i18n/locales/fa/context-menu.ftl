@@ -63,8 +63,8 @@ context-menu-ui-couldn-t-save-its-on-disk-file-was-not = «{ $name }» ذخیر�
 context-menu-ui-has-an-unresolved-save-conflict-this-is-the-file = «{ $name }» تعارض ذخیرهٔ حل‌نشده دارد؛ این فایل همان است که روی دیسک هست. تغییرات ذخیره‌نشدهٔ شما تا حل آن در Tine می‌مانند.
 context-menu-ui-delete-the-file-moves-to-the-graph-s-tine =
     { $unsaved ->
-        [discard] «{ $name }» حذف شود؟ فایل به پوشهٔ .tine-trash گراف می‌رود. تغییرات ذخیره‌نشده هم دور انداخته می‌شوند.
-       *[none] «{ $name }» حذف شود؟ فایل به پوشهٔ .tine-trash گراف می‌رود.
+        [discard] «{ $name }» حذف شود؟ فایل به پوشهٔ .recycle گراف می‌رود. تغییرات ذخیره‌نشده هم دور انداخته می‌شوند.
+       *[none] «{ $name }» حذف شود؟ فایل به پوشهٔ .recycle گراف می‌رود.
     }
 context-menu-ui-deleted = «{ $name }» حذف شد
 context-menu-ui-open = باز کردن

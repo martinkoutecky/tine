@@ -70,7 +70,7 @@ beforeEach(async () => {
   host = await bindTestHost();
   vi.spyOn(api, "pageOpen").mockImplementation(async (_session, id) => {
     queueMicrotask(() => mail(id, false, { kind: "page", dto: structuredClone(disk.dto) }));
-    return { key: PATH, baselineEntry: true };
+    return { key: PATH, path: PATH, baselineEntry: true };
   });
   submit = vi.spyOn(api, "pageSubmit").mockImplementation(async (_session, id, _key, dto, at, resolve) => {
     const reviewed = resolve?.kind === "file" && resolve.rev === disk.rev;

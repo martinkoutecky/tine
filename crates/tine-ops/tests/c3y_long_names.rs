@@ -125,10 +125,10 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     fs::write(root.join("assets").join(&name), b"png").unwrap();
     assets::trash_asset(&store, &name).expect("trash a 254-byte asset");
     assert!(!root.join("assets").join(&name).exists());
-    let trashed = names(&root.join("logseq/.tine-trash"));
+    let trashed = names(&root.join("logseq/.recycle"));
     assert_eq!(trashed.len(), 1, "{trashed:?}");
     assert!(trashed[0].len() <= NAME_MAX && trashed[0].ends_with(".png"));
-    assert!(trashed[0].contains("__ccc"), "{trashed:?}");
+    assert!(trashed[0].contains("__assets_ccc"), "{trashed:?}");
 
     let title = "漢".repeat(84);
     let rel = format!("pages/{title}.md");
@@ -160,9 +160,14 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     );
     drop(host);
     assert!(!root.join(&rel).exists());
-    let pages_trash = names(&root.join("logseq/.tine-trash/pages"));
+    let all_trash = names(&root.join("logseq/.recycle"));
+    assert_eq!(all_trash.len(), 2, "{all_trash:?}");
+    let pages_trash: Vec<_> = all_trash
+        .into_iter()
+        .filter(|n| n.ends_with(".md"))
+        .collect();
     assert_eq!(pages_trash.len(), 1, "{pages_trash:?}");
-    let copy = root.join("logseq/.tine-trash/pages").join(&pages_trash[0]);
+    let copy = root.join("logseq/.recycle").join(&pages_trash[0]);
     assert_eq!(fs::read_to_string(copy).unwrap(), "- long page\n");
     assert!(pages_trash[0].ends_with(".md") && pages_trash[0].len() <= NAME_MAX);
     let _ = fs::remove_dir_all(&root);
@@ -195,10 +200,10 @@ fn y2_marker_resolution_of_a_long_page_stages_its_recovery_copy() {
     let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
     host.apply(tx.plan().unwrap()).unwrap();
     assert_eq!(fs::read_to_string(root.join(&rel)).unwrap(), "- mine\n");
-    let copies = names(&root.join("logseq/.tine-trash/conflicts"));
+    let copies = names(&root.join("logseq/.recycle"));
     assert_eq!(copies.len(), 1, "{copies:?}");
     assert!(copies[0].contains("__markers__") && copies[0].ends_with(".md"));
-    let copy = root.join("logseq/.tine-trash/conflicts").join(&copies[0]);
+    let copy = root.join("logseq/.recycle").join(&copies[0]);
     assert_eq!(fs::read_to_string(copy).unwrap(), MARKED);
     let _ = fs::remove_dir_all(&root);
 }

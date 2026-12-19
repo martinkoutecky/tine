@@ -20,7 +20,7 @@ render-image-copied-to-clipboard = 图片已复制到剪贴板
 
 render-couldn-t-copy-the-image = 无法复制图片
 
-render-move-to-the-trash-and-remove-it-from-this-block-it-stays-recoverable-in-logseq-tine-trash = 将“{ $name }”移入回收站，并从此块移除吗？仍可从 logseq/.tine-trash 恢复。
+render-move-to-the-trash-and-remove-it-from-this-block-it-stays-recoverable-in-logseq-tine-trash = 将“{ $name }”移入回收站，并从此块移除吗？仍可从 logseq/.recycle 恢复。
 
 render-couldn-t-find-this-image-in-the-block-s-text-nothing-was-trashed = 无法在块文本中找到此图片，未将任何文件移入回收站
 
