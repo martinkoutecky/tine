@@ -25,7 +25,7 @@ use tine_store::{Served, StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
 #[cfg(test)]
 mod browser_core_fixture_tests;
-mod device_reads;
+pub(crate) mod device_reads;
 pub(crate) mod discovery;
 #[cfg(test)]
 mod index_unit_tests;
@@ -1492,7 +1492,7 @@ fn read_text_file_from_path(p: &std::path::Path, state: &AppState) -> Result<Str
         return Err("unsupported file type".into());
     }
     const MAX_BYTES: u64 = 10 * 1024 * 1024;
-    let bytes = crate::device_io::read_regular_file_bounded(&resolved, MAX_BYTES)?;
+    let bytes = device_reads::read_regular_file_bounded(&resolved, MAX_BYTES)?;
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
 

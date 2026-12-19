@@ -18,9 +18,10 @@
 //! coordinates, O(file bytes + AST nodes). Org directives are readable page
 //! properties, but never primary block properties for structural editing.
 
-use crate::property_keys::{fold_property_key, same_field};
+use crate::property_keys::same_field;
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
+use tine_base::property_key::fold_property_key;
 
 mod fold;
 mod page;
@@ -1157,7 +1158,7 @@ impl BlockRegions {
                 key, exact: true, ..
             } => {
                 use crate::property_keys::sheet_property_key_fallback_formats as fallback_formats;
-                use crate::property_keys::{fold_property_key, normalized_property_key_eq};
+                use tine_base::property_key::{fold_property_key, normalized_property_key_eq};
                 let folded = fold_property_key(key);
                 let first = self.properties.iter().find(|p| {
                     p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)

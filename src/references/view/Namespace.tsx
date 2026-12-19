@@ -14,7 +14,7 @@ import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
 import { SidebarTitle } from "../../render/SidebarTitle";
 import type { PageKind } from "../../types";
-import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
+import { shouldOpenTextContextMenu } from "../../actions";
 
 // Namespace hierarchy for a page named `a/b/c`: a clickable breadcrumb of the
 // ancestor namespaces (shown above the title) and a list of direct child pages

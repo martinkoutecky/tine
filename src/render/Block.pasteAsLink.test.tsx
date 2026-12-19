@@ -11,7 +11,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../editorController";
-import { paletteCommands } from "../keybindings";
+import { paletteCommands } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./BlockView";
 import type { BlockDto } from "../types";

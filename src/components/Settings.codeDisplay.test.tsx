@@ -11,7 +11,7 @@ import { resetStore } from "../document";
 import { startEditing, endEdit } from "../editorController";
 import { Block } from "../render/BlockView";
 import { Settings } from "../prefs/view/Settings";
-import { commandDefaults, paletteCommands, runGlobalCommand } from "../keybindings";
+import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";
 import { readFileSync } from "node:fs";
 
 beforeAll(initParser);

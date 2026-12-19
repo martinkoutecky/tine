@@ -2,16 +2,16 @@
 //! suggestions, and the marker and key-fold answers the text model owns. The
 //! language itself is tested in `tine_query`.
 
-use super::registry::Registry;
-use super::wire_parse::{parse_query_pair, QueryTextDialect};
-use tine_config::date::JournalDate;
-use tine_query::ir::{
+use crate::ir::{
     Attr, CmpOp, DiagnosticKind, ExecutionContext, Filter, Query, Value, ViewSettings,
 };
-use tine_query::print::{og_expressible, query_print, PrintDialect};
-use tine_query::{
+use crate::print::{og_expressible, query_print, PrintDialect};
+use crate::registry::Registry;
+use crate::wire_parse::{parse_query_pair, QueryTextDialect};
+use crate::{
     parse_query_text, parse_query_text_with_registry, resolve_for_execution, QueryDialect,
 };
+use tine_config::date::JournalDate;
 
 // Fixed "today" so relative-date tests are deterministic: 2026-06-16.
 const TODAY: JournalDate = JournalDate {
@@ -40,7 +40,7 @@ fn tql(source: &str) -> Query {
 /// OG's dropped clause, for every marker the document model knows.
 #[test]
 fn explicit_task_forms_are_not_ogs_dropped_clause() {
-    for marker in tine_text::MARKERS {
+    for marker in tine_base::MARKERS {
         let filter = og(&format!("(task {marker})")).0.filter;
         assert_eq!(
             filter,
@@ -98,25 +98,25 @@ fn declaration_reads_are_shared_by_each_entry_path() {
         });
     }
     once("BEGIN_QUERY inspection", &mut || {
-        assert!(matches!(tine_query::query_edn::inspect_begin_query(&map),
-            tine_query::query_edn::BeginQueryMatch::Supported { query, .. } if query == map));
+        assert!(matches!(crate::query_edn::inspect_begin_query(&map),
+            crate::query_edn::BeginQueryMatch::Supported { query, .. } if query == map));
     });
 }
 
-/// I-12: `tine_text::property_keys::fold_property_key` is the one property-key normaliser; the
+/// I-12: `tine_base::property_key::fold_property_key` is the one property-key normaliser; the
 /// frontend's `propertyKeyNorm` and the legacy table's `columnKey` read this
 /// same golden (`src/query/legacyQueryTable.test.ts`), so a column named
 /// in `query-properties::` matches the key the engine stored.
 #[test]
 fn the_shared_property_key_golden_normalises_as_recorded() {
     let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/fixtures/i12-property-key-norm-golden.json"
+        "../../../tests/fixtures/i12-property-key-norm-golden.json"
     ))
     .expect("golden parses");
     for case in golden["cases"].as_array().expect("cases") {
         let (key, want) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
         assert_eq!(
-            tine_text::property_keys::fold_property_key(key),
+            tine_base::property_key::fold_property_key(key),
             want,
             "{key:?}"
         );
@@ -136,16 +136,33 @@ fn scheduled_deadline_windows_are_saved_only_in_tine_query() {
         ] {
             let (refused, view) = og(&source);
             assert!(refused.is_invalid());
-            let hint = super::wire_parse::og_query_hint(&refused).unwrap();
+            let hint = crate::wire_parse::og_query_hint(&refused).unwrap();
             let query = hint.rewrites[0].query.clone();
             let fmt = tine_config::date::JournalFormat::default();
             assert!(!og_expressible(&query, &view, &fmt), "{source}");
             assert!(
-                matches!(query_print(&query, &view, PrintDialect::Og, false, &fmt),
-                Err(d) if d.kind == DiagnosticKind::NotApplicable),
+                matches!(
+                    query_print(
+                        &query,
+                        &view,
+                        PrintDialect::Og,
+                        false,
+                        &fmt,
+                        tine_text::bound::parse_inline_bounded,
+                    ),
+                    Err(d) if d.kind == DiagnosticKind::NotApplicable
+                ),
                 "{source}"
             );
-            let printed = query_print(&query, &view, PrintDialect::TqlMacro, false, &fmt).unwrap();
+            let printed = query_print(
+                &query,
+                &view,
+                PrintDialect::TqlMacro,
+                false,
+                &fmt,
+                tine_text::bound::parse_inline_bounded,
+            )
+            .unwrap();
             assert!(printed.contains(field), "{printed}");
             assert_eq!(tql(&printed).normalized().filter, query.normalized().filter);
         }
@@ -156,15 +173,15 @@ fn scheduled_deadline_windows_are_saved_only_in_tine_query() {
 /// suggestion test asserts on the keys it named rather than on a fixture
 /// graph's incidental vocabulary.
 fn registry_with(keys: &[&str]) -> Registry {
-    use super::atom::AtomFormat;
-    use super::registry::{build_registry, OwnerRow, OwnerType, PageMeta};
-    let config = super::atom::ParseConfig::default();
+    use crate::atom::AtomFormat;
+    use crate::registry::{build_registry, OwnerRow, OwnerType, PageMeta};
+    let config = tine_config::ParseConfig::default();
     let rows = keys.iter().enumerate().map(|(index, key)| OwnerRow {
         owner_type: OwnerType::Block,
         owner_id: format!("block-{index}"),
         page_id: "page".to_string(),
         source_name: (*key).to_string(),
-        normalized_name: tine_text::property_keys::fold_property_key(key),
+        normalized_name: tine_base::property_key::fold_property_key(key),
         ordinal: 0,
         value: "v".to_string(),
     });
@@ -177,6 +194,7 @@ fn registry_with(keys: &[&str]) -> Registry {
             })
         },
         &config,
+        tine_text::property_refs::property_members,
     )
     .expect("every row names the one page")
 }

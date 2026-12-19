@@ -436,7 +436,7 @@ mod tests {
     fn atom_and_needle_preserve_their_distinct_boundaries() {
         for text in fold_inputs::fold_inputs() {
             let atom: String = text.trim().to_lowercase().nfc().collect();
-            assert_eq!(crate::query::atom::atom_key(&text), atom, "{text:?}");
+            assert_eq!(tine_query::atom::atom_key(&text), atom, "{text:?}");
             let needle = (!text.is_empty()).then(|| text.to_lowercase().nfc().collect::<String>());
             assert_eq!(Needle::new(&text).map(|n| n.folded), needle, "{text:?}");
         }

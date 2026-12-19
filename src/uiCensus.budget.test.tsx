@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { checkSurfaceBudgets, SURFACES, type Surface } from "../scripts/lib/ui-census-budget.mjs";
-import { commandDefaults, BUILTIN_KEYS, paletteCommands } from "./keybindings";
+import { commandDefaults, BUILTIN_KEYS, paletteCommands } from "./actions/keybindings";
 import { ADVANCED_BLOCK_COMMANDS, COMMANDS as SLASH_COMMANDS } from "./editor/autocomplete";
 import { initParser } from "./render/parse";
 import { describeControl, controlsIn, measureContextMenus, mount, required, settled } from "./uiCensus.test.support";

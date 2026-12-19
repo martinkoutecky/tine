@@ -2,7 +2,7 @@ import { For, Show, createComputed, createEffect, createSignal, createUniqueId, 
 import { VIEW_KINDS, type AggFn, type ViewSettings } from "./index";
 import type { RegistryAccess } from "./querySheetParts";
 import { QueryVocabularyPicker, displayFieldEntries, type DisplaySlot } from "./QueryVocabularyPicker";
-import { registerTransientLayer } from "../transientLayers";
+import { registerTransientLayer } from "../actions";
 import { msg, t } from "../i18n";
 import { pushToastUnique } from "../toasts";
 

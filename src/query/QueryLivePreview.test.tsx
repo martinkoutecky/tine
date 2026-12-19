@@ -6,7 +6,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { pageRefFilter, taskFilter } from "./queryBuilder";
 import { blockRunResult } from "../tests/queryReadingsTestkit";

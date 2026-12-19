@@ -4,7 +4,7 @@
 use lsdoc::ast::{Inline, Span};
 use std::collections::HashMap;
 use tine_base::macro_names::is_query_macro_name;
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_query::{
     begin_query_payload, macro_dialect, query_macro_extents, query_source_within_limit, MacroExtent,
 };

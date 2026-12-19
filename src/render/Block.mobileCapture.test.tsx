@@ -31,7 +31,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
 import { installBackgroundFlush } from "../backgroundFlush";
-import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
+import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";

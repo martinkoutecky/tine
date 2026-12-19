@@ -1,7 +1,7 @@
 import { Show, createEffect, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { FloatingPortal } from "../components/FloatingPortal";
-import { registerTransientLayer } from "../transientLayers";
+import { registerTransientLayer } from "../actions";
 import { windowOf } from "../windowRealm";
 
 /** One native disclosure works with pointer, keyboard and touch. Actions live

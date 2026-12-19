@@ -1,13 +1,12 @@
 import { Show, Suspense, lazy, type JSX } from "solid-js";
 import { QuickSwitcher } from "../references";
 import { AudioOverlay } from "./AudioOverlay";
-import { ContextMenu } from "./ContextMenu";
 import { CssEditor } from "../prefs/view/CssEditor";
 import { GraphNamePrompt } from "./GraphNamePrompt";
 import { RenameAliasDialog } from "./RenameAliasDialog";
 import { RenameHelperDialog } from "./RenameHelperDialog";
 import { Toasts, Lightbox } from "./Toasts";
-import { HelpPopup } from "../actions/views";
+import { ContextMenu, HelpPopup } from "../actions/views";
 import { DatePicker } from "./DatePicker";
 import { FormulaEditor } from "../editor/FormulaEditor";
 import { PageProps } from "./PageProps";
@@ -21,7 +20,7 @@ import { FailureBoundary } from "./FailureBoundary";
 import { DrawerBackground } from "./MobileDrawerShell";
 import { queryExportRequest, settingsOpen } from "../ui";
 import { quickShareRequest, shareTarget } from "../shareState";
-import { overlayWindowId } from "../transientLayers";
+import { overlayWindowId } from "../actions";
 import { t } from "../i18n";
 
 const Settings = lazy(() => import("../prefs/view/Settings").then((module) => ({ default: module.Settings })));

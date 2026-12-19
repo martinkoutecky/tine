@@ -1,5 +1,5 @@
 // A field the app inserts while it runs takes focus through `focusOnMount`
-// (src/focusOnMount.ts), never the `autofocus` attribute (GH #619 c6).
+// (src/actions/focusOnMount.ts), never the `autofocus` attribute (GH #619 c6).
 //
 // Chromium (WebView2 on Windows, Android's WebView) honours `autofocus` once
 // per document, so the second query rename or condition value needed a click
@@ -40,6 +40,6 @@ describe("fields focus through focusOnMount (GH #619 c6)", () => {
   it("no component uses the autofocus attribute", () => {
     const offenders = productFiles(srcDir).flatMap((file) =>
       autofocusSites(fs.readFileSync(file, "utf8")).map((line) => `${path.relative(srcDir, file)}:${line}`));
-    expect(offenders, "Use ref={(input) => focusOnMount(input)} from src/focusOnMount.ts (GH #619 c6).").toEqual([]);
+    expect(offenders, "Use ref={(input) => focusOnMount(input)} from src/actions/focusOnMount.ts (GH #619 c6).").toEqual([]);
   });
 });

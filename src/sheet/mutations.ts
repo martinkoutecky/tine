@@ -1,6 +1,6 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
-import { clipboardWriteRevision, copyRich } from "../clipboard";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { copyRich, type SheetPoint } from "../actions";
 import { captureBinding, bindingCurrent } from "../binding";
 import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -10,11 +10,6 @@ import type { AggregateFn } from "./aggregate";
 import { looksLikeDelimitedText, parseDelimitedText, serializeTsv, tsvCell } from "./tsv";
 import type { FieldId } from "./fields";
 import { invalidateMatrixDimensions } from "./matrix";
-
-export interface SheetPoint {
-  row: number;
-  col: number;
-}
 
 export interface SheetRect {
   top: number;

@@ -8,7 +8,7 @@ import { selectBlock, selectedIds, selectionMarkdown } from "../actions";
 import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { endEdit } from "../editorController";
 import { initParser } from "./parse";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";
 import type { BlockDto } from "../types";
 

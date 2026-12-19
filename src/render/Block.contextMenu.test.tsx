@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "../contextMenuPolicy";
+import { shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "../actions/contextMenuPolicy";
 
 describe("block context-menu targeting (GH #162)", () => {
   it("leaves native selection gestures alone and keeps explicit block-menu targets", () => {

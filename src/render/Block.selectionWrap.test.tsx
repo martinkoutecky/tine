@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";
 import { pageByName, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -12,7 +12,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 import { Block } from "./BlockView";
 import { Editor } from "../editor/ClassicBlockEditor";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";

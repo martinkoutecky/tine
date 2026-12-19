@@ -14,7 +14,7 @@ import { pageByName } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { contextMenu, setContextMenu } from "../ui";
 import { dragId } from "../actions/blockGestures";
-import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
+import { shouldOpenBlockContextMenu } from "../actions/contextMenuPolicy";
 import { Block } from "./BlockView";
 
 const PAGE = "MarginBulletless";

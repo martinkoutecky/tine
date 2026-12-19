@@ -418,7 +418,7 @@ fn project_property_key(
     key_range: Range<usize>,
     raw_len: usize,
 ) {
-    let norm = crate::property_keys::fold_property_key(key);
+    let norm = tine_base::property_key::fold_property_key(key);
     if property_key_eligible(&norm) {
         push_explicit_range(
             projection,
@@ -537,18 +537,6 @@ pub fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
         .collect()
 }
 
-/// How OG reads the value of `key` (`text.cljs` `parse-property`).
-fn property_grammar(key: &str, config: &super::ParseConfig) -> property_refs::Grammar {
-    let key = crate::property_keys::fold_property_key(key);
-    if super::reference_parsing_suppressed(&key, config) {
-        property_refs::Grammar::Literal
-    } else if super::separated_by_commas(&key, config) {
-        property_refs::Grammar::Linkable
-    } else {
-        property_refs::Grammar::Parsed
-    }
-}
-
 /// One property value's references: exactly the owner's
 /// ([`property_refs::read`]: its members, or a string value's references),
 /// each with the native slot the owner reports. A member in `{{embed …}}` is the embed site, as in a body;
@@ -567,7 +555,7 @@ fn project_property_value(
     use property_refs::{Kind, Within};
     let raw_len = raw.len();
     let at = |r: &Range<usize>| offset + r.start..offset + r.end;
-    let reading = property_refs::read(value, is_org, property_grammar(key, config));
+    let reading = property_refs::read(value, is_org, property_refs::property_grammar(key, config));
     for member in reading.members {
         let (rule, range) = match (&member.within, member.kind) {
             (Within::Embed(whole), _) => ("explicit_embed", at(whole)),

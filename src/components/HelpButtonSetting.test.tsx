@@ -7,7 +7,7 @@ import { Settings } from "../prefs/view/Settings";
 import { HelpPopup } from "../actions/views";
 import * as ui from "../ui";
 import * as guide from "../guide";
-import { runGlobalCommand } from "../keybindings";
+import { runGlobalCommand } from "../actions/keybindings";
 import { initNavSettings, setShowHelpButton, showHelpButton } from "../prefs/navSettings";
 
 afterEach(() => { vi.restoreAllMocks(); ui.closeHelpPopup(); ui.closeSettings(); document.body.replaceChildren(); });

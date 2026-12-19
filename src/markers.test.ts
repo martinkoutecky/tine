@@ -11,7 +11,7 @@ import { buildBoardColumns } from "./sheet/boardColumns";
 
 describe("task markers (single source of truth)", () => {
   it("ships the task vocabulary in the text owner's order", () => {
-    const source = readFileSync("crates/tine-text/src/lib.rs", "utf8");
+    const source = readFileSync("crates/tine-base/src/lib.rs", "utf8");
     const block = /pub const MARKERS: &\[&str\] = &\[([^\]]*)\];/.exec(source)?.[1] ?? "";
     const rust = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(rust.length).toBeGreaterThan(0);
@@ -41,7 +41,7 @@ describe("task markers (single source of truth)", () => {
   });
 
   it("finished markers match Rust so the query hint's Open tasks rewrite and carry-over cannot drift (GH #422)", () => {
-    const source = readFileSync("crates/tine-text/src/lib.rs", "utf8");
+    const source = readFileSync("crates/tine-base/src/lib.rs", "utf8");
     const block = /pub const DONE_MARKERS: &\[&str\] = &\[([^\]]*)\];/.exec(source)?.[1];
     expect(block).toBeDefined();
     const rust = [...block!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);

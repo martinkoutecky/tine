@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { captureBinding } from "./binding";
 import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./prefs/customCss";
-import { runGlobalCommand } from "./keybindings";
+import { runGlobalCommand } from "./actions/keybindings";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
 import { CUSTOM_CSS_STYLE_ID } from "./prefs/lsShim";
 import { CustomCssSettings } from "./prefs/view/CustomCssSettings";

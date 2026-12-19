@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_KEYS } from "../keybindings";
+import { BUILTIN_KEYS } from "../actions/keybindings";
 import { KNOBS } from "../prefs/styleKnobs";
 import { settings } from "../prefs/view/settingDefinitions";
 

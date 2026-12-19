@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../backend";
 import { QuickShareDialog, QUICK_SHARE_STATUS_POLL_MS } from "./QuickShareDialog";
 import { closeQuickShare, openQuickShare, quickShareRequest } from "../../shareState";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { setToasts } from "../../toasts";
 import { loadSingle } from "../../document/workingSet";
 import { resetStore } from "../../document";

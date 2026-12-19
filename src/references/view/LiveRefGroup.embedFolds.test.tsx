@@ -7,7 +7,7 @@ import { pageToDto } from "../../document/convert";
 import { loadFeed } from "../../document/workingSet";
 import { editingId, endEdit } from "../../editorController";
 import { bumpGraphEpoch } from "../../graphSession";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { initParser } from "../../render/parse";
 import { editorIn } from "../../tests/editorDriver";
 import type { BlockDto, PageRead } from "../../types";

@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { For } from 'solid-js';
 import { render } from 'solid-js/web';
 import { startEditing } from '../editorController';
-import { installKeybindings } from '../keybindings';
+import { installKeybindings } from '../actions/keybindings';
 import { initParser } from './parse';
 import { pageByName, resetStore } from '../document';
 import { loadSingle } from '../document/workingSet';

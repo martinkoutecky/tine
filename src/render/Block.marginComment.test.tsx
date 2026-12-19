@@ -14,7 +14,7 @@ import { node as docNode, resetStore, setRaw, setCollapsed, undo } from "../docu
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { commentOnPaletteSelection, rememberEditorSelectionForPalette, submitReply } from "../comments/commentActions";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";

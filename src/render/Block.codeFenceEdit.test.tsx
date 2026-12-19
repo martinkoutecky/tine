@@ -1,6 +1,6 @@
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { describe, expect, it, vi } from "vitest";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions/clipboard";
 import { For } from "solid-js";
 import { pageByName, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -15,7 +15,7 @@ import { Editor } from "../editor/ClassicBlockEditor";
 
 installBlockEditorLifecycle();
 
-vi.mock("../clipboard", () => ({ writeClipboardText: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../actions/clipboard", () => ({ writeClipboardText: vi.fn().mockResolvedValue(undefined) }));
 
 describe("code-fence editor presentation", () => {
   it.each(["md", "org"] as const)("copies the current %s code body while preserving the editor and caret", async format => {

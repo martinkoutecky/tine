@@ -11,7 +11,7 @@ import type { AliasOpenRefusal } from "../../backendInterface";
 import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
 import { captureBinding, clearOnBindingInvalidated } from "../../binding";
-import type { ClipboardSourcePage } from "../../clipboard";
+import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../ipc.gen";
 import { editingId } from "../../editorController";

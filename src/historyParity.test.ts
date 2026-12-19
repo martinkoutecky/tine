@@ -4,7 +4,7 @@ import * as historyStoreModule from "./document";
 import { pageToDto } from "./document/convert";
 import { historyPageOnlyMode } from "./document/history";
 import * as editorControllerModule from "./editorController";
-import { paletteCommands } from "./keybindings";
+import { paletteCommands } from "./actions/keybindings";
 import {
   focusPane,
   focusedPaneId,

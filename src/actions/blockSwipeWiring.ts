@@ -6,7 +6,7 @@ import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, page
 import { clearSelection, indentSelection, outdentSelection } from "./selection";
 import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
 import { selectAtPosition, type RowPosition } from "./embedRowHost";
-import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "../editorCommandBridge";
+import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "./editorCommandBridge";
 import { touchGestures } from "../inputCapability";
 import type { Format } from "../render/ast";
 import { openContextMenu } from "../ui";

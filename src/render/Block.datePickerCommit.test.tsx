@@ -10,7 +10,7 @@ import { initParser } from "./parse";
 import { loadSingle } from "../document/workingSet";
 import { readSchedule, resetStore, node, setRaw } from "../document";
 import { closeDatePicker, datePicker } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 
 let mounted: (() => void) | undefined;
 beforeAll(() => initParser());

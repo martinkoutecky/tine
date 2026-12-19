@@ -4,7 +4,7 @@ import { SEARCH_SYNTAX, parseSearchQuery, matcherMatches, simpleTerm, matchHighl
 import { searchFold } from "./searchFold";
 import sharedContract from "../../tests/fixtures/search-query-contract.json";
 
-// Mirrors crates/tine-core/src/search_query.rs tests — keep the two in sync.
+// Mirrors crates/tine-query/src/search_query.rs tests — keep the two in sync.
 const hit = (q: string, text: string) =>
   matcherMatches(parseSearchQuery(q), searchFold(text), text);
 

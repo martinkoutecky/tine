@@ -5,7 +5,7 @@ import { backend } from "../../backend";
 import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";
 import { closeExportModal, openExportNodesModal } from "../../ui";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import type { RefGroup } from "../../types";
 import type { BlockDto } from "../../ipc.gen";
 import { testPublishedBackend } from "../../publishedBackend.methods.test.support";

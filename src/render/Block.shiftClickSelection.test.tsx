@@ -8,7 +8,7 @@ import { clearSelection, hasSelection, selectedIds, selectionMarkdown } from "..
 import { loadFeed, loadSingle } from "../document/workingSet";
 import { initParser } from "./parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import type { PageDto } from "../types";
 
 beforeAll(initParser);

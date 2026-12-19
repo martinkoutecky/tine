@@ -624,9 +624,9 @@ fn the_bounds_wire_format_is_stable() {
 /// to "helpfully" write the declaration on the key as the source spelled it.
 #[test]
 fn a_declaration_binds_on_the_normalized_key_page_not_the_authored_spelling() {
-    use crate::query::atom::AtomFormat;
-    use crate::query::atom::ParseConfig;
-    use crate::query::registry::{build_registry, OwnerRow, OwnerType, PageMeta};
+    use tine_config::ParseConfig;
+    use tine_query::atom::AtomFormat;
+    use tine_query::registry::{build_registry, OwnerRow, OwnerType, PageMeta};
 
     // The block spells the key `due date`; the registry row is `due-date`.
     let authored = OwnerRow {
@@ -661,6 +661,7 @@ fn a_declaration_binds_on_the_normalized_key_page_not_the_authored_spelling() {
         vec![authored.clone(), declaration("due-date")].into_iter(),
         &pages,
         &ParseConfig::default(),
+        tine_text::property_refs::property_members,
     )
     .expect("registry builds");
     let snapshot: RegistrySnapshot = bound.snapshot();
@@ -690,6 +691,7 @@ fn a_declaration_binds_on_the_normalized_key_page_not_the_authored_spelling() {
         vec![authored, declaration("due date")].into_iter(),
         &pages,
         &ParseConfig::default(),
+        tine_text::property_refs::property_members,
     )
     .expect("registry builds");
     let row = unbound

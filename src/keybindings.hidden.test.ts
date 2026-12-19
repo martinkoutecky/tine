@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ shown: true, created: 0 }));
 vi.mock("./prefs/state", async (importOriginal) => ({ ...(await importOriginal<typeof import("./prefs/state")>()), showWorkspaces: () => state.shown }));
 vi.mock("./workspaceCreation", () => ({ openWorkspaceCreation: () => { state.created++; } }));
 
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 
 let dispose = () => {};
 afterEach(() => { dispose(); state.shown = true; state.created = 0; });

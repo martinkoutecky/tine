@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openContextMenu } from "../../ui";
-import { shouldOpenBlockContextMenu } from "../../contextMenuPolicy";
+import { shouldOpenBlockContextMenu } from "../../actions";
 import { focusedSurfaceOwner } from "../../actions/focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";

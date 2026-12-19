@@ -9,7 +9,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { flushChangeKeys, setRefreshEverything } from "../changeKeys";
 import type { Filter, RegistrySnapshot } from "./queryIr";
 import { propertyFilter } from "./queryBuilder";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import {
   QueryBuilder,
   resetQueryRegistryRevisionForTests,

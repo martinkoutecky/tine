@@ -2,7 +2,7 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { backend } from "../backend";
 import { chooseNewGraphParent, loadGraphPath } from "../graph";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 

@@ -8,7 +8,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { PageView } from "./Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { runGlobalCommand } from "../keybindings";
+import { runGlobalCommand } from "../actions/keybindings";
 import { setGraphMeta } from "../graphSession";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
 import type { PageDto, PageRead } from "../types";

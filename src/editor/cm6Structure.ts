@@ -3,13 +3,10 @@ import type { EditorView } from "@codemirror/view";
 import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
 import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
-import { isPermittedTabGesture, isTabLikeEvent, surfacePane, type FoldView } from "../actions";
+import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, surfacePane, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
-import type { Edit } from "../text";
-import type { EditorNavigationKey } from "../ctrlArrowAlias";
-import { rowPosition, selectAtPosition, type RowHost } from "../actions";
-import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
-import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
+import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
+import { gridNestedBlock, gridEntry, openGridTarget, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice } from "./keyIntent";
 

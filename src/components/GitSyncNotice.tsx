@@ -3,7 +3,7 @@ import { backend } from "../backend";
 import type { GitStatus, SyncStatus } from "../ipc.gen";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { canRevealInFileManager } from "../nativeChrome";
 import { t } from "../i18n";
 import { closeSettings, openSettings } from "../ui";

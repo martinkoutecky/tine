@@ -7,7 +7,7 @@ import { msg, t } from "../../i18n";
 // device, list this session's recent error messages (memory only). Nothing here is uploaded automatically.
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { backend, type DiagnosticReport } from "../../backend";
-import { writeClipboardText } from "../../clipboard";
+import { writeClipboardText } from "../../actions";
 import { dbg } from "../../debug";
 import { isMobilePlatform } from "../../nativeChrome";
 import { ownedWhen, readOwned, writeOwned } from "../../owned";

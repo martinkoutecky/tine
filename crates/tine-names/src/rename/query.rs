@@ -41,6 +41,8 @@ pub(crate) mod test_query_macros {
     use std::ops::Range;
     use tine_config::date::JournalFormat;
     use tine_text::block_regions::BlockRegions;
+    use tine_text::bound::parse_inline_bounded;
+    use tine_text::property_value_code::PropertyValueCode;
 
     pub(crate) struct TestQueryMacros;
 
@@ -52,7 +54,8 @@ pub(crate) mod test_query_macros {
             is_org: bool,
             days: &JournalFormat,
         ) -> Vec<QueryMacroPages> {
-            tine_query::page_names::macro_page_names(raw, regions, is_org, days)
+            let mut code = PropertyValueCode::new(raw, regions, is_org);
+            tine_query::page_names::macro_page_names(raw, days, |at| code.literal_at(at))
                 .into_iter()
                 .map(|query| QueryMacroPages {
                     name: query.name,
@@ -76,7 +79,13 @@ pub(crate) mod test_query_macros {
 
         fn check_argument(&self, macro_name: &str, argument: &str, days: &JournalFormat) -> bool {
             let family = tine_query::macro_dialect(macro_name);
-            tine_query::macro_text::check_macro_argument(argument, family, days).is_ok()
+            tine_query::macro_text::check_macro_argument(
+                argument,
+                family,
+                days,
+                parse_inline_bounded,
+            )
+            .is_ok()
         }
     }
 }

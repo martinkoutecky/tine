@@ -19,7 +19,7 @@ import { readEdnOptions } from "../render/edn";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { paletteCommands, installKeybindings } from "../keybindings";
+import { paletteCommands, installKeybindings } from "../actions/keybindings";
 import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
 import { advanceResultsEpoch } from "../queryResultsEpoch";

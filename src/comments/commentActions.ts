@@ -7,7 +7,6 @@
 import { batch } from "solid-js";
 import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, threadRootOf, withUndoUnit, type Node } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
 import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY, type QuoteSelector } from "./comments";
 import { locateRenderedSelection, type LocatedRenderedSelection } from "../render";
@@ -19,8 +18,8 @@ import { revealCommentMargin, hasPendingReplyDraft } from "./commentMargin";
 import { commentAuthorName } from "./commentIdentity";
 import { runWithCommentName } from "./commentNamePrompt";
 import { selectionOf } from "../windowRealm";
-import { cellOwner, cellSel, copyIn, setFolds } from "../actions";
-import { editsLikeOutline, setCellSel, type SheetCellCtx } from "../sheet";
+import { cellOwner, cellSel, copyIn, focusedEditorCommandBridge, setFolds, type SheetCellCtx } from "../actions";
+import { editsLikeOutline, setCellSel } from "../sheet";
 import type { Format } from "../types";
 import { lastCommentOnPassage } from "./commentGroups";
 import { focusCommentReply } from "./commentReplyFocus";

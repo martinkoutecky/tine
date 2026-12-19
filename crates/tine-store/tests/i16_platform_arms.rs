@@ -424,10 +424,6 @@ fn one_no_replace_owner_covers_all_shipped_targets() {
             "src/restore.rs",
             fs::read_to_string(root.join("src/restore.rs")).unwrap(),
         ),
-        (
-            "src-tauri/src/device_io.rs",
-            fs::read_to_string(root.join("../../src-tauri/src/device_io.rs")).unwrap(),
-        ),
     ] {
         assert_eq!(second_owner(&source), None,
             "I-16/I-12: only no_replace.rs owns no-replace rename; exemplar no_replace.rs; in {path}");

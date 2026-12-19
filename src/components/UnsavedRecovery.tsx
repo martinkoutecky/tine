@@ -9,9 +9,8 @@ import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js"
 import { flushAll, unsavedDrafts } from "../document";
 import { fromFile as file, fromRow } from "../names";
 import { mainRouter, open } from "../navigation";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText, registerModalLayer } from "../actions";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
-import { registerModalLayer } from "../transientLayers";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
 import "../styles/unsavedRecovery.css";

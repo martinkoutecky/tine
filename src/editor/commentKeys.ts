@@ -1,5 +1,4 @@
-import { imeOwnsKey } from "../shortcutKey";
-import type { EditorOriginalKey } from "../ctrlArrowAlias";
+import { imeOwnsKey, type EditorOriginalKey } from "../actions";
 import { bodyScopeOf } from "../document";
 
 /** Annotation text never invokes an outline Enter command, in either editor. */

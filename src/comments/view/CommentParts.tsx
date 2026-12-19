@@ -4,7 +4,7 @@
 // All of it is derived at render time from ordinary block properties. Slice 2
 // adds the main column's marker for comments drawn in the margin.
 
-import { imeOwnsKey } from "../../shortcutKey";
+import { imeOwnsKey, shouldOpenBlockContextMenu, registerTransientLayer } from "../../actions";
 import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js";
 import { DialogActions } from "../../components/DialogActions";
 import { t, activeLocale } from "../../i18n";
@@ -16,7 +16,6 @@ import { registerReplyDraft } from "../commentMargin";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
 import { linkMouseDown } from "../../navigation";
-import { shouldOpenBlockContextMenu } from "../../contextMenuPolicy";
 import { commentMarginHidden } from "../commentMarginPref";
 import { openContextMenu } from "../../ui";
 import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../../render/quoteHighlight";
@@ -26,7 +25,6 @@ import { consumeReplyFocus, replyFocusRequest } from "../commentReplyFocus";
 import { commentDraftState } from "../commentDraftState";
 import { threadResolved } from "../commentResolution";
 import { facetsOf } from "../../render/facets";
-import { registerTransientLayer } from "../../transientLayers";
 
 /** Whether the block under `parentId` belongs to a comment's thread: some
  * ancestor (from `parentId` up) is a comment. O(depth) facet lookups. */

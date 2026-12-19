@@ -14,7 +14,7 @@ import { loadFeed, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
 import { editingId, endEdit } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { BUILTIN_HIDE, splitProps } from "../text/properties";
 import { FOREIGN_SOURCE_ATTR } from "../render/spans";

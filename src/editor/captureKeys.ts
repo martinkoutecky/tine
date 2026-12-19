@@ -1,4 +1,4 @@
-import type { EditorOriginalKey } from "../ctrlArrowAlias";
+import type { EditorOriginalKey } from "../actions";
 
 /** Call only after IME and popup ownership. Keep capture intent independent of
  * the editor's projected buffer and ordinary outline key handling. */

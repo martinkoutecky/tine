@@ -1,4 +1,3 @@
-import { bindCollapseCommandSurface } from "../collapseCommandSurface";
 import { t as translate } from "../i18n";
 import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
@@ -6,7 +5,7 @@ import { splitProps, BUILTIN_HIDE } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
 import { pluginManager } from "../plugins";
 import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd } from "../actions";
+import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { isEditingId, editingOwner, editingSurface } from "../editorController";
 import { effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "./facets";
@@ -20,7 +19,6 @@ import { BlockReferences } from "./BlockReferences";
 import { propertyEditorSession } from "./propertySession";
 import { blockListProps } from "./BlockList";
 import { childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer } from "../sheet";
-import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { noteInstanceOwner } from "./renderedSelection";
 import { isBlockEmbedMacro } from "./blockParts";
 import {

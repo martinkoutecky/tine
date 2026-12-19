@@ -13,10 +13,10 @@ import { clearSelection, selectedIds } from "../actions";
 import { setToasts } from "../toasts";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { useEditorKind } from "../tests/editorKind";
 import { maybeEditorIn, type EditorKind } from "../tests/editorDriver";
-import { dispatchFocusedEditorCommand, type MobileEditorCommandId } from "../editorCommandBridge";
+import { dispatchFocusedEditorCommand, type MobileEditorCommandId } from "../actions/editorCommandBridge";
 
 class AllNearObserver implements IntersectionObserver {
   readonly root = null; readonly rootMargin = "0px"; readonly thresholds = [0];

@@ -5,10 +5,7 @@
 
 use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, RegistrySnapshot, ViewSettings};
 
-use tine_core::query::wire_parse::{ParsedQuery, QueryTextDialect};
 use tine_core::query::QueryResult;
-#[cfg(test)]
-use tine_core::{query::registry::Registry, query::wire_parse::parse_query_pair};
 use tine_interface::query_wire::{
     explain_empty, parse, registry_wire, run_wire, tagged_pages as tagged_pages_answer,
     validate_query_source, QueryRunAnswer, QUERY_CANCELLED,
@@ -16,6 +13,9 @@ use tine_interface::query_wire::{
 #[cfg(test)]
 use tine_interface::query_wire::{registry, run};
 use tine_query::print::PrintDialect;
+use tine_query::wire_parse::{ParsedQuery, QueryTextDialect};
+#[cfg(test)]
+use tine_query::{registry::Registry, wire_parse::parse_query_pair};
 use tine_store::{Cancel, IrAnswer, IrRequest, Served, WholeGraph};
 
 use crate::commands::off_ui_graph_read;
@@ -43,7 +43,8 @@ fn print_query_text(
     preserve_form: bool,
     format: &tine_config::date::JournalFormat,
 ) -> Result<String, String> {
-    tine_query::print::query_print(query, view, dialect, preserve_form, format).map_err(
+    use tine_text::bound::parse_inline_bounded as inline;
+    tine_query::print::query_print(query, view, dialect, preserve_form, format, inline).map_err(
         |diagnostic| {
             let reason = match diagnostic.kind {
                 tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",

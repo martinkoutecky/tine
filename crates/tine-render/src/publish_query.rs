@@ -21,12 +21,12 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
-use tine_core::query::wire_parse::{
-    anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
-};
 use tine_core::query::{QueryResult, QueryRows};
 use tine_names::{page_key, PageKind};
 use tine_query::ir::ExecutionContext;
+use tine_query::wire_parse::{
+    anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
+};
 use tine_query::{macro_text::format_query_macro, FormFamily};
 use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};
@@ -107,9 +107,7 @@ fn slug(name: &str) -> String {
     }
 }
 
-fn ir_registry(
-    graph: &WholeGraph,
-) -> io::Result<std::sync::Arc<tine_core::query::registry::Registry>> {
+fn ir_registry(graph: &WholeGraph) -> io::Result<std::sync::Arc<tine_query::registry::Registry>> {
     match graph
         .query_ir(IrRequest::Registry, &tine_store::Cancel::default())
         .map(|answer| answer.expect("never cancelled"))
@@ -134,7 +132,7 @@ fn parse_and_run(
     }
     let registry = ir_registry(graph)?;
     let parse =
-        |source: &str| parse_query_pair(source, request.dialect, &request.properties, &registry);
+        |source: &str| parse_query_pair(source, request.dialect, &request.properties, &*registry);
     let mut parsed = parse(argument);
     let uses_current_page = parsed.uses_current_page();
     if let Some(page) = request
