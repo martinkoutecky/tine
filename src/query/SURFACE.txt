@@ -66,6 +66,7 @@ isLeafLike
 isLegacyBareColumnList
 isQuerySheetFace  # why: live and static queries share sheet eligibility; batch-export
 journalFilter
+liveWriteTarget  # why: type deferred result-write targets in editor completions without a runtime document cycle; batch/step-wrender-components-owners
 macroTextDialect
 matcherMatches
 mergeQueryAggregateValue
