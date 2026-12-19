@@ -1,0 +1,84 @@
+use super::*;
+
+impl BlockRegions {
+    /// Page metadata in source order: native Markdown properties, or the head
+    /// Org drawer and Org directives. Literal and body-drawer entries excluded.
+    pub fn page_properties(&self) -> impl Iterator<Item = &Property> {
+        self.properties.iter().filter(|p| p.primary || p.directive)
+    }
+}
+
+/// Parser-owned regions for a whole file or preamble, without a block wrapper.
+/// Refused parser input is quarantined and wholly literal; O(source bytes).
+pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
+    let fmt = if is_org { "org" } else { "md" };
+    let Some(parsed) = crate::bound::parse_text_bounded(raw, fmt) else {
+        let mut r = BlockRegions::default();
+        r.literals.push(Range(0, raw.len()));
+        r.quarantined = true;
+        return r;
+    };
+    let mut scan = PlanningScan::default();
+    mapped_regions(raw, is_org, &parsed.blocks, None, &mut scan)
+}
+
+/// Write `value` into every page-header row of `key` (`Property::refill`),
+/// remove every row when `value` is blank/`None`, or prepend a new page
+/// property to `parts[0]` (Markdown `key:: value`, Org `#+lower: value`, keeping
+/// `parts[0]`'s newline convention). Key admission uses the single owner
+/// [`crate::property_keys::block_property_key_formats`]. O(total source bytes).
+pub fn set_page_properties(
+    parts: &[String],
+    org: bool,
+    key: &str,
+    value: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let trimmed = value.map(crate::editor_text::js_trim);
+    if !parts.is_empty() && !valid_property_input(key, trimmed) {
+        return Err("Invalid page property edit".into());
+    }
+    let val = trimmed
+        .map(crate::block_text::storable)
+        .filter(|v| !v.is_empty());
+    let (mut found, mut headed, mut out) = (false, false, Vec::with_capacity(parts.len()));
+    for (idx, raw) in parts.iter().enumerate() {
+        let r = parse_document(raw, org);
+        if r.quarantined {
+            return Err("page properties could not be parsed".into());
+        }
+        headed |= idx == 0 && !org && r.page_properties().next().is_some();
+        let hit = |p: &Property| same_field(p.key_range.slice(raw), key);
+        out.push(if let Some(v) = val.as_deref() {
+            let e: Vec<_> = r
+                .page_properties()
+                .filter(|p| hit(p))
+                .map(|p| p.refill(raw, v))
+                .collect();
+            found |= !e.is_empty();
+            splice(raw, e)
+        } else {
+            r.remove_properties(raw, org, &|p| (p.primary || p.directive) && hit(p))
+        });
+    }
+    if let (false, Some(v)) = (found || out.is_empty(), val.as_deref()) {
+        if crate::property_keys::block_property_key_formats(key) & (1 << u8::from(org)) == 0 {
+            return Err("Invalid page property key".into());
+        }
+        let line = if org {
+            format!("#+{}: {v}", key.to_lowercase())
+        } else {
+            format!("{key}:: {v}")
+        };
+        let keep = |l: &&str| headed && l.ends_with('\n') && l.trim().is_empty();
+        let (blank, rest) = out[0].split_at(
+            out[0]
+                .split_inclusive('\n')
+                .take_while(keep)
+                .map(str::len)
+                .sum(),
+        );
+        let sep = (!rest.is_empty()).then(|| newline(&out[0])).unwrap_or("");
+        out[0] = format!("{blank}{line}{sep}{rest}");
+    }
+    Ok(out)
+}

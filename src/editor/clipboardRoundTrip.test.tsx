@@ -105,7 +105,7 @@ it.each([
   },
   {
     kind: "Org body list", format: "org", text: "* Parent\n- List item\n* Sibling", html: "",
-    file: "* Parent\n* List item\n* Sibling\n", blocks: [["Parent", []], ["List item", []], ["Sibling", []]],
+    file: "* Parent\n- List item\n* Sibling\n", blocks: [["Parent\n- List item", []], ["Sibling", []]],
   },
   {
     kind: "HTML paragraphs with literal stars into Org", format: "org", text: "Intro\n** second",

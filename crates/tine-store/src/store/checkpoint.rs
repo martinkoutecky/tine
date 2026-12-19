@@ -173,7 +173,10 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // memoized answers that used to accept a short year in a yyyy field.
 // 46 (advanced query scope): rebuild memoized answers using resolved join scopes.
 // 47 (ancestor labels): rebuild memoized results with the shared breadcrumb.
-pub(crate) const FORMAT: u32 = 47;
+// 48 (first-root title and formatted file-link labels): `- title::` first-root
+// pages claim that title on cold open, and formatted file-link labels no longer
+// count as page references. Rebuild older caches from the files.
+pub(crate) const FORMAT: u32 = 48;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";

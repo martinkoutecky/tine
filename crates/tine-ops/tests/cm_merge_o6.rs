@@ -24,6 +24,8 @@ fn merged(src: &str, dst: &str, org: bool) -> Result<(String, PageDto), String> 
     fs::write(dir.path().join(&source), src).unwrap();
     fs::write(dir.path().join(&target), dst).unwrap();
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
+    let id = tine_names::PageId::from(target.as_str());
+    let expected_name = store.page(&id).unwrap().doc.name;
     let host = crate::test_host(&store);
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         assert_eq!(fs::read_to_string(dir.path().join(&source)).unwrap(), src);
@@ -33,10 +35,12 @@ fn merged(src: &str, dst: &str, org: bool) -> Result<(String, PageDto), String> 
     }
     assert!(!dir.path().join(&source).exists());
     let bytes = fs::read_to_string(dir.path().join(&target)).unwrap();
-    let id = tine_names::PageId::from(target.as_str());
     for _ in 0..2 {
         let loaded = store.page(&id).unwrap();
-        assert_eq!(loaded.doc.name, "dst", "P3: the survivor keeps its name");
+        assert_eq!(
+            loaded.doc.name, expected_name,
+            "P3: the survivor keeps its name"
+        );
         crate::test_host_writer::save_on(
             &host,
             &store,
@@ -56,7 +60,7 @@ fn merged(src: &str, dst: &str, org: bool) -> Result<(String, PageDto), String> 
     drop(host);
     drop(store);
     let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
-    assert_eq!(reopened.page(&id).unwrap().doc.name, "dst");
+    assert_eq!(reopened.page(&id).unwrap().doc.name, expected_name);
     Ok((bytes, doc))
 }
 
@@ -252,14 +256,15 @@ fn o6_survivor_keeps_its_memberless_alias_declaration() {
 }
 
 /// O6 + brief item 2: a childless first-root survivor header carrying
-/// `title::` keeps its entries; it cannot also keep the survivor's name and
-/// be stable under a save, so the merge is refused, not patched. Its other
-/// entries stay and its bullet is layout (P4: bullets are not promised).
+/// A childless first-root `title::` already names the page on cold open
+/// (matching save promotion), so merging promotes it cleanly while keeping
+/// the survivor's name (`"other"`) and staying stable under unchanged saves.
 #[test]
 fn o6_survivor_first_root_header_keeps_its_entries_or_refuses() {
     let _guard = crate::integration_lock();
-    let refused = merged("- source\n", "- title:: other\n", false).unwrap_err();
-    assert!(refused.contains("SurvivorIdentity"), "{refused}");
+    let (out, doc) = merged("- source\n", "- title:: other\n", false).unwrap();
+    assert_eq!(out, "title:: other\n- source\n");
+    assert_eq!(doc.name, "other");
     let (out, doc) = merged("- source\n", "- alias:: Kept\n", false).unwrap();
     assert_eq!(out, "alias:: Kept\n- source\n");
     assert_eq!(aliases(&doc, false), ["Kept"]);
