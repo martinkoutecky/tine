@@ -20,10 +20,11 @@ mod page_host;
 /// Fault and abort plants in the page host's I/O (tests only, Q-P2b-2).
 #[cfg(feature = "test-faults")]
 pub use page_host::faults as host_faults;
+pub use page_host::HostInputs;
 pub use page_host::{
-    drafts_dir_empty, Admission, ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostInputs,
-    HostRead, HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision,
-    Reloaded, StopMode, StopState, Stopped,
+    drafts_dir_empty, Admission, ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostRead,
+    HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
+    StopMode, StopState, Stopped,
 };
 #[cfg(test)]
 mod page_state;

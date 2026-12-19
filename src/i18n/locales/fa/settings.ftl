@@ -336,10 +336,10 @@ settings-ui-moved-to-trash = { $name } به زباله‌دان رفت
 settings-ui-couldn-t-trash = به زباله‌دان نرفت: { $value1 }
 settings-asset-trash-confirmation =
     { $count } فایل پیوست ({ $size }) در زباله‌دان برای همیشه حذف شود؟
-    این کار برگشت‌پذیر نیست. فایل‌های بازیابی صفحه، روزنوشت و تعارض در logseq/.recycle نگه داشته می‌شوند.
+    این کار برگشت‌پذیر نیست. فایل‌های بازیابی صفحه، روزنوشت و تعارض در logseq/.recycle و logseq/.tine-trash نگه داشته می‌شوند.
 settings-asset-trash-emptied = زباله‌دان پیوست‌ها خالی شد ({ $count } فایل)
 settings-ui-couldn-t-empty-trash = زباله‌دان خالی نشد: { $value1 }
-settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = حذف همیشگی فایل‌های پیوست در logseq/.recycle
+settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = حذف همیشگی فایل‌های پیوست در logseq/.recycle و logseq/.tine-trash
 settings-ui-empty-asset-trash = خالی کردن زباله‌دان پیوست‌ها ({ $count })
 settings-trash-protected-summary = زباله‌دان بازیابی محافظت‌شده نگه داشته شد: { settings-trash-protected-pages }{ settings-trash-protected-journals }{ settings-trash-protected-conflicts }{ settings-trash-protected-other }
 settings-trash-protected-pages =

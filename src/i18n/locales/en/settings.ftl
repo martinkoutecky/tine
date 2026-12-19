@@ -433,10 +433,10 @@ settings-asset-trash-confirmation =
     { $count ->
         [one] Permanently delete { $count } asset file ({ $size }) in the trash?
 
-            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle will be kept.
+            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.
        *[other] Permanently delete { $count } asset files ({ $size }) in the trash?
 
-            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle will be kept.
+            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.
     }
 settings-asset-trash-emptied =
     { $count ->
@@ -444,7 +444,7 @@ settings-asset-trash-emptied =
        *[other] Emptied asset trash ({ $count } files)
     }
 settings-ui-couldn-t-empty-trash = Couldn’t empty trash: { $value1 }
-settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = Permanently delete asset files in logseq/.recycle
+settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = Permanently delete asset files in logseq/.recycle and logseq/.tine-trash
 settings-ui-empty-asset-trash = Empty asset trash ({ $count })
 # A list of recovery files retained when asset trash is emptied. Zero categories
 # are omitted; before* flags insert a separator only after a nonempty category.

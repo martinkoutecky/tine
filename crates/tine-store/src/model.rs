@@ -4625,7 +4625,13 @@ pub(crate) fn classify_legacy_trash_entry(
         None => (false, name),
     };
     let original_path = Path::new(original);
-    if path_is_sync_conflict(original_path) {
+    // A tagged recovery copy (`<stamp>__<tag>__<path>`, `trash_file` with a tag such as
+    // `markers`, `tx-old`, `tx-undo`, `respell`): a flattened path always has a `_`.
+    let tagged = tine_stamped
+        && original
+            .split_once("__")
+            .is_some_and(|(tag, _)| !tag.is_empty() && !tag.contains('_'));
+    if tagged || path_is_sync_conflict(original_path) {
         return TrashEntryKind::Conflict;
     }
     let ext = original_path
@@ -7625,7 +7631,7 @@ mod tests {
     #[test]
     fn purge_asset_trash_keeps_all_protected_kinds() {
         let dir = scratch("purge-trash-kinds");
-        let trash = dir.join("logseq/.recycle");
+        let trash = dir.join("logseq/.tine-trash"); // develop's typed buckets
         let entries = [
             ("pages/1__Page.md", b"page".as_slice()),
             ("journals/2__2026_09_25.md", b"journal".as_slice()),
@@ -7679,6 +7685,40 @@ mod tests {
     /// extensionless files, unknown types, Logseq's own recycle entries, and
     /// Tine's trashed `assets/` text/sidecars are never purged.
     #[test]
+    fn tagged_recovery_copies_count_as_conflicts_not_pages() {
+        // review 97ce0c8e9 F1: marker saves, transaction pre-images and respell
+        // leftovers (`trash_file` with a tag) are recovery copies, as develop's bucket.
+        let dir = scratch("trash-tagged-conflict");
+        let file = dir.join("f");
+        fs::write(&file, b"x").unwrap();
+        let ft = fs::metadata(&file).unwrap().file_type();
+        let format = JournalFormat::default();
+        for (name, kind) in [
+            (
+                "1700000000-1__markers__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-2__tx-old__pages_X.md", TrashEntryKind::Conflict),
+            (
+                "1700000000-3__tx-undo__journals_2026_01_01.md",
+                TrashEntryKind::Conflict,
+            ),
+            (
+                "1700000000-4__respell__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-5__pages_a__b.md", TrashEntryKind::Page),
+            ("1700000000-6__pages_X.md", TrashEntryKind::Page),
+        ] {
+            assert_eq!(
+                classify_legacy_trash_entry(&dir.join(name), ft, &format, true),
+                kind,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
     fn purge_asset_trash_recycle_keeps_text_extensionless_unknown_logseq_and_assets_text() {
         let dir = scratch("purge-recycle-f3");
         let recycle = dir.join("logseq/.recycle");
@@ -7711,6 +7751,15 @@ mod tests {
         for (name, bytes) in purged.iter().chain(kept.iter()) {
             fs::write(recycle.join(name), bytes).unwrap();
         }
+        // A folder inside the flat `.recycle` is no bucket (check-pagehost2-trash F1).
+        let foreign = [
+            recycle.join("assets/user.png"),
+            recycle.join("assets/sub/Note.md"),
+        ];
+        for path in &foreign {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"user").unwrap();
+        }
         let store = crate::store::Store::open(&dir, Default::default())
             .unwrap()
             .0;
@@ -7724,6 +7773,9 @@ mod tests {
         }
         for (name, _) in &kept {
             assert!(recycle.join(name).exists(), "{name} must never be purged");
+        }
+        for path in &foreign {
+            assert!(path.exists(), "{} must never be purged", path.display());
         }
         assert_eq!(store.trash_stats().unwrap()[0].1, 0);
         store.close();

@@ -5,13 +5,12 @@
 //! Runtime code is independent of the page_state oracle.
 
 mod binding;
+pub use binding::HostInputs;
 pub use binding::{
-    Admission, ApplyRefusal, DiskToken, DraftOwnership, HostInputs, HostRead, HostReadError,
-    Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState,
-    Stopped,
+    Admission, ApplyRefusal, DiskToken, DraftOwnership, HostRead, HostReadError, Opened, PageHost,
+    PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
 };
-pub use io::DraftStatus;
-pub use production::drafts_dir_empty;
+pub use {io::DraftStatus, production::drafts_dir_empty};
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]
