@@ -2907,7 +2907,7 @@ fn resolve_sync_conflict_merges_and_trashes() {
         conflicts::list_sync_conflicts(&store).unwrap().is_empty(),
         "conflict still listed"
     );
-    let trash = root.join("logseq").join(".tine-trash").join("conflicts");
+    let trash = root.join("logseq").join(".recycle");
     let trashed: Vec<_> = std::fs::read_dir(&trash).unwrap().flatten().collect();
     assert!(
         trashed

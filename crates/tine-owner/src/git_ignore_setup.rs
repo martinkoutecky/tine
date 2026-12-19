@@ -17,7 +17,7 @@ use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
 /// a negation such as `!logseq/.tine-trash/**` still gets the line (the
 /// appended line comes last, so it wins; staging excludes these files
 /// regardless, so the negation could never have made them tracked).
-const IGNORE_LINES: [(&str, &str, &[&str]); 2] = [
+const IGNORE_LINES: [(&str, &str, &[&str]); 3] = [
     (
         "git-syncthing-ignore-checked",
         ".syncthing.*",
@@ -30,6 +30,11 @@ const IGNORE_LINES: [(&str, &str, &[&str]); 2] = [
             "logseq/.tine-ignore-check",
             "logseq/.tine-trash/pages/tine-ignore-check.md",
         ],
+    ),
+    (
+        "git-recycle-ignore-checked",
+        "logseq/.recycle",
+        &["logseq/.recycle/tine-ignore-check.md"],
     ),
 ];
 static IGNORE_SETUP_LOCK: Mutex<()> = Mutex::new(());

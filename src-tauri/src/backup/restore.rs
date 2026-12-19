@@ -735,7 +735,7 @@ mod tests {
     fn restore_wire_error_names_recovery_paths_and_kind() {
         let root = scratch("restore-wire-error");
         let store = Store::open(&root, Default::default()).unwrap().0;
-        let recovery = root.join("logseq/.tine-trash/restore-1");
+        let recovery = root.join("logseq/.recycle/restore-1");
         let error = tine_store::RestoreFailed {
             phase: "copy pages".into(),
             cause: std::io::Error::new(std::io::ErrorKind::PermissionDenied, "copy failed").into(),
@@ -1038,7 +1038,7 @@ mod tests {
             "* x\n"
         );
         assert!(!graph.join("archive/Later.md").exists());
-        let recovered = std::fs::read_dir(graph.join("logseq/.tine-trash"))
+        let recovered = std::fs::read_dir(graph.join("logseq/.recycle"))
             .unwrap()
             .flatten()
             .any(|dir| dir.path().join("graph/archive/Later.md").is_file());

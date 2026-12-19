@@ -57,8 +57,10 @@ fn on_small_stack(work: impl FnOnce() + Send) {
     });
 }
 
+/// A folder in old asset trash may hold text, so purge keeps it (BEHAVIOUR row "pagehost unit 2 old trash",
+/// review 29f8aaa92 F5); counting it still walks the deep tree without recursion.
 #[test]
-fn deep_trash_directory_is_counted_and_purged_iteratively() {
+fn deep_trash_directory_is_counted_iteratively_and_kept_by_purge() {
     let _integration_guard = crate::integration_lock();
     let dir = graph("trash");
     let root = dir.path().to_path_buf();
@@ -70,9 +72,12 @@ fn deep_trash_directory_is_counted_and_purged_iteratively() {
         assert!(stats
             .iter()
             .any(|(_, count, bytes)| *count == 1 && *bytes == 4));
-        assert_eq!(store.purge_asset_trash().unwrap(), (1, 4));
+        assert_eq!(store.purge_asset_trash().unwrap(), (0, 0));
     });
-    assert!(!entry.exists(), "the whole deep entry is purged");
+    assert!(
+        entry.exists(),
+        "a folder in old asset trash is never purged"
+    );
     store.close();
 }
 

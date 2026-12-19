@@ -146,7 +146,7 @@ fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
     );
     assert_eq!(fs::read_dir(dir.path().join("assets")).unwrap().count(), 1);
     assert!(
-        !dir.path().join("logseq/.tine-trash").exists(),
+        !dir.path().join("logseq/.recycle").exists(),
         "I-2: a spelling move must publish atomically, without withdrawing the live page to Trash"
     );
     store.close();
@@ -165,7 +165,7 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
         if temp_fails {
             // Also exercise a graph retaining empty recovery directories on
             // Linux, where the destination does not alias the live source.
-            fs::create_dir_all(dir.path().join("logseq/.tine-trash/assets")).unwrap();
+            fs::create_dir_all(dir.path().join("logseq/.recycle")).unwrap();
         }
         fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
@@ -197,7 +197,7 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
             fs::read(dir.path().join("assets").join(&names[0])).unwrap(),
             b"- original\n"
         );
-        let trash = dir.path().join("logseq/.tine-trash");
+        let trash = dir.path().join("logseq/.recycle");
         if temp_fails {
             // A real provider reports rename success before its unchanged
             // listing refuses the operation. On folding volumes undo can
@@ -258,11 +258,9 @@ fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
             b"- original\n"
         );
         assert_eq!(fs::read_dir(dir.path().join("assets")).unwrap().count(), 1);
-        assert!(
-            fs::read_dir(dir.path().join("logseq/.tine-trash/conflicts"))
-                .unwrap()
-                .any(|entry| fs::read(entry.unwrap().path()).unwrap() == b"- original\n")
-        );
+        assert!(fs::read_dir(dir.path().join("logseq/.recycle"))
+            .unwrap()
+            .any(|entry| fs::read(entry.unwrap().path()).unwrap() == b"- original\n"));
         store.close();
     }
 }
@@ -357,7 +355,7 @@ fn a_page_case_move_through_the_host_has_one_live_name() {
     );
     assert_eq!(fs::read_dir(dir.path().join("pages")).unwrap().count(), 1);
     assert!(
-        !dir.path().join("logseq/.tine-trash").exists(),
+        !dir.path().join("logseq/.recycle").exists(),
         "I-2: a spelling move must publish atomically, without withdrawing the live page to Trash"
     );
     store.close();

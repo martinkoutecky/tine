@@ -352,6 +352,13 @@ pub fn tine_own(path: &[u8]) -> bool {
     path.starts_with(TINE_OWN.as_bytes())
 }
 
+/// An untracked file in Logseq's trash (`logseq/.recycle/`, where Tine trashes):
+/// never added, so trash stays out of commits even without the `.gitignore`
+/// line; files a repository already tracks there stay tracked.
+pub(crate) fn new_trash(path: &[u8], status: Status) -> bool {
+    status.contains(Status::WT_NEW) && path.starts_with(b"logseq/.recycle/")
+}
+
 /// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
 /// root in the work tree, "" for the top folder).
 pub fn without_tine_own(
@@ -593,7 +600,7 @@ fn stage(
         };
         let in_graph = &path.as_bytes()[graph_start..];
         // The device-file rule comes first (`logseq/.tine-*`, ADR 0078 §2).
-        if syncthing_temp(in_graph) || tine_own(in_graph) {
+        if syncthing_temp(in_graph) || tine_own(in_graph) || new_trash(in_graph, entry.status()) {
             continue;
         }
         // Status lists every path whose index entry differs from `tip` or

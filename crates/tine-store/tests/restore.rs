@@ -49,7 +49,7 @@ fn wait_paused(root: &Path) {
 }
 
 fn recovery_dir(root: &Path) -> PathBuf {
-    fs::read_dir(root.join("logseq/.tine-trash"))
+    fs::read_dir(root.join("logseq/.recycle"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .find(|path| path.is_dir())
@@ -467,7 +467,7 @@ fn restore_recovery_roots_live_on_the_filesystems_they_detach_from() {
     // Recovery roots are reported under the canonical root `Store::open`
     // binds (on Windows a `\\?\` long-name path).
     let canonical = fs::canonicalize(&graph_root).unwrap();
-    assert!(report.recovery[0].starts_with(canonical.join("logseq").join(".tine-trash")));
+    assert!(report.recovery[0].starts_with(canonical.join("logseq").join(".recycle")));
     assert!(report.recovery[1].starts_with(canonical.join("assets").join(".tine-restore-recovery")));
     assert_eq!(
         fs::read(report.recovery[0].join("pages/secret.md")).unwrap(),
@@ -596,7 +596,7 @@ fn restore_recovery_symlink_cannot_redirect_or_replace_outside() {
     fs::create_dir_all(outside.join("restore-1/pages")).unwrap();
     let outside_target = outside.join("restore-1/pages/secret.md");
     fs::write(&outside_target, b"outside sentinel").unwrap();
-    symlink(&outside, graph_root.join("logseq/.tine-trash")).unwrap();
+    symlink(&outside, graph_root.join("logseq/.recycle")).unwrap();
     assert!(store
         .restore(tine_store::EditKind::ReplacePage, Vec::new(), None)
         .is_err());
@@ -1092,7 +1092,7 @@ fn graph_restore_refuses_text_outside_its_recorded_scope() {
         (Area::Graph, "assets/New.md", Some((&[][..], false))),
         (
             Area::Graph,
-            "logseq/.tine-trash/New.md",
+            "logseq/.recycle/New.md",
             Some((&[][..], false)),
         ),
         (Area::Graph, "New.md", Some((&[][..], true))),
@@ -1154,7 +1154,7 @@ fn restore_makes_the_recovery_tree_durable_before_publishing_replacements() {
         recovery.join("pages/sub"),
         recovery.join("pages"),
         recovery.clone(),
-        canonical.join("logseq/.tine-trash"),
+        canonical.join("logseq/.recycle"),
         canonical.join("logseq"),
     ] {
         let at = first(&dir).unwrap_or_else(|| {

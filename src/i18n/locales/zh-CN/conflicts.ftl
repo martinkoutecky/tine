@@ -149,9 +149,9 @@ conflict-bar-unsaved-notice = { $deleted ->
 
 conflict-overview-orphan-source = 同步副本 · { $tag } · 原页面已不存在
 
-conflict-overview-discard-confirmation = 丢弃冲突副本“{ $name }”吗？{ "\u000A\u000A" }副本将移入 logseq/.tine-trash（可恢复）。当前的“{ $page }”保持原样。
+conflict-overview-discard-confirmation = 丢弃冲突副本“{ $name }”吗？{ "\u000A\u000A" }副本将移入 logseq/.recycle（可恢复）。当前的“{ $page }”保持原样。
 
-conflict-resolution-trash-confirmation = 将日记文件“{ $name }”移入回收站吗？{ "\u000A\u000A" }它与另一个文件属于同一天，将移入 logseq/.tine-trash（可恢复）。
+conflict-resolution-trash-confirmation = 将日记文件“{ $name }”移入回收站吗？{ "\u000A\u000A" }它与另一个文件属于同一天，将移入 logseq/.recycle（可恢复）。
 
 conflict-resolution-count = { $count ->
     [one] { NUMBER($count, useGrouping: 0) } 处冲突

@@ -10,6 +10,7 @@ pub use binding::{
     PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
 };
 pub use io::DraftStatus;
+pub use production::drafts_dir_empty;
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]
@@ -802,9 +803,8 @@ impl<F: HostIo> Host<F> {
         }
     }
 
-    /// A4 rule 3's listing. A marker owing only retirement stays there; a
-    /// malformed one is quarantined, never acted on. A failed listing is
-    /// recorded, never read as "no debt" (REVIEW-2b-r2 V1).
+    /// A4 rule 3's listing: malformed markers are quarantined, and a failed
+    /// listing is recorded rather than read as "no debt" (REVIEW-2b-r2 V1).
     fn list_custody(&mut self) {
         let markers = match self.fs.custody_markers() {
             Ok(markers) => markers,
@@ -818,9 +818,12 @@ impl<F: HostIo> Host<F> {
             if self.retire.contains_key(&name) {
                 continue;
             }
-            if let Ok(marker) = drafts::decode_marker(&bytes) {
-                let debt = self.custody.entry(marker.page).or_default();
-                debt.markers.insert(name, marker.payload);
+            let marker = drafts::decode_marker(&bytes)
+                .ok()
+                .filter(|m| self.fs.valid_trash_payload(&m.payload));
+            if let Some(m) = marker {
+                let debt = self.custody.entry(m.page).or_default();
+                debt.markers.insert(name, m.payload);
             } else {
                 let name = format!("trash-custody/{name}");
                 #[cfg(test)]

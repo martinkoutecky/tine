@@ -68,7 +68,7 @@ beforeEach(async () => {
       : Object.values(disk).find((d) => d.id === key) ?? disk[request.name] ?? (pageByName(request.name) ? { ...pageToDto(request.name)!, id: key, rev: baseRevFor(request.name) ?? "r0" } : null);
     const at = ++version;
     queueMicrotask(() => host.deliver({ key, page: mailPage(at, dto), answer: { id, version: at, took: false, outcome: { kind: "applied" } } }));
-    return { key, baselineEntry: true };
+    return { key, path: key, baselineEntry: true };
   });
   installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, leaveRemovedPage: () => {}, restartJournalFeed: () => {} }));
 });

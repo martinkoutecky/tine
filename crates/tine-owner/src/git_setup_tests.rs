@@ -72,6 +72,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
     let root = dir.path().join("graph");
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::create_dir_all(root.join("logseq/.tine-trash/pages")).unwrap();
+    fs::create_dir_all(root.join("logseq/.recycle")).unwrap();
     let page = b"- literal CRLF\r\n  - child\r\n";
     fs::write(root.join("pages/a.md"), page).unwrap();
     fs::write(
@@ -79,6 +80,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
         b"- trash\n",
     )
     .unwrap();
+    fs::write(root.join("logseq/.recycle/deleted.md"), b"- recycle\n").unwrap();
     fs::write(root.join(".gitignore"), b"existing-rule\r\n").unwrap();
     let store = tine_store::Store::open(&root, Default::default())
         .unwrap()
@@ -97,7 +99,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
     assert_eq!(fs::read(root.join("pages/a.md")).unwrap(), page);
     assert_eq!(
         fs::read(root.join(".gitignore")).unwrap(),
-        b"existing-rule\r\n.syncthing.*\r\nlogseq/.tine-*\r\n"
+        b"existing-rule\r\n.syncthing.*\r\nlogseq/.tine-*\r\nlogseq/.recycle\r\n"
     );
     let repo = git2::Repository::open(&root).unwrap();
     let commit = repo.head().unwrap().peel_to_commit().unwrap();
@@ -108,6 +110,9 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
     let tree = commit.tree().unwrap();
     assert!(tree
         .get_path(Path::new("logseq/.tine-trash/pages/deleted.md"))
+        .is_err());
+    assert!(tree
+        .get_path(Path::new("logseq/.recycle/deleted.md"))
         .is_err());
     assert_eq!(
         repo.find_blob(tree.get_path(Path::new("pages/a.md")).unwrap().id())

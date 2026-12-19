@@ -37,7 +37,7 @@ fn failed_sidecar_crop_can_be_rolled_back_to_recoverable_trash() {
     );
     assert!(!root.join("assets").join(&rel).exists());
     assert_eq!(
-        std::fs::read_dir(root.join("logseq/.tine-trash/assets"))
+        std::fs::read_dir(root.join("logseq/.recycle"))
             .unwrap()
             .count(),
         1
@@ -631,12 +631,27 @@ fn legacy_graph_with_unusable_trash(label: &str, unusable: &str) -> std::path::P
 #[test]
 fn a_leftover_that_cannot_be_retired_after_a_save_is_reported() {
     let seen = diagnostics();
-    let root = legacy_graph_with_unusable_trash("cleanup-reported", ".tine-trash/assets");
+    let root = c3u_graph("cleanup-reported");
+    let legacy_path = root.join("assets/my_paper.edn");
+    std::fs::write(
+        &legacy_path,
+        format!("{{:highlights [{}] :extra {{}}}}\n", c3u_entry(A, "aye")),
+    )
+    .unwrap();
+    std::fs::write(root.join("pages/hls__my_paper.md"), c3u_page(&[(A, "aye")])).unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_host(&store);
     let loaded = read_highlights_checked(&store, "My Paper.pdf").unwrap();
     let mut next = loaded.clone();
     next.push(c3u_highlight(C, "sea"));
+    let bump = legacy_path.clone();
+    BEFORE_ANNOTATION_READ.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            let mut body = std::fs::read(&bump).unwrap();
+            body.push(b' ');
+            std::fs::write(&bump, body).unwrap();
+        }));
+    });
     write_highlights(&store, &host, "My Paper.pdf", "Paper", &next, &loaded).unwrap();
     let lines = seen.lock().unwrap().clone();
     assert!(
@@ -663,7 +678,7 @@ fn a_leftover_that_cannot_be_retired_after_a_save_is_reported() {
 fn a_legacy_page_that_cannot_be_trashed_is_reported_as_the_saves_error() {
     let seen = diagnostics();
     let before = seen.lock().unwrap().len();
-    let root = legacy_graph_with_unusable_trash("legacy-page-kept", ".tine-trash");
+    let root = legacy_graph_with_unusable_trash("legacy-page-kept", ".recycle");
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let host = crate::test_host(&store);
     let loaded = read_highlights_checked(&store, "My Paper.pdf").unwrap();
@@ -723,7 +738,7 @@ fn a_deleted_area_highlights_unremovable_image_is_reported_and_a_missing_one_is_
     let rel = write_pdf_area_image(&store, "paper.pdf", 1, A, 42, b"png").unwrap();
     write_highlights(&store, &host, "paper.pdf", "Paper", &[area(A, 42)], &[]).unwrap();
     std::fs::create_dir_all(root.join("logseq")).unwrap();
-    std::fs::write(root.join("logseq/.tine-trash"), "not a directory").unwrap();
+    std::fs::write(root.join("logseq/.recycle"), "not a directory").unwrap();
     write_highlights(&store, &host, "paper.pdf", "Paper", &[], &[area(A, 42)]).unwrap();
     assert!(seen
         .lock()

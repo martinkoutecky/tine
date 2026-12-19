@@ -30,7 +30,9 @@ fn trash_move_checks_directory_source_again_and_payload_independently() {
     let page = f.graph.join("a.md");
     let payload = f.trash.join("payload");
     for (denied, skip) in [(&f.trash, 0), (&page, 1), (&payload, 0)] {
-        let moved = deny_target_after(denied, skip, || f.host.fs.trash_move("a.md", "payload"));
+        let moved = deny_target_after(denied, skip, || {
+            f.host.fs.trash_move("a.md", ".recycle/payload")
+        });
         assert!(moved.result.is_err(), "moved despite denial at {denied:?}");
         assert_eq!(fs::read(&page).unwrap(), b"A");
         assert!(!payload.exists());
@@ -262,7 +264,12 @@ fn l9_replaced_root_refuses_every_host_graph_io_boundary() {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
             Phase::PageTemp => f.host.fs.page_temp("c.md", &text("input")).is_err(),
             Phase::PageRename => f.host.fs.page_publish("c.md", None).is_err(),
-            Phase::TrashMove => f.host.fs.trash_move("a.md", "payload").result.is_err(),
+            Phase::TrashMove => f
+                .host
+                .fs
+                .trash_move("a.md", ".recycle/payload")
+                .result
+                .is_err(),
             _ => unreachable!(),
         };
         assert!(failed, "{phase:?} used a replacement root");
@@ -360,7 +367,12 @@ fn l8_01_actual_io_rechecks_after_admission_and_after_temp() {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
             Phase::PageTemp => f.host.fs.page_temp("a.md", &text("typed")).is_err(),
             Phase::PageRename => f.host.fs.page_publish("a.md", Some(b"old")).is_err(),
-            Phase::TrashMove => f.host.fs.trash_move("a.md", "payload").result.is_err(),
+            Phase::TrashMove => f
+                .host
+                .fs
+                .trash_move("a.md", ".recycle/payload")
+                .result
+                .is_err(),
             _ => unreachable!(),
         };
         assert!(refused, "{phase:?} followed the retargeted folder");
@@ -382,7 +394,12 @@ fn l8_01_trash_destination_is_checked_too() {
     let outside = tempfile::tempdir().unwrap();
     fs::rename(&f.trash, outside.path().join("pages")).unwrap();
     std::os::unix::fs::symlink(outside.path().join("pages"), &f.trash).unwrap();
-    assert!(f.host.fs.trash_move("a.md", "payload").result.is_err());
+    assert!(f
+        .host
+        .fs
+        .trash_move("a.md", ".recycle/payload")
+        .result
+        .is_err());
     assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"A");
     assert_eq!(
         fs::read_dir(outside.path().join("pages")).unwrap().count(),

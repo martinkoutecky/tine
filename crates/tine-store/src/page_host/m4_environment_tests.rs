@@ -180,7 +180,7 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
         &old_root,
         &app,
         "old-path",
-        &old_root.join("logseq/.tine-trash/pages"),
+        &old_root.join("logseq/.recycle"),
     );
     let mut old = host(io, &KEYS);
     for key in KEYS {
@@ -200,12 +200,7 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
     drop(old);
     fs::rename(&old_root, &moved).unwrap();
     fs::write(moved.join(KEYS[2]), EXTERNAL).unwrap();
-    let new_io = ProductionIo::attach(
-        &moved,
-        &app,
-        "new-path",
-        &moved.join("logseq/.tine-trash/pages"),
-    );
+    let new_io = ProductionIo::attach(&moved, &app, "new-path", &moved.join("logseq/.recycle"));
     let new = launch(new_io, &KEYS);
     assert!(new.pages.is_empty());
     assert_eq!(physical_drafts(&app.join("drafts-v2/old-path")), before);
@@ -224,12 +219,7 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
     }
     fs::rename(app.join("drafts-v2/old-path"), &target).unwrap();
     tine_files::directory_durability::sync_private_directory(target.parent().unwrap()).unwrap();
-    let io = ProductionIo::attach(
-        &moved,
-        &app,
-        "new-path",
-        &moved.join("logseq/.tine-trash/pages"),
-    );
+    let io = ProductionIo::attach(&moved, &app, "new-path", &moved.join("logseq/.recycle"));
     let mut new = launch(io, &KEYS);
     recovered(&mut new);
     assert!(!old_root.exists());
@@ -334,7 +324,7 @@ fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
                 &root,
                 &dir.path().join("app"),
                 "c7",
-                &root.join("logseq/.tine-trash/pages"),
+                &root.join("logseq/.recycle"),
             );
             let mut h = host(io, &[PAGE]);
             if !at_open {
@@ -828,7 +818,7 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
         drop(durable_file);
         tine_files::directory_durability::sync_directory_entry(source.parent().unwrap()).unwrap();
         let store = crate::Store::open(&root, Default::default()).unwrap().0;
-        let trash = root.join("logseq/.tine-trash/conflicts");
+        let trash = root.join("logseq/.recycle");
         if !fresh {
             fs::write(root.join("pages/prior.md"), OLD).unwrap();
             store
@@ -862,7 +852,7 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
             for parent in [
                 root.clone(),
                 root.join("logseq"),
-                root.join("logseq/.tine-trash"),
+                root.join("logseq/.recycle"),
             ] {
                 assert!(
                     syncs.contains(&parent),
