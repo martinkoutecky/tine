@@ -30,7 +30,7 @@ import { fileNameFormat, linkTargetName } from "../render/pageRefs";
 import { inlineLabel } from "../render/inlineLabel";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import type { Block, Inline, ListItem, Format } from "../render/ast";
-import { urlDest } from "../render/urlDest";
+import { localTarget } from "../names";
 
 const rank: Record<NearestLinkKind, number> = { page: 0, block: 1, tag: 2, url: 3 };
 const candidatesByAst = new WeakMap<Block[], { codec: ReturnType<typeof fileNameFormat>; links: NearestLink[] }>();
@@ -82,12 +82,17 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
       else if (inline.k === "link" && !inline.image) {
         const url = inline.url;
         if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
-          const name = linkTargetName(url.type, url.v, inline.label ? inlineLabel(inline.label, "bare") : "", format === "org");
-          if (name) consider(inline, "page", name, url.type === "file");
+          const check = url.type === "file" || (format === "org" && url.type === "page_ref" && (url.v.includes(":") || url.v.includes("%")));
+          const refused = check && localTarget({ url, full: inline.full }, format === "org" ? (inline.label?.length ? "org-link" : "org-bare") : "md-link").route.kind === "refused_malformed";
+          if (!refused) {
+            const name = linkTargetName(url.type, url.v, inline.label ? inlineLabel(inline.label, "bare") : "", format === "org");
+            if (name) consider(inline, "page", name, url.type === "file");
+          }
         }
         else if (url.type === "block_ref") consider(inline, "block", url.v);
         else if (url.type === "complex") {
-          consider(inline, "url", urlDest(url));
+          const target = localTarget({ url, full: inline.full }, format === "org" ? (inline.label?.length ? "org-link" : "org-bare") : "md-link");
+          if (target.route.kind !== "refused_malformed") consider(inline, "url", target.dest);
         }
         if (inline.label) inlines(inline.label);
       } else if (inline.k === "nested_link" && inline.span) {

@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import { backend } from "../backend";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
-import { filePathUrl, resolveFileTarget, type AnchorDecision, type FileLinkTarget } from "../names";
+import { filePathUrl, resolveFileTarget, type AnchorDecision, type LocalFileRoute } from "../names";
 import { bindingOwner } from "../owned";
 import { withFileConsent } from "../fileConsent";
 import { graphMeta } from "../graphSession";
@@ -14,14 +14,14 @@ import type { SpanDomAttrs } from "./spans";
 export function RelativeFileLink(props: {
   dest: string;
   decision: AnchorDecision;
-  target: FileLinkTarget;
+  target: LocalFileRoute;
   spanAttrs?: SpanDomAttrs;
   children: JSX.Element;
 }): JSX.Element {
   const resolved = () => resolveFileTarget(props.target, graphMeta()?.root ?? "");
   const activate = () => {
     const target = props.target;
-    if (target.kind === "outside") {
+    if (target.kind !== "graph_file") {
       void openOutboundLink(filePathUrl(resolved()));
     } else {
       // tine#985: a path that leaves the graph and may come back asks first,

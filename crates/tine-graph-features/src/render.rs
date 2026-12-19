@@ -384,6 +384,7 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
     struct StaticHooks<'a, 'b> {
         ctx: &'a Ctx<'b>,
         depth: u8,
+        org: bool,
     }
     impl tine_core::lsdoc::RenderHooks for StaticHooks<'_, '_> {
         fn code_block(&mut self, lang: &str, code: &str, out: &mut String) {
@@ -418,6 +419,12 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
         fn page_ref_open(&mut self, page: &str, has_label: bool, out: &mut String) -> &'static str {
+            if self.org && tine_names::link::is_ambiguous_drive(page) {
+                if !has_label {
+                    out.push_str(&esc(page));
+                }
+                return "";
+            }
             let key = esc_attr(tine_names::page_key(page).as_str());
             let close = match link_slug(self.ctx, page) {
                 Some(slug) => {
@@ -515,7 +522,7 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
     }
-    let mut hooks = StaticHooks { ctx, depth };
+    let mut hooks = StaticHooks { ctx, depth, org };
     tine_core::lsdoc::render_html_with(blocks, &render_opts(org), &mut hooks)
 }
 
@@ -526,21 +533,10 @@ fn ast_plain_text(blocks: &[Block]) -> String {
     tine_text::render::flatten_search_blocks(blocks, push_written_destination)
 }
 
-/// A link's written destination in search text; a complex URL asks the names
-/// owner (`complex_destination`).
-fn push_written_destination(url: &Url, out: &mut String) {
-    match url {
-        Url::PageRef { v }
-        | Url::BlockRef { v }
-        | Url::Search { v }
-        | Url::File { v }
-        | Url::EmbedData { v } => out.push_str(v),
-        Url::Complex {
-            protocol: Some(p),
-            link: Some(l),
-        } => out.push_str(&tine_names::link::complex_destination(p, l)),
-        Url::Complex { link, .. } => out.push_str(link.as_deref().unwrap_or_default()),
-    }
+/// A link's written destination in search text, asked of the single link owner
+/// (`tine_names::link::link_destination`).
+fn push_written_destination(url: &Url, full: &str, out: &mut String) {
+    out.push_str(&tine_names::link::link_destination(url, Some(full)));
 }
 
 /// Parse + property/planning-filter one block body the way `render_block` does — the
@@ -569,6 +565,35 @@ pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
     parsed
         .tree_mut()
         .retain(|b| !matches!(b, Block::Properties { .. }));
+    // lsdoc's `render_html_with` formats `Url::Complex { protocol: Some(p), link: Some(l) }`
+    // as `{p}://{l}`, which would turn single-colon ambiguous drives like `[[/C:docs/note.txt][x]]`
+    // into `/C://docs/note.txt` before `StaticHooks` sees them. Normalize them through the single
+    // link owner once here so every export hook receives the authored destination.
+    if raw.contains(':') {
+        let _: Result<(), std::convert::Infallible> =
+            tine_text::render::walk_inlines_mut(parsed.tree_mut(), |inlines| {
+                for inline in inlines {
+                    if let tine_core::lsdoc::ast::Inline::Link {
+                        url:
+                            url @ Url::Complex {
+                                protocol: Some(_), ..
+                            },
+                        full,
+                        ..
+                    } = inline
+                    {
+                        let dest = tine_names::link::link_destination(url, Some(full));
+                        if tine_names::link::is_ambiguous_drive(&dest) {
+                            *url = Url::Complex {
+                                protocol: None,
+                                link: Some(dest),
+                            };
+                        }
+                    }
+                }
+                Ok(())
+            });
+    }
     parsed
 }
 
@@ -2017,32 +2042,65 @@ mod tests {
     use tine_core::lsdoc::ast::Inline;
 
     #[test]
-    fn native_destination_uses_complex_destination_owner() {
-        let flatten = |url: Url| {
+    fn native_destination_uses_shared_link_owner() {
+        let flatten = |url: Url, full: &str| {
             let mut out = String::new();
-            push_written_destination(&url, &mut out);
+            push_written_destination(&url, full, &mut out);
             out
         };
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: Some(String::new()),
-                link: Some("x".into()),
-            }),
-            "://x"
+            flatten(
+                Url::Complex {
+                    protocol: Some("C".into()),
+                    link: Some("docs/note.txt".into()),
+                },
+                "<C:docs/note.txt>",
+            ),
+            "C:docs/note.txt"
         );
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: None,
-                link: Some("x".into()),
-            }),
+            flatten(
+                Url::Complex {
+                    protocol: None,
+                    link: Some("x".into()),
+                },
+                "",
+            ),
             "x"
         );
         assert_eq!(
-            flatten(Url::Complex {
-                protocol: Some("file".into()),
-                link: Some("/tmp/a.pdf".into()),
-            }),
-            "/tmp/a.pdf"
+            flatten(
+                Url::Complex {
+                    protocol: Some("file".into()),
+                    link: Some("/tmp/a.pdf".into()),
+                },
+                "",
+            ),
+            "file:///tmp/a.pdf"
+        );
+        // Ambiguous drive links in Org (both bare PageRef and Complex with leading slash)
+        // must never emit clickable anchors in static export HTML.
+        let ctx = Ctx {
+            current_page: None,
+            refs: &no_refs(),
+            reverse_refs: None,
+            graph: None,
+            published: None,
+            inline_assets: false,
+            print_asset_budget: None,
+            query_cache: None,
+            pages: None,
+            files: None,
+        };
+        let parsed = parsed_body("[[/C:docs/note.txt][x]]", true);
+        assert_eq!(
+            render_body_html(parsed.tree(), true, &ctx, 0),
+            "<span class=\"unsafe-link\">x</span>"
+        );
+        let bare = parsed_body("[[C:docs/note.txt]]", true);
+        assert_eq!(
+            render_body_html(bare.tree(), true, &ctx, 0),
+            "C:docs/note.txt"
         );
     }
 

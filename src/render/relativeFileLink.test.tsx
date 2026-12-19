@@ -14,7 +14,7 @@ import { AstBody } from "./body";
 import { applySidebarSession } from "../ui";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
-import { classifyFileLink, filePathUrl, resolveFileTarget } from "../names";
+import { filePathUrl, localTarget, resolveFileTarget, type LocalFileRoute } from "../names";
 import { fileUrlTitle } from "./ExternalLink";
 
 beforeAll(initParser);
@@ -53,20 +53,16 @@ describe("file links resolve from the graph folder (GH #457)", () => {
     expect(external.mock.calls).toEqual(path ? [] : [[dest, undefined, fileCall()]]);
   });
 
-  it.each(["md", "org"] as const)("checks the authored host and tail once before %s reader selection", format => {
+  it.each(["md", "org"] as const)("asks the single link owner once before %s reader selection", format => {
     const bound = wasm.link_scheme_prefix_bytes();
-    const anchor = vi.spyOn(policy, "anchorDecision");
-    const route = vi.spyOn(wasm, "link_anchor_route");
+    const target = vi.spyOn(policy, "localTarget");
     const reader = vi.spyOn(panes, "openPdf").mockReturnValue(null);
     const external = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
     for (const tail of ["a.pdf", "a.txt", "a.pdf?q", "%zz.pdf", "%00.pdf", "a".repeat(bound) + ".txt"]) {
       const dest = "file://host/" + tail;
       vi.clearAllMocks();
       const link = clickLink(format === "md" ? "![x](" + dest + ")" : "[[" + dest + "][x]]", format);
-      expect(anchor).toHaveBeenCalledExactlyOnceWith(dest);
-      expect(anchor).toHaveReturnedWith("file");
-      expect(route).toHaveBeenCalledExactlyOnceWith(dest.slice(0, bound));
-      expect(route).toHaveReturnedWith(3);
+      expect(target).toHaveBeenCalledTimes(1);
       if (tail === "a.pdf") {
         expect(link.title).toBe("//host/a.pdf");
         expect(reader.mock.calls.map(args => args[0])).toEqual([dest]);
@@ -177,22 +173,26 @@ describe("file links resolve from the graph folder (GH #457)", () => {
 });
 
 describe("file path classification and encoding", () => {
+  const fileRoute = (dest: string): LocalFileRoute | null => {
+    const r = localTarget({ text: dest }, "md-link").route;
+    return r.kind === "graph_file" || r.kind === "outside_file" || r.kind === "drive" ? r : null;
+  };
   it("keeps schemes, file URLs, anchors and page destinations on their existing routes", () => {
-    for (const dest of ["https://x/a.txt", "zotero://x", "tel:+42", "#anchor.x", "*heading.x", "Some Page", "files/report", "file:///tmp/a%20b.txt", "file://D:\\test.txt"]) expect(classifyFileLink(dest), dest).toBeNull();
+    for (const dest of ["https://x/a.txt", "zotero://x", "tel:+42", "#anchor.x", "*heading.x", "Some Page", "files/report", "file:///tmp/a%20b.txt", "file://D:\\test.txt", "C:docs/note.txt"]) expect(fileRoute(dest), dest).toBeNull();
   });
   for (const [dest, expected] of [
-    ["file:../a.txt", { kind: "outside", reason: "escapes", path: "../a.txt" }],
-    ["/abs/a.txt", { kind: "outside", reason: "absolute", path: "/abs/a.txt" }],
-    ["/home/me/notes", { kind: "outside", reason: "absolute", path: "/home/me/notes" }],
-    ["C:\\a.txt", { kind: "outside", reason: "absolute", path: "C:/a.txt" }],
-    ["D:/a%20b.txt", { kind: "outside", reason: "absolute", path: "D:/a b.txt" }],
-    ["..\\..\\a.txt", { kind: "outside", reason: "escapes", path: "../../a.txt" }],
-  ] as const) it(`classifies ${dest}`, () => expect(classifyFileLink(dest)).toEqual(expected));
+    ["file:../a.txt", { kind: "outside_file", reason: "escapes", path: "../a.txt" }],
+    ["/abs/a.txt", { kind: "outside_file", reason: "absolute", path: "/abs/a.txt" }],
+    ["/home/me/notes", { kind: "outside_file", reason: "absolute", path: "/home/me/notes" }],
+    ["C:\\a.txt", { kind: "drive", path: "C:/a.txt" }],
+    ["D:/a%20b.txt", { kind: "drive", path: "D:/a b.txt" }],
+    ["..\\..\\a.txt", { kind: "outside_file", reason: "escapes", path: "../../a.txt" }],
+  ] as const) it(`classifies ${dest}`, () => expect(fileRoute(dest)).toEqual(expected));
 
   it("preserves parent traversal at several depths", () => {
-    expect(classifyFileLink("../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../../a.txt" });
-    expect(classifyFileLink("files/../../a.txt")).toEqual({ kind: "outside", reason: "escapes", path: "../a.txt" });
-    expect(resolveFileTarget(classifyFileLink("../../a.txt")!, "D:\\notes\\graph")).toBe("D:/a.txt");
+    expect(fileRoute("../../a.txt")).toEqual({ kind: "outside_file", reason: "escapes", path: "../../a.txt" });
+    expect(fileRoute("files/../../a.txt")).toEqual({ kind: "outside_file", reason: "escapes", path: "../a.txt" });
+    expect(resolveFileTarget(fileRoute("../../a.txt")!, "D:\\notes\\graph")).toBe("D:/a.txt");
     expect(filePathUrl("D:/a b#%.txt")).toBe("file:///D:/a%20b%23%25.txt");
     expect(filePathUrl("/home/me/a?b.txt")).toBe("file:///home/me/a%3Fb.txt");
   });

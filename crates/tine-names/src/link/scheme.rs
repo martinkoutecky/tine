@@ -11,6 +11,8 @@
 //! no I/O. The static export's link rule ([`ExportUrl`]) is stricter and
 //! reads the whole string instead.
 
+use tine_text::editor_text::js_trim;
+
 /// How many leading bytes the rule reads. A destination not decided within
 /// them (a scheme name, or leading spaces and control bytes, running past
 /// them) is refused. 512 is twice the 255-byte limit on one file-name
@@ -18,6 +20,89 @@
 /// decided: before a `:` the rule stops at the first byte that cannot be in
 /// a scheme (`/`, `?`, `#`, a space after the name, any non-ASCII byte).
 pub const ROUTE_PREFIX_BYTES: usize = 512;
+
+pub(super) fn drive_colon(s: &str, allow_bar: bool) -> Option<Option<u8>> {
+    let b = s.as_bytes();
+    let (&a, &sep) = (b.first()?, b.get(1)?);
+    (a.is_ascii_alphabetic() && (sep == b':' || (allow_bar && sep == b'|')))
+        .then(|| b.get(2).copied())
+}
+
+pub(super) fn strip_file_scheme(s: &str) -> Option<&str> {
+    s.get(..5)
+        .filter(|p| p.eq_ignore_ascii_case("file:"))
+        .and(s.get(5..))
+}
+
+/// Whether `dest` names an ambiguous drive-relative link (D-20261218-DRL): a
+/// drive letter followed by `:` (or `|` in `file:`) with no `/` or `\` after
+/// it, bare, percent-encoded, under any `file:` spelling, or surfaced by
+/// leading dot-segment collapse (`a/../C:docs`, `file:///a/../C:`). Bounded to
+/// [`ROUTE_PREFIX_BYTES`]; pure, O(prefix bytes).
+#[inline(never)]
+pub fn is_ambiguous_drive(dest: &str) -> bool {
+    let prefix = js_trim(&dest[..dest.floor_char_boundary(dest.len().min(ROUTE_PREFIX_BYTES))])
+        .trim_start_matches(|c: char| c <= ' ');
+    if !prefix.bytes().any(|b| matches!(b, b':' | b'%' | b'|')) {
+        return false;
+    }
+    let clean;
+    let s = if prefix.bytes().any(|b| matches!(b, b'\t' | b'\n' | b'\r')) {
+        clean = prefix.replace(['\t', '\n', '\r'], "");
+        clean.as_str()
+    } else {
+        prefix
+    };
+    let (raw, is_file) = match strip_file_scheme(s) {
+        Some(rest) => (rest, true),
+        None => (s, false),
+    };
+    let owned;
+    let dec = if raw.contains('%') {
+        owned = super::target::percent_decode(raw);
+        owned.as_str()
+    } else {
+        raw
+    };
+    let mut rest = dec.trim_start_matches(['/', '\\']);
+    if is_file && dec.len() - rest.len() == 2 {
+        if let Some(tail) = rest
+            .get(..9)
+            .filter(|h| h.eq_ignore_ascii_case("localhost"))
+            .and(rest.get(9..))
+            .filter(|t| t.starts_with(['/', '\\']))
+        {
+            rest = tail.trim_start_matches(['/', '\\']);
+        }
+    }
+    if let Some(third) = drive_colon(rest, is_file) {
+        return !matches!(third, Some(b'/' | b'\\'));
+    }
+    if !rest.contains("./") && !rest.contains(".\\") {
+        return false;
+    }
+    let bare = super::target::slash(super::target::before_suffix(rest));
+    let mut segs = Vec::new();
+    super::target::push_segments(&mut segs, &bare, true);
+    match segs.first().and_then(|first| drive_colon(first, is_file)) {
+        Some(Some(_)) => true,
+        Some(None) => segs.len() == 1 && !bare.ends_with('/'),
+        None => false,
+    }
+}
+
+/// Whether `dest` has no multi-letter or hidden refused scheme, so a dotless
+/// Markdown `Url::Search` target (`C:docs/note`, `C:/folder`) stays a page ref.
+pub(super) fn search_allows_page_ref(dest: &str) -> bool {
+    match scan(dest, false, usize::MAX, None) {
+        Scan::Drive => true,
+        Scan::NoScheme => match scan(dest, true, LONGEST_KNOWN, None) {
+            Scan::Undecided => false,
+            h => !h.known().is_some_and(refused),
+        },
+        _ => false,
+    }
+}
 
 /// The route a destination's scheme selects.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,9 +228,9 @@ pub fn link_scheme(dest: &str) -> Option<String> {
 }
 
 /// The route, with the custom scheme's name only when `collect` is given.
-fn route(dest: &str, collect: Option<&mut String>) -> AnchorRoute {
+pub(super) fn route(dest: &str, collect: Option<&mut String>) -> AnchorRoute {
     let scan = scan(dest, false, usize::MAX, collect);
-    match scan {
+    let r = match scan {
         Scan::Undecided => AnchorRoute::Drop,
         Scan::Drive => AnchorRoute::Drive,
         // A scheme hidden by embedded control bytes or spaces is still
@@ -162,20 +247,23 @@ fn route(dest: &str, collect: Option<&mut String>) -> AnchorRoute {
             Some(b"file") if literal_file_prefix(dest) => AnchorRoute::File,
             _ => AnchorRoute::Defer,
         },
+    };
+    if (matches!(
+        r,
+        AnchorRoute::Drive | AnchorRoute::Relative | AnchorRoute::File
+    ) || (r == AnchorRoute::Defer && scan.known() == Some(b"file")))
+        && is_ambiguous_drive(dest)
+    {
+        return AnchorRoute::Drop;
     }
+    r
 }
 
 /// The text, after JavaScript's leading whitespace, starts `file:` (any
 /// case). Only asked once the scan read the scheme `file`, so every byte
 /// before it is ASCII. O(prefix bytes).
 fn literal_file_prefix(dest: &str) -> bool {
-    let b = dest.as_bytes();
-    let lead = b
-        .iter()
-        .take_while(|c| matches!(c, b'\t' | b'\n' | 0x0b | 0x0c | b'\r' | b' '))
-        .count();
-    b.get(lead..lead + 5)
-        .is_some_and(|p| p.eq_ignore_ascii_case(b"file:"))
+    strip_file_scheme(dest.trim_start_matches(['\t', '\n', '\x0b', '\x0c', '\r', ' '])).is_some()
 }
 
 /// The route without the custom scheme's name.
@@ -193,6 +281,9 @@ pub enum AnchorRoute {
 impl AnchorRoute {
     pub fn is_scheme_less(self) -> bool {
         matches!(self, Self::Relative | Self::Drive)
+    }
+    pub(super) fn as_str(self) -> &'static str {
+        ["relative", "web", "mail", "file", "drive", "defer", "drop"][self as usize]
     }
 }
 
@@ -290,6 +381,9 @@ fn browser_handoff_absolute(
 /// and space ignored. Reads `WEB` and `RAW_ONLY` from the shared sanitizer
 /// policy (`fixtures/html-sanitize-policy.json`). O(prefix bytes).
 pub fn preview_resource(dest: &str) -> PreviewResource {
+    if is_ambiguous_drive(dest) {
+        return PreviewResource::Drop;
+    }
     let scan = scan(dest, true, usize::MAX, None);
     match scan {
         Scan::NoScheme | Scan::Drive => PreviewResource::LocalCandidate,
@@ -336,6 +430,7 @@ impl<'a> ExportUrl<'a> {
         if url.is_empty()
             || url.starts_with("//")
             || url.bytes().any(|b| b == b'\\' || b.is_ascii_control())
+            || is_ambiguous_drive(url)
         {
             return None;
         }
