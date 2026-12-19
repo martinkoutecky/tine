@@ -1,4 +1,4 @@
-use crate::claims::{claim_lookup, ClaimLookup};
+use crate::claims::{text_lookup, ClaimLookup};
 use crate::identity::{compare_page_claimants, Day, FileId, PageEntry, PageId, PageKind};
 use crate::{AliasClaims, RealPageOwners};
 use std::collections::{HashMap, HashSet};
@@ -622,7 +622,7 @@ impl Claims {
     /// Create an isolated simulated-owner overlay for rename/merge retarget analysis.
     /// Replaces public `NameOwners` literals.
     pub fn simulate_owners(&self, name: &str) -> ClaimsOverlay {
-        let lookup = claim_lookup(&self.format, name, PageKind::Page);
+        let lookup = text_lookup(&self.format, name, Some(PageKind::Page));
         let day = lookup.day.map(JournalDate::from_ordinal);
         let spellings = match day {
             Some(day) => {
@@ -665,7 +665,7 @@ impl Claims {
         self.aliases.alias_declarers(
             key,
             day,
-            |k| self.format.parse_stem(k),
+            |k| self.format.parse_written(k),
             |k| self.is_ordinary(k),
         )
     }

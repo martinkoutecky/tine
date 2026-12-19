@@ -2,6 +2,8 @@
 //! abbreviated weekdays and EEEE full names; parsing also accepts old Tine
 //! one/two-letter weekday titles. Cost is O(pattern + title), without file I/O.
 
+use tine_base::key_fold::key_boundary;
+
 /// A calendar date as (year, month, day). Stored as an ordinal key `yyyymmdd`
 /// for cheap sorting/comparison.
 #[deny(missing_docs)]
@@ -224,17 +226,84 @@ fn effective_title_format(title_fmt: Option<&str>) -> &str {
 }
 
 fn default_title() -> &'static Format {
-    static DEFAULT: std::sync::OnceLock<Format> = std::sync::OnceLock::new();
-    DEFAULT.get_or_init(|| Format::compile(DEFAULT_TITLE_FORMAT))
+    let default = JournalFormat::shared_default();
+    &default.parse_list[default.title_at]
 }
 
 pub(crate) fn parse_title_with(title_fmt: Option<&str>, s: &str) -> Option<JournalDate> {
     if !s.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
+    let s = key_boundary(s);
     match effective_title_format(title_fmt) {
         DEFAULT_TITLE_FORMAT => default_title().parse(s),
-        pat => Format::compile(pat).parse(s),
+        pat => Format::compile(key_boundary(pat)).parse(s),
+    }
+}
+
+/// The largest relative offset a date token may carry, in years (and the same
+/// span in days, weeks and months). Beyond it [`RelativeDate::parse`] returns
+/// [`RelativeDate::OutOfRange`].
+pub const MAX_DATE_OFFSET_YEARS: i64 = 10_000;
+
+/// A clock-relative date token: `today`/`now`/`yesterday`/`tomorrow`, or a
+/// bounded `[+|-]N[dwmy]` offset. Composes with [`JournalFormat::parse_written`]
+/// in [`JournalFormat::resolve_token`].
+#[deny(missing_docs)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RelativeDate {
+    /// Day offset (`today`/`now` = 0, `yesterday` = -1, `tomorrow` = +1, `[+|-]N[dw]`).
+    Days(i64),
+    /// Month offset (`[+|-]N[my]`).
+    Months(i64),
+    /// Relative offset past ±[`MAX_DATE_OFFSET_YEARS`] years (diagnosed by parsers).
+    OutOfRange,
+}
+
+impl RelativeDate {
+    /// Parse a trimmed relative date token. `None` for any non-relative text.
+    pub fn parse(tok: &str) -> Option<RelativeDate> {
+        let t = tok.trim();
+        for (keyword, offset) in [("today", 0), ("now", 0), ("yesterday", -1), ("tomorrow", 1)] {
+            if t.eq_ignore_ascii_case(keyword) {
+                return Some(Self::Days(offset));
+            }
+        }
+        let (sign, rest) = match t.as_bytes().first()? {
+            b'+' => (1i64, &t[1..]),
+            b'-' => (-1i64, &t[1..]),
+            _ => (1i64, t),
+        };
+        let (months, scale, max) = match rest.as_bytes().last()? {
+            b'd' => (false, 1, MAX_DATE_OFFSET_YEARS * 366),
+            b'w' => (false, 7, MAX_DATE_OFFSET_YEARS * 53),
+            b'm' => (true, 1, MAX_DATE_OFFSET_YEARS * 12),
+            b'y' => (true, 12, MAX_DATE_OFFSET_YEARS),
+            _ => return None,
+        };
+        let digits = &rest[..rest.len() - 1];
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        Some(match digits.parse::<i64>() {
+            Ok(n) if n <= max && months => Self::Months(sign * n * scale),
+            Ok(n) if n <= max => Self::Days(sign * n * scale),
+            _ => Self::OutOfRange,
+        })
+    }
+
+    /// Resolve against `today`. `None` for [`RelativeDate::OutOfRange`].
+    pub fn resolve(self, today: JournalDate) -> Option<JournalDate> {
+        match self {
+            Self::Days(n) => Some(today.add_days(n)),
+            Self::Months(n) => Some(today.add_months(n)),
+            Self::OutOfRange => None,
+        }
+    }
+
+    /// Whether this token resolves against `today`.
+    pub fn reads_today(self) -> bool {
+        !matches!(self, Self::OutOfRange)
     }
 }
 
@@ -686,12 +755,15 @@ fn match_name(cs: &[char], i: usize, tables: &[&[&str]]) -> Option<(usize, usize
 /// The journal date formats for a graph: the user's filename + title patterns,
 /// plus a fallback parse list so foreign/default journal files still resolve.
 #[deny(missing_docs)]
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct JournalFormat {
     file_pat: String,
     title_pat: String,
-    /// Compiled patterns: `parse_list[0]` is `file_pat`, `parse_list[title_at]` is `title_pat`.
+    /// Compiled raw patterns: `parse_list[0]` is `file_pat`, `parse_list[title_at]` is `title_pat`.
     parse_list: Vec<Format>,
+    /// Key-boundary-reduced overrides for `file_pat` ([0]) and `title_pat` ([1]),
+    /// compiled only when `key_boundary(pat) != pat` (e.g. `/dd.MM.yyyy/`).
+    written_boundary: [Option<Format>; 2],
     /// The title pattern's place in `parse_list`, which the written reader tries first.
     title_at: usize,
 }
@@ -725,8 +797,14 @@ impl JournalFormat {
             }
         }
         let title_at = pats.iter().position(|p| *p == title_pat).unwrap_or(0);
+        let boundary = |pat: &str| {
+            let reduced = key_boundary(pat);
+            (reduced != pat).then(|| Format::compile(reduced))
+        };
+        let written_boundary = [boundary(&file_pat), boundary(&title_pat)];
         JournalFormat {
             parse_list: pats.into_iter().map(Format::compile).collect(),
+            written_boundary,
             title_at,
             file_pat,
             title_pat,
@@ -738,32 +816,57 @@ impl JournalFormat {
         Self::new(None, None)
     }
 
-    /// The stem reader: a journal file stem, and every spelling read as
-    /// develop read it. A `yyyy` field takes exactly four digits. Tries the
-    /// configured file and title formats, then `MMM do, yyyy`, `yyyy-MM-dd`
-    /// and `yyyy_MM_dd`.
+    /// Cached default formats for `default_title()` inside this module.
+    fn shared_default() -> &'static JournalFormat {
+        static DEFAULT: std::sync::OnceLock<JournalFormat> = std::sync::OnceLock::new();
+        DEFAULT.get_or_init(Self::default)
+    }
+
+    /// The stem reader: a physical `journals/` file stem, raw patterns with
+    /// file-format priority (no boundary slash reduction). A `yyyy` field takes
+    /// exactly four digits.
     pub fn parse_stem(&self, s: &str) -> Option<JournalDate> {
-        self.parse_from(0, s)
+        self.parse_with(0, s, false)
     }
 
-    /// The written reader: text a person wrote, already reduced to its key's
-    /// boundary (as `tine_names::page_key` keeps it). The same patterns as
-    /// [`Self::parse_stem`], the configured title format first, so a
-    /// journal's own title reads back as its own day under any pair of
-    /// formats. At most one attempt per pattern.
+    /// The written reader: any human-authored text or page/link/title/CLI/query
+    /// name. Factors through [`tine_base::key_fold::key_boundary`] on BOTH the
+    /// input and the configured patterns, trying the configured title format
+    /// first, then the configured file format, then `MMM do, yyyy`, `yyyy-MM-dd`,
+    /// and `yyyy_MM_dd`. Zero allocations when `s` contains no ASCII digit.
     pub fn parse_written(&self, s: &str) -> Option<JournalDate> {
-        self.parse_from(self.title_at, s)
+        self.parse_with(self.title_at, s, true)
     }
 
-    /// The pattern at `first`, then the others in list order.
-    fn parse_from(&self, first: usize, s: &str) -> Option<JournalDate> {
-        let s = s.trim();
+    /// Resolve a relative or calendar date token against `today`: first
+    /// [`RelativeDate::parse`], then a strict ISO stem ([`JournalDate::from_iso`],
+    /// the way stored `SCHEDULED` and date-property days are read), else
+    /// [`Self::parse_written`]. The one reader for query bounds, timestamp day
+    /// bounds, and template `<% date: … %>` tokens.
+    pub fn resolve_token(&self, tok: &str, today: JournalDate) -> Option<JournalDate> {
+        match RelativeDate::parse(tok) {
+            Some(rel) => rel.resolve(today),
+            None => JournalDate::from_iso(tok.trim()).or_else(|| self.parse_written(tok)),
+        }
+    }
+
+    fn parse_with(&self, first: usize, s: &str, written: bool) -> Option<JournalDate> {
+        if !s.bytes().any(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let s = if written { key_boundary(s) } else { s.trim() };
         // One pre-sized buffer for every format tried (I-25,
         // tests/og_p10_journal_date_cost.rs).
         let mut cs = Vec::with_capacity(s.len());
         cs.extend(s.chars());
         let rest = (0..self.parse_list.len()).filter(|i| *i != first);
-        (std::iter::once(first).chain(rest)).find_map(|i| self.parse_list[i].parse_chars(&cs))
+        (std::iter::once(first).chain(rest)).find_map(|i| {
+            let over = written
+                .then(|| [0, self.title_at].iter().position(|&at| at == i))
+                .flatten()
+                .and_then(|slot| self.written_boundary[slot].as_ref());
+            over.unwrap_or(&self.parse_list[i]).parse_chars(&cs)
+        })
     }
 
     /// Every rendering of `d` in the parse list, deduplicated: the spellings
@@ -781,12 +884,12 @@ impl JournalFormat {
     }
 
     /// A spelling that names `d` itself: the first of [`Self::spellings`]
-    /// that [`Self::parse_stem`] reads back as `d`. A short year may read back
+    /// that [`Self::parse_written`] reads back as `d`. A short year may read back
     /// as a different century. The title only when no spelling reads
     /// back (a format that misreads every fallback). O(parse list).
     pub fn identifying_spelling(&self, d: JournalDate) -> String {
         (self.spellings(d).into_iter())
-            .find(|s| self.parse_stem(s) == Some(d))
+            .find(|s| self.parse_written(s) == Some(d))
             .unwrap_or_else(|| self.title(d))
     }
 
@@ -823,7 +926,7 @@ impl JournalFormat {
     /// ASCII digit runs (`Format::parse`: `d`/`dd`/`do` and `yy`/`yyyy`), so
     /// the name contains `day.day` and `day.year % 100` in decimal (a padded
     /// run contains the unpadded digits). Renders the needles once so a scan
-    /// for one day's spellings can skip most names without calling [`Self::parse_stem`].
+    /// for one day's spellings can skip most names without calling [`Self::parse_written`].
     pub fn day_spelling_prefilter(day: JournalDate) -> impl Fn(&str) -> bool {
         let (dom, year) = (day.day.to_string(), day.year.rem_euclid(100).to_string());
         move |name| name.contains(dom.as_str()) && name.contains(year.as_str())
@@ -833,7 +936,7 @@ impl JournalFormat {
     /// journal iff the name is a date in this format. The one rule; the
     /// store's `link_target` and the frontend (through wasm) both call it.
     pub fn absent_link_is_journal(&self, name: &str) -> bool {
-        self.parse_stem(name).is_some()
+        self.parse_written(name).is_some()
     }
 
     /// Display title for a date, in the user's `:journal/page-title-format`.
@@ -1019,6 +1122,29 @@ mod fmt_tests {
         assert_eq!(custom.parse_stem("2024_01_05"), Some(d(2024, 1, 5))); // legacy default file
         assert_eq!(custom.parse_stem("Jan 5th, 2024"), Some(d(2024, 1, 5))); // title ref
         assert_eq!(custom.file_stem(d(2024, 1, 5)), "05-01-2024");
+    }
+
+    #[test]
+    fn a_date_token_reads_an_iso_stem_before_the_title() {
+        // Review b7f414208/0ffd15c49 F1: a query bound is compared with stored
+        // SCHEDULED and date-property days, which are read ISO-only, so a
+        // `yyyy-MM-dd` token is that day even when the title format crosses it.
+        let crossed = JournalFormat::new(None, Some("yyyy-dd-MM"));
+        let today = d(2026, 12, 19);
+        assert_eq!(
+            crossed.resolve_token("2026-05-04", today),
+            Some(d(2026, 5, 4))
+        );
+        assert_eq!(
+            crossed.resolve_token(" 2026-05-04 ", today),
+            Some(d(2026, 5, 4))
+        );
+        // Not a valid ISO day: the title reading still applies.
+        assert_eq!(
+            crossed.resolve_token("2026-19-12", today),
+            Some(d(2026, 12, 19))
+        );
+        assert_eq!(crossed.resolve_token("today", today), Some(today));
     }
 
     #[test]

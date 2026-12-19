@@ -144,12 +144,12 @@ pub const tine_base::edn::QUERY_BYTES: usize
 pub fn tine_base::edn::config_entries(&str) -> core::result::Result<alloc::vec::Vec<tine_base::edn::ConfigEntry>, tine_base::edn::UnreadableExclusion>
 pub fn tine_base::edn::config_exclusions(&[tine_base::edn::ConfigEntry]) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, tine_base::edn::UnreadableExclusion>
 pub fn tine_base::edn::first_form(&str) -> core::option::Option<core::option::Option<tine_base::edn::Form>>
-pub fn tine_base::edn::forms(&str, tine_base::edn::Mode, fn(&str) -> bool) -> core::option::Option<alloc::vec::Vec<tine_base::edn::Form>>
+pub fn tine_base::edn::forms(&str, tine_base::edn::Mode, &dyn core::ops::function::Fn(&str) -> bool) -> core::option::Option<alloc::vec::Vec<tine_base::edn::Form>>
 pub fn tine_base::edn::js_whitespace(char) -> bool
 pub fn tine_base::edn::map_entries(tine_base::edn::Form) -> core::option::Option<alloc::vec::Vec<tine_base::edn::ConfigEntry>>
 pub fn tine_base::edn::parse(&str) -> core::option::Option<tine_base::edn::Edn>
 pub fn tine_base::edn::parse_strict(&str) -> core::option::Option<tine_base::edn::Edn>
-pub fn tine_base::edn::query_macro_forms(&str, fn(&str) -> bool) -> core::option::Option<alloc::vec::Vec<tine_base::edn::Form>>
+pub fn tine_base::edn::query_macro_forms(&str, &dyn core::ops::function::Fn(&str) -> bool) -> core::option::Option<alloc::vec::Vec<tine_base::edn::Form>>
 pub fn tine_base::edn::quote(&str) -> alloc::string::String
 pub fn tine_base::edn::read(&str, usize, tine_base::edn::Mode) -> core::option::Option<tine_base::edn::Form>
 pub fn tine_base::edn::read_config_edit(&str) -> core::option::Option<core::option::Option<tine_base::edn::Form>>

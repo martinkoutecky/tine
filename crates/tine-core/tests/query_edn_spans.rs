@@ -123,7 +123,14 @@ fn plain_title_edits_preserve_options_through_print_and_reopen() {
             panic!("expected an OG macro")
         };
         *og_options = query_edn::edit_title(options, title).unwrap();
-        let saved = query_print(&query, &view, PrintDialect::Og, true).unwrap();
+        let saved = query_print(
+            &query,
+            &view,
+            PrintDialect::Og,
+            true,
+            &tine_config::date::JournalFormat::default(),
+        )
+        .unwrap();
         assert_eq!(saved, format!("(task TODO) {changed}"));
         let (reopened, _) = parse(&saved);
         let decoded = query_edn::options(reopened.source.og_options()).unwrap();
@@ -165,7 +172,12 @@ fn native_macro_printer_refuses_unreadable_options() {
     use tine_query::{macro_text::macro_safe, FormFamily};
     // TQL's lexical boundary locates the malformed trailing map; the same
     // shared reader then refuses it at native macro serialization.
-    let error = macro_safe("@block {:title \"\\q\"}", FormFamily::Tql).unwrap_err();
+    let error = macro_safe(
+        "@block {:title \"\\q\"}",
+        FormFamily::Tql,
+        &tine_config::date::JournalFormat::default(),
+    )
+    .unwrap_err();
     assert_eq!(error.kind, DiagnosticKind::Syntax);
     assert!(error.message.contains("unreadable EDN"));
 }

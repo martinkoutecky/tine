@@ -86,7 +86,12 @@ fn declaration_reads_are_shared_by_each_entry_path() {
                 current_page: Some("Focus".into()),
                 day: None,
             };
-            let resolved = resolve_for_execution(&parsed.query, &context, TODAY);
+            let resolved = resolve_for_execution(
+                &parsed.query,
+                &context,
+                TODAY,
+                &tine_config::date::JournalFormat::default(),
+            );
             assert!(resolved.is_executable());
             assert!(resolved.advanced_sort().is_some());
             assert!(!resolved.keeps_block_children());
@@ -133,13 +138,14 @@ fn scheduled_deadline_windows_are_saved_only_in_tine_query() {
             assert!(refused.is_invalid());
             let hint = super::wire_parse::og_query_hint(&refused).unwrap();
             let query = hint.rewrites[0].query.clone();
-            assert!(!og_expressible(&query, &view), "{source}");
+            let fmt = tine_config::date::JournalFormat::default();
+            assert!(!og_expressible(&query, &view, &fmt), "{source}");
             assert!(
-                matches!(query_print(&query, &view, PrintDialect::Og, false),
+                matches!(query_print(&query, &view, PrintDialect::Og, false, &fmt),
                 Err(d) if d.kind == DiagnosticKind::NotApplicable),
                 "{source}"
             );
-            let printed = query_print(&query, &view, PrintDialect::TqlMacro, false).unwrap();
+            let printed = query_print(&query, &view, PrintDialect::TqlMacro, false, &fmt).unwrap();
             assert!(printed.contains(field), "{printed}");
             assert_eq!(tql(&printed).normalized().filter, query.normalized().filter);
         }

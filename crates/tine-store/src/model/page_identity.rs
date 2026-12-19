@@ -719,7 +719,7 @@ pub(crate) fn journal_listing_covers(
             .and_then(|stem| stem.to_str())
             .is_some_and(|stem| {
                 format
-                    .parse_stem(&decode_page_name(stem, config.file_name_format))
+                    .parse_written(&decode_page_name(stem, config.file_name_format))
                     .is_some()
             })
 }

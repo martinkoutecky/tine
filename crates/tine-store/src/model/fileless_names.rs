@@ -19,16 +19,9 @@ enum Source {
     File(std::path::PathBuf),
 }
 
-pub(crate) fn parse_fileless_day(format: &JournalFormat, name: &str) -> Option<JournalDate> {
-    name.bytes()
-        .any(|b| b.is_ascii_digit())
-        .then(|| format.parse_stem(name))
-        .flatten()
-}
-
 impl DaySupport {
     fn spelling(&mut self, format: &JournalFormat, key: &str, parent: bool, name: &str, add: bool) {
-        let Some(day) = parse_fileless_day(format, name) else {
+        let Some(day) = format.parse_written(name) else {
             return;
         };
         let mut bucket = self.days.get(&day).cloned().unwrap_or_default();
@@ -154,7 +147,7 @@ pub(crate) struct FilelessPage {
 
 impl FilelessPage {
     fn from_spelling(format: &JournalFormat, raw: &str) -> Self {
-        let day = parse_fileless_day(format, raw);
+        let day = format.parse_written(raw);
         let name = day.map_or_else(|| raw.to_owned(), |d| format.title(d));
         Self {
             name,
@@ -243,7 +236,7 @@ impl ReadSnapshot {
         let table = self.referenced_name_table_built()?;
         let support = self.day_support.get()?;
         let format = self.config().journal_format();
-        if let Some(day) = parse_fileless_day(&format, name) {
+        if let Some(day) = format.parse_written(name) {
             return Some(self.fileless_page_for_day(day));
         }
         let key = tine_names::page_key(name);
@@ -255,7 +248,7 @@ impl ReadSnapshot {
                 .and_then(|bucket| bucket.first().map(|((name, _), _)| name.clone())),
         };
         Some(
-            spelling.and_then(|spelling| match parse_fileless_day(&format, &spelling) {
+            spelling.and_then(|spelling| match format.parse_written(&spelling) {
                 Some(day) => self.fileless_page_for_day(day),
                 None => self.reference_only_row(&format, table, &spelling),
             }),

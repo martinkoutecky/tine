@@ -25,6 +25,7 @@ struct Reader<'a> {
     readings: &'a RenameReadings,
     org: bool,
     names: FileNameFormat,
+    days: &'a tine_config::date::JournalFormat,
 }
 
 /// Observe file text. One document read, O(page bytes).
@@ -39,7 +40,7 @@ pub fn observe_parsed(
     format: Format,
     names: FileNameFormat,
 ) -> Content {
-    observe_with_readings(doc, format, names, &RenameReadings::default())
+    observe_with_readings(doc, format, names, None, &RenameReadings::default())
 }
 
 /// Input observation sharing file-local reader evidence with the span writer.
@@ -47,12 +48,16 @@ pub(crate) fn observe_with_readings(
     doc: &tine_text::doc::Document,
     format: Format,
     names: FileNameFormat,
+    days: Option<&tine_config::date::JournalFormat>,
     readings: &RenameReadings,
 ) -> Content {
+    let mut fallback = None;
+    let days = days.unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
     let reader = Reader {
         readings,
         org: format == Format::Org,
         names,
+        days,
     };
     let org = reader.org;
     let mut content = Content {
@@ -338,7 +343,7 @@ fn block_sites(block: &DocBlock, r: Reader<'_>) -> Vec<(Range<usize>, Site)> {
     let projection = block.projection();
     let mut sites = reference_sites(raw, &source.explicit, &projection.regions, r);
     if raw.contains("{{") {
-        query_sites(raw, &projection.regions, r.org, &mut sites);
+        query_sites(raw, &projection.regions, r.org, r.days, &mut sites);
     }
     for target in &source.targets {
         target_sites(raw, target.clone(), r, &mut sites);
@@ -487,8 +492,14 @@ fn reference_sites(
 /// the OG DSL parse reads as a page name, and each TQL page-name literal. A
 /// macro in code (in the text or in a property's value), and a macro the query
 /// readers do not take as written, has none.
-fn query_sites(raw: &str, regions: &BlockRegions, org: bool, out: &mut Vec<(Range<usize>, Site)>) {
-    for query in crate::query::page_names::macro_page_names(raw, regions, org) {
+fn query_sites(
+    raw: &str,
+    regions: &BlockRegions,
+    org: bool,
+    days: &tine_config::date::JournalFormat,
+    out: &mut Vec<(Range<usize>, Site)>,
+) {
+    for query in crate::query::page_names::macro_page_names(raw, regions, org, days) {
         let argument_start = query.argument_start;
         let within = Arc::new(QueryMacro {
             name: query.name,

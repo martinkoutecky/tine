@@ -730,15 +730,15 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewSettings
 pub fn tine_query::ir::ViewSettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::ir::format_number(f64) -> alloc::string::String
 pub mod tine_query::macro_text
-pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily, &tine_config::date::JournalFormat) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::format_macro_literal(&str, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_query::macro_text::format_query_macro(&str, tine_query::FormFamily) -> alloc::string::String
-pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
-pub fn tine_query::macro_text::recognizable_macro(&str, &str) -> core::result::Result<(), tine_query::ir::Diagnostic>
-pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily) -> (alloc::string::String, alloc::string::String)
+pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily, &tine_config::date::JournalFormat) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::recognizable_macro(&str, &str, &tine_config::date::JournalFormat) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily, &tine_config::date::JournalFormat) -> (alloc::string::String, alloc::string::String)
 pub mod tine_query::og
 pub const tine_query::og::DATE_WINDOW_REFUSAL: &str
-pub fn tine_query::og::page_name_arguments(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
+pub fn tine_query::og::page_name_arguments(&str, &tine_config::date::JournalFormat) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub fn tine_query::og::page_tags_filter(alloc::vec::Vec<alloc::string::String>) -> tine_query::ir::Filter
 pub fn tine_query::og::rebase_to_block(&tine_query::ir::Filter) -> tine_query::ir::Filter
 pub mod tine_query::print
@@ -760,9 +760,9 @@ impl serde_core::ser::Serialize for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings) -> bool
+pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings, &tine_config::date::JournalFormat) -> bool
 pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
-pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
+pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool, &tine_config::date::JournalFormat) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
 pub fn tine_query::print::quote_str(&str) -> alloc::string::String
 pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, impl core::ops::function::FnOnce(&str) -> alloc::string::String) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String
@@ -794,7 +794,7 @@ pub fn tine_query::query_edn::edit_title(&str, &str) -> core::option::Option<all
 pub fn tine_query::query_edn::inspect_begin_query(&str) -> tine_query::query_edn::BeginQueryMatch
 pub fn tine_query::query_edn::options(&str) -> core::option::Option<tine_query::query_edn::Options>
 pub fn tine_query::query_edn::read(&str) -> core::option::Option<tine_base::edn::Form>
-pub fn tine_query::query_edn::split_trailing_map(&str) -> (alloc::string::String, alloc::string::String)
+pub fn tine_query::query_edn::split_trailing_map(&str, &tine_config::date::JournalFormat) -> (alloc::string::String, alloc::string::String)
 pub mod tine_query::sort
 pub enum tine_query::sort::SortDecor
 pub tine_query::sort::SortDecor::Nil
@@ -952,9 +952,14 @@ pub fn tine_query::ResolvedQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 pub const tine_query::BEGIN_QUERY_OPENER: &str
 pub const tine_query::QUERY_SOURCE_MAX_BYTES: usize
 pub trait tine_query::IndexRead
+pub fn tine_query::IndexRead::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn tine_query::IndexRead::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 impl tine_query::IndexRead for ()
+pub fn ()::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn ()::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+impl tine_query::IndexRead for tine_config::date::JournalFormat
+pub fn tine_config::date::JournalFormat::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
+pub fn tine_config::date::JournalFormat::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_query::admit_source(&str) -> core::result::Result<(), tine_query::SourceRefusal>
 pub fn tine_query::begin_query_payload(&str) -> core::option::Option<&str>
 pub fn tine_query::is_advanced(&str) -> bool
@@ -967,6 +972,6 @@ pub fn tine_query::query_macro_extent(&str) -> core::option::Option<tine_query::
 pub fn tine_query::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::MacroExtent>
 pub fn tine_query::query_nesting_within_limit(&str) -> bool
 pub fn tine_query::query_source_within_limit(&str) -> bool
-pub fn tine_query::resolve_date_token(&str, tine_config::date::JournalDate) -> core::option::Option<i64>
-pub fn tine_query::resolve_for_execution(&tine_query::ir::Query, &tine_query::ir::ExecutionContext, tine_config::date::JournalDate) -> tine_query::ResolvedQuery
-pub fn tine_query::resolve_timestamp_token(&str, tine_config::date::JournalDate, i64) -> core::option::Option<i64>
+pub fn tine_query::resolve_date_token(&str, tine_config::date::JournalDate, &tine_config::date::JournalFormat) -> core::option::Option<i64>
+pub fn tine_query::resolve_for_execution(&tine_query::ir::Query, &tine_query::ir::ExecutionContext, tine_config::date::JournalDate, &tine_config::date::JournalFormat) -> tine_query::ResolvedQuery
+pub fn tine_query::resolve_timestamp_token(&str, tine_config::date::JournalDate, i64, &tine_config::date::JournalFormat) -> core::option::Option<i64>

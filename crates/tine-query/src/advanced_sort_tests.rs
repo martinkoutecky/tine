@@ -1,6 +1,6 @@
 use super::ir::{ExecutionContext, Field, SortDir};
 use super::{parse_query_input, resolve_for_execution, QueryInput};
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
 
 const FIRST: &str = r#"(fn [result] (sort-by (juxt (fn [h] (get h :block/priority "Z")) (fn [h] (get h :block/content))) result))"#;
 const SECOND: &str = r#"(fn [result] (sort-by (juxt (fn [h] (get h :block/priority "Z"))
@@ -27,7 +27,12 @@ fn recognised(transform: &str, fields: &[&str]) {
         r#"{{:query [:find (pull ?h [*]) :where [?h :block/marker "TODO"]] :result-transform {transform}}}"#
     );
     let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, &());
-    let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+    let resolved = resolve_for_execution(
+        &query,
+        &ExecutionContext::none(),
+        today,
+        &JournalFormat::default(),
+    );
     assert!(
         resolved.report().supported,
         "{transform}: {:?}",
@@ -90,7 +95,12 @@ fn gh852_one_unknown_key_or_default_refuses_the_whole_query() {
             r#"{{:query [:find (pull ?h [*]) :where [?h :block/marker "TODO"]] :result-transform (fn [r] (sort-by (juxt (fn [h] (get h :block/priority "Z")) {key}) r))}}"#
         );
         let (query, view) = parse_query_input(&src, QueryInput::Advanced, today, &());
-        let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+        let resolved = resolve_for_execution(
+            &query,
+            &ExecutionContext::none(),
+            today,
+            &JournalFormat::default(),
+        );
         assert!(!resolved.report().supported, "{key}");
         assert_eq!(resolved.report().ignored, ["result-transform"]);
         assert!(view.sort.is_empty(), "no partially recognised sort: {key}");
@@ -107,7 +117,12 @@ fn gh852_keys_match_og_nil_numeric_raw_utf16_and_stable_order() {
             "{{:query [:find (pull ?h [*]) :where [?h :block/marker \"TODO\"]] :result-transform {transform}}}"
         );
         let (query, _) = parse_query_input(&src, QueryInput::Advanced, today, &());
-        let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+        let resolved = resolve_for_execution(
+            &query,
+            &ExecutionContext::none(),
+            today,
+            &JournalFormat::default(),
+        );
         let sort = resolved.advanced_sort().unwrap();
         let mut decorated: Vec<_> = rows
             .iter()

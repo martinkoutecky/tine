@@ -44,7 +44,12 @@ fn query_envelopes_keep_bytes_and_report_existing_refusals() {
     ] {
         assert_eq!(format_query_macro(argument, family), expected);
         assert_eq!(
-            check_macro_argument(argument, family).is_ok(),
+            check_macro_argument(
+                argument,
+                family,
+                &tine_config::date::JournalFormat::default()
+            )
+            .is_ok(),
             accepted,
             "{expected}"
         );

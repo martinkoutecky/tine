@@ -14,7 +14,7 @@ use crate::name_publication::{NameDestination, ResolvedWire};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_base::key_fold::{key_boundary, page_key, FoldedKey, PageKey};
+use tine_base::key_fold::{page_key, FoldedKey, PageKey};
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::Config;
 

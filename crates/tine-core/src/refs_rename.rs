@@ -479,6 +479,7 @@ fn proposal_read<T>(
         &doc,
         format,
         renames.substitution.file_name_format(),
+        renames.substitution.days(),
         &readings,
     );
     let edits = if renames.substitution.is_empty() {
@@ -922,7 +923,13 @@ fn block_edits(
             _ => {}
         }
     }
-    for query in crate::query::page_names::macro_page_names(raw, &projection.regions, is_org) {
+    let mut fallback = None;
+    let days = renames
+        .substitution
+        .days()
+        .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
+    for query in crate::query::page_names::macro_page_names(raw, &projection.regions, is_org, days)
+    {
         let family = query.family;
         match propose_query_macro(
             raw,
@@ -931,7 +938,7 @@ fn block_edits(
             &query.names,
             &renames.substitution,
             |token, to| respell_page_operand(family, token, to, tag_for),
-            |candidate| check_macro_argument(candidate, family).is_ok(),
+            |candidate| check_macro_argument(candidate, family, days).is_ok(),
         ) {
             Ok(query_edits) => {
                 for edit in query_edits {

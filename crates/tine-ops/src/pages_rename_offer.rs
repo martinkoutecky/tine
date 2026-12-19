@@ -457,8 +457,8 @@ fn day_move(
     };
     let days = store.config().config.journal_format();
     let same_day = days
-        .parse_stem(new)
-        .is_some_and(|day| days.parse_stem(old) == Some(day));
+        .parse_written(new)
+        .is_some_and(|day| days.parse_written(old) == Some(day));
     let Some(day_id) = existing(graph.resolve(&tine_names::persisted_journal(old)))
         .into_iter()
         .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
@@ -518,13 +518,13 @@ fn day_move(
     };
     let journal = into
         .as_ref()
-        .map_or_else(|| days.parse_stem(new).is_some(), |page| page.journal);
+        .map_or_else(|| days.parse_written(new).is_some(), |page| page.journal);
     let path = into
         .as_ref()
         .and_then(|page| page.path.clone())
         .or(path)
         .unwrap_or_else(|| {
-            let op = match days.parse_stem(new) {
+            let op = match days.parse_written(new) {
                 Some(d) if journal => tine_names::ProposalOp::Day(tine_names::Day::from_date(d)),
                 _ if journal => tine_names::ProposalOp::UndatedJournal(new),
                 _ => tine_names::ProposalOp::Page(new),

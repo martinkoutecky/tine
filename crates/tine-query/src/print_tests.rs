@@ -1,7 +1,30 @@
 use super::*;
 use crate::ir::{AggFn, Field};
 use crate::{parse_query_text, tql::parse_tql};
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
+
+fn query_print(
+    query: &Query,
+    view: &ViewSettings,
+    dialect: PrintDialect,
+    preserve_form: bool,
+) -> Result<String, Diagnostic> {
+    super::query_print(
+        query,
+        view,
+        dialect,
+        preserve_form,
+        &JournalFormat::default(),
+    )
+}
+
+fn og_expressible(query: &Query, view: &ViewSettings) -> bool {
+    super::og_expressible(query, view, &JournalFormat::default())
+}
+
+fn print_og(query: &Query, view: &ViewSettings, has_options: bool) -> Result<String, Diagnostic> {
+    super::print_og(query, view, has_options, &JournalFormat::default())
+}
 
 fn tql(source: &str) -> Query {
     parse_tql(source, &()).0
@@ -656,7 +679,12 @@ fn the_og_printer_writes_bare_exactly_the_tokens_the_resolver_reads() {
         let bare = !literal.starts_with("[[");
         assert_eq!(
             bare,
-            crate::resolve_date_token(literal.trim_matches(['[', ']']), today).is_some(),
+            crate::resolve_date_token(
+                literal.trim_matches(['[', ']']),
+                today,
+                &JournalFormat::default()
+            )
+            .is_some(),
             "{literal}: printed bare iff it resolves"
         );
     }
@@ -1077,8 +1105,9 @@ fn a_page_property_under_a_block_anchor_prints_as_page_property() {
 fn the_wide_journal_range_resolves_around_every_journal_date() {
     use crate::resolve_date_token;
     let today = JournalDate::from_ordinal(20261003);
-    let low = resolve_date_token("-2000y", today).expect("low bound resolves");
-    let high = resolve_date_token("+2000y", today).expect("high bound resolves");
+    let fmt = JournalFormat::default();
+    let low = resolve_date_token("-2000y", today, &fmt).expect("low bound resolves");
+    let high = resolve_date_token("+2000y", today, &fmt).expect("high bound resolves");
     assert!(low < 10_000_000, "before year 1000: {low}");
     assert!(high > 40_000_000, "after year 4000: {high}");
     let (query, _) = og("(between -2000y +2000y)");

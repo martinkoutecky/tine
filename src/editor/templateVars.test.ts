@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTemplateVars, prepareTemplateVars } from "./templateVars";
-import { journalTitle } from "../journal";
+import { journalTitle, setJournalFormats } from "../journal";
 
 describe("applyTemplateVars", () => {
   // Use a local Date so these assertions exercise the same local-clock semantics
@@ -62,5 +62,16 @@ describe("applyTemplateVars", () => {
     expect(applyTemplateVars("<% 3 days ago %>")).toBe(`[[${journalTitle(new Date(2026, 11, 28))}]]`);
     expect(applyTemplateVars("<% next tuesday %>")).toBe(`[[${journalTitle(new Date(2027, 0, 5))}]]`);
     expect(applyTemplateVars("<% last friday %>")).toBe(`[[${journalTitle(new Date(2026, 11, 25))}]]`);
+  });
+
+  it("resolves <% date: ... %> under custom and slashed journal title formats", () => {
+    try {
+      setJournalFormats("/dd.MM.yyyy/", "yyyy_MM_dd");
+      expect(applyTemplateVars("<% date: 18.12.2026 %>")).toBe("[[/18.12.2026/]]");
+      setJournalFormats("dd.MM.yyyy", "yyyy_MM_dd");
+      expect(applyTemplateVars("<% date: 18.12.2026 %>")).toBe("[[18.12.2026]]");
+    } finally {
+      setJournalFormats("MMM do, yyyy", "yyyy_MM_dd");
+    }
   });
 });

@@ -762,7 +762,7 @@ pub(crate) fn graph_equivalent_page_names_with(
     let target_day = (!ordinary(&target_key))
         .then(|| {
             format
-                .parse_stem(target)
+                .parse_written(target)
                 .or_else(|| edges.date(&target_key).map(JournalDate::from_ordinal))
         })
         .flatten();
@@ -777,7 +777,7 @@ pub(crate) fn graph_equivalent_page_names_with(
             edges
                 .date(key)
                 .map(JournalDate::from_ordinal)
-                .or_else(|| format.parse_stem(key))
+                .or_else(|| format.parse_written(key))
         };
         let Some(day) = day else { return Vec::new() };
         if !visited_days.borrow_mut().insert(day) {
@@ -2705,8 +2705,12 @@ mod tests {
                 "{source}: {:?}",
                 query.diagnostics
             );
-            let resolved =
-                resolve_for_execution(&query, &tine_query::ir::ExecutionContext::none(), TODAY);
+            let resolved = resolve_for_execution(
+                &query,
+                &tine_query::ir::ExecutionContext::none(),
+                TODAY,
+                graph.journal_format(),
+            );
             exec::run_block_groups(&graph, &resolved, &view, usize::MAX, usize::MAX)
                 .0
                 .groups
@@ -2806,8 +2810,12 @@ mod tests {
         let graph = one_page("Test", journal, &block(raw));
         let (query, view) = parse_query_text(query, QueryDialect::Tql, TODAY);
         assert!(!query.is_invalid(), "{:?}", query.diagnostics);
-        let resolved =
-            resolve_for_execution(&query, &tine_query::ir::ExecutionContext::none(), TODAY);
+        let resolved = resolve_for_execution(
+            &query,
+            &tine_query::ir::ExecutionContext::none(),
+            TODAY,
+            graph.journal_format(),
+        );
         !exec::run_block_groups(&graph, &resolved, &view, usize::MAX, usize::MAX)
             .0
             .groups

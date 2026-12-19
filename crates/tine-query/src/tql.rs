@@ -877,7 +877,7 @@ impl Lower<'_> {
     /// A date literal; an out-of-range relative offset is a diagnostic, never
     /// a garbage day (the [`DateToken`](crate::DateToken) grammar).
     fn date(&mut self, text: &str) -> Option<Value> {
-        if crate::DateToken::parse(text) == Some(crate::DateToken::OutOfRange) {
+        if crate::RelativeDate::parse(text) == Some(crate::RelativeDate::OutOfRange) {
             self.reject(
                 DiagnosticKind::Syntax,
                 format!(
