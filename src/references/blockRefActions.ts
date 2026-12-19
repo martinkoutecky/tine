@@ -27,7 +27,7 @@ import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { type ClipboardPayloadSlot } from "../clipboard";
 import { isPasteableUrl, wrapLink, type Edit } from "../text";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";

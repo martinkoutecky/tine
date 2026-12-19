@@ -84,11 +84,11 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
   if (retained && node(retained.source.id) === retained.source && retained.source.page === row.page
     && retained.instance === pageInstanceGeneration(row.page)) return retained.source;
   const current = resultsTicketActionable(ticket);
-  let source = current ? node(row.dto.id) : undefined;
-  if (source?.page !== row.page) source = undefined;
+  let live = current ? node(row.dto.id) : undefined;
+  if (live?.page !== row.page) live = undefined;
   // Projected results already carry the parser's negative identity fact. Keep
   // missing positional rows cheap; older/unprojected DTOs still ask the parser.
-  const durable = !source && row.dto.has_id !== false && resultsActionable() && existingBlockId(row.dto.raw, formatForPage(row.page));
+  const durable = !live && row.dto.has_id !== false && resultsActionable() && existingBlockId(row.dto.raw, formatForPage(row.page));
   if (durable) {
     const candidates: ReadonlyNode[] = [];
     const pending = [...pageRoots(row.page)];
@@ -102,11 +102,11 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
       if (existingBlockId(candidate.raw, page.format) === durable) candidates.push(candidate);
       pending.push(...candidate.children);
     }
-    if (candidates.length === 1) source = candidates[0];
+    if (candidates.length === 1) live = candidates[0];
   }
-  if (!source || source.page !== row.page) return null;
-  if (mode === "mount") mounted.set(row.dto, { source, instance: pageInstanceGeneration(row.page) });
-  return source;
+  if (!live || live.page !== row.page) return null;
+  if (mode === "mount") mounted.set(row.dto, { source: live, instance: pageInstanceGeneration(row.page) });
+  return live;
 }
 
 /** An already-open property draft owns the exact live block and page instance,
