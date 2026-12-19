@@ -20,8 +20,10 @@ export interface MediaEditor {
   settingLabel: string;
   /** Filenames this editor handles. LAST-extension aware (`x.drawio.svg`). */
   match: RegExp;
-  /** app_string key holding the user's configured command template. */
-  settingKey: string;
+  /** The settings-file preference holding the user's configured command template. */
+  setting: ReturnType<typeof filePref<"mediaEditor">>;
+  /** Its key (`setting.key`). */
+  readonly settingKey: string;
   /** Create-blank support for a slash command: the new asset's extension (after
    *  the stem, no leading dot) and the blank file's text contents. Omitted for
    *  export-from-elsewhere tools (Excalidraw has no in-app "new"). */
@@ -61,7 +63,8 @@ export const MEDIA_EDITORS: MediaEditor[] = [
     get label() { return render(msg("media-editors-edit-in-draw-io")); },
     settingLabel: "draw.io command",
     match: /\.drawio\.svg$/i,
-    settingKey: filePref("mediaEditor", "drawio").key,
+    setting: filePref("mediaEditor", "drawio"),
+    get settingKey() { return this.setting.key; },
     blank: { ext: "drawio.svg", contents: drawioBlankSvg },
     detectable: true,
   },
@@ -72,7 +75,8 @@ export const MEDIA_EDITORS: MediaEditor[] = [
     // Excalidraw's editable exports: name.excalidraw.svg / .png (and bare .excalidraw
     // scene JSON, which renders as an attachment chip, not an image).
     match: /\.excalidraw(\.(svg|png))?$/i,
-    settingKey: filePref("mediaEditor", "excalidraw").key,
+    setting: filePref("mediaEditor", "excalidraw"),
+    get settingKey() { return this.setting.key; },
     // No create-blank: Excalidraw is export-from-elsewhere (excalidraw.com / desktop),
     // so there is no `/excalidraw` new-file flow — only "Edit in Excalidraw".
     detectable: false,

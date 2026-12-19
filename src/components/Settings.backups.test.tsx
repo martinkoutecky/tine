@@ -25,7 +25,7 @@ vi.mock("../backend", async (importOriginal) => {
   };
 });
 
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

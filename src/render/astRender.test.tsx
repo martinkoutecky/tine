@@ -9,7 +9,7 @@ import type { Block, Inline } from "./ast";
 import { backend } from "../backend";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearAssetBlobCache } from "../assetCache";
-import { initLocalFileSettings } from "../localFileSettings";
+import { initLocalFileSettings } from "../prefs/localFileSettings";
 import * as linkSchemePolicy from "../names/link";
 
 // A few render paths reach back into the wasm parser (e.g. a properties block

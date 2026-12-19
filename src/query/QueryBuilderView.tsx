@@ -46,7 +46,7 @@ import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
-import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../navSettings";
+import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../prefs/state";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";

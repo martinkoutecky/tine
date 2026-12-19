@@ -38,7 +38,7 @@ import { toasts, setToasts } from "../toasts";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { noteQueryInput, QUERY_QUIET_MS } from "./querySubscription";
-import { resetQueryTextOpenForTests } from "../navSettings";
+import { resetQueryTextOpenForTests } from "../prefs/navSettings";
 import { startEditing } from "../editorController";
 import { testPublishedBackend } from "../publishedBackend.methods.test.support";
 import { queryExportRequest, setQueryExportRequest } from "../ui";

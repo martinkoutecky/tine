@@ -375,7 +375,8 @@ export function tagInsert(name: string): string {
   return tagRef(name);
 }
 
-export type LinkAutocompletePolicy = "adaptive" | "existing" | "typed";
+import type { LinkAutocompletePolicy } from "../prefs/state";
+export type { LinkAutocompletePolicy };
 
 /** An autocomplete row whose canonical page name is still available at this
  * boundary. `PageEntry` does not expose the alias that matched in the backend,

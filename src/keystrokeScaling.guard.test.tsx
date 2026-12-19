@@ -57,8 +57,8 @@ vi.mock("solid-js/store", async (importOriginal) => {
 });
 // A theme whose presentation selects the compact today-task summary is opt-in;
 // turn it on only for the surfaces that name it.
-vi.mock("./themeGallery", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./themeGallery")>();
+vi.mock("./prefs/themes", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./prefs/themes")>();
   const f = await import("./keystrokeScaling.flags");
   return { ...actual, selectedThemePresentation: () => (f.flags.compactTheme ? { todayTaskSummary: "compact" } : {}) };
 });

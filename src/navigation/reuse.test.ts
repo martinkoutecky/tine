@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { setNavReuseTabs } from "../navSettings";
+import { setNavReuseTabs } from "../prefs/navSettings";
 import { flushSession, restoreSession, scheduleSessionSave } from "./session";
 import { type Route } from "./routeTypes";
 import { fromRow } from "../names";

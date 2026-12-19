@@ -11,7 +11,7 @@ import { assetFileName, assetMarkdown } from "./media";
 import { matrixGridNode, delimitedCellCount, parseDelimitedText, type DelimitedKind } from "./sheet";
 import { formatForBlock, insertOutlineAfter, pageByName, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
 import { browserPlatform } from "./browserPlatform";
-import { interfaceZoom } from "./zoom";
+import { interfaceZoom } from "./prefs/state";
 import { pushToast } from "./toasts";
 import { reportStaleAsset } from "./assetLanding";
 import { captureBinding } from "./binding";

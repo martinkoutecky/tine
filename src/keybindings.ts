@@ -5,9 +5,9 @@ import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailabl
 import { seenStepAvailable, stepSeenChange } from "./seen/stepper";
 import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
 import { openWorkspaceCreation } from "./workspaceCreation";
-import { showWorkspaces } from "./navSettings";
+import { showWorkspaces, zoomReset, toggleAuthorMarks } from "./prefs/state";
 import { adjustSidebarWidth } from "./sidebarSizing";
-import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
+import { openCssEditor, openCssInDefaultApp } from "./prefs/cssEditor";
 import { isMobilePlatform } from "./nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
 import { browserPlatform } from "./browserPlatform";
@@ -30,41 +30,25 @@ import {
 } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
-import { customCssDisabled, setCustomCssDisabled } from "./customCss";
-import { KNOBS, setKnob, styleKnobValues } from "./styleKnobs";
+import { customCssDisabled, setCustomCssDisabled, KNOBS, setKnob, styleKnobValues } from "./prefs/themes";
 import { restoreDrawerFocus } from "./mobileDrawers";
 import { isTauri } from "./backend";
-import { zoomReset } from "./zoom";
-import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
+import { zoomInOnTarget, zoomOutOneLevel, hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, commandFor, bindingAlternatives, enterPaneSelect, exitPaneSelect, movePaneSelection, nearestPaneInDirection, paneSel, previousPaneSelectionTarget, readingOrderPanes, takeBlockSelectionForPaneReturn, type PaneDirection } from "./actions";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
-import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, commandFor } from "./actions";
 import { editingId, startEditing } from "./editorController";
 import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
 import { openInPageFind } from "./inpageFind";
 import { toggleCommentMargin } from "./comments";
 import { stepPageComment } from "./comments";
 import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./comments";
-import { toggleAuthorMarks } from "./authorMarksPref";
 import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./comments";
 import {
   cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
   containingGridCell,
 } from "./sheet";
-import {
-  bindingAlternatives,
-  enterPaneSelect,
-  exitPaneSelect,
-  movePaneSelection,
-  nearestPaneInDirection,
-  paneSel,
-  previousPaneSelectionTarget,
-  readingOrderPanes,
-  takeBlockSelectionForPaneReturn,
-  type PaneDirection,
-} from "./actions";
 import { openGuide } from "./guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";

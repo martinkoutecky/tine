@@ -11,8 +11,8 @@ import { type Route } from "./routeTypes";
 import { canonicalDisplay, fromRow, resolveForPlacement } from "../names";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";
-import { setNavReuseTabs } from "../navSettings";
-import { setRefClickZoom } from "../copySettings";
+import { setNavReuseTabs } from "../prefs/navSettings";
+import { setRefClickZoom } from "../prefs/copySettings";
 import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
 import { open, whereOf, type OpenTarget, type Where } from ".";
 

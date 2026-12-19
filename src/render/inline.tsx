@@ -2,7 +2,7 @@ import { selectedJournalDay } from "../navigation/leaf";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
-import { previewsEnabled } from "../hoverPreviewSettings";
+import { previewsEnabled, resolveMediaEditorCommand } from "../prefs/state";
 import { inlineLabel } from "./inlineLabel";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
@@ -52,7 +52,6 @@ import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { acquireAssetBlob, acquireCachedAssetBlob, assetVersion } from "../assetCache";
 import { mediaEditorForAsset } from "../mediaEditors";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
-import { resolveMediaEditorCommand } from "../mediaEditorSettings";
 import { refreshAssetOnReturn } from "../assetRefresh";
 import { isQuickShareViewer } from "../publishedBackend";
 import { ShareMedia } from "../quickShare/ShareMedia";

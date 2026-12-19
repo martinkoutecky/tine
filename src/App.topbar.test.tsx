@@ -8,7 +8,7 @@ import { type Route } from "./navigation/routeTypes";
 import { fromRow } from "./names";
 import { applySidebarSession, rightSidebar } from "./ui";
 import { journalClock, journalTitle } from "./journal";
-import { saveToolbarChoice } from "./toolbarChoice";
+import { saveToolbarChoice } from "./prefs/toolbarChoice";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 
 let dispose = () => {};

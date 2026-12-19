@@ -28,7 +28,7 @@ import {
 } from "./navigation";
 import type { Route } from "./navigation/leaf";
 import { pushToast } from "./toasts";
-import { applyZoomToWebview, interfaceZoom } from "./zoom";
+import { applyZoomToWebview, interfaceZoom } from "./prefs/state";
 import { MAX_WORKSPACE_WINDOWS, isHTMLElementNode, mainWindow, registerWindow } from "./windowRealm";
 
 type Realm = Window & typeof globalThis;

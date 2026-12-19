@@ -15,7 +15,7 @@ import { changed, pageChangeKey } from "../changeKeys";
 import { LiveRefGroup } from "../references";
 import { PageEmbedHeader } from "./PageEmbedHeader";
 import { PageRef } from "./inline";
-import { styleKnobValues } from "../styleKnobs";
+import { styleKnobValues } from "../prefs/themes";
 import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
 import type { RefGroup } from "../types";

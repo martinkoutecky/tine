@@ -22,7 +22,7 @@ import { endEdit, editingId, startEditing } from "./editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { mainPaneRouter } from "./navigation/router";
-import { resetMobileNavigationAtBottomForTests } from "./navSettings";
+import { resetMobileNavigationAtBottomForTests } from "./prefs/navSettings";
 import { firstLoadDone, setFirstLoadDone } from "./graphSession";
 import { current } from "./navigation";
 

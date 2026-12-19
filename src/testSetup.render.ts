@@ -9,7 +9,7 @@ import "./testSetup.range";
 const classic = vi.hoisted(() => ({ choose: undefined as (() => Promise<void>) | undefined }));
 vi.mock("./editor/cm6Setting", async importOriginal => {
   const setting = await importOriginal<typeof import("./editor/cm6Setting")>();
-  const { preferenceReadCurrent, preferenceRevision } = await import("./preferenceWrites");
+  const { preferenceReadCurrent, preferenceRevision } = await import("./prefs/state");
   classic.choose = async () => {
     if (setting.cm6EditorEnabled()) setting.setCm6EditorEnabled(false);
     await vi.waitFor(() => {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { cm6CaretReveal } from "../editor/cm6CaretReveal";
-import { applyAndroidInterfaceZoom } from "../zoom";
+import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 // GH #783 follow-up (Android, CM6 editor). The textarea editor follows a keyboard that opens, or a WebView focus scroll
 // that finishes, after the initial settle (MobileKeyboardToolbar -> watchCaretReveal with scroll following) and puts the

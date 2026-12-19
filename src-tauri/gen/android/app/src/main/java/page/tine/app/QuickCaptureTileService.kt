@@ -10,7 +10,7 @@ import android.service.quicksettings.TileService
 /**
  * Quick Settings tile "Quick capture" (A3 of the native-integrations batch):
  * opens Tine on the `tine://capture` route, i.e. today's journal with an empty
- * bottom block being edited (src/deepLinkNavigation.ts). It writes nothing.
+ * bottom block being edited (src/navigation/deepLinkNavigation.ts). It writes nothing.
  */
 class QuickCaptureTileService : TileService() {
   @SuppressLint("StartActivityAndCollapseDeprecated")

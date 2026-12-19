@@ -1,7 +1,7 @@
 import { editorIn, type EditorDriver } from "./tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installKeybindings } from "./keybindings";
-import * as navigation from "./navigation";
+import * as navigation from "./navigation/open";
 
 // GH #274 at the real entry: a Ctrl+O / Ctrl+Shift+O keydown reaches the
 // installed global keybinding layer while a block textarea has focus.

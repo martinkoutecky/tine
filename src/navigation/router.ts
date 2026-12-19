@@ -16,7 +16,7 @@ import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
 import { graphOwner, readOwned } from "../owned";
 import { renderedBlocks } from "../lazyObserve";
-import { navReuseTabs } from "../navSettings";
+import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";

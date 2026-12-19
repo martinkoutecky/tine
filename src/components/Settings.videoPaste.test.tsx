@@ -2,10 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { setActiveLocale } from "../i18n";
-import { autoEmbedVideoLinks, initPasteSettings, setAutoEmbedVideoLinks } from "../pasteSettings";
+import { autoEmbedVideoLinks, initPasteSettings, setAutoEmbedVideoLinks } from "../prefs/pasteSettings";
 import { toasts, setToasts } from "../toasts";
 import { closeSettings, openSettings } from "../ui";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 afterEach(async () => {

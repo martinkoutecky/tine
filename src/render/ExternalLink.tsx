@@ -9,7 +9,7 @@ import {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, linkScheme, refusedLinkScheme,
   rememberableLinkScheme, type AnchorDecision,
 } from "../names";
-import { loadLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../linkSchemeSettings";
+import { loadLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../prefs/state";
 import { askLinkScheme } from "../linkSchemePrompt";
 
 /** Display file: URL paths with the same WHATWG parsing used by the native

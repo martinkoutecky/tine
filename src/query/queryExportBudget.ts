@@ -5,7 +5,7 @@ import { msg } from "../i18n";
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
 import { filePref, readFileString } from "../prefs";
-import { preferenceRevision, preferenceReadCurrent, seedPreference, writePreference } from "../preferenceWrites";
+import { preferenceRevision, preferenceReadCurrent, seedPreference, writePreference } from "../prefs/state";
 import { readOwned, revisionOwner } from "../owned";
 import { pushToast } from "../toasts";
 

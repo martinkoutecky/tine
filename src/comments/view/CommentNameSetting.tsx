@@ -1,11 +1,8 @@
-import { settings } from "../../components/settingDefinitions";
-import { settingHint } from "../../components/settingsField";
+import { settings, settingHint, Field } from "../../prefs/settingsForm";
 import { createSignal, type JSX } from "solid-js";
 import { t } from "../../i18n";
 import { Rich } from "../../i18n/Rich";
 import { commentAuthorName, setCommentAuthorName } from "../commentIdentity";
-import { Field } from "../../components/settingsField";
-
 /** Settings → Editing: "Your name", the `tine.author::` your margin comments and
  * replies carry (commentIdentity.ts). Saved when the field loses focus or on
  * Enter, not per keystroke; empty writes no author. */

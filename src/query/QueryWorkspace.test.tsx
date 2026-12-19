@@ -26,7 +26,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
 import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../navigation/panes";
-import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../navSettings";
+import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../prefs/navSettings";
 import { setActiveLocale } from "../i18n";
 import { current as currentRouter } from "../navigation";
 

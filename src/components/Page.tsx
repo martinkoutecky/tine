@@ -39,7 +39,7 @@ import { PageOpeningRow } from "../render/PageOpeningRow";
 import { JournalSectionsHeader, TodaySections, UnlinkedReferences } from "../references";
 import { SheetTable } from "../sheet";
 import { TodayTaskSummary } from "../references";
-import { selectedThemePresentation } from "../themeGallery";
+import { selectedThemePresentation } from "../prefs/themes";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
 import { EmojiText } from "../render/emoji";

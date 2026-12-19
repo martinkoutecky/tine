@@ -9,6 +9,7 @@ import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../navigation/leaf";
 import { SurfaceContext } from "../render";
 import { backend } from "../backend";
+import { filePref, readFileBool } from "../prefs";
 import { isPublishedExport, isQuickShareViewer } from "../publishedBackend";
 import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -80,7 +81,7 @@ const TITLE_NEEDS_TEXT = msg("macro-query-title-edit-text");
 
 // Device-local dismissal keyed by graph (D-11): one read per graph binding,
 // shared by every crossing in this window (I-12/I-13).
-const CROSSING_NOTICE_KEY = "queryCrossingNoticeDismissed";
+const CROSSING_NOTICE = filePref("queryCrossingNoticeDismissed");
 const [crossingNoticeDismissed, setCrossingNoticeDismissed] = createSignal<boolean | undefined>(undefined);
 const crossingNoticePreference = {};
 let crossingNoticePrimed: number | undefined;
@@ -91,7 +92,7 @@ function primeCrossingNoticePreference(): void {
   const revision = advanceRevision(crossingNoticePreference);
   void readOwned(
     revisionOwner(crossingNoticePreference, revision, graphOwner()),
-    backend().getAppBool(CROSSING_NOTICE_KEY, false),
+    readFileBool(backend(), CROSSING_NOTICE),
   ).then(
     (read) => { if (read.kind === "current") setCrossingNoticeDismissed(read.value); },
     // Recovery over refusal: an unreadable preference costs one extra notice.
@@ -103,7 +104,7 @@ function dismissCrossingNoticeForever(): void {
   setCrossingNoticeDismissed(true);
   void writeOwned(
     revisionOwner(crossingNoticePreference, revision, bindingOwner()),
-    backend().setAppBool(CROSSING_NOTICE_KEY, true),
+    backend().setAppBool(CROSSING_NOTICE.key, true),
   ).catch((error: unknown) => pushToast(msg("macro-macro-couldn-t-save-the-notice-preference", { value1: errorText(error) }), "error"));
 }
 export function resetCrossingNoticeForTests(): void {
