@@ -177,7 +177,7 @@ file = "crates/tine-store/src/publish.rs"
 fn = "query_publication_snapshot"
 domain = "primitive"
 guard = ""
-test = "crates/tine-graph-features/tests/query_publication.rs#folder_membership_review_is_read_only_and_ignores_unavailable_snapshots"
+test = "crates/tine-render/tests/query_publication.rs#folder_membership_review_is_read_only_and_ignores_unavailable_snapshots"
 oracle = false
 note = "Read-only, bounded snapshot evidence for the existing destination review. The census counts OpenOptions without write/create; a graph-confined capability and Unix nonblocking read refuse escaped or nonregular snapshots. No content mutation or stored record."
 mutations = "OpenOptions::new=1"
@@ -294,7 +294,7 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=1"
 
 [[site]]
-file = "crates/tine-graph-features/src/publish_query.rs"
+file = "crates/tine-render/src/publish_query.rs"
 fn = "commit"
 domain = "graph"
 guard = "crates/tine-store/src/publish.rs#Store::publish_site_at"
@@ -304,7 +304,7 @@ note = "SiteWriter/Store publication (graph site or user-selected external outpu
 mutations = ".publish=1, .write=1"
 
 [[site]]
-file = "crates/tine-graph-features/src/publish_query.rs"
+file = "crates/tine-render/src/publish_query.rs"
 fn = "publish_at"
 domain = "graph"
 guard = "crates/tine-store/src/publish.rs#Store::publish_site_at"
@@ -314,7 +314,7 @@ note = "SiteWriter/Store publication (graph site or user-selected external outpu
 mutations = ".publish=1, .write=1"
 
 [[site]]
-file = "crates/tine-graph-features/src/quick_share.rs"
+file = "crates/tine-render/src/quick_share.rs"
 fn = "prepare"
 domain = "scratch"
 guard = ""

@@ -8,7 +8,6 @@ pub mod cm_check;
 #[cfg(test)]
 mod config_tests;
 pub mod corpus;
-pub mod export_definition;
 pub use tine_outline::outline as outline_kernel;
 pub mod html_sanitize;
 pub mod model;
@@ -26,7 +25,6 @@ pub mod query_plan;
 mod reference_evidence_name_slot_tests;
 pub mod reference_occurrences;
 pub mod refs;
-pub mod render_facets;
 pub mod search_query;
 pub mod template;
 pub mod vcs_markers;
@@ -37,5 +35,3 @@ pub use lsdoc;
 
 pub use corpus::{Corpus, CorpusPage};
 pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, RefGroup};
-
-pub mod ordinal;

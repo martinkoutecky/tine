@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 const source = (path: string) => readFileSync(path, "utf8");
 describe("OG-DUPBL1 one answerer", () => {
   it("keeps list-type key matching at the text owner", () => {
-    for (const path of ["src/document/edits/properties.ts", "src/render/ContextMenu.tsx", "crates/tine-graph-features/src/render_facets.rs"]) {
+    for (const path of ["src/document/edits/properties.ts", "src/render/ContextMenu.tsx", "crates/tine-render/src/render/facets.rs"]) {
       expect(source(path), path).not.toMatch(/["']logseq\.order[-_]list[-_]type["']/);
     }
   });
-  it("I-12: ordered glyphs belong to tine-core ordinal, with a thin wasm adapter", () => {
+  it("I-12: ordered glyphs belong to tine-render ordinal, with a thin wasm adapter", () => {
     expect(source("src/document/edits/properties.ts")).toContain("ordered_list_glyph(idx, depth)");
     expect(source("src/document/edits/properties.ts")).not.toMatch(/function toLetters|function toRoman/);
-    expect(source("crates/tine-graph-features/src/render_facets.rs")).toContain("tine_core::ordinal::glyph(");
-    expect(source("crates/tine-graph-features/src/render_facets.rs")).not.toMatch(/fn letters|fn roman/);
-    expect(source("crates/lsdoc-wasm/src/lib.rs")).toContain('tine_core::ordinal::glyph(');
+    expect(source("crates/tine-render/src/render/facets.rs")).toContain("crate::ordinal::glyph(");
+    expect(source("crates/tine-render/src/render/facets.rs")).not.toMatch(/fn letters|fn roman/);
+    expect(source("crates/lsdoc-wasm/src/lib.rs")).toContain('tine_render::ordinal::glyph(');
   });
   it("I-4/I-12: PDF identity sanitization belongs to tine-ops pdf_key, never a frontend twin", () => {
     expect(source("src/pdf/pdf.ts")).toContain("pdf_asset_key(filename, true)");

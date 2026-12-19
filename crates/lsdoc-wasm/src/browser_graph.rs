@@ -50,7 +50,7 @@ impl BrowserGraph {
         let options: OpenOptions = optional_input(options_json.as_deref())?;
         let files = read_sources(paths, files)?;
         if let Some(share) = &options.share {
-            tine_graph_features::share_admission::check_sizes(
+            tine_render::share_admission::check_sizes(
                 &share.name,
                 &share.exported_at,
                 files.iter().map(|(path, bytes)| (path.len(), bytes.len())),
@@ -66,7 +66,7 @@ impl BrowserGraph {
                 ));
             }
             let corpus = graph.view.corpus(None, false);
-            tine_graph_features::share_admission::check_blocks(
+            tine_render::share_admission::check_blocks(
                 corpus.pages.iter().map(|p| p.document.as_ref()),
             )
             .map_err(|error| js_error(format!("share-too-large: {error}")))?;

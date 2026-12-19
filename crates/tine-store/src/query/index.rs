@@ -219,7 +219,7 @@ impl PageFacts {
 /// and the internal keys outside the `tine.` namespace (built-ins such as
 /// `id::` and the configured hidden keys, which sit on many pages and which no
 /// query narrows by). The `tine.*` keys are rare, and export definitions are
-/// selected by them (`tine_core::export_definition`).
+/// selected by them (`tine_render::export_definition`).
 pub(crate) fn indexed_key(normalized: &str, config: &ParseConfig) -> bool {
     !normalized.is_empty()
         && normalized != DECLARED_TYPE_KEY

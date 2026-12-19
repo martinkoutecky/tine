@@ -48,6 +48,8 @@ tine-outline = { path = "../tine-outline" }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
 # The sidecar tests check written EDN with the query reader.
 tine-query = { path = "../tine-query" }
+# `wasm_window_constants` emits the export-definitions overview query.
+tine-render = { path = "../tine-render", default-features = false }
 
 # Keep all integration cases in one linked executable.
 [[test]]

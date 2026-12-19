@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 it("I-12: native preview/count clients use tine_core::projection; imitate query.rs", () => {
-  for (const path of ["crates/tine-store/src/query.rs", "crates/tine-graph-features/src/render.rs"]) {
+  for (const path of ["crates/tine-store/src/query.rs", "crates/tine-render/src/render.rs"]) {
     const source = readFileSync(path, "utf8");
     expect(source).toContain("use tine_core::projection::{block_to_bounded_dto, subtree_node_count}");
     expect(source).not.toMatch(/fn (?:subtree_node_count|block_to_bounded_dto|bounded_preview_dto)\(/);

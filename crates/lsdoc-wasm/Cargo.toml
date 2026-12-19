@@ -34,6 +34,8 @@ tine-core = { path = "../tine-core" }
 tine-names = { path = "../tine-names" }
 # The PDF key (`pdf_asset_key`).
 tine-ops = { path = "../tine-ops", default-features = false }
+# Shared render facets, ordinals, and share admission (no store feature in wasm).
+tine-render = { path = "../tine-render", default-features = false }
 tine-query = { path = "../tine-query" }
 # The EDN reader and writer, MIME types and the panic report policy.
 tine-base = { path = "../tine-base" }

@@ -4,10 +4,10 @@
 use crate::state::{slot_for_context, GraphContext};
 use std::path::PathBuf;
 use tauri::Manager;
-use tine_graph_features::publish_query::{
+use tine_render::publish_query::{
     self, AssetBudgetExceeded, ExportReceipt, QueryExportPlan, QueryExportRequest,
 };
-use tine_graph_features::{SheetExport, SheetInput};
+use tine_render::{SheetExport, SheetInput};
 
 fn embedded_bundle(app: &tauri::AppHandle) -> Vec<(String, Vec<u8>)> {
     let resolver = app.asset_resolver();
@@ -128,17 +128,13 @@ pub(crate) async fn publish_live(
 #[tine_interface::command]
 pub(crate) async fn sheet_export_inputs(
     pages: Option<Vec<String>>,
-    scope: Option<tine_graph_features::publish::SheetScope>,
+    scope: Option<tine_render::publish::SheetScope>,
     state: GraphContext<'_>,
 ) -> Result<Vec<SheetInput>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::publish::sheet_export_inputs(
-            &slot.store,
-            pages.as_deref(),
-            scope.as_ref(),
-        )
-        .map_err(|e| e.to_string())
+        tine_render::publish::sheet_export_inputs(&slot.store, pages.as_deref(), scope.as_ref())
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

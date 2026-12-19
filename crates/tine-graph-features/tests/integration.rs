@@ -1,6 +1,5 @@
 //! One integration executable; module names retain each source suite in test filters.
 
-mod comment_surfaces;
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;
 
@@ -40,7 +39,7 @@ fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)>
         .prefix("tine-published-site-")
         .tempdir()?
         .keep();
-    let receipt = tine_graph_features::publish_query::publish_static(
+    let receipt = tine_render::publish_query::publish_static(
         store,
         &parent,
         "site",
@@ -90,9 +89,6 @@ mod c3w_keep_both_ids;
 #[path = "cm_conformance_names.rs"]
 mod cm_conformance_names;
 
-#[path = "cm_keys_publish.rs"]
-mod cm_keys_publish;
-
 #[path = "cm_conformance_published.rs"]
 mod cm_conformance_published;
 
@@ -111,8 +107,6 @@ mod custom_css_edit;
 #[path = "f8_concord.rs"]
 mod f8_concord;
 
-#[path = "export_written_links.rs"]
-mod export_written_links;
 #[path = "f8_duplicate_journal.rs"]
 mod f8_duplicate_journal;
 
@@ -155,9 +149,6 @@ mod i12_single_definitions;
 #[path = "i22_hostile_inputs.rs"]
 mod i22_hostile_inputs;
 
-#[path = "i22_macro_fanout.rs"]
-mod i22_macro_fanout;
-
 #[path = "i22_read_guard.rs"]
 mod i22_read_guard;
 
@@ -181,12 +172,6 @@ mod legacy_config;
 #[path = "legacy_onboarding.rs"]
 mod legacy_onboarding;
 
-#[path = "legacy_publish.rs"]
-mod legacy_publish;
-
-#[path = "live_home.rs"]
-mod live_home;
-
 #[path = "og_c5_p2_bad_file.rs"]
 mod og_c5_p2_bad_file;
 
@@ -204,12 +189,6 @@ mod og_qd1_onboarding;
 
 #[path = "og_qe3_journal_formats.rs"]
 mod og_qe3_journal_formats;
-
-#[path = "og_r_print_cost.rs"]
-mod og_r_print_cost;
-
-#[path = "og_r_render.rs"]
-mod og_r_render;
 
 #[path = "page_case_alias.rs"]
 mod page_case_alias;
@@ -229,41 +208,8 @@ mod perf3_vcs_anchor_flag;
 #[path = "perf3_vcs_anchor_reads.rs"]
 mod perf3_vcs_anchor_reads;
 
-#[path = "print_publish.rs"]
-mod print_publish;
-
-#[path = "publish_selection.rs"]
-mod publish_selection;
-
-#[path = "query_owner_context.rs"]
-mod query_owner_context;
-
-#[path = "query_publication.rs"]
-mod query_publication;
-
-#[path = "selection_view.rs"]
-mod selection_view;
-
-#[path = "publication_sources.rs"]
-mod publication_sources;
-
-#[path = "quick_share.rs"]
-mod quick_share;
-
-#[path = "share_cost.rs"]
-mod share_cost;
-
-#[path = "share_selector.rs"]
-mod share_selector;
-
 #[path = "retained_host.rs"]
 mod retained_host;
-
-#[path = "sheets_export.rs"]
-mod sheets_export;
-
-#[path = "sheets_export_chrome.rs"]
-mod sheets_export_chrome;
 
 #[path = "transport_flows.rs"]
 mod transport_flows;

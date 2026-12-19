@@ -11,7 +11,7 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use tine_graph_features::publish_query::{publish_live_home, publish_static, ExportReceipt};
+use tine_render::publish_query::{publish_live_home, publish_static, ExportReceipt};
 use tine_store::Store;
 
 mod prop;
@@ -646,7 +646,7 @@ fn query_export_args(args: &QueryExportArgs) -> Result<tine_owner::query_export:
         name: args.name.clone(),
         force: args.force,
         no_comments: args.no_comments,
-        epoch: tine_graph_features::publish_query::export_epoch().map_err(|e| e.to_string())?,
+        epoch: tine_render::publish_query::export_epoch().map_err(|e| e.to_string())?,
     })
 }
 

@@ -68,7 +68,7 @@ fn parsed_and_rendered_inputs_use_the_shared_cap() {
         "crates/tine-store/src/model.rs",
         "crates/tine-store/src/watch.rs",
         "crates/tine-store/src/store.rs",
-        "crates/tine-graph-features/src/print.rs",
+        "crates/tine-render/src/print.rs",
         "crates/tine-pagehost/src/conflicts.rs",
         "crates/tine-pagehost/src/conflicts/queue.rs",
         "crates/tine-ops/src/pdf_graph.rs",
@@ -86,7 +86,7 @@ fn parsed_and_rendered_inputs_use_the_shared_cap() {
     }
     if std::env::var_os("TINE_I22_PLANT").is_some() {
         found.extend(violations(
-            "crates/tine-graph-features/src/print.rs",
+            "crates/tine-render/src/print.rs",
             "store.read(&id, None)",
         ));
     }

@@ -183,9 +183,9 @@ fn source_scan_guard_clients_touch_no_path() {
         ),
         ("pdf", include_str!("../../tine-ops/src/pdf_graph.rs")),
         ("guide", include_str!("../../tine-ops/src/guide.rs")),
-        ("print", include_str!("../src/print.rs")),
-        ("publish", include_str!("../src/publish.rs")),
-        ("render", include_str!("../src/render.rs")),
+        ("print", include_str!("../../tine-render/src/print.rs")),
+        ("publish", include_str!("../../tine-render/src/publish.rs")),
+        ("render", include_str!("../../tine-render/src/render.rs")),
     ] {
         for forbidden in [
             "std::fs",

@@ -1,7 +1,7 @@
 //! Internal CLI publication verb: the admitted owner runs the shared publisher.
 //! The request contains selectors only; frontend assets come from this binary.
 use serde::{Deserialize, Serialize};
-use tine_graph_features::publish_query::{
+use tine_render::publish_query::{
     plan_query, publish_query_at, query_request_by_uuid, query_request_inline,
     query_request_on_page, selection_view, ExportReceipt,
 };
@@ -95,7 +95,7 @@ mod tests {
         ] {
             assert_eq!(store.matches(needle).count(), count, "store: {needle}");
         }
-        let publisher = include_str!("../../tine-graph-features/src/publish_query.rs");
+        let publisher = include_str!("../../tine-render/src/publish_query.rs");
         assert!(!publisher.contains("DestinationOccupied"));
 
         let refuse = super::DestinationOccupied::refuse;
