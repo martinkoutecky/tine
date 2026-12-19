@@ -625,4 +625,127 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       vi.unstubAllGlobals();
     }
   });
+
+  it("writes callout titles, hiccup strings, raw/inline HTML, footnote refs, Org targets, and emails when drawn text proves out, and refuses when proof fails (Round 6 F1)", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+
+    const cases: { name: string; raw: string; format?: "md" | "org"; query: string; expected: string; selector?: string }[] = [
+      { name: "callout note title", raw: "> [!NOTE] needle title\n> body", query: "needle", expected: "> [!NOTE] X title\n> body", selector: ".callout-title" },
+      { name: "callout tip title", raw: "> [!TIP] Remember needle", query: "needle", expected: "> [!TIP] Remember X", selector: ".callout-title" },
+      { name: "callout escaped title", raw: "> [!NOTE] a\\*b\n> body", query: "*", expected: "> [!NOTE] a\\Xb\n> body", selector: ".callout-title" },
+      { name: "inline hiccup", raw: 'a [:div "needle"] b', query: "needle", expected: 'a [:div "X"] b', selector: ".raw-html" },
+      { name: "block hiccup", raw: 'text\n[:div "needle"]', query: "needle", expected: 'text\n[:div "X"]', selector: ".raw-html" },
+      { name: "table cell hiccup", raw: '| a |\n|---|\n| [:b "needle"] |', query: "needle", expected: '| a |\n|---|\n| [:b "X"] |', selector: ".raw-html" },
+      { name: "raw html block", raw: "text\n<div>needle</div>", query: "needle", expected: "text\n<div>X</div>", selector: ".raw-html" },
+      { name: "raw html block followed by text", raw: "text\n<div>needle</div>\nafter", query: "needle", expected: "text\n<div>X</div>\nafter", selector: ".raw-html" },
+      { name: "inline html", raw: "a <b>needle</b> b", query: "needle", expected: "a <b>X</b> b", selector: ".raw-html" },
+      { name: "md footnote ref", raw: "a [^needle] b", query: "needle", expected: "a [^X] b", selector: ".footnote-ref" },
+      { name: "org footnote ref", raw: "a [fn:needle] b", format: "org", query: "needle", expected: "a [fn:X] b", selector: ".footnote-ref" },
+      { name: "org target", raw: "a <<needle>> b", format: "org", query: "needle", expected: "a <<X>> b", selector: ".org-target" },
+      { name: "email autolink", raw: "mail <needle@x.com>", query: "needle", expected: "mail <X@x.com>", selector: "a.external-link" },
+    ];
+
+    const refused: { name: string; raw: string; query: string }[] = [
+      { name: "callout type stays refused", raw: "> [!NOTE] needle title\n> body", query: "NOTE" },
+      { name: "hiccup tag collision refused on single Replace", raw: 'a [:div "div"] b', query: "div" },
+      { name: "hiccup undrawn tag refused on single Replace", raw: 'a [:div "needle"] b', query: "div" },
+      { name: "raw html tag collision refused on single Replace", raw: "text\n<div>div</div>", query: "div" },
+      { name: "entity-decoded html shift refused on single Replace", raw: "a <b>n&#101;edle needle</b> b", query: "needle" },
+    ];
+
+    try {
+      for (const mode of ["read", "edit", "title"] as const) {
+        for (const c of cases) {
+          registry.clear();
+          const { dispose } = await mountAndFind(c.raw, c.query, mode, c.format ?? "md");
+          try {
+            activateInPageFindIndex(0);
+            await frame();
+            await refreshInPageFindHighlights();
+            if (mode !== "edit" && c.selector) {
+              const r = registry.get("tine-find-active")?.[0];
+              expect(r?.toString(), `${c.name} (${mode}) highlight`).toBe(c.query);
+              expect(r!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode}) selector`).not.toBeNull();
+            }
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} (${mode}) single raw`).toBe(c.expected);
+            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+            expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+            if (mode === "read") {
+              expect(replaceAllInPageFindMatches("X"), `${c.name} all`).toEqual({ replaced: 1, skipped: 0 });
+              expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.expected);
+            }
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
+      }
+      for (const c of refused) {
+        registry.clear();
+        const { dispose } = await mountAndFind(c.raw, c.query, "read");
+        try {
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} refused`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} unchanged`).toBe(c.raw);
+        } finally {
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shares one case-sensitive calc-block decision across renderer and producer (```Calc and #+BEGIN_SRC CALC, Round 6 F2)", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+
+    const cases: { name: string; raw: string; format: "md" | "org"; query: string; mode: "read" | "title"; expected: string }[] = [
+      { name: "md ```Calc Read", raw: "```Calc\n1 + 1\n```", format: "md", query: "1", mode: "read", expected: "```Calc\nX + 1\n```" },
+      { name: "md ```Calc Title", raw: "x\n```Calc\na calc b\n```", format: "md", query: "calc", mode: "title", expected: "x\n```Calc\na X b\n```" },
+      { name: "org BEGIN_SRC CALC Read", raw: "#+BEGIN_SRC CALC\n1 + 1\n#+END_SRC", format: "org", query: "1", mode: "read", expected: "#+BEGIN_SRC CALC\nX + 1\n#+END_SRC" },
+    ];
+
+    try {
+      for (const c of cases) {
+        registry.clear();
+        const { root, dispose } = await mountAndFind(c.raw, c.query, c.mode, c.format);
+        try {
+          expect(root.querySelector(".calc-block"), `${c.name} renders CodeBlock`).toBeNull();
+          const code = root.querySelector<HTMLElement>("pre.code-block code")!;
+          expect(code, `${c.name} has code element`).not.toBeNull();
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          const r = registry.get("tine-find-active")?.[0];
+          expect(r, `${c.name} highlight`).toBeDefined();
+          expect(code.contains(r!.startContainer), `${c.name} highlights inside <code>`).toBe(true);
+          expect(r!.startContainer.parentElement?.closest(".code-language"), `${c.name} skips .code-language`).toBeNull();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} single`).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw, `${c.name} raw`).toBe(c.expected);
+        } finally {
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

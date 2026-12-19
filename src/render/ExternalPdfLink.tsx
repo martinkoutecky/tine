@@ -23,5 +23,5 @@ export function ExternalPdfLink(props: { dest: string; path: string; label: stri
       if (result.kind === "current") return result.value;
       throw new Error(result.kind === "cancelled" ? "external-pdf-not-opened" : "stale PDF graph binding");
     } });
-  }}>📄 {props.children ?? props.label}</a>;
+  }}>📄 {props.children || props.label}</a>;
 }

@@ -9,5 +9,5 @@ export function PdfAssetLink(props: { name: AssetName; fallback: string; page?: 
     e.stopPropagation();
     if (props.page) openPdf(props.name, label, props.page);
     else openPdf(props.name, label);
-  }}>📄 {props.children ?? label}</a>;
+  }}>📄 {props.children || label}</a>;
 }

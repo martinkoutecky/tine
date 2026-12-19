@@ -467,8 +467,8 @@ function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, ma
       return <span class="unsafe-link" {...(spanAttrs ?? {})}>{label ? rich(label) : dest}</span>;
     }
     case "share": return <ShareMedia url={face.dest} />;
-    case "externalPdf": return <ExternalPdfLink {...face.props}>{face.rawLabel && rich(face.rawLabel)}</ExternalPdfLink>;
-    case "pdf": return <PdfAssetLink {...face.props}>{face.rawLabel && rich(face.rawLabel)}</PdfAssetLink>;
+    case "externalPdf": return <ExternalPdfLink {...face.props}>{face.rawLabel ? rich(face.rawLabel) : undefined}</ExternalPdfLink>;
+    case "pdf": return <PdfAssetLink {...face.props}>{face.rawLabel ? rich(face.rawLabel) : undefined}</PdfAssetLink>;
     case "media": return <MediaEmbed {...face.props} blockId={blockId} openFile={() => openOutboundLink(face.dest)} />;
     case "image": return <AssetImage {...face.props} blockId={blockId} />;
   }

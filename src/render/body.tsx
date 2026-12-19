@@ -1,5 +1,5 @@
 import { calloutParts } from "./previewItems";
-import { isInlineFlow, type Blocks, shownBlock } from "./renderedText";
+import { isCalcLang, isInlineFlow, type Blocks, shownBlock } from "./renderedText";
 import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
@@ -160,7 +160,7 @@ const paint: Blocks<{ blockId: string | undefined; macroExpansion: boolean; form
     return sz != null && sz >= 1 && sz <= 6
       ? <span class={`heading-text h${sz}`} {...(coarseSpanAttrs(b.span) ?? {})}>{inner}</span> : inner;
   },
-  fence: (_, b, lang) => lang === "calc"
+  fence: (_, b, lang) => isCalcLang(lang)
     ? <CalcBlock src={b.code} spanAttrs={coarseSpanAttrs(b.span)} />
     : <CodeBlock code={b.code} lang={lang} spanAttrs={coarseSpanAttrs(b.span)} />,
   quote: ({ blockId, macroExpansion, format, tableOptions }, b) => renderQuote(b, blockId, macroExpansion, format, tableOptions),

@@ -22,7 +22,10 @@ import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, T
 
 const UTF8 = new TextEncoder();
 
-/** Symmetric delimiter body span for inline code/verbatim/math; shared with spans.ts. */
+/** Single owner of "is this fenced code block a calc block?". Matches develop's renderer. */
+export const isCalcLang = (lang: string) => lang === "calc";
+
+/** Symmetric delimiter body span for inline code/verbatim; shared with spans.ts. */
 export function literalBodySpan(text: string, span: Span | undefined): Span | undefined {
   if (!span) return undefined;
   const extra = span[1] - span[0] - UTF8.encode(text).length;
@@ -33,7 +36,7 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
 
 export type RenderedPieceMeta =
   | { kind: "plain"; span: Span; spanMap?: SpanMap }
-  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; imageAlt?: true }
+  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true }
   | { kind: "chrome"; selector: string }
   | { kind: "legacy-property"; span?: Span; key: string; value: string; topLevel?: true };
 
@@ -41,28 +44,31 @@ export interface RenderedPiece { start: number; end: number; text: string; meta:
 
 interface PieceCollector {
   buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions;
-  forceCoarse?: { span?: Span; keepWrite: boolean; imageAlt?: true }; calloutLead?: Inline; calloutSpan?: Span; topProp?: boolean;
+  forceCoarse?: { span?: Span; keepWrite: boolean }; callout?: { lead: Inline; span?: Span; text: string; empty: boolean }; topProp?: boolean;
 }
 
 let collector: PieceCollector | null = null;
 
 function emit(text: string, meta: RenderedPieceMeta): string {
   if (collector && text) {
-    const fc = collector.forceCoarse;
-    const w = fc?.keepWrite ? (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
-      : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined) : undefined;
-    const resolved: RenderedPieceMeta = !fc ? meta : { kind: "coarse", span: fc.span, ...w, ...(fc.imageAlt ? { imageAlt: true as const } : {}) };
+    const fc = collector.forceCoarse, deny = collector.quarantined || (fc && !fc.keepWrite);
+    const w = !deny && (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
+      : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined);
+    const resolved: RenderedPieceMeta = fc ? { kind: "coarse", span: fc.span, ...(deny ? { noWrite: true as const } : w) }
+      : deny && meta.kind === "coarse" ? { kind: "coarse", span: meta.span, fallbackSelector: meta.fallbackSelector, noWrite: true } : meta;
     collector.buf.push({ start: 0, end: 0, text, meta: resolved });
   }
   return text;
 }
-const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?: Span) =>
-  emit(text, { kind: "coarse", span, fallbackSelector, writeSpan });
+const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?: Span, writeSpanMap?: SpanMap) =>
+  emit(text, { kind: "coarse", span, fallbackSelector, writeSpan, writeSpanMap });
+const noWrite = (text: string, span?: Span, fallbackSelector?: string) =>
+  emit(text, { kind: "coarse", span, fallbackSelector, noWrite: true });
 
-function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T, imageAlt?: true): T {
+function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T): T {
   if (!collector) return fn();
   const prev = collector.forceCoarse;
-  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite, imageAlt: prev?.imageAlt ?? imageAlt };
+  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
   try { return fn(); } finally { collector.forceCoarse = prev; }
 }
 
@@ -260,27 +266,35 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
     switch (s.k) {
       case "plain": {
         if (!o) return p!.plain(context!, s);
-        const lead = !!collector && s === collector.calloutLead;
-        out += emit(literal ? s.text : typographic(s.text), literal && s.span && !collector?.quarantined && !lead
-          ? { kind: "plain", span: s.span, spanMap: s.span_map }
-          : { kind: "coarse", span: lead ? collector!.calloutSpan : s.span, ...(lead ? { fallbackSelector: ".callout-title" } : {}) });
+        if (literal && collector?.callout?.lead === s) {
+          const { span, text, empty } = collector.callout, pre = s.text.slice(0, s.text.length - text.length), preBytes = UTF8.encode(pre).length;
+          const wMap = s.span_map?.flatMap(([t, src, len]) => {
+            const cut = Math.max(0, preBytes - t);
+            return cut < len ? [[t + cut - preBytes, src + cut, len - cut] as [number, number, number]] : [];
+          });
+          out += noWrite(pre, empty ? span : undefined, empty ? ".callout-title" : undefined)
+            + (text ? coarse(text, span, ".callout-title", s.span && [s.span[0] + preBytes, s.span[1]], wMap) : "");
+          break;
+        }
+        out += literal && s.span && !collector?.quarantined
+          ? emit(s.text, { kind: "plain", span: s.span, spanMap: s.span_map }) : noWrite(literal ? s.text : typographic(s.text), s.span);
         break;
       }
       case "code":
       case "verbatim": {
         if (!o) return p!.literal(context!, s);
         const body = collector && !collector.quarantined ? literalBodySpan(s.text, s.span) : undefined;
-        out += emit(s.text, body ? { kind: "plain", span: body } : { kind: "coarse", span: s.span });
+        out += body ? emit(s.text, { kind: "plain", span: body }) : noWrite(s.text, s.span);
         break;
       }
       case "inline_html": if (!o) return p!.inline_html(context!, s); out += coarse(s.text, s.span); break;
       case "target": if (!o) return p!.target(context!, s); out += coarse(s.text, s.span); break;
       case "break":
-      case "hardbreak": if (!o) return p!.br(context!, s); out += coarse("\n", s.span); break;
+      case "hardbreak": if (!o) return p!.br(context!, s); out += noWrite("\n", s.span); break;
       case "tag":
         if (!o) return p!.tag(context!, s);
         if (o.removeTags) break;
-        out += coarse("#", s.span) + withCoarse(s.span, false, () => shownInline(s.children, o));
+        out += noWrite("#", s.span) + withCoarse(s.span, false, () => shownInline(s.children, o));
         break;
       case "emphasis": if (!o) return p!.group(context!, s, style[(s as Extract<Inline, { k: "emphasis" }>).emph]);
       // fall through
@@ -300,23 +314,23 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         const label = s.label?.length
           ? (!explicit ? withCoarse(s.span, false, () => shownInline(s.label!, o))
             : !s.image && s.url.type !== "block_ref" ? shownInline(s.label, o)
-            : withCoarse(s.span, true, () => shownInline(s.label!, o), s.image || undefined))
+            : withCoarse(s.span, true, () => shownInline(s.label!, o)))
           : "";
         if (label) out += label;
         else {
           if (collector) collector.buf.length = mark;
-          out += coarse(s.url.type === "page_ref" ? (o.stripLinks ? s.url.v : `[[${s.url.v}]]`)
+          out += noWrite(s.url.type === "page_ref" ? (o.stripLinks ? s.url.v : `[[${s.url.v}]]`)
             : s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : linkDestination(s.url, s.full), s.span);
         }
         break;
       }
-      case "nested_link": if (!o) return p!.nested_link(context!, s); out += coarse(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
-      case "macro": if (!o) return p!.macro(context!, s); out += coarse(resolvedMacroText(s.name, s.args, o), s.span); break;
-      case "latex": if (!o) return p!.latex(context!, s); out += coarse(latexInlineText(s, o), s.span); break;
-      case "timestamp": if (!o) return p!.timestamp(context!, s); out += coarse(timestampText(s).text, s.span, ".date-chip"); break;
-      case "fnref": if (!o) return p!.fnref(context!, s); out += coarse(`[${s.name}]`, s.span); break;
+      case "nested_link": if (!o) return p!.nested_link(context!, s); out += noWrite(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
+      case "macro": if (!o) return p!.macro(context!, s); out += noWrite(resolvedMacroText(s.name, s.args, o), s.span); break;
+      case "latex": if (!o) return p!.latex(context!, s); out += noWrite(latexInlineText(s, o), s.span); break;
+      case "timestamp": if (!o) return p!.timestamp(context!, s); out += noWrite(timestampText(s).text, s.span, ".date-chip"); break;
+      case "fnref": if (!o) return p!.fnref(context!, s); out += noWrite("[") + coarse(s.name, s.span) + noWrite("]"); break;
       case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
-      case "entity": if (!o) return p!.entity(context!, s); out += coarse(s.unicode, s.span); break;
+      case "entity": if (!o) return p!.entity(context!, s); out += noWrite(s.unicode, s.span); break;
       case "hiccup": if (!o) return p!.hiccup(context!, s); out += coarse(s.v, s.span); break;
       default: if (!o) return undefined;
     }
@@ -353,7 +367,7 @@ function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, in
   const body = joinBlockLines(item.content, o).join("\n");
   if (collector) for (const p of collector.buf.splice(bodyMark)) {
     if (!p.text.includes("\n")) { collector.buf.push(p); continue; }
-    const splitMeta: RenderedPieceMeta = p.meta.kind === "chrome" || (p.meta.kind === "coarse" && !p.meta.writeSpan) ? p.meta : { kind: "coarse", span: p.meta.span };
+    const splitMeta: RenderedPieceMeta = p.meta.kind === "chrome" ? p.meta : { kind: "coarse", span: p.meta.span, noWrite: true };
     p.text.split("\n").forEach((part, k) => { if (k) coarse(`\n${pad}  `); if (part) emit(part, splitMeta); });
   }
   const bodyLines = (head + body).split("\n");
@@ -385,19 +399,16 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "src":
     case "example": {
       if (!o) return p!.fence(context!, b, "lang" in b ? b.lang : "");
-      const lang = "lang" in b ? b.lang.toLowerCase() : "";
       const body = b.code.replace(/\n$/, "");
       const lb = collector && !collector.quarantined && b.span
         ? collector.regions().literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
-      return coarse(body, b.span, lang === "calc" ? ".calc-in" : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
+      return coarse(body, b.span, isCalcLang("lang" in b ? b.lang : "") ? ".calc-in" : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
     }
     case "quote": {
       if (!o) return p!.quote(context!, b);
-      const prevLead = collector?.calloutLead, prevSpan = collector?.calloutSpan;
-      const parts = collector ? calloutParts(b) : undefined;
-      if (collector && parts) { collector.calloutLead = parts.lead; collector.calloutSpan = b.span; }
-      try { return joinBlockLines(b.children, o); }
-      finally { if (collector) { collector.calloutLead = prevLead; collector.calloutSpan = prevSpan; } }
+      const prev = collector?.callout, parts = collector ? calloutParts(b) : undefined;
+      if (collector && parts) { const { text, empty } = parts.split(); collector.callout = { lead: parts.lead, span: b.span, text, empty }; }
+      try { return joinBlockLines(b.children, o); } finally { if (collector) collector.callout = prev; }
     }
     case "custom": return o ? (b.name.toLowerCase() === "query" ? withCoarse(b.span, false, () => joinBlockLines(b.children, o)) : joinBlockLines(b.children, o)) : p!.custom(context!, b);
     case "list": return o ? b.items.flatMap((item, i) => { if (i) coarse("\n"); return listItemLines(item, 0, o, i); }) : p!.list(context!, b);
@@ -420,11 +431,11 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
         return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v, topLevel })];
       });
     }
-    case "hr": return o ? [coarse("---", b.span)] : p!.hr(context!, b);
-    case "displayed_math": return o ? coarse(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
+    case "hr": return o ? [noWrite("---", b.span)] : p!.hr(context!, b);
+    case "displayed_math": return o ? noWrite(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
     case "raw_html": return o ? coarse(b.text, b.span).split("\n") : p!.raw_html(context!, b);
-    case "latex_env": return o ? coarse(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
-    case "footnote_def": return o ? [coarse(`[${b.name}] `, b.span) + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
+    case "latex_env": return o ? noWrite(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
+    case "footnote_def": return o ? [noWrite(`[${b.name}] `, b.span) + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
     case "hiccup": return o ? [coarse(b.v, b.span)] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
