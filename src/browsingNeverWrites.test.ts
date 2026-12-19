@@ -198,7 +198,7 @@ describe("only reference creation may stamp an id:: (guard, I-2, I-21)", () => {
       + "like src/navigation/index.ts open; do not add a stamping call to a navigation path.",
     ).toEqual([
       "actions/blockGestures.ts",
-      "components/blockLinkCopy.ts",
+      "actions/blockLinkCopy.ts",
       "document/edits/identity.ts",
       "document/index.ts",
       // Explicit (( suggestion acceptance in both editors, with target publication before source.

@@ -69,17 +69,17 @@ module.exports = {
     },
     {
       name: "navigation-index-only",
-      comment: "src/navigation is entered through src/navigation/index.ts only (tests and mocks excepted)",
+      comment: "src/navigation is entered through src/navigation/index.ts or src/navigation/views.ts only (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/navigation/", pathNot: "^src/navigation/index\\.ts$" },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|views)\\.ts$" },
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, views, focusedSurface, focusFullscreen, or a locked narrow entry (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusedSurface, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|carry|clipboardImage|keybindings|shortcutKey|transientLayers)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy|carry|clipboardImage|keybindings|shortcutKey|transientLayers)\\.ts$" },
     },
     {
       name: "actions-shortcut-key-only",
@@ -146,10 +146,10 @@ module.exports = {
     },
     {
       name: "query-entry-only",
-      comment: "src/query exposes its model, UI, render and settings entry points (tests, test setup and mocks excepted)",
+      comment: "src/query exposes its model, result-identity, UI, render and settings entry points (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/query/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/query/", pathNot: "^src/query/((index|ui)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
+      to: { path: "^src/query/", pathNot: "^src/query/((index|ui|queryResultIdentity)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
       name: "sheet-index-only",

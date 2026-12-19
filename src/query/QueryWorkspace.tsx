@@ -77,7 +77,7 @@ import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
 import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
-import { focusableElements } from "../components/focusableElements";
+import { focusableElements } from "../actions";
 import type { QueryTextDialect } from "./index";
 import { QueryOgHint, queryPageTarget } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";

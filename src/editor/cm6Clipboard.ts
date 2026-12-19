@@ -4,7 +4,7 @@ import { guardedCommands } from "./cm6Commands";
 import { clearClipboardPayload, insertEditorOutline, node, outlineFits, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../references";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";

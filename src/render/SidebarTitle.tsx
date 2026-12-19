@@ -2,11 +2,10 @@
  * Only an overflowing label exposes its full title. Measurement is O(1) at
  * hover and while a hovered label resizes; no graph reads or persistent state.
  */
-import { createEffect, onCleanup, type JSX } from "solid-js";
-import { EmojiText } from "../render/emoji";
+import { Show, createEffect, onCleanup, type JSX } from "solid-js";
+import { EmojiText } from "./emoji";
 import { newResizeObserver } from "../windowRealm";
-import { PageIcon } from "../render/PageIcon";
-import { Show } from "solid-js";
+import { PageIcon } from "./PageIcon";
 
 /** Render an emoji-safe label; horizontal overflow on pointer hover exposes
  * fullTitle (or text). Recheck hovered width/content changes, clear on leave. */

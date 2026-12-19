@@ -12,7 +12,7 @@ import { isNamespaceName, isNamespacePage } from "../../pageIndex";
 import { isPublishedExport } from "../../publishedBackend";
 import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
-import { SidebarTitle } from "../../components/SidebarTitle";
+import { SidebarTitle } from "../../render/SidebarTitle";
 import type { PageKind } from "../../types";
 import { shouldOpenTextContextMenu } from "../../actions";
 

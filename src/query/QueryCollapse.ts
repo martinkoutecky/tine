@@ -1,5 +1,5 @@
 import { blockWritable, collapseEpochOf, evictIfNeeded, node, loadedPage, pinPageWhileDrafting, setCollapsedDeep, withUndoUnit } from "../document";
-import { noticeChangedResults, resolveResultRow } from "../components/queryResultIdentity";
+import { noticeChangedResults, resolveResultRow } from "./queryResultIdentity";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { t } from "../i18n";

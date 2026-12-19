@@ -42,7 +42,7 @@ import {
 import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../prefs/state";
 import { cutBlocks } from "./cut";
-import { copyBlockLink, copyTineLink } from "../components/blockLinkCopy";
+import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
 import { openInPageFind } from "../inpageFind";
 import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";

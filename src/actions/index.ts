@@ -1,6 +1,7 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. focusedSurface and focusFullscreen have separate
- * entry points to avoid startup cycles. src/document never imports src/actions
+ * over that selection. focusedSurface, focusFullscreen and blockLinkCopy have
+ * separate entry points to avoid startup cycles with navigation and backend.
+ * src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -93,6 +94,7 @@ export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, query
 export { ownsBlockContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
 export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";
+export { focusableElements, trapTab } from "./focusableElements";
 export { focusOnMount } from "./focusOnMount";
 export { imeOwnsKey, shortcutKey } from "./shortcutKey";
 export { dismissOnOutsidePointer, dismissTopTransient, overlayWindowId, registerModalLayer, registerTransientLayer, topTransientLayer, type TransientLayer } from "./transientLayers";

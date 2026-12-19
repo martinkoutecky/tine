@@ -5,7 +5,7 @@ import { initParser } from "../render/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
 import { doc, editPages, setDoc } from "../document/model";
 import { adoptResults, beginResultsChange, captureResultsTicket, installResultsPendingGate } from "../queryResultsEpoch";
-import { resolveResultRow } from "../components/queryResultIdentity";
+import { resolveResultRow } from "./queryResultIdentity";
 import { SheetTable } from "../sheet/SheetTable";
 import { SheetBoard } from "../sheet/SheetBoard";
 import { DatePicker } from "../components/DatePicker";

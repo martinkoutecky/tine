@@ -16,7 +16,7 @@ import {
   type QuickShareConnectStart, type QuickShareConnectStatus, type QuickShareCreated, type QuickShareError,
   type QuickShareListing, type QuickSharePrepared,
 } from "../../quickShare/commands";
-import { trapTab } from "../../components/focusableElements";
+import { trapTab } from "../../actions";
 import { saveExportComments } from "../../comments";
 
 /** How often the connect screen asks the native device flow for its state (a local call; Rust polls GitHub). */
