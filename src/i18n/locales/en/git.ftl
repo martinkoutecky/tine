@@ -46,11 +46,11 @@ git-settings-ignore-list =
     }
 git-settings-ignore-added =
     { $which ->
-        [tine] Tine added { git-settings-ignore-list } to { $path } to keep its own files for this device, such as its trash, out of git, so devices syncing one repository don't stop at a deleted page. Copies of logseq/.tine-* files already in git are removed from it, not from disk, in a separate Tine commit. { $count ->
+        [tine] Tine added { git-settings-ignore-list } to { $path } to keep its own files for this device, such as its trash, out of git, so devices syncing one repository don't stop at a deleted page. Tine's own per-device files already in git are removed from it, not from disk, in a separate Tine commit; trash files git already tracks stay tracked. { $count ->
             [one] You can remove the line; Tine won't add it again on this device and still leaves those files out of its commits.
            *[other] You can remove the lines; Tine won't add them again on this device and still leaves those files out of its commits.
         }
-        [both] Tine added { git-settings-ignore-list } to { $path } to keep Syncthing's temporary files and Tine's own files for this device, such as its trash, out of git. Copies of logseq/.tine-* files already in git are removed from it, not from disk, in a separate Tine commit. You can remove the lines; Tine won't add them again on this device. Conflict copies are still committed unless your own rules ignore them.
+        [both] Tine added { git-settings-ignore-list } to { $path } to keep Syncthing's temporary files and Tine's own files for this device, such as its trash, out of git. Tine's own per-device files already in git are removed from it, not from disk, in a separate Tine commit; trash files git already tracks stay tracked. You can remove the lines; Tine won't add them again on this device. Conflict copies are still committed unless your own rules ignore them.
        *[syncthing] Tine added { git-settings-ignore-list } to { $path } to keep Syncthing's temporary files out of git. You can remove the line; Tine won't add it again on this device. Conflict copies are still committed unless your own rules ignore them.
     }
 git-settings-ignore-status = Tine added { git-settings-ignore-list } to { $path }.

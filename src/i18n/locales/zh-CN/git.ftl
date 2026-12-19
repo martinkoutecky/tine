@@ -45,11 +45,11 @@ git-settings-ignore-list =
     }
 git-settings-ignore-added =
     { $which ->
-        [tine] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Tine 在本设备上的自有文件（例如其回收站）提交到 git，这样同步同一仓库的多台设备不会在删除页面后停止同步。已在 git 中的 logseq/.tine-* 文件副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。{ $count ->
+        [tine] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Tine 在本设备上的自有文件（例如其回收站）提交到 git，这样同步同一仓库的多台设备不会在删除页面后停止同步。已在 git 中的 Tine 本设备自有文件会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除；git 已跟踪的回收站文件仍会被跟踪。{ $count ->
             [1] 你可以删除这一行；Tine 不会在本设备上再次添加它，并且仍会将这些文件排除在其提交之外。
            *[other] 你可以删除这些行；Tine 不会在本设备上再次添加它们，并且仍会将这些文件排除在其提交之外。
         }
-        [both] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Syncthing 的临时文件和 Tine 在本设备上的自有文件（例如其回收站）提交到 git。已在 git 中的 logseq/.tine-* 文件副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。你可以删除这些行；Tine 不会在本设备上再次添加它们。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
+        [both] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Syncthing 的临时文件和 Tine 在本设备上的自有文件（例如其回收站）提交到 git。已在 git 中的 Tine 本设备自有文件会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除；git 已跟踪的回收站文件仍会被跟踪。你可以删除这些行；Tine 不会在本设备上再次添加它们。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
        *[syncthing] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Syncthing 的临时文件提交到 git。你可以删除这一行；Tine 不会在本设备上再次添加它。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
     }
 git-settings-ignore-status = Tine 已将 { git-settings-ignore-list } 添加到 { $path }。
