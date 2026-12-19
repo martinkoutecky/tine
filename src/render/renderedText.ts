@@ -12,11 +12,12 @@ import type { JSX } from "solid-js";
 // for trivial inline scripts. Properties honor the built-in render-hidden set but not the
 // user's `:block-hidden-properties` (graph state).
 
-import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "./parse";
+import { blockRegions, isQuarantined, parseBlock, parseInlineValue, propertyValueInline, type BlockRegions, type RegionProperty } from "./parse";
 import { calloutParts } from "./previewItems";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "./expansionBudget";
 import { typographic } from "./typography";
-import { isRenderHiddenProp } from "./block";
+import { isLinkablePropertyKey, isQuotedPagePropertyValue, isRenderHiddenProp, propertyKeyNorm } from "./block";
+import { linkable_property_names } from "./wasm/lsdoc_wasm.js";
 import { formatMacroLiteral } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "./ast";
 
@@ -34,24 +35,35 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
 export type RenderedPieceMeta =
   | { kind: "plain"; span: Span; spanMap?: SpanMap }
   | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap }
-  | { kind: "chrome"; selector: string; writeSpan?: Span };
+  | { kind: "chrome"; selector: string; writeSpan?: Span; writeSpanMap?: SpanMap };
 
 export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
 
 interface PieceCollector {
   buf: RenderedPiece[]; quarantined: boolean; regions: BlockRegions;
-  forceCoarse?: { span?: Span; keepWrite: boolean }; calloutLead?: Inline; calloutSpan?: Span;
+  forceCoarse?: { span?: Span; keepWrite: boolean };
+  forceChrome?: { selector: string; base?: number };
+  calloutLead?: Inline; calloutSpan?: Span;
 }
 
 let collector: PieceCollector | null = null;
+let activeFormat: Format = "md";
 
 function emit(text: string, meta: RenderedPieceMeta): string {
   if (collector && text) {
     const fc = collector.forceCoarse;
-    const resolved: RenderedPieceMeta = !fc ? meta
+    let resolved: RenderedPieceMeta = !fc ? meta
       : fc.keepWrite && meta.kind === "plain" ? { kind: "coarse", span: fc.span, writeSpan: meta.span, writeSpanMap: meta.spanMap }
       : fc.keepWrite && meta.kind === "coarse" && meta.writeSpan ? { kind: "coarse", span: fc.span, writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap }
       : { kind: "coarse", span: fc.span };
+    const ch = collector.forceChrome;
+    if (ch) {
+      const base = ch.base;
+      resolved = base != null && resolved.kind === "plain"
+        ? { kind: "chrome", selector: ch.selector, writeSpan: [resolved.span[0] + base, resolved.span[1] + base],
+            writeSpanMap: resolved.spanMap?.map(([t, s, n]) => [t, s + base, n]) }
+        : { kind: "chrome", selector: ch.selector };
+    }
     collector.buf.push({ start: 0, end: 0, text, meta: resolved });
   }
   return text;
@@ -64,6 +76,13 @@ function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T):
   const prev = collector.forceCoarse;
   collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
   try { return fn(); } finally { collector.forceCoarse = prev; }
+}
+
+function withChrome<T>(selector: string, base: number | undefined, fn: () => T): T {
+  if (!collector) return fn();
+  const prev = collector.forceChrome;
+  collector.forceChrome = { selector, base };
+  try { return fn(); } finally { collector.forceChrome = prev; }
 }
 
 /** The `<…>`(active) / `[…]`(inactive) display text of a timestamp inline —
@@ -129,6 +148,7 @@ export interface RenderedTextOptions {
   removeTags: boolean; // drop #tag nodes
   removeProperties: boolean; // drop property blocks
   hiddenProperties?: readonly string[]; // user `:block-hidden-properties`
+  linkableProperties?: readonly string[]; // `:property/separated-by-commas` + built-in linkable keys
   resolveBlockRefsFully?: boolean; // keep all resolved ref body lines instead of the inline first-line view
   mathAsUnicode?: boolean; // lossy only for trivial inline scripts; off by default
   resolveBlockRef?: (uuid: string) => RenderedTextResolvedLeaf | null;
@@ -312,14 +332,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
       }
       case "nested_link": if (!o) return p!.nested_link(context!, s); out += coarse(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
       case "macro": if (!o) return p!.macro(context!, s); out += coarse(resolvedMacroText(s.name, s.args, o), s.span); break;
-      case "latex": {
-        if (!o) return p!.latex(context!, s);
-        const text = latexInlineText(s, o);
-        const delim = s.mode === "Displayed" ? "$$" : "$";
-        const body = collector && !collector.quarantined && text === delim + s.body + delim ? literalBodySpan(s.body, s.span) : undefined;
-        out += body ? coarse(delim, s.span) + coarse(s.body, s.span, undefined, body) + coarse(delim, s.span) : coarse(text, s.span);
-        break;
-      }
+      case "latex": if (!o) return p!.latex(context!, s); out += coarse(latexInlineText(s, o), s.span); break;
       case "timestamp": if (!o) return p!.timestamp(context!, s); out += coarse(timestampText(s).text, s.span, ".date-chip"); break;
       case "fnref": if (!o) return p!.fnref(context!, s); out += coarse(`[${s.name}]`, s.span); break;
       case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
@@ -396,10 +409,18 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "src":
     case "example": {
       if (!o) return p!.fence(context!, b, "lang" in b ? b.lang : "");
+      const lang = "lang" in b ? b.lang.toLowerCase() : "";
       const body = b.code.replace(/\n$/, "");
       const lb = collector && !collector.quarantined && b.span
         ? collector.regions.literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
-      return coarse(body, b.span, undefined, lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
+      const lines: string[] = [];
+      if (lang && lang !== "calc") {
+        lines.push(coarse(lang, b.span, ".code-language"));
+        if (body) coarse("\n");
+      }
+      const code = coarse(body, b.span, lang === "calc" ? undefined : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]);
+      if (body || !lines.length) lines.push(...code.split("\n"));
+      return lines;
     }
     case "quote": {
       if (!o) return p!.quote(context!, b);
@@ -424,15 +445,38 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       if (o.removeProperties) return [];
       const rps = collector && !collector.quarantined && b.span
         ? collector.regions.properties.filter(rp => rp.line[0] >= b.span![0] && rp.line[1] <= b.span![1]) : [];
-      let ri = 0, emitted = 0;
-      return b.props.flatMap(([k, v]) => {
-        const j = rps.findIndex((rp, idx) => idx >= ri && rp.key.toLowerCase() === k.toLowerCase());
+      const rows = new Map<string, { value: string; rp?: RegionProperty }>();
+      let ri = 0;
+      for (const [k, v] of b.props) {
+        const norm = propertyKeyNorm(k);
+        const j = rps.findIndex((rp, idx) => idx >= ri && propertyKeyNorm(rp.key) === norm);
         const rp = j >= 0 ? rps[(ri = j + 1) - 1] : undefined;
-        if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
+        rows.set(norm, { value: v, rp });
+      }
+      let emitted = 0;
+      const out: string[] = [];
+      for (const [norm, { value, rp }] of rows) {
+        if (isRenderHiddenProp(norm, o.hiddenProperties)) continue;
         if (emitted++) coarse("\n");
-        const writeSpan: Span | undefined = rp && [rp.value_range[0], Math.min(rp.line[1], rp.value_range[0] + UTF8.encode(v).length)];
-        return [emit(k, { kind: "chrome", selector: ".block-properties .prop-key" }) + coarse(":: ") + emit(v, { kind: "chrome", selector: ".block-properties .prop-value", writeSpan })];
-      });
+        const keyText = emit(norm, { kind: "chrome", selector: ".block-properties .prop-key" }) + coarse(":: ");
+        const linkNames = o.linkableProperties?.length && isLinkablePropertyKey(norm, o.linkableProperties) && !isQuotedPagePropertyValue(value)
+          ? linkable_property_names(value, activeFormat === "org") : [];
+        let valText: string;
+        if (linkNames.length) {
+          valText = emit(linkNames.join(", "), { kind: "chrome", selector: ".block-properties .prop-value" });
+        } else if (isQuotedPagePropertyValue(value)) {
+          valText = emit(value, { kind: "chrome", selector: ".block-properties .prop-value" });
+        } else {
+          let inlines: Inline[] | null = null;
+          try { inlines = rp && rp.value === value ? propertyValueInline(rp, activeFormat) : parseInlineValue(value, activeFormat); }
+          catch { inlines = null; }
+          valText = inlines?.length
+            ? withChrome(".block-properties .prop-value", rp && rp.value === value ? rp.value_range[0] : undefined, () => shownInline(inlines!, o))
+            : emit(value, { kind: "chrome", selector: ".block-properties .prop-value" });
+        }
+        out.push(keyText + valText);
+      }
+      return out;
     }
     case "hr": return o ? [coarse("---", b.span)] : p!.hr(context!, b);
     case "displayed_math": return o ? coarse(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
@@ -469,31 +513,41 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
 export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines" | "pieces"): string | string[] | { text: string; pieces: RenderedPiece[] } {
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
-  const prev = collector;
+  const prev = collector, prevFormat = activeFormat;
   const active = output === "pieces" ? { buf: [] as RenderedPiece[], quarantined: isQuarantined(blocks), regions: blockRegions(raw, format) } : null;
   collector = active;
+  activeFormat = format;
   try {
     const lines: string[] = [];
-    for (const b of blocks) {
+    let firstProps: Extract<Block, { kind: "properties" }> | undefined;
+    const appendBlock = (b: Block) => {
       const mark = active?.buf.length ?? 0;
       const ls = shownBlock(b, o);
       if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) {
         if (active) active.buf.length = mark;
-        continue;
+        return null;
       }
-      if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
-        if (active) return { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) };
-        return output === "lines" ? ls : ls[0];
-      }
+      if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) return ls;
       if (active && lines.length) active.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
       lines.push(...ls);
+      return null;
+    };
+    for (const b of blocks) {
+      if (b.kind === "properties") { firstProps ??= b; continue; }
+      const single = appendBlock(b);
+      if (single) {
+        if (active) return { text: single[0], pieces: finalizePieces(active.buf, single[0].length) };
+        return output === "lines" ? single : single[0];
+      }
     }
+    if (firstProps) appendBlock(firstProps);
     while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
     const text = lines.join("\n");
     if (active) return { text, pieces: finalizePieces(active.buf, text.length) };
     return output === "lines" ? text.split("\n") : text;
   } finally {
     collector = prev;
+    activeFormat = prevFormat;
   }
 }
 

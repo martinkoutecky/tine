@@ -14,8 +14,11 @@ const renderedTextOptions: RenderedTextOptions = {
   removeProperties: false,
 };
 
-export function buildBlockFindModel(raw: string, format: Format, hiddenProperties?: readonly string[]): BlockFindModel {
-  const opts = hiddenProperties?.length ? { ...renderedTextOptions, hiddenProperties } : renderedTextOptions;
+export function buildBlockFindModel(
+  raw: string, format: Format, hiddenProperties?: readonly string[], linkableProperties?: readonly string[],
+): BlockFindModel {
+  const opts = hiddenProperties?.length || linkableProperties?.length
+    ? { ...renderedTextOptions, hiddenProperties, linkableProperties } : renderedTextOptions;
   const { text, pieces } = renderedBlockText(raw, format, opts, "pieces");
   return { raw, text, pieces };
 }
@@ -371,7 +374,12 @@ export type FindAnchor =
   | { kind: "chrome"; selector: string; localOrdinal: number }
   | { kind: "mixed" };
 export interface BlockFindModel { readonly raw: string; readonly text: string; readonly pieces: readonly RenderedPiece[] }
-export interface ProducedOccurrence { readonly start: number; readonly end: number; readonly source: WritableSourceRange | null; readonly anchor: FindAnchor }
+export interface ProducedOccurrence {
+  readonly start: number; readonly end: number;
+  readonly source: WritableSourceRange | null;
+  readonly singleSource: WritableSourceRange | null;
+  readonly anchor: FindAnchor;
+}
 
 function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, spanMap?: SpanMap): SpanMap | null {
   const runs: SpanMap = spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
@@ -384,7 +392,7 @@ function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, span
 
 function writeSpec(meta: RenderedPiece["meta"]): { span: Span; spanMap?: SpanMap } | null {
   return meta.kind === "plain" ? { span: meta.span, spanMap: meta.spanMap }
-    : meta.writeSpan ? { span: meta.writeSpan, spanMap: meta.kind === "coarse" ? meta.writeSpanMap : undefined } : null;
+    : meta.writeSpan ? { span: meta.writeSpan, spanMap: meta.writeSpanMap } : null;
 }
 
 /** Produce every Find occurrence in one block with its exact verified source range (or null) and highlight anchor. */
@@ -422,9 +430,14 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
     if (first && last && first.start <= hit.start && last.end >= hit.end) {
       let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1;
       let sameCoarse = first.meta.kind === "coarse" && !!first.meta.span;
+      let sameChrome = first.meta.kind === "chrome";
       for (let k = firstIdx; k <= lastIdx; k++) {
         const p = pieces[k];
-        if (sameCoarse && (p.meta.kind !== "coarse" || p.meta.span?.[0] !== (first.meta as { span?: Span }).span![0] || p.meta.span?.[1] !== (first.meta as { span?: Span }).span![1])) sameCoarse = false;
+        if (sameCoarse && (p.meta.kind !== "coarse"
+          || p.meta.span?.[0] !== (first.meta as { span?: Span }).span![0]
+          || p.meta.span?.[1] !== (first.meta as { span?: Span }).span![1]
+          || p.meta.fallbackSelector !== (first.meta as { fallbackSelector?: string }).fallbackSelector)) sameCoarse = false;
+        if (sameChrome && (p.meta.kind !== "chrome" || p.meta.selector !== (first.meta as { selector: string }).selector)) sameChrome = false;
         const vp = verify(k);
         if (!vp) { allWritable = contiguous = false; continue; }
         const b0 = pieceByte(p, vp, Math.max(hit.start, p.start) - p.start), b1 = pieceByte(p, vp, Math.min(hit.end, p.end) - p.start);
@@ -446,8 +459,8 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         prevEnd = s1;
       }
       if (sameCoarse && first.meta.kind === "coarse" && first.meta.span) {
-        anchor = { kind: "coarse-span", span: first.meta.span, localOrdinal: nextOrd(`c:${first.meta.span[0]}:${first.meta.span[1]}`), fallbackSelector: first.meta.fallbackSelector };
-      } else if (firstIdx === lastIdx && first.meta.kind === "chrome") {
+        anchor = { kind: "coarse-span", span: first.meta.span, localOrdinal: nextOrd(`c:${first.meta.span[0]}:${first.meta.span[1]}:${first.meta.fallbackSelector ?? ""}`), fallbackSelector: first.meta.fallbackSelector };
+      } else if (sameChrome && first.meta.kind === "chrome") {
         anchor = { kind: "chrome", selector: first.meta.selector, localOrdinal: nextOrd(`h:${first.meta.selector}`) };
       } else if (first.meta.kind === "plain" && last.meta.kind === "plain" && byteStart >= 0 && byteEnd > byteStart) {
         anchor = { kind: "plain-bytes", byteStart, byteEnd };
@@ -457,7 +470,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         if (raw.slice(start, end) === text.slice(hit.start, hit.end)) source = { raw, start, end, byteStart, byteEnd } as WritableSourceRange;
       }
     }
-    out.push({ start: hit.start, end: hit.end, source, anchor });
+    out.push({ start: hit.start, end: hit.end, source, singleSource: anchor.kind === "plain-bytes" ? source : null, anchor });
   }
   return out;
 }

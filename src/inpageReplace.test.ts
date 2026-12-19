@@ -80,19 +80,27 @@ describe("one-producer replace: only what find counts, only proven content range
     expect(replaceOneBlock("a-drop-b", "drop", "").raw).toBe("a--b");
   });
 
-  it("replaces content inside image alt, block-ref labels, inline math, fenced code, and property values (H1)", () => {
+  it("replaces content inside image alt, block-ref labels, fenced code, and plain property values while skipping inline math and value targets", () => {
     expect(replaceOneBlock("see ![image.png](../assets/image_1700000000000_0.png) image", "image", "X"))
       .toEqual({ raw: "see ![X.png](../assets/image_1700000000000_0.png) X", replaced: 2, skipped: 0 });
     expect(replaceOneBlock(`[needle](((${ID}))) and needle`, "needle", "X"))
       .toEqual({ raw: `[X](((${ID}))) and X`, replaced: 2, skipped: 0 });
     expect(replaceOneBlock("needle $needle$ needle", "needle", "X"))
-      .toEqual({ raw: "X $X$ X", replaced: 3, skipped: 0 });
+      .toEqual({ raw: "X $needle$ X", replaced: 2, skipped: 1 });
+    expect(replaceOneBlock("needle $\\needle{x}$", "needle", "X"))
+      .toEqual({ raw: "X $\\needle{x}$", replaced: 1, skipped: 1 });
     expect(replaceOneBlock("foo\n```js\nfoo\n```\nfoo", "foo", "X"))
       .toEqual({ raw: "X\n```js\nX\n```\nX", replaced: 3, skipped: 0 });
     expect(replaceOneBlock("needle\nkey:: needle", "needle", "X"))
       .toEqual({ raw: "X\nkey:: X", replaced: 2, skipped: 0 });
     expect(replaceOneBlock("body needle\n:PROPERTIES:\n:note: needle\n:END:", "needle", "X", undefined, "org"))
       .toEqual({ raw: "body X\n:PROPERTIES:\n:note: X\n:END:", replaced: 2, skipped: 0 });
+    expect(replaceOneBlock("key:: [[needle]], needle", "needle", "X"))
+      .toEqual({ raw: "key:: [[needle]], X", replaced: 1, skipped: 1 });
+    expect(replaceOneBlock("key:: #needle needle", "needle", "X"))
+      .toEqual({ raw: "key:: #needle X", replaced: 1, skipped: 1 });
+    expect(replaceOneBlock("body\ntags:: needle, other", "needle", "X"))
+      .toEqual({ raw: "body\ntags:: needle, other", replaced: 0, skipped: 1 });
   });
 
   it("skips names, targets, URLs, and syntax chrome while replacing every writable occurrence (R1)", () => {

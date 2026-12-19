@@ -23,8 +23,10 @@ export interface InPageFindMatch {
   ordinalInBlock: number;
   start: number;
   end: number;
-  /** Verified exact source range from the one producer, or null when not writable. */
+  /** Verified exact source range for Replace All, or null when not writable. */
   source: WritableSourceRange | null;
+  /** Verified exact source range for single Replace (span-backed constructs only), or null. */
+  singleSource: WritableSourceRange | null;
   /** Highlight anchor from the one producer (absent for surfaces / unloaded dom rows). */
   anchor?: FindAnchor;
 }
@@ -81,14 +83,16 @@ interface BlockModelCacheEntry {
 
 const blockModelCache = new Map<string, BlockModelCacheEntry>();
 
-function blockFindModel(blockId: string, raw: string, format: Format, hidden: readonly string[], hiddenKey: string): BlockFindModel {
+function blockFindModel(
+  blockId: string, raw: string, format: Format, hidden: readonly string[], linkable: readonly string[], propKey: string,
+): BlockFindModel {
   const cached = blockModelCache.get(blockId);
-  if (cached && cached.raw === raw && cached.format === format && cached.hiddenKey === hiddenKey) {
+  if (cached && cached.raw === raw && cached.format === format && cached.hiddenKey === propKey) {
     blockModelCache.delete(blockId); blockModelCache.set(blockId, cached);
     return cached.model;
   }
-  const model = buildBlockFindModel(raw, format, hidden);
-  blockModelCache.set(blockId, { raw, format, hiddenKey, model });
+  const model = buildBlockFindModel(raw, format, hidden, linkable);
+  blockModelCache.set(blockId, { raw, format, hiddenKey: propKey, model });
   if (blockModelCache.size > RENDERED_TEXT_CACHE_LIMIT) blockModelCache.delete(blockModelCache.keys().next().value!);
   return model;
 }
@@ -158,10 +162,10 @@ const state = createRoot(() => {
 function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<number>, scopeRevision: Accessor<number>): Accessor<InPageFindMatch[]> {
   type Entry = { id: string; scopeId: string; scopeIndex: number; format: Format; order: number; matches: InPageFindMatch[] };
   const [revision, setRevision] = createSignal(0);
-  const readBlock = (id: string, scopeId: string, format: Format, q: string, accents: boolean, hidden: readonly string[], hiddenKey: string, dom?: true): InPageFindMatch[] => {
+  const readBlock = (id: string, scopeId: string, format: Format, q: string, accents: boolean, hidden: readonly string[], linkable: readonly string[], propKey: string, dom?: true): InPageFindMatch[] => {
     const block = docNode(id);
     if (!block) return [];
-    const model = blockFindModel(id, block.raw, format, hidden, hiddenKey);
+    const model = blockFindModel(id, block.raw, format, hidden, linkable, propKey);
     return findBlockOccurrences(model, text => findTextOccurrences(text, q, accents))
       .map((occ, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom: true as const } : {}), ordinalInBlock, ...occ }));
   };
@@ -169,8 +173,9 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
     scopeRevision();
     const q = query().trim();
     const accents = searchRemoveAccents();
-    const hidden = graphConfig().block_hidden_properties;
-    const hiddenKey = hidden.join("\0");
+    const cfg = graphConfig();
+    const hidden = cfg.block_hidden_properties, linkable = cfg.linkable_property_keys;
+    const propKey = `${hidden.join("\0")}\x01${linkable.join("\0")}`;
     const byId = new Map<string, Entry[]>();
     const matching = new Set<Entry>();
     const scopes = q ? findScopes() : [];
@@ -181,7 +186,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
           const block = docNode(id);
           if (!block) continue;
           const entry: Entry = { id, scopeId: scope.id, scopeIndex, format: scope.format, order: order++, matches: [] };
-          entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, entry.format, q, accents, hidden, hiddenKey));
+          entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, entry.format, q, accents, hidden, linkable, propKey));
           if (entry.matches.length) matching.add(entry);
           const entries = byId.get(id);
           if (entries) entries.push(entry); else byId.set(id, [entry]);
@@ -190,15 +195,16 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       };
       visit(scope.roots);
     }
-    const index = { q, accents, hidden, hiddenKey, byId, matching, scopes };
+    const index = { q, accents, hidden, linkable, propKey, byId, matching, scopes };
     onCleanup(onBlockRawChanged(id => {
       let changed = false;
       for (const entry of index.byId.get(id) ?? []) {
-        const next = readBlock(entry.id, entry.scopeId, entry.format, index.q, index.accents, index.hidden, index.hiddenKey);
+        const next = readBlock(entry.id, entry.scopeId, entry.format, index.q, index.accents, index.hidden, index.linkable, index.propKey);
         if (next.length === entry.matches.length && next.every((m, i) => {
           const prev = entry.matches[i];
           return m.start === prev.start && m.end === prev.end
-            && m.source?.raw === prev.source?.raw && m.source?.start === prev.source?.start && m.source?.end === prev.source?.end;
+            && m.source?.raw === prev.source?.raw && m.source?.start === prev.source?.start && m.source?.end === prev.source?.end
+            && m.singleSource?.start === prev.singleSource?.start && m.singleSource?.end === prev.singleSource?.end;
         })) continue;
         entry.matches = next;
         if (next.length) index.matching.add(entry); else index.matching.delete(entry);
@@ -231,18 +237,18 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
         if (!root) continue;
         shown.add(id);
         if (docNode(id)) {
-          out.push(...readBlock(id, scope.id, formatForBlock(id), index.q, index.accents, index.hidden, index.hiddenKey, true));
+          out.push(...readBlock(id, scope.id, formatForBlock(id), index.q, index.accents, index.hidden, index.linkable, index.propKey, true));
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
-          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, source: null, ...match });
+          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, source: null, singleSource: null, ...match });
         });
       }
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
         const surfaceId = surface.dataset.inpageFindSurface;
         if (!surfaceId || !findContentRoot(surface, "surface")) continue;
         findTextOccurrences(findParts(surface).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
-          out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, source: null, ...match });
+          out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, source: null, singleSource: null, ...match });
         });
       }
     }

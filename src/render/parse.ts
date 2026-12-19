@@ -314,13 +314,17 @@ export function soleBlockMacro(raw: string, format: "md" | "org" = "md"): MacroI
 }
 
 const propertyInlineCache = new WeakMap<RegionProperty, Inline[]>();
+/** Inline syntax of one string via lsdoc's bounded inline door; null on excessive depth. */
+export function parseInlineValue(value: string, format: "md" | "org"): Inline[] | null {
+  return JSON.parse(parse_inline_json(value, format === "org")) as Inline[] | null;
+}
 /** Inline syntax of one accepted property value, using lsdoc's bounded inline
  * door. O(value bytes) cold, O(1) warm; coordinates start at the value's byte 0.
  * Refusal throws, preserving source rather than dropping unreadable content. */
 export function propertyValueInline(property: RegionProperty, format: "md" | "org"): Inline[] {
   const cached = propertyInlineCache.get(property);
   if (cached) return cached;
-  const inline = JSON.parse(parse_inline_json(property.value, format === "org")) as Inline[] | null;
+  const inline = parseInlineValue(property.value, format);
   if (!inline) throw new Error("Inline export refused: property value is too deep");
   propertyInlineCache.set(property, inline);
   return inline;

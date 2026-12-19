@@ -101,7 +101,7 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
   }
   if (!blockWritable(match.blockId)) return reportRefusedUnit();
   const node = docNode(match.blockId);
-  const src = match.source;
+  const src = match.singleSource;
   const next = node && src && src.raw === node.raw ? spliceSources(node.raw, [src], replacement) : null;
   if (next === null) {
     pushToast(msg("inpage-replace-this-match-is-inside-a-link-or-markup"), "info");

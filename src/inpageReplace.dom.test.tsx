@@ -188,7 +188,7 @@ it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ acti
 });
 
 describe("one-producer highlight and replace agreement across Read, Edit, and SheetTitle", () => {
-  it("writes content constructs on their highlighted occurrence in Read, Edit, and SheetTitle (H1, R1)", async () => {
+  it("refuses single Replace on non-span-backed constructs while Replace All writes content constructs across Read, Edit, and SheetTitle", async () => {
     const registry = new Map<string, Range[]>();
     vi.stubGlobal("CSS", { highlights: registry });
     vi.stubGlobal("Highlight", class extends Array<Range> {});
@@ -198,17 +198,17 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
     const { endEdit } = await import("./editorController");
 
     const refId = "6501f00a-0000-4000-8000-000000000001";
-    const h1Cases: { name: string; raw: string; format?: "md" | "org"; query: string; k: number; expected: string }[] = [
-      { name: "image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, expected: "see ![X.png](../assets/image_1700000000000_0.png) image" },
-      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, expected: `[X](((${refId}))) and needle` },
-      { name: "inline math", raw: "needle $needle$ needle", query: "needle", k: 1, expected: "needle $X$ needle" },
-      { name: "fenced code", raw: "foo\n```js\nfoo\n```\nfoo", query: "foo", k: 1, expected: "foo\n```js\nX\n```\nfoo" },
-      { name: "md property value", raw: "needle\nkey:: needle", query: "needle", k: 1, expected: "needle\nkey:: X" },
-      { name: "org property value", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, expected: "body needle\n:PROPERTIES:\n:note: X\n:END:" },
+    const cases: { name: string; raw: string; format?: "md" | "org"; query: string; k: number; allExpected: string; allReplaced: number; allSkipped: number; selector?: string }[] = [
+      { name: "image alt", raw: "see ![image.png](../assets/image_1700000000000_0.png) image", query: "image", k: 0, allExpected: "see ![X.png](../assets/image_1700000000000_0.png) X", allReplaced: 2, allSkipped: 0, selector: ".inline-image-missing, .inline-image-unavailable" },
+      { name: "labeled block-ref", raw: `[needle](((${refId}))) and needle`, query: "needle", k: 0, allExpected: `[X](((${refId}))) and X`, allReplaced: 2, allSkipped: 0, selector: ".block-ref" },
+      { name: "inline math", raw: "needle $needle$ needle", query: "needle", k: 1, allExpected: "X $needle$ X", allReplaced: 2, allSkipped: 1, selector: ".math" },
+      { name: "fenced code", raw: "foo\n```js\nfoo\n```\nfoo", query: "foo", k: 1, allExpected: "X\n```js\nX\n```\nX", allReplaced: 3, allSkipped: 0, selector: "code" },
+      { name: "md property value", raw: "needle\nkey:: needle", query: "needle", k: 1, allExpected: "X\nkey:: X", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
+      { name: "org property value", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, allExpected: "body X\n:PROPERTIES:\n:note: X\n:END:", allReplaced: 2, allSkipped: 0, selector: ".prop-value" },
     ];
     try {
       for (const mode of ["read", "edit", "title"] as const) {
-        for (const c of h1Cases) {
+        for (const c of cases) {
           registry.clear();
           resetStore();
           const fmt = c.format ?? "md";
@@ -229,14 +229,21 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
             activateInPageFindIndex(c.k);
             await frame();
             await refreshInPageFindHighlights();
+            const activeRange = registry.get("tine-find-active")?.[0];
             if (mode === "read" || (mode === "title" && !c.name.includes("property"))) {
-              expect(registry.get("tine-find-active")?.[0]?.toString(), `${c.name} (${mode})`).toBe(c.query);
+              expect(activeRange?.toString(), `${c.name} (${mode})`).toBe(c.query);
+              if (c.selector) expect(activeRange!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode})`).not.toBeNull();
             } else if (mode === "title") {
               // SheetTitle's AstBody omits property chips (columns hold them), so k=1 never shifts onto body prose.
-              expect(registry.get("tine-find-active"), `${c.name} (${mode})`).toBeUndefined();
+              expect(activeRange, `${c.name} (${mode})`).toBeUndefined();
             }
-            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 1, skipped: 0 });
-            expect(doc.byId.a.raw, `${c.name} (${mode})`).toBe(c.expected);
+            // Non-span-backed constructs refuse single Replace so single Replace never writes a mismatched occurrence.
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+            expect(doc.byId.a.raw, `${c.name} single (${mode})`).toBe(c.raw);
+            // Replace All writes content constructs and skips inline math.
+            const allOut = replaceAllInPageFindMatches("X");
+            expect({ replaced: allOut.replaced, skipped: allOut.skipped }, `${c.name} all (${mode})`).toEqual({ replaced: c.allReplaced, skipped: c.allSkipped });
+            expect(doc.byId.a.raw, `${c.name} all (${mode})`).toBe(c.allExpected);
           } finally {
             endEdit("blur");
             setInPageFindQuery("");
@@ -275,6 +282,242 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
         expect(doc.byId.b.raw).toBe("go <https://a.com> X");
       } finally {
         dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("property value syntax, inline math, drawn order, and single-replace span backing", () => {
+  function domOffsetIn(range: Range, root: HTMLElement): number {
+    const pre = root.ownerDocument.createRange();
+    pre.selectNodeContents(root);
+    pre.setEnd(range.startContainer, range.startOffset);
+    return pre.toString().length;
+  }
+
+  async function mountAndFind(raw: string, query: string, mode: "read" | "edit" | "title", format: "md" | "org" = "md") {
+    const { AstBody } = await import("./render/body");
+    resetStore();
+    loadSingle({ ...page(NAME, [blk("a", raw)]), format });
+    const mounted = mount(() => mode === "title" ? (
+      <main data-pane-id="main">
+        <div class="sheet-cell sheet-title-cell" data-block-id="a">
+          <div class="sheet-cell-body"><span class="sheet-title-body"><AstBody raw={doc.byId.a.raw} blockId="a" format={format} /></span></div>
+        </div>
+      </main>
+    ) : (
+      <main data-pane-id="main"><Block id="a" /></main>
+    ));
+    if (mode === "edit") startEditing("a", 0);
+    openInPageFind();
+    setInPageFindQuery(query);
+    await frame();
+    return mounted;
+  }
+
+  const f1Cases = [
+    { name: "page-ref in value", raw: "body\nkey:: [[needle]], needle", query: "needle", expected: "body\nkey:: [[needle]], X", replaced: 1, skipped: 1 },
+    { name: "tag in value", raw: "body\nkey:: #needle needle", query: "needle", expected: "body\nkey:: #needle X", replaced: 1, skipped: 1 },
+    { name: "link URL in value", raw: "body\nkey:: [x](https://needle.com) needle", query: "needle", expected: "body\nkey:: [x](https://needle.com) X", replaced: 1, skipped: 0 },
+    { name: "linkable tags prop", raw: "body\ntags:: needle, other", query: "needle", expected: "body\ntags:: needle, other", replaced: 0, skipped: 1 },
+    { name: "block-ref in value", raw: "body\nkey:: ((6501f00a-0000-4000-8000-000000000001)) needle", query: "6501f00a", expected: "body\nkey:: ((6501f00a-0000-4000-8000-000000000001)) needle", replaced: 0, skipped: 1 },
+    { name: "macro in value", raw: "body\nkey:: {{needle}} needle", query: "needle", expected: "body\nkey:: {{needle}} X", replaced: 1, skipped: 1 },
+    { name: "emphasis markers in value", raw: "body\nkey:: **a** b", query: "*", expected: "body\nkey:: **a** b", replaced: 0, skipped: 0 },
+    { name: "inline math LaTeX", raw: "needle $\\needle{x}$", query: "needle", expected: "X $\\needle{x}$", replaced: 1, skipped: 1 },
+  ];
+
+  it.each(["read", "edit"].flatMap(mode => f1Cases.map(c => ({ ...c, mode: mode as "read" | "edit" }))))(
+    "skips $name ($mode)", async c => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+    try {
+      const { dispose } = await mountAndFind(c.raw, c.query, c.mode);
+      try {
+        await refreshInPageFindHighlights();
+        const out = replaceAllInPageFindMatches("X");
+        expect({ replaced: out.replaced, skipped: out.skipped }).toEqual({ replaced: c.replaced, skipped: c.skipped });
+        expect(doc.byId.a.raw).toBe(c.expected);
+      } finally {
+        endEdit("blur");
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        dispose();
+      }
+      if (c.name === "inline math LaTeX") {
+        const { dispose: disposeSingle } = await mountAndFind(c.raw, c.query, c.mode);
+        try {
+          activateInPageFindIndex(1);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw).toBe(c.raw);
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw).toBe(c.expected);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          disposeSingle();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("duplicate property keys: highlights drawn row by offset and never writes collapsed duplicate", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const raw = "body\na:: needle\na:: x\nb:: needle";
+    try {
+      const { root, dispose } = await mountAndFind(raw, "needle", "read");
+      try {
+        await refreshInPageFindHighlights();
+        const content = root.querySelector<HTMLElement>(".block-content")!;
+        expect(inPageFindMatches()).toHaveLength(1);
+        const range = registry.get("tine-find-active")?.[0];
+        expect(range).toBeDefined();
+        expect(range!.startContainer.parentElement?.closest(".prop-value")).not.toBeNull();
+        expect(domOffsetIn(range!, content)).toBe(content.textContent!.indexOf("b: needle") + "b: ".length);
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe(raw);
+        expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("body\na:: needle\na:: x\nb:: X");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("property value next to body text: follows drawn order by offset and restricts single Replace to span-backed body", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const raw = "key:: needle\nbody needle";
+    try {
+      const first = await mountAndFind(raw, "needle", "read");
+      try {
+        const content = first.root.querySelector<HTMLElement>(".block-content")!;
+        expect(inPageFindMatches()).toHaveLength(2);
+        activateInPageFindIndex(0);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r0 = registry.get("tine-find-active")?.[0];
+        expect(r0).toBeDefined();
+        expect(domOffsetIn(r0!, content)).toBe(content.textContent!.indexOf("body needle") + "body ".length);
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("key:: needle\nbody X");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        first.dispose();
+      }
+      const second = await mountAndFind(raw, "needle", "read");
+      try {
+        const content = second.root.querySelector<HTMLElement>(".block-content")!;
+        activateInPageFindIndex(1);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r1 = registry.get("tine-find-active")?.[0];
+        expect(r1).toBeDefined();
+        expect(r1!.startContainer.parentElement?.closest(".prop-value")).not.toBeNull();
+        expect(domOffsetIn(r1!, content)).toBe(content.textContent!.indexOf("key: needle") + "key: ".length);
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe(raw);
+        expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 2, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("key:: X\nbody X");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        second.dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(["read", "title"] as const)("fenced block with language label (%s): highlights label and body by offset without shifting", async mode => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const raw = "x\n```js\nvar js\nvar js\n```\nplain js";
+    try {
+      const first = await mountAndFind(raw, "js", mode);
+      try {
+        const content = first.root.querySelector<HTMLElement>(mode === "title" ? ".sheet-cell-body" : ".block-content")!;
+        expect(inPageFindMatches()).toHaveLength(4);
+        const langEl = content.querySelector<HTMLElement>(".code-language")!;
+        const codeEl = content.querySelector<HTMLElement>("code")!;
+
+        activateInPageFindIndex(0);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r0 = registry.get("tine-find-active")?.[0];
+        expect(r0).toBeDefined();
+        expect(r0!.startContainer.parentElement?.closest(".code-language")).toBe(langEl);
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe(raw);
+
+        activateInPageFindIndex(1);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r1 = registry.get("tine-find-active")?.[0];
+        expect(r1).toBeDefined();
+        expect(codeEl.contains(r1!.startContainer)).toBe(true);
+        const off1 = domOffsetIn(r1!, codeEl);
+
+        activateInPageFindIndex(2);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r2 = registry.get("tine-find-active")?.[0];
+        expect(r2).toBeDefined();
+        expect(codeEl.contains(r2!.startContainer)).toBe(true);
+        expect(domOffsetIn(r2!, codeEl)).toBeGreaterThan(off1);
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe(raw);
+
+        activateInPageFindIndex(3);
+        await frame();
+        await refreshInPageFindHighlights();
+        const r3 = registry.get("tine-find-active")?.[0];
+        expect(r3).toBeDefined();
+        expect(domOffsetIn(r3!, content)).toBe(content.textContent!.lastIndexOf("js"));
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe("x\n```js\nvar js\nvar js\n```\nplain X");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        first.dispose();
+      }
+      const allMount = await mountAndFind(raw, "js", mode);
+      try {
+        await refreshInPageFindHighlights();
+        expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 3, skipped: 1 });
+        expect(doc.byId.a.raw).toBe("x\n```js\nvar X\nvar X\n```\nplain X");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        allMount.dispose();
       }
     } finally {
       vi.unstubAllGlobals();
