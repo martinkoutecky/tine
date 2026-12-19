@@ -799,17 +799,6 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
     append_in_markdown_group(visible, hidden, regions, region)
 }
 
-/// Place a new Markdown fold row without regrouping any of the authored rows.
-pub(crate) fn append_markdown_property(raw: &str, row: &str, regions: &BlockRegions) -> String {
-    regions
-        .properties
-        .iter()
-        .find(|p| p.primary)
-        .and_then(|p| append_in_markdown_group(raw, row, regions, p.region))
-        .or_else(|| before_properties_drawer(raw, row, regions))
-        .unwrap_or_else(|| markdown_property_without_group(raw, row))
-}
-
 fn markdown_property_without_group(visible: &str, hidden: &str) -> String {
     // A final quote would swallow appended metadata as its lazy continuation.
     if let Some(start) = crate::swallowed_rows::quote_tail(visible).and_then(|t| t.start) {

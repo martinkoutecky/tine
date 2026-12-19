@@ -137,8 +137,13 @@ describe("Org outline paste", () => {
       { raw: "Next", children: [] },
     ]);
   });
-  it("leaves emphasis and Markdown alone", () => {
-    expect(parseOutline("* Parent\n**bold** text", "org").map((n) => n.raw)).toEqual(["Parent", "**bold** text"]);
+  it("keeps Org body lines, drawers and planning attached and leaves Markdown alone", () => {
+    // Org paste uses lsdoc's outline reader, so column-0 body lines (`**bold** text`,
+    // `:PROPERTIES:`, `:LOGBOOK:`, `SCHEDULED:`) stay attached to their headline.
+    expect(parseOutline("* Parent\n**bold** text", "org").map((n) => n.raw)).toEqual(["Parent\n**bold** text"]);
+    expect(parseOutline("* Parent\n:PROPERTIES:\n:id: abc\n:END:\nbody\n** Child", "org")).toEqual([
+      { raw: "Parent\n:PROPERTIES:\n:id: abc\n:END:\nbody", children: [{ raw: "Child", children: [] }] },
+    ]);
     expect(parseOutline("** Child", "md")).toEqual([{ raw: "** Child", children: [] }]);
   });
 });
@@ -171,11 +176,10 @@ describe("the outline reader's marker roles and literal query", () => {
     expect(pastedPlainBlocks("🍋\r\n```\r\n- Item\r\n```", "md")).toBeNull();
   });
 
-  it("has no second marker alphabet or span projection beside the reader", async () => {
+  it("delegates outline parsing to the single Rust paste owner (no JS regex scanner)", async () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(new URL("./outline.ts", import.meta.url), "utf8");
-    expect(source.match(/new RegExp\(|\[-\+\*\]|\\\\\*\+|#\+/g)?.length).toBe(5);
-    expect(source).not.toMatch(/BLOCKS_MD|BLOCKS_ORG|matchAll|\.literals\.map|TextEncoder|blockRegions\(/);
-    expect(source).toContain('from "./inlineLiteral"');
+    expect(source).not.toMatch(/new RegExp\(|\[-\+\*\]|\\\\\*\+|#\+|BLOCKS_MD|BLOCKS_ORG|matchAll|\.literals\.map|TextEncoder|blockRegions\(/);
+    expect(source).toContain('from "../render/parse"');
   });
 });

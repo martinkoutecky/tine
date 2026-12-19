@@ -504,6 +504,11 @@ export function parse_journal_format_json(text: string, pattern: string): string
 export function paste_ids_json(nodes: string, is_org: boolean): string;
 
 /**
+ * Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+ */
+export function paste_outline_json(text: string, is_org: boolean, plain: boolean): string;
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  */
 export function pdf_asset_file(path: string): string;
@@ -760,6 +765,7 @@ export interface InitOutput {
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly paste_ids_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly paste_outline_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];

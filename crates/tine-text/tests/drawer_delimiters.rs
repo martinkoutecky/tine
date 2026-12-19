@@ -4,7 +4,6 @@
 use tine_text::{
     block_regions::{self, Edit},
     editor_text::{self, HidePolicy},
-    page_property_edit,
 };
 
 fn write(org: bool, raw: &str, key: &str, value: Option<&str>) -> String {
@@ -170,7 +169,8 @@ fn a_delimiter_line_is_never_a_property_row() {
 
 fn page_write(org: bool, part: &str, key: &str, value: Option<&str>) -> String {
     let parts = vec![part.to_string()];
-    let run = std::panic::catch_unwind(|| page_property_edit::set(&parts, org, key, value));
+    let run =
+        std::panic::catch_unwind(|| block_regions::set_page_properties(&parts, org, key, value));
     match run {
         Ok(Ok(out)) => out.concat(),
         Ok(Err(e)) => format!("ERR {e}"),
@@ -184,17 +184,18 @@ fn the_page_writer_keeps_the_delimiters_and_a_directive_beside_a_closer() {
     let prose = "prose\r#+x: B\nbody";
     let mut rows = vec![
         (shared.to_string(), "a b", None, shared.to_string()),
+        // M1 (key-admission): Org space keys are refused on Add (OG valid-property-name?).
         (
             shared.to_string(),
             "a b",
             Some("N"),
-            format!("#+a b: N\n{shared}"),
+            "ERR Invalid page property key".to_string(),
         ),
         (
             crlf(shared),
             "a b",
             Some("N"),
-            format!("#+a b: N\n{}", crlf(shared)),
+            "ERR Invalid page property key".to_string(),
         ),
         (crlf(shared), "a b", None, crlf(shared)),
         (

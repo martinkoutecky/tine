@@ -1202,33 +1202,14 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
 #[test]
 fn survivor_first_root_headers_keep_native_save_closure() {
     let _guard = crate::integration_lock();
-    // O6: the survivor keeps its header, so a childless first-root `title::`
-    // is not moved out; written as the preamble the next save would read it
-    // as another title, and the merge is refused, files unchanged
-    // (`cm_merge_o6::o6_survivor_first_root_header_keeps_its_entries_or_refuses`).
-    {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir(dir.path().join("pages")).unwrap();
-        fs::write(dir.path().join("pages/src.md"), "- source\n").unwrap();
-        fs::write(dir.path().join("pages/dst.md"), "- title:: other\n").unwrap();
-        let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-        let host = crate::test_host(&store);
-        let error = pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap_err();
-        assert_eq!(
-            MergeRefused::of(&error).map(|refusal| &refusal.reason),
-            Some(&RealizationError::SurvivorIdentity)
-        );
-        assert_eq!(MergeRefused::of(&error).unwrap().file, "pages/dst.md");
-        assert_eq!(
-            fs::read_to_string(dir.path().join("pages/src.md")).unwrap(),
-            "- source\n"
-        );
-        assert_eq!(
-            fs::read_to_string(dir.path().join("pages/dst.md")).unwrap(),
-            "- title:: other\n"
-        );
-    }
-    for target in ["- alias:: Kept\n", "- alias:: Kept\n  - child\n"] {
+    // O6: a childless first-root `title::` already names the page on cold open
+    // (matching save promotion), so promoting it into the preamble keeps the
+    // survivor's name and stays stable under unchanged saves and reopen.
+    for (target, expected_name) in [
+        ("- title:: other\n", "other"),
+        ("- alias:: Kept\n", "dst"),
+        ("- alias:: Kept\n  - child\n", "dst"),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("pages")).unwrap();
         fs::write(dir.path().join("pages/src.md"), "- source\n").unwrap();
@@ -1253,7 +1234,7 @@ fn survivor_first_root_headers_keep_native_save_closure() {
                 fs::read_to_string(dir.path().join("pages/dst.md")).unwrap(),
                 bytes
             );
-            assert_eq!(store.page(&id).unwrap().doc.name, "dst");
+            assert_eq!(store.page(&id).unwrap().doc.name, expected_name);
         }
         drop(host);
         drop(store);
@@ -1265,7 +1246,7 @@ fn survivor_first_root_headers_keep_native_save_closure() {
                 .unwrap()
                 .doc
                 .name,
-            "dst"
+            expected_name
         );
     }
 }

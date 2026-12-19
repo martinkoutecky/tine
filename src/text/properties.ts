@@ -10,6 +10,7 @@ import { reportUiFailure } from "../uiFailure";
 import { graphConfig } from "../graphSession";
 
 import { property_line_json, page_regions_json, page_header_json, page_preamble_content_json, page_opening_groups_json, page_parts_with_property } from "../render/wasm/lsdoc_wasm.js";
+import { propertyKeyCanCreate } from "./propertyKey";
 import type { RegionProperty } from "../render/parse";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
@@ -53,15 +54,11 @@ export function propertyValuePosition(raw: string, before: string, lineStart: nu
   return { key: property.key, start: lineStart + property.key.length + 2 };
 }
 
-/** Whether the properties panel may write `key` (GH #164): letters, marks,
- *  digits, `_`, `.`, `/` or `-` — the intersection of Tine's Markdown page
- *  header, Org drawer/directive readers and lsdoc. The Rust block-property
- *  reader now accepts this class too. Syntactic only: machine-managed keys (`id`,
- *  `collapsed`, `tine.*`) pass here and callers refuse them separately.
- *  Pinned by crates/tine-core/tests/fixtures/editable-property-keys.txt, which
- *  the Rust readers test too. Cost O(key). */
-export function isEditablePropertyKey(key: string): boolean {
-  return /^[\p{L}\p{M}\p{N}_./-]+$/u.test(key);
+/** Whether a property key is admitted for authoring (`key-admission`, M1):
+ *  delegates to the single core owner (`property_keys::block_property_key_formats`)
+ *  via `propertyKeyCanCreate`. Cost O(key) on first lookup, O(1) cached. */
+export function isEditablePropertyKey(key: string, format: Format = "md"): boolean {
+  return parserReady() && propertyKeyCanCreate(key, format);
 }
 
 /** A Markdown page header as the parser's one owner answers it (Rust `page_preamble::page_header`,

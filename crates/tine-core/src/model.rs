@@ -20,7 +20,7 @@ use tine_text::page_header::title_property_in;
 /// settled. `None` when no supported title precedes that boundary. Cost one
 /// lsdoc outline parse, O(content bytes); no I/O or error.
 pub fn page_title_from_preamble(content: &str, format: Format) -> Option<String> {
-    page_title_line(content, format).map(|line| content[line.value].to_owned())
+    page_title_from_header(content, format)
 }
 
 /// How much of a page [`page_title_from_preamble`] needs, for a reader that
@@ -61,10 +61,18 @@ pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     if trimmed.starts_with(['-', '#', '*']) {
         let end = preamble_end(prefix, format);
         if end < prefix.len() {
-            return PreambleRead::Settled(
-                page_title_line_before(prefix, format, end)
-                    .map(|line| prefix[line.value].to_owned()),
-            );
+            if !prefix[..end].trim().is_empty() {
+                return PreambleRead::Settled(page_title_from_header(&prefix[..end], format));
+            }
+            if format == Format::Md {
+                if let Some(rest) = trimmed.strip_prefix('-') {
+                    let rest = rest.trim_start();
+                    if rest.is_empty() || lsdoc::markdown_property_line(rest).is_some() {
+                        return PreambleRead::Whole;
+                    }
+                }
+            }
+            return PreambleRead::Settled(None);
         }
     }
     PreambleRead::Whole
@@ -108,21 +116,12 @@ pub fn page_title_from_header(content: &str, format: Format) -> Option<String> {
     title_name_span(content, format).map(|value| content[value].to_owned())
 }
 
-/// Preamble-only title, used by file classification and streaming reads.
-struct TitleLine {
-    value: std::ops::Range<usize>,
-}
-
 /// Byte length of the page's preamble: where the outline authority opens the
 /// first block, else the whole text (as `doc::parse`/`org::parse_org` read it).
 fn preamble_end(content: &str, format: Format) -> usize {
     // Same length as `content` (a lone `\r` becomes `\n`), so offsets carry over.
     let text = tine_text::org::lone_cr_to_lf(content);
     tine_text::doc::first_header_start(&text, text_format(format.is_org())).unwrap_or(text.len())
-}
-
-fn page_title_line(content: &str, format: Format) -> Option<TitleLine> {
-    page_title_line_before(content, format, preamble_end(content, format))
 }
 
 pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops::Range<usize>> {
@@ -149,14 +148,6 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
         .map?
         .native(doc.pre_block.is_none().then_some(0), value.start);
     Some(start..start + value.len())
-}
-
-fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
-    let text = tine_text::org::lone_cr_to_lf(content);
-    let regions = tine_text::block_regions::parse_document(&text[..end], format == Format::Org);
-    Some(TitleLine {
-        value: title_property_in(&regions)?,
-    })
 }
 
 /// If `stem` is a sync tool's conflict copy of another file, return the base file
