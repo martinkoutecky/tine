@@ -17,8 +17,8 @@ pub(crate) fn stored_languages(app: &tauri::AppHandle) -> Vec<String> {
 }
 
 #[tine_interface::command]
-pub(crate) fn get_spellcheck_languages(app: tauri::AppHandle) -> Vec<String> {
-    stored_languages(&app)
+pub(crate) async fn get_spellcheck_languages(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    crate::state::off_ui(move || Ok(stored_languages(&app))).await
 }
 
 /// Enable/disable WebKitGTK spell checking on one webview and set its languages.
