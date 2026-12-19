@@ -12,7 +12,7 @@ fn local_target_table_export() {
     for row in table["rows"].as_array().unwrap() {
         let id = row["id"].as_str().unwrap();
         let mut found = HashSet::new();
-        tine_core::asset_refs::collect_asset_refs(row["source"].as_str().unwrap(), &mut found);
+        tine_names::asset_refs::collect_asset_refs(row["source"].as_str().unwrap(), &mut found);
         let copied: Vec<String> = tine_names::link::AssetName::export_list(found)
             .into_iter()
             .map(|a| a.as_str().to_owned())

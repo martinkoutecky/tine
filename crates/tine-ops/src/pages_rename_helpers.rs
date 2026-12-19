@@ -8,10 +8,10 @@ use tine_store::io_error::store_error;
 
 use tine_base::format::Format;
 use tine_base::key_fold::{page_key, PageKey};
-use tine_core::cm_check;
+use tine_names::cm_check;
 use tine_names::rename::{merge_members, release_alias_line, Substitution, TagUnion};
 use tine_names::PageId;
-use tine_store::{Store, WholeGraph};
+use tine_store::{query_rename_macros as qm, Store, WholeGraph};
 
 use super::rename_plan::{name_of, RenamePlan};
 
@@ -156,7 +156,7 @@ fn cached_sites<'a>(
             if let Some(text) = read_text(store, id)? {
                 skipped = plan.skips(id, &text);
                 let format = Format::from_path(id.as_str().as_ref());
-                let content = cm_check::observe(&text, format, plan.config.file_name_format);
+                let content = cm_check::observe(&text, format, plan.config.file_name_format, qm());
                 let headers = (content.header.iter())
                     .filter(|header| header.role != cm_check::HeaderRole::Aliases)
                     .map(|header| &header.text);

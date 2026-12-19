@@ -2,7 +2,7 @@
 //! changes the window's name answers only by what moved graph-wide, carried
 //! as a delta; `[[` completion answers from the resident name table.
 use crate::transaction::WriteEngine;
-use crate::{EditKind, InventoryEntry, InventoryScope, SaveBase, Store};
+use crate::{EditKind, InventoryScope, SaveBase, Store};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_names::PageId;
 use tine_names::PageKind;
+use tine_names::Row as InventoryEntry;
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

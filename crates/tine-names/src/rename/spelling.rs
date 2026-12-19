@@ -1,6 +1,6 @@
 //! Reader-owned site spelling and edit proposal for page renames (T12, Q35).
-//! Both the span writer (`tine-core::refs_rename`) and P2 validation
-//! (`tine-core::cm_check`) ask this single owner for how a site spells a
+//! Both the span writer (`crate::refs::rename`) and P2 validation
+//! (`crate::cm_check`) ask this single owner for how a site spells a
 //! renamed target and whether the candidate reads back faithfully.
 
 use std::ops::Range;

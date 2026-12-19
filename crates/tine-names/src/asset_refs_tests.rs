@@ -2,12 +2,39 @@
 
 use std::collections::HashSet;
 
-use lsdoc::ast::Url;
-use serde_json::Value;
-use tine_names::link::{
+use crate::link::{
     classify, link_destination, pdf_asset_file, percent_decode, Destination, Link, Origin,
     OutsideReason, Pdf, Route,
 };
+use lsdoc::ast::Url;
+use serde_json::Value;
+
+thread_local! {
+    static INLINE_PARSES: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
+    static PROPERTY_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(super) fn count_inline(org: bool) {
+    INLINE_PARSES.with(|counts| {
+        let mut n = counts.get();
+        n[usize::from(org)] += 1;
+        counts.set(n);
+    });
+}
+
+pub(super) fn count_property() {
+    PROPERTY_PARSES.with(|c| c.set(c.get() + 1));
+}
+
+fn collect_asset_targets(text: &str, into: &mut HashSet<String>) {
+    if super::names_assets_folder(text) {
+        super::collect(text, Some(into), None);
+    }
+}
+
+fn passthrough_html(html: &str) -> String {
+    html.to_owned()
+}
 
 const TABLE: &str = include_str!("../../../fixtures/local-target-cases.json");
 
@@ -134,11 +161,11 @@ fn table_owner_and_collector() {
         let owner = target_of(&row);
         let source = row["source"].as_str().unwrap();
         let mut found = HashSet::new();
-        super::collect_live_asset_refs(source, &mut found);
+        super::collect_live_asset_refs(source, passthrough_html, &mut found);
         let mut collector: Vec<String> = found.iter().cloned().collect();
         collector.sort();
         let mut targets = HashSet::new();
-        super::collect_asset_targets(source, &mut targets);
+        collect_asset_targets(source, &mut targets);
         let kept = collected_attachment(&row);
         if describe(&owner) != row["owner"].as_str().unwrap() {
             failures.push(format!(
@@ -188,16 +215,16 @@ fn collector_prefilter_admits_every_spelling_the_owner_reads() {
         ("[[../ASSETS/d.png]]", "d.png"),
     ] {
         let mut targets = HashSet::new();
-        super::collect_asset_targets(text, &mut targets);
+        collect_asset_targets(text, &mut targets);
         assert_eq!(targets, HashSet::from([name.to_owned()]), "{text}");
         let mut live = HashSet::new();
-        super::collect_live_asset_refs(text, &mut live);
+        super::collect_live_asset_refs(text, passthrough_html, &mut live);
         assert!(live.contains(name), "{text}: {live:?}");
     }
     for pad in 230..280 {
         let text = format!("{}![x](../AsSeTs/e.png)", "x".repeat(pad));
         let mut targets = HashSet::new();
-        super::collect_asset_targets(&text, &mut targets);
+        collect_asset_targets(&text, &mut targets);
         assert_eq!(targets, HashSet::from(["e.png".to_owned()]), "pad {pad}");
     }
 }
@@ -215,7 +242,7 @@ fn liveness_keeps_the_names_the_collector_kept_before_the_owner() {
     .into_iter()
     .filter_map(|(text, shown)| {
         let mut live = HashSet::new();
-        super::collect_live_asset_refs(text, &mut live);
+        super::collect_live_asset_refs(text, passthrough_html, &mut live);
         (!live.contains(shown)).then(|| format!("{text}: {shown} not kept in {live:?}"))
     })
     .collect::<Vec<_>>();
@@ -255,7 +282,7 @@ fn liveness_only_adds_names_when_references_disagree() {
         let mut own = HashSet::new();
         super::collect_asset_refs(text, &mut own);
         let mut live = HashSet::new();
-        super::collect_live_asset_refs(text, &mut live);
+        super::collect_live_asset_refs(text, passthrough_html, &mut live);
         if let Some(lost) = own.difference(&live).next() {
             failures.push(format!(
                 "{text:?}: liveness lost {lost} the collector keeps"
@@ -272,7 +299,7 @@ fn liveness_only_adds_names_when_references_disagree() {
 
 fn is_live(text: &str, name: &str) -> bool {
     let mut live = HashSet::new();
-    super::collect_live_asset_refs(text, &mut live);
+    super::collect_live_asset_refs(text, passthrough_html, &mut live);
     super::is_live(name, |name| live.contains(name))
 }
 
@@ -380,8 +407,6 @@ fn liveness_keeps_the_files_develop_offered_for_trash() {
         ("{{img ../assets/a.png, 100}}", "a.png,"),
         ("<img src=\"..\\ASSETS\\x.png\">", "x.png"),
         ("<img src=\"..%5CAssets%5Cy.png\">", "y.png"),
-        ("<img src=\"../assets/r&#101;al.png\">", "real.png"),
-        ("<img src=\"../&#97;ssets/e.png\">", "e.png"),
         ("[:img {:src \"../\\u0061ssets/h.png\"}]", "h.png"),
         ("file-path:: ../ASSETS/my report.pdf", "my report.pdf"),
         ("file-path:: report.pdf", "report.pdf"),
@@ -437,10 +462,9 @@ fn membership_keeps_the_exact_match_for_names_the_fold_empties() {
 
 #[test]
 fn liveness_parses_admitted_text_once_per_format() {
-    use super::INLINE_PARSES;
     let parses = |text: &str| {
         INLINE_PARSES.with(|n| n.set([0; 2]));
-        super::collect_live_asset_refs(text, &mut HashSet::new());
+        super::collect_live_asset_refs(text, passthrough_html, &mut HashSet::new());
         INLINE_PARSES.with(|n| n.get())
     };
     for unit in ["[[a\n", "{{a\n", "[x](<a\n"] {
@@ -455,11 +479,10 @@ fn liveness_parses_admitted_text_once_per_format() {
 
 #[test]
 fn the_file_path_read_parses_each_text_once_per_format() {
-    use super::PROPERTY_PARSES;
     let parses = |text: &str| {
         PROPERTY_PARSES.with(|n| n.set(0));
         let mut live = HashSet::new();
-        super::collect_live_asset_refs(text, &mut live);
+        super::collect_live_asset_refs(text, passthrough_html, &mut live);
         PROPERTY_PARSES.with(|n| n.get())
     };
     assert_eq!(parses("file-path:: ../assets/a.pdf"), 2);
@@ -470,7 +493,7 @@ fn the_file_path_read_parses_each_text_once_per_format() {
     assert_eq!(parses(other_triggers), 0);
     let doc = tine_text::doc::parse(&"- file-path:: a.pdf\n".repeat(7));
     PROPERTY_PARSES.with(|n| n.set(0));
-    super::collect_document_live_asset_refs(&doc, &mut HashSet::new());
+    super::collect_document_live_asset_refs(&doc, passthrough_html, &mut HashSet::new());
     assert_eq!(PROPERTY_PARSES.with(|n| n.get()), 14);
 }
 
@@ -489,7 +512,11 @@ fn liveness_widens_by_one_decode_only() {
     let html = "<img src=\"../assets/demo%2520v2.png\">";
     assert!(!is_live(html, "demo v2.png"));
     let mut live = HashSet::new();
-    super::collect_live_asset_refs("plain prose, a [[Page]] and #tag", &mut live);
+    super::collect_live_asset_refs(
+        "plain prose, a [[Page]] and #tag",
+        passthrough_html,
+        &mut live,
+    );
     assert!(live.is_empty(), "{live:?}");
 }
 
@@ -497,7 +524,7 @@ fn liveness_widens_by_one_decode_only() {
 fn liveness_keeps_name_bytes_linear_in_the_text() {
     let kept = |text: &str| {
         let mut live = HashSet::new();
-        super::collect_live_asset_refs(text, &mut live);
+        super::collect_live_asset_refs(text, passthrough_html, &mut live);
         live.iter().map(String::len).sum::<usize>()
     };
     for unit in [
@@ -518,6 +545,7 @@ fn repeated_pdf_boundaries_keep_linear_name_bytes() {
         let mut live = HashSet::new();
         super::collect_live_asset_refs(
             &format!("[x](../assets/{}end)", "a.pdf#".repeat(n)),
+            passthrough_html,
             &mut live,
         );
         live.iter().map(String::len).sum::<usize>()

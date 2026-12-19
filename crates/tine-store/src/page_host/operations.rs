@@ -294,11 +294,11 @@ impl<F: HostIo> Host<F> {
         let Some(bytes) = bytes else { return Ok(None) };
         let text = std::str::from_utf8(bytes).map_err(|_| ())?;
         Ok(Some(Arc::from(
-            tine_core::refs::rename_rewrite(
+            tine_names::refs::rename_rewrite(
                 text,
                 Format::from_path(std::path::Path::new(key)) == Format::Org,
                 &[(from.into(), to.into())],
-                format,
+                tine_names::refs::RenameFormat::with_names(format, super::tests::query_macros()),
             )
             .into_bytes(),
         )))
@@ -322,15 +322,20 @@ impl<F: HostIo> Host<F> {
             let Some(raw) = bytes else { return Ok(None) };
             let text = std::str::from_utf8(raw).map_err(|_| ())?;
             let syntax = Format::from_path(std::path::Path::new(source));
-            if tine_core::model::own_title_span(text, syntax, from).is_none() {
+            if tine_names::page_title::own_title_span(text, syntax, from).is_none() {
                 return Ok(bytes.clone());
             }
             // The title's one producer, with no reference edits: the title
             // only, as a move rebinds it.
             let org = syntax == Format::Org;
             let none = std::collections::HashMap::new();
-            let mut proposal =
-                tine_core::refs::rename_proposal(text, org, &none, format).map_err(drop)?;
+            let mut proposal = tine_names::refs::rename_proposal(
+                text,
+                org,
+                &none,
+                tine_names::refs::RenameFormat::with_names(format, super::tests::query_macros()),
+            )
+            .map_err(drop)?;
             proposal.rebind_title(org, to).map_err(drop)?;
             Ok(Some(Arc::from(proposal.text.into_bytes())))
         })

@@ -37,8 +37,8 @@ use tine_core::query::atom::{
 };
 use tine_core::query::path_refs::{closure_contains, closure_names, dfs_path_refs, PathRefCounts};
 use tine_core::query::registry::Registry;
-use tine_core::refs;
 use tine_core::search_query::Matcher;
+use tine_names::refs;
 use tine_names::PageKind;
 use tine_query::ir::format_number;
 use tine_query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};

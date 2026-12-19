@@ -586,7 +586,7 @@ fn rename_spelling_replace(src: &Path, dst: &WriteTarget) -> io::Result<()> {
     tine_files::atomic_file::rename_replace(src, dst)
 }
 
-pub(super) use crate::file_kind::case_only_paths as case_only;
+pub(super) use tine_names::file_kind::case_only_paths as case_only;
 
 /// Tine's per-device folder for case moves in progress (GS1): never staged by
 /// git, pulled, indexed or watched as pages (`logseq/.tine-*`).

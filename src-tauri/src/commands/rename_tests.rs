@@ -377,7 +377,10 @@ fn merge_input_trace_failures_keep_their_own_file() {
             source,
             &links,
             false,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap_err();
         assert_eq!(

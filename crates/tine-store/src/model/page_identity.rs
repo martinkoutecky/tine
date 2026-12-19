@@ -6,9 +6,9 @@ use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use tine_config::layout;
-use tine_core::model::PreambleRead;
 use tine_files::atomic_file::EntryKind;
 use tine_names::claims::{page_file_claim, set_page_file_claim};
+use tine_names::page_title::PreambleRead;
 
 impl Graph {
     pub(crate) fn physical_page_identities(&self) -> io::Result<Vec<(String, String, PageKind)>> {
@@ -417,7 +417,7 @@ pub(crate) fn graph_text_relative_eligible(relative: &str, config: &Config) -> b
 }
 
 /// Read only as much of the page as settles its preamble
-/// (`tine_core::model::preamble_read`) instead of every block of every page
+/// (`tine_names::page_title::preamble_read`) instead of every block of every page
 /// during name discovery; the title comes from the same answerer the page
 /// model agrees with. A full parse is still done by the cache builder and
 /// page reader.
@@ -453,7 +453,7 @@ fn preamble_title(preamble: &str, format: Format) -> Option<String> {
     if preamble.contains(TEST_TITLE_PANIC_SENTINEL) {
         panic!("deterministic test sentinel for a page title panic");
     }
-    tine_core::model::page_title_from_preamble(preamble, format)
+    tine_names::page_title::page_title_from_preamble(preamble, format)
 }
 
 pub(super) fn effective_page_name(
@@ -507,7 +507,7 @@ fn read_effective_page_name(
                 },
             ));
         }
-        match tine_core::model::preamble_read(&preamble, format) {
+        match tine_names::page_title::preamble_read(&preamble, format) {
             PreambleRead::Settled(title) => break title,
             PreambleRead::More => {}
             PreambleRead::Whole => {
@@ -804,7 +804,7 @@ fn list_pages(
 /// same walk and the same identities as [`list_graph_pages`], except that an
 /// ordinary page is named by its file stem here, because the load pass reads
 /// its whole file next and takes the effective name from those bytes
-/// (`tine_core::model::page_title_from_preamble` over the whole text answers
+/// (`tine_names::page_title::page_title_from_preamble` over the whole text answers
 /// as `effective_page_name` does over the preamble). Opens no file. Also
 /// returns the watch-relevant files that are not graph text (sync conflict
 /// copies), which the watcher baseline tracks by stamp only, the walk's

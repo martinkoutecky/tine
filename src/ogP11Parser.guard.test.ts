@@ -30,7 +30,7 @@ describe("OG-P11 parser ownership", () => {
     // og-surface (3d3d32bc9) moved the one collector from tine-store's model.rs
     // to tine-core, where Corpus::asset_refs and the store both call it.
     expect(readFileSync("crates/tine-store/src/model.rs", "utf8")).not.toContain("fn collect_asset_refs(");
-    const source = readFileSync("crates/tine-core/src/asset_refs.rs", "utf8");
+    const source = readFileSync("crates/tine-names/src/asset_refs.rs", "utf8");
     const collector = source.slice(source.indexOf("pub fn collect_asset_refs("), source.indexOf("fn insert_asset_path("));
     expect(collector).toContain("tine_text::bound::parse_inline_bounded");
     expect(collector).toContain("Inline::Link");

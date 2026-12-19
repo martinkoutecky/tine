@@ -58,7 +58,9 @@ fn a_write_landing_in_the_replace_is_a_listed_sync_copy() {
     );
     let copy = format!("pages/{}", copies[0]);
     assert_eq!(fs::read(root.join(&copy)).unwrap(), EXT);
-    assert!(tine_core::model::path_is_sync_conflict(Path::new(&copy)));
+    assert!(tine_names::file_kind::path_is_sync_conflict(Path::new(
+        &copy
+    )));
 
     // The arrival: an external change creating the copy, none for the page.
     let deadline = Instant::now() + Duration::from_secs(20);
