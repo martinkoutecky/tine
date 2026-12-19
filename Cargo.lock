@@ -2613,6 +2613,7 @@ dependencies = [
  "tine-ops",
  "tine-outline",
  "tine-query",
+ "tine-render",
  "tine-search",
  "tine-store",
  "tine-text",
@@ -5162,6 +5163,7 @@ dependencies = [
  "tine-owner",
  "tine-pagehost",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
  "tokio",
@@ -5250,15 +5252,11 @@ dependencies = [
 name = "tine-graph-features"
 version = "0.10.0-beta.3"
 dependencies = [
- "base64 0.22.1",
- "flate2",
  "lsdoc",
- "ring",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
- "time",
  "tine-base",
  "tine-config",
  "tine-core",
@@ -5271,6 +5269,7 @@ dependencies = [
  "tine-outline",
  "tine-pagehost",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
  "ts-rs",
@@ -5367,6 +5366,7 @@ dependencies = [
  "tine-outline",
  "tine-pagehost",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
  "ts-rs",
@@ -5411,6 +5411,7 @@ dependencies = [
  "tine-outline",
  "tine-pagehost",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
  "tokio",
@@ -5460,6 +5461,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "tine-render"
+version = "0.10.0-beta.3"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "lsdoc",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "time",
+ "tine-base",
+ "tine-config",
+ "tine-core",
+ "tine-interface",
+ "tine-names",
+ "tine-ops",
+ "tine-query",
+ "tine-render",
+ "tine-store",
+ "tine-text",
+ "ts-rs",
+]
+
+[[package]]
 name = "tine-search"
 version = "0.10.0-beta.3"
 dependencies = [
@@ -5500,6 +5527,7 @@ dependencies = [
  "tine-outline",
  "tine-pagehost",
  "tine-query",
+ "tine-render",
  "tine-store",
  "tine-text",
  "ts-rs",

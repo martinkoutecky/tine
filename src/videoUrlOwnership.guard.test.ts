@@ -62,7 +62,7 @@ export function checkVideoUrlOwnership(entries: readonly SourceEntry[]): string[
         if (PROVIDER_HOST_RE.test(line)) {
           // Permit the static export iframe template and CSP frame-src in graph-features render.rs.
           if (
-            path === "crates/tine-graph-features/src/render.rs" &&
+            path === "crates/tine-render/src/render.rs" &&
             (line.includes("https://www.youtube.com/embed/{}") || line.includes("Content-Security-Policy"))
           ) {
             continue;
@@ -200,7 +200,7 @@ describe("Q37 video URL single-owner guard", () => {
     expect(
       checkVideoUrlOwnership([
         {
-          path: "crates/tine-graph-features/src/render.rs",
+          path: "crates/tine-render/src/render.rs",
           content: 'fn alt(u: &str) -> Option<&str> { u.split("youtu.be/").nth(1) }',
         },
       ]).length,

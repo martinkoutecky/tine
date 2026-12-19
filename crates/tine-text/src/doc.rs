@@ -590,12 +590,33 @@ pub fn parse(content: &str) -> Document {
 #[cfg(any(test, feature = "test-counters"))]
 thread_local! {
     static PAGE_PARSE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static SERIALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Page parses through [`parse_page`] on this thread, for cost tests.
 #[cfg(any(test, feature = "test-counters"))]
 pub fn page_parse_calls() -> usize {
     PAGE_PARSE_CALLS.with(|count| count.get())
+}
+
+/// Whole-document serializations on this thread, for cost tests.
+#[cfg(any(test, feature = "test-counters"))]
+pub fn serialization_calls() -> usize {
+    SERIALIZATIONS.with(|count| count.get())
+}
+
+pub(crate) fn record_serialization() {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::save_serialization();
+    #[cfg(any(test, feature = "test-counters"))]
+    SERIALIZATIONS.with(|count| count.set(count.get() + 1));
+}
+
+/// Count one whole-document serialization (a layout-retaining render or a
+/// whole-page serializer run), for cost tests.
+#[cfg(any(test, feature = "test-counters"))]
+pub fn counted_serialization() {
+    record_serialization();
 }
 
 /// Read a page in its file format. When requested, infer Markdown serialization

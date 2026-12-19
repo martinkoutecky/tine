@@ -275,6 +275,10 @@ fn graph_features_do_not_classify_error_text() {
         &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-ops/src"),
         &mut files,
     );
+    feature_files(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-render/src"),
+        &mut files,
+    );
     let violations: Vec<_> = files
         .into_iter()
         .flat_map(|path| {

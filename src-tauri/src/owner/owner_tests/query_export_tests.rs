@@ -123,7 +123,7 @@ fn query_export_source_bytes_match_dialog() {
         .roots[0]
         .uuid
         .to_string();
-    let request = tine_graph_features::publish_query::QueryExportRequest {
+    let request = tine_render::publish_query::QueryExportRequest {
         argument: "(task TODO)".into(),
         dialect: tine_core::query::wire_parse::QueryTextDialect::MacroQuery,
         properties: vec![],
@@ -137,8 +137,8 @@ fn query_export_source_bytes_match_dialog() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = tine_graph_features::publish_query::plan_query(&graph.store, &request).unwrap();
-    let expected = tine_graph_features::publish_query::publish_query_at(
+    let plan = tine_render::publish_query::plan_query(&graph.store, &request).unwrap();
+    let expected = tine_render::publish_query::publish_query_at(
         &graph.store,
         &request,
         &plan.fingerprint,

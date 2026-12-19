@@ -6,7 +6,7 @@ use crate::test_host_writer::HostWriter;
 use crate::transaction::WriteEngine;
 use crate::{EditKind, SaveBase, Store};
 use tine_names::PageId;
-use tine_text::doc::page_parse_calls;
+use tine_text::doc::{page_parse_calls, serialization_calls};
 
 /// Inputs of the existing save tests (`tests/save_layout_retention.rs`, the
 /// A5, GH #163, lone-CR and Org round-trip tests in `model.rs`), plus the
@@ -235,11 +235,11 @@ fn the_pure_function_parses_and_serializes_once() {
         let path = Path::new(rel);
         let format = Format::from_path(path);
         let start = page_parse_calls();
-        let serializations = SERIALIZATIONS.with(|count| count.get());
+        let serializations = serialization_calls();
         let work = || {
             (
                 page_parse_calls() - start,
-                SERIALIZATIONS.with(|count| count.get()) - serializations,
+                serialization_calls() - serializations,
             )
         };
         // The one parse of the candidate, shared by the P2 reading and P3.

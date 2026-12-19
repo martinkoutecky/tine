@@ -680,6 +680,12 @@ pub fn tine_text::editor_text::visible_to_raw(&str, bool, &tine_text::editor_tex
 pub fn tine_text::editor_text::visible_to_raw_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::with_list_type(&str, bool, core::option::Option<&str>) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::with_own_numbered(&str, bool, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
+pub mod tine_text::layout_retention
+pub fn tine_text::layout_retention::restore_org(alloc::string::String, &tine_text::doc::Document, &str, &tine_text::doc::Document) -> alloc::string::String
+pub fn tine_text::layout_retention::serialize(&tine_text::doc::Document, &str, &tine_text::doc::Document, &tine_text::doc::SerializeOpts) -> core::option::Option<(alloc::string::String, tine_text::doc::Document)>
+pub mod tine_text::line_endings
+pub fn tine_text::line_endings::convention(core::option::Option<&str>) -> &'static str
+pub fn tine_text::line_endings::restore(alloc::string::String, core::option::Option<&str>) -> alloc::string::String
 pub mod tine_text::logbook
 pub enum tine_text::logbook::LogbookFormat
 pub tine_text::logbook::LogbookFormat::Markdown
@@ -829,6 +835,8 @@ pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &
 pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
 pub mod tine_text::page_property_edit
 pub fn tine_text::page_property_edit::set(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
+pub mod tine_text::parse_depth
+pub fn tine_text::parse_depth::within_limit(&str, usize) -> bool
 pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
@@ -839,6 +847,7 @@ pub fn tine_text::property_keys::is_folded_og_built_in_property_key(&str) -> boo
 pub fn tine_text::property_keys::is_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
+pub fn tine_text::property_keys::is_render_hidden_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::normalized_property_key_eq(&str, &str) -> bool
 pub fn tine_text::property_keys::reference_parsing_suppressed(&str, &tine_config::parse_config::ParseConfig) -> bool

@@ -141,7 +141,7 @@ impl Graph {
                     if let Err(error) = self.name_from(&mut e, &content) {
                         name_failure = Some(error);
                     }
-                    clock.crlf(line_endings::convention(Some(&content)) == "\r\n");
+                    clock.crlf(tine_text::line_endings::convention(Some(&content)) == "\r\n");
                     let phase = tine_base::clock::Instant::now();
                     let parsed =
                         isolate_page_parse(e, |entry| Some(parse_page_content(entry, &content)));

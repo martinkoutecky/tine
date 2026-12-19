@@ -314,7 +314,7 @@ fn md_fidelity_corpus() {
                 let (old, opts) = parse_page(format, &content, true);
                 let opts = opts.unwrap();
                 let doc = tine_core::projection::page_dto_document(&dto, false);
-                if super::layout_retention::serialize(&doc, &content, &old, &opts).is_none()
+                if tine_text::layout_retention::serialize(&doc, &content, &old, &opts).is_none()
                     && !(doc.roots.is_empty() && doc.pre_block.is_none())
                 {
                     t.retention_declines += 1;

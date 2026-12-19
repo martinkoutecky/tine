@@ -14,7 +14,7 @@ fn window_constant_declarations() -> String {
         [FormFamily::Edn, FormFamily::Tql].map(|family| format_query_macro("$1", family));
     let query_templates = serde_json::to_string(&query_templates).unwrap();
     let exports_overview = serde_json::to_string(&format_query_macro(
-        &tine_core::export_definition::definitions_query(),
+        &tine_render::export_definition::definitions_query(),
         FormFamily::Edn,
     ))
     .unwrap();

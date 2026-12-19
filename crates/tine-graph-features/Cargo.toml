@@ -17,40 +17,24 @@ test-faults = ["tine-base/test-faults", "tine-interface/test-faults", "tine-stor
 [dependencies]
 ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
-tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
-tine-pagehost = { path = "../tine-pagehost" }
 tine-interface = { path = "../tine-interface" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }
 tine-names = { path = "../tine-names" }
-# The PDF sidecar format the PDF operations read and write.
-tine-ops = { path = "../tine-ops" }
-# A block's read and its positions; lsdoc only.
-tine-text = { path = "../tine-text" }
 serde = { workspace = true }
-# `unbounded_depth`: quick share's `validate_document` reads a document nested
-# deeper than serde's default 128 containers, after bounding it itself.
-serde_json = { workspace = true, features = ["unbounded_depth"] }
-sha2 = "0.10"
-# Quick share (docs/contracts/quick-share.md): HKDF + AES-256-GCM, gzip,
-# base64url. All three were already in the lockfile.
-base64 = "0.22"
-flate2 = "1"
-time = { version = "0.3.49", features = ["formatting"] }
-
-# Quick share's encryption (ring) is a native writer; the browser build
-# (wasm32) only reads a graph built in memory.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ring = "0.17"
 
 [dev-dependencies]
+tine-config = { path = "../tine-config" }
 tine-guide = { path = "../tine-guide" }
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
+tine-pagehost = { path = "../tine-pagehost" }
+tine-render = { path = "../tine-render", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
 tine-ops = { path = "../tine-ops", features = ["test-faults"] }
 tine-outline = { path = "../tine-outline" }
+tine-text = { path = "../tine-text" }
 # The save step hooks (`atomic_file::on_step`) of the swap tests.
 tine-files = { path = "../tine-files", features = ["test-faults"] }
 tine-graph-features = { path = ".", features = ["test-faults"] }
@@ -62,4 +46,3 @@ tempfile = "3"
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
-

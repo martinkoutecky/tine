@@ -1,5 +1,5 @@
 /** Quick share generation 2, viewer side: the frozen fixtures the Rust writer
- *  made (`tests/fixtures/quick-share/g2/`, `crates/tine-graph-features/tests/quick_share.rs`)
+ *  made (`tests/fixtures/quick-share/g2/`, `crates/tine-render/tests/quick_share.rs`)
  *  open to their frozen documents, forever; damaged, foreign, newer and
  *  oversized shares are refused readably; navigation keeps the share prefix. */
 import { readFileSync, readdirSync } from "node:fs";

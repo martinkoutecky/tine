@@ -180,6 +180,7 @@ fn clients_never_operate_on_graph_root_paths() {
         "crates/tine-interface/src",
         "crates/tine-ops/src",
         "crates/tine-owner/src",
+        "crates/tine-render/src",
     ] {
         rust_files(&root.join(dir), &mut files);
     }

@@ -283,5 +283,12 @@ mod tests {
             org(":PROPERTIES:\n:template: Drawer\n:END:\n\n* Row\n"),
             [("Drawer".to_string(), vec![String::new()])]
         );
+        assert_eq!(
+            org("#+TEMPLATE: t\n#+AUTHOR: Ada\n#+Due_Date: [[Alpha]]\n\n* Row\n"),
+            [(
+                "t".to_string(),
+                vec![":PROPERTIES:\n:author: Ada\n:due_date: [[Alpha]]\n:END:".to_string()]
+            )]
+        );
     }
 }

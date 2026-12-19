@@ -121,6 +121,18 @@ pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
     page_property_lines_in(&crate::block_regions::parse_document(text, is_org), is_org)
 }
 
+/// Projected key spelling of a page property: Org folds ASCII case (keeping
+/// develop's header, template, and query-column projection); Markdown keeps
+/// authored spelling. Single owner for [`page_property_lines_in`] and
+/// `page_properties::layout_pieces`.
+pub(crate) fn projected_page_property_key(key: &str, is_org: bool) -> std::borrow::Cow<'_, str> {
+    if is_org {
+        std::borrow::Cow::Owned(key.to_ascii_lowercase())
+    } else {
+        std::borrow::Cow::Borrowed(key)
+    }
+}
+
 /// [`page_property_lines`] over an already parsed document, so a caller that
 /// also needs the pre-block's prose (`page_properties::pre_block_parts`)
 /// parses once. O(page-property entries).
@@ -132,11 +144,7 @@ pub fn page_property_lines_in(
         .page_properties()
         .map(|p| {
             (
-                if is_org {
-                    p.key.to_ascii_lowercase()
-                } else {
-                    p.key.clone()
-                },
+                projected_page_property_key(&p.key, is_org).into_owned(),
                 p.value.clone(),
             )
         })
@@ -284,5 +292,39 @@ mod tests {
                 promotable_first_root(h.document.pre_block.as_deref(), first, org)
             );
         }
+    }
+
+    #[test]
+    fn page_property_lines_folds_org_keys_through_single_owner_and_aligns_header_pieces() {
+        let org = ":PROPERTIES:\n:Author: Ada\n:END:\n#+TITLE: Book\n#+Due_Date: [[Alpha]]\n#+ÉCOLE: Paris\n";
+        let lines = page_property_lines(org, true);
+        assert_eq!(
+            lines,
+            vec![
+                ("author".into(), "Ada".into()),
+                ("title".into(), "Book".into()),
+                ("due_date".into(), "[[Alpha]]".into()),
+                ("École".into(), "Paris".into()),
+            ]
+        );
+        let hdr = crate::page_properties::read_pre_block_header(org, true);
+        let pieces = hdr.pieces.expect("aligned pieces");
+        assert!(hdr.raw.contains(":author: Ada"));
+        assert!(hdr.raw.contains(":title: Book"));
+        assert!(hdr.raw.contains(":due_date: [[Alpha]]"));
+        assert!(hdr.raw.contains(":École: Paris"));
+        for (syn_start, syn_end, pre_start) in pieces {
+            assert!(hdr.raw[syn_start..syn_end]
+                .eq_ignore_ascii_case(&org[pre_start..pre_start + (syn_end - syn_start)]));
+        }
+        let md = "Title:: Book\nDue_Date:: [[Alpha]]\nÉCOLE:: Paris\n";
+        assert_eq!(
+            page_property_lines(md, false),
+            vec![
+                ("Title".into(), "Book".into()),
+                ("Due_Date".into(), "[[Alpha]]".into()),
+                ("ÉCOLE".into(), "Paris".into()),
+            ]
+        );
     }
 }

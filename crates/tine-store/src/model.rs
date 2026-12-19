@@ -18,7 +18,6 @@ pub(crate) use held_index::Source;
 pub(crate) mod index_probe;
 mod inline_map;
 mod launch_patch;
-mod layout_retention;
 pub(crate) mod persistent;
 use persistent::{EntryList, Pages};
 use tine_text::doc::parse_page;
@@ -30,14 +29,12 @@ pub(crate) mod fileless_names;
 pub(crate) mod index_oracle;
 #[cfg(test)]
 pub(crate) mod index_oracle_tests;
-mod line_endings;
 #[cfg(test)]
 mod md_fidelity_corpus_tests;
 pub(crate) mod namespace_parents;
 mod page_icons;
 mod page_identity;
 pub(crate) mod page_parse;
-mod parse_depth;
 pub(crate) use file_source::FileSource;
 mod path_membership;
 pub(crate) mod referenced_names;
@@ -369,7 +366,7 @@ pub(crate) fn dto_depth_within_limit(page: &PageDto) -> bool {
 /// ceiling. Literal regions and paired inline delimiters are handled before
 /// counting outline levels. Pure O(source length), with no failure mode.
 pub fn parse_input_depth_within_limit(input: &str) -> bool {
-    parse_depth::parse_input_depth_within_limit(input)
+    tine_text::parse_depth::within_limit(input, PARSE_INPUT_MAX_DEPTH)
 }
 
 #[cfg(test)]

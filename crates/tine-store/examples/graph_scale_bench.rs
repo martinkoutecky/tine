@@ -535,7 +535,7 @@ fn bench_publish(root: &Path) -> io::Result<(f64, usize)> {
         black_box(page_count);
         let parent = tempfile::tempdir()?;
         let started = Instant::now();
-        let receipt = tine_graph_features::publish_query::publish_static(
+        let receipt = tine_render::publish_query::publish_static(
             &store,
             parent.path(),
             "site",
