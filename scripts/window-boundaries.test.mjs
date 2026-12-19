@@ -146,8 +146,9 @@ test("a deep import is caught whatever its paths are called; only the real node_
 });
 
 const editorFolder = {
-  "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\nexport { EditorGate } from "./EditorGate";\n',
+  "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\n',
   "src/editor/cm6Setting.ts": "export const cm6On = true;\nexport type On = boolean;\n",
+  "src/editor/ClassicBlockEditor.tsx": "export const Editor = 0;\n",
   "src/editor/EditorGate.tsx": "export const EditorGate = 1;\n",
   "src/editor/Cm6BlockEditor.tsx": "export const Cm6BlockEditor = 2;\n",
   "src/editor/cm6Keys.ts": "export const keys = 3;\n",
@@ -181,7 +182,9 @@ test("render components are entered through the render index", () => {
 test("src/editor's engine is entered through its index only, by every import form", () => {
   assert.deepEqual(violations({
     ...editorFolder,
-    "src/through-index.ts": 'import { cm6On, EditorGate } from "./editor";\nexport const x = [cm6On, EditorGate];\n',
+    "src/through-index.ts": 'import { cm6On } from "./editor";\nexport const x = [cm6On];\n',
+    "src/render/BlockView.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const b = Editor;\n',
+    "src/sheet/SheetTable.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const s = Editor;\n',
     "src/editor/inside.ts": 'import { keys } from "./cm6Keys";\nexport const y = keys;\n',
     "src/other-editor-file.ts": 'import { outline } from "./editor/outline";\nexport const o = outline;\n',
     "src/mock.ts": 'export { clip } from "./editor/cm6Clip";\n',
@@ -197,8 +200,10 @@ test("src/editor's engine is entered through its index only, by every import for
     "src/deep-star.ts": 'export * from "./editor/cm6Keys";\n',
     "src/deep-typeof.ts": 'export type G = typeof import("./editor/EditorGate");\n',
     "src/deep-dynamic.ts": 'export const lazy = () => import("./editor/Cm6BlockEditor");\n',
+    "src/deep-classic.ts": 'import { Editor } from "./editor/ClassicBlockEditor";\nexport const d = Editor;\n',
     "src/deep-reexport.ts": 'export { clip } from "./editor/cm6Clip";\n',
   }), [
+    "editor-classic-only: src/deep-classic.ts -> src/editor/ClassicBlockEditor.tsx",
     "editor-engine-index-only: src/deep-dynamic.ts -> src/editor/Cm6BlockEditor.tsx",
     "editor-engine-index-only: src/deep-named.ts -> src/editor/cm6Setting.ts",
     "editor-engine-index-only: src/deep-namespace.ts -> src/editor/EditorGate.tsx",

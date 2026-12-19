@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 const source = (path: string) => readFileSync(path, "utf8");
 describe("OG-DUPBL1 one answerer", () => {
   it("keeps list-type key matching at the text owner", () => {
-    for (const path of ["src/document/edits/properties.ts", "src/render/ContextMenu.tsx", "crates/tine-render/src/render/facets.rs"]) {
+    for (const path of ["src/document/edits/properties.ts", "src/components/ContextMenu.tsx", "crates/tine-render/src/render/facets.rs"]) {
       expect(source(path), path).not.toMatch(/["']logseq\.order[-_]list[-_]type["']/);
     }
   });

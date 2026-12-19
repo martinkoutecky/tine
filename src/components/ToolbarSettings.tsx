@@ -4,7 +4,7 @@ import { saveToolbarChoice, toolbarActions, toolbarActionLabel, toolbarChoice, t
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 import { settings } from "./settingDefinitions";
 import { settingAttributes } from "./settingsField";
-import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "../actions";
 
 /** Existing Appearance pane, with pointer dragging and equivalent keyboard /
  * touch buttons. Each move persists one ordered two-list device record. */

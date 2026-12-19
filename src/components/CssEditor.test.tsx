@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { CssEditor } from "../render/CssEditor";
+import { CssEditor } from "./CssEditor";
 import { openCssEditor, closeCssEditor, setCssEditorText, flushCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, retireGraphCssEditor } from "../cssEditor";
 import { installBackgroundFlush } from "../backgroundFlush";
 import { dismissTopTransient } from "../transientLayers";

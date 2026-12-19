@@ -1,7 +1,6 @@
 import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
-import { codeBodyEnd } from "../editor/codeBodyEnd";
-import { codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import type { Format, Span, SpanMap } from "./ast";
 
 const renderedTextOptions: RenderedTextOptions = {

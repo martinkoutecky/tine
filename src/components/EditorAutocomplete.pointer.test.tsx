@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { EditorAutocomplete } from "./EditorAutocomplete";
+import { EditorAutocomplete } from "../editor/EditorAutocomplete";
 import { installPaneFocusTracking } from "../navigation";
 import { focusedPaneId, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../navigation/panes";
 

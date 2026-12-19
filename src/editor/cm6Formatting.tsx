@@ -6,11 +6,11 @@ import { doubleRefKind } from "./autopair";
 import { selectionWrapOnKey } from "./typingRules";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { CaptureCtx } from "../render";
-import { selectionActionLabel } from "../components/SelectionActionLabel";
+import { selectionActionLabel } from "./SelectionActionLabel";
 import { registerTransientLayer } from "../transientLayers";
 import { touchPrimary } from "../inputCapability";
 import { t } from "../i18n";
-import { selectionToolbarPlacement } from "../render/block/selectionToolbarPlacement";
+import { selectionToolbarPlacement } from "../actions";
 
 /** The selection toolbar and the formatting edit path. CM owns the selection,
  * including its active end; no DOM draft or second undo stack. */

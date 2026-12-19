@@ -23,7 +23,7 @@ vi.mock("../document", async (importOriginal) => ({
   applyGraphChange: doc.applyGraphChange,
   flushPage: doc.flushPage,
 }));
-import { PageConflictResolution } from "../render/ConflictResolution";
+import { PageConflictResolution } from "./ConflictResolution";
 import { conflictQueue, setConflictInventory } from "../conflictQueue";
 import { resetStore } from "../document";
 import { resolutionPublication } from "./ownPublication.test.support";

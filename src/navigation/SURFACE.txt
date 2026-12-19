@@ -19,6 +19,7 @@ appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation
 blockLink  # why: copy authored block links; batch-navigation
 buildPersistedSession  # why: capture the active workspace; batch-navigation
+captureReadingViewport  # why: hold reading position during page and code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 closePane
 createAndroidRootCloseCoordinator  # why: coordinate durable Android exit; batch-navigation
 createSafeCloseCoordinator  # why: prepare app closure; batch-crate-wnavigation-7b
@@ -72,6 +73,7 @@ parsePersistedSession  # why: validate parked workspaces; batch-navigation
 parseTineLink  # why: resolve external addresses; batch-navigation
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
+readingScrollerSelector  # why: find reading panes for code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 removePageTargetAcrossPanes
 requestAppQuit  # why: dispatch the quit command; batch-crate-wnavigation-7b
 resetPaneLayoutToSingle

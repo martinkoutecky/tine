@@ -13,7 +13,7 @@ import {
   type Where,
 } from "../../navigation";
 import { authored, fromFile as file, fromRow, sameDestination } from "../../names";
-import { createLongPress } from "../../render/longPress";
+import { createLongPress } from "../../actions";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";

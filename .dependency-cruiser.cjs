@@ -49,10 +49,10 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, focusedSurface or focusFullscreen (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusedSurface or focusFullscreen (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|focusedSurface|focusFullscreen)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen)\\.ts$" },
     },
     {
       name: "document-below-actions",
@@ -67,6 +67,13 @@ module.exports = {
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/editor/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|MobileKeyboardToolbar|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
+    },
+    {
+      name: "editor-classic-only",
+      comment: "ClassicBlockEditor stays out of src/editor/index.ts so Quick Capture and Settings do not load sheet/navigation through src/editor/index.ts; only BlockView and sheet editors mount Editor",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/render/BlockView\\.tsx$", "^src/sheet/Sheet(?:Board|Grid|Table)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/editor/ClassicBlockEditor\\.tsx$" },
     },
     {
       name: "editor-formula-overlays-only",
@@ -164,40 +171,16 @@ module.exports = {
     },
     {
       name: "render-index-only",
-      comment: "The block outline renderer and guarded render views enter through src/render/{index,settingsViews,sidebarViews,overlayViews}.ts",
+      comment: "The block outline renderer enters through src/render/index.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:ContextMenu|AudioOverlay|RenameAliasDialog|RenameHelperDialog|GraphNamePrompt|CssEditor|blockGestures|blockSwipeWiring|AboutTab|ContentWidthFields|DiagnosticsTab|GitAutocommitSetting|HomePageSetting|JournalFilenamePanel|JournalTemplateField|SidebarFavorites|SidebarTabs|graphRowMenu|ErrorToastHistory|GraphVerification|AnnotationBody|outlineWindowModel|MeasuredContentWindow|readingViewportAnchor|JournalFeedDays|pageLoadRecovery|ConflictBar|ConflictOverview|ConflictResolution|DiffRows|DiskOrMineChoice|ExternalChangeBar|JournalConflictFileRow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
-    },
-    {
-      name: "render-overlay-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/overlayViews\\.ts$" },
+      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
     },
     {
       name: "render-popover-fit-only",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "^src/query/(?:QueryBuilderView|querySheetParts)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/render/popoverFit\\.ts$" },
-    },
-    {
-      name: "render-settings-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/settingsViews\\.ts$" },
-    },
-    {
-      name: "render-sidebar-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Sidebar|AllGraphs)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/sidebarViews\\.ts$" },
-    },
-    {
-      name: "render-clone-dialog-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Welcome|Sidebar)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/CloneGraphDialog\\.tsx$" },
     },
     {
       name: "render-export-index-only",

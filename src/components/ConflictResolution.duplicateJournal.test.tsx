@@ -17,10 +17,10 @@ vi.mock("../document", async (importOriginal) => ({
   isConflicted: () => false,
   applyGraphChange: doc.applyGraphChange,
 }));
-import { PageConflictResolution } from "../render/ConflictResolution";
+import { PageConflictResolution } from "./ConflictResolution";
 import { conflictQueue, setConflictInventory } from "../conflictQueue";
 import { setJournalConflicts } from "../ui";
-import { ConflictOverview } from "../render/ConflictOverview";
+import { ConflictOverview } from "./ConflictOverview";
 import type { PaneRouter } from "../navigation/router";
 import { resetStore } from "../document";
 import { resolutionPublication } from "./ownPublication.test.support";

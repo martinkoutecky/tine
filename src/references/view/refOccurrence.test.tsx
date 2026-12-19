@@ -13,7 +13,7 @@ import { resetStore, setRaw, undo } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";
 import { Block } from "../../render/BlockView";
-import { ContextMenu } from "../../render/ContextMenu";
+import { ContextMenu } from "../../components/ContextMenu";
 import { endEdit, editingId } from "../../editorController";
 import { installKeybindings } from "../../keybindings";
 import { closeContextMenu } from "../../ui";

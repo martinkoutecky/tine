@@ -15,7 +15,7 @@ import { initParser } from "./parse";
 import { closeContextMenu, contextMenu } from "../ui";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 
 beforeAll(initParser);
 afterEach(() => {

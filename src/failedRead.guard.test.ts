@@ -155,7 +155,7 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
 
 
 it("I-9: verification cancellation is typed; exemplar native VerificationFailure and GraphVerification.tsx", () => {
-  const source = readFileSync("src/render/GraphVerification.tsx", "utf8");
+  const source = readFileSync("src/components/GraphVerification.tsx", "utf8");
   expect(source, RULE).toContain('=== "cancelled"');
   expect(source, RULE).not.toMatch(/String\(error\).*cancelled|includes\(["']cancelled/);
   expect(readFileSync("src-tauri/src/graph_verification.rs", "utf8"), RULE).toContain("VerificationFailure::Cancelled");

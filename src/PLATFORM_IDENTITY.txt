@@ -16,12 +16,17 @@ src/App.tsx touchGesturePlatform x1  # why: host-event; edge-swipe back model (i
 src/actions/edgeSwipe.ts platform-literal x2  # why: host-event; iOS history swipe vs Android back model
 src/actions/keys.ts browserPlatform x1  # why: os-convention; a key event's mod key is Cmd on macOS
 src/actions/keys.ts navigator.platform x1  # why: os-convention; a key event's mod key is Cmd on macOS
+src/components/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
+src/components/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
 src/components/AllGraphs.tsx canRevealInFileManager x4  # why: native-api; desktop-only graph window and reveal actions share the sidebar's native capability gate
+src/components/ContextMenu.tsx isMobilePlatform x1  # why: native-api; Export to PDF needs the desktop print/save pipeline
 src/components/CustomCssSettings.tsx isMac x1  # why: os-convention; the developer-tools shortcut hint names the OS chord
 src/components/CustomCssSettings.tsx platform-literal x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
 src/components/CustomCssSettings.tsx platformKind x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
+src/components/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a report file uses the desktop file dialog
 src/components/GitSyncNotice.tsx canRevealInFileManager x1  # why: native-api; "open the folder" fix for a sync problem is a desktop shell call
 src/components/GraphFolderSetting.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
+src/components/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
 src/components/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
 src/components/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/components/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
@@ -63,11 +68,6 @@ src/plugins/startup.ts platformKind x1  # why: native-api; plugin host initialis
 src/plugins/view/PluginsTab.tsx platformKind x1  # why: native-api; plugin manifests declare the platforms they support (ADR 0052)
 src/references/view/GraphPublish.tsx platform-literal x1  # why: native-api; publish folder access differs per host
 src/references/view/GraphPublish.tsx platformKind x1  # why: native-api; publish folder access differs per host
-src/render/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
-src/render/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
-src/render/ContextMenu.tsx isMobilePlatform x1  # why: native-api; Export to PDF needs the desktop print/save pipeline
-src/render/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a report file uses the desktop file dialog
-src/render/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
 src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/systemBars.ts appPlatform x1  # why: native-api; Android system-bar colouring

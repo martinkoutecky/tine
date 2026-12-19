@@ -20,7 +20,7 @@ import { editorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { resetTabsToJournals } from "../navigation/router";
 import { resolveBlockBatched } from "../resolveBatch";
-import { embedHostSource } from "../components/macroFold";
+import { embedHostSource } from "../actions/views";
 import type { ParsedQuery, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";

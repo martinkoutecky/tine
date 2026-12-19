@@ -13,7 +13,8 @@ import {
   dismissTopTransient,
   registerTransientLayer,
 } from "../transientLayers";
-import { Block, Editor } from "./BlockView";
+import { Block } from "./BlockView";
+import { Editor } from "../editor/ClassicBlockEditor";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
 
 beforeAll(() => initParser());
