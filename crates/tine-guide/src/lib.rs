@@ -1150,7 +1150,7 @@ mod rename_guide_tests {
             "the branch Tine commits to and the last commit",
             "Last attempt failed",
             "Git cleanup is waiting; commits continue. Tine will retry automatically.",
-            "`.syncthing.*` for Syncthing's temporary files, and `logseq/.tine-*` for Tine's own files for this device",
+            "`.syncthing.*` for Syncthing's temporary files, `logseq/.tine-*` for Tine's own per-device files, and `logseq/.recycle` for its trash",
             "You can remove a line; Tine will not add it again",
             "Tine's commits always exclude Syncthing temporary files and Tine's own files",
             "removes them from git (not from disk) in a separate commit",
@@ -1162,6 +1162,22 @@ mod rename_guide_tests {
                 "missing git Guide text: {behavior}"
             );
         }
+        for behavior in [
+            "Deleting a page or journal moves the file to `logseq/.recycle/`",
+            "Items deleted by an earlier Tine stay untouched in `logseq/.tine-trash/`",
+            "Settings counts both `logseq/.recycle/` and `logseq/.tine-trash/`",
+            "Logseq's own `.recycle` entries are always kept",
+        ] {
+            assert!(
+                files.contains(behavior),
+                "missing trash Guide text: {behavior}"
+            );
+        }
+        let recovery = include_str!("templates/troubleshooting-recovery.md");
+        assert!(
+            recovery.contains("logseq/.recycle/") && recovery.contains("logseq/.tine-trash/"),
+            "troubleshooting-recovery.md must name both trash folders"
+        );
     }
 
     #[test]

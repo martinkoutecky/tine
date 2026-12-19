@@ -61,7 +61,7 @@ export async function bindFileHost(rev: (key: string, n: number) => string = (_k
       const state = view(at);
       deliver({ key: at, page: state, answer: { id, version: state.version, took: false, outcome: { kind: "applied" } } });
     });
-    return { key: at, baselineEntry: true };
+    return { key: at, path: at, baselineEntry: true };
   });
   const submit = vi.spyOn(b, "pageSubmit").mockImplementation(async (_session, id, key, dto) => {
     const next = rev(key, ++written);

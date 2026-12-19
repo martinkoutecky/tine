@@ -30,7 +30,7 @@ pub const MAX_RECORDING_BYTES: u64 = 32 * MIB as u64;
 /// Cost O(error text); the original I/O failure remains visible.
 pub fn error_for_user(store: &Store, error: io::Error) -> String {
     error.to_string().replace(
-        "logseq/.tine-trash/assets",
+        "logseq/.recycle",
         &store.config().asset_trash_location.display().to_string(),
     )
 }

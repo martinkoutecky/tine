@@ -16,7 +16,7 @@ impl PagePlan<'_> {
     /// same old-byte recovery copy as a rewritten transaction rename.
     pub(crate) fn retain_spelling_bytes(&self, from: &FileId, bytes: &[u8]) -> Result<(), Why> {
         self.verify(from, Some(bytes), 0)?;
-        self.write_trash_copy(&self.trash_id(from), bytes)?;
+        self.write_trash_copy(&crate::model::trash_file(from.as_str(), ""), bytes)?;
         Ok(())
     }
 
@@ -474,13 +474,11 @@ impl PagePlan<'_> {
             landing.publish(true);
             return Ok(true);
         }
-        let name = leaf.to_string_lossy();
-        let trash = crate::model::trash_root(&self.store.graph.root)
-            .join("pages")
-            .join(tine_files::atomic_file::prefixed_name(
-                &format!("{}__respell__", crate::model::trash_stamp()),
-                &name,
-            ));
+        let trash = self
+            .store
+            .graph
+            .root
+            .join(crate::model::trash_file(id.as_str(), "respell").as_str());
         let trash = self.store.own_target(&trash)?;
         self.store.create_folder_of(&trash)?;
         // Recheck before moving in case a folder became a link during creation.
@@ -540,7 +538,7 @@ impl PagePlan<'_> {
 
         // Preserve the original bytes for the same recovery affordance
         // as the old destination-first move.
-        let trash_id = self.trash_id(&plan.src);
+        let trash_id = crate::model::trash_file(plan.src.as_str(), "");
         let trash = self.write_trash_copy(&trash_id, old)?;
         undo.trash = Some(trash_id);
         if fault(self.store, FaultPoint::MoveAfterTrashCopyIo) {
@@ -797,13 +795,13 @@ mod spelling_tests {
             fs::read_dir(&ext).unwrap().next().is_none(),
             "nothing is written in the approved folder"
         );
-        let trashed = listed(&root.join("logseq/.tine-trash/pages"));
+        let trashed = listed(&root.join("logseq/.recycle"));
         assert!(
-            trashed.len() == 1 && trashed[0].ends_with("__respell__Old.md"),
+            trashed.len() == 1 && trashed[0].ends_with("__respell__assets_Old.md"),
             "{trashed:?}"
         );
         assert_eq!(
-            fs::read(root.join("logseq/.tine-trash/pages").join(&trashed[0])).unwrap(),
+            fs::read(root.join("logseq/.recycle").join(&trashed[0])).unwrap(),
             b"- body\n"
         );
         store.close();
@@ -935,10 +933,10 @@ mod spelling_tests {
                 fs::read(dir.path().join("pages").join(taken)).unwrap(),
                 b"- other\n"
             );
-            let trash = dir.path().join("logseq/.tine-trash/pages");
+            let trash = dir.path().join("logseq/.recycle");
             let kept = listed(&trash);
             assert_eq!(kept.len(), 1, "{kept:?}");
-            assert!(kept[0].ends_with("__respell__Old.md"), "{kept:?}");
+            assert!(kept[0].ends_with("__respell__pages_Old.md"), "{kept:?}");
             assert_eq!(fs::read(trash.join(&kept[0])).unwrap(), b"- body\n");
             assert!(!dir.path().join("logseq/.tine-respell").exists());
             store.close();
@@ -954,13 +952,13 @@ mod spelling_tests {
         let from = FileId::from("pages/old.md".to_owned());
         let tx = store.page_plan(None);
         assert!(tx.retain_spelling_bytes(&from, b"- stale\n").is_err());
-        assert!(!dir.path().join("logseq/.tine-trash").exists());
+        assert!(!dir.path().join("logseq/.recycle").exists());
         tx.retain_spelling_bytes(&from, b"- original\n").unwrap();
         assert_eq!(
             fs::read(dir.path().join("pages/old.md")).unwrap(),
             b"- original\n"
         );
-        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.tine-trash/pages"))
+        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.recycle"))
             .unwrap()
             .map(|e| fs::read(e.unwrap().path()).unwrap())
             .collect();

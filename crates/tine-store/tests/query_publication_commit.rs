@@ -16,7 +16,7 @@ fn old(root: &Path) {
     fs::write(root.join("published-queries/tasks/index.html"), b"old").unwrap();
 }
 fn recoveries(root: &Path) -> Vec<std::path::PathBuf> {
-    fs::read_dir(root.join("logseq/.tine-trash/conflicts"))
+    fs::read_dir(root.join("logseq/.recycle"))
         .unwrap()
         .map(|e| e.unwrap().path().join("previous"))
         .collect()

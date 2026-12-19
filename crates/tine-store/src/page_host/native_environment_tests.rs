@@ -137,8 +137,7 @@ impl Native {
         if !create {
             fs::write(graph.join(SPELLING), OLD).unwrap();
         }
-        let mut fs =
-            ProductionIo::attach(&graph, &app, "m3", &graph.join("logseq/.tine-trash/pages"));
+        let mut fs = ProductionIo::attach(&graph, &app, "m3", &graph.join("logseq/.recycle"));
         fs.spell(PAGE, SPELLING);
         let mut h = host(fs);
         if dirty {
@@ -250,7 +249,7 @@ impl Native {
             &self.graph,
             &self.app,
             "m3",
-            &self.graph.join("logseq/.tine-trash/pages"),
+            &self.graph.join("logseq/.recycle"),
         );
         self.h.fs.spell(PAGE, SPELLING);
     }

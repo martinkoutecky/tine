@@ -62,7 +62,7 @@ fn deep_trash_directory_is_counted_and_purged_iteratively() {
     let _integration_guard = crate::integration_lock();
     let dir = graph("trash");
     let root = dir.path().to_path_buf();
-    let entry = root.join("logseq/.tine-trash/assets/entry");
+    let entry = root.join("logseq/.recycle/assets/entry");
     deep_tree(&entry);
     let store = Store::open(&root, Default::default()).unwrap().0;
     on_small_stack(|| {

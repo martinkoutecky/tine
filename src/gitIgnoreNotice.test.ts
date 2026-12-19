@@ -21,7 +21,9 @@ describe("git .gitignore toast (D-20261026-GI, D-20261029-GT)", () => {
     await maybeShowGitIgnoreNotice("/g", now);
     expect(toasts()).toHaveLength(1);
     expect(toasts()[0].sticky).toBe(true);
-    expect(toasts()[0].message).toBe(renderEnglish(msg("git-settings-ignore-added", { path: "/g/.gitignore", which: "syncthing" })));
+    expect(toasts()[0].message).toBe(renderEnglish(msg("git-settings-ignore-added", {
+      path: "/g/.gitignore", which: "syncthing", count: 1, init: "", last: ".syncthing.*",
+    })));
   });
 
   it("waits for the worker's setup: a later status answer still toasts", async () => {
@@ -37,7 +39,9 @@ describe("git .gitignore toast (D-20261026-GI, D-20261029-GT)", () => {
   it("says so when the write could not be confirmed", async () => {
     vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue(status({ gitignore_failed: true, gitignore_lines: [".syncthing.*"] }));
     await maybeShowGitIgnoreNotice("/g", now);
-    expect(toasts()[0].message).toBe(renderEnglish(msg("git-settings-ignore-failed", { which: "syncthing" })));
+    expect(toasts()[0].message).toBe(renderEnglish(msg("git-settings-ignore-failed", {
+      which: "syncthing", count: 1, init: "", last: ".syncthing.*",
+    })));
   });
 
   it("one combined toast when both lines were added at once, and the Tine line alone (D-20261029-GT)", async () => {
@@ -67,6 +71,42 @@ describe("git .gitignore toast (D-20261026-GI, D-20261029-GT)", () => {
     );
     await maybeShowGitIgnoreNotice("/i", now);
     expect(toasts()[0].message).toContain("couldn't confirm adding .syncthing.* and logseq/.tine-*");
+  });
+
+  it("names exactly logseq/.recycle on an upgraded autocommit graph, and all three lines on a new one (F4)", async () => {
+    vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValueOnce(
+      status({ gitignore_added: "/up/.gitignore", gitignore_lines: ["logseq/.recycle"] }),
+    );
+    await maybeShowGitIgnoreNotice("/up", now);
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0].message).toContain("Tine added logseq/.recycle to /up/.gitignore");
+    expect(toasts()[0].message).toContain("You can remove the line; Tine won't add it again");
+    expect(toasts()[0].message).not.toContain(".syncthing.*");
+    expect(toasts()[0].message).not.toContain("logseq/.tine-*");
+
+    setToasts([]);
+    vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValueOnce(
+      status({ gitignore_failed: true, gitignore_lines: ["logseq/.recycle"] }),
+    );
+    await maybeShowGitIgnoreNotice("/up-fail", now);
+    expect(toasts()[0].message).toContain("couldn't confirm adding logseq/.recycle");
+    expect(toasts()[0].message).not.toContain(".syncthing.*");
+
+    setToasts([]);
+    vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValueOnce(
+      status({ gitignore_added: "/new/.gitignore", gitignore_lines: [".syncthing.*", "logseq/.tine-*", "logseq/.recycle"] }),
+    );
+    await maybeShowGitIgnoreNotice("/new", now);
+    expect(toasts()[0].message).toContain("Tine added .syncthing.*, logseq/.tine-*, and logseq/.recycle to /new/.gitignore");
+
+    setToasts([]);
+    vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValueOnce(
+      status({ gitignore_added: "/two/.gitignore", gitignore_lines: ["logseq/.tine-*", "logseq/.recycle"] }),
+    );
+    await maybeShowGitIgnoreNotice("/two", now);
+    expect(toasts()[0].message).toContain("Tine added logseq/.tine-* and logseq/.recycle to /two/.gitignore");
+    expect(toasts()[0].message).toContain("You can remove the lines; Tine won't add them again");
+    expect(toasts()[0].message).not.toContain(".syncthing.*");
   });
 
   it("shows nothing when nothing was added, or the status is unreadable", async () => {

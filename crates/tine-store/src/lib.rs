@@ -93,7 +93,7 @@ mod outside_roots_tests;
 #[cfg(test)]
 mod upcoming_query_tests;
 pub use file_kind::{is_asset_sidecar, is_graph_text};
-pub use model::{not_utf8, parse_input_depth_within_limit, PARSE_INPUT_MAX_BYTES};
+pub use model::{not_utf8, PARSE_INPUT_MAX_BYTES};
 mod asset_watch;
 #[cfg(all(test, feature = "test-faults"))]
 mod atomic_file_store_tests;
@@ -114,9 +114,9 @@ mod root_binding;
 #[cfg(feature = "test-faults")]
 pub use page_host::faults as host_faults;
 pub use page_host::{
-    Admission, ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostRead, HostReadError,
-    Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState,
-    Stopped,
+    drafts_dir_empty, Admission, ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostRead,
+    HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
+    StopMode, StopState, Stopped,
 };
 pub use root_binding::BoundDirectory;
 #[cfg(test)]

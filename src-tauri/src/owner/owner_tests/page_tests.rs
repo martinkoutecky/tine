@@ -345,7 +345,7 @@ fn rename_home_config_failure_discloses_published_pages() {
     );
     // The host can publish pages and trash the source, but the subsequent
     // config transaction cannot create its temporary file in logseq/.
-    std::fs::create_dir_all(graph.root.join("logseq/.tine-trash/pages")).unwrap();
+    std::fs::create_dir_all(graph.root.join("logseq/.recycle")).unwrap();
     let slot = graph.slot();
     let dir = graph.root.join("logseq");
     let permissions = std::fs::metadata(&dir).unwrap().permissions();

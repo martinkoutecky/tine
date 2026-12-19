@@ -1190,44 +1190,12 @@ impl<'a> PagePlan<'a> {
         names
     }
 
-    fn trash_id(&self, file: &FileId) -> FileId {
-        let rel = file.as_str();
-        let config = self.store.graph.current_config();
-        let path = Path::new(rel);
-        let in_pages = tine_config::layout::contains(&config.pages_dir, rel);
-        let in_journals = tine_config::layout::contains(&config.journals_dir, rel);
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let kind = if (in_pages || in_journals) && tine_core::model::is_sync_conflict(stem) {
-            "conflicts"
-        } else if in_pages {
-            "pages"
-        } else if in_journals {
-            "journals"
-        } else if rel.starts_with("assets/") {
-            "assets"
-        } else {
-            "other"
-        };
-        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
-        FileId::from(format!(
-            "logseq/.tine-trash/{kind}/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__", trash_stamp()), name)
-        ))
-    }
-
     /// Stage the pre-resolution bytes of a marker-bearing page in conflict
     /// trash (no-replace, fsync'd) before a `SaveBase::ResolvingMarkers`
     /// replaces them. A crash after this point leaves the old file plus its
     /// copy, or the resolved file plus the copy: never a lost side.
     pub(crate) fn stage_marker_file(&self, file: &FileId, old: &[u8]) -> Result<FileId, Why> {
-        let name = Path::new(file.as_str())
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("file");
-        let id = FileId::from(format!(
-            "logseq/.tine-trash/conflicts/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__markers__", trash_stamp()), name)
-        ));
+        let id = crate::model::trash_file(file.as_str(), "markers");
         self.write_trash_copy(&id, old)?;
         #[cfg(feature = "test-faults")]
         if fault(self.store, FaultPoint::AbortAfterMarkerStage) {
@@ -1449,7 +1417,7 @@ impl<'a> PagePlan<'a> {
             Step::Trash { .. } => {
                 let old = plan.old.as_deref().expect("trash baseline");
                 self.verify(&plan.src, Some(old), index)?;
-                let trash_id = self.trash_id(&plan.src);
+                let trash_id = crate::model::trash_file(plan.src.as_str(), "");
                 let trash = self.path(&trash_id)?;
                 self.store
                     .create_folder_of(&trash)
@@ -1646,14 +1614,7 @@ impl<'a> PagePlan<'a> {
     /// Write a file's pre-transaction bytes to a fresh `tx-old` conflict-trash
     /// copy and return its id.
     fn write_old_copy(&self, id: &FileId, bytes: &[u8]) -> io::Result<FileId> {
-        let name = Path::new(id.as_str())
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("file");
-        let copy = FileId::from(format!(
-            "logseq/.tine-trash/conflicts/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
-        ));
+        let copy = crate::model::trash_file(id.as_str(), "tx-old");
         let recovery = self.store.graph.root.join(copy.as_str());
         let recovery = self.store.own_target(&recovery)?;
         self.store.create_folder_of(&recovery)?;

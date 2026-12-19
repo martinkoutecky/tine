@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Deleted pages, journals, assets, sync-conflict copies, and case-respell leftovers now move to Logseq's `logseq/.recycle/` folder instead of `logseq/.tine-trash/`. Existing files already in `logseq/.tine-trash/` stay untouched on disk, remain counted in Settings, and **Empty asset trash** reclaims Tine's trashed assets from both folders while keeping pages, journals, conflict recovery files, unknown or extensionless files, and Logseq's own `.recycle` entries. With git autocommit on, Tine adds `logseq/.recycle` to `.gitignore` once per device.
 - Journals opens immediately without waiting for the default daily journal template; the template now waits for the graph's reconciled disk view (so edits made while Tine was closed take effect), applies once to an empty today even if you navigate away or add the template file after launch, and skips applying if you begin typing into today before the graph finishes loading so your notes are never overwritten.
 - Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.

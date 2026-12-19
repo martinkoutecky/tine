@@ -2290,7 +2290,7 @@ ordinary sync, external editors, user actions, malformed files, or graph lifecyc
 | `transaction.rs::preflight::InvalidTarget` | 10 | A legitimate caller supplies a malformed path or unsupported operation (including moving config), or an external rename changes target shape; refuse before any step changes disk. Config moves require live config publication. |
 | `transaction.rs::page_save_target::InvalidTarget` | 3 | A page save names a non-page path or unsafe page nesting, or a caller attempts to save a virtual Guide DTO; refuse before any step changes disk. Guide content needs an explicit graph copy. |
 | `transaction.rs::page_open_checks::InvalidTarget` | 1 | A page host open (STEP3 §2) names a non-page path, as a malformed link or an external rename leaves it; refuse before the page is registered or anything changes disk. |
-| `transaction.rs::serialize_page_at::ReadOnly` | 2 | Malformed imported or externally delivered page bytes panic the parser or a block/page-property projection of the save base: refuse before planning or host-submit admission, retaining the file and proposed edit even when the base revision matches. Repairing the source permits retry; the cache state is irrelevant. An Org page no longer round-trips after an external edit; keep its bytes and the unsaved editor proposal. Round-trip is judged with every line terminator read as `\n` (`org::org_round_trips`; the writer restores each line's own terminator), so a CRLF or lone-CR page is refused exactly when its LF twin is. R-VCS-MARKERS: a VCS merge by an external writer left unresolved markers; a rewrite would re-indent them and silently lose a side. Only `SaveBase::ResolvingMarkers` (the Concord resolver) passes, and it first stages the old bytes in `logseq/.tine-trash/conflicts/`. |
+| `transaction.rs::serialize_page_at::ReadOnly` | 2 | Malformed imported or externally delivered page bytes panic the parser or a block/page-property projection of the save base: refuse before planning or host-submit admission, retaining the file and proposed edit even when the base revision matches. Repairing the source permits retry; the cache state is irrelevant. An Org page no longer round-trips after an external edit; keep its bytes and the unsaved editor proposal. Round-trip is judged with every line terminator read as `\n` (`org::org_round_trips`; the writer restores each line's own terminator), so a CRLF or lone-CR page is refused exactly when its LF twin is. R-VCS-MARKERS: a VCS merge by an external writer left unresolved markers; a rewrite would re-indent them and silently lose a side. Only `SaveBase::ResolvingMarkers` (the Concord resolver) passes, and it first stages the old bytes in `logseq/.recycle/`. |
 | `transaction.rs::unreadable_owner::UnreadableOwner` | 1 | R-CREATE-UNREADABLE-OWNER (master 69e0a885ddf9 + 69525c055f0b, GH #543): sync delivery, an interrupted external write or malformed imported Markdown/Org leaves a page file Tine cannot read (not UTF-8 where its name lives, an oversized preamble, a permission error) or a directory it cannot list, so the file's page name is unknown; creating a page of a name it could carry would give that name two files once the bad file is repaired. Refuse a name-only creation (`CreateNew` save, `create`, `create_unique` of an ordinary page) only for a name that entry could be (`Graph::unreadable_page_could_own`: its file-name name; its preamble name when that still decodes; otherwise a name its bytes, folded as page names are, contain; any name for an unlistable directory or a file unreadable now; nothing for a FIFO, socket, device, journal or vanished entry), and name the entry. Every other creation, save, move and the watcher proceed. |
 | `transaction.rs::preflight::RepeatedFile` | 1 | A unique filename collides with a fixed step of the same operation; refuse the ambiguous plan. Earlier unique allocations are reserved and later unique steps choose the next free candidate. |
 | `transaction.rs::apply::InvalidTarget` | 1 | A generated unique candidate is no longer a valid target after a concurrent change; refuse that candidate. |
@@ -2839,7 +2839,7 @@ predicate excludes the whole directory from pages, watching and graph backups.
 Review (`query_publication_destination`) creates nothing, reports collisions and
 suggests a free suffix. Commit uses the explicitly chosen name, never reallocates.
 Create uses no-replace installation. Replace retires the current leaf into
-`logseq/.tine-trash/conflicts/<stamp>__previous-publish/previous`, and reports that
+`logseq/.recycle/<stamp>__previous-publish/previous`, and reports that
 path even on success. It preserves whatever legitimate directory arrived between
 review and commit; a late install winner remains untouched. Files and directory
 entries are synced before install; recovery directory entries are synced before
@@ -2985,7 +2985,7 @@ and is published into the store at once (final-file observation and a
 generation move, never left to the watcher), unless `<rel>`'s folder lists
 an entry spelling its name exactly or by case/Unicode fold, or the folder is
 missing or not a write target; then the entry moves into
-`logseq/.tine-trash/pages/<stamp>__respell__<name>` and nothing is
+`logseq/.recycle/<stamp>__respell__<rel_with_underscores>` and nothing is
 overwritten. Empty folders under `logseq/.tine-respell` are removed; a
 failure leaves its entry for the next launch and never stops the launch.
 Diagnostics count completed and trashed entries
@@ -3111,16 +3111,16 @@ draft errors E (checked per visited page). The frontend matches touched paths ag
 pages once; it still reloads only clean rewritten pages and discards moved pages.
 
 Unit cost (step 3b P2b, a single page's rename through the page host, Q-P2b-2;
-re-measured after RENAME-COST 2026-10-11): the 1-/60-block referrer fixtures
-write 4 files and 305/4,142 bytes with 15 syncs for the rename itself (the paired operation
+re-measured after RENAME-COST 2026-10-11 and flat `.recycle` D-20261218-TRL): the 1-/60-block referrer fixtures
+write 4 files and 320/4,157 bytes with 14 syncs for the rename itself (the paired operation
 draft adds 5 bytes: escape, tag, pair count and two indexes; a 60-block source writes
-1,900 bytes), with no added sync, launch read or listing; the two receiver checks add
+1,915 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
 two receiver reads per removed source: the operation draft, the
 referrer, the destination page and the source's custody marker (16 before
-RO3 (a), which stopped syncing the trashed source's data). The probe counts 20: one more is the
-host launch's draft sync, and four are the fresh graph's first deletion creating the trash chain
+RO3 (a), which stopped syncing the trashed source's data). The probe counts 18: one more is the
+host launch's draft sync, and three are the fresh graph's first deletion creating the trash chain
 and the custody directory (each created directory's parent sync, counted since 2026-10-21). On
-Windows the custody marker is not written, so a rename writes 3 files and 204/4,041 bytes and counts 17 syncs
+Windows the custody marker is not written, so a rename writes 3 files and 204/4,041 bytes and counts 15 syncs
 (measured with markers forced off on Linux; the counter counts each sync call, and Windows'
 directory syncs are no-ops). The
 referrer's old and new payloads are each written once into the operation

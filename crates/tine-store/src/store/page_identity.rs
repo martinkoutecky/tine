@@ -167,7 +167,7 @@ impl Store {
         // Raw file ids under pages/journals must not bypass the same configured
         // graph-text exclusion used by discovery and direct page reads.
         if crate::file_kind::is_graph_text_path(std::path::Path::new(path))
-            && !path.starts_with("logseq/.tine-trash/")
+            && !crate::model::is_trash_rel(path)
             && crate::model::configured_hidden(path, config)
         {
             return Err(StoreError::InvalidTarget(path.to_owned()));

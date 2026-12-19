@@ -129,12 +129,8 @@ fn measure_anonymized_draft_unit_cost() {
             .join("/");
         let page = page.as_str();
         let app = tempfile::tempdir().unwrap();
-        let native = ProductionIo::attach(
-            &corpus,
-            app.path(),
-            "cost",
-            &corpus.join("logseq/.tine-trash/pages"),
-        );
+        let native =
+            ProductionIo::attach(&corpus, app.path(), "cost", &corpus.join("logseq/.recycle"));
         let mut host = Host::new(
             native,
             BTreeMap::from([(page.into(), Arc::new(Mutex::new(())))]),
@@ -196,7 +192,7 @@ fn measure_anonymized_draft_unit_cost() {
             &corpus,
             custody_store.path(),
             "cost",
-            &corpus.join("logseq/.tine-trash/pages"),
+            &corpus.join("logseq/.recycle"),
         );
         reset_counts();
         custody_io

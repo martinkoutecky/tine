@@ -40,7 +40,7 @@ function ownerFile(host: TestHost, initial: string[], during?: (writes: number) 
     if (key === OWNER) {
       queueMicrotask(() => host.deliver({ key, page: mailPage(disk.version, page("Owner", disk.raws, disk.rev)),
         answer: { id, version: disk.version, took: false, outcome: { kind: "applied" } } }));
-      return { key, baselineEntry: true };
+      return { key, path: key, baselineEntry: true };
     }
     return { reason: "failed" as const, message: `no file ${key}` };
   });
