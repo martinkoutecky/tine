@@ -894,7 +894,7 @@ note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROO
 mutations = "durability::sync_directory_witness=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-store/src/page_host/production_drafts.rs"
 fn = "list"
 domain = "app"
 guard = ""
@@ -1048,7 +1048,7 @@ file = "crates/tine-store/src/store.rs"
 fn = "Store::purge_asset_trash"
 domain = "graph"
 guard = "crates/tine-store/src/store.rs#Store::purge_asset_trash"
-test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_and_purged_iteratively"
+test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_iteratively_and_kept_by_purge"
 oracle = false
 note = "Purge checks the trash root with ensure_write_target; helper receives listing-derived child paths. No per-child binding guard; A-ROOT-BOUND still applies."
 mutations = "model::remove_graph_file=2"
@@ -1058,7 +1058,7 @@ file = "crates/tine-store/src/store.rs"
 fn = "remove_trash_entry_counted"
 domain = "graph"
 guard = "crates/tine-store/src/store.rs#Store::purge_asset_trash"
-test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_and_purged_iteratively"
+test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_iteratively_and_kept_by_purge"
 oracle = false
 note = "Purge checks the trash root with ensure_write_target; helper receives listing-derived child paths. No per-child binding guard; A-ROOT-BOUND still applies."
 mutations = "model::remove_graph_dir=1"

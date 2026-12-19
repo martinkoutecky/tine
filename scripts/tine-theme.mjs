@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 // One grammar for font stacks and line height, shared with the app (GH #760).
-import { BLOCK_LINE_HEIGHT_MAX, BLOCK_LINE_HEIGHT_MIN, isBlockLineHeight, parseFontStack } from "../src/themes/fontStack.mjs";
+import { BLOCK_LINE_HEIGHT_MAX, BLOCK_LINE_HEIGHT_MIN, isBlockLineHeight, parseFontStack } from "../src/prefs/themes/fontStack.mjs";
 
 const TOKENS = new Set([
   "--ls-active-primary-color", "--ls-primary-background-color", "--ls-secondary-background-color",

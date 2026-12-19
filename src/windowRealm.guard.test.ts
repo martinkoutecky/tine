@@ -57,15 +57,15 @@ const REALM_ALLOW: Record<string, string> = {
     "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",
   "src/inputCapability.ts *":
     "Pointer capability (pointer/any-pointer media features) is a device-wide fact asked of the main window; a workspace window shares the same input devices.",
-  "src/themePreference.ts window.matchMedia":
+  "src/prefs/themePreference.ts window.matchMedia":
     "prefers-color-scheme is an OS-wide preference; the resulting theme attributes are mirrored into workspace windows centrally.",
-  "src/plugins/lsShim.ts document.getElementById":
+  "src/prefs/lsShim.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/themeGallery.ts document.getElementById":
+  "src/prefs/themeGallery.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/customCss.ts document.getElementById":
+  "src/prefs/customCss.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/styleKnobs.ts document.getElementById":
+  "src/prefs/styleKnobs.ts document.getElementById":
     "Writes the main window's <head> #tine-knobs stylesheet and <html> classes, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
   "src/App.tsx mainWindow.document.addEventListener":
     "installMobileExternalLinkHandler returns inert on desktop; on iOS/Android main is the only window.",
@@ -111,7 +111,7 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile history back (popstate) is installed only on iOS/Android, where main is the only window.",
   "src/navigation/router.ts mainWindow.document.querySelector":
     "Fallback only before a pane registered its scroller (App.tsx setScrollerElement does so in every window); main's feed is the pre-multiwindow default.",
-  "src/smoothScroll.ts mainWindow.document.querySelector":
+  "src/prefs/smoothScroll.ts mainWindow.document.querySelector":
     "The experimental opt-in Lenis smoother is one instance on main's feed scroller; workspace windows scroll natively (declared gap in RECEIPT-OG-MW).",
   "src/workspaceWindows.ts mainWindow.document":
     "Main's document is the single stylesheet/attribute source mirrored into every workspace window.",

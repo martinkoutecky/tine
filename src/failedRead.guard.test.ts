@@ -55,7 +55,7 @@ const TS_BASELINE: Record<string, number> = {
   "src/editor/htmlPaste.ts": 1,
   "src/favorites.ts": 1,
   "src/gpu.ts": 1,
-  "src/mediaEditorSettings.ts": 1,
+  "src/prefs/mediaEditorSettings.ts": 1,
   // The preference door: a refused read gives the default with a toast (it replaced ten such catches).
   "src/prefs/index.ts": 1,
   "src/publishedPermalink.ts": 1,
@@ -63,7 +63,7 @@ const TS_BASELINE: Record<string, number> = {
   "src/render/inline.tsx": 1,
   "src/navigation/session.ts": 1,
   "src/sheet/exportSheets.ts": 1,
-  "src/themeGallery.ts": 1,
+  "src/prefs/themeGallery.ts": 1,
   "src/workspaces.ts": 1
 };
 

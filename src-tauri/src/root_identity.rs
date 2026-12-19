@@ -3,7 +3,9 @@
 #[path = "root_identity_m4_environment_tests.rs"]
 mod m4_environment_tests;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 use std::{fs, io};
 
 static CONTAINER_CHANGE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
@@ -52,14 +54,6 @@ fn compare_container_paths(previous: Option<&str>, current: Option<&Path>) -> &'
     }
 }
 
-#[cfg(test)]
-thread_local! { static CENSUS_READ_DIRS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
-fn census_entries(dir: &Path) -> io::Result<fs::ReadDir> {
-    #[cfg(test)]
-    CENSUS_READ_DIRS.with(|count| count.set(count.get() + 1));
-    fs::read_dir(dir)
-}
-
 fn container_parts(path: &Path) -> Option<(Vec<String>, uuid::Uuid, Vec<String>)> {
     tine_base::graph_paths::ios_container_parts(path)
 }
@@ -89,33 +83,6 @@ pub(crate) fn backup_root_matches(old: &str, new: &Path) -> bool {
     {
         false
     }
-}
-
-/// An unreadable census is never empty. Only the two known empty directories
-/// are skeletons; temporary files and unknown names also retain custody.
-pub(crate) fn census_empty(dir: &Path) -> io::Result<bool> {
-    let meta = match fs::symlink_metadata(dir) {
-        Ok(meta) => meta,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(true),
-        Err(e) => return Err(e),
-    };
-    if !meta.is_dir() || meta.is_symlink() {
-        return Ok(false);
-    }
-    for entry in census_entries(dir)? {
-        let entry = entry?;
-        if !matches!(
-            entry.file_name().to_str(),
-            Some("unreadable" | "trash-custody")
-        ) || !entry.file_type()?.is_dir()
-        {
-            return Ok(false);
-        }
-        if census_entries(&entry.path())?.next().transpose()?.is_some() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 fn remove_skeleton(dir: &Path) -> io::Result<()> {
@@ -154,7 +121,7 @@ fn rename_empty_target_with_sync(
     }
     if new.try_exists()? {
         if drafts {
-            if !census_empty(new)? {
+            if !tine_store::drafts_dir_empty(new)? {
                 return Ok(NamespaceMove::Skipped);
             }
             remove_skeleton(new)?;
@@ -294,7 +261,7 @@ pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Or
         .iter()
         .map(|root| (crate::settings::host_graph_id(Path::new(root)), root))
         .collect();
-    let Ok(entries) = census_entries(&data.join("drafts-v2")) else {
+    let Ok(entries) = fs::read_dir(data.join("drafts-v2")) else {
         return vec![];
     };
     let mut found = vec![];
@@ -308,7 +275,7 @@ pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Or
         {
             continue;
         }
-        if census_empty(&entry.path()).unwrap_or(false) {
+        if tine_store::drafts_dir_empty(&entry.path()).unwrap_or(false) {
             continue;
         }
         let old_root = roots.get(&id).copied();
@@ -379,7 +346,7 @@ pub(crate) fn adopt_namespace(
     if old == new || !old.is_dir() {
         return Err("draft-recovery-no-longer-available".into());
     }
-    if !census_empty(&new).map_err(|e| e.to_string())? {
+    if !tine_store::drafts_dir_empty(&new).map_err(|e| e.to_string())? {
         return Err("draft-recovery-current-unsaved".into());
     }
     let result = rename_empty_target(&old, &new, true);
@@ -622,9 +589,7 @@ mod tests {
             fs::create_dir_all(dir.join("trash-custody")).unwrap();
             fs::create_dir_all(dir.join("unreadable")).unwrap();
         }
-        CENSUS_READ_DIRS.with(|count| count.set(0));
         assert!(find_orphans(data.path(), Path::new("/current"), &[]).is_empty());
-        assert_eq!(CENSUS_READ_DIRS.with(|count| count.get()), 1 + 3 * 4);
     }
     #[test]
     fn a_failed_relocation_step_leaves_the_source_and_retry_finishes() {

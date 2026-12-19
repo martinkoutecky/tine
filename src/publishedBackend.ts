@@ -327,6 +327,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async listSpellcheckDictionaries() {
       return [];
     },
+    async getSpellcheckLanguages() { return []; },
     async applySpellcheck() {},
     async setSystemBarAppearance() {},
     async closeGraphWindow() {},

@@ -95,6 +95,8 @@ pub struct Admission {
 pub struct Opened {
     /// The host's key for the page (its entry identity, A-H2).
     pub(crate) key: String,
+    /// The key's current graph-relative file path (`Spellings::spelling`).
+    pub(crate) path: String,
     /// The opened path names the key's entry under the shared entry-identity
     /// rule (B1): the window's text, read from that path, is the key's. False
     /// when the path only collides with a registered entry unproved (the
@@ -277,6 +279,8 @@ pub struct PageMail {
     pub(crate) session: u64,
     /// The page key.
     pub(crate) key: String,
+    /// The key's current graph-relative file path (`Spellings::spelling`).
+    pub(crate) path: String,
     /// The page's state, None once the host released it.
     pub(crate) page: Option<MailPage>,
     /// The answer to the window's latest request, if any.
@@ -1069,11 +1073,12 @@ impl PageHost {
                 if admitted.is_err() && !state.book.owned().contains(&held) {
                     writing.release_hold(&held);
                 }
-                admitted
+                admitted.map(|()| state.progress.host.fs.spelling(&held))
             });
         let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
-        admitted.map(|()| Opened {
+        admitted.map(|path| Opened {
             key,
+            path,
             baseline_entry,
         })
     }

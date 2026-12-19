@@ -88,7 +88,7 @@ fn has_real_user_data(dir: &Path) -> bool {
         || match listed(&dir.join("drafts-v2")) {
             Ok(Some(mut graphs)) => graphs.any(|graph| {
                 graph
-                    .and_then(|graph| crate::root_identity::census_empty(&graph.path()))
+                    .and_then(|graph| tine_store::drafts_dir_empty(&graph.path()))
                     .map_or(true, |empty| !empty)
             }),
             Ok(None) => false,

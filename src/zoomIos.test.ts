@@ -10,7 +10,7 @@ vi.mock("./backend", async (orig) => ({ ...(await orig<object>()), isTauri: () =
 vi.mock("./platform", () => ({ platformKind: () => Promise.resolve("ios") }));
 
 localStorage.setItem("logseq-claude.zoom", "1.25"); // read once at module load
-const { applyZoom } = await import("./zoom");
+const { applyZoom } = await import("./prefs/zoom");
 const { toasts, setToasts } = await import("./toasts");
 
 afterEach(() => {

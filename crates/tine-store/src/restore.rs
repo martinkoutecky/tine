@@ -313,7 +313,7 @@ impl Store {
         let graph = match self
             .graph
             .ensure_write_target(&root_path)
-            .and_then(|target| reserve_area(target, Path::new("logseq/.tine-trash")))
+            .and_then(|target| reserve_area(target, Path::new(crate::model::TRASH_REL)))
         {
             Ok(value) => value,
             Err(error) => return Err(fail("couldn't create restore recovery area", error, done)),
@@ -737,7 +737,7 @@ mod destination_tests {
         assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
         assert_eq!(names(&root.join("pages")), ["A.md"]);
         assert_eq!(names(&target), ["old.edn"]);
-        assert!(!root.join("logseq/.tine-trash").exists());
+        assert!(!root.join("logseq/.recycle").exists());
         store.close();
         drop(store);
         fs::remove_dir_all(base).unwrap();

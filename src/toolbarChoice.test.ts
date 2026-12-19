@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { decodeToolbarChoice, placeToolbarActions, saveToolbarChoice, toolbarActions } from "./toolbarChoice";
+import { decodeToolbarChoice, placeToolbarActions, saveToolbarChoice, toolbarActions } from "./prefs/toolbarChoice";
 
 // The browser mock loads on its first call; load it first, so a write the
 // previous test queued has landed before a test spies on the next one.
@@ -36,7 +36,7 @@ describe("device toolbar choice (#926)", () => {
     const api = backend();
     vi.doMock("./backend", () => ({ backend: () => api }));
     vi.resetModules();
-    const restarted = await import("./toolbarChoice");
+    const restarted = await import("./prefs/toolbarChoice");
     expect(restarted.toolbarChoice()).toBeNull();
     await restarted.initToolbarChoice();
     expect(restarted.toolbarChoice()).toEqual(choice);

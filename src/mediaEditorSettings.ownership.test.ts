@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { MEDIA_EDITORS } from "./mediaEditors";
-import { detectMediaEditorCommand, initMediaEditorSettings, mediaEditorCommand, resolveMediaEditorCommand, setMediaEditorCommand } from "./mediaEditorSettings";
+import { detectMediaEditorCommand, initMediaEditorSettings, mediaEditorCommand, resolveMediaEditorCommand, setMediaEditorCommand } from "./prefs/mediaEditorSettings";
 
 const editor = MEDIA_EDITORS.find((entry) => entry.detectable)!;
 

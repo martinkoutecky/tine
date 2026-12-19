@@ -15,7 +15,6 @@ const featureEntries = {
   },
   plugins: {
     grammar: ["packageIdentity\\.ts", "grammar\\.mjs"],
-    "style-shim": ["(?:customCss|lsShimInstall|themeGallery)\\.ts", "lsShim\\.ts"],
   },
 };
 
@@ -34,11 +33,32 @@ module.exports = {
       to: { path: "^src/document/", pathNot: "^src/document/index\\.ts$" },
     },
     {
-      name: "prefs-index-only",
-      comment: "src/prefs is entered through src/prefs/index.ts only (tests and mocks excepted)",
+      name: "prefs-entry-only",
+      comment: "src/prefs is entered through index, state, themes, settingsForm, cssEditor, smoothScroll or WindowOverlays views only (tests, test setup and mocks excepted)",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/prefs/", pathNot: "^src/prefs/index\\.ts$" },
+      from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/", pathNot: "^src/prefs/(?:(?:index|state|themes|settingsForm|cssEditor|smoothScroll)\\.ts|view/(?:Settings|CssEditor)\\.tsx)$" },
+    },
+    {
+      name: "prefs-settings-overlays-only",
+      comment: "Settings (lazy chunk) and CssEditor (app overlay) are mounted only by WindowOverlays",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/view/(?:Settings|CssEditor)\\.tsx$" },
+    },
+    {
+      name: "prefs-css-editor-only",
+      comment: "src/prefs/cssEditor.ts imports graph/ui and stays out of prefs/themes so Quick Capture does not load graph state",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|keybindings)\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/cssEditor\\.ts$" },
+    },
+    {
+      name: "prefs-smooth-scroll-only",
+      comment: "src/prefs/smoothScroll.ts pulls lenis and stays out of prefs/state so Quick Capture does not load it",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/App\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/smoothScroll\\.ts$" },
     },
     {
       name: "navigation-index-only",
@@ -144,7 +164,7 @@ module.exports = {
       {
         name: `${folder}-settings-views-only`,
         severity: "error",
-        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/prefs/view/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
         to: { path: `^src/${folder}/settingsViews\\.ts$` },
       },
       // Lower-level callers keep their existing dependency without loading feature views.
@@ -198,10 +218,17 @@ module.exports = {
     },
     {
       name: "prefs-leaf",
-      comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
+      comment: "src/prefs/{index,settingsFile}.ts stay a strict leaf (only toasts and i18n) so backend/publishedBackend can import them without cycles",
       severity: "error",
-      from: { path: "^src/prefs/", pathNot: "\\.test\\." },
-      to: { pathNot: ["^src/prefs/", "^src/toasts\\.ts$", "^src/i18n/"] },
+      from: { path: "^src/prefs/(?:index|settingsFile)\\.ts$" },
+      to: { pathNot: ["^src/prefs/(?:index|settingsFile)\\.(?:ts|json)$", "^src/toasts\\.ts$", "^src/i18n/"] },
+    },
+    {
+      name: "prefs-controllers-clean",
+      comment: "Non-view modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
+      severity: "error",
+      from: { path: "^src/prefs/", pathNot: ["^src/prefs/view/", "\\.test\\."] },
+      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/(?:shortcutKey|keybindings|editorController)\\.ts$" },
     },
   ],
   options: {

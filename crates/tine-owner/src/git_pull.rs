@@ -35,7 +35,6 @@ use std::sync::{Arc, Mutex};
 use tine_store::WriteEngine;
 
 use git2::{Delta, FileMode, ObjectType, Oid};
-use tine_base::format::Format;
 use tine_names::{FileId, PageId};
 use tine_store::{
     ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,
@@ -281,6 +280,7 @@ pub fn defers_autocommit(repo: &Repo) -> bool {
         // not the pull's paths: the pull leaves them out of `H` and `U`.
         if path.ends_with('/')
             || git_autocommit::tine_own(path.as_bytes())
+            || git_autocommit::new_trash(path.as_bytes(), entry.status())
             || git_autocommit::syncthing_temp(path.as_bytes())
         {
             continue;
@@ -1183,7 +1183,8 @@ fn plan_rename(
     let mut op = tx.plan().map_err(|why| planned(why, &new.path))?;
     if new.blob != old.blob {
         let bytes = blob(new.blob)?;
-        page_input(&new.path, &bytes)?;
+        tine_store::parsed_text::admit_bytes(&bytes, &FileId::from(new.path.clone()))
+            .map_err(|e| refused(&new.path, e.to_string()))?;
         for (_, effect, _) in &mut op.pages {
             if let HostEffect::Write(receiver) = effect {
                 *receiver = bytes.into();
@@ -1193,25 +1194,6 @@ fn plan_rename(
     }
     op.policy = Input::Refuse;
     Ok(op)
-}
-
-/// The page input checks `PagePlan::create` runs, for a renamed page's new
-/// bytes (the move's receiver has no step of its own).
-fn page_input(path: &str, bytes: &[u8]) -> Result<(), PullOutcome> {
-    let bad = |why: &str| refused(path, why.to_string());
-    if bytes.len() as u64 > tine_store::PARSE_INPUT_MAX_BYTES {
-        return Err(bad("the page is over the 64 MiB limit"));
-    }
-    let text = std::str::from_utf8(bytes).map_err(|_| bad("the page is not UTF-8 text"))?;
-    if !tine_store::parse_input_depth_within_limit(text) {
-        return Err(bad("the outline nests over 128 levels"));
-    }
-    if Format::from_path(Path::new(path)) == Format::Org
-        && !tine_text::org::headline_levels_within_limit(text, 128)
-    {
-        return Err(bad("the Org headlines nest over 128 levels"));
-    }
-    Ok(())
 }
 
 fn host_apply(slot: &dyn WorkerBinding, op: HostOp) -> Result<(), PullOutcome> {
@@ -1300,12 +1282,9 @@ fn barrier(slot: &dyn WorkerBinding, root: &Path, changes: &[Change]) -> std::io
         }
     }
     if trash {
-        let base = root.join("logseq/.tine-trash");
-        for kind in ["pages", "journals", "assets", "conflicts", "other"] {
-            let dir = base.join(kind);
-            if dir.is_dir() {
-                folders.insert(dir);
-            }
+        let dir = root.join("logseq/.recycle");
+        if dir.is_dir() {
+            folders.insert(dir);
         }
     }
     // A filesystem without directory sync is the store's weak witness,

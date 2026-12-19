@@ -16,11 +16,11 @@ import { clearOnBindingInvalidated } from "./binding";
 import { pushToast } from "./toasts";
 import type { LastAttempt } from "./ipc.gen";
 
-/** Which lines one setup event names: the notice's `which` variant. */
-export function ignoreLines(last: LastAttempt | undefined): "syncthing" | "tine" | "both" {
-  const lines = last?.gitignore_lines ?? [];
-  const tine = lines.includes("logseq/.tine-*");
-  return tine && lines.includes(".syncthing.*") ? "both" : tine ? "tine" : "syncthing";
+/** Which lines one setup event names, straight from the backend's `gitignore_lines`. */
+export function ignoreLines(attempt: LastAttempt | undefined) {
+  const list = attempt?.gitignore_lines?.length ? attempt.gitignore_lines : [".syncthing.*"];
+  const syncthing = list.includes(".syncthing.*"), own = list.some((line) => line !== ".syncthing.*");
+  return { which: syncthing && own ? "both" : own ? "tine" : "syncthing", count: list.length, init: list.slice(0, -1).join(", "), last: list[list.length - 1] };
 }
 
 const shown = new Set<string>();
@@ -47,12 +47,12 @@ export async function maybeShowGitIgnoreNotice(
     }
     if (last?.gitignore_added) {
       shown.add(root);
-      pushToast(msg("git-settings-ignore-added", { path: last.gitignore_added, which: ignoreLines(last) }), "info", { sticky: true });
+      pushToast(msg("git-settings-ignore-added", { path: last.gitignore_added, ...ignoreLines(last) }), "info", { sticky: true });
       return;
     }
     if (last?.gitignore_failed) {
       shown.add(root);
-      pushToast(msg("git-settings-ignore-failed", { which: ignoreLines(last) }), "info", { sticky: true });
+      pushToast(msg("git-settings-ignore-failed", ignoreLines(last)), "info", { sticky: true });
       return;
     }
   }

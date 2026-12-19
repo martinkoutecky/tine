@@ -731,16 +731,11 @@ fn reserve_publish_recovery(graph: &Graph, root: &Dir) -> io::Result<PublishReco
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
     static SEQ: AtomicU64 = AtomicU64::new(0);
-    let recovery_rel = Path::new("logseq").join(".tine-trash").join("conflicts");
-    let recovery = graph.ensure_write_target(&graph.root.join(&recovery_rel))?;
-    root.create_dir_all(&recovery_rel)?;
-    let recovery_root = root.open_dir(&recovery_rel)?;
-    for rel in [
-        "logseq/.tine-trash/conflicts",
-        "logseq/.tine-trash",
-        "logseq",
-        "",
-    ] {
+    let recovery_rel = Path::new(crate::model::TRASH_REL);
+    let recovery = graph.ensure_write_target(&graph.root.join(recovery_rel))?;
+    root.create_dir_all(recovery_rel)?;
+    let recovery_root = root.open_dir(recovery_rel)?;
+    for rel in [crate::model::TRASH_REL, "logseq", ""] {
         tine_files::directory_durability::sync_directory_entry(&graph.root.join(rel))?;
     }
     let stamp = SystemTime::now()
@@ -1109,7 +1104,7 @@ mod tests {
             fs::read_to_string(outside.join("previous")).unwrap(),
             "outside sentinel"
         );
-        let conflicts = base.join("logseq/.tine-trash/conflicts");
+        let conflicts = base.join("logseq/.recycle");
         assert!(fs::read_dir(conflicts)
             .unwrap()
             .flatten()

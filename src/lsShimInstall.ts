@@ -1,5 +1,3 @@
-import { ensureLsShimStyle } from "./plugins/lsShim";
-import { ensureThemeStyle } from "./themeGallery";
-
+import { ensureLsShimStyle, ensureThemeStyle } from "./prefs/themes";
 ensureLsShimStyle();
 ensureThemeStyle();

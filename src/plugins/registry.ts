@@ -16,9 +16,7 @@ import {
   type PluginPlatform,
 } from "./manifest";
 import { pluginManager } from "./manager";
-import { SUPPORTED_THEME_API_VERSIONS, parseThemeManifest, type ThemeApiVersion } from "../themes/manifest";
-import { applyThemeRevocations, installThemePackage, themeVersionIsRevoked } from "../themes/manager";
-import { reapplyThemeSelection } from "../themeGallery";
+import { SUPPORTED_THEME_API_VERSIONS, parseThemeManifest, type ThemeApiVersion, applyThemeRevocations, installThemePackage, themeVersionIsRevoked, reapplyThemeSelection } from "../prefs/themes";
 import { pushToast } from "../toasts";
 
 export const COMMUNITY_REGISTRY_URL =

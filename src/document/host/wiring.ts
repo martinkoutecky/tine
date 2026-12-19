@@ -152,7 +152,7 @@ const documentPort: DocumentPort = {
       speculation.set(name, dto ?? { ...emptyPage(name, page?.kind ?? "page"), rev: null });
       return;
     }
-    installPageContent(name, dto, client?.keyOf(name));
+    installPageContent(name, dto, client?.pathOf(name));
   },
   holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
@@ -183,12 +183,13 @@ function admittedText(key: string, dto: PageDto): void {
   const name = client?.nameOfKey(key) ?? dto.name;
   const page = loadedPage(name);
   if (!page) return;
-  if (!page.id) {
-    setPageId(name, key);
+  const path = client?.pathOfKey(key);
+  if (!page.id && path) {
+    setPageId(name, path);
     inventoryPending = true;
   }
   if (dto.pre_block) adoptFoldedPageHeader(name, dto.pre_block);
-  queueMicrotask(() => void settleTitleIdentity(name, key, dto));
+  if (path) queueMicrotask(() => void settleTitleIdentity(name, path, dto));
 }
 
 // ------------------------------------------------------------------ lifecycle
@@ -827,7 +828,7 @@ export async function createPage(name: string, dto: PageDto,
     throw new Error(refusal ? (message ? renderEnglish(message) : (typeof refusal === "string" ? refusal : refusal.reason))
       : `Couldn't save “${name}”.`);
   }
-  if (pageInstanceGeneration(name) === generation && loadedPage(name) && !loadedPage(name)!.id) setPageId(name, created.key);
+  if (pageInstanceGeneration(name) === generation && loadedPage(name) && !loadedPage(name)!.id) setPageId(name, created.path);
   // Readers follow the create's precise publication summary through the
   // host-mail data revision, as for any save (D-20261102-PERF row 3).
   bumpPageInventoryRev();

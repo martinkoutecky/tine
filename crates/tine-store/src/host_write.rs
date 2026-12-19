@@ -193,6 +193,14 @@ pub fn operation(
     })
 }
 
+/// Canonical recovery guidance when a rename's file-spelling step may already
+/// have completed while its text write is unconfirmed (GS1).
+pub fn spelling_incomplete(refusal: &ApplyRefusal) -> Option<&'static str> {
+    matches!(refusal, ApplyRefusal::SpellingIncomplete).then_some(
+        "The file name may already be changed; the text change is not confirmed. Save or discard any pending edits, then open Rename and rename again to the intended name. If the page already shows that name, check its text before retrying. If the page is missing, reopen the graph: Tine finishes the rename when it opens.",
+    )
+}
+
 fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
     let error = |kind, message: String| io::Error::new(kind, message);
     match refusal {
@@ -204,9 +212,15 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
                 capitalized(what)
             ),
         ),
-        ApplyRefusal::Unsaved { participant, spelling } => io::Error::new(
+        ApplyRefusal::Unsaved {
+            participant,
+            spelling,
+        } => io::Error::new(
             io::ErrorKind::WouldBlock,
-            FeatureRefusal::Unsaved { participant, spelling },
+            FeatureRefusal::Unsaved {
+                participant,
+                spelling,
+            },
         ),
         // Another operation, a rename or a path lock held the
         // pages past OPERATION_WAIT, or a rename held them past a flush's
@@ -216,10 +230,9 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
             io::ErrorKind::Other,
             format!("Tine could not run {what}; nothing changed."),
         ),
-        ApplyRefusal::DraftFailed => io::Error::new(
-            io::ErrorKind::Other,
-            FeatureRefusal::DraftFailed(what),
-        ),
+        ApplyRefusal::DraftFailed => {
+            io::Error::new(io::ErrorKind::Other, FeatureRefusal::DraftFailed(what))
+        }
         ApplyRefusal::Unwritten(page) => error(
             io::ErrorKind::WouldBlock,
             format!(
@@ -238,9 +251,9 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
             io::ErrorKind::TimedOut,
             format!("Couldn't confirm {what} yet; Tine keeps trying to finish it."),
         ),
-        ApplyRefusal::SpellingIncomplete => error(
+        refusal @ ApplyRefusal::SpellingIncomplete => error(
             io::ErrorKind::TimedOut,
-            "The file name may already be changed; the text change is not confirmed. Save or discard any pending edits, then open Rename and rename again to the intended name. If the page already shows that name, check its text before retrying. If the page is missing, reopen the graph: Tine finishes the rename when it opens.".into(),
+            spelling_incomplete(&refusal).unwrap_or_default().into(),
         ),
     }
 }

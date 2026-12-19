@@ -167,6 +167,7 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
     PageMail {
         session: facts.session,
         key,
+        path: facts.spelling,
         page,
         answer,
         notice: MailNotice {

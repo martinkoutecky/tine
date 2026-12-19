@@ -4,6 +4,7 @@ import { App } from "./App";
 import { installWorkspaceWindowSession, restoreSession } from "./navigation";
 import { initParser } from "./render/parse";
 import { applyTheme, applyAccent } from "./ui";
+import { applyAuthorMarks } from "./prefs/state";
 import { pushToast } from "./toasts";
 import { startCommunityExtensions } from "./plugins";
 import { backend, isTauri } from "./backend";
@@ -64,6 +65,7 @@ installMiddleClickPasteGuard();
 if (!isPublishedExport()) installRenderStallMonitor(target => textFieldOf(target) !== null);
 applyTheme();
 applyAccent();
+applyAuthorMarks();
 // Workspace windows (desktop): wired before the session restore reopens them.
 installWorkspaceWindowShell(renderWorkspaceWindowShell);
 if (!isPublishedExport()) installWorkspaceWindows(installWorkspaceWindowSession);
