@@ -12,7 +12,8 @@ afterEach(() => { setAudioPlayer(null); document.body.innerHTML = ""; vi.restore
 it.each(["inline-audio", "inline-video", "overlay"])("%s fallback uses the shared wasm MIME answer", async surface => {
   const blobs: Blob[] = [];
   vi.stubGlobal("URL", { createObjectURL: (blob: Blob) => { blobs.push(blob); return "blob:fallback"; }, revokeObjectURL: vi.fn() });
-  const mime = vi.spyOn(wasm, "mime_from_path").mockReturnValue("fixture/shared-answer");
+  const shared = surface === "inline-video" ? "video/fixture-shared-answer" : "audio/fixture-shared-answer";
+  const mime = vi.spyOn(wasm, "mime_from_path").mockReturnValue(shared);
   vi.spyOn(backend(), "streamAsset").mockResolvedValue("asset://stream");
   vi.spyOn(backend(), "readAsset").mockResolvedValue(new Uint8Array([1]));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -26,7 +27,7 @@ it.each(["inline-audio", "inline-video", "overlay"])("%s fallback uses the share
     await vi.waitFor(() => expect(root.querySelector("audio, video")?.getAttribute("src")).toBe("asset://stream"));
     root.querySelector("audio, video")!.dispatchEvent(new Event("error"));
     await vi.waitFor(() => expect(blobs).toHaveLength(1));
-    expect(blobs[0].type).toBe("fixture/shared-answer");
+    expect(blobs[0].type).toBe(shared);
     expect(mime).toHaveBeenCalledWith(`nested/track.${ext}`);
   } finally { dispose(); }
 });

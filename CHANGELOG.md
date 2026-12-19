@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Copying blocks or inserting a template now strips `custom_id` / `:CUSTOM_ID:` alongside `id` (leaving `custom-id` intact, as Logseq does), and page rename leaves formatted file-link labels (such as `[**Old**](file:x.md)`) untouched to match backlinks.
 - Opening a Markdown page whose first childless bullet is `- title:: …` (with no `id::`) now resolves that title on cold open, matching save-time promotion.
 - Saving edits to mixed-line-ending Markdown files now pairs surviving lines by content so untouched lines keep their original line endings and continuation layout.
+- Native asset serving recognizes `.flv`, `.avi`, and `.wma` with their media MIME types via the shared Rust media table.
+- Bare web `.ico` and `.apng` URLs in blocks render as images instead of links.
 - Journals opens immediately without waiting for the default daily journal template; the template now waits for the graph's reconciled disk view (so edits made while Tine was closed take effect), applies once to an empty today even if you navigate away or add the template file after launch, and skips applying if you begin typing into today before the graph finishes loading so your notes are never overwritten.
 - Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.

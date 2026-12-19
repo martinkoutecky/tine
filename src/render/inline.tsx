@@ -14,7 +14,7 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { isPdfTarget, mediaKind } from "../media";
+import { isPdfTarget } from "../media";
 import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
@@ -427,12 +427,12 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   const bareWeb = web && webUrlPrefix(s.full.trimStart());
   if ((s.image && (relative || web)) || bareWeb) {
     const path = assetTarget ?? ("path" in route ? route.path : "");
-    const kind = mediaKind(path);
+    const mime = mime_from_path(path);
     const { width, height } = parseImageMetaBrace(s.metadata);
     const alt = () => s.image ? flat() ?? "" : "";
-    if (kind === "video" || kind === "audio")
-      return { kind: "media", dest, props: { source, kind, alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
-    if (kind === "image" || (s.image && !isPdfTarget(path || dest)))
+    if (mime.startsWith("video/") || mime.startsWith("audio/"))
+      return { kind: "media", dest, props: { source, kind: mime.startsWith("video/") ? "video" : "audio", alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
+    if (mime.startsWith("image/") || (s.image && !isPdfTarget(path || dest)))
       return { kind: "image", props: { source, alt: alt(), width, height, token, spanAttrs } } as const;
   }
   return { kind: "anchor", file, dest, decision, assetTarget, label, spanAttrs } as const;

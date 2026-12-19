@@ -82,8 +82,8 @@ export function parseDelimitedText(text: string, kind?: DelimitedKind): TsvMatri
   return text.includes("\t") ? parseTsv(text) : parseCsv(text);
 }
 
+export const tsvCell = (cell: string | null | undefined): string => String(cell ?? "").replace(/[\t\r\n]+/g, " ");
+
 export function serializeTsv(rows: readonly (readonly (string | null | undefined)[])[]): string {
-  return rows
-    .map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t"))
-    .join("\n");
+  return rows.map((row) => row.map(tsvCell).join("\t")).join("\n");
 }
