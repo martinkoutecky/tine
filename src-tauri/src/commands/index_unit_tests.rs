@@ -2469,10 +2469,10 @@ mod harness {
         let mut cases: Vec<Value> = Vec::new();
 
         // A1c: served checkpoint with disk edited while closed (warm_done=true;
-        // A1a/A1b race-hold variants leave with Phase A, C2793; A1c must match develop).
+        // named list_templates waits for Ready so disk wins over the checkpoint).
         record_a1_variant(&mut cases, "A1c", None, true, wait_window);
 
-        // A2 (D-FT: settled templates before any view).
+        // A2: named templates wait for Ready rather than scanning files before a view.
         record_a2_fixture(&mut cases, "mock", &mock_graph, &["Absent"], wait_window);
         record_a2_fixture(
             &mut cases,

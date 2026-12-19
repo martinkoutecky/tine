@@ -228,9 +228,10 @@ fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
 }
 
 /// Which journal files share a day, and a graph-text file's stem, are answered
-/// once, in `tine_store::file_kind`. The duplicate-day listing,
-/// the filename migration and the daily template ask it, and the migration and
-/// the conflict listings take their stems from it.
+/// once, in `tine_store::file_kind`. The duplicate-day listing and the
+/// filename migration ask it, and the migration and conflict listings take
+/// their stems from it. Templates read the loaded view and do not scan journal
+/// files themselves.
 #[test]
 fn ops11_shared_days_and_stems_ask_file_kind() {
     let _integration_guard = crate::integration_lock();
@@ -239,7 +240,6 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
     for file in [
         "crates/tine-pagehost/src/journals.rs",
         "crates/tine-ops/src/journals.rs",
-        "crates/tine-ops/src/templates.rs",
     ] {
         let source = read(file);
         assert!(
@@ -249,6 +249,13 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
             "I-12: {file} counts shared journal days itself; exemplar tine_store::file_kind::journal_files_sharing_days"
         );
     }
+    let templates = read("crates/tine-ops/src/templates.rs");
+    assert!(
+        !templates.contains("per_day")
+            && !templates.contains(".or_default().push(entry)")
+            && !templates.contains("journal_files_sharing_days"),
+        "I-12: crates/tine-ops/src/templates.rs reads the loaded view and must not count shared journal days itself"
+    );
     for file in [
         "crates/tine-ops/src/journals.rs",
         "crates/tine-pagehost/src/conflicts.rs",

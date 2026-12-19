@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Journals opens immediately without waiting for the default daily journal template; the template now waits for the graph's reconciled disk view (so edits made while Tine was closed take effect), applies once to an empty today even if you navigate away or add the template file after launch, and skips applying if you begin typing into today before the graph finishes loading so your notes are never overwritten.
 - Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.

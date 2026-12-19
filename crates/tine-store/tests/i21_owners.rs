@@ -248,17 +248,6 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         "ConcordLedger Drop (channel close) or weak GraphSlot teardown",
         "detached worker; app exit waits up to shared EXIT_DRAIN_BUDGET via drain_all_for_exit and channel close ends rx.recv()",
     ),
-    (
-        "src-tauri/src/commands/templates.rs",
-        "spawn_blocking(",
-        // BqbeQ (checkpoint, under review): the named daily-template lookup
-        // races the graph wait against the file lookup; the answer job is
-        // awaited, the file job stops between files once the graph arrives,
-        // and the graph job can outlive the command until the load completes.
-        3,
-        "answer job: command future; file job: graph-arrived flag; graph job: load completion or Store close ends whole_graph()",
-        "answer job awaited; file and graph jobs detached, each sends one message on a channel the answer job may have dropped",
-    ),
 ];
 
 fn counts(sources: &[(String, String)]) -> BTreeMap<(String, String), usize> {

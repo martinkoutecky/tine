@@ -150,6 +150,18 @@ function shown(): number {
   return dayKey();
 }
 
+/** Run `onDay` whenever the window's active calendar day advances (midnight or
+ * wake from sleep). Call inside a Solid reactive root; O(1). */
+export function onDayRollover(onDay: () => void): void {
+  let day = untrack(shown);
+  createEffect(() => {
+    const today = shown();
+    if (today === day) return;
+    day = today;
+    onDay();
+  });
+}
+
 /** The day a query view asks its question for, part of its run key (card
  * hB3Lv8). `day` starts at today; `follow(asOfDay)` moves it to the current day
  * only when the answer on screen (the backend's `as_of_day`) was resolved for
