@@ -163,11 +163,11 @@ impl Drop for HarnessEnv {
 }
 
 fn measure<T>(root: &Path, f: impl FnOnce() -> T) -> (T, u64, u64, u64) {
-    let trash_before = count_files_under(&root.join("logseq/.tine-trash"));
+    let trash_before = count_files_under(&root.join("logseq/.recycle"));
     tine_base::cost_counters::reset();
     let out = f();
     let snap = tine_base::cost_counters::snapshot();
-    let trash_after = count_files_under(&root.join("logseq/.tine-trash"));
+    let trash_after = count_files_under(&root.join("logseq/.recycle"));
     let plan_walks = if snap.readdir > 0 || snap.listing_stamps > 0 {
         1
     } else {
@@ -836,7 +836,7 @@ fn run_once() -> Value {
         let (op, parses, walks, trash_added) =
             measure(&root, || host.delete(session, &id, Some(b"- external\n")));
         let kept = std::fs::read(root.join("pages/a.md")).ok().as_deref() == Some(b"- external\n");
-        let total_trash = count_files_under(&root.join("logseq/.tine-trash"));
+        let total_trash = count_files_under(&root.join("logseq/.recycle"));
         cases.insert(
             "A8_unowned_conflicted::host".to_owned(),
             json!({

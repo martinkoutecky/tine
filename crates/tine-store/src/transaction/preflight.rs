@@ -13,7 +13,7 @@ impl<'a> PagePlan<'a> {
             .map_err(|error| match error {
                 StoreError::InvalidTarget(message) => Why::Refused(Refusal::InvalidTarget(message)),
                 StoreError::Io(error)
-                    if file.as_str().starts_with("logseq/.tine-trash/")
+                    if crate::model::is_trash_rel(file.as_str())
                         && error.kind() == io::ErrorKind::NotADirectory =>
                 {
                     let target = self.store.graph.root.join(file.as_str());
@@ -241,9 +241,8 @@ impl<'a> PagePlan<'a> {
                 })
             }
             Step::Create { file, content } => {
-                if file.as_str().starts_with("logseq/.tine-trash/")
-                    || file.as_str().starts_with("logseq/.tine-")
-                {
+                // Logseq's `logseq/.recycle` takes a pull's files as develop did (review 1665982ce F1).
+                if file.as_str().starts_with("logseq/.tine-") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 self.path(file)?;
@@ -286,7 +285,9 @@ impl<'a> PagePlan<'a> {
                     .file_id(*area, &first)
                     .map_err(|_| Why::Refused(Refusal::InvalidTarget(first.clone())))?;
                 if *area == Area::Trash
-                    || (*area == Area::Meta && file.as_str().contains("/.tine-"))
+                    || (*area == Area::Meta
+                        && (crate::model::is_trash_rel(file.as_str())
+                            || file.as_str().contains("/.tine-")))
                 {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }

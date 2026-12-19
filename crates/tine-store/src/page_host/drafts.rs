@@ -289,14 +289,14 @@ pub(super) fn encode_marker(marker: &Marker) -> Vec<u8> {
     seal(MARKER, marker)
 }
 
-/// A marker names one file directly inside the trash directory, or it is
-/// malformed and quarantined, never acted on.
+/// A marker names a non-empty page and payload; `HostIo::valid_trash_payload`
+/// validates the payload's layout before recovery acts on it.
 pub(super) fn decode_marker(bytes: &[u8]) -> Result<Marker, ()> {
     let marker: Marker = open(MARKER, bytes)?;
-    let mut parts = std::path::Path::new(&marker.payload).components();
-    match (parts.next(), parts.next()) {
-        (Some(std::path::Component::Normal(_)), None) if !marker.page.is_empty() => Ok(marker),
-        _ => Err(()),
+    if marker.page.is_empty() || marker.payload.is_empty() {
+        Err(())
+    } else {
+        Ok(marker)
     }
 }
 

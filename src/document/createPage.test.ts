@@ -132,7 +132,7 @@ describe("createPage refusal families", () => {
       queueMicrotask(() => host.deliver({ key, page: { version: 2, conflict: false, risk: false,
         disk: { kind: "file", rev: "on-disk" }, text: { kind: "page", dto: { ...dto(), rev: "on-disk" } } },
       answer: { id, version: 2, took: false, outcome: { kind: "applied" } } }));
-      return { key, baselineEntry: true };
+      return { key, path: key, baselineEntry: true };
     });
     const submit = vi.spyOn(backend(), "pageSubmit");
     const error = await createPage("New", dto()).catch((e: unknown) => e);

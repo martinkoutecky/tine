@@ -180,9 +180,10 @@ fn guarded_trash_recovers_bytes_from_the_configured_directory_bucket() {
         let [StepResult::Trashed { trashed, .. }] = steps.as_slice() else {
             panic!("{directory:?}: {steps:?}");
         };
+        let _ = bucket;
         assert_eq!(
             trashed.as_str().rsplit_once('/').unwrap().0,
-            format!("logseq/.tine-trash/{bucket}"),
+            "logseq/.recycle",
             "{directory:?}"
         );
         assert!(f.bytes(source).is_none());
@@ -598,7 +599,7 @@ fn read_only_expectation_conflict_refuses_before_writing() {
     ));
     assert!(f.bytes("assets/created.bin").is_none());
     assert_eq!(f.bytes("assets/sidecar.edn").unwrap(), b"external stage-2");
-    assert!(!f.root.join("logseq/.tine-trash").exists());
+    assert!(!f.root.join("logseq/.recycle").exists());
 }
 
 #[cfg(feature = "test-faults")]
@@ -620,7 +621,7 @@ fn replace_race_keeps_external_bytes_live_and_base_in_recovery() {
         f.bytes("assets/a.bin").unwrap(),
         b"external after temp sync"
     );
-    let mut copies = fs::read_dir(f.root.join("logseq/.tine-trash/conflicts")).unwrap();
+    let mut copies = fs::read_dir(f.root.join("logseq/.recycle")).unwrap();
     assert_eq!(
         fs::read(copies.next().unwrap().unwrap().path()).unwrap(),
         b"old"
@@ -651,12 +652,16 @@ fn trash_race_moves_the_external_bytes_back() {
     ));
     assert!(rollback.undo_failed.is_empty());
     assert_eq!(f.bytes("assets/a.bin").unwrap(), b"external");
-    assert_eq!(
-        fs::read_dir(f.root.join("logseq/.tine-trash/assets"))
-            .unwrap()
-            .count(),
-        0
-    );
+    let copies: Vec<_> = fs::read_dir(f.root.join("logseq/.recycle"))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert_eq!(copies.len(), 1);
+    assert!(copies[0]
+        .file_name()
+        .to_string_lossy()
+        .contains("__tx-old__"));
+    assert_eq!(fs::read(copies[0].path()).unwrap(), b"old");
 }
 
 #[cfg(all(feature = "test-faults", unix))]
@@ -777,7 +782,7 @@ fn step_successes_and_noop() {
         .trash(&delete, f.rev(&delete), crate::TrashIf::Any);
     match &committed(tx.commit())[0] {
         StepResult::Trashed { trashed, .. } => {
-            assert!(trashed.as_str().starts_with("logseq/.tine-trash/assets/"));
+            assert!(trashed.as_str().starts_with("logseq/.recycle/"));
             assert_eq!(f.bytes(trashed.as_str()).unwrap(), b"delete me");
         }
         other => panic!("{other:?}"),
@@ -828,14 +833,12 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
     ));
-    let tx = f
+    // A move into Tine's own folders cannot be planned: `file_id` refuses the path. A move into
+    // Logseq's `.recycle` is admitted, as on develop (review 1665982ce F1).
+    assert!(f
         .store
-        .transaction(Some(crate::EditKind::ReplacePage))
-        .move_file(&x, f.rev(&x), &f.id(Area::Trash, "assets/illegal"), None);
-    assert!(matches!(
-        refused(tx.commit()).0,
-        Why::Refused(Refusal::InvalidTarget(_))
-    ));
+        .file_id(Area::Meta, ".tine-trash/assets/illegal")
+        .is_err());
     let tx = f
         .store
         .transaction(Some(crate::EditKind::ReplacePage))
@@ -845,6 +848,7 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         Why::Refused(Refusal::InvalidTarget(_))
     ));
     assert!(f.store.file_id(Area::Meta, ".tine-trash/forged").is_err());
+    assert!(f.store.file_id(Area::Meta, ".recycle/forged").is_err());
     f.put("logseq/config.edn", b"{}\n");
     let config = f.id(Area::Meta, "config.edn");
     let tx = f
@@ -1453,7 +1457,7 @@ fn unchanged_move_is_a_rename_without_trash_copy() {
     assert!(matches!(&steps[0], StepResult::Moved { to, .. } if *to == b));
     assert!(f.bytes("assets/A.md").is_none());
     assert_eq!(f.bytes("assets/B.md").unwrap(), b"- a\n");
-    assert!(!f.root.join("logseq/.tine-trash").exists());
+    assert!(!f.root.join("logseq/.recycle").exists());
 }
 
 #[cfg(feature = "test-faults")]
@@ -1630,7 +1634,7 @@ fn trash_into_new_directories_syncs_every_created_entry() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let f = Fixture::with_watch(WatchMode::Notify, &[("assets/clip.bin", b"only copy")]);
     let clip = f.id(Area::Assets, "clip.bin");
-    assert!(!f.root.join("logseq/.tine-trash").exists());
+    assert!(!f.root.join("logseq/.recycle").exists());
     tine_files::directory_durability::take_synced_directories();
     let tx = f
         .store

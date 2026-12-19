@@ -78,8 +78,8 @@ conflict-bar-unsaved-notice =
        *[other] <strong>«{ $name }» روی دیسک تغییر کرد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
     }
 conflict-overview-orphan-source = رونوشت همگام‌سازی · { $tag } · صفحه‌اش دیگر وجود ندارد
-conflict-overview-discard-confirmation = رونوشت تعارض «{ $name }» دور انداخته شود؟{ "\u000A\u000A" }به logseq/.tine-trash می‌رود (قابل بازیابی). «{ $page }» کنونی همان‌طور می‌ماند.
-conflict-resolution-trash-confirmation = فایل روزنوشت «{ $name }» به زباله‌دان برود؟{ "\u000A\u000A" }تکرار فایل دیگری برای همان روز است. به logseq/.tine-trash می‌رود (قابل بازیابی).
+conflict-overview-discard-confirmation = رونوشت تعارض «{ $name }» دور انداخته شود؟{ "\u000A\u000A" }به logseq/.recycle می‌رود (قابل بازیابی). «{ $page }» کنونی همان‌طور می‌ماند.
+conflict-resolution-trash-confirmation = فایل روزنوشت «{ $name }» به زباله‌دان برود؟{ "\u000A\u000A" }تکرار فایل دیگری برای همان روز است. به logseq/.recycle می‌رود (قابل بازیابی).
 conflict-resolution-count = { NUMBER($count, useGrouping: 0) } تعارض
 conflict-resolution-base-suggestions = { $base } (برای پیشنهادها به کار رفت)
 conflict-resolution-suggested-summary = { $suggested } از { $total } از روی آخرین نسخهٔ توافق‌شده از پیش انتخاب شد؛ بررسی و تأیید کنید.

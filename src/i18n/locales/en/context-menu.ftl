@@ -67,8 +67,8 @@ context-menu-ui-couldn-t-save-its-on-disk-file-was-not = Couldn't save “{ $nam
 context-menu-ui-has-an-unresolved-save-conflict-this-is-the-file = “{ $name }” has an unresolved save conflict — this is the file as it stands on disk. Your unsaved changes stay in Tine until you resolve it.
 context-menu-ui-delete-the-file-moves-to-the-graph-s-tine =
     { $unsaved ->
-        [discard] Delete "{ $name }"? The file moves to the graph's .tine-trash folder. Your unsaved changes to it are discarded too.
-       *[none] Delete "{ $name }"? The file moves to the graph's .tine-trash folder.
+        [discard] Delete "{ $name }"? The file moves to the graph's .recycle folder. Your unsaved changes to it are discarded too.
+       *[none] Delete "{ $name }"? The file moves to the graph's .recycle folder.
     }
 context-menu-ui-deleted = Deleted “{ $name }”
 context-menu-ui-open = Open

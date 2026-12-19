@@ -67,15 +67,15 @@ fn roots(text: &str) -> Vec<String> {
 }
 
 fn marker_copies(root: &Path, name: &str) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(root.join("logseq/.tine-trash/conflicts")) else {
+    let Ok(entries) = fs::read_dir(root.join("logseq/.recycle")) else {
         return Vec::new();
     };
     entries
         .flatten()
         .filter(|e| {
-            e.file_name()
-                .to_string_lossy()
-                .ends_with(&format!("__markers__{name}"))
+            let file = e.file_name();
+            let file = file.to_string_lossy();
+            file.contains("__markers__") && file.ends_with(&format!("_{name}"))
         })
         .map(|e| fs::read_to_string(e.path()).unwrap())
         .collect()
@@ -185,7 +185,7 @@ fn conflict_queue_derives_both_artifact_sources_and_survives_a_restart() {
         fs::read_to_string(root.join("pages/Merged.md")).unwrap(),
         DIFF3
     );
-    assert!(!root.join("logseq/.tine-trash").exists());
+    assert!(!root.join("logseq/.recycle").exists());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -316,7 +316,7 @@ fn resolving_markers_stages_the_preresolution_file_in_recoverable_trash() {
     )
     .unwrap_err();
     assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
-    assert!(!root2.join("logseq/.tine-trash").exists());
+    assert!(!root2.join("logseq/.recycle").exists());
     drop(host);
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&root2);
@@ -473,7 +473,7 @@ fn a_fossil_suggestion_equal_to_a_side_offers_nothing_and_writes_nothing() {
     .unwrap_err();
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput, "{err}");
     assert_eq!(fs::read_to_string(&file).unwrap(), FOSSIL);
-    assert!(!root.join("logseq/.tine-trash").exists());
+    assert!(!root.join("logseq/.recycle").exists());
     drop(host);
     let _ = fs::remove_dir_all(&root);
 }
@@ -853,7 +853,7 @@ fn end_to_end_marker_file_and_syncthing_copy_fixtures() {
     // Nothing is lost: both pre-resolution inputs sit in the recoverable trash.
     let trashed: Vec<String> = after
         .iter()
-        .filter(|(p, _)| p.starts_with("logseq/.tine-trash/"))
+        .filter(|(p, _)| p.starts_with("logseq/.recycle/"))
         .map(|(_, b)| String::from_utf8(b.clone()).unwrap())
         .collect();
     assert!(trashed.contains(&DIFF3.to_string()), "{trashed:?}");
@@ -963,7 +963,7 @@ fn resaving_highlights_leaves_a_restyled_hls_page_byte_identical() {
 }
 
 fn trashed_copies(root: &Path) -> Vec<Vec<u8>> {
-    let dir = root.join("logseq/.tine-trash/conflicts");
+    let dir = root.join("logseq/.recycle");
     let mut out = Vec::new();
     fn walk(dir: &Path, out: &mut Vec<Vec<u8>>) {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {

@@ -300,7 +300,7 @@ fn page_operation_failures_retain_input_and_fresh_indexes_through_relaunch() {
         }
         fresh(&cold, &root, &["Shared"], &format!("relaunched {at}"));
         if matches!(action, "move" | "delete") && !root.join(source.as_str()).exists() {
-            let trash = root.join("logseq/.tine-trash/pages");
+            let trash = root.join("logseq/.recycle");
             assert!(
                 crate::test_transactions::conformance_f3::collect(&trash)
                     .values()

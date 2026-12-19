@@ -50,7 +50,7 @@ fn trashed(root: &Path, bytes: &str) -> bool {
             })
         })
     }
-    walk(&root.join("logseq/.tine-trash"), bytes)
+    walk(&root.join("logseq/.recycle"), bytes)
 }
 
 /// Master `rename_collision_merges_content_and_rewrites_graph_refs`, in meaning.

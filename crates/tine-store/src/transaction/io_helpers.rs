@@ -55,10 +55,9 @@ pub(super) fn directory_read_error(error: io::Error, path: &Path) -> io::Error {
 }
 
 pub(super) fn failed_trash_dir(error: io::Error, parent: &Path) -> Why {
-    let display = if error.kind() == io::ErrorKind::NotADirectory
-        && parent.ends_with(Path::new("logseq/.tine-trash/assets"))
-    {
-        Path::new("logseq/.tine-trash/assets")
+    let asset_rel = Path::new(crate::model::TRASH_REL);
+    let display = if error.kind() == io::ErrorKind::NotADirectory && parent.ends_with(asset_rel) {
+        asset_rel
     } else {
         parent
     };

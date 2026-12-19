@@ -202,8 +202,8 @@ export function GitAutocommitSetting(): JSX.Element {
         <div>{t("git-settings-ignore-hint")}</div>
       </Show>
       <div class="settings-value" role="status">
-        <Show when={s().last?.gitignore_added}>{(path) => <div>{t("git-settings-ignore-status", { path: path(), which: ignoreLines(s().last) })}</div>}</Show>
-        <Show when={s().last?.gitignore_failed}><div>{t("git-settings-ignore-failed", { which: ignoreLines(s().last) })}</div></Show>
+        <Show when={s().last?.gitignore_added}>{(path) => <div>{t("git-settings-ignore-status", { path: path(), ...ignoreLines(s().last) })}</div>}</Show>
+        <Show when={s().last?.gitignore_failed}><div>{t("git-settings-ignore-failed", ignoreLines(s().last))}</div></Show>
       </div>
     </>}</Show>
     <Show when={error()}>{(e) => <div role="alert">{e()}</div>}</Show>

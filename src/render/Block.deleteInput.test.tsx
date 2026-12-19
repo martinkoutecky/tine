@@ -20,7 +20,7 @@ it("makes an open editor read-only during deletion and resumes editing after ref
   vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id) => {
     queueMicrotask(() => host.deliver({ key: dto.id, page: mailPage(1, dto),
       answer: { id, version: 1, took: false, outcome: { kind: "applied" } } }));
-    return { key: dto.id, baselineEntry: true };
+    return { key: dto.id, path: dto.id, baselineEntry: true };
   });
   startEditing("d1", 6);
   const view = mount(() => <Block id="d1" />);
