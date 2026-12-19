@@ -7,9 +7,10 @@
 use super::{Document, SourceMap};
 use crate::block_regions;
 use crate::page_properties;
-use crate::property_keys::{fold_property_key, is_page_alias_property_key};
+use crate::property_keys::is_page_alias_property_key;
 use crate::{page_header, reference_evidence};
 use std::{collections::HashMap, ops::Range};
+use tine_base::property_key::fold_property_key;
 
 /// Reset and return actual outline-reader calls on this thread, for downstream
 /// operation cost tests (including reads outside the native adapter).

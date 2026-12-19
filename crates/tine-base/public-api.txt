@@ -315,6 +315,10 @@ pub struct tine_base::persistent::RevIter<'a, K, V>
 impl<'a, K, V> core::iter::traits::iterator::Iterator for tine_base::persistent::RevIter<'a, K, V>
 pub type tine_base::persistent::RevIter<'a, K, V>::Item = (&'a K, &'a V)
 pub fn tine_base::persistent::RevIter<'a, K, V>::next(&mut self) -> core::option::Option<Self::Item>
+pub mod tine_base::property_key
+pub fn tine_base::property_key::fold_property_key(&str) -> alloc::string::String
+pub fn tine_base::property_key::folded_property_key_bytes(&str) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::clone::Clone + '_
+pub fn tine_base::property_key::normalized_property_key_eq(&str, &str) -> bool
 pub mod tine_base::search_fold
 pub fn tine_base::search_fold::canonical_fold(&str) -> alloc::string::String
 pub fn tine_base::search_fold::canonical_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
@@ -324,3 +328,5 @@ pub fn tine_base::search_fold::literal_fold(&str) -> alloc::string::String
 pub fn tine_base::search_fold::literal_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
 pub mod tine_base::wasm_panic_report
 pub fn tine_base::wasm_panic_report::panic_report(&str, &(dyn core::any::Any + core::marker::Send)) -> alloc::string::String
+pub const tine_base::DONE_MARKERS: &[&str]
+pub const tine_base::MARKERS: &[&str]

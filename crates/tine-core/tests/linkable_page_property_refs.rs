@@ -1,4 +1,4 @@
-use tine_core::query::atom::ParseConfig;
+use tine_config::ParseConfig;
 use tine_text::page_properties::property_projection_with_config;
 
 #[test]

@@ -2,11 +2,11 @@
 //! This is the backend transcription of queryAggregate.ts's arithmetic; the
 //! frontend owns formatting. Neither a group nor the overall fold retains rows.
 
-use std::collections::HashMap;
-use tine_query::ir::{
+use crate::ir::{
     AggFn, QueryStatistics, QueryStatisticsCell as Cell, QueryStatisticsGroup,
     QueryStatisticsGroupingStatus as Status, QueryStatisticsMarker as Marker, ViewSettings,
 };
+use std::collections::HashMap;
 
 #[cfg(test)]
 #[path = "statistics_tests.rs"]
@@ -145,7 +145,7 @@ impl StatisticsFold {
         view: &ViewSettings,
         max_bytes: usize,
     ) -> Result<Option<Self>, StatisticsResourceLimit> {
-        let view = tine_query::view::effective_statistics_view(view);
+        let view = crate::view::effective_statistics_view(view);
         // No aggregates requested and no grouping to imply one: the reader skips
         // the whole fold, and the result carries no statistics at all. Absent
         // statistics is not a zero, and the frontend renders nothing.
@@ -312,11 +312,7 @@ impl StatisticsFold {
 /// ECMAScript parseFloat: trim leading StringWhiteSpace, then consume the
 /// longest decimal prefix. An incomplete exponent is outside that prefix.
 fn parse_float(text: &str) -> Option<f64> {
-    let text = text.trim_start_matches(|c: char| {
-        matches!(c,
-        '\u{9}'..='\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' |
-        '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-    });
+    let text = text.trim_start_matches(tine_base::edn::js_whitespace);
     let bytes = text.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
     if text.get(at..)?.starts_with("Infinity") {

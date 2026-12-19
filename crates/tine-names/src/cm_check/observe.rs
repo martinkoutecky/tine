@@ -165,7 +165,7 @@ fn header_rows<'p>(
     let mut rows = Vec::new();
     for p in properties {
         let line = p.line.0..p.line.0 + p.line.slice(raw).trim_end_matches(['\n', '\r']).len();
-        let key = tine_text::property_keys::fold_property_key(&p.key);
+        let key = tine_base::property_key::fold_property_key(&p.key);
         let form = match (r.org, p.directive) {
             (false, _) => NativeForm::Markdown,
             (true, true) => NativeForm::Directive,

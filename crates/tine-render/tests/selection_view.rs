@@ -3,7 +3,7 @@
 //! watcher has not yet published is in what they put out.
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::{
     plan_query, publish_query_at, query_request_by_uuid, QueryExportRequest,
 };

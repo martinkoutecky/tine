@@ -125,7 +125,7 @@ fn query_export_source_bytes_match_dialog() {
         .to_string();
     let request = tine_render::publish_query::QueryExportRequest {
         argument: "(task TODO)".into(),
-        dialect: tine_core::query::wire_parse::QueryTextDialect::MacroQuery,
+        dialect: tine_query::wire_parse::QueryTextDialect::MacroQuery,
         properties: vec![],
         current_page: Some("Query".into()),
         textual_current_page: None,

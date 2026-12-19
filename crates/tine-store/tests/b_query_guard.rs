@@ -1,7 +1,7 @@
 #[test]
 fn query_policies_have_one_answerer() {
     let _integration_guard = crate::integration_lock();
-    let atom = include_str!("../../tine-core/src/query/atom.rs");
+    let atom = include_str!("../../tine-query/src/atom.rs");
     let eval = include_str!("../src/query/eval.rs");
     let print = include_str!("../../tine-query/src/print.rs");
     let og = include_str!("../../tine-query/src/og.rs");

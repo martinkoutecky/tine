@@ -12,12 +12,12 @@ use tine_names::{page_key, PageId};
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
 
 fn mount_fileless_query(store: &Store, id: &str, source: &str) -> tine_query::ir::Query {
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     let query = parse_query_pair(
         source,
         QueryTextDialect::MacroTql,
         &[],
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     )
     .query;
     store
@@ -330,7 +330,7 @@ pub(super) fn query_cases() -> Vec<(
     tine_query::ir::Query,
     tine_query::ir::ViewSettings,
 )> {
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     [
         (
             "simple",
@@ -366,12 +366,7 @@ pub(super) fn query_cases() -> Vec<(
     ]
     .into_iter()
     .map(|(id, source, dialect)| {
-        let parsed = parse_query_pair(
-            source,
-            dialect,
-            &[],
-            tine_core::query::registry::Registry::none(),
-        );
+        let parsed = parse_query_pair(source, dialect, &[], tine_query::registry::Registry::none());
         let resolved = tine_query::resolve_for_execution(
             &parsed.query,
             &Default::default(),
@@ -1198,11 +1193,11 @@ fn change_summary_instant_clock_query_fires_after_its_displayed_row_expires() {
     edit(&store, "pages/A.md", |doc| {
         doc.blocks[0].raw = format!("clock row\ncreated-at:: {created}");
     });
-    let parsed = tine_core::query::wire_parse::parse_query_pair(
+    let parsed = tine_query::wire_parse::parse_query_pair(
         "(between created-at now +1d)",
-        tine_core::query::wire_parse::QueryTextDialect::MacroQuery,
+        tine_query::wire_parse::QueryTextDialect::MacroQuery,
         &[],
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     );
     store
         .register_query_subscription(
@@ -1251,7 +1246,7 @@ fn change_summary_registered_query_kinds_and_precise_global_inputs() {
     let (_dir, store) = fixture(1);
     let source = crate::QuerySubscription::Source {
         source: "@page and name = 'A'".into(),
-        dialect: tine_core::query::wire_parse::QueryTextDialect::MacroTql,
+        dialect: tine_query::wire_parse::QueryTextDialect::MacroTql,
     };
     assert_eq!(
         store
@@ -1609,7 +1604,7 @@ fn change_summary_bulk_rebuild_and_config_fallbacks() {
 /// memoized answer must follow, without a restart.
 #[test]
 fn an_alias_edit_refreshes_a_reference_query_it_does_not_touch() {
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     let _guard = crate::test_transactions::integration_lock();
     let (_dir, store) = fixture(1);
     edit(&store, "pages/A.md", |doc| {
@@ -1619,7 +1614,7 @@ fn an_alias_edit_refreshes_a_reference_query_it_does_not_touch() {
         "(and [[Extra]] (page \"A\"))",
         QueryTextDialect::MacroQuery,
         &[],
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     );
     let rows = |store: &Store| {
         let IrAnswer::Result(result) = store

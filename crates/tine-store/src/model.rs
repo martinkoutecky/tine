@@ -1319,7 +1319,7 @@ impl ReadSnapshot {
         }
         *self.memos.derived_cache.write().unwrap() =
             old.memos.derived_cache.read().unwrap().clone();
-        let parse_config = tine_core::query::atom::ParseConfig::from_config(&self.config);
+        let parse_config = tine_config::ParseConfig::from_config(&self.config);
         self.memos
             .query
             .carry_from(old, &old.memos.query, &parse_config, edits);
@@ -1439,7 +1439,7 @@ impl ReadSnapshot {
             Option<Arc<crate::query::exec::Plan>>,
         ),
     ) -> crate::query::memo::Answer {
-        let parse_config = tine_core::query::atom::ParseConfig::from_config(&self.config);
+        let parse_config = tine_config::ParseConfig::from_config(&self.config);
         self.memos.query.answer(key, today, &parse_config, compute)
     }
 
@@ -1456,7 +1456,7 @@ impl ReadSnapshot {
             Option<Arc<crate::query::exec::Plan>>,
         )>,
     ) -> Option<crate::query::memo::Answer> {
-        let parse_config = tine_core::query::atom::ParseConfig::from_config(&self.config);
+        let parse_config = tine_config::ParseConfig::from_config(&self.config);
         self.memos
             .query
             .answer_cancellable(key, today, &parse_config, cancelled, compute)

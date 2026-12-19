@@ -93,6 +93,7 @@ pub fn query_print(
     dialect: PrintDialect,
     preserve_form: bool,
     format: &JournalFormat,
+    parse_inline: macro_text::InlineParse,
 ) -> Result<String, Diagnostic> {
     if matches!(dialect, PrintDialect::Tql | PrintDialect::TqlMacro) && query.filter.has_exists() {
         return Err(Diagnostic::new(
@@ -131,7 +132,7 @@ pub fn query_print(
     } else {
         FormFamily::Edn
     };
-    macro_text::check_macro_argument(&argument, family, format)?;
+    macro_text::check_macro_argument(&argument, family, format, parse_inline)?;
     Ok(argument)
 }
 

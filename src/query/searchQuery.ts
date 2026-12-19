@@ -1,5 +1,5 @@
 import { msg, render, t } from "../i18n/index";
-// Friendly search metadata, membership and evidence come from tine-search via wasm.
+// Friendly search metadata, membership and evidence come from tine-query::search_query via wasm.
 // Initialize the app parser before calling this synchronous door. Parsing costs
 // O(query bytes + bounded compilation); membership O(text × terms); evidence
 // O(text × needle scalars), capped by limit. Invalid programs match nothing.

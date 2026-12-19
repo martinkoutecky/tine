@@ -8,12 +8,15 @@ use tine_query::{
     print::respell_page_operand, query_macro_extents,
 };
 use tine_text::block_regions::BlockRegions;
+use tine_text::bound::parse_inline_bounded;
+use tine_text::property_value_code::PropertyValueCode;
 
 pub(super) struct QueryRenameMacros;
 
 impl QueryMacros for QueryRenameMacros {
     fn page_names(&self, raw: &str, r: &BlockRegions, org: bool, d: &Days) -> Vec<QueryMacroPages> {
-        macro_page_names(raw, r, org, d)
+        let mut code = PropertyValueCode::new(raw, r, org);
+        macro_page_names(raw, d, |at| code.literal_at(at))
             .into_iter()
             .map(|q| QueryMacroPages {
                 name: q.name,
@@ -35,6 +38,12 @@ impl QueryMacros for QueryRenameMacros {
     }
 
     fn check_argument(&self, macro_name: &str, argument: &str, days: &Days) -> bool {
-        check_macro_argument(argument, macro_dialect(macro_name), days).is_ok()
+        check_macro_argument(
+            argument,
+            macro_dialect(macro_name),
+            days,
+            parse_inline_bounded,
+        )
+        .is_ok()
     }
 }

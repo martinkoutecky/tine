@@ -391,7 +391,7 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
         "(between [[15.12.2026]] [[20.12.2026]])",
         tine_query::QueryInput::MacroQuery,
         tine_config::date::JournalDate::from_ordinal(20261218),
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     );
     let tine_store::IrAnswer::Result(result) = view
         .query_ir(
@@ -638,7 +638,15 @@ fn custom_title_format_created_at_between_parses_prints_and_runs() {
     assert!(!query.is_invalid(), "{:?}", query.diagnostics);
     assert!(og_expressible(&query, &qview, &fmt));
     assert_eq!(
-        query_print(&query, &qview, PrintDialect::Og, false, &fmt).unwrap(),
+        query_print(
+            &query,
+            &qview,
+            PrintDialect::Og,
+            false,
+            &fmt,
+            tine_text::bound::parse_inline_bounded,
+        )
+        .unwrap(),
         src
     );
     let tine_store::IrAnswer::Result(result) = view

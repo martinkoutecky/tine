@@ -536,13 +536,11 @@ fn trailing_builtin_spellings_refill_in_place_without_duplicating_at_head() {
                 )
                 .unwrap_or_else(|e| panic!("mixed {raw:?} {key:?}: {e}"));
                 let parsed = tine_text::block_regions::parse(&mixed, false);
-                let target_folded = tine_text::property_keys::fold_property_key(key.trim());
+                let target_folded = tine_base::property_key::fold_property_key(key.trim());
                 let matching_count = parsed
                     .properties
                     .iter()
-                    .filter(|p| {
-                        tine_text::property_keys::fold_property_key(&p.key) == target_folded
-                    })
+                    .filter(|p| tine_base::property_key::fold_property_key(&p.key) == target_folded)
                     .count();
                 assert_eq!(
                     matching_count, 1,

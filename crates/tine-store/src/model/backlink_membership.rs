@@ -4,9 +4,9 @@
 //! targets before building contributions. Successors patch changed sources.
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tine_base::property_key::fold_property_key;
 use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_text::doc::DocBlock;
-use tine_text::property_keys::fold_property_key;
 
 const CHUNK: u32 = 128;
 #[cfg(test)]
@@ -22,7 +22,7 @@ fn visit_source_blocks(
     config: &tine_config::Config,
     mut visit: impl FnMut(&DocBlock, u32),
 ) {
-    let parse = tine_core::query::atom::ParseConfig::from_config(config);
+    let parse = tine_config::ParseConfig::from_config(config);
     for (ordinal, block) in doc
         .pre_block
         .as_deref()
