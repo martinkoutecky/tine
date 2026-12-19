@@ -5240,7 +5240,9 @@ name = "tine-files"
 version = "0.10.0-beta.3"
 dependencies = [
  "cap-std",
+ "indexmap 2.14.0",
  "libc",
+ "same-file",
  "serde_json",
  "tempfile",
  "tine-base",

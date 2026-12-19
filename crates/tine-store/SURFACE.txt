@@ -158,7 +158,7 @@ field store::WatchBatch.reconcile_started
 # private transaction module).
 fn store::Store::read_is_current
 
-## Identity (ceiling: 14)
+## Identity (ceiling: 13)
 # CM step 2 (CM-DAYFILE, D-20261111-CMR14): a date-named pages file is its day,
 # so the feed before the first view must list days the journals directory
 # listing cannot see. `journal_id` answers one given day and a parameter cannot
@@ -170,11 +170,6 @@ fn store::Store::journal_days
 # planner and host/transaction publication share one candidate policy;
 # this read-only path comparison proves no alias and adds no writer.
 fn file_kind::case_only
-# D-20261031-GCL: case_only compares two file IDs in the same parent; it
-# cannot provide the canonical name keys needed to inspect a whole remote
-# tree before any entry exists on disk. Expose the existing GS1 fold so clone
-# checks each directory once without duplicating its Unicode identity rule.
-fn file_kind::fold_entry_name
 fn file_kind::is_graph_text
 fn file_kind::is_asset_sidecar
 # `graph_text_file_stem` gives the graph-text file stem that the journal filename migration

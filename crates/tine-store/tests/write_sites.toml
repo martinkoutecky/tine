@@ -1534,44 +1534,24 @@ note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scra
 mutations = "atomic_write=1, atomic_write_new=1, fs::create_dir_all=1"
 
 [[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "atomic_write"
-domain = "primitive"
-guard = ""
-test = ""
-oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_file::atomic_write=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
+file = "crates/tine-files/src/no_replace.rs"
 fn = "copy_tree"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "atomic_write_new=1, fs::create_dir_all=1, fs::set_permissions=1"
+note = "Shared device-file copy primitive moved home to tine-files; app-data, backup and scratch callers own the namespace. No page save uses this door."
+mutations = "atomic_file::atomic_write_new=1, directory_durability::sync_directory_entry=1, fs::create_dir_all=1, fs::set_permissions=1"
 
 [[site]]
-file = "src-tauri/src/device_io.rs"
+file = "crates/tine-files/src/no_replace.rs"
 fn = "publish_directory_entry"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
+note = "Shared no-replace publish + directory sync primitive moved home to tine-files; app-data, backup and scratch callers own the namespace. No page save uses this door."
 mutations = "move_file_noreplace=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "sync_dir"
-domain = "primitive"
-guard = ""
-test = ""
-oracle = false
-note = "Shared device-file copy/atomic/sync primitive; app-data, backup and scratch callers own the namespace. No page save uses this door."
-mutations = "directory_durability::sync_directory_entry=1"
 
 [[site]]
 file = "src-tauri/src/experiment_config_seed.rs"
@@ -1641,7 +1621,7 @@ guard = ""
 test = ""
 oracle = false
 note = "App-data flight diagnostics/session history, atomic files and disposable session marker."
-mutations = "device_io::atomic_write=1"
+mutations = "atomic_file::atomic_write=1"
 
 [[site]]
 file = "src-tauri/src/flight_store.rs"
@@ -1651,7 +1631,7 @@ guard = ""
 test = ""
 oracle = false
 note = "App-data flight diagnostics/session history, atomic files and disposable session marker."
-mutations = "device_io::atomic_write=1, fs::remove_file=1"
+mutations = "atomic_file::atomic_write=1, fs::remove_file=1"
 
 [[site]]
 file = "src-tauri/src/flight_store.rs"
@@ -1661,7 +1641,7 @@ guard = ""
 test = ""
 oracle = false
 note = "App-data flight diagnostics/session history, atomic files and disposable session marker."
-mutations = "device_io::atomic_write=1"
+mutations = "atomic_file::atomic_write=1"
 
 [[site]]
 file = "src-tauri/src/graph.rs"
@@ -1690,8 +1670,8 @@ domain = "app"
 guard = ""
 test = ""
 oracle = false
-note = "Desktop application identity files outside graphs; atomic replace, disposable generated files."
-mutations = ".create=1, .sync_all=1, .write=1, .write_all=1, OpenOptions::new=1, fs::create_dir_all=1, fs::remove_file=1, fs::rename=1"
+note = "Desktop application identity files outside graphs; atomic replace via tine_files::atomic_file::atomic_write, disposable generated files."
+mutations = "atomic_file::atomic_write=1, fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/migrate_identifier.rs"
@@ -2061,7 +2041,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Application capture inbox/pending/completed state; graph import delegates to Store."
-mutations = "device_io::atomic_write=1, fs::remove_dir_all=2"
+mutations = "atomic_file::atomic_write=1, fs::remove_dir_all=2"
 
 [[site]]
 file = "src-tauri/src/share_inbox.rs"
@@ -2081,7 +2061,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Application capture inbox/pending/completed state; graph import delegates to Store."
-mutations = "device_io::atomic_write=1"
+mutations = "atomic_file::atomic_write=1"
 
 [[site]]
 file = "src-tauri/src/youtube_identity.rs"
@@ -2091,7 +2071,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Generated browser extension in app data, no graph path."
-mutations = "device_io::atomic_write=1"
+mutations = "atomic_file::atomic_write=1"
 
 
 [[site]]

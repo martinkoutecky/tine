@@ -10,7 +10,7 @@
 //! - `<id>/item.json` + the item's resource files: written by the native
 //!   producer into `.tmp-<id>/`, then published by one directory rename;
 //! - `<id>/prepared.json`: written here, through the audited
-//!   [`crate::device_io::atomic_write`], by the frontend's ingest: the graph
+//!   [`tine_files::atomic_file::atomic_write`], by the frontend's ingest: the graph
 //!   and journal day the item is bound to, its shaped Markdown and imported
 //!   assets, the journal's revision recorded just before the append
 //!   (`armed`), and `written` once that append reached disk; recovery after
@@ -290,7 +290,7 @@ fn older_than(path: &Path, age: Duration) -> bool {
 /// Move an unreadable item aside, keeping its bytes for the user.
 fn set_aside(root: &Path, id: &str) {
     let to = root.join(format!(".rejected-{id}"));
-    if let Err(error) = crate::device_io::publish_directory_entry(&root.join(id), &to) {
+    if let Err(error) = tine_files::no_replace::publish_directory_entry(&root.join(id), &to) {
         crate::debug::diag_private("share-inbox-set-aside-failed", &format!("{id}: {error}"));
     }
 }
@@ -362,7 +362,7 @@ pub(crate) fn prepare(root: &Path, id: &str, prepared: &Prepared) -> Result<(), 
         return Err(format!("share inbox item {id} is gone"));
     }
     let bytes = serde_json::to_vec(prepared).map_err(|error| error.to_string())?;
-    crate::device_io::atomic_write(&dir.join(PREPARED_FILE), &bytes)
+    tine_files::atomic_file::atomic_write(&dir.join(PREPARED_FILE), &bytes)
         .map_err(|error| format!("share inbox item {id}: {error}"))
 }
 
@@ -372,14 +372,14 @@ pub(crate) fn prepare(root: &Path, id: &str, prepared: &Prepared) -> Result<(), 
 pub(crate) fn commit(root: &Path, id: &str) -> Result<(), String> {
     let dir = item_dir(root, id)?;
     if dir.exists() {
-        crate::device_io::atomic_write(&root.join(format!("{TOMBSTONE_PREFIX}{id}")), b"")
+        tine_files::atomic_file::atomic_write(&root.join(format!("{TOMBSTONE_PREFIX}{id}")), b"")
             .map_err(|error| format!("share inbox item {id}: {error}"))?;
     }
     let trash = root.join(format!(".trash-{id}"));
     if trash.exists() {
         std::fs::remove_dir_all(&trash).map_err(|error| error.to_string())?;
     }
-    match crate::device_io::publish_directory_entry(&dir, &trash) {
+    match tine_files::no_replace::publish_directory_entry(&dir, &trash) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(format!("share inbox item {id}: {error}")),

@@ -4,12 +4,12 @@
 //! depends on; counted, so its cost stays one probe on a clean path and
 //! linear in the depth; and run over the memory and the disk source for the
 //! same spellings, which must answer alike.
-use super::{spelled_disk_kind, spelled_path, tine_names, FileSource, Files, MEMORY_ROOT};
+use super::{spelled_disk_kind, spelled_path, tine_names, FileSource, MemoryTree, MEMORY_ROOT};
+use crate::atomic_file::EntryKind;
 use std::cell::{Cell, RefCell};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_files::atomic_file::EntryKind;
 
 thread_local! {
     /// How many probes the disk source made on this thread ([`spelled_disk_kind`]).
@@ -50,7 +50,7 @@ fn a_missing_suffix_costs_logarithmic_probes() {
             }
             let (components, probes) = (COMPONENTS.with(Cell::get), DISK_PROBES.with(Cell::get));
             let started = std::time::Instant::now();
-            let answer = kind_name(&FileSource::Disk.lstat_spelled(temp.path(), &spelling));
+            let answer = kind_name(&FileSource::<()>::Disk.lstat_spelled(temp.path(), &spelling));
             let took = started.elapsed();
             let components = COMPONENTS.with(Cell::get) - components;
             let probes = DISK_PROBES.with(Cell::get) - probes;
@@ -95,10 +95,10 @@ fn a_lookup_visits_each_name_once() {
         std::fs::write(under.join(upto(half)), "x").unwrap();
         std::fs::create_dir_all(missing.join(upto(half - 1))).unwrap();
         let memory_root = PathBuf::from(MEMORY_ROOT);
-        let held = |rel: String| (rel, super::Content::Bytes(Arc::default()), None);
+        let held = |rel: String| (rel, (), None);
         let memory = |files: Vec<String>| {
             FileSource::Memory(Arc::new(
-                Files::new(&memory_root, files.into_iter().map(held)).unwrap(),
+                MemoryTree::new(&memory_root, files.into_iter().map(held)).unwrap(),
             ))
         };
         let below = |names: usize| {
@@ -328,7 +328,7 @@ fn windows_refuses_a_name_with_a_colon_before_probing() {
     std::fs::write(temp.path().join("x"), "x").unwrap();
     for rel in ["x/C:", "x/C:notes/", "pages:stream", "a/b:c"] {
         let before = DISK_PROBES.with(Cell::get);
-        let answer = FileSource::Disk.lstat_spelled(temp.path(), rel);
+        let answer = FileSource::<()>::Disk.lstat_spelled(temp.path(), rel);
         assert_eq!(kind_name(&answer), "InvalidInput", "{rel}");
         assert_eq!(DISK_PROBES.with(Cell::get), before, "{rel}: nothing probed");
     }
@@ -344,7 +344,7 @@ fn the_disk_reads_configured_spellings_by_tines_names() {
     let root = temp.path();
     std::fs::write(root.join("x"), "x").unwrap();
     std::fs::create_dir(root.join("a")).unwrap();
-    let disk = FileSource::Disk;
+    let disk = FileSource::<()>::Disk;
     let counted = |rel: &str| {
         let before = DISK_PROBES.with(Cell::get);
         let answer = kind_name(&disk.lstat_spelled(root, rel));
@@ -384,8 +384,8 @@ fn memory_and_disk_name_the_same_kinds() {
         std::fs::write(path, "x").unwrap();
     }
     let memory_root = PathBuf::from(MEMORY_ROOT);
-    let held = files.map(|rel| (rel.to_owned(), super::Content::Bytes(Arc::default()), None));
-    let memory = FileSource::Memory(Arc::new(Files::new(&memory_root, held).unwrap()));
+    let held = files.map(|rel| (rel.to_owned(), (), None));
+    let memory = FileSource::Memory(Arc::new(MemoryTree::new(&memory_root, held).unwrap()));
     let long = "n".repeat(256);
     let spellings = [
         "x",
@@ -416,7 +416,7 @@ fn memory_and_disk_name_the_same_kinds() {
     let mut wrong = Vec::new();
     let all = spellings.iter().cloned().chain([format!("d/{long}")]);
     for rel in all {
-        let disk = kind_name(&FileSource::Disk.lstat_spelled(root, &rel));
+        let disk = kind_name(&FileSource::<()>::Disk.lstat_spelled(root, &rel));
         let held = kind_name(&memory.lstat_spelled(&memory_root, &rel));
         if disk != held {
             wrong.push(format!("{rel}: disk {disk}, memory {held}"));

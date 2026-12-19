@@ -4,7 +4,7 @@
 //! first publication is.
 use super::snapshot::PendingFiles;
 use super::{Change, ChangeKind, ConfigState, FileRev, GraphRev, Origin, Snapshot, WholeGraph};
-use crate::model::file_source::{serialized, Content};
+use crate::model::memory_graph::{serialized, Content};
 use crate::model::Graph;
 use crate::PageRefusal;
 use std::collections::HashMap;

@@ -37,7 +37,6 @@ pub(crate) use stamp::{stamp_from_metadata, stamp_metadata, RACY_WINDOW};
 
 pub(crate) use launch::{Baseline, Deferred};
 
-use crate::asset_watch::{AssetObserver, AssetPending, AssetScope};
 use crate::launch_diag::{CollectTimes, DiffStats, DiffTrigger, FileFacts, FillStats, TimedIter};
 use crate::model::{Graph, SyncFileResult};
 use crate::store::{
@@ -45,6 +44,7 @@ use crate::store::{
     WatchBatch, WatchMode,
 };
 use tine_base::latency::micros;
+use tine_files::asset_watch::{AssetChange, AssetObserver, AssetPending, AssetScope};
 use tine_names::FileId;
 #[cfg(test)]
 use tine_names::PageId;
@@ -509,6 +509,38 @@ fn is_logseq_file_event_path(root: &Path, path: &Path, name: &str) -> bool {
     )
 }
 
+pub(crate) fn note_asset_event(
+    pending: &mut AssetPending,
+    event: &notify::Result<notify::Event>,
+    scope: &AssetScope,
+) -> bool {
+    use notify::event::{CreateKind, EventKind, ModifyKind, RemoveKind, RenameMode};
+    let Ok(event) = event else {
+        pending.note_rescan(scope, &[]);
+        return false;
+    };
+    if event.need_rescan() {
+        pending.note_rescan(scope, &event.paths);
+        return false;
+    }
+    let ancestor = matches!(
+        event.kind,
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+    );
+    let exact = matches!(
+        event.kind,
+        EventKind::Create(CreateKind::File | CreateKind::Any)
+            | EventKind::Modify(
+                ModifyKind::Data(_)
+                    | ModifyKind::Metadata(_)
+                    | ModifyKind::Any
+                    | ModifyKind::Name(RenameMode::From | RenameMode::To | RenameMode::Both)
+            )
+            | EventKind::Remove(RemoveKind::File)
+    );
+    pending.note_paths(scope, &event.paths, exact, ancestor)
+}
+
 impl Pending {
     /// The callback's entry: the asset lane sees the event first, and an event
     /// wholly inside the assets directory (never graph text) skips the page
@@ -523,7 +555,7 @@ impl Pending {
         if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
             return false;
         }
-        if self.assets.note(&event, assets) {
+        if note_asset_event(&mut self.assets, &event, assets) {
             self.first_event_at.get_or_insert_with(Instant::now);
             return true;
         }
@@ -787,7 +819,14 @@ impl Core {
             .assets
             .reconcile(exact, full)
             .into_iter()
-            .filter_map(|(path, kind)| Some((self.file_id(&path)?, kind, None)))
+            .filter_map(|(path, kind)| {
+                let kind = match kind {
+                    AssetChange::Created => ChangeKind::Created,
+                    AssetChange::Modified => ChangeKind::Modified,
+                    AssetChange::Removed => ChangeKind::Removed,
+                };
+                Some((self.file_id(&path)?, kind, None))
+            })
             .collect();
         if full {
             self.graph
@@ -880,7 +919,7 @@ impl Core {
             } else {
                 snapshot.remove(&path);
             }
-            if id.as_str() == crate::model::file_source::CONFIG_FILE {
+            if id.as_str() == crate::model::memory_graph::CONFIG_FILE {
                 self.commit_config(&path, || current);
             } else if id.as_str() == "logseq/custom.css" {
                 *self.custom_css_stamp.lock().unwrap() = current;
@@ -945,7 +984,7 @@ impl WatchHandle {
         baseline: Baseline,
     ) -> Self {
         // The asset baseline is captured before any OS watch exists.
-        let asset_scope = AssetScope::new(&graph);
+        let asset_scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
         // A store opened by `Store::open` takes its graph-text baseline from
         // the load pass (`Core::install_launch_baseline`), which stamps every
         // file before reading it; nothing changes it before Ready because no
@@ -1500,7 +1539,7 @@ mod tests {
         fs::create_dir_all(root.join("assets/sub")).unwrap();
         fs::write(root.join("assets/sub/pic.png"), b"x").unwrap();
         let graph = crate::model::Graph::open(&root);
-        let scope = AssetScope::new(&graph);
+        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
         let config = tine_config::Config::default();
 
         let mut pending = Pending::default();

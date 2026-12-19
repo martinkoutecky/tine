@@ -1,13 +1,13 @@
 //! Graph text discovery and effective page names. The path remains the stable
 //! file identity; the preamble title is the logical page name.
 
-use super::file_source::DirItem;
 use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use tine_config::layout;
 use tine_core::model::PreambleRead;
 use tine_files::atomic_file::EntryKind;
+use tine_files::file_source::DirItem;
 use tine_names::claims::{page_file_claim, set_page_file_claim};
 
 impl Graph {
@@ -77,7 +77,7 @@ impl Graph {
             Err(error) if error.kind() == io::ErrorKind::NotFound => false,
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 let mut bytes = Vec::new();
-                match (self.source.open(&path)).and_then(|file| {
+                match (memory_graph::open(&self.source, &path)).and_then(|file| {
                     file.reader
                         .take(PARSE_INPUT_MAX_BYTES)
                         .read_to_end(&mut bytes)
@@ -471,7 +471,7 @@ fn read_effective_page_name(
     stem: &str,
     name_fmt: FileNameFormat,
 ) -> io::Result<String> {
-    let file = match source.open(path) {
+    let file = match memory_graph::open(source, path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Ok(decode_page_name(stem, name_fmt))
@@ -654,7 +654,7 @@ fn file_contains_link_id(source: &FileSource, path: &Path, id: &str) -> io::Resu
     if id.len() != 36 {
         return Ok(true);
     }
-    let opened = source.open(path)?;
+    let opened = memory_graph::open(source, path)?;
     if opened.len > PARSE_INPUT_MAX_BYTES {
         return Err(io::Error::other("link prefilter input exceeds parse limit"));
     }
@@ -842,7 +842,7 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
         // mid-listing by a sync delivery) gets no stamp: the baseline then
         // lacks it, so the watcher's next diff re-reads it. Unknown is never
         // recorded as unchanged.
-        if let Some(stamp) = source.stamp(entry) {
+        if let Some(stamp) = memory_graph::stamp(source, entry) {
             stamps.insert(path.clone(), (stamp, tine_base::clock::system_now()));
         }
         if !eligible {

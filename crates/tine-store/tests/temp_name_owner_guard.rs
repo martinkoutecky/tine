@@ -121,7 +121,7 @@ fn only_atomic_file_recognises_tine_temp_names() {
 /// folder's name anywhere else is a second answerer.
 #[test]
 fn only_one_predicate_answers_restore_recovery_membership() {
-    const RECOVERY_OWNER: &str = "crates/tine-store/src/asset_watch.rs";
+    const RECOVERY_OWNER: &str = "crates/tine-files/src/asset_watch.rs";
     const NEEDLES: &[&str] = &[
         "== ASSET_RECOVERY",
         "ASSET_RECOVERY ==",

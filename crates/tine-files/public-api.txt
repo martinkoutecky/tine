@@ -1,4 +1,42 @@
 pub mod tine_files
+pub mod tine_files::asset_watch
+pub enum tine_files::asset_watch::AssetChange
+pub tine_files::asset_watch::AssetChange::Created
+pub tine_files::asset_watch::AssetChange::Modified
+pub tine_files::asset_watch::AssetChange::Removed
+impl core::clone::Clone for tine_files::asset_watch::AssetChange
+pub fn tine_files::asset_watch::AssetChange::clone(&self) -> tine_files::asset_watch::AssetChange
+impl core::cmp::Eq for tine_files::asset_watch::AssetChange
+impl core::cmp::PartialEq for tine_files::asset_watch::AssetChange
+pub fn tine_files::asset_watch::AssetChange::eq(&self, &tine_files::asset_watch::AssetChange) -> bool
+impl core::fmt::Debug for tine_files::asset_watch::AssetChange
+pub fn tine_files::asset_watch::AssetChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::asset_watch::AssetChange
+impl core::marker::StructuralPartialEq for tine_files::asset_watch::AssetChange
+pub struct tine_files::asset_watch::AssetObserver
+impl tine_files::asset_watch::AssetObserver
+pub fn tine_files::asset_watch::AssetObserver::new(tine_files::asset_watch::AssetScope) -> Self
+pub fn tine_files::asset_watch::AssetObserver::note_own(&self, &std::path::Path)
+pub fn tine_files::asset_watch::AssetObserver::reconcile(&self, &std::collections::hash::set::HashSet<std::path::PathBuf>, bool) -> alloc::vec::Vec<(std::path::PathBuf, tine_files::asset_watch::AssetChange)>
+pub fn tine_files::asset_watch::AssetObserver::scope(&self) -> &tine_files::asset_watch::AssetScope
+pub struct tine_files::asset_watch::AssetPending
+impl tine_files::asset_watch::AssetPending
+pub fn tine_files::asset_watch::AssetPending::drain(&mut self) -> (std::collections::hash::set::HashSet<std::path::PathBuf>, bool)
+pub fn tine_files::asset_watch::AssetPending::note_paths(&mut self, &tine_files::asset_watch::AssetScope, &[std::path::PathBuf], bool, bool) -> bool
+pub fn tine_files::asset_watch::AssetPending::note_rescan(&mut self, &tine_files::asset_watch::AssetScope, &[std::path::PathBuf])
+pub fn tine_files::asset_watch::AssetPending::scan_after_install(&mut self)
+impl core::default::Default for tine_files::asset_watch::AssetPending
+pub fn tine_files::asset_watch::AssetPending::default() -> tine_files::asset_watch::AssetPending
+pub struct tine_files::asset_watch::AssetScope
+impl tine_files::asset_watch::AssetScope
+pub fn tine_files::asset_watch::AssetScope::external_root(&self, &std::path::Path) -> core::option::Option<&std::path::Path>
+pub fn tine_files::asset_watch::AssetScope::new(std::path::PathBuf, std::path::PathBuf) -> Self
+impl core::clone::Clone for tine_files::asset_watch::AssetScope
+pub fn tine_files::asset_watch::AssetScope::clone(&self) -> tine_files::asset_watch::AssetScope
+impl core::fmt::Debug for tine_files::asset_watch::AssetScope
+pub fn tine_files::asset_watch::AssetScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const tine_files::asset_watch::ASSET_RECOVERY: &str
+pub fn tine_files::asset_watch::in_restore_recovery(&std::path::Path) -> bool
 pub mod tine_files::atomic_file
 pub enum tine_files::atomic_file::EntryKind
 pub tine_files::atomic_file::EntryKind::Dir
@@ -95,6 +133,37 @@ pub fn tine_files::atomic_file::sync_file_handle(&std::fs::File) -> std::io::err
 pub fn tine_files::atomic_file::sync_target_directory(&std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::temp_path(&std::path::Path, u64, tine_files::atomic_file::TempTag) -> std::path::PathBuf
 pub fn tine_files::atomic_file::uncounted<R>(impl core::ops::function::FnOnce() -> R) -> R
+pub mod tine_files::destination_alias
+pub enum tine_files::destination_alias::NamePolicy
+pub tine_files::destination_alias::NamePolicy::Exact
+pub tine_files::destination_alias::NamePolicy::FoldCaseAndUnicode
+pub tine_files::destination_alias::NamePolicy::NormalizeUnicode
+impl tine_files::destination_alias::NamePolicy
+pub fn tine_files::destination_alias::NamePolicy::probe(&std::path::Path) -> Self
+impl core::clone::Clone for tine_files::destination_alias::NamePolicy
+pub fn tine_files::destination_alias::NamePolicy::clone(&self) -> tine_files::destination_alias::NamePolicy
+impl core::cmp::Eq for tine_files::destination_alias::NamePolicy
+impl core::cmp::PartialEq for tine_files::destination_alias::NamePolicy
+pub fn tine_files::destination_alias::NamePolicy::eq(&self, &tine_files::destination_alias::NamePolicy) -> bool
+impl core::fmt::Debug for tine_files::destination_alias::NamePolicy
+pub fn tine_files::destination_alias::NamePolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::destination_alias::NamePolicy
+impl core::marker::StructuralPartialEq for tine_files::destination_alias::NamePolicy
+pub struct tine_files::destination_alias::DestinationCollision
+impl core::clone::Clone for tine_files::destination_alias::DestinationCollision
+pub fn tine_files::destination_alias::DestinationCollision::clone(&self) -> tine_files::destination_alias::DestinationCollision
+impl core::cmp::Eq for tine_files::destination_alias::DestinationCollision
+impl core::cmp::PartialEq for tine_files::destination_alias::DestinationCollision
+pub fn tine_files::destination_alias::DestinationCollision::eq(&self, &tine_files::destination_alias::DestinationCollision) -> bool
+impl core::fmt::Debug for tine_files::destination_alias::DestinationCollision
+pub fn tine_files::destination_alias::DestinationCollision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::destination_alias::DestinationCollision
+impl core::marker::StructuralPartialEq for tine_files::destination_alias::DestinationCollision
+pub struct tine_files::destination_alias::DestinationTree
+impl tine_files::destination_alias::DestinationTree
+pub fn tine_files::destination_alias::DestinationTree::insert(&mut self, &std::path::Path, bool) -> core::result::Result<(), tine_files::destination_alias::DestinationCollision>
+pub fn tine_files::destination_alias::DestinationTree::new(tine_files::destination_alias::NamePolicy) -> Self
+pub fn tine_files::destination_alias::check_destinations(impl core::iter::traits::collect::IntoIterator<Item = std::path::PathBuf>) -> std::io::error::Result<()>
 pub mod tine_files::directory_durability
 pub enum tine_files::directory_durability::DirectoryWitness
 pub tine_files::directory_durability::DirectoryWitness::Durable
@@ -128,12 +197,47 @@ pub fn tine_files::file_lock::FileLock::drop(&mut self)
 pub fn tine_files::file_lock::lock_exclusive_until(&std::path::Path, std::time::Instant) -> std::io::error::Result<core::option::Option<tine_files::file_lock::FileLock>>
 pub fn tine_files::file_lock::try_lock_file(&std::fs::File) -> std::io::error::Result<bool>
 pub fn tine_files::file_lock::unlock_file(&std::fs::File)
+pub mod tine_files::file_source
+pub enum tine_files::file_source::FileSource<C>
+pub tine_files::file_source::FileSource::Disk
+pub tine_files::file_source::FileSource::Memory(alloc::sync::Arc<tine_files::file_source::MemoryTree<C>>)
+impl<C> tine_files::file_source::FileSource<C>
+pub fn tine_files::file_source::FileSource<C>::created(&self, &std::path::Path) -> core::option::Option<std::time::SystemTime>
+pub fn tine_files::file_source::FileSource<C>::lstat(&self, &std::path::Path) -> std::io::error::Result<tine_files::atomic_file::EntryKind>
+pub fn tine_files::file_source::FileSource<C>::lstat_spelled(&self, &std::path::Path, &str) -> std::io::error::Result<tine_files::atomic_file::EntryKind>
+pub fn tine_files::file_source::FileSource<C>::modified(&self, &std::path::Path) -> core::option::Option<std::time::SystemTime>
+pub fn tine_files::file_source::FileSource<C>::open_with(&self, &std::path::Path, impl core::ops::function::FnOnce(&C, &std::path::Path) -> tine_files::file_source::Opened) -> std::io::error::Result<tine_files::file_source::Opened>
+pub fn tine_files::file_source::FileSource<C>::read_dir<'a>(&'a self, &std::path::Path) -> std::io::error::Result<alloc::boxed::Box<(dyn core::iter::traits::iterator::Iterator<Item = core::result::Result<tine_files::file_source::DirItem, (std::path::PathBuf, std::io::error::Error)>> + 'a)>>
+impl<C> core::clone::Clone for tine_files::file_source::FileSource<C>
+pub fn tine_files::file_source::FileSource<C>::clone(&self) -> Self
+impl<C> core::default::Default for tine_files::file_source::FileSource<C>
+pub fn tine_files::file_source::FileSource<C>::default() -> Self
+pub struct tine_files::file_source::DirItem
+pub tine_files::file_source::DirItem::kind: tine_files::atomic_file::EntryKind
+pub tine_files::file_source::DirItem::path: std::path::PathBuf
+impl tine_files::file_source::DirItem
+pub fn tine_files::file_source::DirItem::disk_metadata(&self) -> core::option::Option<std::fs::Metadata>
+pub fn tine_files::file_source::DirItem::memory_modified(&self) -> core::option::Option<core::option::Option<std::time::SystemTime>>
+pub struct tine_files::file_source::MemoryTree<C>
+impl<C> tine_files::file_source::MemoryTree<C>
+pub fn tine_files::file_source::MemoryTree<C>::file(&self, &std::path::Path) -> std::io::error::Result<(&C, core::option::Option<std::time::SystemTime>)>
+pub fn tine_files::file_source::MemoryTree<C>::new(&std::path::Path, impl core::iter::traits::collect::IntoIterator<Item = tine_files::file_source::MemoryFile<C>>) -> std::io::error::Result<tine_files::file_source::MemoryTree<C>>
+pub fn tine_files::file_source::MemoryTree<C>::replace(&mut self, alloc::vec::Vec<tine_files::file_source::MemoryChange<C>>) -> std::io::error::Result<alloc::vec::Vec<tine_files::file_source::MemoryChange<C>>>
+pub struct tine_files::file_source::Opened
+pub tine_files::file_source::Opened::len: u64
+pub tine_files::file_source::Opened::reader: alloc::boxed::Box<(dyn std::io::Read + core::marker::Send)>
+pub const tine_files::file_source::MEMORY_ROOT: &str
+pub type tine_files::file_source::MemoryChange<C> = (alloc::string::String, core::option::Option<(C, core::option::Option<std::time::SystemTime>)>)
+pub type tine_files::file_source::MemoryFile<C> = (alloc::string::String, C, core::option::Option<std::time::SystemTime>)
 pub mod tine_files::no_replace
+pub fn tine_files::no_replace::copy_tree(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::no_replace::move_file_noreplace(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
+pub fn tine_files::no_replace::publish_directory_entry(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::no_replace::rename_noreplace_dir(&cap_std::fs::dir::Dir, &std::path::Path, &cap_std::fs::dir::Dir, &std::ffi::os_str::OsStr) -> std::io::error::Result<()>
 pub mod tine_files::path_identity
 pub fn tine_files::path_identity::canonical_existing_path(&std::path::Path) -> std::io::error::Result<std::path::PathBuf>
 pub fn tine_files::path_identity::deepest_existing<T>(&std::path::Path, usize, impl core::ops::function::FnMut(&std::path::Path) -> std::io::error::Result<T>) -> std::io::error::Result<(usize, core::option::Option<T>)>
+pub fn tine_files::path_identity::is_windows_wsl_rootfs_parent(&std::path::Path) -> std::io::error::Result<bool>
 pub mod tine_files::platform_step
 pub fn tine_files::platform_step::at(&'static str) -> impl core::ops::function::FnOnce(std::io::error::Error) -> std::io::error::Error
 pub fn tine_files::platform_step::step_of(&std::io::error::Error) -> core::option::Option<(&'static str, core::option::Option<i32>)>
@@ -175,6 +279,19 @@ impl tine_files::root_binding::RootBinding
 pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
 pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
 pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
+pub mod tine_files::stamp
+pub struct tine_files::stamp::FileStamp
+impl tine_files::stamp::FileStamp
+pub fn tine_files::stamp::FileStamp::parts(&self) -> (core::option::Option<std::time::SystemTime>, u64, u128, i128)
+impl core::clone::Clone for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::FileStamp::clone(&self) -> tine_files::stamp::FileStamp
+impl core::cmp::Eq for tine_files::stamp::FileStamp
+impl core::cmp::PartialEq for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::FileStamp::eq(&self, &tine_files::stamp::FileStamp) -> bool
+impl core::fmt::Debug for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::from_metadata(&std::fs::Metadata) -> core::option::Option<tine_files::stamp::FileStamp>
 pub mod tine_files::storage_diag
 pub enum tine_files::storage_diag::DraftAdoptionReason
 pub tine_files::storage_diag::DraftAdoptionReason::AppContainerMove
