@@ -839,12 +839,14 @@ impl JournalFormat {
     }
 
     /// Resolve a relative or calendar date token against `today`: first
-    /// [`RelativeDate::parse`], else [`Self::parse_written`]. The one reader for
-    /// query bounds, timestamp day bounds, and template `<% date: … %>` tokens.
+    /// [`RelativeDate::parse`], then a strict ISO stem ([`JournalDate::from_iso`],
+    /// the way stored `SCHEDULED` and date-property days are read), else
+    /// [`Self::parse_written`]. The one reader for query bounds, timestamp day
+    /// bounds, and template `<% date: … %>` tokens.
     pub fn resolve_token(&self, tok: &str, today: JournalDate) -> Option<JournalDate> {
         match RelativeDate::parse(tok) {
             Some(rel) => rel.resolve(today),
-            None => self.parse_written(tok),
+            None => JournalDate::from_iso(tok.trim()).or_else(|| self.parse_written(tok)),
         }
     }
 
@@ -1120,6 +1122,29 @@ mod fmt_tests {
         assert_eq!(custom.parse_stem("2024_01_05"), Some(d(2024, 1, 5))); // legacy default file
         assert_eq!(custom.parse_stem("Jan 5th, 2024"), Some(d(2024, 1, 5))); // title ref
         assert_eq!(custom.file_stem(d(2024, 1, 5)), "05-01-2024");
+    }
+
+    #[test]
+    fn a_date_token_reads_an_iso_stem_before_the_title() {
+        // Review b7f414208/0ffd15c49 F1: a query bound is compared with stored
+        // SCHEDULED and date-property days, which are read ISO-only, so a
+        // `yyyy-MM-dd` token is that day even when the title format crosses it.
+        let crossed = JournalFormat::new(None, Some("yyyy-dd-MM"));
+        let today = d(2026, 12, 19);
+        assert_eq!(
+            crossed.resolve_token("2026-05-04", today),
+            Some(d(2026, 5, 4))
+        );
+        assert_eq!(
+            crossed.resolve_token(" 2026-05-04 ", today),
+            Some(d(2026, 5, 4))
+        );
+        // Not a valid ISO day: the title reading still applies.
+        assert_eq!(
+            crossed.resolve_token("2026-19-12", today),
+            Some(d(2026, 12, 19))
+        );
+        assert_eq!(crossed.resolve_token("today", today), Some(today));
     }
 
     #[test]
