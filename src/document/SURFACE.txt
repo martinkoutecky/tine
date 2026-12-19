@@ -28,6 +28,7 @@ blockHasPageEmbed  # why: host disclosure and keyboard folds share parser-owned 
 blockHasQueryBody  # why: the bullet arrow folds a query host's results (OG custom-query* collapsable?) while margin comments stay out of the outline body, so Block asks for the query case apart from its outline children (GH #619); batch-og-gh619-query
 blockIsGridView
 blockIsOpaqueSheetView  # why: grid caret reading order treats hosted table and board views as opaque (GH #874); batch-og-grid-edit-first-874
+blockNodeBinding  # why: live-or-shown node binding shared by BlockView and editors; batch-unit-wrender-home
 blockPageReadOnly
 blockPositionRef  # why: a saved session names an ID-less zoomed block by position, so navigation never writes id:: (GH #623); batch-nav
 blockProperty

@@ -15,7 +15,7 @@ import {
   collectRows,
   countSuggestions,
   visibleDiffRows,
-} from "../render/DiffRows";
+} from "./DiffRows";
 import type { MergeDecision } from "../types";
 import type { DiffRow } from "../ipc.gen";
 

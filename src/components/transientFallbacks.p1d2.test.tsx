@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { HelpPopup } from "./HelpShortcuts";
+import { HelpPopup } from "../actions/views";
 import { InPageFind } from "../references/view/InPageFind";
-import { PageProps } from "../render/PageProps";
+import { PageProps } from "./PageProps";
 import { installKeybindings } from "../keybindings";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindOpen, inPageFindQuery, openInPageFind } from "../inpageFind";
 import { closeHelpPopup, closePageProps, helpPopupOpen, openPageProps, pagePropsPanel, toggleHelpPopup } from "../ui";

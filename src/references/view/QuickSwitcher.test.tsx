@@ -1394,7 +1394,7 @@ describe("QuickSwitcher rows with fewer destinations", () => {
 describe("QuickSwitcher page-result long-press (GH #207)", () => {
   it("opens a page result's context menu on a still touch hold and keeps Search open", async () => {
     const { contextMenu, closeContextMenu, switcherOpen } = await import("../../ui");
-    const { LONG_PRESS_DELAY } = await import("../../render/longPress");
+    const { LONG_PRESS_DELAY } = await import("../../actions/longPress");
     setRecentPages([{ name: "Alpha", kind: "page", path: "pages/Alpha.md" }]);
     const root = document.createElement("div");
     document.body.append(root);

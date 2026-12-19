@@ -1,4 +1,4 @@
-import { AudioOverlay } from "./AudioOverlay";
+import { AudioOverlay } from "../components/AudioOverlay";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";

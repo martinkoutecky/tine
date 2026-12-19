@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { HelpPopup } from "./HelpShortcuts";
+import { HelpPopup } from "../actions/views";
 import { Settings } from "./Settings";
 import { installKeybindings } from "../keybindings";
 import { closeHelpPopup, closeSettings, openSettings, toggleHelpPopup } from "../ui";
