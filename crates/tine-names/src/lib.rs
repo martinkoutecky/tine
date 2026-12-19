@@ -77,13 +77,21 @@
 //! let _ = tine_names::AuthoredId("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
 //! ```
 mod alias_claims;
+pub mod asset_refs;
 pub mod claims;
+pub mod cm_check;
+pub mod file_kind;
 pub mod identity;
 mod key_fold;
+#[cfg(test)]
+#[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]
+mod key_ref_tests;
 pub mod link;
 mod name_claims;
 mod name_publication;
+pub mod page_title;
 mod real_page_names;
+pub mod refs;
 pub mod rename;
 pub mod target;
 

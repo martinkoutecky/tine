@@ -9,8 +9,9 @@ use crate::concord_queue::{
     decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
     MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
-use tine_core::model::{sync_conflict_base, SyncConflict};
+use tine_core::model::SyncConflict;
 use tine_core::vcs_markers::vcs_conflict_markers;
+use tine_names::file_kind::sync_conflict_base;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Store};
 
@@ -274,7 +275,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
             .or_default()
             .push(entry);
     }
-    fn file(entry: &tine_store::InventoryEntry) -> &str {
+    fn file(entry: &tine_names::Row) -> &str {
         entry
             .target
             .claimant()
@@ -291,7 +292,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
         })
         .map(|claims| {
             let winner = &claims[0];
-            let kind = |entry: &tine_store::InventoryEntry| {
+            let kind = |entry: &tine_names::Row| {
                 if entry.is_journal {
                     PageKind::Journal
                 } else {
@@ -590,10 +591,10 @@ impl ConflictQueue {
             journals |= inventory.queue.iter().any(|old| {
                 let affected = names
                     .iter()
-                    .any(|name| tine_core::refs::same_page(name, &old.page_name));
+                    .any(|name| tine_names::refs::same_page(name, &old.page_name));
                 let ordinary_owned = fresh_names
                     .iter()
-                    .any(|new| tine_core::refs::same_page(&new.page_name, &old.page_name));
+                    .any(|new| tine_names::refs::same_page(&new.page_name, &old.page_name));
                 affected
                     && match old.source {
                         ConflictSource::DuplicateJournal => ordinary_owned,
@@ -612,7 +613,7 @@ impl ConflictQueue {
                     || (!config_changed
                         && !names
                             .iter()
-                            .any(|name| tine_core::refs::same_page(name, &o.page_name)))
+                            .any(|name| tine_names::refs::same_page(name, &o.page_name)))
             });
             let touched = |object: &ConflictObject| match object.source {
                 ConflictSource::DuplicateJournal => journals,

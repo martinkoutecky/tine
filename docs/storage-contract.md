@@ -145,7 +145,7 @@ not added to backlinks or query indexes.
 
 Which files a note keeps alive combines two answers, and neither removes a
 name the other gives. The first is the collector's own
-(`crates/tine-core/src/asset_refs.rs`, `collect_asset_refs`): parser-accepted
+(`crates/tine-names/src/asset_refs.rs`, `collect_asset_refs`): parser-accepted
 link targets split after `assets/` under raw and percent-decoded spellings,
 plus the deliberately loose plaintext mentions of `assets/` (property values,
 raw HTML and Hiccup, code), which may keep extra files but never drop one.
@@ -2591,7 +2591,7 @@ Proof: `crates/tine-store/tests/inventory_delta.rs`, the conformance harness
 (`cm_conformance_tests.rs`, `src/cmConformanceNamespaces.test.ts`). The
 frontend's namespace views (sidebar tree, Namespaces, `{{namespace}}`,
 Hierarchy, the page's crumb) nest the listed names by `/` and add no level of
-their own. Only a namespace name nests (`tine_core::refs::is_namespace_name`,
+their own. Only a namespace name nests (`tine_names::is_namespace_name`,
 OG `namespace-page?`; model round 10, S15): a listed name that contains `/` but
 is a relative path or an origin-bearing URL (`./x`, `../x/y`, `https://a.b/c`)
 carries `not_namespace: true` on its wire row (sent only when true;
@@ -3142,7 +3142,7 @@ the renamed page's own files (`WholeGraph::inventory(InventoryScope::FilesAtOrUn
 whole-graph inventory. It queues each unmoved, marker-free referrer with
 `PagePlan::rewrite_refs_prepared` and the old/new text already selected by
 `RenamePlan::pages`; unchanged non-title referrers queue nothing. The shared
-`tine_core::refs::rename_rewrite` supplies the prepared text. A moved,
+`tine_names::refs::rename_rewrite` supplies the prepared text. A moved,
 marker-free page's rewrite is proposed once from the rename's read and queued
 with its move (`PagePlan::move_file` with `MoveRewrite::Prepared`); the move's preflight rebinds
 the own title (which depends on the destination) from that proposal instead

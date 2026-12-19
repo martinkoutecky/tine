@@ -56,7 +56,12 @@ fn exact_l03_unicode_rename_input_is_already_fixed() {
     let raw = "* Example [[Old]]\n#+aaaaaé\n";
     let renames = std::collections::HashMap::from([("old".into(), "New".into())]);
     assert_eq!(
-        tine_core::refs::rename_rewrite_keyed(raw, true, &renames, FileNameFormat::TripleLowbar),
+        tine_names::refs::rename_rewrite_keyed(
+            raw,
+            true,
+            &renames,
+            crate::no_query_format(FileNameFormat::TripleLowbar),
+        ),
         "* Example [[New]]\n#+aaaaaé\n"
     );
 }

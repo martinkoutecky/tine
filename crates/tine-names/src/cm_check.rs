@@ -20,39 +20,22 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::rename::{propose, retained_inner, QueryMacros, SiteSpec, Substitution};
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_names::rename::{propose, retained_inner, tag_for, SiteSpec, Substitution};
-use tine_query::{macro_dialect, print::respell_page_operand};
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
 pub use observe::{observe, observe_parsed};
 
-#[cfg(test)]
-mod site_tests;
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod witness_tests;
-
-#[cfg(test)]
-thread_local! {
-    /// Steps of the loops over a file's sites and header entries on this
-    /// thread: one per element visited or compared (tests reset it).
-    static STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// Query macros read for the legality of their respelled tokens.
-    static MACRO_READINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// Count one step (see [`STEPS`]).
+/// Count one step (see `counters::STEPS`).
 fn step() {
     #[cfg(test)]
-    STEPS.with(|n| n.set(n.get() + 1));
+    counters::STEPS.with(|n| n.set(n.get() + 1));
 }
 
-/// Lean `SiteKind`, owned by `tine_names::rename::SiteKind`.
-pub type SiteKind = tine_names::rename::SiteKind;
+/// Lean `SiteKind`, owned by `crate::rename::SiteKind`.
+pub type SiteKind = crate::rename::SiteKind;
 
 /// Lean `Context`, the contexts [`observe`] produces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -86,7 +69,7 @@ pub struct Site {
     pub within: Option<(Arc<QueryMacro>, usize)>,
     /// A file label's original parsing context and name run. Like `within`,
     /// this is input to the spelling rule, erased before comparison.
-    pub label: Option<Arc<tine_names::rename::FileLabel>>,
+    pub label: Option<Arc<crate::rename::FileLabel>>,
     /// Syntax and complete Org file-link context used only for spelling.
     pub org: bool,
     pub file_link: Option<Arc<str>>,
@@ -174,11 +157,12 @@ pub struct Semantic {
 }
 
 /// The rename every site is checked against: Lean `old` and
-/// `Plan.destination`, backed by `tine_names::rename::Substitution`.
+/// `Plan.destination`, backed by `crate::rename::Substitution`.
 pub struct Rename<'a> {
     destination: &'a str,
     days: Option<&'a tine_config::date::JournalFormat>,
     substitution: Substitution<'a>,
+    queries: &'a dyn QueryMacros,
     /// Each query macro read so far ([`Self::macro_legal`]), held by its
     /// observation (the `Arc` keeps the address from being reused).
     macros: std::cell::RefCell<HashMap<usize, (Arc<QueryMacro>, bool)>>,
@@ -190,26 +174,33 @@ impl<'a> Rename<'a> {
         destination: &'a str,
         days: Option<&'a tine_config::date::JournalFormat>,
         names: FileNameFormat,
+        queries: &'a dyn QueryMacros,
     ) -> Self {
         let pages = std::collections::HashMap::from([(
-            tine_names::page_key(old).into_string(),
+            crate::page_key(old).into_string(),
             destination.to_owned(),
         )]);
         Self {
             destination,
             days,
             substitution: Substitution::from_keyed(pages, names, days),
+            queries,
             macros: Default::default(),
         }
     }
 
     /// The empty plan: a merge that renames nothing (`merge_pages`), whose
     /// survivor is checked by [`expected`]'s merge with every site kept.
-    pub fn none(days: Option<&'a tine_config::date::JournalFormat>, names: FileNameFormat) -> Self {
+    pub fn none(
+        days: Option<&'a tine_config::date::JournalFormat>,
+        names: FileNameFormat,
+        queries: &'a dyn QueryMacros,
+    ) -> Self {
         Self {
             destination: "",
             days,
             substitution: Substitution::from_keyed(Default::default(), names, days),
+            queries,
             macros: Default::default(),
         }
     }
@@ -219,14 +210,12 @@ impl<'a> Rename<'a> {
     /// tokens follow together or it keeps its bytes, O7). One reading per
     /// macro, however many tokens it holds.
     fn macro_legal(&self, q: &Arc<QueryMacro>) -> bool {
-        use tine_query::macro_text::check_macro_argument;
         let key = Arc::as_ptr(q) as usize;
         if let Some((_, legal)) = self.macros.borrow().get(&key) {
             return *legal;
         }
         #[cfg(test)]
-        MACRO_READINGS.with(|n| n.set(n.get() + 1));
-        let family = macro_dialect(&q.name);
+        counters::MACRO_READINGS.with(|n| n.set(n.get() + 1));
         let tokens: Vec<(std::ops::Range<usize>, String)> = q
             .tokens
             .iter()
@@ -236,14 +225,14 @@ impl<'a> Rename<'a> {
         let days = self
             .days
             .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
-        let legal = tine_names::rename::propose_query_macro(
+        let legal = crate::rename::propose_query_macro(
             &q.argument,
             &q.argument,
             0,
             &tokens,
             &self.substitution,
-            |native, to| respell_page_operand(family, native, to, tag_for),
-            |candidate| check_macro_argument(candidate, family, days).is_ok(),
+            |native, to| self.queries.respell_operand(&q.name, native, to),
+            |candidate| self.queries.check_argument(&q.name, candidate, days),
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));
@@ -261,7 +250,7 @@ impl<'a> Rename<'a> {
     fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
         self.days
             .and_then(|days| days.parse_written(name))
-            .ok_or_else(|| tine_names::page_key(name).into_string())
+            .ok_or_else(|| crate::page_key(name).into_string())
     }
 
     /// Lean `titlePrefix`: bytes of the title's spelling that the old name
@@ -291,10 +280,9 @@ fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
         return None;
     }
     let (q, _) = site.within.as_ref()?;
-    let family = macro_dialect(&q.name);
     rename
         .macro_legal(q)
-        .then(|| respell_page_operand(family, &site.native, name, tag_for))
+        .then(|| rename.queries.respell_operand(&q.name, &site.native, name))
 }
 
 /// Lean `siteResult` (the site only; dispositions are reports, not P2).
@@ -845,13 +833,31 @@ pub fn expected_path(rename: &Rename, path: &str, page: &str, fixed: bool) -> St
     format!(
         "{}{}{extension}",
         &path[..stem_start],
-        tine_names::encode_page_name(&n, rename.substitution.file_name_format())
+        crate::encode_page_name(&n, rename.substitution.file_name_format())
     )
 }
 
 /// Lean `skipFile` for a file that is neither the merge's source nor its
 /// survivor: it holds VCS conflict markers and does not move, so its sites
 /// stay as they are.
-pub fn skip_file(text: &str, format: Format, path: &str, expected_path: &str) -> bool {
-    !crate::vcs_markers::vcs_conflict_markers(text, format).is_empty() && path == expected_path
+pub fn skip_file(has_vcs_markers: bool, path: &str, expected_path: &str) -> bool {
+    has_vcs_markers && path == expected_path
 }
+
+#[cfg(test)]
+mod counters {
+    thread_local! {
+        /// Steps of the loops over a file's sites and header entries on this
+        /// thread: one per element visited or compared (tests reset it).
+        pub(super) static STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// Query macros read for the legality of their respelled tokens.
+        pub(super) static MACRO_READINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+}
+
+#[cfg(test)]
+mod site_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod witness_tests;

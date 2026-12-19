@@ -129,7 +129,7 @@ impl PageHost {
             // Single-page policy keeps distinct entries on sensitive volumes,
             // including source-trash custody. Carry local absence through
             // registration; other operations retain their entry-first policy.
-            let sensitive_case_move = crate::file_kind::case_only(&src.file(), &dst.file())
+            let sensitive_case_move = tine_names::file_kind::case_only(&src.file(), &dst.file())
                 && !target.2
                 && self
                     .store

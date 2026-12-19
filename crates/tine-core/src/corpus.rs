@@ -51,7 +51,7 @@ impl Corpus {
     pub fn asset_refs(&self) -> std::collections::HashSet<String> {
         let mut names = std::collections::HashSet::new();
         for page in &self.pages {
-            crate::asset_refs::collect_document_asset_refs(&page.document, &mut names);
+            tine_names::asset_refs::collect_document_asset_refs(&page.document, &mut names);
         }
         names
     }

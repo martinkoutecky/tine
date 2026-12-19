@@ -32,7 +32,7 @@ use tine_core::query::registry::Registry;
 use tine_core::query::statistics::{StatisticsFold, StatisticsResourceLimit};
 use tine_core::query::AdvancedResult;
 use tine_core::query::{PageRow, QueryResult, QueryRows};
-use tine_core::refs;
+use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::ir::{
     Anchor, Attr, Bounds, CmpOp, ExecutionContext, ExplainEmptyResult, Filter, Leaf, Quant, Query,
