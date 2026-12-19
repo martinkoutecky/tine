@@ -1382,7 +1382,10 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
     for file in &files {
         let runtime_file = runtime.iter().any(|(name, _)| name == file);
         assert!(
-            runtime_file || file == "production.rs" || test_only.contains(file),
+            runtime_file
+                || file == "production.rs"
+                || file == "production_drafts.rs"
+                || test_only.contains(file),
             "page_host/{file} is runtime code the scan misses"
         );
     }

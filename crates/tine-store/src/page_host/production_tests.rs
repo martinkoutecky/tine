@@ -1785,19 +1785,23 @@ fn k_page_rename_keeps_its_order_and_deletion_custody_after_restart() {
 /// trash and act on foreign entries.
 #[test]
 fn the_adapter_never_lists_the_graph_or_its_trash() {
-    let source = include_str!("production.rs");
+    let source = [
+        include_str!("production.rs"),
+        include_str!("production_drafts.rs"),
+    ];
     let listings: Vec<_> = source
-        .lines()
+        .iter()
+        .flat_map(|file| file.lines())
         .filter(|line| line.contains("read_dir("))
         .map(str::trim)
         .collect();
     assert_eq!(
         listings,
         [
+            "for entry in fs::read_dir(&dir).map_err(report)? {",
             "for entry in fs::read_dir(dir)? {",
             "if !is_skeleton_dir(&entry)? || fs::read_dir(entry.path())?.next().transpose()?.is_some() {",
-            "for entry in fs::read_dir(drafts)? {",
-            "for entry in fs::read_dir(&dir).map_err(report)? {"
+            "for entry in fs::read_dir(drafts)? {"
         ],
         "only app-data directories are listed (REVIEW-A3 R1)"
     );

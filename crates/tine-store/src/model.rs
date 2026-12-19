@@ -4619,7 +4619,13 @@ pub(crate) fn classify_legacy_trash_entry(
         None => (false, name),
     };
     let original_path = Path::new(original);
-    if path_is_sync_conflict(original_path) {
+    // A tagged recovery copy (`<stamp>__<tag>__<path>`, `trash_file` with a tag such as
+    // `markers`, `tx-old`, `tx-undo`, `respell`): a flattened path always has a `_`.
+    let tagged = tine_stamped
+        && original
+            .split_once("__")
+            .is_some_and(|(tag, _)| !tag.is_empty() && !tag.contains('_'));
+    if tagged || path_is_sync_conflict(original_path) {
         return TrashEntryKind::Conflict;
     }
     let ext = original_path
@@ -7764,6 +7770,40 @@ mod tests {
     /// Tine-stamped `assets_*` files passing `legacy_name_is_asset`; text,
     /// extensionless files, unknown types, Logseq's own recycle entries, and
     /// Tine's trashed `assets/` text/sidecars are never purged.
+    #[test]
+    fn tagged_recovery_copies_count_as_conflicts_not_pages() {
+        // review 97ce0c8e9 F1: marker saves, transaction pre-images and respell
+        // leftovers (`trash_file` with a tag) are recovery copies, as develop's bucket.
+        let dir = scratch("trash-tagged-conflict");
+        let file = dir.join("f");
+        fs::write(&file, b"x").unwrap();
+        let ft = fs::metadata(&file).unwrap().file_type();
+        let format = JournalFormat::default();
+        for (name, kind) in [
+            (
+                "1700000000-1__markers__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-2__tx-old__pages_X.md", TrashEntryKind::Conflict),
+            (
+                "1700000000-3__tx-undo__journals_2026_01_01.md",
+                TrashEntryKind::Conflict,
+            ),
+            (
+                "1700000000-4__respell__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-5__pages_a__b.md", TrashEntryKind::Page),
+            ("1700000000-6__pages_X.md", TrashEntryKind::Page),
+        ] {
+            assert_eq!(
+                classify_legacy_trash_entry(&dir.join(name), ft, &format, true),
+                kind,
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn purge_asset_trash_recycle_keeps_text_extensionless_unknown_logseq_and_assets_text() {
         let dir = scratch("purge-recycle-f3");
