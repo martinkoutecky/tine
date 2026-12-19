@@ -18,7 +18,7 @@ const css = fs.readFileSync(path.join(root, "src/styles/app.css"), "utf8")
   .replace('@import "./math.css";', fs.readFileSync(cssFile, "utf8"));
 const html = `<!doctype html><meta charset="utf-8"><style>
 ${fs.readFileSync(path.join(root, "node_modules/katex/dist/katex.css"), "utf8")}
-${fs.readFileSync(path.join(root, "crates/tine-graph-features/src/render_style.css"), "utf8")}
+${fs.readFileSync(path.join(root, "crates/tine-render/src/render_style.css"), "utf8")}
 ${css}
 @page { size: A5; margin: 16mm; }
 </style><ul>${equations.flatMap(tex => [false, true].map(displayMode =>

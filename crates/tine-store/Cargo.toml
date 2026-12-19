@@ -54,6 +54,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 tempfile = "3"
 unicode-casefold = "0.2"
 tine-graph-features = { path = "../tine-graph-features", features = ["test-faults"] }
+tine-render = { path = "../tine-render", features = ["test-faults"] }
 tine-interface = { path = "../tine-interface", features = ["test-faults"] }
 tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"] }
 syn = { version = "2", features = ["full", "visit"] }

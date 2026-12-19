@@ -1,7 +1,7 @@
 //! Quick share, phase 2 (DESIGN §3.2–3.6, §3.9): connect a GitHub account
 //! through the device flow, prepare a share, upload exactly the prepared
 //! bytes as a secret gist, and keep this device's records. The share format
-//! itself (link, envelope, document) is `tine_graph_features::quick_share`
+//! itself (link, envelope, document) is `tine_render::quick_share`
 //! and `docs/contracts/quick-share.md`.
 //!
 //! Secrets: the token and `device_code` never leave Rust; a share's key leaves
@@ -24,8 +24,8 @@ use records::{Account, Records, ShareRow, ShareState};
 use serde::Serialize;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tine_graph_features::publish_query::QueryExportRequest;
-use tine_graph_features::quick_share::{self as share, SharePreview};
+use tine_render::publish_query::QueryExportRequest;
+use tine_render::quick_share::{self as share, SharePreview};
 
 pub(crate) const GIST_DESCRIPTION: &str = "Tine share (encrypted)";
 pub(crate) const SHARE_FILE: &str = "tine-share.bin";

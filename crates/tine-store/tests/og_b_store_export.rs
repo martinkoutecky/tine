@@ -32,7 +32,7 @@ fn export_targets_use_real_ids_in_markdown_and_org() {
         );
     }
     let out = tempfile::tempdir().unwrap();
-    let site = tine_graph_features::publish_query::publish_static(
+    let site = tine_render::publish_query::publish_static(
         &store,
         out.path(),
         "site",

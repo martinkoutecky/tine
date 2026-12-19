@@ -87,6 +87,7 @@ function rustFabricated(source: string): number {
 const RUST_BASELINE: Record<string, number> = {
   "crates/tine-store/src/io_error.rs": 0,
   "crates/tine-graph-features/src/lib.rs": 0,
+  "crates/tine-render/src/lib.rs": 0,
   "crates/tine-ops/src/assets.rs": 0,
   "crates/tine-ops/src/journals.rs": 0,
   "crates/tine-ops/src/templates.rs": 0,

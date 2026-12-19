@@ -369,11 +369,11 @@ describe("static sheet export failure handling (contract 3, TS half)", () => {
 });
 
 // The middle layer of the Rust -> TS -> Rust chain over one fixture graph. The Rust
-// half (`crates/tine-graph-features/tests/sheets_export.rs`) asserts it produces
+// half (`crates/tine-render/tests/sheets_export.rs`) asserts it produces
 // `inputs.json` and that it lays `exports.json` out; this half asserts the app turns
 // the first into the second. Refresh with BLESS_SHEETS=1 after the Rust side.
 describe("Rust hand-off chain", () => {
-  const dir = path.resolve(__dirname, "../../crates/tine-graph-features/tests/fixtures/sheets");
+  const dir = path.resolve(__dirname, "../../crates/tine-render/tests/fixtures/sheets");
   it("the app's answer to the Rust inputs is the golden exports.json", () => {
     const inputs = JSON.parse(fs.readFileSync(path.join(dir, "inputs.json"), "utf8")) as SheetInput[];
     const actual = JSON.stringify(computeSheetExports(inputs, "now", NOW), null, 2) + "\n";

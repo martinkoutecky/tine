@@ -392,7 +392,7 @@ fn generated_pages() {
 
 /// The repository's page corpora: the kitchen-sink and mock graphs, the Org
 /// graph (`kalem/logseq-org`), the Guide, and the tine-core, tine-store and
-/// tine-graph-features fixtures.
+/// tine-graph-features and tine-render fixtures.
 fn corpus_files() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
@@ -406,6 +406,7 @@ fn corpus_files() -> Vec<PathBuf> {
         "crates/tine-core/tests",
         "crates/tine-store/tests",
         "crates/tine-graph-features/tests",
+        "crates/tine-render/tests",
     ] {
         walk(&root.join(dir), &mut files);
     }

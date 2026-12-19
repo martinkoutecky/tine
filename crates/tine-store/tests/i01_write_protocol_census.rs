@@ -411,6 +411,7 @@ fn inventory() -> BTreeMap<(String, String), Owner> {
         "crates/tine-interface/src",
         "crates/tine-ops/src",
         "crates/tine-owner/src",
+        "crates/tine-render/src",
         "src-tauri/src",
     ] {
         let sources = files(&root.join(dir), "rs");

@@ -206,7 +206,7 @@ fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
-    let render = read("crates/tine-graph-features/src/render.rs");
+    let render = read("crates/tine-render/src/render.rs");
     assert!(render.contains("tine_base::media_mime::from_path("));
     assert!(!render.contains("\"image/bmp\"") && !render.contains("\"image/avif\""));
     let hash = read("crates/tine-base/src/hash.rs").replace('_', "");
@@ -214,8 +214,8 @@ fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
     for file in [
         "crates/tine-pagehost/src/sync_diff.rs",
         "crates/tine-pagehost/src/sync_diff_trimmed.rs",
-        "crates/tine-graph-features/src/render.rs",
-        "crates/tine-graph-features/src/render_sheets.rs",
+        "crates/tine-render/src/render.rs",
+        "crates/tine-render/src/render/sheets.rs",
         "crates/tine-owner/src/handles.rs",
         "crates/tine-owner/src/lib.rs",
         "crates/tine-store/src/model.rs",
@@ -322,8 +322,7 @@ fn sheet_semantics(source: &str) -> Vec<String> {
 fn static_export_sheets_compute_nothing() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let source =
-        fs::read_to_string(root.join("crates/tine-graph-features/src/render_sheets.rs")).unwrap();
+    let source = fs::read_to_string(root.join("crates/tine-render/src/render/sheets.rs")).unwrap();
     let found = sheet_semantics(&source);
     assert!(
         found.is_empty(),

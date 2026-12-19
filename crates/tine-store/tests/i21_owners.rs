@@ -332,6 +332,7 @@ fn production_acquisitions_have_owners() {
     rust_sources(&root.join("crates/tine-pagehost/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-interface/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-ops/src"), &root, &mut files);
+    rust_sources(&root.join("crates/tine-render/src"), &root, &mut files);
     for file in [
         "src-tauri/src/backup.rs",
         "src-tauri/src/backup/restore.rs",

@@ -2,7 +2,7 @@
 // and zero mutation requests. Uses disposable, synthetic snapshots only.
 // Build `node scripts/build-quick-share-viewer.mjs` first. For the static check, run
 // TINE_VIEW_FOLD_STATIC_DIR=$PWD/target/artifacts/view-fold/static cargo test -p
-// tine-graph-features --lib static_child_folds_keep_authored_state_and_all_content.
+// tine-render --lib static_child_folds_keep_authored_state_and_all_content.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

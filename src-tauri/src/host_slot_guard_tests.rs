@@ -290,6 +290,7 @@ fn feature_modules() -> impl Fn(&str) -> bool {
         "../crates/tine-graph-features/src",
         "../crates/tine-ops/src",
         "../crates/tine-pagehost/src",
+        "../crates/tine-render/src",
     ]
     .map(|dir| app.join(dir));
     move |module| {
@@ -324,6 +325,7 @@ fn no_call_path_reacquires_the_host_slot_while_holding_it() {
     production_files(&features, &mut feature_files);
     production_files(&app.join("../crates/tine-ops/src"), &mut feature_files);
     production_files(&app.join("../crates/tine-pagehost/src"), &mut feature_files);
+    production_files(&app.join("../crates/tine-render/src"), &mut feature_files);
     for (file, source) in files[owner_start..].iter().chain(&feature_files) {
         assert!(
             !source.contains("host_slot") && !source.contains("GraphSlot"),

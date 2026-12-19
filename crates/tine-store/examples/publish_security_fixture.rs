@@ -1,6 +1,6 @@
 use std::env;
 use std::path::PathBuf;
-use tine_graph_features::publish_query::publish_static;
+use tine_render::publish_query::publish_static;
 use tine_store::Store;
 
 fn main() {

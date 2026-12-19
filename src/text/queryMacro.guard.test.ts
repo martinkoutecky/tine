@@ -40,8 +40,8 @@ it("keeps mutable native block and inline visitors in their established owners",
   const visitors = (source: string) => Array.from(source.matchAll(
     /\bfn\s+(\w+)[^{;]*?:\s*&mut\s+(?:Vec<|\[)?(?:Block|Inline|ListItem|Table)\b/g,
   ), match => match[1]);
-  const files = ["tine-text/src/block", "tine-text/src/render", "tine-graph-features/src/render",
-    "tine-graph-features/src/render_query_source", "tine-graph-features/src/publication_source"];
+  const files = ["tine-text/src/block", "tine-text/src/render", "tine-render/src/render",
+    "tine-render/src/render/query_source", "tine-render/src/publication_snapshot/source"];
   expect(files.flatMap(file => visitors(read("../../crates/" + file + ".rs")))).toEqual([
     "restore_blocks", "restore_bare_task", "walk_inlines_mut", "restore_arguments",
   ]);

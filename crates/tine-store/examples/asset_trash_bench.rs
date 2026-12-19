@@ -115,14 +115,14 @@ fn main() {
     for _ in 0..3 {
         cost_counters::reset();
         let started = Instant::now();
-        let _sheets = tine_graph_features::publish::sheet_export_inputs(
+        let _sheets = tine_render::publish::sheet_export_inputs(
             &store,
             Some(&["PrintTarget".to_owned()]),
             None,
         )
         .unwrap();
         let inputs = started.elapsed();
-        let html = tine_graph_features::print::page_print_html_with_sheets(
+        let html = tine_render::print::page_print_html_with_sheets(
             &store,
             "PrintTarget",
             Default::default(),

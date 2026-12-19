@@ -218,7 +218,7 @@ pub fn fold_property_keys(keys: Vec<String>) -> Vec<String> {
 
 #[wasm_bindgen]
 pub fn is_render_hidden_property_identity(key: &str) -> bool {
-    tine_core::render_facets::is_render_hidden_property_identity(key, &[])
+    tine_render::render_facets::is_render_hidden_property_identity(key, &[])
 }
 
 /// Whether a block property key is hidden from rendered chips (I-12: the one
@@ -226,16 +226,16 @@ pub fn is_render_hidden_property_identity(key: &str) -> bool {
 #[wasm_bindgen]
 pub fn is_render_hidden_prop(key: &str, user_hidden: Vec<String>, pre_block: bool) -> bool {
     if pre_block {
-        tine_core::render_facets::is_render_hidden_page_prop(key, &user_hidden)
+        tine_render::render_facets::is_render_hidden_page_prop(key, &user_hidden)
     } else {
-        tine_core::render_facets::is_render_hidden_prop(key, &user_hidden)
+        tine_render::render_facets::is_render_hidden_prop(key, &user_hidden)
     }
 }
 
 /// The checkbox a task marker draws: true checked, false empty, undefined none.
 #[wasm_bindgen]
 pub fn task_checkbox_state(marker: &str) -> Option<bool> {
-    tine_core::render_facets::task_checkbox_state(marker)
+    tine_render::render_facets::task_checkbox_state(marker)
 }
 
 use tine_text::block_regions;
@@ -1385,7 +1385,7 @@ pub fn link_refused_scheme(scheme: &str) -> bool {
 /// Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
 #[wasm_bindgen]
 pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
-    tine_core::ordinal::glyph(index, depth)
+    tine_render::ordinal::glyph(index, depth)
 }
 
 /// PDF identity with the existing preview/native suffix policy. O(filename bytes).

@@ -655,7 +655,7 @@ impl serde_core::ser::Serialize for tine_owner::query_export::Args
 pub fn tine_owner::query_export::Args::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_owner::query_export::Args
 pub fn tine_owner::query_export::Args::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub fn tine_owner::query_export::publish(&tine_store::store::Store, tine_owner::query_export::Args, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<tine_graph_features::publication_options::ExportReceipt, alloc::string::String>
+pub fn tine_owner::query_export::publish(&tine_store::store::Store, tine_owner::query_export::Args, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<tine_render::publication_options::ExportReceipt, alloc::string::String>
 pub mod tine_owner::seen
 pub mod tine_owner::seen::last_changed
 pub enum tine_owner::seen::last_changed::Changed

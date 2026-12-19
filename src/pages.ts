@@ -5,7 +5,7 @@ export { allPages, allPageNames } from "./pageIndex";
 
 /** Compare displayed page names in the process locale. Ignore case, distinguish
  * accents and compare runs of digits as numbers. Equal names keep their input order in a stable sort. */
-export { comparePageListNames } from "../crates/tine-graph-features/assets/page-list-names.mjs";
+export { comparePageListNames } from "../crates/tine-render/assets/page-list-names.mjs";
 
 function parentPathLabel(p: PageEntry): string {
   const root = p.kind === "journal" ? "journals/" : "pages/";

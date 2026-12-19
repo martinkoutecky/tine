@@ -29,7 +29,7 @@ it.each([
 
 it("lists exported Pages ascending and Journals descending in display name order", async () => {
   const { comparePageListNames } = await import("./pages");
-  const source = readFileSync("crates/tine-graph-features/src/render.rs", "utf8");
+  const source = readFileSync("crates/tine-render/src/render.rs", "utf8");
   const script = source.match(/const APP_JS: &str = r#"([\s\S]*?)"#;/)?.[1];
   expect(script).toBeDefined();
   const titles = ["Banana", "Jan 10th, 2026", "Jan 2nd, 2026", "Page 10", "Page 2", "apple"];
