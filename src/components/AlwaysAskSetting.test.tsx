@@ -18,7 +18,7 @@ vi.mock("../backend", async (importOriginal) => {
   return { ...actual, backend: () => fake as unknown as Backend, isTauri: () => false };
 });
 
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const LABEL = "Always ask before applying an external change";

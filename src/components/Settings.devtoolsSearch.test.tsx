@@ -7,7 +7,7 @@ vi.mock("../platform", () => ({
   platformKind: () => new Promise<"desktop">((resolve) => setTimeout(() => resolve("desktop"), 40)),
 }));
 
-const { Settings } = await import("./Settings");
+const { Settings } = await import("../prefs/view/Settings");
 const { closeSettings, openSettings } = await import("../ui");
 const { setActiveLocale } = await import("../i18n");
 

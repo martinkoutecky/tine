@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom:
 vi.mock("./backend", async original => ({ ...(await original<object>()), isTauri: () => true }));
 vi.mock("./platform", () => ({ platformKind: () => Promise.resolve("linux") }));
 
-const { applyAndroidInterfaceZoom, applyZoom, zoomIn, zoomReset } = await import("./zoom");
+const { applyAndroidInterfaceZoom, applyZoom, zoomIn, zoomReset } = await import("./prefs/zoom");
 
 afterEach(async () => {
   zoomReset();

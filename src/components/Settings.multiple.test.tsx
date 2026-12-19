@@ -4,7 +4,7 @@ import { createEffect, onCleanup } from "solid-js";
 import { installKeybindings } from "../keybindings";
 import { closeSettings, openSettings, setShortcutOverrides, shortcutOverrides } from "../ui";
 import { clearTransientLayersForTest } from "../transientLayers";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 let dispose = () => {};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

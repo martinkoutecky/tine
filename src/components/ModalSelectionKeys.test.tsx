@@ -15,7 +15,7 @@ import { registerWindow } from "../windowRealm";
 import { Block } from "../render/BlockView";
 import { ReferenceExportChooser } from "../references/view/ReferenceExportChooser";
 import { RenameDialogFrame } from "./RenameDialogFrame";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { ShareDialog } from "../references/view/ShareDialog";
 
 const page = "Modal keys";

@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { activeLocale, setActiveLocale } from "../i18n";
 import { startUiLanguage } from "../i18n/preference";
-import { LanguageSetting } from "./LanguageSetting";
+import { LanguageSetting } from "../prefs/view/LanguageSetting";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

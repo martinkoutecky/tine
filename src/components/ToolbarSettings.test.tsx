@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ToolbarSettings } from "./ToolbarSettings";
+import { ToolbarSettings } from "../prefs/view/ToolbarSettings";
 import { backend } from "../backend";
-import { saveToolbarChoice, toolbarChoice } from "../toolbarChoice";
+import { saveToolbarChoice, toolbarChoice } from "../prefs/toolbarChoice";
 
 let dispose = () => {};
 afterEach(async () => { dispose(); saveToolbarChoice(null); await Promise.resolve(); vi.restoreAllMocks(); document.body.innerHTML = ""; });

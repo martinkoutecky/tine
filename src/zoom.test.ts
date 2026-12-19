@@ -9,7 +9,7 @@ import {
   installInterfaceZoomWheel,
   zoomReset,
   type WheelZoomGestureState,
-} from "./zoom";
+} from "./prefs/zoom";
 
 type FakeListener = {
   type: string;

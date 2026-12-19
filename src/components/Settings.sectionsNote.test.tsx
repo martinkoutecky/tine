@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { backend } from "../backend";

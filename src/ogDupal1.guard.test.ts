@@ -40,7 +40,7 @@ describe("OG-DUPAL1 shared computation owners", () => {
     expect(importsFrom("src/render/inlineLabel.ts", "linkDestination", "src/names")).toBe(true);
   });
   it("F11 I-12: schema guard mechanics belong to schemaGuards.ts; schemas own diagnostics and plain-text policy", () => {
-    for (const path of ["src/plugins/manifest.ts", "src/plugins/settings.ts", "src/plugins/registry.ts", "src/themes/manifest.ts"]) {
+    for (const path of ["src/plugins/manifest.ts", "src/plugins/settings.ts", "src/plugins/registry.ts", "src/prefs/themes/manifest.ts"]) {
       expect(callsImported(path, "schemaGuards", "src/schemaGuards"), `I-12: ${path} must build its guards with schemaGuards()`).toBe(true);
       for (const name of ["record", "object", "knownKeys", "stringField", "text"]) {
         expect(declaresFunction(path, name), `I-12: ${path} must not declare its own ${name}()`).toBe(false);
