@@ -7,7 +7,7 @@
 // Mod-chords (ctrl/meta/alt) are surface commands, never navigation — this
 // decoder declines them, and each surface handles its own chords itself.
 
-import { imeOwnsKey } from "../actions";
+import { imeOwnsKey } from "../actions/shortcutKey";
 
 export type NavDirection = "up" | "down" | "left" | "right";
 

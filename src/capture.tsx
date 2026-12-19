@@ -23,7 +23,8 @@ import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./actions/keybindings";
-import { commandFor, bindOutlineSelection, createOutlineOwner, imeOwnsKey, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+import { imeOwnsKey } from "./actions/shortcutKey";
+import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";

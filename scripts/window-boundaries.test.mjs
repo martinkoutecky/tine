@@ -127,6 +127,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/actions/carry.ts": "export const carry = 1;\n",
     "src/actions/clipboardImage.ts": "export const img = 1;\n",
     "src/actions/keybindings.ts": "export const kb = 1;\n",
+    "src/actions/shortcutKey.ts": "export const sk = 1;\n",
     "src/actions/transientLayers.ts": "export const tl = 1;\n",
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
@@ -134,7 +135,11 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/components/Page.tsx": 'import { carry } from "../actions/carry";\nexport const p = carry;\n',
     "src/copyImage.ts": 'import { img } from "./actions/clipboardImage";\nexport const ci = img;\n',
     "src/App.tsx": 'import { kb } from "./actions/keybindings";\nexport const app = kb;\n',
+    "src/navigation/navProtocol.ts": 'import { sk } from "../actions/shortcutKey";\nexport const np = sk;\n',
+    "src/capture.tsx": 'import { sk } from "./actions/shortcutKey";\nexport const cap = sk;\n',
     "src/mobileDrawers.ts": 'import { tl } from "./actions/transientLayers";\nexport const md = tl;\n',
+    "src/components/GraphNamePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const gnp = tl;\n',
+    "src/components/LinkSchemePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const lsp = tl;\n',
     "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
   };
   assert.deepEqual(violations(actions), []);
@@ -145,8 +150,9 @@ test("src/actions is entered through its index only, and src/document never impo
       'import { carry } from "./actions/carry";',
       'import { img } from "./actions/clipboardImage";',
       'import { kb } from "./actions/keybindings";',
+      'import { sk } from "./actions/shortcutKey";',
       'import { tl } from "./actions/transientLayers";',
-      "export const s = [carry, img, kb, tl];",
+      "export const s = [carry, img, kb, sk, tl];",
     ].join("\n"),
     "src/document/b.ts": 'export const lazy = () => import("../actions");\n',
   }), [
@@ -154,6 +160,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "actions-clipboard-image-only: src/stray.ts -> src/actions/clipboardImage.ts",
     "actions-index-only: src/keys.ts -> src/actions/selection.ts",
     "actions-keybindings-only: src/stray.ts -> src/actions/keybindings.ts",
+    "actions-shortcut-key-only: src/stray.ts -> src/actions/shortcutKey.ts",
     "actions-transient-layers-only: src/stray.ts -> src/actions/transientLayers.ts",
     "document-below-actions: src/document/b.ts -> src/actions/index.ts",
   ]);

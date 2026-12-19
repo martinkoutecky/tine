@@ -79,13 +79,20 @@ module.exports = {
       comment: "Enter actions through index, views, focusedSurface, focusFullscreen, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|carry|clipboardImage|keybindings|transientLayers)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|carry|clipboardImage|keybindings|shortcutKey|transientLayers)\\.ts$" },
+    },
+    {
+      name: "actions-shortcut-key-only",
+      comment: "Only navigation/navProtocol and capture enter the zero-import shortcutKey leaf directly so graph/navigation and Capture do not pull actions/index for imeOwnsKey",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:navigation/navProtocol\\.ts|capture\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/actions/shortcutKey\\.ts$" },
     },
     {
       name: "actions-transient-layers-only",
-      comment: "Only mobileDrawers enters transientLayers directly to keep ui -> mobileDrawers free of a startup cycle with document -> actions/index",
+      comment: "Only mobileDrawers, GraphNamePrompt and LinkSchemePrompt enter transientLayers directly to keep ui -> mobileDrawers cycle-free and standalone prompts/Capture off actions/index",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/mobileDrawers\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:mobileDrawers\\.ts|components/(?:GraphNamePrompt|LinkSchemePrompt)\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/transientLayers\\.ts$" },
     },
     {
