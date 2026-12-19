@@ -5,6 +5,7 @@ import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { focusedPaneId, resetPaneLayoutToSingle } from "../../navigation/panes";
 import { makePdfRoute } from "../../navigation/router";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../prefs/zoom";
+import { shortcutKey } from "../../shortcutKey";
 import { activePane, current as currentRouter, installPaneFocusTracking } from "../../navigation";
 import { checkDocumentZoom, focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 
@@ -60,7 +61,7 @@ describe("Reset interface zoom command (GH #522)", () => {
     zoomIn();
     currentRouter().openInNewTab(makePdfRoute("paper.pdf", "Paper"), true);
     focusZoomPane();
-    const uninstall = installInterfaceZoomKeys(activePane);
+    const uninstall = installInterfaceZoomKeys(activePane, shortcutKey);
     try {
       const pdfKey = new KeyboardEvent("keydown", { key: "0", ctrlKey: true, cancelable: true });
       window.dispatchEvent(pdfKey);

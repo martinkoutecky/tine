@@ -89,7 +89,7 @@ export async function initMediaEditorSettings(): Promise<void> {
       const key = commandKey(e.settingKey);
       const revision = currentRevision(key);
       try {
-        const v = await readFileString(backend(), filePref("mediaEditor", e.id));
+        const v = await readFileString(backend(), e.setting);
         if (revisionOwner(key, revision)()) {
           setCommands(e.settingKey, v || defaultCommand);
           const read = commandReaders.get(e.settingKey);

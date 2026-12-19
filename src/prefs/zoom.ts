@@ -123,7 +123,7 @@ export function decideWheelZoomGesture(
 /** Install the capture-phase zoom keys across registered windows. In notes
  * mode, matching keys prevent default WebView zoom. Returns an uninstaller.
  * O(1) per event. */
-export function installInterfaceZoomKeys(activePane: () => "notes" | "pdf", keyOf: (e: KeyboardEvent) => string = (e) => e.key): () => void {
+export function installInterfaceZoomKeys(activePane: () => "notes" | "pdf", keyOf: (e: KeyboardEvent) => string): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     if (activePane() === "pdf") return;
