@@ -1589,7 +1589,11 @@ impl Store {
                     add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
                     continue;
                 }
-                let Some(typed) = trash_dir_kind(&entry.path()) else {
+                // `.recycle` is flat: a folder in it is no bucket (check-pagehost2-trash F1).
+                let typed = (!flat_recycle)
+                    .then(|| trash_dir_kind(&entry.path()))
+                    .flatten();
+                let Some(typed) = typed else {
                     let bytes = trash_entry_bytes(&entry.path()).map_err(StoreError::from_io)?;
                     add_trash_count(&mut counts, TrashKind::Legacy, bytes);
                     continue;
@@ -1662,7 +1666,8 @@ impl Store {
                 let ft = entry.file_type().map_err(fail(removed))?;
                 let path = trash.below(entry.file_name());
                 if ft.is_dir() {
-                    if trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
+                    // `.recycle` is flat: a folder in it is never purged (check F1).
+                    if flat_recycle || trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
                         continue;
                     }
                     for asset in fs::read_dir(&path).map_err(fail(removed))? {

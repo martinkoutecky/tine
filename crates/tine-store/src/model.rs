@@ -7717,7 +7717,7 @@ mod tests {
     #[test]
     fn purge_asset_trash_keeps_all_protected_kinds() {
         let dir = scratch("purge-trash-kinds");
-        let trash = dir.join("logseq/.recycle");
+        let trash = dir.join("logseq/.tine-trash"); // develop's typed buckets
         let entries = [
             ("pages/1__Page.md", b"page".as_slice()),
             ("journals/2__2026_09_25.md", b"journal".as_slice()),
@@ -7837,6 +7837,15 @@ mod tests {
         for (name, bytes) in purged.iter().chain(kept.iter()) {
             fs::write(recycle.join(name), bytes).unwrap();
         }
+        // A folder inside the flat `.recycle` is no bucket (check-pagehost2-trash F1).
+        let foreign = [
+            recycle.join("assets/user.png"),
+            recycle.join("assets/sub/Note.md"),
+        ];
+        for path in &foreign {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"user").unwrap();
+        }
         let store = crate::store::Store::open(&dir, Default::default())
             .unwrap()
             .0;
@@ -7850,6 +7859,9 @@ mod tests {
         }
         for (name, _) in &kept {
             assert!(recycle.join(name).exists(), "{name} must never be purged");
+        }
+        for path in &foreign {
+            assert!(path.exists(), "{} must never be purged", path.display());
         }
         assert_eq!(store.trash_stats().unwrap()[0].1, 0);
         store.close();
