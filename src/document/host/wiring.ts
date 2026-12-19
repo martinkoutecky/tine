@@ -10,7 +10,7 @@ import { backend } from "../../backend";
 import type { AliasOpenRefusal } from "../../backendInterface";
 import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
-import { captureBinding, clearOnBindingInvalidated } from "../../binding";
+import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../../clipboard";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../ipc.gen";
@@ -19,7 +19,8 @@ import { pagePropertyEntries } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
-import { installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
+import { changed, installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
+import type { GraphChange } from "../../graphAnswers";
 import { noteQueryInput } from "../../query";
 import { dismissToast, pushToast } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
@@ -29,11 +30,12 @@ import { assetWritesStarted, pendingAssetWrites } from "../assetWrites";
 import { aliasDraftBlocks, appendAliasDraft, emptyPage, pageToDto, projectPage, replaceLandedAliasDraft, type Fold } from "../convert";
 import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
-import { graphRewriteFrozen } from "../graphRewriteState";
+import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
+import { replayObservedChange, type ExternalChangeUi } from "../external";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
-import { doc, loadedPage, pageReadOnly, setPageId } from "../model";
+import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId } from "../model";
 import { ownerFileOf } from "../../names";
-import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal, textPinned } from "../workingSet";
+import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
@@ -86,6 +88,16 @@ function host(): HostClient | null {
   return bound ? client : null;
 }
 
+function ensureClient(): HostClient {
+  if (!client) {
+    const next: HostClient = new HostClient(hostPort(), portFor(() => client === next),
+      { pending: pendingAssetWrites, started: assetWritesStarted });
+    next.onChange = hostChanged;
+    client = next;
+  }
+  return client;
+}
+
 /** Whether the graph publication belongs to a save submitted by this window. */
 export function windowWrotePublication(writerSession: number | undefined): boolean {
   return writerSession !== undefined && writerSession === host()?.session;
@@ -105,27 +117,28 @@ function ignoreSaveHintFailure(_error: unknown): void {}
 function ignoreLostFlushAnswer(_error: unknown): void {}
 
 function hostPort(): HostPort {
-  const b = backend();
   return {
-    windowReloaded: () => b.pageWindowReloaded(),
+    windowReloaded: () => backend().pageWindowReloaded(),
     open: async (session, id, page) => {
-      const reply = await b.pageOpen(session, id, page).catch(failed);
+      const reply = await backend().pageOpen(session, id, page).catch(failed);
       if ("reason" in reply && reply.reason === "alias") queueAliasLanding(page.name, reply.owners);
       return reply;
     },
     submit: async (session, id, key, dto, version, resolve, kinds) => {
-      const refusal = await b.pageSubmit(session, id, key, dto, version, resolve, kinds).catch(failed);
+      const refusal = await backend().pageSubmit(session, id, key, dto, version, resolve, kinds).catch(failed);
       if (!refusal) admittedText(key, dto);
       return refusal;
     },
-    move: (session, id, source, receiver, kinds) => b.pageMove(session, id, source, receiver, kinds).catch(failed),
-    discard: (session, id, key) => b.pageDiscard(session, id, key).catch(failed),
-    close: (session, id, key) => b.pageClose(session, id, key).catch(failed),
-    saveNow: (session, keys) => b.pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
+    move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
+    discard: (session, id, key) => backend().pageDiscard(session, id, key).catch(failed),
+    close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
+    saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
-    waitPublished: (session, needs, departure) => b.pageWait(session, needs, 5000, departure).catch(() => false),
+    waitPublished: (session, needs, departure) => backend().pageWait(session, needs, 5000, departure).catch(() => false),
     // No answer (another session, a failed read) is unknown debt, never "none".
-    owed: (session, paths) => b.pageOwed(session, paths).then((owed) => owed ?? false).catch(() => false as const),
+    owed: (session, paths) => backend().pageOwed(session, paths).then((owed) => owed ?? false).catch(() => false as const),
+    // No answer (another session, timeout, failed call) marks the report incomplete.
+    unsaved: (session) => backend().pageUnsaved(session).then((pages) => pages ?? false).catch(() => false as const),
   };
 }
 
@@ -205,10 +218,7 @@ export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promi
     hostChanged();
     return;
   }
-  const next: HostClient = new HostClient(hostPort(), portFor(() => client === next),
-    { pending: pendingAssetWrites, started: assetWritesStarted });
-  next.onChange = hostChanged;
-  client = next;
+  const next = ensureClient();
   bound = false;
   try {
     await next.bind();
@@ -284,6 +294,7 @@ function listen(): void {
 
 let watching = false;
 function watch(): void {
+  watchPendingTransitions();
   if (watching) return;
   watching = true;
   createRoot(() => {
@@ -303,6 +314,30 @@ function watch(): void {
     });
     createEffect(on(() => isBlockMoving(), (moving) => { if (!moving) releaseHolds(); }, { defer: true }));
   });
+}
+
+let watchingPending = false;
+function watchPendingTransitions(): void {
+  if (watchingPending) return;
+  watchingPending = true;
+  createRoot(() => createEffect(on([editingId, () => isBlockMoving(), () => changed("publication"), hostState], deliverPendingChanges, { defer: true })));
+}
+onGraphRewriteThaw(deliverPendingChanges);
+
+export function deferExternalDelivery(page: string, change: GraphChange, own = false, ui?: ExternalChangeUi): void {
+  ensureClient().deferDelivery(page, change, own, ui);
+  watchPendingTransitions();
+}
+
+/** Call `run` once page `page` is replaceable; replaces an earlier wait with the same `key`. */
+export function onHostPageReady(page: string, key: string, run: () => void): () => void {
+  watchPendingTransitions();
+  return ensureClient().onPageReady(page, key, run);
+}
+
+/** Replay every pending external change and load waiter whose page is replaceable now. */
+export function deliverPendingChanges(): void {
+  if (client) client.drainReady((page) => !graphRewriteFrozen() && reloadDisposition(page) === "reload", replayObservedChange);
 }
 
 /** A content hold ended (a move settled, a draft pin released): install the
@@ -348,9 +383,9 @@ export function hostState(): number {
 }
 
 function hostChanged(): void {
-  const c = host();
+  const c = client;
   const names = c ? c.names() : [];
-  const shown = names.filter((name) => c!.conflicted(name) && c!.notice(name)?.conflictReported);
+  const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
   const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${+c!.conflicted(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
@@ -360,7 +395,7 @@ function hostChanged(): void {
     stateKey = key;
     setHostRevision((n) => n + 1);
   }
-  reportProblems(c, names);
+  reportProblems(bound ? c : null, bound ? names : []);
 }
 
 export function isDirty(name: string): boolean {
@@ -405,30 +440,90 @@ export function hostHolds(name: string): boolean {
   return !!c && (c.isOpen(name) || c.busy(name) || c.conflicted(name));
 }
 
+/** A Close command for `name` is currently in flight in the page host. */
+export function hostClosing(name: string): boolean {
+  return !!host()?.isClosing(name);
+}
+
 /** "Reload from disk" for a held external change: install what the host holds. */
 export function acceptHeldPush(name: string): void {
   host()?.release(name, true);
 }
 
-/** Every page whose edits are not on disk yet, with its loaded text (GH #540
- * recovery panel and close prompt): unanswered, unpublished (J6), conflicted
- * or failing. O(open pages) plus one DTO per entry. */
-export function unsavedDrafts(): { name: string; state: UnsavedState; path: string | null; page: PageDto | null }[] {
-  const c = host();
-  const names = new Set([...early.keys(),
-    ...(c ? c.names().filter((name) => c.busy(name) || c.owes(name) || c.conflicted(name) || c.notice(name)?.saveError) : [])]);
+export interface UnsavedEntry {
+  name: string;
+  state: UnsavedState;
+  path: string | null;
+  page: PageDto | null;
+}
+
+export interface UnsavedReport {
+  complete: boolean;
+  entries: UnsavedEntry[];
+  loadedPages: { name: string; path: string | null; page: PageDto }[];
+}
+
+/** Shorter than Rust's PAGE_UNSAVED_BOUND (2500 ms) per R7 so the window
+ * degrades cleanly without waiting past the host's own bound. */
+const UNSAVED_QUERY_TIMEOUT_MS = 1500;
+
+function localUntakenEntries(c: HostClient | null): UnsavedEntry[] {
+  const names = new Set([
+    ...early.keys(),
+    ...(c ? c.names().filter((name) => c.isDirty(name)) : []),
+  ]);
   return [...names].map((name) => ({
     name,
-    state: c?.conflicted(name) ? "Conflict" as const
-      : c && (c.busy(name) || c.owes(name)) && !c.isDirty(name) && !c.notice(name)?.saveError ? "Saving" as const
-        : "Not saved" as const,
-    path: loadedPage(name)?.id ?? null,
+    state: "Not saved" as const,
+    path: loadedPage(name)?.id ?? c?.pathOf(name) ?? null,
     page: pageToDto(name),
   }));
 }
 
-export function unsavedPageCount(): number {
-  return unsavedDrafts().length;
+function loadedFallbackPages(entries: readonly UnsavedEntry[]): { name: string; path: string | null; page: PageDto }[] {
+  const listed = new Set(entries.map((entry) => entry.name));
+  const fallback: { name: string; path: string | null; page: PageDto }[] = [];
+  for (const page of doc.pages) {
+    if (listed.has(page.name) || page.guide || pageReadOnly(page)) continue;
+    const dto = pageToDto(page.name);
+    if (dto) fallback.push({ name: page.name, path: page.id ?? null, page: dto });
+  }
+  return fallback;
+}
+
+/** Single host-authoritative unsaved query (GH #540, Quint unsaved_ipc_failure):
+ * snapshots strictly untaken local edits before awaiting `page_unsaved`, merges
+ * with host truth (including unopened recovered drafts), discards retired-binding
+ * replies, and on IPC failure returns `{ complete: false }` with local untaken
+ * edits plus loaded pages as copyable fallbacks (never caching stale answers). */
+export async function readUnsavedReport(): Promise<UnsavedReport> {
+  const c = host();
+  const binding = captureBinding();
+  const preUntaken = localUntakenEntries(c);
+  if (!c) {
+    return { complete: false, entries: preUntaken, loadedPages: loadedFallbackPages(preUntaken) };
+  }
+  const hostPages = await c.unsaved(UNSAVED_QUERY_TIMEOUT_MS);
+  if (!hostPages || host() !== c || !bindingCurrent(binding)) {
+    const nowUntaken = localUntakenEntries(host());
+    return { complete: false, entries: nowUntaken, loadedPages: loadedFallbackPages(nowUntaken) };
+  }
+  const byKey = new Map<string, UnsavedEntry>();
+  const listedNames = new Set<string>();
+  for (const h of hostPages) {
+    const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
+    const state: UnsavedState = h.conflict ? "Conflict" : h.failing ? "Not saved" : "Saving";
+    byKey.set(h.key, { name, state, path: h.path, page: pageToDto(name) });
+    listedNames.add(name);
+  }
+  for (const local of [...preUntaken, ...localUntakenEntries(c)]) {
+    if (listedNames.has(local.name)) continue;
+    const key = c.keyOf(local.name) ?? local.path ?? local.name;
+    if (byKey.has(key)) continue;
+    byKey.set(key, local);
+    listedNames.add(local.name);
+  }
+  return { complete: true, entries: [...byKey.values()], loadedPages: [] };
 }
 
 // ------------------------------------------------------------------ problems

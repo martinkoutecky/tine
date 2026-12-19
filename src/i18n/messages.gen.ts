@@ -54,6 +54,7 @@ export interface MessageArgs {
   "app-prose-navigation-sidebar": {};
   "app-prose-unexpected-failure": {};
   "app-quick-capture-could-not-connect-to-this": {};
+  "app-quit-host-unreachable": {};
   "app-quit-without-saving-body": { "inventory": string | number; "reason": string | number };
   "app-quit-without-saving-title": { "count": number };
   "app-refreshing-changes-from-disk": {};
@@ -3342,7 +3343,9 @@ export interface MessageArgs {
   "ui-ui-pdf-export-needs-the-desktop-app-a-mobile-webview-cannot": {};
   "unsaved-recovery-copy-complete-recovery-data": {};
   "unsaved-recovery-copy-draft": {};
+  "unsaved-recovery-host-unreachable": {};
   "unsaved-recovery-keep-working": {};
+  "unsaved-recovery-loaded-fallback": {};
   "unsaved-recovery-no-page-draft-is-available-in-this-window": {};
   "unsaved-recovery-no-pending-page-drafts-if-closing-still-fails": {};
   "unsaved-recovery-open-page": {};

@@ -41,6 +41,7 @@ app-close-inventory = { $inventory ->
     [empty] Pending attachments or storage work; no page draft identified.
    *[other] { $inventory }
     }
+app-quit-host-unreachable = Tine couldn't verify all unsaved changes with the save host.
 # Key names are literal shortcut notation. Inline slots retain the pane hint's emphasis.
 # $kind selects an outer window edge, a pane edge, or a seam between panes. <em-hint> highlights the split target and page-entry hint; <span> groups the instruction.
 app-pane-split-instruction = { $kind ->

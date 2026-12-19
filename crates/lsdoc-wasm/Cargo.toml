@@ -19,7 +19,7 @@ crate-type = ["cdylib"]
 wasm-opt = ["-Oz"]
 
 [features]
-core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-interface", "tine-ops/store"]
+core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-interface", "dep:tine-pagehost", "tine-ops/store"]
 # The differential reader test adds decoded observations to query_edn_json.
 edn-oracle = ["tine-core/test-faults"]
 
@@ -42,6 +42,7 @@ tine-base = { path = "../tine-base" }
 # The browser core: the store's whole-graph view of files held in memory, and
 # the answers' wire forms the desktop app sends (one serializer per answer).
 tine-store = { path = "../tine-store", optional = true }
+tine-pagehost = { path = "../tine-pagehost", optional = true }
 tine-graph-features = { path = "../tine-graph-features", optional = true }
 tine-interface = { path = "../tine-interface", optional = true }
 # The outline kernel and page-filename codec.

@@ -215,6 +215,10 @@ unsaved-recovery-open-page = Open page
 
 unsaved-recovery-no-page-draft-is-available-in-this-window = No page draft is available in this window.
 
+unsaved-recovery-host-unreachable = Tine couldn't reach the save host to confirm all unsaved pages. Unsent edits and open pages in this window remain available below to copy.
+
+unsaved-recovery-loaded-fallback = Open pages in this window (copyable while the save host is unreachable)
+
 row-chrome-expand-all-descendants = Expand all descendants
 
 row-chrome-collapse-all-descendants = Collapse all descendants

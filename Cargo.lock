@@ -2612,6 +2612,7 @@ dependencies = [
  "tine-names",
  "tine-ops",
  "tine-outline",
+ "tine-pagehost",
  "tine-query",
  "tine-render",
  "tine-search",

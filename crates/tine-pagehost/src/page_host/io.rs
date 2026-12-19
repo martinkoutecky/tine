@@ -145,6 +145,8 @@ pub struct DraftStatus {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct UnsavedPage {
+    /// Host key naming this page file.
+    pub(crate) key: String,
     /// Its file, relative to the graph root.
     pub(crate) path: String,
     /// Launch recovered it from a crash-recovery copy, and nothing changed

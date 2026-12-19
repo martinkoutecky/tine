@@ -81,7 +81,7 @@
  * `applyGraphChangesBulk` applies a checkout-sized batch with one revision
  * bump, at most one feed restart and one summary toast. With "always ask"
  * (conflictPolicy.ts) the one silent case, a loaded clean page, is held for its
- * bar instead; `replayDeferredExternalReloads` is the focus-return sweep.
+ * bar instead; `deliverPendingChanges` is the focus-return sweep.
  * Own publication summaries refresh loaded unheld physical owners through
  * the same safe-reload gate, bypassing the outside-change policy. Working-set
  * read admission uses local generations, with one bounded reread; see
@@ -89,11 +89,10 @@
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
-export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, refuseConflictedMove, resolveConflict, sameLiveDraft, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, watchCapture, type UnsavedState } from "./host/wiring";
+export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, refuseConflictedMove, resolveConflict, sameLiveDraft, subscribeOwnerFlush, watchCapture, type UnsavedEntry, type UnsavedReport, type UnsavedState } from "./host/wiring";
 export type { Unsettled } from "./host/settle";
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
-export { replayDeferredExternalReloads, whenPageReplaceable } from "./deferredReload";
 export { evictIfNeeded } from "./workingSet";
 export { admitPageFile, admitSelectedJournalDay, appendFeed, deletePage, ensurePageLoaded, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";

@@ -2103,6 +2103,10 @@ active: boolean,
 problem: string | null, };
 export type UnsavedPage = { 
 /**
+ * Host key naming this page file.
+ */
+key: string, 
+/**
  * Its file, relative to the graph root.
  */
 path: string, 
@@ -2353,6 +2357,7 @@ export interface Commands {
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
   page_save_now: { args: { session: number; keys: Array<string> }; result: void };
   page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version: number; resolve?: DiskToken | null; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_unsaved: { args: { session: number }; result: Array<UnsavedPage> | null };
   page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
   page_window_reloaded: { args: Record<string, never>; result: Reloaded };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
@@ -2586,6 +2591,7 @@ export abstract class NativePassThrough {
   pagePrintHtml(name: IpcPayload<"page_print_html">["name"], opts: IpcPayload<"page_print_html">["opts"], sheets: IpcPayload<"page_print_html">["sheets"]) { return this.call("page_print_html", { name, opts, sheets }); }
   pageSaveNow(session: IpcPayload<"page_save_now">["session"], keys: IpcPayload<"page_save_now">["keys"]) { return this.call("page_save_now", { session, keys }); }
   pageSubmit(session: IpcPayload<"page_submit">["session"], id: IpcPayload<"page_submit">["id"], key: IpcPayload<"page_submit">["key"], dto: IpcPayload<"page_submit">["dto"], version: IpcPayload<"page_submit">["version"], resolve: IpcPayload<"page_submit">["resolve"], kinds: IpcPayload<"page_submit">["kinds"]) { return this.call("page_submit", { session, id, key, dto, version, resolve, kinds }); }
+  pageUnsaved(session: IpcPayload<"page_unsaved">["session"]) { return this.call("page_unsaved", { session }); }
   pageWait(session: IpcPayload<"page_wait">["session"], needs: IpcPayload<"page_wait">["needs"], boundMs: IpcPayload<"page_wait">["boundMs"], departure: IpcPayload<"page_wait">["departure"]) { return this.call("page_wait", { session, needs, boundMs, departure }); }
   pageWindowReloaded() { return this.call("page_window_reloaded"); }
   pickGraphFolder() { return this.call("pick_graph_folder"); }

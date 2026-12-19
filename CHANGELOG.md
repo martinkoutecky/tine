@@ -46,6 +46,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- External changes arriving while a page is closing in the save host now apply (or open the "Always ask" bar) once closing settles, pending reloads follow a page title rekey, and recreating a file while editing supersedes a queued removal.
+- The unsaved-changes recovery panel and quit prompt now list host-held unopened drafts and warn when the save host cannot be reached, omitting the page count from the quit title while keeping open pages copyable.
+- A case-only page rename refused before any file moves now reports its actual refusal instead of warning that the filename may already have changed.
 - Links targeting a Windows drive letter without a slash or backslash after the colon (such as `C:docs/note.txt`, `<C:docs/note.txt>`, `file:///C:` or `/C:docs/note.txt`) are now refused in the editor, HTML export, the raw HTML sanitizer and the desktop file, PDF and image openers: they render as text and open nothing. Rooted drive links (`C:/…`, `C:\…`) still open as before. (A string check before any filesystem call; tested on Linux.)
 - Escape from a board selection range returns to the card it started on after the board changes underneath it, unless the range was extended again after that change.
 - Keyboard single-cell navigation on a board now clamps to each column's cards and skips empty columns instead of selecting empty slots, leaving the board at a column's bottom on Down and at the left edge on Left, while keeping range selection and moving cards into empty columns unchanged.

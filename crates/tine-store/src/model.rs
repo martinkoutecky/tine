@@ -326,17 +326,6 @@ pub(crate) fn validate_parse_text<'a>(bytes: &'a [u8], path: &Path) -> io::Resul
     crate::parsed_text::admit_bytes_format(bytes, Format::from_path(path))
 }
 
-pub(crate) fn dto_depth_within_limit(page: &PageDto) -> bool {
-    let mut todo: Vec<_> = page.blocks.iter().map(|block| (block, 1usize)).collect();
-    while let Some((block, depth)) = todo.pop() {
-        if depth > PARSE_INPUT_MAX_DEPTH {
-            return false;
-        }
-        todo.extend(block.children.iter().map(|child| (child, depth + 1)));
-    }
-    true
-}
-
 /// Whether source text stays within the 128-level parser and renderer depth
 /// ceiling. Literal regions and paired inline delimiters are handled before
 /// counting outline levels. Pure O(source length), with no failure mode.

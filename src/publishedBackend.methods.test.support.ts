@@ -154,6 +154,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "onGraphVerificationProgress",
   "pageWindowReloaded",
   "pageOwed",
+  "pageUnsaved",
   "onPageMail",
   "onGraphOpenWaiting",
   "onGraphOpenOwnerWaiting",

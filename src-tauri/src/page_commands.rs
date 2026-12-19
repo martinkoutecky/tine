@@ -12,6 +12,7 @@ use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::{
     DiskToken, DraftStatus, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
+    UnsavedPage,
 };
 use tine_store::{EditKind, PageRefusal};
 
@@ -400,6 +401,20 @@ pub(crate) async fn page_owed(
         })
     })
     .await
+}
+
+/// Bound for `page_unsaved`: longer than the window's 1500 ms query timeout (R7)
+/// so the window degrades cleanly without outlasting the host's own bound.
+const PAGE_UNSAVED_BOUND: Duration = Duration::from_millis(2500);
+
+/// Pages the host holds whose text is not on disk yet (`Holding::reported`),
+/// for window `session`; null when the session is not current or timed out.
+#[tine_interface::command]
+pub(crate) async fn page_unsaved(
+    session: u64,
+    ctx: GraphContext<'_>,
+) -> Result<Option<Vec<UnsavedPage>>, String> {
+    hosted(ctx, move |host| host.unsaved(session, PAGE_UNSAVED_BOUND)).await
 }
 
 #[tine_interface::command]

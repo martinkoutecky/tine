@@ -2,8 +2,8 @@
 // version the host took from this window stays the window's until a TRUE
 // publication answer. That is one client predicate, `HostClient.owes`, and
 // every path that lets go of a loaded page consults it: the close
-// (`maybeClose`), working-set eviction (`unsettledPages`), the recovery panel
-// and close prompt (`unsavedDrafts`), and reload blocking (`hostBlocksReload`).
+// (`maybeClose`), working-set eviction (`unsettledPages`), and reload blocking
+// (`hostBlocksReload`). The unsaved recovery panel queries the host directly.
 // A new path that decides on a page's unanswered work (`busy`) is a candidate
 // let-go path: classify it here. Exemplar: `unsettledPages` in wiring.ts.
 
@@ -31,7 +31,6 @@ const LET_GO = {
   "src/document/host/client.ts": { maybeClose: "this.owing(page)" },
   "src/document/host/wiring.ts": {
     unsettledPages: "filter(hostBlocksReload)",
-    unsavedDrafts: ".owes(name)",
     hostBlocksReload: ".owes(name)",
     // The change signal those listings recompute on.
     hostChanged: ".owes(name)",

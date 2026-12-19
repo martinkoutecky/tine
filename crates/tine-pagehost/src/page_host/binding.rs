@@ -4,6 +4,8 @@
 //! starts one at every graph-window binding (`load_graph_for_label`); it is
 //! the only writer of a window's page edits.
 use super::driver::{BindingIo, Deadline, Driver, Owner, Sink, State, SystemClock, Unanswered};
+pub use super::holding::admits_version;
+pub use super::io::UnsavedPage;
 use super::production::ProductionIo;
 use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;

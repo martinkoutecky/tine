@@ -2868,13 +2868,23 @@ fn s9_draft_status_names_recovered_and_unsaved_pages() {
     };
     let unsaved = |recovered, failing| {
         vec![UnsavedPage {
+            key: "pages/a.md".into(),
             path: "pages/a.md".into(),
             recovered,
             conflict: false,
             failing,
         }]
     };
+    let session = live.host.window_reloaded().session;
     assert_eq!(live.host.draft_status().unsaved, unsaved(true, false));
+    assert_eq!(
+        live.host.unsaved(session, Duration::from_secs(2)),
+        Some(unsaved(true, false)),
+    );
+    assert_eq!(
+        live.host.unsaved(session + 99, Duration::from_secs(2)),
+        None
+    );
     let (key, page) = live.open("pages/a.md");
     let id = live.submit(&key, "- three\n", page.version, None).unwrap();
     live.answer(&key, id);

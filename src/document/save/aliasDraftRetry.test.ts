@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
-import { loadFeed, pageByName, resetStore, setRaw, unsavedDrafts } from "../index";
+import { loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "../index";
 import { doc } from "../model";
 import { initParser } from "../../render/parse";
 import { setToasts } from "../../toasts";
@@ -110,7 +110,7 @@ describe("L9-05: alias draft landing whose owner settle returns false", () => {
     await new Promise((done) => setTimeout(done, 100));
     expect(disk.raws).toEqual(["owner"]);
     expect(doc.byId[first].raw).toBe("a1");
-    expect(unsavedDrafts().some((entry) => entry.name === "Draft")).toBe(true);
+    expect((await readUnsavedReport()).entries.some((entry) => entry.name === "Draft")).toBe(true);
     refusing = false;
     setRaw(first, "a2");
     await vi.waitFor(() => expect(pageByName("Draft")).toBeUndefined(), { timeout: 2000 });

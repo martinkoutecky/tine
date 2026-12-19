@@ -5,7 +5,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
 import type { PageDto } from "../../types";
-import { flushAll, flushAllUnsettled, resetStore, setRaw, unsavedDrafts } from "../index";
+import { flushAll, flushAllUnsettled, readUnsavedReport, resetStore, setRaw } from "../index";
 import { pendingConflictCount } from "../../liveConflicts";
 import { loadRoutedPage } from "../workingSet";
 import { bindTestHost } from "./wiring.test.support";
@@ -22,12 +22,13 @@ function dto(name: string): PageDto & { id: string } {
 it("a draft only the host holds, which never publishes: the barrier names its key", async () => {
   await bindTestHost();
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 2 }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false }]);
   const wait = vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   expect(await flushAllUnsettled(false)).toEqual({ kind: "stuck", files: [KEY] });
   expect(wait.mock.calls[0]?.[1]).toEqual([{ key: KEY, version: 2 }]);
   expect(await flushAll()).toBe(false);
-  // The rows this fix does not change: the panel and the badge still do not list it.
-  expect(unsavedDrafts()).toEqual([]);
+  // Host-authoritative unsaved report now lists host-held unopened drafts (D4 / c11).
+  expect((await readUnsavedReport()).entries).toEqual([{ name: KEY, state: "Saving", path: KEY, page: null }]);
   expect(pendingConflictCount()).toBe(0);
 });
 

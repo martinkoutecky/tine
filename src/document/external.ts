@@ -14,8 +14,7 @@ import { externalReloadPath } from "../names";
 import { readLoadedPublicationPages, loadedPageByPath, loadedPage } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
-import { acceptHeldPush, hostHolds, isConflicted, windowWrotePublication } from "./host/wiring";
-import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
+import { acceptHeldPush, deferExternalDelivery, hostClosing, hostHolds, isConflicted, windowWrotePublication } from "./host/wiring";
 import { alwaysAskHolds, forgetPage, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
 
 /** Route and feed actions belong to the app; the document module owns the
@@ -27,14 +26,11 @@ export interface ExternalChangeUi {
   restartJournalFeed(): void;
 }
 
-// A change declined below is recorded for replay; the replay re-enters
-// `applyGraphChange`, so the disposition is re-decided with whatever state holds
-// then (deferredReload.ts; GH #337).
-installDeferredReloadReplay({
-  ready: (page) => !graphRewriteFrozen() && reloadDisposition(page) === "reload",
-  run: (change, own, ui) => void (own ? applyObservedChange(change, ui ?? captureExternalChangeUi?.(), true, true) : applyGraphChange(change))
-    .catch(error => reportUiFailure("page-refresh", error)),
-});
+/** Replay a pending external change or removal once its page is replaceable. */
+export function replayObservedChange(change: GraphChange, own: boolean, ui?: ExternalChangeUi): void {
+  void (own ? applyObservedChange(change, ui ?? captureExternalChangeUi?.(), true, true) : applyGraphChange(change))
+    .catch(error => reportUiFailure("page-refresh", error));
+}
 
 // "Always ask" (conflictPolicy.ts): Reload from disk re-enters this handler with
 // the policy bypassed for that one change.
@@ -129,7 +125,7 @@ export async function applyGraphChangesBulk(bulk: GraphChangesBulk): Promise<voi
 
 async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefined, bypassPolicy: boolean, own = false): Promise<void> {
   if (own && graphRewriteFrozen()) {
-    deferExternalReload(c.name, c, own, ui);
+    deferExternalDelivery(c.name, c, own, ui);
     return;
   }
   const restartJournalFeed = () => {
@@ -148,14 +144,14 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // a removal waits until the host lets go of the page.
   if (hostHolds(currentName)) {
     if (bypassPolicy) acceptHeldPush(currentName);
-    else if (c.removed) deferExternalReload(currentName, c, own, ui);
+    else if (c.removed || hostClosing(currentName)) deferExternalDelivery(currentName, c, own, ui);
     restartJournalFeed();
     return;
   }
   // Input not yet with the host ("conflict") or a hold ("skip"): replayed
   // once the page is replaceable.
   if (disp !== "reload") {
-    deferExternalReload(currentName, c, own, ui);
+    deferExternalDelivery(currentName, c, own, ui);
     restartJournalFeed();
     return;
   }
@@ -179,11 +175,11 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
     const exact = externalReloadPath(c, loadedName, loaded, own);
     let disappeared = false;
     const result = await admitRead(owner, () => exact ? backend().getPageByPath(exact) : backend().getPage(c.name, c.kind), dto => [currentName, ...(dto ? [dto.name] : [])], dto => {
-      if (own && graphRewriteFrozen()) { deferExternalReload(currentName, c, own, ui); return; }
+      if (own && graphRewriteFrozen()) { deferExternalDelivery(currentName, c, own, ui); return; }
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
       if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
-      if (!reloadPageIfStillSafe(dto.name, dto)) deferExternalReload(currentName, c, own, ui);
+      if (!reloadPageIfStillSafe(dto.name, dto)) deferExternalDelivery(currentName, c, own, ui);
     });
     if (result.kind === "stale") return;
     if (disappeared) {
@@ -191,7 +187,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
       // Retirement has a stricter gate than a same-file text replacement:
       // input or a draft acquired during the read must keep its loaded owner.
       if (reloadDisposition(currentName) !== "reload") {
-        deferExternalReload(currentName, c, own, ui);
+        deferExternalDelivery(currentName, c, own, ui);
         return;
       }
       forgetPage(currentName);

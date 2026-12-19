@@ -52,6 +52,7 @@ const EXEMPT: Record<string, string> = {
   "src/document/host/wiring.ts#hostPort.saveNow": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.waitPublished": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.owed": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
+  "src/document/host/wiring.ts#hostPort.unsaved": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); unsavedRecovery.test.tsx",
   "src/document/host/wiring.ts#applyLiveResolution": "the review ticket owns the read-only merge: submitReviewed drops it when the session, page instance, edit or version moved; host/client.test.ts",
   "src/gpu.ts#warnIfSoftwareRendering": "one-time device-wide best-effort probe has no graph or view owner",
   "src/quickShareGate.ts#primeQuickShareGate": "the quick share gate is a backend constant; one session-wide read has no graph or view owner",
@@ -100,6 +101,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/document/host/wiring.ts#hostPort.saveNow": ["pageSaveNow"],
   "src/document/host/wiring.ts#hostPort.waitPublished": ["pageWait"],
   "src/document/host/wiring.ts#hostPort.owed": ["pageOwed", "pageOwed"], // .then and .catch
+  "src/document/host/wiring.ts#hostPort.unsaved": ["pageUnsaved", "pageUnsaved"], // .then and .catch
   "src/document/host/wiring.ts#applyLiveResolution": ["mergeLiveConflict"],
   "src/gpu.ts#warnIfSoftwareRendering": ["gpuEnv"],
   "src/quickShareGate.ts#primeQuickShareGate": ["quickShareList", "quickShareList"],
@@ -160,7 +162,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   // The page host's reads and controls: opening a page takes custody and writes
   // nothing; the mail and graph-open events, the publication barrier and debt
   // queries, the draft I/O re-probe, the v1 drafts path, the read-only merge.
-  "pageWindowReloaded", "pageOpen", "pageWait", "pageOwed", "onPageMail", "onGraphOpenWaiting", "onGraphOpenOwnerWaiting", "pageDraftsRetry",
+  "pageWindowReloaded", "pageOpen", "pageWait", "pageOwed", "pageUnsaved", "onPageMail", "onGraphOpenWaiting", "onGraphOpenOwnerWaiting", "pageDraftsRetry",
   "legacyDraftsFile", "mergeLiveConflict", "guidePages", "getBacklinks",
   "getBacklinkFilterContext", "getUnlinkedRefs", "registerUnlinkedReference", "registerQuerySubscription", "getBlockRefCounts", "getBlockReferrers",
   "pagePrintHtml", "sheetExportInputs", "exportQuerySubtrees", "parseQuery", "printQuery", "queryOgExpressible", "queryRegistry",

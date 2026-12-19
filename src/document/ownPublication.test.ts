@@ -10,7 +10,7 @@ import { doc, pageByName } from "./model";
 import type { PageRead } from "../types";
 import * as pageIdentity from "../pageIdentity";
 import { tryFreezeGraphRewrite } from "./graphRewriteState";
-import { replayDeferredExternalReloads, whenPageReplaceable } from "./deferredReload";
+import { deliverPendingChanges, onHostPageReady } from "./host/wiring";
 
 beforeAll(() => initParser());
 afterEach(() => { resetStore(); setConflictPolicyAlwaysAsk(false); vi.restoreAllMocks(); });
@@ -31,7 +31,7 @@ it("a publication deferred by a rewrite cannot retire a different file opened un
     await publish("1", ["loaded"]);
     ensurePageLoaded({ ...page("new owner"), id: "journals/other.md" });
   } finally { release?.(); }
-  replayDeferredExternalReloads();
+  deliverPendingChanges();
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(shown()).toEqual(["new owner"]);
   expect(read).not.toHaveBeenCalled();
@@ -71,8 +71,8 @@ it("any graph freeze, not only a rename, wakes deferred work when it releases", 
   // Graph opening, backup restore and root recovery take the same freeze and may fail, leaving this graph open.
   const release = tryFreezeGraphRewrite();
   try {
-    whenPageReplaceable("Loaded", "probe", waiter);
-    replayDeferredExternalReloads();
+    onHostPageReady("Loaded", "probe", waiter);
+    deliverPendingChanges();
     expect(waiter).not.toHaveBeenCalled();
   } finally { release?.(); }
   await new Promise(resolve => setTimeout(resolve, 0));

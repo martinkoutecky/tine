@@ -10,7 +10,7 @@ import { forgetPage } from "./document/workingSet";
 import { loadSingle } from "./document/workingSet";
 import { pageToDto } from "./document/convert";
 import { doc } from "./document/model";
-import { conflicts, isConflicted, resolveConflict, unsavedDrafts } from "./document";
+import { conflicts, isConflicted, readUnsavedReport, resolveConflict } from "./document";
 import { unpublishedPages } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
@@ -122,7 +122,7 @@ describe("cross-page moves save as ordered host moves", () => {
       await acting;
       // The host took the move; its receiver half failed, so the destination is
       // listed (conflicted, or not saved after a disk error) and nothing was written.
-      await vi.waitFor(() => expect(unsavedDrafts().find((d) => d.name === dest)?.state)
+      await vi.waitFor(async () => expect((await readUnsavedReport()).entries.find((d) => d.name === dest)?.state)
         .toBe(failure === "conflict" ? "Conflict" : "Not saved"));
       expect(isConflicted(dest)).toBe(failure === "conflict");
       // The moved task is the receiver's host text (drafted before the source

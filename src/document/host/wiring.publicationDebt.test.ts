@@ -10,7 +10,7 @@ import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { pageByName } from "../model";
 import { ensurePageLoaded, loadRoutedPage } from "../workingSet";
-import { hostBlocksReload, unsavedDrafts } from "./wiring";
+import { hostBlocksReload, readUnsavedReport } from "./wiring";
 import { bindTestHost } from "./wiring.test.support";
 
 afterEach(() => { resetStore(); vi.restoreAllMocks(); });
@@ -25,6 +25,9 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
   loadRoutedPage(dto("P"));
   await bindTestHost();
   const answers: ((published: boolean) => void)[] = [];
+  let pending = true;
+  vi.spyOn(backend(), "pageUnsaved").mockImplementation(async () =>
+    pending ? [{ key: "pages/P.md", path: "pages/P.md", recovered: false, conflict: false, failing: false }] : []);
   vi.spyOn(backend(), "pageWait").mockImplementation(() => new Promise((resolve) => { answers.push(published => resolve(published ? [] : false)); }));
   const submit = vi.spyOn(backend(), "pageSubmit");
   setRaw("P-block", "typed", { timetracking: false });
@@ -34,10 +37,11 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
   loadRoutedPage(dto("Q"));
   for (let i = 0; i < 81; i += 1) ensurePageLoaded(dto(`Other${i}`));
   expect(pageByName("P")?.name).toBe("P");
-  expect(unsavedDrafts().map((draft) => [draft.name, draft.state])).toEqual([["P", "Saving"]]);
+  expect((await readUnsavedReport()).entries.map((draft) => [draft.name, draft.state])).toEqual([["P", "Saving"]]);
   expect(hostBlocksReload("P")).toBe(true);
+  pending = false;
   for (const answer of answers.splice(0)) answer(true);
-  await vi.waitFor(() => expect(unsavedDrafts()).toEqual([]));
+  await vi.waitFor(async () => expect((await readUnsavedReport()).entries).toEqual([]));
   // Published and let go: the working set may evict it now.
   ensurePageLoaded(dto("Other81"));
   expect(pageByName("P")).toBeUndefined();

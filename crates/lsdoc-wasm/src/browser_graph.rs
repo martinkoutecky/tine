@@ -378,7 +378,7 @@ impl BrowserGraph {
         version: u64,
     ) -> Result<String, JsValue> {
         let dto: tine_core::model::PageDto = input(dto_json)?;
-        let current = self.admits(key, version);
+        let current = tine_pagehost::admits_version(self.version(key), version);
         let (bytes, change) = match self.view.submit_page(&PageId::from(key), &dto, current) {
             Ok(written) => written,
             Err(refusal) => return wire(serde_json::json!({ "refused": refusal })),
@@ -411,7 +411,9 @@ impl BrowserGraph {
     /// the incremental capture of the deleted path.
     pub fn delete_file_json(&mut self, key: &str, version: u64) -> Result<String, JsValue> {
         let id = PageId::from(key);
-        if !self.admits(key, version) || self.view.page(&id).is_none() {
+        if !tine_pagehost::admits_version(self.version(key), version)
+            || self.view.page(&id).is_none()
+        {
             return wire(serde_json::json!({ "refused": { "reason": "not-admitted" } }));
         }
         if self.view.page_read_only(&id) {
@@ -515,12 +517,6 @@ impl BrowserGraph {
 }
 
 impl BrowserGraph {
-    /// Whether a write of `key` typed on `version` is current: the one stale
-    /// rule a submit and a delete apply.
-    fn admits(&self, key: &str, version: u64) -> bool {
-        version == self.version(key)
-    }
-
     /// A publication's window payloads; moves the version of every file it
     /// changed.
     fn published<'a>(&mut self, change: &'a Change) -> Published<'a> {

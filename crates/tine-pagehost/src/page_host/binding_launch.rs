@@ -172,24 +172,31 @@ impl PageHost {
     pub fn draft_status(&self) -> DraftStatus {
         let recovered = self.recovered.clone();
         let status = self.driver.shared.read(move |state| {
-            let host = &state.progress.host;
-            let mut status = host.fs.draft_status();
-            status.unsaved = host
-                .logical_keys()
-                .into_iter()
-                .filter_map(|key| {
-                    let (version, conflict) = host.holding(&key).reported()?;
-                    Some(io::UnsavedPage {
-                        path: host.fs.spelling(&key),
-                        recovered: recovered.get(&key) == Some(&version),
-                        conflict,
-                        failing: state.progress.notice(&key).save_error,
-                    })
-                })
-                .collect();
+            let mut status = state.progress.host.fs.draft_status();
+            status.unsaved = reported_unsaved(state, &recovered);
             status
         });
         status.expect("page host driver ended")
+    }
+
+    /// Pages the host holds whose text is not on disk yet (`Holding::reported`),
+    /// for window `session`, answered within `bound`. None when `session` is not
+    /// current, the host stopped, or the driver could not answer in time.
+    pub fn unsaved(
+        &self,
+        session: u64,
+        bound: std::time::Duration,
+    ) -> Option<Vec<io::UnsavedPage>> {
+        let deadline = super::driver::Deadline::At(tine_base::clock::Instant::now() + bound);
+        let recovered = self.recovered.clone();
+        self.driver
+            .shared
+            .read_by(deadline, move |state| {
+                (state.progress.host.alive && state.book.session == session)
+                    .then(|| reported_unsaved(state, &recovered))
+            })
+            .ok()
+            .flatten()
     }
 
     /// `page_drafts_retry` (S3): re-probe down draft I/O in the running
@@ -224,4 +231,24 @@ impl PageHost {
             Err(_) => Err("the page host is stopping".into()),
         }
     }
+}
+
+fn reported_unsaved(
+    state: &State<ProductionIo, SystemClock>,
+    recovered: &BTreeMap<PageKey, u64>,
+) -> Vec<io::UnsavedPage> {
+    let host = &state.progress.host;
+    host.logical_keys()
+        .into_iter()
+        .filter_map(|key| {
+            let (version, conflict) = host.holding(&key).reported()?;
+            Some(io::UnsavedPage {
+                path: host.fs.spelling(&key),
+                recovered: recovered.get(&key) == Some(&version),
+                conflict,
+                failing: state.progress.notice(&key).save_error,
+                key,
+            })
+        })
+        .collect()
 }

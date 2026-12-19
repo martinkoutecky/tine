@@ -481,6 +481,7 @@ fn ordered_writes_match_the_frontend_ordered_lane() {
         // Page waits and lifecycle/barrier calls are sequenced by the session.
         "page_drafts_retry",
         "page_owed",
+        "page_unsaved",
         "page_save_now",
         "page_wait",
         "page_window_reloaded",

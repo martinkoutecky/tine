@@ -6,7 +6,7 @@ import { msg } from "./i18n";
 // you were reading and offers Reload from disk / Keep mine.
 //
 // Nothing that already asks stops asking: a dirty page still takes the
-// conflict path, a page being edited still defers (deferredReload.ts). Holding
+// conflict path, a page being edited still defers (host/client.ts). Holding
 // is frontend-only and writes nothing: the backend cache already has the new
 // bytes, so after "Keep mine" the next save meets the base-revision guard and
 // raises the ordinary conflict bar.

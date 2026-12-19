@@ -1,6 +1,6 @@
 // Window facade over the page host's commands, and its page-mail event.
 import type { Backend } from "../../backendInterface";
-import type { OwedPage, PublishedNeed, PublishedWait } from "../../ipc.gen";
+import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):
  * input sent on it is admitted as stale and becomes a conflict, never a write
@@ -37,4 +37,7 @@ export interface HostPort {
    * False when there is no answer (the session is not current, or the read
    * failed): the debt is unknown, and every barrier fails on it. */
   owed(session: number, paths: readonly string[] | null): Promise<OwedPage[] | false>;
+  /** Pages the host holds whose text is not on disk yet; false when the session
+   * is not current, timed out, or the call failed. */
+  unsaved(session: number): Promise<UnsavedPage[] | false>;
 }

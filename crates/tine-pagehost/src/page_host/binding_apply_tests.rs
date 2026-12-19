@@ -707,10 +707,7 @@ fn a_receipted_spelling_is_not_moved_by_a_stale_retry() {
         planned.publications = Some(Arc::new(Mutex::new(BTreeSet::from([PageId::from(
             receipted,
         )]))));
-        assert_eq!(
-            live.host.apply(planned),
-            Err(ApplyRefusal::SpellingIncomplete)
-        );
+        assert_eq!(live.host.apply(planned), Err(ApplyRefusal::Changed));
         let listed: BTreeSet<_> = fs::read_dir(live.root.join("pages"))
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
@@ -718,6 +715,103 @@ fn a_receipted_spelling_is_not_moved_by_a_stale_retry() {
         assert!(listed.contains(&std::ffi::OsString::from("é.md")));
         assert!(!listed.contains(&std::ffi::OsString::from("É.md")));
         assert_eq!(fs::read(live.root.join(src.as_str())).unwrap(), b"- old\n");
+        live.host.stop();
+    }
+}
+
+#[test]
+fn spelling_refusal_splits_pre_move_from_post_move_failures() {
+    use super::spelling::spelling_refusal;
+    // Pure answerer: pre-move clean refusals pass through; unconfirmed or post-move become SpellingIncomplete.
+    assert_eq!(
+        spelling_refusal(false, ApplyRefusal::Changed),
+        ApplyRefusal::Changed
+    );
+    assert_eq!(
+        spelling_refusal(false, ApplyRefusal::Busy),
+        ApplyRefusal::Busy
+    );
+    assert_eq!(
+        spelling_refusal(false, ApplyRefusal::Refused),
+        ApplyRefusal::Refused
+    );
+    assert_eq!(
+        spelling_refusal(false, ApplyRefusal::Uncertain),
+        ApplyRefusal::SpellingIncomplete
+    );
+    assert_eq!(
+        spelling_refusal(true, ApplyRefusal::Changed),
+        ApplyRefusal::SpellingIncomplete
+    );
+
+    // 1. Pre-move receipted refusal before any move returns Changed.
+    {
+        let live = Live::new(&[("pages/a.md", "- a\n")]);
+        let (sa, da) = (PageId::from("pages/a.md"), PageId::from("pages/A.md"));
+        let mut planned = op(
+            vec![
+                (sa.as_str(), Effect::Delete, Expected::Bytes(bytes("- a\n"))),
+                (da.as_str(), Effect::Write(bytes("- a\n")), Expected::Absent),
+            ],
+            Input::Refuse,
+        );
+        planned.moves.push((da, sa.clone()));
+        planned.publications = Some(Arc::new(Mutex::new(BTreeSet::from([sa]))));
+        assert_eq!(live.host.apply(planned), Err(ApplyRefusal::Changed));
+        live.host.stop();
+    }
+
+    // 2. Post-move second-entry receipted refusal returns SpellingIncomplete.
+    {
+        let live = Live::new(&[("pages/a.md", "- a\n"), ("pages/b.md", "- b\n")]);
+        let (sa, da) = (PageId::from("pages/a.md"), PageId::from("pages/A.md"));
+        let (sb, db) = (PageId::from("pages/b.md"), PageId::from("pages/B.md"));
+        let mut planned = op(
+            vec![
+                (sa.as_str(), Effect::Delete, Expected::Bytes(bytes("- a\n"))),
+                (da.as_str(), Effect::Write(bytes("- a\n")), Expected::Absent),
+                (sb.as_str(), Effect::Delete, Expected::Bytes(bytes("- b\n"))),
+                (db.as_str(), Effect::Write(bytes("- b\n")), Expected::Absent),
+            ],
+            Input::Refuse,
+        );
+        planned.moves.push((da, sa));
+        planned.moves.push((db, sb.clone()));
+        planned.publications = Some(Arc::new(Mutex::new(BTreeSet::from([sb]))));
+        assert_eq!(
+            live.host.apply(planned),
+            Err(ApplyRefusal::SpellingIncomplete)
+        );
+        live.host.stop();
+    }
+
+    // 3. Post-move content refusal returns SpellingIncomplete.
+    {
+        let live = Live::new(&[("pages/a.md", "- a\n"), ("pages/Ref.md", "- [[a]]\n")]);
+        let (sa, da) = (PageId::from("pages/a.md"), PageId::from("pages/A.md"));
+        let ref_page = PageId::from("pages/Ref.md");
+        let mut planned = op(
+            vec![
+                (sa.as_str(), Effect::Delete, Expected::Bytes(bytes("- a\n"))),
+                (
+                    da.as_str(),
+                    Effect::Write(bytes("- a2\n")),
+                    Expected::Absent,
+                ),
+                (
+                    ref_page.as_str(),
+                    Effect::Write(bytes("- [[A]]\n")),
+                    Expected::Bytes(bytes("- [[a]]\n")),
+                ),
+            ],
+            Input::Refuse,
+        );
+        planned.moves.push((da, sa));
+        planned.publications = Some(Arc::new(Mutex::new(BTreeSet::from([ref_page]))));
+        assert_eq!(
+            live.host.apply(planned),
+            Err(ApplyRefusal::SpellingIncomplete)
+        );
         live.host.stop();
     }
 }

@@ -12,10 +12,12 @@
 import type { AliasOpenRefusal } from "../../backendInterface";
 import type { ClipboardSourcePage } from "../../clipboard";
 import type { EditKinds } from "../../editKind";
-import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait } from "../../ipc.gen";
+import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";
+import type { GraphChange } from "../../graphAnswers";
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
 import { inFileFormat, type Fold } from "../convert";
+import type { ExternalChangeUi } from "../external";
 import { STALE_VERSION, type HostPort } from "./protocol";
 import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
 
@@ -34,6 +36,13 @@ export interface PageFacts {
 }
 
 export type Content = { kind: "page"; dto: PageDto } | { kind: "no-file" };
+
+/** Single per-page pending delivery owned by `HostClient`: either host content
+ * withheld by a hold / "always ask" (`mail`) or a deferred watcher/read change
+ * (`reread` / `removed`) awaiting a replaceable page. */
+export type PendingDelivery =
+  | { kind: "mail"; content: Content; version: number; asks: boolean }
+  | { kind: "reread" | "removed"; change: GraphChange; own: boolean; ui?: ExternalChangeUi };
 
 /** The document side (P2b wires it to `workingSet`/`convert`). */
 export interface DocumentPort {
@@ -146,9 +155,11 @@ interface Page {
   baseline: (PageFacts & { version: number | null; entry: boolean }) | null;
   observed: { disk: DiskToken | null; conflict: boolean } | null;
   notice: MailNotice | null;
-  /** Host content withheld from the text by the installation gate (S4);
-   * `asks`: "always ask" may hold it when the gate opens (`asksAlways`). */
-  held: { content: Content; version: number; asks: boolean } | null;
+  /** Single pending delivery slot for this page: withheld host content (`mail`)
+   * or a deferred watcher/read change (`reread` / `removed`). */
+  delivery: PendingDelivery | null;
+  /** Load-retry waiters waiting for this page to become replaceable (`onHostPageReady`). */
+  readyWaiters: Map<string, () => void>;
   /** The latest version the host took from this window: what must publish (S1). */
   needed: number | null;
   /** Nonconflicted inputs the host took and no proof has published yet. */
@@ -349,6 +360,9 @@ export class HostClient {
     this.pages.delete(oldName);
     page.name = newName;
     this.pages.set(newName, page);
+    if (page.delivery && page.delivery.kind !== "mail") {
+      page.delivery = { ...page.delivery, change: { ...page.delivery.change, name: newName } };
+    }
     const known = this.installed.get(oldName);
     this.installed.delete(oldName);
     if (known) this.installed.set(newName, known);
@@ -369,8 +383,52 @@ export class HostClient {
     return !!page && (page.editSeq > page.sentSeq || page.phase.kind !== "idle" || page.stash.length > 0);
   }
 
-  /** Incoming host text not yet installed in the frontend working set. */
-  holdsContent(name: string): boolean { return !!this.pages.get(name)?.held; }
+  /** Pending host content or deferred external change not yet delivered. */
+  holdsContent(name: string): boolean { return !!this.pages.get(name)?.delivery; }
+
+  /** A Close command for `name` is currently in flight. */
+  isClosing(name: string): boolean {
+    const phase = this.pages.get(name)?.phase;
+    return phase?.kind === "sending" && phase.request === "close";
+  }
+
+  /** Record a deferred external change or removal in the page's single pending slot. */
+  deferDelivery(name: string, change: GraphChange, own = false, ui?: ExternalChangeUi): void {
+    if (this.retired) return;
+    const page = this.state(name);
+    page.delivery = { kind: change.removed ? "removed" : "reread", change, own, ui: own ? ui : undefined };
+    this.onChange();
+  }
+
+  /** Call `run` once `name` is replaceable; replaces an earlier wait with the same `key`. */
+  onPageReady(name: string, key: string, run: () => void): () => void {
+    if (this.retired) return () => {};
+    const page = this.state(name);
+    page.readyWaiters.set(key, run);
+    return () => {
+      if (page.readyWaiters.get(key) === run) page.readyWaiters.delete(key);
+      this.maybeClose(page);
+    };
+  }
+
+  /** Run every ready waiter and replay every pending reread/removal whose page is replaceable. */
+  drainReady(ready: (name: string) => boolean, run: (change: GraphChange, own: boolean, ui?: ExternalChangeUi) => void): void {
+    if (this.retired) return;
+    let changed = false;
+    for (const page of [...this.pages.values()]) {
+      if (this.retired || this.pages.get(page.name) !== page) continue;
+      const pending = page.delivery && page.delivery.kind !== "mail" ? page.delivery : null;
+      if (!page.readyWaiters.size && !pending) continue;
+      if (!ready(page.name)) continue;
+      const waiters = [...page.readyWaiters.values()];
+      page.readyWaiters.clear();
+      if (pending) { page.delivery = null; changed = true; }
+      this.maybeClose(page);
+      for (const wake of waiters) { if (this.retired) return; wake(); }
+      if (pending && !this.retired) run(pending.change, pending.own, pending.ui);
+    }
+    if (changed && !this.retired) this.onChange();
+  }
 
   conflicted(name: string): boolean {
     return !!this.pages.get(name)?.observed?.conflict;
@@ -594,7 +652,7 @@ export class HostClient {
     // the window showed the pre-merge file while the host wrote the merge). A
     // disk that moved since the review refuses this submit; the conflict stays
     // and the next review reads the disk afresh.
-    page.held = null;
+    page.delivery = null;
     page.editSeq += 1;
     this.editClock += 1;
     this.doc.install(page.name, { kind: "page", dto: merged });
@@ -762,7 +820,7 @@ export class HostClient {
       if (!result) return { refused: [] };
       if ("refused" in result || departure) return result;
       for (const [key, { version, page }] of covered) {
-        if (page && this.byKey.get(key) === page) {
+        if (page && this.byKey.get(key) === page && !page.observed?.conflict) {
           page.waited = Math.max(page.waited ?? version, version);
         }
       }
@@ -788,6 +846,23 @@ export class HostClient {
     const session = this.session;
     const owed = await this.host.owed(session, paths);
     return this.session === session && owed;
+  }
+
+  /** Host-authoritative unsaved pages for this session; false on retirement,
+   * session change, IPC failure, or timeout. */
+  async unsaved(boundMs: number): Promise<UnsavedPage[] | false> {
+    const session = this.session;
+    if (this.retired) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const reply = await Promise.race([
+        this.host.unsaved(session),
+        this.retirement.then(() => false as const),
+        new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), boundMs); }),
+      ]);
+      if (this.retired || this.session !== session || !reply) return false;
+      return reply;
+    } finally { clearTimeout(timer); }
   }
 
   // ------------------------------------------------------------- mail (§3.3, model wRecv)
@@ -828,13 +903,13 @@ export class HostClient {
     }
     // Text held from before the host took this window's input must never be
     // installed over that input: the host's conflict carries the other side.
-    if (answer.took) page.held = null;
+    if (answer.took) page.delivery = null;
     if (!mail.page) {
       // The host released the page (an Open whose read failed holds
       // nothing): a failed Open keeps the text and shows the refusal.
       this.unbind(page);
       this.settled(page, result);
-      if (!page.refs.size && page.editSeq === page.sentSeq) this.drop(page);
+      if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
       return;
     }
     if (request === "open") page.on = true;
@@ -869,7 +944,8 @@ export class HostClient {
       // keeps the version it was typed on.
       if (answer.took) page.version = answer.version;
       else if (!asked && request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
-      page.held = !newer && content ? { content, version: mail.page.version, asks } : null;
+      if (!newer && content) page.delivery = { kind: "mail", content, version: mail.page.version, asks };
+      else if (page.delivery?.kind === "mail" || (content?.kind === "page" && page.delivery?.kind === "removed")) page.delivery = null;
     } else if (content) {
       this.install(page, content, mail.page.version);
     } else if (answer.took) {
@@ -894,7 +970,7 @@ export class HostClient {
     const asks = asksAlways(mail.page);
     if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && !(asks && this.doc.holdsPush(page.name, content)))
       this.install(page, content, mail.page.version);
-    else page.held = { content, version: mail.page.version, asks };
+    else page.delivery = { kind: "mail", content, version: mail.page.version, asks };
     this.onChange();
     this.maybeClose(page);
   }
@@ -917,7 +993,7 @@ export class HostClient {
     let page = this.pages.get(name);
     if (!page) {
       page = { name, key: null, path: null, on: false, version: null, editSeq: 0, sentSeq: 0, phase: { kind: "idle" }, stash: [],
-        baseline: null, observed: null, notice: null, held: null, needed: null, pending: new PendingBases(), reviewBase: null, waited: null, waiting: null, retry: null, refusal: null, refs: new Set(),
+        baseline: null, observed: null, notice: null, delivery: null, readyWaiters: new Map(), needed: null, pending: new PendingBases(), reviewBase: null, waited: null, waiting: null, retry: null, refusal: null, refs: new Set(),
         kinds: [], timer: null, burst: null, waiters: [], answered: [], watches: [] };
       this.pages.set(name, page);
     }
@@ -932,10 +1008,29 @@ export class HostClient {
     return [...page.refs].some((ref) => ref.pin) || this.doc.holds(page.name);
   }
 
+  private hasPending(page: Page): boolean {
+    return page.delivery !== null || page.readyWaiters.size > 0;
+  }
+
+  private handoverCloseStash(page: Page, stash: readonly PageMail[], closedPath: string | null, closedKind: PageKind): void {
+    if (page.delivery?.kind === "mail") page.delivery = null;
+    const stashed = [...stash].reverse().find(
+      (mail) => mail.session === this.session && !mail.answer && mail.page && mail.page.text.kind !== "unchanged",
+    );
+    if (!stashed?.page) return;
+    const removed = stashed.page.text.kind === "no-file";
+    if (!removed && page.delivery?.kind === "reread") return;
+    page.delivery = {
+      kind: removed ? "removed" : "reread",
+      change: { name: page.name, kind: closedKind, path: stashed.path || closedPath || undefined, created: false, removed },
+      own: false,
+    };
+  }
+
   private reevaluate(page: Page, acceptPush = false): void {
-    if (!page.held || page.phase.kind !== "idle") return;
-    if (page.editSeq > page.sentSeq) { page.held = null; return; }
-    const { content, version, asks } = page.held;
+    if (page.delivery?.kind !== "mail" || page.phase.kind !== "idle") return;
+    if (page.editSeq > page.sentSeq) { page.delivery = null; return; }
+    const { content, version, asks } = page.delivery;
     if (this.holds(page) || (!acceptPush && asks && this.doc.holdsPush(page.name, content))) return;
     this.install(page, content, version);
   }
@@ -991,6 +1086,8 @@ export class HostClient {
   private observe(page: Page, mail: MailPage): void {
     const fresh = !sameToken(page.observed?.disk, mail.disk);
     page.observed = { disk: mail.disk ?? null, conflict: mail.conflict };
+    // Host observation proving the file exists supersedes any deferred removal (Quint C7).
+    if (mail.disk?.kind === "file" && page.delivery?.kind === "removed") page.delivery = null;
     // A new disk observation holding a pending revision's bytes proves the
     // oldest such revision published; it and every older one are settled. A
     // repeated token is the host's retained observation, which a completed save
@@ -1020,7 +1117,7 @@ export class HostClient {
   private install(page: Page, content: Content, version: number): void {
     this.doc.install(page.name, content);
     page.version = version;
-    page.held = null;
+    page.delivery = null;
     page.pending = new PendingBases();
     const instance = this.instanceOf(page);
     page.reviewBase = instance === null ? null : { instance, version };
@@ -1097,15 +1194,21 @@ export class HostClient {
     if (page.phase.request === "close") {
       // A close is never answered (model wClose/upClose): admitted, this
       // window's view of the page has ended. Input typed or acquired
-      // meanwhile reopens it; its mail, stashed or late, is not this view's.
+      // meanwhile reopens it; otherwise any stashed push hands over into the
+      // pending slot so it delivers once replaceable (Quint C4/C5/C6).
       // Close has no mail answer: its admitted command reply is its receipt.
       this.consumed = Math.max(this.consumed, id);
       page.phase = { kind: "idle" };
+      const closedPath = page.path;
+      const closedKind = page.hint ?? this.doc.facts(page.name)?.kind ?? "page";
       this.unbind(page);
-      this.settled(page, { took: false, refusal: null });
-      if (page.refs.size || page.editSeq > page.sentSeq) this.open(page);
-      else this.drop(page);
+      const reopen = page.refs.size > 0 || page.editSeq > page.sentSeq;
+      if (!reopen) this.handoverCloseStash(page, stash, closedPath, closedKind);
+      this.settled(page, { took: false, refusal: null }, false);
+      if (reopen) this.open(page);
+      else if (!this.hasPending(page)) this.drop(page);
       for (const mail of stash) this.receive(mail);
+      this.onChange();
       return;
     }
     if (page.phase.request === "submit" || page.phase.request === "move") page.sentSeq = page.phase.editSeq;
@@ -1153,9 +1256,9 @@ export class HostClient {
     // Host content a hold (pin, move) kept back is installed before the close;
     // while the hold lasts the page stays open, so its release still installs
     // it. A push held for the user's decision is the document's (holdsPush).
-    if (page.held) this.reevaluate(page);
-    if (page.held && this.holds(page)) return;
-    if (!page.on) { this.drop(page); return; }
+    if (page.delivery?.kind === "mail") this.reevaluate(page);
+    if (page.delivery?.kind === "mail" && this.holds(page)) return;
+    if (!page.on) { if (!this.hasPending(page)) this.drop(page); return; }
     // A version the host took from this window stays the window's until a
     // true publication answer (J6, completing Q-TS5): only that lets go. A
     // new session or the client's retirement drops the page instead.
@@ -1218,6 +1321,8 @@ export class HostClient {
     if (page.timer) clearTimeout(page.timer);
     if (page.retry) clearTimeout(page.retry);
     if (page.key) this.byKey.delete(page.key);
+    page.delivery = null;
+    page.readyWaiters.clear();
     this.pages.delete(page.name);
     page.phase = { kind: "idle" };
     this.settled(page, { took: false, refusal: "rebound" });

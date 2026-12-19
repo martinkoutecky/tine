@@ -8,7 +8,7 @@ import { HostClient, type AssetWrites, type BaselineRev, type Content, type Docu
 import type { EditKinds } from "../../editKind";
 import type { HostPort } from "./protocol";
 import type { MailAnswer, MailNotice, MailPage, MailText, PageMail } from "../../ipc.gen";
-import type { DiskToken, OwedPage, PageRefusal, PublishedNeed, PublishedRevision } from "../../ipc.gen";
+import type { DiskToken, OwedPage, PageRefusal, PublishedNeed, PublishedRevision, UnsavedPage } from "../../ipc.gen";
 
 export function page(name: string, text = "", rev?: string | null): PageDto {
   return { name, kind: "page", title: name, pre_block: null, format: "md", rev,
@@ -136,6 +136,11 @@ export class FakeHost implements HostPort {
     return session === this.session && [...this.owedPages];
   }
 
+  unsavedPages: UnsavedPage[] = [];
+  async unsaved(session: number): Promise<UnsavedPage[] | false> {
+    return session === this.session && [...this.unsavedPages];
+  }
+
   last<K extends Call["cmd"]>(cmd: K): Extract<Call, { cmd: K }> {
     const found = [...this.calls].reverse().find((call) => call.cmd === cmd);
     if (!found) throw new Error(`no ${cmd} call`);
@@ -244,7 +249,8 @@ export function versionOf(client: HostClient, name: string): number | null {
 
 /** The version of host content the installation gate withholds (S4), if any. */
 export function heldVersion(client: HostClient, name: string): number | null {
-  return client["pages"].get(name)?.held?.version ?? null;
+  const delivery = client["pages"].get(name)?.delivery;
+  return delivery?.kind === "mail" ? delivery.version : null;
 }
 
 /** A bound client over fresh fakes. */

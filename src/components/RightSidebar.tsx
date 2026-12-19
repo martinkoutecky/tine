@@ -23,7 +23,7 @@ import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
-import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, onHostPageReady, blockRef, blockPositionRef, node as docNode } from "../document";
 import type { PageTarget } from "../routeTypes";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { PageTypingTarget } from "./Page";
@@ -271,7 +271,7 @@ function useEnsurePage(
       const live = graphOwner(() => active && epoch === graphEpoch());
       const wait = (page: string, message: string) => {
         setLoadError(message);
-        stopWaiting = whenPageReplaceable(page, `sidebar:${uid}`, () => setRetry(count => count + 1));
+        stopWaiting = onHostPageReady(page, `sidebar:${uid}`, () => setRetry(count => count + 1));
       };
       const failed = () => {
         if (live() && !stopWaiting) setLoadError(pending ? t("written-open-unavailable")

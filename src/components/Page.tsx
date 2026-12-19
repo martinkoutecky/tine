@@ -31,7 +31,7 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys"
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
@@ -196,7 +196,7 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
 function feedDayRefused(refusal: PageLoadRefusal, owner: JournalsFeedOwner): string {
   pendingFeedRestart = true;
   setFeedRefusal({ epoch: owner.graphEpoch, message: pageLoadRefusalMessage(refusal) });
-  whenPageReplaceable(refusal.page, "journal-feed", () => {
+  onHostPageReady(refusal.page, "journal-feed", () => {
     if (ownerIsLive(owner)) void refreshJournalFeedForCurrentDay(owner);
   });
   return reportPageLoadRefusal(refusal);
@@ -483,7 +483,7 @@ export function PageView(): JSX.Element {
           await admitWrittenRoute(r.text, owned, (selected, admitted) => {
             router.openWrittenPage(selected, admitted, "replace");
           }, page => {
-            cancelRetry = whenPageReplaceable(page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
+            cancelRetry = onHostPageReady(page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
           });
           return;
         } else if (r.day !== undefined) {
@@ -493,7 +493,7 @@ export function PageView(): JSX.Element {
               if (!dto) throw new Error(t("journal-selection-unavailable"));
               const refusal = loadRoutedPage(dto);
               if (refusal) {
-                cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
+                cancelRetry = onHostPageReady(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
                 throw new Error(pageLoadRefusalMessage(refusal));
               }
             });
@@ -527,7 +527,7 @@ export function PageView(): JSX.Element {
             const refusal = loadRoutedPage(page);
             if (refusal) {
               // Ending the feed edit can leave its host close in flight: retry through the same gate (GH #863).
-              cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
+              cancelRetry = onHostPageReady(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
               throw new Error(pageLoadRefusalMessage(refusal));
             }
             if (r.path && loadedPage(r.name)?.id !== r.path)
