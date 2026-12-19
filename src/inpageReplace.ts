@@ -7,7 +7,6 @@ import { msg } from "./i18n";
 import { createRoot, createSignal } from "solid-js";
 import { blockWritable, node as docNode, setRaw, withUndoUnit } from "./document";
 import { createExactHitMemo, exactHit, withReadView, type ExactHit } from "./render";
-import { renderedBlocks } from "./lazyObserve";
 import { activeDocument } from "./windowRealm";
 import {
   activateInPageFindIndex, findCountsForTests, findDomMatchSettled, findPub, findTextOccurrences,
@@ -84,7 +83,13 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
     if (changed) return reportRefused("inpage-replace-changed", "changed");
   }
   if (!blockWritable(match.blockId)) return reportRefused("inpage-replace-nothing-was-replaced-this-page-cannot-be-edited", "read-only");
-  const hit = now.activeHit;
+  const node = docNode(match.blockId);
+  const hit = now.activeHit ?? (!now.activeHasOwnRead && node
+    ? withReadView(match.blockId, activeDocument(), (root) => {
+        const range = inPageFindRanges(root, query)[match.ordinalInBlock];
+        return range ? exactHit(root, match.blockId, node.raw, range) : null;
+      })
+    : null);
   if (!hit || hit.blockId !== match.blockId) {
     pushToast(msg("inpage-replace-this-match-is-inside-a-link-or-markup"), "info");
     activateInPageFindIndex(index + 1);
@@ -135,18 +140,12 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
       }
     } else {
       findCountsForTests.d0++;
-      const had = renderedBlocks.has(id);
-      renderedBlocks.add(id);
-      try {
-        withReadView(id, activeDocument(), (root) => {
-          for (const range of inPageFindRanges(root, query)) {
-            const hit = exactHit(root, id, raw, range, memo);
-            if (hit) rawHits.push(hit);
-          }
-        });
-      } finally {
-        if (!had) renderedBlocks.delete(id);
-      }
+      withReadView(id, activeDocument(), (root) => {
+        for (const range of inPageFindRanges(root, query)) {
+          const hit = exactHit(root, id, raw, range, memo);
+          if (hit) rawHits.push(hit);
+        }
+      });
     }
     const hits = uniqueDisjointHits(rawHits);
     skipped += Math.max(0, listed - hits.length);

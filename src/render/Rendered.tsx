@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { pageByName, blockPageReadOnly, blockExternalId, formatForBlock, node as docNode, type OutlineScope, type Node as ReadonlyNode } from "../document";
 import { authoredBlockLine } from "./block";
 import { effectiveHeadingLevel, facetsOf, renderedProperties, type Facets } from "./facets";
-import { withDetachedReadRoot } from "./shown";
+import { StaticReadContext, withDetachedReadRoot } from "./shown";
 import { blockDirAttr } from "./textDirection";
 import { AstBody } from "./body";
 import { codeSourceCaret } from "../editor/codeFence";
@@ -57,10 +57,13 @@ export function detectMacro(raw: string, format: "md" | "org" = "md"): { kind: "
 // macro detection of this very block, so they arrive as accessors instead of
 // being recomputed here: one store read, one parent walk, one facet lookup and
 // one macro detection per block rather than two (master 0350c00b6).
-export function Rendered(props: Parameters<typeof RenderedContent>[0]): JSX.Element {
+export function Rendered(props: Parameters<typeof RenderedContent>[0] & { staticRead?: boolean }): JSX.Element {
   // One Solid boundary per displayed block, no extra healthy DOM, parser work,
   // graph reads or writes. The editor is outside it, so raw text remains repairable.
-  return <BlockRenderBoundary raw={props.node().raw}><RenderedContent {...props} /></BlockRenderBoundary>;
+  const body = () => <RenderedContent {...props} />;
+  return <BlockRenderBoundary raw={props.node().raw}>
+    {props.staticRead ? <StaticReadContext.Provider value={true}>{body()}</StaticReadContext.Provider> : body()}
+  </BlockRenderBoundary>;
 }
 
 /** Mount one detached synchronous read view for `blockId`, run `read(root)` with
@@ -75,7 +78,7 @@ export function withReadView<T>(blockId: string, ownerDoc: Document, read: (root
   let dispose: (() => void) | undefined;
   try {
     dispose = render(() => <Rendered id={blockId} node={() => n} fmt={() => fmt} facets={() => facets}
-      headingLevel={() => effectiveHeadingLevel(facets, 0)} macro={() => null} inertBody />, host);
+      headingLevel={() => effectiveHeadingLevel(facets, 0)} macro={() => null} inertBody staticRead />, host);
     const root = host.querySelector<HTMLElement>("[data-rendered-block]");
     return root ? withDetachedReadRoot(root, read) : null;
   } finally {

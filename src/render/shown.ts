@@ -125,6 +125,8 @@ export class ShownText {
 // Only code widgets read editability; prose must not observe page-host revisions.
 export type CodeEditAction = Accessor<((sourceByte: number) => void) | undefined>;
 export const BodySourceContext = createContext<{ raw?: string; codeEditAction?: CodeEditAction }>();
+/** True inside a detached synchronous read view (`withReadView`): render plain leaves without starting asset, embed, query or syntax-highlighter I/O. */
+export const StaticReadContext = createContext(false);
 
 const slots = new WeakMap<Element, { root: Node; code: Element; text: HTMLElement }>();
 

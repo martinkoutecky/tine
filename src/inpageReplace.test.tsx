@@ -5,6 +5,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
 import { backend } from "./backend";
+import * as assetCache from "./assetCache";
+import { renderedBlocks } from "./lazyObserve";
 import type { GraphChange } from "./graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
@@ -17,6 +19,7 @@ import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { fromRow } from "./names";
 import { closeAllRightSidebarItems, openSidebarTarget } from "./ui";
 import { setToasts, toasts } from "./toasts";
+import { setGraphMeta } from "./graphSession";
 import type { PaneSnapshot } from "./navigation/router";
 import type { BlockDto, PageDto } from "./types";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
@@ -78,6 +81,17 @@ describe("exact-provenance Replace All: only what the renderer draws as exact pl
     expect(replaceAllOne("x".repeat(6401), "x", "y")).toEqual({ raw: "y".repeat(6401), replaced: 6401, skipped: 0 });
     const orgRaw = "body needle\n:PROPERTIES:\n:note: needle\n:END:";
     expect(replaceAllOne(orgRaw, "needle", "X", "org")).toEqual({ raw: "body X\n:PROPERTIES:\n:note: needle\n:END:", replaced: 1, skipped: 1 });
+  });
+
+  it("leaves empty-label media targets untouched and starts no timetracking clock when forming DOING", () => {
+    expect(replaceAllOne("![](../assets/needle.png)", "needle", "X"))
+      .toEqual({ raw: "![](../assets/needle.png)", replaced: 0, skipped: 1, refused: "unprovable" });
+    setGraphMeta({ enable_timetracking: true } as never);
+    try {
+      expect(replaceAllOne("foo alpha", "foo", "DOING")).toEqual({ raw: "DOING alpha", replaced: 1, skipped: 0 });
+    } finally {
+      setGraphMeta(null);
+    }
   });
 });
 
@@ -196,5 +210,28 @@ describe("data safety: the ordinary save, an external change, a conflict", () =>
       page: { version: 50, conflict: true, risk: false, disk: { kind: "file", rev: "theirs-rev" }, text: { kind: "unchanged" } } });
     expect(isConflicted("Notes")).toBe(true);
     expect(raws("Notes")).toEqual(["bar one"]);
+  });
+});
+
+describe("F2: off-screen Replace All starts no asset/embed reads and retains nothing", () => {
+  it.each([10, 100])("replaces %i off-screen image/embed/query matches with 0 acquireAssetBlob calls and 0 retained cache/blocks", (n) => {
+    assetCache.clearAssetBlobCache();
+    renderedBlocks.clear();
+    const acquireSpy = vi.spyOn(assetCache, "acquireAssetBlob");
+    const readAssetSpy = vi.spyOn(backend(), "readAsset");
+    const getPageSpy = vi.spyOn(backend(), "getPage");
+    const blocks = Array.from({ length: n }, (_, i) =>
+      block(`diagram of needle ![](../assets/pic-${i}.png) {{embed [[Other-${i}]]}} {{query (and [[Other-${i}]])}}`));
+    ensurePageLoaded(pageDto(`Offscreen_${n}`, blocks));
+    findOn(`Offscreen_${n}`, "needle");
+    const beforeRendered = renderedBlocks.size;
+    expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: n, skipped: 0 });
+    expect(acquireSpy).toHaveBeenCalledTimes(0);
+    expect(readAssetSpy).toHaveBeenCalledTimes(0);
+    expect(getPageSpy).toHaveBeenCalledTimes(0);
+    expect(assetCache.__assetCacheStatsForTests()).toEqual({ entries: 0, bytes: 0 });
+    expect(renderedBlocks.size).toBe(beforeRendered);
+    expect(raws(`Offscreen_${n}`).every((r, i) =>
+      r === `diagram of X ![](../assets/pic-${i}.png) {{embed [[Other-${i}]]}} {{query (and [[Other-${i}]])}}`)).toBe(true);
   });
 });

@@ -200,10 +200,9 @@ it("liveTest writes the highlighted occurrence", () => {
   expect(active()).toBe(pane().firstElementChild);
   write("a", "X");
 });
-it("m1FoldedTest refuses single on an unmounted match (R7) while All writes via D0", () => {
+it("m1FoldedTest writes single and All on an unmounted match", () => {
   show("needle a", "", "");
-  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-  expect(raws()[0]).toBe("needle a");
+  write("a", "X a");
   write("a", "X a", all);
 });
 it("c1b1FoldedRawTest refuses changed raw without a DOM record", () => {

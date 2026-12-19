@@ -29,7 +29,7 @@ type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
 export type PaintedBlock = { hasOwnRead: boolean; entries: { root: HTMLElement; range: Range; raw: string }[] };
 export type FindPub = {
   readonly brand: unique symbol; intent: number; paneId: string | null; active: FindOccurrence | null;
-  activeHit: ExactHit | null; drawn: boolean; paintedByBlock?: Map<string, PaintedBlock>;
+  activeHit: ExactHit | null; activeHasOwnRead: boolean; drawn: boolean; paintedByBlock?: Map<string, PaintedBlock>;
 };
 
 const FIND_HIGHLIGHT = "tine-find";
@@ -301,7 +301,7 @@ export function inPageFindMatches(): InPageFindMatch[] {
   return state.matches();
 }
 
-let publication = { intent: -1, paneId: null, active: null, activeHit: null, drawn: false } as FindPub;
+let publication = { intent: -1, paneId: null, active: null, activeHit: null, activeHasOwnRead: false, drawn: false } as FindPub;
 export const findCountsForTests = { paints: 0, copies: 0, mounted: 0, scans: 0, d0: 0 };
 
 /** Last completed paint or clear, possibly stale. O(1). */
@@ -752,8 +752,8 @@ function applyCssHighlights(ranges: Range[], active: Range | null): boolean {
 }
 
 function publishFind(intent = revealToken, paneId = inPageFindOpenPaneId(), active: FindOccurrence | null = null,
-  activeHit: ExactHit | null = null, drawn = false, paintedByBlock?: Map<string, PaintedBlock>) {
-  publication = { intent, paneId, active, activeHit, drawn, paintedByBlock } as FindPub;
+  activeHit: ExactHit | null = null, drawn = false, paintedByBlock?: Map<string, PaintedBlock>, activeHasOwnRead = false) {
+  publication = { intent, paneId, active, activeHit, activeHasOwnRead, drawn, paintedByBlock } as FindPub;
 }
 
 export function clearInPageFindHighlights() {
@@ -878,9 +878,10 @@ function startPaint() {
       if (activeEntry) paintedByBlock.get(activeEntry.blockId)?.entries.push({ ...activeEntry, range: activeRange });
     }
     if (!applyCssHighlights(ranges, activeRange)) applyOverlayHighlights(ranges, activeRange);
-    const activeHit = activeRange && activeEntry
-      ? exactHit(activeEntry.root, activeEntry.blockId, activeEntry.raw, activeRange) : null;
-    publishFind(intent, openPane, active, activeHit, !!activeRange, paintedByBlock);
+    const activeHasOwnRead = !!(activeRange && activeEntry && activeEntry.root.getAttribute("data-rendered-block") === activeEntry.blockId);
+    const activeHit = activeHasOwnRead
+      ? exactHit(activeEntry!.root, activeEntry!.blockId, activeEntry!.raw, activeRange!) : null;
+    publishFind(intent, openPane, active, activeHit, !!activeRange, paintedByBlock, activeHasOwnRead);
     return publication;
   };
   return { count: candidates.length, current, step, finish };

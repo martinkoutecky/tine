@@ -40,6 +40,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { FOREIGN_SOURCE_ATTR, coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { StaticReadContext } from "./shown";
 import { QuoteHighlightContext } from "./quoteHighlight";
 import { renderPlain, renderQuotedPlain } from "./plainText";
 import { literalBlockOfLine } from "../editor/literalLines";
@@ -101,6 +102,7 @@ import { createGraphResource } from "../graphResource";
 // arguments on commas and stops before the first `}`, so the AST body loses an
 // options map's closing brace and a literal comma.
 function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number): JSX.Element {
+  if (useContext(StaticReadContext)) return <span class="macro">{`{{${raw}}}`}</span>;
   const body = raw.trimStart();
   // A preview must not mount a live query editor through an inline macro.
   if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{`{{${raw}}}`}</code>;
@@ -246,6 +248,9 @@ type PageRefOrigin =
   | { origin?: never; file: true; day?: never };
 
 export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
+  if (useContext(StaticReadContext)) {
+    return <a class={props.tag ? "tag" : "page-ref"} {...(props.spanAttrs ?? {})}>{props.tag ? `#${props.name}` : (props.alias ?? props.name)}</a>;
+  }
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -534,6 +539,7 @@ function loadKatex() {
 // Shows the raw TeX until KaTeX has loaded, then upgrades. The typeset result is
 // memoized so re-renders of this span don't re-run the (non-trivial) typesetter.
 export function MathView(props: { tex: string; display: boolean; spanAttrs?: SpanDomAttrs }): JSX.Element {
+  if (useContext(StaticReadContext)) return <span class="math" {...(props.spanAttrs ?? {})}>{props.tex}</span>;
   const [katex] = createResource(loadKatex);
   const html = createMemo(() => {
     const k = readOr(katex, undefined, "KaTeX");
@@ -695,6 +701,7 @@ export function AssetImage(props: {
   spanAttrs?: SpanDomAttrs;
   onClick?: (event: MouseEvent) => void;
 }): JSX.Element {
+  if (useContext(StaticReadContext)) return <span class="inline-image-wrap" />;
   if (isQuickShareViewer()) return <ShareMedia url={props.source?.web ?? ""} label={props.source?.asset?.split("/").pop() || props.alt} />;
   // Width sizes the WRAPPER, not the <img>: an inline-block sized by a
   // percentage child doesn't shrink to it, so the grip (positioned against the
@@ -912,6 +919,7 @@ function MediaEmbed(props: {
   token?: MediaToken;
   spanAttrs?: SpanDomAttrs;
 }): JSX.Element {
+  if (useContext(StaticReadContext)) return <span class="media-embed" />;
   if (isQuickShareViewer()) return <ShareMedia url={props.source?.web ?? ""} label={props.alt} />;
   const [failed, setFailed] = createSignal(false);
   const [blobFallback, setBlobFallback] = createSignal("");
@@ -1143,6 +1151,7 @@ function UserMacroView(props: { name: string; template: string; args: string[]; 
 // referenced block (mirrors OG); a missing target, or an id that is not a
 // UUID, shows its source `((id))` in full, as OG does (GH #589).
 function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: string }): JSX.Element {
+  if (useContext(StaticReadContext)) return <span class="block-ref" data-foreign-source="block-ref">{props.face.id}</span>;
   const { id, span, spanAttrs, bind, owner: source } = props.face;
   const linkDepth = useContext(LinkDepthContext);
   if (linkDepth >= MAX_DEPTH_OF_LINKS) {

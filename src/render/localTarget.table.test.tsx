@@ -66,6 +66,18 @@ it.each([
   } finally { dispose(); setGraphMeta({ root: ROOT } as GraphMeta); }
 });
 
+it.each(["ico", "apng"] as const)("renders bare web .%s URLs as images and resolves Org .%s page icons as images", (ext) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text={`https://example.test/icon.${ext}`} format="md" />, host);
+  try {
+    expect(host.querySelector("img.inline-image")?.getAttribute("src")).toBe(`https://example.test/icon.${ext}`);
+    expect(host.querySelector("a.external-link")).toBeNull();
+  } finally { dispose(); }
+  expect(iconImage(`[[file:../assets/a.${ext}]]`, "pages/P.org")).toEqual({ rel: null });
+  expect(iconImage(`[[../assets/a.${ext}]]`, "pages/P.org")).toEqual({ rel: null });
+});
+
 type Link = Extract<Inline, { k: "link" }>;
 function first(node: unknown, k: string): Record<string, unknown> | null {
   if (!node || typeof node !== "object") return null;
