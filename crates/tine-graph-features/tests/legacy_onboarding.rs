@@ -383,7 +383,7 @@ fn guide_copy_rewrites_interguide_page_refs_only() {
             )
         })
         .collect();
-    let out = rewrite_bundled_guide_links(&sample, &renames);
+    let out = rewrite_bundled_guide_links(&sample, &renames, tine_store::query_rename_macros());
     assert!(
         out.contains("[[tine-guide/Features/Sheets]]"),
         "index link was not rewritten: {out}"

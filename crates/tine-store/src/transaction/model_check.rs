@@ -11,7 +11,7 @@ use super::*;
 use crate::model::unchanged_save::unchanged_save;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_core::cm_check::{self, Content as Observed, Expect};
+use tine_names::cm_check::{self, Content as Observed, Expect};
 use tine_text::doc::parse_page;
 
 /// The rename every step of one rename or merge is checked against, shared
@@ -108,7 +108,8 @@ pub(super) fn check(
     let plan = &check.plan;
     let (doc, opts) = parse_page(format, text, true);
     let parsed = (doc, opts.unwrap_or_default());
-    let reading = cm_check::observe_parsed(&parsed.0, format, plan.names);
+    let queries = crate::query_rename_macros();
+    let reading = cm_check::observe_parsed(&parsed.0, format, plan.names, queries);
     let before = match observed {
         Some(before) => before,
         None if old == new => Arc::new(reading.clone()),
@@ -116,11 +117,18 @@ pub(super) fn check(
             old_text,
             Format::from_path(Path::new(source_file.as_str())),
             plan.names,
+            queries,
         )),
     };
     let rename = match &plan.old {
-        Some(name) => cm_check::Rename::new(name, &plan.destination, Some(&plan.days), plan.names),
-        None => cm_check::Rename::none(Some(&plan.days), plan.names),
+        Some(name) => cm_check::Rename::new(
+            name,
+            &plan.destination,
+            Some(&plan.days),
+            plan.names,
+            queries,
+        ),
+        None => cm_check::Rename::none(Some(&plan.days), plan.names, queries),
     };
     let expected_path =
         cm_check::expected_path(&rename, source_file.as_str(), &check.page, check.fixed);
@@ -134,7 +142,11 @@ pub(super) fn check(
         },
         None => Expect::File {
             content: &before,
-            skip: cm_check::skip_file(old_text, format, source_file.as_str(), &expected_path),
+            skip: cm_check::skip_file(
+                !tine_core::vcs_markers::vcs_conflict_markers(old_text, format).is_empty(),
+                source_file.as_str(),
+                &expected_path,
+            ),
         },
     };
     let expected = cm_check::expected(&rename, format, input);

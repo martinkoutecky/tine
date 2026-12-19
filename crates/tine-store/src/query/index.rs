@@ -130,7 +130,7 @@ impl PageFacts {
                     projection
                         .refs_norm()
                         .iter()
-                        .flat_map(|name| tine_core::refs::namespace_refs(name))
+                        .flat_map(|name| tine_names::refs::namespace_refs(name))
                         .map(str::to_owned),
                 );
                 blocks(&block.children, note, refs);
@@ -154,7 +154,7 @@ impl PageFacts {
                     .projection()
                     .refs_norm()
                     .iter()
-                    .flat_map(|name| tine_core::refs::namespace_refs(name))
+                    .flat_map(|name| tine_names::refs::namespace_refs(name))
                     .map(str::to_owned),
             );
         }
@@ -186,7 +186,7 @@ impl PageFacts {
     /// Whether any block of this page (or the page itself, which is in every
     /// block's path-refs closure) can reference one of `names` (normalized).
     pub(crate) fn may_reference(&self, entry: &PageEntry, names: &[String]) -> bool {
-        let own = tine_core::refs::normalize(&entry.name);
+        let own = tine_names::refs::normalize(&entry.name);
         names
             .iter()
             .any(|name| *name == own || self.refs.binary_search(name).is_ok())
@@ -592,7 +592,7 @@ impl QueryIndex {
         let mut targets = HashSet::new();
         for (entry, doc) in pages {
             for tag in self.facts(entry, doc).tags() {
-                targets.insert(tine_core::refs::normalize(tag));
+                targets.insert(tine_names::refs::normalize(tag));
             }
         }
         targets

@@ -26,7 +26,7 @@ fn collect_restore(core: &Core) -> RestoreBaseline {
                     continue;
                 }
                 stack.push(path);
-            } else if kind.is_file() && crate::file_kind::is_asset_sidecar_path(&path) {
+            } else if kind.is_file() && tine_names::file_kind::is_asset_sidecar_path(&path) {
                 if let Some(value) = stamp(&path) {
                     files.insert(path, value);
                 }

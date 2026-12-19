@@ -22,7 +22,7 @@ pub type PathRefCounts = HashMap<String, usize>;
 pub fn push_refs(refs: &[String], counts: &mut PathRefCounts) {
     for reference in refs
         .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| tine_names::refs::namespace_refs(name))
     {
         *counts.entry(reference.to_owned()).or_default() += 1;
     }
@@ -32,7 +32,7 @@ pub fn push_refs(refs: &[String], counts: &mut PathRefCounts) {
 pub fn pop_refs(refs: &[String], counts: &mut PathRefCounts) {
     for reference in refs
         .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| tine_names::refs::namespace_refs(name))
     {
         let remove = if let Some(count) = counts.get_mut(reference) {
             *count -= 1;
@@ -51,7 +51,7 @@ pub fn pop_refs(refs: &[String], counts: &mut PathRefCounts) {
 /// The closure is the block's own normalized refs and their namespace ancestors,
 /// its ancestors' expanded refs, and the
 /// normalized name of the page it lives on. `page_key` is that page name
-/// already put through [`crate::refs::normalize`] by the caller, because every
+/// already put through [`tine_names::refs::normalize`] by the caller, because every
 /// caller has it hoisted out of its own loop.
 pub fn closure_contains(
     page_key: &str,
@@ -60,7 +60,7 @@ pub fn closure_contains(
     normalized: &str,
 ) -> bool {
     own.iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| tine_names::refs::namespace_refs(name))
         .any(|name| name == normalized)
         || ancestors.contains_key(normalized)
         || page_key == normalized
@@ -73,7 +73,7 @@ pub fn closure_contains(
 pub fn closure_names(page_key: &str, own: &[String], ancestors: &PathRefCounts) -> Vec<String> {
     let mut names: Vec<String> = own
         .iter()
-        .flat_map(|name| crate::refs::namespace_refs(name))
+        .flat_map(|name| tine_names::refs::namespace_refs(name))
         .map(str::to_owned)
         .chain(ancestors.keys().cloned())
         .chain(std::iter::once(page_key.to_owned()))
@@ -192,7 +192,7 @@ mod tests {
 
     /// `(block id, closure name)` rows in walk order, as a producer emits them.
     fn closure_rows(page: &str, roots: &[Node]) -> Vec<(u32, String)> {
-        let page_key = crate::refs::normalize(page);
+        let page_key = tine_names::refs::normalize(page);
         let mut rows = Vec::new();
         dfs_path_refs(
             roots,

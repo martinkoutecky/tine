@@ -197,13 +197,14 @@ impl Store {
         for file in &files {
             let allowed = match file.area {
                 Area::Pages | Area::Journals => {
-                    scope.is_none() && crate::file_kind::is_graph_text_path(Path::new(&file.rel))
+                    scope.is_none()
+                        && tine_names::file_kind::is_graph_text_path(Path::new(&file.rel))
                 }
                 Area::Graph => scope.as_ref().is_some_and(|scope| {
                     crate::model::graph_text_relative_eligible(&file.rel, scope)
                 }),
                 Area::Assets => {
-                    crate::file_kind::is_asset_sidecar_path(Path::new(&file.rel))
+                    tine_names::file_kind::is_asset_sidecar_path(Path::new(&file.rel))
                         && !in_restore_recovery(Path::new(&file.rel))
                 }
                 Area::Meta => file.rel == "config.edn",
@@ -1120,10 +1121,10 @@ fn retire_extras(
                 pending.push((child, None));
             } else if ((area == Area::Assets
                 && kind.is_file()
-                && crate::file_kind::is_asset_sidecar_path(&child))
+                && tine_names::file_kind::is_asset_sidecar_path(&child))
                 || (area != Area::Assets
                     && (kind.is_file() || kind.is_symlink())
-                    && crate::file_kind::is_graph_text_path(&child)
+                    && tine_names::file_kind::is_graph_text_path(&child)
                     && (area != Area::Graph || graph(&child, false))))
                 && !restored.contains(&child)
             {

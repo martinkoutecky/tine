@@ -75,17 +75,15 @@ use tine_base::{format::Format, io_error::IoError, persistent::Map as SharedMap}
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
-use tine_core::model::{
-    is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, PageDto,
-    ReferenceKind,
-};
+use tine_core::model::{ref_groups_estimated_bytes, BoundedRefGroups, PageDto, ReferenceKind};
 #[cfg(test)]
-use tine_core::model::{
-    sync_conflict_base, AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict,
-};
+use tine_core::model::{AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
 use tine_files::{directory_durability, path_identity::canonical_existing_path};
+#[cfg(test)]
+use tine_names::file_kind::sync_conflict_base;
+use tine_names::file_kind::{is_sync_conflict, path_is_sync_conflict};
 use tine_names::{compare_page_claimants, FileId, PageEntry, PageKind};
 use tine_text::doc::{self, DocBlock, Document};
 
@@ -474,7 +472,7 @@ mod depth_contract_tests {
 
 /// Whether `path` is a page file Tine reads (markdown or org).
 fn is_page_file(path: &Path) -> bool {
-    crate::file_kind::is_graph_text_path(path)
+    tine_names::file_kind::is_graph_text_path(path)
 }
 
 #[cfg(test)]
@@ -489,12 +487,16 @@ fn rel_under_dir(rel_dir: &str, dir: &Path, path: &Path) -> String {
 
 /// Asset safety also includes physical files omitted from the query snapshot.
 /// Use the normal bounded input and format parser, isolating parser failures.
-/// [`tine_core::asset_refs::collect_document_live_asset_refs`], counted for cost
+/// [`tine_names::asset_refs::collect_document_live_asset_refs`], counted for cost
 /// tests: the one entry the store uses to scan a document for asset names.
 pub(crate) fn collect_document_asset_refs(doc: &Document, names: &mut HashSet<String>) {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::asset_ref_document();
-    tine_core::asset_refs::collect_document_live_asset_refs(doc, names);
+    tine_names::asset_refs::collect_document_live_asset_refs(
+        doc,
+        tine_core::html_sanitize::sanitize,
+        names,
+    );
 }
 
 pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) -> io::Result<()> {
@@ -1493,7 +1495,7 @@ impl ReadSnapshot {
         max_rows: usize,
         max_bytes: usize,
     ) -> BoundedRefGroups {
-        let normalized = tine_core::refs::normalize(target);
+        let normalized = tine_names::refs::normalize(target);
         self.memos.derived_memo_bounded(
             0,
             format!("B\0{max_rows}\0{max_bytes}\0{normalized}"),
@@ -1507,7 +1509,7 @@ impl ReadSnapshot {
         max_rows: usize,
         max_bytes: usize,
     ) -> BoundedRefGroups {
-        let normalized = tine_core::refs::normalize(target);
+        let normalized = tine_names::refs::normalize(target);
         self.memos.derived_memo_bounded(
             0,
             format!("U\0{max_rows}\0{max_bytes}\0{normalized}"),
@@ -3549,7 +3551,7 @@ impl SnapshotMemos {
                 if result
                     .groups
                     .iter()
-                    .any(|grp| tine_core::refs::same_page(&grp.page, pname))
+                    .any(|grp| tine_names::refs::same_page(&grp.page, pname))
                 {
                     removed_bytes = removed_bytes.saturating_add(*result_bytes);
                     return false;
@@ -3747,7 +3749,11 @@ impl Graph {
         let mut referenced: std::collections::HashSet<String> = std::collections::HashSet::new();
         self.with_pages(|pages| {
             for (_e, doc) in pages {
-                tine_core::asset_refs::collect_document_live_asset_refs(doc, &mut referenced);
+                tine_names::asset_refs::collect_document_live_asset_refs(
+                    doc,
+                    tine_core::html_sanitize::sanitize,
+                    &mut referenced,
+                );
             }
         });
         let mut out = Vec::new();
@@ -3767,7 +3773,7 @@ impl Graph {
             if name.starts_with('.') || name.ends_with(".edn") {
                 continue;
             }
-            if tine_core::asset_refs::is_live(name, |name| referenced.contains(name)) {
+            if tine_names::asset_refs::is_live(name, |name| referenced.contains(name)) {
                 continue;
             }
             let meta = entry.metadata().ok();
@@ -5467,7 +5473,7 @@ mod tests {
         let has = |q: &str, name: &str| {
             crate::query::quick_switch(&snapshot, q, 8)
                 .iter()
-                .any(|e| tine_core::refs::same_page(&e.name, name))
+                .any(|e| tine_names::refs::same_page(&e.name, name))
         };
         assert!(
             has("thistag", "thistag"),
@@ -5489,7 +5495,7 @@ mod tests {
         for alias in ["LP Survey", "Paper Notes"] {
             let hit = crate::query::quick_switch(&snapshot, alias, 8)
                 .into_iter()
-                .find(|entry| tine_core::refs::same_page(&entry.name, alias));
+                .find(|entry| tine_names::refs::same_page(&entry.name, alias));
             assert_eq!(
                 hit.as_ref().map(|entry| entry.rel_path_str()),
                 Some("pages/paper.md"),
@@ -6145,7 +6151,7 @@ mod tests {
             rel_dir,
         )
         .into_iter()
-        .filter(|e| tine_core::refs::same_page(&e.name, name))
+        .filter(|e| tine_names::refs::same_page(&e.name, name))
         .collect();
         matches
             .iter()

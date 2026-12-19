@@ -43,20 +43,13 @@ impl NamePolicy {
     }
 
     fn key(self, name: &OsStr) -> OsString {
-        use tine_base::key_fold::fold_case;
         match self {
             Self::Exact => name.to_os_string(),
             Self::NormalizeUnicode => tine_base::search_fold::exact_text(&name.to_string_lossy())
                 .into_owned()
                 .into(),
             Self::FoldCaseAndUnicode => {
-                let text = name.to_string_lossy();
-                let folded = if text.is_ascii() {
-                    fold_case(&text)
-                } else {
-                    fold_case(&fold_case(&text).to_uppercase())
-                };
-                folded.into()
+                tine_base::key_fold::fold_case_full(&name.to_string_lossy()).into()
             }
         }
     }

@@ -4,8 +4,9 @@
 //! (`crates/lsdoc-wasm`) serialize through these types.
 use serde::Serialize;
 use tine_core::query_plan::ObjectiveMatchClass;
+use tine_names::Row;
 use tine_names::{Day, PageEntry, PageId, Target};
-use tine_store::{InventoryEntry, InventoryScope, Served, WholeGraph};
+use tine_store::{InventoryScope, Served, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -122,7 +123,7 @@ pub struct LinkWire {
 }
 
 /// One inventory row in its wire shape.
-pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
+pub fn entry_wire(entry: &Row) -> PageInventoryEntryWire {
     PageInventoryEntryWire {
         key: tine_names::page_key(&entry.name).into_string(),
         name: entry.name.clone(),

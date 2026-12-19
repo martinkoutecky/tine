@@ -45,13 +45,10 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use tine_base::format::Format;
 
-use tine_names::rename::{
-    propose, propose_query_macro, retained_inner, tag_for, FileLabel, SiteKind as OwnerSiteKind,
-    SiteRefusal, SiteSpec, Substitution,
+use crate::rename::{
+    propose, propose_query_macro, retained_inner, FileLabel, QueryMacros,
+    SiteKind as OwnerSiteKind, SiteRefusal, SiteSpec, Substitution,
 };
-use tine_query::macro_text::check_macro_argument;
-use tine_query::print::respell_page_operand;
-use tine_query::query_macro_extents;
 use tine_text::block_text::text_format;
 use tine_text::doc::DocBlock;
 use tine_text::reference_evidence::RewriteTarget;
@@ -70,7 +67,7 @@ pub struct Site {
 }
 
 /// Why a covered substitution did not have a faithful native spelling, or
-/// (`KeySpelling`) had one only in key spelling. Owned by `tine_names::rename::SiteRefusal`.
+/// (`KeySpelling`) had one only in key spelling. Owned by `crate::rename::SiteRefusal`.
 pub type Unrealized = SiteRefusal;
 
 /// The kind of a reported name site (the model's `SiteKind`, the kinds a
@@ -104,7 +101,12 @@ impl SiteKind {
 /// The kind of the name site at `range` of `block` (raw offsets): the
 /// explicit reference holding it, else the query macro holding it, else a
 /// macro argument (the rewrite targets no reference selects).
-fn site_kind_at(raw: &str, block: &DocBlock, range: &Range<usize>) -> SiteKind {
+fn site_kind_at(
+    raw: &str,
+    block: &DocBlock,
+    range: &Range<usize>,
+    queries: &dyn QueryMacros,
+) -> SiteKind {
     let within = |outer: &Range<usize>| outer.start <= range.start && range.end <= outer.end;
     if let Some(reference) = block
         .projection()
@@ -115,10 +117,7 @@ fn site_kind_at(raw: &str, block: &DocBlock, range: &Range<usize>) -> SiteKind {
     {
         return SiteKind::of_rule(reference.rule);
     }
-    if query_macro_extents(raw)
-        .iter()
-        .any(|extent| within(&(extent.start..extent.end)))
-    {
+    if queries.in_query_macro(raw, range) {
         SiteKind::Query
     } else {
         SiteKind::MacroArg
@@ -152,7 +151,7 @@ impl RenameProposal {
     pub fn rebind_title(&mut self, org: bool, name: &str) -> Result<(), TraceError> {
         let original = &self.trace.inputs[0];
         let format = if org { Format::Org } else { Format::Md };
-        let Some(range) = crate::model::title_name_span(original, format) else {
+        let Some(range) = crate::page_title::title_name_span(original, format) else {
             return Ok(());
         };
         self.rebind_title_at(range, name)
@@ -231,36 +230,44 @@ fn common_suffix_len(a: &str, b: &str) -> usize {
 }
 
 /// One rename, prepared once per text via [`Substitution`].
-pub(crate) struct Renames<'a> {
+struct Renames<'a> {
     substitution: Substitution<'a>,
+    queries: &'a dyn QueryMacros,
     record: bool,
     unrealized: std::cell::RefCell<Vec<Site>>,
 }
 
-/// Select a target-only page even when O7 leaves every target unchanged.
-pub(crate) fn target_needs_report_or_write(
+/// Whether a held block or pre-block needs a rename write or an O7 report.
+/// Target-only sites (macro arguments, queries, Org file stems) may have no
+/// reference selecting their page; unspellable ones still need a report.
+/// Reuses the local rewrite walk and its spelling decisions, O(text bytes),
+/// without a page parse, graph scan or I/O.
+pub fn rename_target_needs_report_or_write(
     raw: &str,
     org: bool,
     pre: bool,
-    renames: &Renames<'_>,
+    pages: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
 ) -> bool {
+    let renames = Renames::new(pages, format, false);
     let text = if pre {
-        rewrite_pre_block(raw, org, renames, None)
+        rewrite_pre_block(raw, org, &renames, None)
     } else {
-        rewrite_block(raw, org, renames, None)
+        rewrite_block(raw, org, &renames, None)
     };
     text != raw || !renames.unrealized.borrow().is_empty()
 }
 
 impl<'a> Renames<'a> {
     /// `pages` maps `page_key(old)` to the new display name.
-    pub(crate) fn new(
+    fn new(
         pages: &'a HashMap<String, String>,
         format: crate::refs::RenameFormat<'a>,
         record: bool,
     ) -> Self {
         Self {
             substitution: Substitution::from_keyed(pages.clone(), format.names, format.days),
+            queries: format.queries,
             record,
             unrealized: Default::default(),
         }
@@ -319,9 +326,53 @@ impl<'a> Renames<'a> {
 
 type Edit = (Range<usize>, String, Option<Box<(String, String)>>);
 
+/// The one reference rewrite a page rename applies to a page's text: every
+/// place the reference evidence says names a renamed page (links, tags,
+/// embeds, nested-link names, linkable property members, property keys) and
+/// every page-name argument of a query or macro, respelled for the new name;
+/// every other byte is kept. Keys are raw old names, normalized here; values
+/// are display names. Pure, O(text).
+pub fn rename_rewrite(
+    text: &str,
+    is_org: bool,
+    renames: &[(String, String)],
+    format: crate::refs::RenameFormat<'_>,
+) -> String {
+    rename_rewrite_recording(text, is_org, renames, format, None)
+}
+
+/// [`rename_rewrite`] that also records its edits: if supplied, `rewritten`
+/// receives distinct old/new logical-name pairs of edits actually spliced into
+/// the text (including macro/query/file-link targets).
+pub fn rename_rewrite_recording(
+    text: &str,
+    is_org: bool,
+    renames: &[(String, String)],
+    format: crate::refs::RenameFormat<'_>,
+    rewritten: Option<&mut HashSet<(String, String)>>,
+) -> String {
+    let renames: HashMap<String, String> = renames
+        .iter()
+        .map(|(from, to)| (crate::refs::normalize(from), to.clone()))
+        .collect();
+    let r = Renames::new(&renames, format, rewritten.is_some());
+    rewrite_page(text, is_org, &r, rewritten)
+}
+
+/// [`rename_rewrite`] with the renames already keyed by `normalize(old)`.
+pub fn rename_rewrite_keyed(
+    text: &str,
+    is_org: bool,
+    renames: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
+) -> String {
+    let r = Renames::new(renames, format, false);
+    rewrite_page(text, is_org, &r, None)
+}
+
 /// Rewrite a whole page `text` (`.md` or `.org`). Returns `text` unchanged when
 /// nothing names a renamed page.
-pub(crate) fn rewrite_page(
+fn rewrite_page(
     text: &str,
     is_org: bool,
     renames: &Renames<'_>,
@@ -351,22 +402,29 @@ pub(crate) fn rewrite_page(
     )
 }
 
-/// `rewrite_page` with a byte partition, omitted sites and an input observation.
-/// Both consumers share the file-local evidence from each block's first parse.
-pub(crate) fn proposal(
+/// Prepare the physical span rewrite with its checked complete-text certificate
+/// and covered sites that could not be realized. O(page bytes), no I/O.
+pub fn rename_proposal(
     text: &str,
     is_org: bool,
-    renames: &Renames<'_>,
+    renames: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
 ) -> Result<RenameProposal, TraceError> {
-    proposal_read(text, is_org, renames, false, |_, _| ()).map(|(proposal, ())| proposal)
+    let r = Renames::new(renames, format, true);
+    proposal_read(text, is_org, &r, false, |_, _| ()).map(|(proposal, ())| proposal)
 }
 
-pub(crate) fn described_proposal(
+/// A rename proposal and native reader coordinates from its same input parse.
+/// Merge allocation needs both; neither caller parses the input again.
+/// O(file bytes + projections), transient file-local data, no I/O.
+pub fn rename_described_proposal(
     text: &str,
     is_org: bool,
-    renames: &Renames<'_>,
+    renames: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
 ) -> Result<(RenameProposal, tine_text::doc::native::NativeDocument), TraceError> {
-    let (mut proposal, mut native) = proposal_read(text, is_org, renames, true, |doc, map| {
+    let r = Renames::new(renames, format, true);
+    let (mut proposal, mut native) = proposal_read(text, is_org, &r, true, |doc, map| {
         tine_text::doc::native::NativeDocument::from_read(
             text,
             is_org,
@@ -377,7 +435,7 @@ pub(crate) fn described_proposal(
     if let Some(mapped) = native
         .title
         .as_ref()
-        .and_then(|title| renames.substitution.map_name(title).map(|n| n.into_owned()))
+        .and_then(|title| r.substitution.map_name(title).map(|n| n.into_owned()))
     {
         if let Some(range) = &native.title_range {
             proposal.rebind_title_at(range.clone(), &mapped)?;
@@ -481,6 +539,7 @@ fn proposal_read<T>(
         renames.substitution.file_name_format(),
         renames.substitution.days(),
         &readings,
+        renames.queries,
     );
     let edits = if renames.substitution.is_empty() {
         Vec::new()
@@ -548,8 +607,35 @@ fn proposal_read<T>(
     ))
 }
 
+/// [`rename_rewrite_keyed`] for one held block's raw body.
+/// `rewritten` records applied edits as [`rename_rewrite_recording`] does.
+pub fn rename_block_raw(
+    raw: &str,
+    is_org: bool,
+    renames: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
+    rewritten: Option<&mut HashSet<(String, String)>>,
+) -> String {
+    let r = Renames::new(renames, format, rewritten.is_some());
+    rewrite_block(raw, is_org, &r, rewritten)
+}
+
+/// [`rename_rewrite_keyed`] for a held page DTO's `pre_block`: its page
+/// properties. `rewritten` records applied edits as
+/// [`rename_rewrite_recording`] does.
+pub fn rename_pre_block(
+    pre: &str,
+    is_org: bool,
+    renames: &HashMap<String, String>,
+    format: crate::refs::RenameFormat<'_>,
+    rewritten: Option<&mut HashSet<(String, String)>>,
+) -> String {
+    let r = Renames::new(renames, format, rewritten.is_some());
+    rewrite_pre_block(pre, is_org, &r, rewritten)
+}
+
 /// Rewrite one held block's raw text for rename inspection.
-pub(crate) fn rewrite_block(
+fn rewrite_block(
     raw: &str,
     is_org: bool,
     renames: &Renames<'_>,
@@ -566,7 +652,7 @@ pub(crate) fn rewrite_block(
 }
 
 /// Rewrite a held page's pre-block text for rename inspection.
-pub(crate) fn rewrite_pre_block(
+fn rewrite_pre_block(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
@@ -698,7 +784,7 @@ fn page_edits(
                 let shift = page_start - piece_start;
                 edits.push((range.start + shift..range.end + shift, to, name));
             } else {
-                let kind = site_kind_at(&raw, block, &range);
+                let kind = site_kind_at(&raw, block, &range, renames.queries);
                 renames.miss(range, Unrealized::CrossPiece, kind);
             }
         }
@@ -778,7 +864,7 @@ fn property_edits(
                 .iter()
                 .find(|(start, end, _)| *start <= range.start && range.end <= *end)
             else {
-                let kind = site_kind_at(raw, &block, &range);
+                let kind = site_kind_at(raw, &block, &range, renames.queries);
                 renames.miss(0..pre.len(), Unrealized::CrossPiece, kind);
                 return None;
             };
@@ -798,7 +884,7 @@ fn block_edits(
     readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
     #[cfg(test)]
-    BLOCK_WALKS.with(|walks| walks.set(walks.get() + 1));
+    tests::BLOCK_WALKS.with(|walks| walks.set(walks.get() + 1));
     let source = readings.read(block);
     let projection = block.projection();
     let file_name_format = renames.substitution.file_name_format();
@@ -928,17 +1014,19 @@ fn block_edits(
         .substitution
         .days()
         .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
-    for query in crate::query::page_names::macro_page_names(raw, &projection.regions, is_org, days)
+    for query in renames
+        .queries
+        .page_names(raw, &projection.regions, is_org, days)
     {
-        let family = query.family;
+        let macro_name = &query.name;
         match propose_query_macro(
             raw,
             &query.argument,
             query.argument_start,
             &query.names,
             &renames.substitution,
-            |token, to| respell_page_operand(family, token, to, tag_for),
-            |candidate| check_macro_argument(candidate, family, days).is_ok(),
+            |token, to| renames.queries.respell_operand(macro_name, token, to),
+            |candidate| renames.queries.check_argument(macro_name, candidate, days),
         ) {
             Ok(query_edits) => {
                 for edit in query_edits {
@@ -957,7 +1045,7 @@ fn block_edits(
             RewriteTarget::FileLink(range) => {
                 if let Some(fref) = raw
                     .get(range.clone())
-                    .and_then(|slice| tine_names::link::file_reference(slice, file_name_format))
+                    .and_then(|slice| crate::link::file_reference(slice, file_name_format))
                 {
                     let stem_range = fref.stem_range();
                     let stem = range.start + stem_range.start..range.start + stem_range.end;
@@ -1103,19 +1191,23 @@ fn propose_link_site<'a>(
 }
 
 #[cfg(test)]
-thread_local! {
-    static BLOCK_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-#[cfg(test)]
 mod tests {
     //! Rename reads a property value for code once, however many query macros
     //! it holds (qs-leftovers-1109 round 2; PC-1, PC-3, PC-5).
     use super::{HashMap, HashSet};
-    use crate::query::page_names::VALUE_PARSES;
+    use crate::refs::RenameFormat;
+    use crate::rename::TestQueryMacros;
     use std::time::{Duration, Instant};
     use tine_base::format::Format;
     use tine_config::FileNameFormat;
+
+    thread_local! {
+        pub(super) static BLOCK_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    fn test_fmt() -> RenameFormat<'static> {
+        RenameFormat::with_names(FileNameFormat::TripleLowbar, &TestQueryMacros)
+    }
 
     /// O2 per site (round 2 finding 1): page `2026 10 26` is no day, but its
     /// property-key spelling `2026-10-26` is, and a query argument spelled as a
@@ -1124,7 +1216,7 @@ mod tests {
     #[test]
     fn a_day_spelled_property_key_stays() {
         let days = tine_config::date::JournalFormat::default();
-        let format = crate::refs::RenameFormat::new(FileNameFormat::TripleLowbar, &days);
+        let format = RenameFormat::new(FileNameFormat::TripleLowbar, &days, &TestQueryMacros);
         let pages = HashMap::from([("2026 10 26".into(), "New".into())]);
         let text = "- [[2026 10 26]]\n  2026-10-26:: value\n";
         let got = crate::refs::rename_proposal(text, false, &pages, format);
@@ -1152,8 +1244,7 @@ mod tests {
                 "- b\n  foo:: {{renderer [[New]]}}, {{embed [[New]]}}\n  tags:: x, [[New]]\n",
             ),
         ] {
-            let got = crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let got = crate::refs::rename_proposal(text, org, &pages, test_fmt()).unwrap();
             assert_eq!(got.text, want, "{text:?}");
             assert!(got.unrealized.is_empty(), "{text:?}: {:?}", got.unrealized);
         }
@@ -1167,7 +1258,7 @@ mod tests {
     fn a_rename_writes_the_new_name_in_the_name_slot_only() {
         let pages = HashMap::from([("old".into(), "New".into())]);
         let rename = |text: &str, org| {
-            crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
+            crate::refs::rename_proposal(text, org, &pages, test_fmt())
                 .map(|p| p.text)
                 .ok()
         };
@@ -1201,7 +1292,7 @@ mod tests {
         use crate::key_ref_tests as table;
         let pages = HashMap::from([("old".into(), "New".into())]);
         let rename = |text: &str, org| {
-            crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
+            crate::refs::rename_proposal(text, org, &pages, test_fmt())
                 .map(|p| p.text)
                 .ok()
         };
@@ -1235,7 +1326,7 @@ mod tests {
     #[test]
     fn a_day_spelled_query_argument_stays() {
         let days = tine_config::date::JournalFormat::default();
-        let format = || crate::refs::RenameFormat::new(FileNameFormat::TripleLowbar, &days);
+        let format = || RenameFormat::new(FileNameFormat::TripleLowbar, &days, &TestQueryMacros);
         let pages = HashMap::from([
             ("other".into(), "New".into()),
             ("2026-10-26".into(), "New".into()),
@@ -1251,8 +1342,7 @@ mod tests {
             let text = "- [[Old]]\n".repeat(n);
             let map = HashMap::from([("old".into(), "New".into())]);
             let start = Instant::now();
-            let p = crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let p = crate::refs::rename_proposal(&text, false, &map, test_fmt()).unwrap();
             assert_eq!(p.text, "- [[New]]\n".repeat(n));
             assert_eq!(p.trace.inputs.len(), 1);
             assert_eq!(
@@ -1281,15 +1371,10 @@ mod tests {
             ),
         ] {
             let format = if org { Format::Org } else { Format::Md };
-            let span = crate::model::own_title_span(text, format, "Old").unwrap();
+            let span = crate::page_title::own_title_span(text, format, "Old").unwrap();
             assert_eq!(&text[span], "Old");
-            let mut p = crate::refs::rename_proposal(
-                text,
-                org,
-                &HashMap::new(),
-                FileNameFormat::TripleLowbar,
-            )
-            .unwrap();
+            let mut p =
+                crate::refs::rename_proposal(text, org, &HashMap::new(), test_fmt()).unwrap();
             p.rebind_title(org, "New").unwrap();
             assert_eq!(p.text, want);
             assert_eq!(p.trace.substitution.len(), 1);
@@ -1316,8 +1401,7 @@ mod tests {
             ),
         ] {
             let map = HashMap::from([("old".into(), "old".into())]);
-            let mut p = crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let mut p = crate::refs::rename_proposal(text, org, &map, test_fmt()).unwrap();
             p.rebind_title(org, "old/[[old]]").unwrap();
             assert_eq!(p.text, want);
         }
@@ -1350,9 +1434,7 @@ mod tests {
                 (&new, "Old/[[Old]]", "New/[[Old]]", None),
             ] {
                 let text = page(title);
-                let mut p =
-                    crate::refs::rename_proposal(&text, org, map, FileNameFormat::TripleLowbar)
-                        .unwrap();
+                let mut p = crate::refs::rename_proposal(&text, org, map, test_fmt()).unwrap();
                 let to = map["old"].clone();
                 match want {
                     Some(want) => {
@@ -1383,7 +1465,7 @@ mod tests {
             "title:: Old/[[Old]]\n- body\n",
             false,
             &links,
-            tine_config::FileNameFormat::TripleLowbar,
+            test_fmt(),
         )
         .unwrap();
         assert_eq!(
@@ -1404,17 +1486,13 @@ mod tests {
     fn a_markdown_file_link_label_follows_the_rename_or_is_reported() {
         for target in ["file:x.md", "../pages/x.md"] {
             let text = format!("- see [Old]({target})\n");
-            let map =
-                HashMap::from([(tine_names::page_key("Old").into_string(), "New".to_owned())]);
-            let p = crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let map = HashMap::from([(crate::page_key("Old").into_string(), "New".to_owned())]);
+            let p = crate::refs::rename_proposal(&text, false, &map, test_fmt()).unwrap();
             assert_eq!(p.text, format!("- see [New]({target})\n"), "{target}");
             assert!(p.unrealized.is_empty(), "{target}: {:?}", p.unrealized);
             let proposal = |to: &str| {
-                let map =
-                    HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
-                crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
-                    .unwrap()
+                let map = HashMap::from([(crate::page_key("Old").into_string(), to.to_owned())]);
+                crate::refs::rename_proposal(&text, false, &map, test_fmt()).unwrap()
             };
             let p = proposal("a]b");
             assert_eq!(p.text, format!("- see [a\\]b]({target})\n"), "{target}");
@@ -1445,8 +1523,8 @@ mod tests {
     #[test]
     fn a_formatted_file_link_label_is_respelled_in_its_run_or_reported() {
         let proposal = |text: &str, org: bool, to: &str| {
-            let map = HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
-            crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar).unwrap()
+            let map = HashMap::from([(crate::page_key("Old").into_string(), to.to_owned())]);
+            crate::refs::rename_proposal(text, org, &map, test_fmt()).unwrap()
         };
         for (text, org, to) in [
             ("- [**Old**](file:x.md)\n", false, "New"),
@@ -1506,10 +1584,8 @@ mod tests {
                 "&amp;",
                 "New",
             ] {
-                let map =
-                    HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
-                let p = crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar)
-                    .unwrap();
+                let map = HashMap::from([(crate::page_key("Old").into_string(), to.to_owned())]);
+                let p = crate::refs::rename_proposal(text, org, &map, test_fmt()).unwrap();
                 if p.text == text {
                     let [site] = p.unrealized.as_slice() else {
                         panic!("{text} -> {to}: left, so one report: {:?}", p.unrealized);
@@ -1550,10 +1626,8 @@ mod tests {
                 .explicit
                 .iter()
                 .any(|reference| reference.name == "Old");
-            let map =
-                HashMap::from([(tine_names::page_key("Old").into_string(), "New".to_owned())]);
-            let p = crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let map = HashMap::from([(crate::page_key("Old").into_string(), "New".to_owned())]);
+            let p = crate::refs::rename_proposal(&text, false, &map, test_fmt()).unwrap();
             let want = if named {
                 format!("- ![New]({target})\n")
             } else {
@@ -1567,7 +1641,7 @@ mod tests {
     #[test]
     fn proposal_reports_each_unrealized_covered_site() {
         use super::SiteKind as K;
-        use tine_names::rename::SiteRefusal::*;
+        use crate::rename::SiteRefusal::*;
         // Model r6 O7: a key respelled into key spelling is reported as such
         // (slice 2; it was `PropertyKey`, which now means a key that cannot
         // hold the new name), and every site carries its kind.
@@ -1613,9 +1687,8 @@ mod tests {
                 K::Query,
             ),
         ] {
-            let map = HashMap::from([(tine_names::page_key(old).into_string(), to.to_owned())]);
-            let p = crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar)
-                .unwrap();
+            let map = HashMap::from([(crate::page_key(old).into_string(), to.to_owned())]);
+            let p = crate::refs::rename_proposal(text, org, &map, test_fmt()).unwrap();
             assert!(
                 p.unrealized
                     .iter()
@@ -1632,22 +1705,16 @@ mod tests {
         let map = vec![("Old".into(), "New".into())];
         for n in [1, 64, 512] {
             let text = "- [[Old/link]] #Old/tag {{renderer [[Old/macro]]}} {{query (page [[Old/query]])}}\n".repeat(n);
-            super::BLOCK_WALKS.with(|walks| walks.set(0));
-            let plain = crate::refs::rename_rewrite_recording(
-                &text,
-                false,
-                &map,
-                FileNameFormat::TripleLowbar,
-                None,
-            );
-            let walks = super::BLOCK_WALKS.with(|walks| walks.replace(0));
+            BLOCK_WALKS.with(|walks| walks.set(0));
+            let plain = crate::refs::rename_rewrite_recording(&text, false, &map, test_fmt(), None);
+            let walks = BLOCK_WALKS.with(|walks| walks.replace(0));
             let mut names = HashSet::new();
             let start = Instant::now();
             let recorded = crate::refs::rename_rewrite_recording(
                 &text,
                 false,
                 &map,
-                FileNameFormat::TripleLowbar,
+                test_fmt(),
                 Some(&mut names),
             );
             assert!(
@@ -1656,7 +1723,7 @@ mod tests {
             );
             assert_eq!(recorded, plain);
             assert_eq!(walks, n);
-            assert_eq!(super::BLOCK_WALKS.with(|walks| walks.replace(0)), n);
+            assert_eq!(BLOCK_WALKS.with(|walks| walks.replace(0)), n);
             assert_eq!(
                 names.len(),
                 4,
@@ -1670,10 +1737,10 @@ mod tests {
                 &text,
                 false,
                 &HashMap::from([("old".into(), "New family".into())]),
-                FileNameFormat::TripleLowbar,
+                test_fmt(),
             )
             .unwrap();
-            assert_eq!(super::BLOCK_WALKS.with(|walks| walks.replace(0)), n);
+            assert_eq!(BLOCK_WALKS.with(|walks| walks.replace(0)), n);
             assert_eq!(
                 proposal.trace.wrappers.len(),
                 n,
@@ -1694,7 +1761,7 @@ mod tests {
                 text,
                 false,
                 &[("Old".into(), "Bad}name".into())],
-                FileNameFormat::TripleLowbar,
+                test_fmt(),
                 Some(&mut names)
             ),
             text
@@ -1710,14 +1777,8 @@ mod tests {
             text,
             is_org,
             &[("Old".to_owned(), "New".to_owned())],
-            FileNameFormat::TripleLowbar,
+            test_fmt(),
         )
-    }
-
-    /// Property values read for code since the last call, on this thread. The
-    /// counter is thread-local, so tests running in parallel never share it.
-    fn value_reads() -> usize {
-        VALUE_PARSES.with(|reads| reads.replace(0))
     }
 
     /// `n` macros side by side in one value, every second one inside a code
@@ -1739,6 +1800,7 @@ mod tests {
     /// A value is read once, whether it holds one macro or four hundred, in a
     /// Markdown property and in an Org drawer; the answer is the same as one
     /// read per macro gave: the macros outside code follow, those in code stay.
+    /// (The `VALUE_PARSES == 1` counter check moved to `tine_query::page_names`.)
     #[test]
     fn a_value_with_many_macros_is_read_once() {
         for n in [1, 2, 10, 400] {
@@ -1756,25 +1818,22 @@ mod tests {
                     true,
                 ),
             ] {
-                value_reads();
                 assert_eq!(rename(&text, is_org), want, "n = {n}, org = {is_org}");
-                assert_eq!(value_reads(), 1, "n = {n}, org = {is_org}");
             }
         }
     }
 
     /// A value without a query macro is not read, and neither is a macro in the
-    /// block's text.
+    /// block's text. (Counter check lives in `tine_query::page_names`.)
     #[test]
     fn values_without_a_macro_are_not_read() {
         let text = format!("- {OLD}\n  a:: plain\n  b:: `code`\n  c:: {{{{embed [[Keep]]}}}}\n");
-        value_reads();
         assert_eq!(rename(&text, false), text.replace(OLD, NEW));
-        assert_eq!(value_reads(), 0);
     }
 
     /// Exactly one read per value that holds a macro, in a page property and in
     /// block properties, and none for the values and text beside them.
+    /// (Counter check lives in `tine_query::page_names`.)
     #[test]
     fn each_value_holding_a_macro_is_read_once() {
         let text = format!(
@@ -1783,10 +1842,7 @@ mod tests {
         let want = format!(
             "type:: {NEW} {NEW}\n\n- x {NEW}\n  a:: {NEW} `{OLD}` {NEW}\n  b:: plain `code`\n  c:: `{OLD}`\n- y\n  d:: {NEW}\n"
         );
-        value_reads();
         assert_eq!(rename(&text, false), want);
-        // type, a, c, d.
-        assert_eq!(value_reads(), 4);
     }
 
     /// PC-1/PC-3 timing budget, in the form of sync_diff_tests.rs's

@@ -1,5 +1,5 @@
 use tine_base::format::Format;
-use tine_core::model::{page_title_from_preamble, preamble_read, PreambleRead};
+use tine_names::page_title::{page_title_from_preamble, preamble_read, PreambleRead};
 
 #[test]
 fn org_directive_discovery_does_not_reparse_growing_prefixes() {
@@ -18,7 +18,7 @@ fn org_directive_discovery_does_not_reparse_growing_prefixes() {
         Some("Named".into())
     );
     // An existing bounded per-line filter must run before any full-prefix parse.
-    let source = include_str!("../src/model.rs");
+    let source = include_str!("../src/page_title.rs");
     let body = source
         .split("pub fn preamble_read(")
         .nth(1)

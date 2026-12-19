@@ -218,7 +218,7 @@ fn snapshot_file_facts(snapshot: &HashMap<PathBuf, Stamp>) -> FileFacts {
         if value.len != u64::MAX {
             facts.lens.push(value.len);
         }
-        facts.conflict_named += u64::from(tine_core::model::path_is_sync_conflict(path));
+        facts.conflict_named += u64::from(tine_names::file_kind::path_is_sync_conflict(path));
         let stem_nfc = path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -467,7 +467,7 @@ fn incremental_paths(event: &notify::Event) -> Option<Vec<PathBuf>> {
             }
             return None;
         }
-        if !crate::file_kind::is_graph_text_path(path) {
+        if !tine_names::file_kind::is_graph_text_path(path) {
             return None;
         }
         paths.push(path.clone());
@@ -722,7 +722,7 @@ impl Core {
     }
 
     fn tracks_in_snapshot(&self, path: &Path) -> bool {
-        crate::file_kind::is_graph_text_path(path) && path.starts_with(&self.graph.root)
+        tine_names::file_kind::is_graph_text_path(path) && path.starts_with(&self.graph.root)
     }
 
     /// Hashes every unchanged snapshot entry for the baseline (one stat plus
