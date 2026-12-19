@@ -89,3 +89,4 @@ export { LONG_PRESS_DELAY, LONG_PRESS_MOVE_TOLERANCE, createLongPress, dispatchL
 export { RowPosition, bindRowHost, bindRowPosition, rowHostOf, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
 export { applySheetViewSlashAction } from "./sheetViewSlash";
 export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
+export { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";

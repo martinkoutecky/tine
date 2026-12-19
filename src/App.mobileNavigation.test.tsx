@@ -20,7 +20,7 @@ async function mount(platform: "android" | "ios" | "desktop", bottom: boolean) {
   const { render } = await import("solid-js/web");
   const { initParser } = await import("./render/parse");
   await initParser();
-  const nav = await import("./navSettings");
+  const nav = await import("./prefs/navSettings");
   nav.resetMobileNavigationAtBottomForTests(bottom);
   const { App } = await import("./App");
   const { cm6EditorEnabled } = await import("./editor/cm6Setting");

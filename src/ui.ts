@@ -23,13 +23,11 @@ import { parseBlockPos, type PageFollower, type PageLocation, type PageTarget } 
 import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
-import { changeGraphSetting } from "./graphPreferences";
+import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
 import { pref, setPref, type PrefValue } from "./prefs";
 
-export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
-export type { ThemePreference } from "./themePreference";
-import { theme, setAppearancePreference } from "./themePreference";
+export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference, type ThemePreference } from "./prefs/state";
 import { isHTMLElementNode } from "./windowRealm";
 import { sameSidebarQuery, validSidebarQuery, type SidebarQuery } from "./query";
 export type { SidebarQuery };

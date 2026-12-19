@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderEnglish } from "./i18n";
-import { settings } from "./components/settingDefinitions";
+import { settings } from "./prefs/view/settingDefinitions";
 
 // GH #610: the public `--tine-*` tokens are a promise to users' custom.css.
 // docs/contracts/theme-tokens.md is the single source of truth. This guard

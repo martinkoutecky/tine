@@ -27,7 +27,7 @@ import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";
 import { blockDirAttr } from "./textDirection";
-import { noteLayoutDirAttr } from "../noteLayoutSetting";
+import { noteLayoutDirAttr } from "../prefs/state";
 import { storedAuthorOf } from "../comments";
 import { annotationInfo } from "./annotation";
 import { AnnotationBody } from "./AnnotationBody";

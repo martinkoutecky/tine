@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { KNOBS, knobOutput } from "./styleKnobs";
+import { KNOBS, knobOutput } from "./prefs/styleKnobs";
 
 // GH #856: indent guides colored by nesting level. jsdom has no cascade for custom
 // properties, so the rotation is checked on the stylesheet text: the declarations

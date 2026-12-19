@@ -2,11 +2,23 @@ use tauri::Manager;
 
 /// Split a user-entered language string (e.g. "en_US, cs_CZ") into locale codes.
 pub(crate) fn parse_spellcheck_langs(s: &str) -> Vec<String> {
-    s.split([',', ';', ' ', '\t', '\n'])
-        .map(str::trim)
+    s.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';'))
         .filter(|t| !t.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+/// Stored spellcheck locale codes from the device settings file.
+pub(crate) fn stored_languages(app: &tauri::AppHandle) -> Vec<String> {
+    parse_spellcheck_langs(&crate::settings::device_string(
+        app,
+        crate::settings::file_prefs::SPELLCHECK_LANGUAGES,
+    ))
+}
+
+#[tine_interface::command]
+pub(crate) fn get_spellcheck_languages(app: tauri::AppHandle) -> Vec<String> {
+    stored_languages(&app)
 }
 
 /// Enable/disable WebKitGTK spell checking on one webview and set its languages.
@@ -151,5 +163,23 @@ pub(crate) async fn list_spellcheck_dictionaries() -> Vec<String> {
     #[cfg(not(target_os = "linux"))]
     {
         Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_spellcheck_langs;
+
+    #[test]
+    fn parse_spellcheck_langs_splits_delimiters_and_unicode_whitespace() {
+        assert_eq!(parse_spellcheck_langs(""), Vec::<String>::new());
+        assert_eq!(
+            parse_spellcheck_langs(" , ; \t\r\n\u{00A0} "),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            parse_spellcheck_langs("  en_US, cs_CZ;de_DE\r\nfr_FR\u{00A0}sk_SK  "),
+            vec!["en_US", "cs_CZ", "de_DE", "fr_FR", "sk_SK"]
+        );
     }
 }

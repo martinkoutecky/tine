@@ -1,6 +1,6 @@
 import * as refresh from "../assetRefresh";
 import * as cache from "../assetCache";
-import * as settings from "../mediaEditorSettings";
+import * as settings from "../prefs/mediaEditorSettings";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { onMount } from "solid-js";

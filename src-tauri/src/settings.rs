@@ -7,7 +7,6 @@ use tauri::Manager;
 use tine_files::regular_file::read_app_text;
 use tine_owner::session_id;
 
-pub(crate) const NATIVE_FRAME_KEY: &str = "native_window_frame";
 static NATIVE_FRAME_ACTIVE: OnceLock<bool> = OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -111,10 +110,11 @@ fn app_bool_at(path: &std::path::Path, key: &str, default: bool) -> bool {
 /// Tao does not support changing Linux decorations on an existing window, so
 /// every window created by this process must use the same startup value.
 pub(crate) fn init_native_frame_active() -> bool {
+    let pref = file_prefs::NATIVE_WINDOW_FRAME;
     *NATIVE_FRAME_ACTIVE.get_or_init(|| {
         crate::app_identity::current_app_data_dir()
-            .map(|dir| app_bool_at(&dir.join("tine-settings.json"), NATIVE_FRAME_KEY, false))
-            .unwrap_or(false)
+            .map(|dir| app_bool_at(&settings_path_in(&dir), pref.key(), pref.default()))
+            .unwrap_or(pref.default())
     })
 }
 
@@ -447,7 +447,7 @@ pub(crate) fn get_app_bool(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
 ) -> bool {
-    if key != "queryCrossingNoticeDismissed" {
+    if key != file_prefs::QUERYCROSSINGNOTICEDISMISSED.key() {
         return device_bool(&app, FilePref { key: &key, default });
     }
     slot_for_context(&state)
@@ -548,7 +548,7 @@ pub(crate) async fn set_app_bool(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
-    if key == "queryCrossingNoticeDismissed" {
+    if key == file_prefs::QUERYCROSSINGNOTICEDISMISSED.key() {
         let slot = slot_for_context(&state)?;
         let dir = app
             .path()

@@ -211,7 +211,7 @@ describe("action rows go through one primitive (D-20261018-UI1)", () => {
       "references/view/ReferenceExportChooser", "query/QueryExportDialog", "components/GraphNamePrompt",
       "references/view/ShareDialog", "pdf/view/PdfExportDialog", "references/view/ExportModal", "editor/FormulaEditor",
       "query/QueryWorkspace", "components/DatePicker", "query/querySheetParts", "components/UnsavedRecovery",
-      "components/CssEditor", "components/JournalConflictFileRow", "query/QueryBuilderView",
+      "prefs/view/CssEditor", "components/JournalConflictFileRow", "query/QueryBuilderView",
     ];
     for (const name of users) {
       expect(readFileSync(`src/${name}.tsx`, "utf8"), `${name} must use <DialogActions>`).toContain("<DialogActions");

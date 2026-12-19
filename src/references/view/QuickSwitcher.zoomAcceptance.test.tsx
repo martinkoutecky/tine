@@ -4,7 +4,7 @@ import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { setGraphMeta } from "../../graphSession";
 import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../../navigation/panes";
-import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../zoom";
+import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../prefs/zoom";
 import { activePane, installPaneFocusTracking } from "../../navigation";
 import { checkDocumentZoom, focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 import { makePdfRoute } from "../../navigation/router";

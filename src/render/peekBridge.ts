@@ -4,7 +4,7 @@
 // opens through `hold`. Leaving the anchor or the popup closes after a grace
 // period unless the popup's editor holds it (D-20261023-VQ).
 import { createEffect, createSignal, onCleanup } from "solid-js";
-import { hoverPreviewDelayMs } from "../hoverPreviewSettings";
+import { hoverPreviewDelayMs } from "../prefs/state";
 
 // OG 0.10.9 page-preview-trigger / block-ref tippy: `:delay [1000, 100]` (ms open, close).
 // GH #735: a quicker open puts the popup over the reference you meant to click.

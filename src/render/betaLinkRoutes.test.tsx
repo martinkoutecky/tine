@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { graphMeta, setGraphMeta } from "../graphSession";
-import { initLocalFileSettings } from "../localFileSettings";
+import { initLocalFileSettings } from "../prefs/localFileSettings";
 import * as panes from "../navigation/panes";
 import * as navigation from "../navigation";
 import { AstBody } from "./body";

@@ -7,7 +7,7 @@ vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME:
 // This test owns the switch itself, including during the switch-on census.
 vi.unmock("../editor/cm6Setting");
 import { backend } from "../backend";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { Block } from "../render/BlockView";
 import { closeSettings, openSettings } from "../ui";
 import { cm6EditorEnabled, initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";

@@ -1,5 +1,4 @@
-import { settingLabel, settingAttributes, settingDescription, settingHint } from "../../components/settingsField";
-import { settings } from "../../components/settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription, settingHint, settings, pluginSetting, type SettingDescriptor, Toggle } from "../../prefs/settingsForm";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
 import { FailureBoundary } from "../../components/FailureBoundary";
@@ -8,10 +7,8 @@ import { FailureBoundary } from "../../components/FailureBoundary";
 // ratchet's growth line) so the busy-ownership fix below is not another edit to the
 // oversized file.
 import { For, Show, createEffect, createResource, createSignal, onCleanup, type JSX } from "solid-js";
-import { pluginSetting, type SettingDescriptor } from "../../components/settingsDescriptor";
 import { pushToast } from "../../toasts";
 import { platformKind } from "../../platform";
-import { Toggle } from "../../components/settingsField";
 import { backend } from "../../backend";
 import { openExternal } from "../../components/primitives";
 import { installedPlugins, pluginManager, type ManagedPlugin } from "../manager";

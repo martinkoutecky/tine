@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
-import { applyTheme, applyThemeColors, selectedThemeColors, selectedThemeStyle } from "../themeGallery";
-import { installThemePackage, installedThemes, uninstallThemePackage } from "../themes/manager";
+import { applyTheme, applyThemeColors, selectedThemeColors, selectedThemeStyle } from "../prefs/themeGallery";
+import { installThemePackage, installedThemes, uninstallThemePackage } from "../prefs/themes/manager";
 
 // Master 670cf75bb (Themes API 0.2, Settings half): Themes offers an
 // independent Style selector next to the Color scheme gallery, installed

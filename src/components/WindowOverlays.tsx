@@ -2,7 +2,7 @@ import { Show, Suspense, lazy, type JSX } from "solid-js";
 import { QuickSwitcher } from "../references";
 import { AudioOverlay } from "./AudioOverlay";
 import { ContextMenu } from "./ContextMenu";
-import { CssEditor } from "./CssEditor";
+import { CssEditor } from "../prefs/view/CssEditor";
 import { GraphNamePrompt } from "./GraphNamePrompt";
 import { RenameAliasDialog } from "./RenameAliasDialog";
 import { RenameHelperDialog } from "./RenameHelperDialog";
@@ -24,7 +24,7 @@ import { quickShareRequest, shareTarget } from "../shareState";
 import { overlayWindowId } from "../transientLayers";
 import { t } from "../i18n";
 
-const Settings = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
+const Settings = lazy(() => import("../prefs/view/Settings").then((module) => ({ default: module.Settings })));
 
 /**
  * The app-level overlays (search, menus, dialogs, settings, toasts) of ONE Tine

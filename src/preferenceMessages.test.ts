@@ -1,7 +1,7 @@
 import { expectTypeOf, it } from "vitest";
 import type { Msg } from "./i18n";
-import { changeGraphSetting, writeGraphSignal } from "./graphPreferences";
-import { writePreference } from "./preferenceWrites";
+import { changeGraphSetting, writeGraphSignal } from "./prefs/graphPreferences";
+import { writePreference } from "./prefs/preferenceWrites";
 import type { GraphMeta } from "./types";
 
 it("requires unresolved catalog messages at every preference writer", () => {

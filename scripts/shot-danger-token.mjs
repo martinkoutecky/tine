@@ -20,7 +20,7 @@ writeFileSync(`${out}/fixture.tsx`, `
 import { render } from "solid-js/web";
 import { initParser } from "/src/render/parse";
 import { QueryMacro } from "/src/query/QueryMacro";
-import { applyTheme, galleryThemes } from "/src/themeGallery";
+import { applyTheme, galleryThemes } from "/src/prefs/themes";
 await initParser();
 window.__tineApplyTheme = applyTheme;
 window.__tineThemes = [{ id: "", modes: ["light", "dark"] }, ...galleryThemes.map(({ id, modes }) => ({ id, modes }))];
