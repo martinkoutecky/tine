@@ -39,7 +39,7 @@ import { InPageFind } from "./references";
 import { installKeybindings } from "./keybindings";
 import { installFileDrop } from "./filedrop";
 import { installBlockSelectionDrag } from "./blockDrag";
-import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath } from "./graph";
+import { applyCustomCssChange, applyGraphConfigChange, installDailyJournalTemplate, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
 import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
@@ -1035,6 +1035,7 @@ export function App(): JSX.Element {
   // publication changes inventory, including aliases.
   installPageIndex();
   installNameIndex();
+  onMount(() => onCleanup(installDailyJournalTemplate()));
 
   // (Re)install keybindings whenever config or the user's local overrides change
   // (precedence: defaults < config.edn :shortcuts < Settings overrides). We also

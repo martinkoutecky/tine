@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - In-page Find & Replace now replaces only exact rendered plain text (skipping non-plain constructs such as Org `:PROPERTIES:` chips).
 - In-page Find & Replace does not start a `:LOGBOOK:` clock when a replacement forms a `DOING` task.
 - In-page Find & Replace leaves empty-label media targets (such as `![](../assets/needle.png)`) untouched instead of rewriting their asset paths.
+- Journals opens immediately without waiting for the default daily journal template; the template now waits for the graph's reconciled disk view (so edits made while Tine was closed take effect), applies once to an empty today even if you navigate away or add the template file after launch, and skips applying if you begin typing into today before the graph finishes loading so your notes are never overwritten.
 - Published HTML sites match favorites and the **Welcome to Tine** home page by folded page key (case, Unicode normalization, and boundary slashes), and Quick Switcher groups **Current page** block hits by resolved page file rather than spelling alone.
 - Date templates and the query date preview accept full month names, such as `<% date: June 16th, 2026 %>`.
 - Deleting a read-only page, a page while `config.edn` cannot be read, or a page in the Tine Guide's namespace is now refused at every delete door (window, CLI, browser) instead of moving it to the trash.
