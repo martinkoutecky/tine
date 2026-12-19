@@ -13,7 +13,8 @@ import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insert
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
-import { captureResultDraft, isLegacyBareColumnList, noticeChangedResults, resultWriteTarget, retainResultDraft } from "../query";
+import { isLegacyBareColumnList, retainResultDraft } from "../query";
+import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../query/queryResultIdentity";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {

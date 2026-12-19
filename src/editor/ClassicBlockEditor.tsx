@@ -11,7 +11,7 @@ import { pasteAsLinkEdit } from "../references";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { openDatePicker, autoPairing, typographyMode } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget } from "../query";
+import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
 import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { captureBinding, bindingCurrent } from "../binding";

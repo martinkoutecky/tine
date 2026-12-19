@@ -17,7 +17,7 @@ import { fieldIdentity } from "./config";
 import type { BlockDto, Format, PageKind } from "../types";
 
 import { journalClock } from "../journal";
-import { resolveResultRow } from "../query";
+import { resolveResultRow } from "../query/queryResultIdentity";
 export interface FormulaEvalRow {
   id: string;
   page: string;

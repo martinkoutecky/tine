@@ -84,10 +84,10 @@ module.exports = {
     },
     {
       name: "query-entry-only",
-      comment: "src/query exposes its model, UI, render and settings entry points (tests, test setup and mocks excepted)",
+      comment: "src/query exposes its model, result-identity, UI, render and settings entry points (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/query/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/query/", pathNot: "^src/query/((index|ui)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
+      to: { path: "^src/query/", pathNot: "^src/query/((index|ui|queryResultIdentity)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
       name: "sheet-index-only",

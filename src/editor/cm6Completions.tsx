@@ -9,7 +9,7 @@ import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../refCompletionSettings";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget } from "../query";
+import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
 import { CaptureCtx } from "../render";
 import { registerTransientLayer } from "../transientLayers";
 import { EditorAutocomplete } from "./EditorAutocomplete";

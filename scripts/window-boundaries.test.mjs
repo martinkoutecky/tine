@@ -218,10 +218,11 @@ test("src/editor's engine is entered through its index only, by every import for
   ]);
 });
 
-test("src/query allows its model, UI, render and settings entries, by every import form", () => {
+test("src/query allows its model, result-identity, UI, render and settings entries, by every import form", () => {
   const query = {
     "src/query/index.ts": 'export { ir } from "./queryIr";\n',
     "src/query/queryIr.ts": "export const ir = 1;\nexport type Ir = number;\n",
+    "src/query/queryResultIdentity.ts": "export const resolveResultRow = () => null;\n",
     "src/query/edn.ts": "export const edn = 2;\n",
     "src/query/ui.ts": 'export { QueryView } from "./QueryView";\n',
     "src/query/QueryView.tsx": "export const QueryView = () => null;\n",
@@ -229,7 +230,7 @@ test("src/query allows its model, UI, render and settings entries, by every impo
     "src/query/QueryMacro.tsx": "export const QueryMacro = () => null;\n",
     "src/query/QueryExportLimitSetting.tsx": "export const QueryExportLimitSetting = () => null;\n",
     "src/query/inside.ts": 'import { edn } from "./edn";\nexport const y = edn;\n',
-    "src/site.ts": 'import { ir } from "./query";\nexport const z = ir;\n',
+    "src/site.ts": 'import { ir } from "./query";\nimport { resolveResultRow } from "./query/queryResultIdentity";\nexport const z = [ir, resolveResultRow];\n',
     "src/view.ts": 'export { QueryView } from "./query/ui";\n',
     "src/render.ts": 'export { BeginQuery } from "./query/BeginQuery";\nexport { QueryMacro } from "./query/QueryMacro";\n',
     "src/settings.ts": 'export { QueryExportLimitSetting } from "./query/QueryExportLimitSetting";\n',

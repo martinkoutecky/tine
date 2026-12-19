@@ -8,8 +8,7 @@ import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
 import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "../../render";
-import { RefBlocks } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext } from "../../render";
 import { detectMacro } from "../../render";
 import { inPageFindOpen } from "../../inpageFind";
 import { isBlockEmbedMacro } from "../../render/blockParts";
@@ -38,7 +37,8 @@ import { CommentSurface } from "../../comments";
 import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../../document";
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
-import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, retainResultDraft, syntheticResultRowLive } from "../../query";
+import { retainResultDraft } from "../../query";
+import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../query/queryResultIdentity";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.

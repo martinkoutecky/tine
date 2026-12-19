@@ -35,8 +35,6 @@ QueryStatistics
 QueryTextDialect
 RegistryRow
 RegistrySnapshot
-ResultRow  # why: type a query or reference result locator at the I-12 identity boundary; batch/step-wrender-components-owners
-ResultWriteTargetContext  # why: pass deferred result-write targets from result surfaces to editors; batch/step-wrender-components-owners
 SEARCH_SYNTAX
 SidebarQuery  # why: sidebar items include query reviews; batch-crate-wfeatures-F1b
 Source
@@ -51,7 +49,6 @@ betweenFilter
 betweenRowField
 builderLeafKind
 builderRoot
-captureResultDraft  # why: bind an open result property draft to its live node and page instance; batch/step-wrender-components-owners
 contentFilter
 displayPropertyPatch
 effectiveTypeOf
@@ -69,7 +66,7 @@ isLeafLike
 isLegacyBareColumnList
 isQuerySheetFace  # why: live and static queries share sheet eligibility; batch-export
 journalFilter
-liveWriteTarget  # why: guard deferred edits on a live block shown beside query results; batch/step-wrender-components-owners
+liveWriteTarget  # why: type deferred result-write targets in editor completions without a runtime document cycle; batch/step-wrender-components-owners
 macroTextDialect
 matcherMatches
 mergeQueryAggregateValue
@@ -81,7 +78,6 @@ normalizeFriendlyPageMatchScope
 normalizeQueryDisplayDraft
 normalizeQueryPresentation  # why: session validates restored presentations; batch-crate-wfeatures-F1c
 noteQueryInput  # why: the document host reports accepted edits to the mounted-query scheduler; batch-query
-noticeChangedResults  # why: report stale query results when a deferred write refuses; batch/step-wrender-components-owners
 onPageFilter
 pageRefFilter
 pageRowFieldValue
@@ -104,10 +100,8 @@ queryWorkspaceDsl  # why: sharing reads the authored workspace source; batch-que
 registryRowFor
 removeAt
 replaceAt
-resolveResultRow  # why: I-12 single result-locator to live-node resolution boundary; batch/step-wrender-components-owners
 resultDrafts  # why: membership tracks active result editors; batch-crate-wfeatures-F1c
 resultTruncated  # why: query execution shares the truncation check; batch-query
-resultWriteTarget  # why: re-resolve a query result row when a deferred control commits; batch/step-wrender-components-owners
 retainResultDraft  # why: references and sheets retain active editors; batch-crate-wfeatures-F1c
 sameSidebarQuery  # why: sidebar compares review scopes and filters; batch-crate-wfeatures-F1b
 savedDslToFriendlySearch
@@ -118,7 +112,6 @@ setOp
 sourceOptions
 sourceOriginal
 sourcePrintDialect
-syntheticResultRowLive  # why: check whether a synthetic page-property or pre-block result row stays live; batch/step-wrender-components-owners
 taskFilter
 toggleDisabledAt
 unwrapAt
