@@ -721,10 +721,4 @@ impl core::marker::Copy for tine_ops::pdf_key::PdfSuffix
 pub fn tine_ops::pdf_key::asset_key(&str, tine_ops::pdf_key::PdfSuffix) -> alloc::string::String
 pub fn tine_ops::pdf_key::legacy_asset_key(&str) -> alloc::string::String
 pub mod tine_ops::templates
-pub enum tine_ops::templates::NamedTemplate
-pub tine_ops::templates::NamedTemplate::Settled(core::option::Option<tine_core::model::TemplateDto>)
-pub tine_ops::templates::NamedTemplate::Unsettled
-impl core::fmt::Debug for tine_ops::templates::NamedTemplate
-pub fn tine_ops::templates::NamedTemplate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn tine_ops::templates::named_template_from_files(&tine_store::store::Store, &str, impl core::ops::function::Fn() -> bool) -> std::io::error::Result<tine_ops::templates::NamedTemplate>
 pub fn tine_ops::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_core::model::TemplateDto>
