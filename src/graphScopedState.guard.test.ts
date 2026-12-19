@@ -262,7 +262,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/editorController.ts#historyEditorTargets",
   "src/prefs/graphPreferences.ts#readers",
   "src/guide.ts#announcementShownForRoot",
-  "src/inpageFind.ts#renderedTextCache",
+  "src/inpageFind.ts#blockModelCache",
   "src/prefs/mediaEditorSettings.ts#commandKeys",
   "src/prefs/mediaEditorSettings.ts#commandReaders",
   "src/mock.ts#mockPluginEntries",

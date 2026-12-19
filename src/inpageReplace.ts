@@ -157,7 +157,8 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
   const totalSkipped = skipped + readOnly;
   if (!writes.length) {
     const refused = skipped ? "unprovable" as const : "no-match" as const;
-    pushToast(totalSkipped ? msg("inpage-replace-skipped", { count: totalSkipped }) : msg("inpage-replace-no-matches-on-this-page-to-replace"), "info");
+    if (totalSkipped) pushToast(msg("inpage-replace-skipped", { count: totalSkipped }), "info");
+    else pushToast(msg("inpage-replace-no-matches-on-this-page-to-replace"), "info");
     activateInPageFindIndex(0);
     return { replaced: 0, skipped: totalSkipped, refused };
   }
