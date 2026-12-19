@@ -102,7 +102,7 @@ fn renderer_flattens_tail_without_losing_text() {
     fs::write(root.join("pages/Outline.md"), source).unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
-    let html = tine_graph_features::print::page_print_html(&store, "Outline", Default::default())
+    let html = tine_render::print::page_print_html(&store, "Outline", Default::default())
         .unwrap()
         .unwrap();
     assert!(
@@ -354,7 +354,7 @@ fn hostile_child() {
             },
         );
     }
-    let _ = tine_graph_features::print::page_print_html(&store, "Hostile", Default::default());
+    let _ = tine_render::print::page_print_html(&store, "Hostile", Default::default());
     let _ = crate::published_site(&store);
     let _ = tine_pagehost::conflicts::sync_conflict_diff(
         &store,
@@ -484,7 +484,7 @@ fn benign_page_at_depth_cap() {
     )
     .unwrap();
     assert!(diff.is_some(), "merge review opens at the cap");
-    let html = tine_graph_features::print::page_print_html(&store, "Deep", Default::default())
+    let html = tine_render::print::page_print_html(&store, "Deep", Default::default())
         .unwrap()
         .unwrap();
     assert!(html.contains("LEAF edited"));

@@ -134,7 +134,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   "crates/tine-files/src/atomic_file.rs": { sites: 3, approval: "storage s3 step 2b (Martin 2026-10-08/09 delegation); same graph-text rename, per-platform arm. +2: atomic_write_private, Martin 2026-10-18 D-20261018-Q1 S1; docs/adr/0076" },
   // Not a persisted format: the in-memory gzip of the share document. Martin 2026-10-18 D-20261018-Q1 S1;
   // docs/adr/0076.
-  "crates/tine-graph-features/src/quick_share.rs": { sites: 1, approval: "Martin 2026-10-18 D-20261018-Q1 S1 (in-memory gzip); docs/adr/0076" },
+  "crates/tine-render/src/quick_share.rs": { sites: 1, approval: "Martin 2026-10-18 D-20261018-Q1 S1 (in-memory gzip); docs/adr/0076" },
   // Bench-only NDJSON event log: written only when TINE_BENCH_EVENTS names a
   // path, never read back by Tine, absent in normal use (docs/bench-storage-ab.md
   // on og-storage-perf-ab). Not a persisted format.

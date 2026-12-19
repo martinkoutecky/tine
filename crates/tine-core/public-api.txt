@@ -208,10 +208,6 @@ pub tine_core::corpus::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
-pub mod tine_core::export_definition
-pub const tine_core::export_definition::DESTINATION_KEYS: [&str; 2]
-pub fn tine_core::export_definition::definitions_query() -> alloc::string::String
-pub fn tine_core::export_definition::is_definition(&tine_text::doc::DocBlock) -> bool
 pub mod tine_core::html_sanitize
 pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
@@ -561,10 +557,6 @@ pub fn tine_core::model::path_is_sync_conflict(&std::path::Path) -> bool
 pub fn tine_core::model::preamble_read(&str, tine_base::format::Format) -> tine_core::model::PreambleRead
 pub fn tine_core::model::ref_groups_estimated_bytes(&[tine_core::model::RefGroup]) -> usize
 pub fn tine_core::model::sync_conflict_base(&str) -> core::option::Option<&str>
-pub mod tine_core::ordinal
-pub fn tine_core::ordinal::glyph(u32, u32) -> alloc::string::String
-pub fn tine_core::ordinal::letters(u32) -> alloc::string::String
-pub fn tine_core::ordinal::roman(u32) -> alloc::string::String
 pub mod tine_core::projection
 pub fn tine_core::projection::assign_doc_runtime_ids(&mut [tine_text::doc::DocBlock], &str)
 pub fn tine_core::projection::block_to_bounded_dto(&tine_text::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_core::model::BlockDto>
@@ -1288,11 +1280,6 @@ pub fn tine_core::refs::rename_rewrite_recording<'f>(&str, bool, &[(alloc::strin
 pub fn tine_core::refs::rename_target_needs_report_or_write(&str, bool, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_core::refs::RenameFormat<'_>) -> bool
 pub fn tine_core::refs::same_page(&str, &str) -> bool
 pub type tine_core::refs::Unrealized = tine_names::rename::spelling::SiteRefusal
-pub mod tine_core::render_facets
-pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::is_render_hidden_property_identity(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search
 pub mod tine_core::template

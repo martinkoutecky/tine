@@ -236,7 +236,7 @@ fn graph_site_and_query_leaf_have_one_commit_answerer() {
     // over tine-core's one collector; the store reads only through Store::read.
     assert_eq!(calls("collect_asset_refs"), 0,
         "I-12: the store does not re-collect publication assets; exemplar tine-graph-features publish_query.rs::publication_assets");
-    let client = include_str!("../../tine-graph-features/src/publish_query.rs");
+    let client = include_str!("../../tine-render/src/publish_query.rs");
     assert_eq!(client.matches("corpus.asset_refs()").count(), 1,
         "I-12: publication reuses the asset-reference answerer Corpus::asset_refs; exemplar publish_query.rs::publication_assets");
     assert!(

@@ -1457,6 +1457,7 @@ mod tests {
             "crates/tine-pagehost/src",
             "crates/tine-interface/src",
             "crates/tine-ops/src",
+            "crates/tine-render/src",
         ] {
             for entry in std::fs::read_dir(root.join(dir)).unwrap() {
                 let path = entry.unwrap().path();

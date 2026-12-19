@@ -18,7 +18,7 @@ it("I-12 D15: sole macro recognition belongs to standalone_macro::sole_macro", (
   expect(callsImported("src/render/BlockView.tsx", "detectMacro", "src/render/Rendered"), "I-12: Block recognizes macros through detectMacro").toBe(true);
   expect(readFileSync("src/render/BlockView.tsx","utf8"), "I-12: retain the containing format; a Markdown parse of Org adds per-keystroke work").toMatch(/detectMacro\(node\(\)\.raw,\s*fmt\(\)\)/);
   expect(detect).not.toMatch(/\.split\(|\.filter\(|\.exec\(/);
-  const native = readFileSync("crates/tine-graph-features/src/render_sheets.rs","utf8");
+  const native = readFileSync("crates/tine-render/src/render/sheets.rs","utf8");
   const sole = native.slice(native.indexOf("pub(super) fn sole_query_macro"),native.indexOf("/// FNV", native.indexOf("pub(super) fn sole_query_macro")));
   expect(sole, "I-12: static export must use standalone_macro::sole_macro, not recognize HTML").toContain("standalone_macro::sole_macro");
   expect(sole).not.toContain("render_html");

@@ -87,7 +87,7 @@ describe("the exports page (contract: export-definitions.md)", () => {
   });
 
   it("lists every definition with the contract's destination properties", () => {
-    const rust = readFileSync("crates/tine-core/src/export_definition.rs", "utf8");
+    const rust = readFileSync("crates/tine-render/src/export_definition.rs", "utf8");
     expect(rust).toContain('DESTINATION_KEYS: [&str; 2] = [tine_text::tine_keys::EXPORT, "tine.share"]');
     expect(readFileSync("crates/tine-text/src/tine_keys.rs", "utf8")).toContain('pub const EXPORT: &str = "tine.export";');
     expect(EXPORTS_OVERVIEW).toBe("{{query (or (property tine.export) (property tine.share))}}");

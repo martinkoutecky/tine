@@ -54,9 +54,9 @@ fn reaches_load_wait(body: &str) -> bool {
         "tine_ops::pages::rename_file_to_page(",
         "tine_ops::pages::source_path_for_os_handoff(",
         "tine_ops::guide::copy_guide_into_graph(",
-        "tine_graph_features::print::page_print_html(",
-        "tine_graph_features::print::page_print_html_with_sheets(",
-        "tine_graph_features::publish::sheet_export_inputs(",
+        "tine_render::print::page_print_html(",
+        "tine_render::print::page_print_html_with_sheets(",
+        "tine_render::publish::sheet_export_inputs(",
         "tine_ops::pdf_graph::open_pdf(",
         "tine_ops::pdf_graph::write_highlights(",
     ]

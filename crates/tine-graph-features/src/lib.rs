@@ -1,34 +1,10 @@
-//! Search, rendering, publication, and configuration features. Each operation uses the public `tine-store`
-//! boundary. Store-backed writes use guarded transactions or the Store's graph creation/publish paths.
-//! Callers need no graph path, lock, cache state, or write protocol.
+//! Sequenced graph search coordination over the public `tine-store` boundary.
 
 #[cfg(test)]
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;
 
-// The export and share writers (build graph, static and live export, quick
-// share) are native only: the browser build (wasm32) reads what they wrote.
-#[cfg(not(target_arch = "wasm32"))]
-mod build_graph;
-mod macro_budget;
-mod output_comments;
-pub mod print;
-#[cfg(not(target_arch = "wasm32"))]
-mod publication_options;
-#[cfg(not(target_arch = "wasm32"))]
-mod publication_snapshot;
-mod publication_source;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod publish;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod publish_query;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod quick_share;
-mod render;
-mod render_query_cache;
-pub use render::{SheetExport, SheetInput};
 pub mod search;
-pub mod share_admission;
 
 #[cfg(test)]
 mod duplicate_day_keeper_tests;
@@ -38,7 +14,3 @@ use tine_store as store_crate;
 #[cfg(test)]
 #[path = "../../tine-store/src/test_host_writer.rs"]
 mod test_host_writer;
-
-#[cfg(test)]
-#[path = "../../tine-ops/src/test_host.rs"]
-mod test_host;
