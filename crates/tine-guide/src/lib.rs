@@ -2050,6 +2050,7 @@ mod query_guide_tests {
             &query,
             &tine_query::ir::ExecutionContext::none(),
             today,
+            &tine_config::date::JournalFormat::default(),
         );
         assert!(result.report().supported, "{example}");
         assert!(

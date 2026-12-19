@@ -654,6 +654,7 @@ pub(crate) struct ReadSnapshot {
     pub(crate) pages: Arc<Pages>,
     pub(crate) semantic_changed_paths: Vec<String>,
     config: Config,
+    journal_format: std::sync::OnceLock<JournalFormat>,
     list: Arc<EntryList>,
     active_list: std::sync::OnceLock<Arc<Vec<PageEntry>>>,
     observed_mtimes: Arc<SharedMap<String, std::time::SystemTime>>,
@@ -712,6 +713,11 @@ pub(crate) type NameKeyMap = SharedMap<String, Arc<crate::transliteration::NameK
 pub(crate) const REWALK_NAME_OWNERS_PAGE: &str = "rewalk-owners-mutant";
 
 impl ReadSnapshot {
+    pub(crate) fn journal_format(&self) -> &JournalFormat {
+        self.journal_format
+            .get_or_init(|| self.config.journal_format())
+    }
+
     fn build_name_keys(&mut self, old: Option<&Self>, changed_paths: &[String]) -> Arc<NameKeyMap> {
         if let Some(old) = old {
             self.transliteration_owners = old.transliteration_owners.clone();
@@ -1119,6 +1125,7 @@ impl ReadSnapshot {
             pages,
             semantic_changed_paths: semantic_paths.clone(),
             config,
+            journal_format: std::sync::OnceLock::new(),
             list,
             active_list,
             observed_mtimes,
@@ -3195,7 +3202,7 @@ impl Graph {
                     // extension follows the graph's :preferred-format.
                     let stem = self
                         .current_journal_format()
-                        .parse_stem(name)
+                        .parse_written(name)
                         .map(|d| self.current_journal_format().file_stem(d))
                         .unwrap_or_else(|| name.to_string());
                     self.journals_path().join(format!("{stem}.{}", pref.ext()))

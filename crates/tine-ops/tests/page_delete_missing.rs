@@ -214,10 +214,10 @@ fn a_delete_outside_the_graph_refuses_without_writes() {
     );
 }
 
-/// Delete keeps develop's typed request while the copied addresses read the
-/// written name: under crossed formats `2026_04_11` opens Nov 4's file there
-/// but reads as April 11 for Delete. A delete whose expectation is the file
-/// the user saw is refused by the expected-path guard, and removes nothing.
+/// Under crossed formats, `2026_04_11` names Nov 4's file in both `written`
+/// and `Delete` (one written date reader): deleting with a stale expected path
+/// is refused without removing anything, and deleting with the day's actual
+/// path applies cleanly.
 #[test]
 fn a_delete_whose_name_now_opens_elsewhere_is_refused_and_removes_nothing() {
     let _integration_guard = crate::integration_lock();
@@ -237,11 +237,22 @@ fn a_delete_whose_name_now_opens_elsewhere_is_refused_and_removes_nothing() {
         .cloned();
     assert_eq!(written.as_ref().map(PageId::as_str), Some(day));
     assert_eq!(
-        delete(&store, "2026_04_11", PageKind::Journal, Some(day)).unwrap(),
+        delete(
+            &store,
+            "2026_04_11",
+            PageKind::Journal,
+            Some("journals/2026_04_11.md"),
+        )
+        .unwrap(),
         PageOperation::Stale
     );
     assert_eq!(
         fs::read_to_string(root.path().join(day)).unwrap(),
         "- November 4 body\n"
     );
+    assert_eq!(
+        delete(&store, "2026_04_11", PageKind::Journal, Some(day)).unwrap(),
+        PageOperation::Applied
+    );
+    assert!(!root.path().join(day).exists());
 }

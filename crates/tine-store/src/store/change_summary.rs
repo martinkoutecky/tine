@@ -124,7 +124,12 @@ impl QueryTarget {
         match request {
             QuerySubscription::Query { query, context } => {
                 let today = tine_config::date::JournalDate::today();
-                let resolved = tine_query::resolve_for_execution(query, context, today);
+                let resolved = tine_query::resolve_for_execution(
+                    query,
+                    context,
+                    today,
+                    graph.journal_format(),
+                );
                 (!resolved.query().is_invalid()).then(|| {
                     crate::query::exec::plan(
                         graph,
@@ -590,7 +595,7 @@ impl Snapshot {
                 .any(|graph| graph.alias_edges().neighbors(&key).next().is_some());
             // A fileless day is a virtual journal: a day, not a journal file.
             let day = entry.kind == PageKind::Journal
-                || self.journal_format.parse_stem(&entry.name).is_some();
+                || self.journal_format.parse_written(&entry.name).is_some();
             let journal = entry.kind == PageKind::Journal && entry.rel_path.is_some();
             if day {
                 day_keys.push(key.clone());
@@ -813,7 +818,7 @@ impl Snapshot {
         summary.days |= summary
             .links_to
             .iter()
-            .any(|name| self.journal_format.parse_stem(name).is_some());
+            .any(|name| self.journal_format.parse_written(name).is_some());
         summary
     }
 }
