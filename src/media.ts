@@ -9,10 +9,11 @@ import type { Format } from "./types";
 import { journalClock } from "./journal";
 import { MEDIA_MIME } from "./render/wasm/lsdoc_wasm_bytes";
 
-/** Lowercased extension of a file name or web path. */
+/** Extension of a file name or web path, ASCII-lowercased as the Rust MIME table reads it
+ *  (`mime_from_path`), so insertion and rendering agree (review 70ef2b668 F1). */
 export function extOf(name: string): string {
   const dot = name.lastIndexOf(".");
-  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+  return dot >= 0 ? name.slice(dot + 1).replace(/[A-Z]+/g, (c) => c.toLowerCase()) : "";
 }
 
 export function isPdfTarget(name: string): boolean {

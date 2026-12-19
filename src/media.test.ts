@@ -155,3 +155,11 @@ describe("media helpers", () => {
     expect(danger.endsWith(".png")).toBe(true);
   });
 });
+
+// Review 70ef2b668 F1: the extension folds ASCII only, as the Rust table reads it, so a
+// Kelvin-sign `.mKv` is no video on insertion either (it never plays as one).
+it("reads extensions with ASCII-only case folding, as the Rust MIME table", () => {
+  expect(mediaMime("clip.MKV")).toBe(mediaMime("clip.mkv"));
+  expect(mediaMime("clip.mkv")).toMatch(/^video\//);
+  expect(mediaMime("clip.m\u212Av")).toBe("application/octet-stream");
+});
