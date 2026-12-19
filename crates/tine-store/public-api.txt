@@ -19,6 +19,7 @@ pub fn tine_store::feature_refusal::FeatureRefusal::fmt(&self, &mut core::fmt::F
 impl core::fmt::Display for tine_store::feature_refusal::FeatureRefusal
 pub fn tine_store::feature_refusal::FeatureRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_store::feature_refusal::busy(core::option::Option<&'static str>) -> std::io::error::Error
+pub fn tine_store::feature_refusal::capitalized(&str) -> alloc::string::String
 pub fn tine_store::feature_refusal::draft_failed(&std::io::error::Error) -> bool
 pub fn tine_store::feature_refusal::feature_refusal(&std::io::error::Error) -> core::option::Option<&tine_store::feature_refusal::FeatureRefusal>
 pub fn tine_store::feature_refusal::rename_refusal(std::io::error::Error, impl core::ops::function::FnOnce(&str) -> std::io::error::Error) -> std::io::error::Error

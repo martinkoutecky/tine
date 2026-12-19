@@ -627,11 +627,11 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 91)
+## Page host (ceiling: 92)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU). This section budgets the narrow store-to-host seam (host_seam::HostStore,
 # Writing, BoundDirectory write targets, Stamp, HostOp carriers, flat recycle trash helpers,
-# and FeatureRefusal). Ceiling dropped 101 -> 91 with zero re-exports left in tine-store.
+# and FeatureRefusal). Ceiling dropped 101 -> 92 with zero re-exports left in tine-store.
 enum store::PageRefusal
 enum transaction::Input
 struct transaction::HostOp
@@ -718,6 +718,7 @@ fn watch::mark_observer_thread
 enum feature_refusal::FeatureRefusal
 fn feature_refusal::feature_refusal
 fn feature_refusal::busy
+fn feature_refusal::capitalized
 fn feature_refusal::rename_refusal
 fn feature_refusal::rename_unsaved
 fn feature_refusal::unsaved_in_app

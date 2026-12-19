@@ -124,7 +124,7 @@ jobs:
       - name: Rust core tests
         run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-pagehost -p tine-store -p tine-guide -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
 
-      # Real TS HostClient against a real native PageHost (builds the tine-store
+      # Real TS HostClient against a real native PageHost (builds the tine-pagehost
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
       - name: Storage conformance (client vs native host)
         run: npm run test:storage-conformance
@@ -244,11 +244,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           base="${XDG_DATA_HOME:-$HOME/.local/share}/$(node -p "require('./src-tauri/tauri.conf.json').identifier")"
-          TINE_STORAGE_ACCEPT_ROOT="$RUNNER_TEMP" cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
-          TINE_STORAGE_ACCEPT_ROOT="$base" TINE_HOST_FS_ROOT="$base" cargo test -p tine-store --lib m3_c6_ -- --nocapture --test-threads=1
-          TINE_STORAGE_ACCEPT_ROOT="$base" cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          TINE_STORAGE_ACCEPT_ROOT="$RUNNER_TEMP" cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          TINE_STORAGE_ACCEPT_ROOT="$base" TINE_HOST_FS_ROOT="$base" cargo test -p tine-pagehost --lib m3_c6_ -- --nocapture --test-threads=1
+          TINE_STORAGE_ACCEPT_ROOT="$base" cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
 
-      # Real TS HostClient against a real native PageHost (builds the tine-store
+      # Real TS HostClient against a real native PageHost (builds the tine-pagehost
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
       - name: Storage conformance (client vs native host)
         run: npm run test:storage-conformance
@@ -321,7 +321,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           TINE_STORAGE_ACCEPT_ROOT: ${{ runner.temp }}
-        run: cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+        run: cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
       # F-M3S-1 / F-DC-1: the same witnesses through a UNC path (the runner's
       # loopback administrative share), so a UNC graph root is exercised on SMB.
       - name: Windows UNC loopback storage acceptance (F-M3S-1, F-DC-1)
@@ -332,7 +332,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $unc | Out-Null
           Write-Output "UNC acceptance base: $unc"
           $env:TINE_STORAGE_ACCEPT_ROOT = $unc
-          cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
       # Match app_identity::app_data_dir_of / Tauri's app_data_dir, rather
       # than runner.temp. Every witness owns and removes a fresh sandbox.
       - name: Windows resolved app-data storage acceptance
@@ -345,9 +345,9 @@ jobs:
           $env:TINE_STORAGE_ACCEPT_ROOT = $base
           $env:TINE_HOST_FS_ROOT = $base
           Write-Output "Resolved Tine app-data acceptance base: $base"
-          cargo test -p tine-store --lib m3_c6_ -- --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib m3_c6_ -- --nocapture --test-threads=1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
       # M4 availability measurement (REVIEW-3b-P2b-2 G1): the release rename of 250 and of
       # 1000 referrers must reach its caller inside OPERATION_WAIT; the timings print here.
       - name: Windows release rename availability (250 and 1000 referrers)
@@ -355,8 +355,8 @@ jobs:
       - name: Windows storage timing probes (informational, G1)
         if: ${{ !cancelled() }}
         run: |
-          cargo test --release -p tine-store --lib probe_deletion_step_timing -- --ignored --nocapture
-          cargo test --release -p tine-store --lib root_binding::tests::l9_measure_per_save_root_checks -- --ignored --exact --nocapture --test-threads=1
+          cargo test --release -p tine-pagehost --lib probe_deletion_step_timing -- --ignored --nocapture
+          cargo test --release -p tine-files --lib root_binding::tests::l9_measure_per_save_root_checks -- --ignored --exact --nocapture --test-threads=1
           cargo test --release -p tine-ops --test integration rename_cost::probe_rename_wall_time -- --ignored --exact --nocapture
       - name: Windows Tauri shell compiles
         run: cargo check -p tine --features custom-protocol
@@ -461,8 +461,8 @@ jobs:
           export TINE_STORAGE_ACCEPT_ROOT="$base"
           export TINE_HOST_FS_ROOT="$base"
           echo "Resolved Tine app-data acceptance base: $base"
-          cargo test -p tine-store --lib m3_c6_ -- --nocapture --test-threads=1
-          cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib m3_c6_ -- --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
       - name: macOS restore destination-identity tests (Store owns case and Unicode folding)
         if: ${{ !cancelled() }}
         run: "cargo test --no-fail-fast -p tine-store --lib -- restore:: --nocapture"
@@ -473,14 +473,14 @@ jobs:
         env:
           TINE_STORAGE_ACCEPT_ROOT: ${{ runner.temp }}
         run: |
-          cargo test -p tine-store --lib m4_c8_native -- --nocapture
-          cargo test -p tine-store --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+          cargo test -p tine-pagehost --lib m4_c8_native -- --nocapture
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
       # The storage claim's macOS runtime acceptance (M4 environment families, s3.6
-      # replay, Unicode case aliases, write-site census): the whole store suite, as
-      # the Windows scope runs it.
+      # replay, Unicode case aliases, write-site census): the whole store and pagehost
+      # suites, as the Windows scope runs them.
       - name: macOS store suite (storage-model acceptance)
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast -p tine-store
+        run: cargo test --no-fail-fast -p tine-store -p tine-pagehost
 
   android-core-compile:
     name: Full CI / Android core compile
@@ -584,12 +584,12 @@ jobs:
           test -x "$store"
           echo "TINE_ANDROID_STORE_TEST_BIN=$store" >> "$GITHUB_ENV"
           # F-M3S-1 storage volume acceptance on shared storage (GH #811).
-          cargo test -p tine-store --lib --no-run --target x86_64-linux-android \
-            --message-format=json > target/android-store-lib-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-store-lib-build.json; exit 1; }
-          store_lib=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_store") | .executable' \
-            target/android-store-lib-build.json | tail -n 1)
-          test -x "$store_lib"
-          echo "TINE_ANDROID_STORE_LIB_TEST_BIN=$store_lib" >> "$GITHUB_ENV"
+          cargo test -p tine-pagehost --lib --no-run --target x86_64-linux-android \
+            --message-format=json > target/android-pagehost-lib-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-pagehost-lib-build.json; exit 1; }
+          pagehost_lib=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_pagehost") | .executable' \
+            target/android-pagehost-lib-build.json | tail -n 1)
+          test -x "$pagehost_lib"
+          echo "TINE_ANDROID_PAGEHOST_LIB_TEST_BIN=$pagehost_lib" >> "$GITHUB_ENV"
           # The file lock's tests compile for Android; the owner crate's run there (seen).
           cargo test -p tine-files --lib --no-run --target x86_64-linux-android
           cargo test -p tine-owner --lib --no-run --target x86_64-linux-android \
@@ -615,7 +615,7 @@ jobs:
           emulator-boot-timeout: 300
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash .github/scripts/android-git-storage.sh "$TINE_ANDROID_TEST_BIN" "$TINE_ANDROID_STORE_TEST_BIN" "$TINE_ANDROID_STORE_LIB_TEST_BIN" "$TINE_ANDROID_OWNER_LIB_TEST_BIN"
+          script: bash .github/scripts/android-git-storage.sh "$TINE_ANDROID_TEST_BIN" "$TINE_ANDROID_STORE_TEST_BIN" "$TINE_ANDROID_PAGEHOST_LIB_TEST_BIN" "$TINE_ANDROID_OWNER_LIB_TEST_BIN"
       - name: Upload device evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4

@@ -7,7 +7,7 @@ use crate::{ApplyRefusal, PageHost};
 use std::borrow::Cow;
 use std::io;
 use tine_names::PageId;
-use tine_store::feature_refusal::{busy, feature_refusal, FeatureRefusal};
+use tine_store::feature_refusal::{busy, capitalized, feature_refusal, FeatureRefusal};
 use tine_store::io_error::{why_error, CheckRefused, MergeRefused, RealizationError};
 use tine_store::{HostOp, Input};
 
@@ -222,14 +222,13 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
     let error = |kind, message: String| io::Error::new(kind, message);
     match refusal {
         // Only an applied operation's pages change; `operation` replans.
-        ApplyRefusal::Changed => {
-            let (first, rest) = what.split_at(what.chars().next().map_or(0, char::len_utf8));
-            let msg = format!(
-                "{}{rest} raced another change; nothing changed.",
-                first.to_uppercase()
-            );
-            error(io::ErrorKind::WouldBlock, msg)
-        }
+        ApplyRefusal::Changed => error(
+            io::ErrorKind::WouldBlock,
+            format!(
+                "{} raced another change; nothing changed.",
+                capitalized(what)
+            ),
+        ),
         ApplyRefusal::Unsaved {
             participant,
             spelling,

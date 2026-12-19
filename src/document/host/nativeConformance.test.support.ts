@@ -28,7 +28,7 @@ export async function buildPeer(): Promise<string> {
   // Keep the fork worker responsive to task-update RPC while Cargo waits
   // for a build lock or compiles the native peer.
   const result = await promisify(execFile)("bash", ["-c",
-    'source scripts/env.sh; CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" cargo test -p tine-store --lib --no-run --message-format=json'],
+    'source scripts/env.sh; CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" cargo test -p tine-pagehost --lib --no-run --message-format=json'],
   { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 600_000 }).catch(error => {
     writeFileSync("artifacts/conformance-f1-f6/peer-build.log", error.stderr ?? String(error));
     throw error;
@@ -36,7 +36,7 @@ export async function buildPeer(): Promise<string> {
   writeFileSync("artifacts/conformance-f1-f6/peer-build.log", result.stderr ?? "");
   const artifact = result.stdout.split("\n").filter(line => line.startsWith("{"))
     .map(line => JSON.parse(line)).find(row => row.reason === "compiler-artifact"
-      && row.target.name === "tine_store" && row.profile.test && row.executable);
+      && row.target.name === "tine_pagehost" && row.profile.test && row.executable);
   if (!artifact) throw new Error("missing native lib-test executable");
   return artifact.executable;
 }
