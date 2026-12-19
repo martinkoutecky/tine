@@ -76,6 +76,13 @@ describe("resolve_date_token + previewDate", () => {
     expect(phraseText("-99999999d")).toContain("-99999999d to today");
     expect(phraseText("-5d")).toContain("5 days ago to today");
   });
+
+  it("respects custom and slashed journal title formats", () => {
+    expect(resolve_date_token("18.12.2026", 2026, 6, 16, "yyyy_MM_dd", "dd.MM.yyyy")).toBe(20261218);
+    expect(resolve_date_token("18.12.2026", 2026, 6, 16, "yyyy_MM_dd", "/dd.MM.yyyy/")).toBe(20261218);
+    expect(resolve_date_token("/18.12.2026/", 2026, 6, 16, "yyyy_MM_dd", "/dd.MM.yyyy/")).toBe(20261218);
+    expect(resolve_date_token("2026_11_04", 2026, 6, 16, "yyyy_MM_dd", "yyyy_dd_MM")).toBe(20260411);
+  });
 });
 
 // I-12: `tine_query::resolve_date_token` (via lsdoc-wasm) is the single owner;

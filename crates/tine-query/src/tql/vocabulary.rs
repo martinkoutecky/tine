@@ -210,15 +210,9 @@ pub(super) fn is_day_ordinal(text: &str) -> bool {
 /// a quoted TQL literal as a date (Rule 3: one grammar, no local recognizer).
 /// An out-of-range offset still types as a date, so it is diagnosed.
 pub(super) fn is_date_literal(text: &str) -> bool {
-    use crate::DateToken;
     if text != text.trim() {
         return false;
     }
-    match DateToken::parse(text) {
-        Some(DateToken::Relative { .. } | DateToken::OutOfRange) => {
-            matches!(text.as_bytes().first(), Some(b'+' | b'-'))
-        }
-        Some(DateToken::Stem(_)) => text.len() == 10 && text.as_bytes()[4] == b'-',
-        _ => false,
-    }
+    (text.starts_with(['+', '-']) && tine_config::date::RelativeDate::parse(text).is_some())
+        || tine_config::date::JournalDate::from_iso(text).is_some()
 }

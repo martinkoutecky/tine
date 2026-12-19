@@ -318,11 +318,11 @@ pub fn read_query_map(input: &str) -> Result<Form, Option<&str>> {
     reader.one().ok_or(reader.duplicate_root_key)
 }
 
-pub fn forms(input: &str, mode: Mode, date_token: fn(&str) -> bool) -> Option<Vec<Form>> {
+pub fn forms(input: &str, mode: Mode, date_token: &dyn Fn(&str) -> bool) -> Option<Vec<Form>> {
     read_forms(input, mode, false, date_token)
 }
 
-pub fn query_macro_forms(input: &str, date_token: fn(&str) -> bool) -> Option<Vec<Form>> {
+pub fn query_macro_forms(input: &str, date_token: &dyn Fn(&str) -> bool) -> Option<Vec<Form>> {
     read_forms(input, Mode::Query, true, date_token)
 }
 
@@ -330,7 +330,7 @@ fn read_forms(
     input: &str,
     mode: Mode,
     macro_head: bool,
-    date_token: fn(&str) -> bool,
+    date_token: &dyn Fn(&str) -> bool,
 ) -> Option<Vec<Form>> {
     #[cfg(any(test, feature = "test-faults"))]
     STREAM_READS.with(|count| count.set(count.get() + 1));
@@ -562,7 +562,7 @@ struct Reader<'a> {
     hash: std::collections::hash_map::RandomState,
     // Whether a token the number reader refuses is a query date token
     // (`-7d`, `2026-01-05`); consulted only in the query-syntax and macro modes.
-    date_token: fn(&str) -> bool,
+    date_token: &'a dyn Fn(&str) -> bool,
 }
 
 impl<'a> Reader<'a> {
@@ -579,7 +579,7 @@ impl<'a> Reader<'a> {
             refused: false,
             duplicate_root_key: None,
             hash: Default::default(),
-            date_token: |_| false,
+            date_token: &|_| false,
         })
     }
 

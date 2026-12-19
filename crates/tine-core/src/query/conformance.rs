@@ -86,12 +86,35 @@ fn the_frozen_atom_fixture_vectors_hold() {
 // ---------------------------------------------------------------------------
 
 use crate::query::registry::Registry;
+use tine_config::date::JournalFormat;
 use tine_query::ir::{
     Attr, CmpOp, DiagnosticKind, Filter, Quant, Query, Rel, Source, ViewSettings,
 };
-use tine_query::macro_text::{macro_safe, recognizable_macro};
-use tine_query::print::{query_print, PrintDialect};
+use tine_query::print::PrintDialect;
 use tine_query::{query_macro_extent, FormFamily};
+
+fn query_print(
+    query: &Query,
+    view: &ViewSettings,
+    dialect: PrintDialect,
+    preserve_form: bool,
+) -> Result<String, tine_query::ir::Diagnostic> {
+    tine_query::print::query_print(
+        query,
+        view,
+        dialect,
+        preserve_form,
+        &JournalFormat::default(),
+    )
+}
+
+fn macro_safe(argument: &str, family: FormFamily) -> Result<(), tine_query::ir::Diagnostic> {
+    tine_query::macro_text::macro_safe(argument, family, &JournalFormat::default())
+}
+
+fn recognizable_macro(name: &str, argument: &str) -> Result<(), tine_query::ir::Diagnostic> {
+    tine_query::macro_text::recognizable_macro(name, argument, &JournalFormat::default())
+}
 
 /// The TQL pane parse, through the language's public entry (TQL reads no day).
 fn parse_tql(source: &str, registry: &Registry) -> (Query, ViewSettings) {
@@ -254,8 +277,11 @@ fn split_and_extent_agree_on_the_lone_brace_semicolon_and_escaped_quote_cases() 
     ] {
         let options = "{:title \"T\"}";
         let argument = format!("{form} {options}");
-        let (split_form, split_options) =
-            tine_query::macro_text::split_trailing_map(&argument, FormFamily::Tql);
+        let (split_form, split_options) = tine_query::macro_text::split_trailing_map(
+            &argument,
+            FormFamily::Tql,
+            &JournalFormat::default(),
+        );
         assert_eq!(
             (split_form.as_str(), split_options.as_str()),
             (form, options)
@@ -263,8 +289,11 @@ fn split_and_extent_agree_on_the_lone_brace_semicolon_and_escaped_quote_cases() 
         let raw = format!("{{{{tine-query {argument}}}}}");
         let extent = query_macro_extent(&raw).expect("a macro");
         assert_eq!(extent.argument, argument);
-        let (again_form, again_options) =
-            tine_query::macro_text::split_trailing_map(&extent.argument, FormFamily::Tql);
+        let (again_form, again_options) = tine_query::macro_text::split_trailing_map(
+            &extent.argument,
+            FormFamily::Tql,
+            &JournalFormat::default(),
+        );
         assert_eq!(
             (again_form, again_options),
             (split_form, split_options),
@@ -832,6 +861,7 @@ fn resolution_replaces_the_provisional_inspection_diagnostic() {
             day: None,
         },
         JournalDate::today(),
+        &JournalFormat::default(),
     );
     assert!(
         resolved.query().diagnostics.is_empty(),
@@ -864,6 +894,7 @@ fn og_and_tql_resolve_to_themselves_with_an_empty_report() {
                 day: None,
             },
             JournalDate::today(),
+            &JournalFormat::default(),
         );
         assert_eq!(resolved.query().filter, query.filter, "{text}");
         assert!(resolved.report().ignored.is_empty(), "{text}");

@@ -34,6 +34,7 @@
 //! them parses the query language; the grammar lives in `og.rs` and `tql.rs`.
 
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
+use tine_config::date::JournalFormat;
 
 use super::macro_extent::{page_ref_end, query_macro_extent, scan_braces, sql_quoted_end};
 #[cfg(test)]
@@ -59,14 +60,18 @@ use super::{macro_dialect, FormFamily};
 /// shared 64 KiB source ceiling is returned unchanged as the form, with empty
 /// options; the parser refuses it before calling this splitter. Cost is linear
 /// in the admitted argument length, with no I/O or failure path.
-pub fn split_trailing_map(argument: &str, family: FormFamily) -> (String, String) {
+pub fn split_trailing_map(
+    argument: &str,
+    family: FormFamily,
+    format: &JournalFormat,
+) -> (String, String) {
     // Public callers may use the lexical splitter directly. Bound its scan
     // with the same answerer the parse entry uses for the complete argument.
     if !super::query_source_within_limit(argument) {
         return (argument.to_string(), String::new());
     }
     if family == FormFamily::Edn {
-        return crate::query_edn::split_trailing_map(argument);
+        return crate::query_edn::split_trailing_map(argument, format);
     }
     let trimmed = argument.trim_end();
     if !trimmed.ends_with('}') {
@@ -121,7 +126,11 @@ pub fn split_trailing_map(argument: &str, family: FormFamily) -> (String, String
 /// A refusal is a located diagnostic and nothing is written: the authored bytes
 /// stay byte-identical (I-4). Nothing is ever silently stripped and no escape
 /// syntax is invented.
-pub fn macro_safe(argument: &str, family: FormFamily) -> Result<(), Diagnostic> {
+pub fn macro_safe(
+    argument: &str,
+    family: FormFamily,
+    format: &JournalFormat,
+) -> Result<(), Diagnostic> {
     let refuse = |at: usize, message: &str| {
         Err(Diagnostic::new(DiagnosticKind::Syntax, message)
             .with_span(Some(Span::from_byte_range(argument, at, at + 1))))
@@ -135,7 +144,7 @@ pub fn macro_safe(argument: &str, family: FormFamily) -> Result<(), Diagnostic> 
     if let Some(at) = argument.find("#{") {
         return refuse(at, "`#{` cannot appear inside a query macro");
     }
-    let (_, options) = split_trailing_map(argument, family);
+    let (_, options) = split_trailing_map(argument, family, format);
     if !options.is_empty() && crate::query_edn::options(&options).is_none() {
         return refuse(
             argument.len() - options.len(),
@@ -263,14 +272,18 @@ pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
 ///
 /// Reuse of the pinned parser is deliberate (D-14): a handwritten recognition
 /// grammar would be a second answer to "is this a macro?".
-pub fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> {
+pub fn recognizable_macro(
+    name: &str,
+    argument: &str,
+    format: &JournalFormat,
+) -> Result<(), Diagnostic> {
     let wrapped = format_macro_literal(name, Some(argument));
     let refuse = |message: String| {
         Err(Diagnostic::new(DiagnosticKind::Syntax, message)
             .with_span(Some(Span::from_byte_range(argument, 0, argument.len()))))
     };
     let family = macro_dialect(name);
-    let (_, options) = split_trailing_map(argument, family);
+    let (_, options) = split_trailing_map(argument, family, format);
     // The options map's closing brace is consumed by the outer `}}`, so the AST
     // span stops one byte short of the wrapper. That is the ONLY byte allowed
     // outside it (measured on lsdoc and on mldoc 1.5.7).
@@ -330,9 +343,13 @@ pub fn format_query_macro(argument: &str, family: FormFamily) -> String {
 
 /// Check the lexical gate and confirm both document readers recover the macro.
 /// Keeps the printer's located refusal. Pure, linear in the argument size.
-pub fn check_macro_argument(argument: &str, family: FormFamily) -> Result<(), Diagnostic> {
-    macro_safe(argument, family)?;
-    recognizable_macro(super::macro_names::macro_name(family), argument)
+pub fn check_macro_argument(
+    argument: &str,
+    family: FormFamily,
+    format: &JournalFormat,
+) -> Result<(), Diagnostic> {
+    macro_safe(argument, family, format)?;
+    recognizable_macro(super::macro_names::macro_name(family), argument, format)
 }
 
 #[cfg(test)]
@@ -342,6 +359,18 @@ mod macro_write_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn split_trailing_map(argument: &str, family: FormFamily) -> (String, String) {
+        super::split_trailing_map(argument, family, &JournalFormat::default())
+    }
+
+    fn macro_safe(argument: &str, family: FormFamily) -> Result<(), Diagnostic> {
+        super::macro_safe(argument, family, &JournalFormat::default())
+    }
+
+    fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> {
+        super::recognizable_macro(name, argument, &JournalFormat::default())
+    }
 
     #[test]
     fn b_query_extent_work_is_one_pass_for_hostile_and_benign_extremes() {

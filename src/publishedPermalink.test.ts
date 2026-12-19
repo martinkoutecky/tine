@@ -85,17 +85,18 @@ it.each(["md", "org"] as const)("block permalinks use authored %s IDs and skip c
   expect(router.route()).toMatchObject({ kind: "page", name: "Ids" });
 });
 
-it.each(["", "/"])("reopens the selected published title in a date collision (%j suffix)", async suffix => {
+it.each(["Café", "CAFÉ"])("reopens the selected published title in a date collision (%j literal)", async suffix => {
   const ordinary = "pages/Collision.md";
   const journal = "journals/2026_11_09.md";
-  const label = "Nov 9th, 2026";
+  const isOrdinary = suffix === "CAFÉ";
   const { openHash } = await fixture({
-    [ordinary]: "title:: " + label + "/\n\n- Ordinary",
+    "logseq/config.edn": "{:journal/page-title-format \"yyyy-MM-dd Café\"}\n",
+    [ordinary]: "title:: 2026-11-09 CAFÉ\n\n- Ordinary",
     [journal]: "- Journal",
   });
-  const path = suffix ? ordinary : journal;
+  const path = isOrdinary ? ordinary : journal;
   const written = publishedPermalinkForWorkspace(1, 1, {
-    kind: "page", pageKind: suffix ? "page" : "journal", name: label + suffix, path,
+    kind: "page", pageKind: isOrdinary ? "page" : "journal", name: `2026-11-09 ${suffix}`, path,
   });
   if (!written) throw new Error("Missing address");
   const reopened = await openHash(publishedPermalinkHash(written), createPaneRouter());

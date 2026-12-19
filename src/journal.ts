@@ -194,6 +194,9 @@ export function setJournalFormats(title: string, file: string): void {
   fileFormat = file;
 }
 
+/** Active effective journal formats `(file, title)` for native date-token resolution. */
+export const journalFormats = () => ({ file: fileFormat, title: titleFormat });
+
 /** Native format grammar with a bounded compiled-pattern cache. O(format + title), no I/O. */
 export function formatJournal(d: Date, fmt: string): string {
   return format_journal_date(d.getFullYear(), d.getMonth() + 1, d.getDate(), fmt);

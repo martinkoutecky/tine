@@ -222,8 +222,7 @@ pub fn read(input: &Address<'_>, fmt: &JournalFormat) -> Result<Identity, Invali
 }
 
 /// Decode a CLI journal date argument directly to a [`Day`]: trimmed `"today"`
-/// or `None` -> `today`, else `YYYY-MM-DD`/`YYYY_MM_DD` before the configured
-/// stem parser.
+/// or `None` -> `today`, else the graph's one written date reader.
 pub fn read_journal_argument(
     arg: Option<&str>,
     fmt: &JournalFormat,
@@ -233,10 +232,13 @@ pub fn read_journal_argument(
     if trimmed == "today" {
         return Ok(today);
     }
-    JournalDate::from_file_stem(trimmed)
-        .or_else(|| fmt.parse_stem(trimmed))
+    fmt.parse_written(trimmed)
         .map(Day::from_date)
-        .ok_or_else(|| Invalid::new(format!("`{trimmed}` is not a date (use YYYY-MM-DD)")))
+        .ok_or_else(|| {
+            Invalid::new(format!(
+                "`{trimmed}` is not a date as this graph's journal titles spell it (else its file names, else YYYY-MM-DD)"
+            ))
+        })
 }
 
 const HLS_PREFIX: &str = "hls__";

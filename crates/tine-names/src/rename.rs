@@ -92,6 +92,10 @@ impl<'a> Substitution<'a> {
         self.file_name_format
     }
 
+    pub fn days(&self) -> Option<&'a JournalFormat> {
+        self.days
+    }
+
     /// Map `name` (exact or namespace prefix) without the day pin.
     pub fn map_name<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
         map_page_name(name, &self.pages)
@@ -117,7 +121,10 @@ impl<'a> Substitution<'a> {
     }
 
     fn pin<T>(&self, name: &str, rename: impl FnOnce() -> Option<T>) -> Option<T> {
-        rename().filter(|_| self.days.is_none_or(|days| days.parse_stem(name).is_none()))
+        rename().filter(|_| {
+            self.days
+                .is_none_or(|days| days.parse_written(name).is_none())
+        })
     }
 }
 
