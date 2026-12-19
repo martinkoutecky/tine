@@ -15,7 +15,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphM
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, resolveConflict, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -801,9 +801,8 @@ export async function ensureJournalTemplateForDay(
         if (createErr.reason === "page-saving" || createErr.reason === "page-conflicted" || createErr.reason === "graph-rewrite") return "deferred";
         return templateOwnerCurrent(owner) ? { kind: "error", error: createErr } : "stale";
       }
-      const staleConflict = isConflicted(input.name) && !isDirty(input.name) && !pageEditing(input.name);
-      if (staleConflict) await resolveConflict(input.name, "disk");
-      if (staleConflict || (createErr !== undefined && errorFamily(createErr) === "conflict")) {
+      // A conflict stays for the user to settle in the bar: picking the disk side here could drop text they sent.
+      if (isConflicted(input.name) || (createErr !== undefined && errorFamily(createErr) === "conflict")) {
         const fresh = await readOwned(graphOwner(), backend().journalDay(owner.day));
         if (fresh.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
         const now = selectedJournalDay(fresh.value);

@@ -434,7 +434,7 @@ describe("daily journal template Ready ownership and timing", () => {
     }
   });
 
-  it("R2: conflict during template submit discards the stale install and settles silently", async () => {
+  it("R2: conflict during template submit stays for the user to settle (review 84e0efda5 F1)", async () => {
     const day = localDayKey();
     const todayName = journalTitle(journalClock.now());
     const todayPath = `journals/${day}.md`;
@@ -470,10 +470,9 @@ describe("daily journal template Ready ownership and timing", () => {
     try {
       await vi.waitFor(() => expect(mounted.root.querySelector(".journal-title")).not.toBeNull());
       ctx.releaseReady();
-      await vi.waitFor(() => expect(discard).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(ctx.journalDay).toHaveBeenCalledTimes(2));
-      expect(isConflicted(todayName)).toBe(false);
-      expect(mounted.root.textContent).toContain("Synced mid-submit");
+      expect(isConflicted(todayName)).toBe(true);
+      expect(discard).not.toHaveBeenCalled();
       expect(toasts()).toEqual([]);
     } finally {
       mounted.dispose();
