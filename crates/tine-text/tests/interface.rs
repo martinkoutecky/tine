@@ -114,7 +114,7 @@ fn lead_spellings() -> Vec<String> {
 /// themselves; in them a lead taken by trimming and the bare head subtraction
 /// are banned too (elsewhere both have unrelated uses).
 const READER_FILES: &[&str] = &[
-    "crates/tine-graph-features/src/render_query_source.rs",
+    "crates/tine-render/src/render/query_source.rs",
     "crates/tine-text/src/reference_evidence/walk.rs",
     "src/render/spans.ts",
     "src/render/quoteHighlight.ts",

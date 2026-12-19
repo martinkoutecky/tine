@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Require the candidate writer to match generation 1
-        run: cargo test -j 4 -p tine-graph-features --test integration quick_share_generation_1_fixtures_stay_readable
+        run: cargo test -j 4 -p tine-render --test integration quick_share_generation_1_fixtures_stay_readable
       - name: Build and verify generation 1
         env:
           CARGO_BUILD_JOBS: 4

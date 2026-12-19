@@ -6,7 +6,7 @@ it("I-12: feature file formats use tine_base::format::Format::from_path", () => 
     conflicts: "crates/tine-pagehost/src/conflicts.rs",
     pdf: "crates/tine-ops/src/pdf_graph.rs",
     pages: "crates/tine-ops/src/pages.rs",
-    print: "crates/tine-graph-features/src/print.rs",
+    print: "crates/tine-render/src/print.rs",
     parsed_text: "crates/tine-store/src/parsed_text.rs",
   };
   for (const [name, file] of Object.entries(files)) {

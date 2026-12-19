@@ -204,7 +204,7 @@ describe("OG-P11B one parser door", () => {
       .toContain("new RegExp(`^${fence}`)");
   });
   it("I-12: BEGIN_QUERY payloads use query_edn::inspect_begin_query via native and wasm adapters", () => {
-    const native = readFileSync("crates/tine-graph-features/src/render.rs", "utf8");
+    const native = readFileSync("crates/tine-render/src/render.rs", "utf8");
     const wasm = readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8");
     const live = readFileSync("src/render/beginQuery.ts", "utf8");
     expect(native).toContain("tine_query::query_edn::inspect_begin_query(payload)");

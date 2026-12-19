@@ -72,9 +72,6 @@ mod og_p12_parser;
 #[path = "og_r_facets_fixture.rs"]
 mod og_r_facets_fixture;
 
-#[path = "og_r_render_facets.rs"]
-mod og_r_render_facets;
-
 #[path = "org_headline_refs.rs"]
 mod org_headline_refs;
 

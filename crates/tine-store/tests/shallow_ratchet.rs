@@ -1128,6 +1128,7 @@ fn consumer_reach() -> BTreeSet<String> {
         workspace.join("crates/tine-interface/src/lib.rs"),
         workspace.join("crates/tine-ops/src/lib.rs"),
         workspace.join("crates/tine-owner/src/lib.rs"),
+        workspace.join("crates/tine-render/src/lib.rs"),
         workspace.join("src-tauri/src/lib.rs"),
         workspace.join("src-tauri/src/main.rs"),
         workspace.join("crates/lsdoc-wasm/src/lib.rs"),

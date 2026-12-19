@@ -52,7 +52,7 @@ const DATA_FILES: readonly { file: string; why: string }[] = [
     why: "the shipped Guide pages' Markdown, plus the assertions that they copy verbatim.",
   },
   {
-    file: "crates/tine-graph-features/src/render.rs",
+    file: "crates/tine-render/src/render.rs",
     why: "og debt, not data: the published-HTML export's own {{query}} dispatch. Published export is "
       + "X-class for the og campaign (12-common) and was not ported; it renders only `query`. "
       + "This row may only be removed, never joined by another.",

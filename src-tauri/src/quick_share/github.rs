@@ -21,7 +21,7 @@ const MAX_API_BYTES: usize = 4 * 1024 * 1024;
 /// OAuth endpoint answers are a few hundred bytes.
 const MAX_OAUTH_BYTES: usize = 64 * 1024;
 /// A raw `tine-share.bin` read: the writer's cap plus one trailing newline.
-pub(crate) const MAX_RAW_BYTES: usize = tine_graph_features::quick_share::MAX_ENVELOPE_BYTES + 1;
+pub(crate) const MAX_RAW_BYTES: usize = tine_render::quick_share::MAX_ENVELOPE_BYTES + 1;
 
 /// Where the calls go. Production uses [`Endpoints::github`]; tests point all
 /// three at a local mock server.

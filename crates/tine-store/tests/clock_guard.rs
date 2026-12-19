@@ -11,7 +11,7 @@ use quote::ToTokens;
 use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 
-const CRATES: [&str; 15] = [
+const CRATES: [&str; 16] = [
     "tine-base",
     "tine-files",
     "tine-config",
@@ -27,6 +27,7 @@ const CRATES: [&str; 15] = [
     "tine-pagehost",
     "tine-interface",
     "tine-ops",
+    "tine-render",
 ];
 
 /// A cfg predicate's value in the browser build (wasm32, not test, no test

@@ -190,7 +190,7 @@ fn export_definitions_visit_only_the_pages_holding_the_key() {
         let graph: &ReadSnapshot = &whole.graph;
         let (_, definitions) = run(
             graph,
-            &tine_core::export_definition::definitions_query(),
+            &tine_render::export_definition::definitions_query(),
             QueryDialect::Og,
             true,
         );

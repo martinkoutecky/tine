@@ -128,7 +128,7 @@ fn run_update_case(code: u16, changed: bool, original_generation: u32) {
             config_settings_omitted: false,
             include_comments: true,
             title: "After".into(),
-            pages: vec![tine_graph_features::publish_query::ExportPage {
+            pages: vec![tine_render::publish_query::ExportPage {
                 name: "New member".into(),
                 path: "pages/new.md".into(),
                 journal: false,
