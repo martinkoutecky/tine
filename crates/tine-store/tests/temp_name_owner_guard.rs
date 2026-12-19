@@ -29,7 +29,7 @@ const OTHER_QUESTIONS: &[(&str, &str, &str)] = &[
         "any unpublished file in the private custody folder, whoever wrote it",
     ),
     (
-        "crates/tine-store/src/page_host/production.rs",
+        "crates/tine-store/src/page_host/production_drafts.rs",
         "if is_skeleton_dir(&entry)? || entry.file_name().to_string_lossy().ends_with(\".tmp\") {",
         "a draft-folder entry that is no draft (the private drafts folder)",
     ),
