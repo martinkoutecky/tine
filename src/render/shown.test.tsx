@@ -2,7 +2,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text/properties";
 import { setGraphMeta } from "../graphSession";
 import { initParser } from "./parse";
-import { findParts, ShownText } from "./shown";
+import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, ShownText } from "./shown";
 import { createRangeIn } from "../windowRealm";
 import { editorProjection, encodeSpanMap } from "./spans";
 
@@ -288,4 +288,31 @@ it("keeps the sheet and block hide policies distinct at every emoji boundary", (
     const view = editorProjection(root, raw, policy);
     expect(offsets.map((_, startOffset) => view.at({ startContainer: leaf.firstChild!, startOffset }, "click"))).toEqual(offsets);
   }
+});
+
+it("skips foreign-source chrome and fallback chips when locating own highlights", () => {
+  const raw = "see {{embed ((6501f00a-0000-4000-8000-000000000001))}}\nSCHEDULED: <2026-10-22 Thu>\nkey:: needle";
+  const root = document.createElement("div");
+  root.setAttribute("data-rendered-block", "a");
+  root.innerHTML = [
+    '<span data-so="0" data-se="4">see </span>',
+    '<div class="embed-block" data-foreign-source="embed">',
+    '  <span class="date-chip scheduled">2026-10-22 Thu</span>',
+    '  <span class="block-properties"><span class="prop"><span class="prop-key">other</span>: <span class="prop-value">needle</span></span></span>',
+    "</div>",
+    '<span class="date-chip scheduled own-chip">2026-10-22 Thu</span>',
+    '<span class="block-properties own-props"><span class="prop"><span class="prop-key">key</span>: <span class="prop-value">needle</span></span></span>',
+  ].join("");
+  const findAll = (q: string) => (text: string) => {
+    const out: { start: number; end: number }[] = [];
+    for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) out.push({ start: i, end: i + q.length });
+    return out;
+  };
+  const model = buildBlockFindModel(raw, "md");
+  const propOccs = findBlockOccurrences(model, findAll("needle")).map((occ, ordinalInBlock) => ({ ordinalInBlock, anchor: occ.anchor }));
+  const [propRange] = findRootRanges(root, "a", raw, propOccs, findAll("needle"), createRangeIn);
+  expect(propRange?.startContainer.parentElement?.closest(".own-props")).not.toBeNull();
+  const chipOccs = findBlockOccurrences(model, findAll("2026-10-22")).map((occ, ordinalInBlock) => ({ ordinalInBlock, anchor: occ.anchor }));
+  const [chipRange] = findRootRanges(root, "a", raw, chipOccs, findAll("2026-10-22"), createRangeIn);
+  expect(chipRange?.startContainer.parentElement?.closest(".own-chip")).not.toBeNull();
 });

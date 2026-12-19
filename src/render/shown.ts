@@ -602,7 +602,7 @@ export function findRootRanges(
     if (!cached) { const { text, pieces } = findParts(el); cached = pieces(findSpans(text), createRangeIn); subCache.set(el, cached); }
     return cached;
   };
-  const rangesInSel = (sel: string) => Array.from(root.querySelectorAll<HTMLElement>(sel)).flatMap(rangesIn);
+  const rangesInSel = (sel: string) => Array.from(root.querySelectorAll<HTMLElement>(sel)).filter(el => !hasForeignSourceWithin(root, el)).flatMap(rangesIn);
   return occurrences.map(({ anchor }) => {
     if (!anchor || anchor.kind === "mixed") return null;
     if (anchor.kind === "plain-bytes") {
