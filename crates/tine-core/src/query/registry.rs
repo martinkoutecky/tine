@@ -97,11 +97,16 @@ pub struct Registry {
     index: HashMap<String, usize>,
     generation: u64,
     config: ParseConfig,
+    journal_format: std::sync::Arc<tine_config::date::JournalFormat>,
 }
 
 impl tine_query::IndexRead for Registry {
     fn suggestions(&self, ident: &str) -> Vec<String> {
         Registry::suggestions(self, ident)
+    }
+
+    fn journal_format(&self) -> Option<&tine_config::date::JournalFormat> {
+        Some(&self.journal_format)
     }
 }
 
@@ -122,6 +127,7 @@ impl Registry {
             rows: Vec::new(),
             index: HashMap::new(),
             generation: 0,
+            journal_format: std::sync::Arc::new(config.journal_format()),
             config: config.clone(),
         }
     }
@@ -198,6 +204,7 @@ impl Registry {
     /// checkpoint's restore of a registry it captured whole (ADR 0070).
     pub fn from_snapshot_under(snapshot: &RegistrySnapshot, config: &ParseConfig) -> Registry {
         let mut registry = Registry::from_snapshot(snapshot);
+        registry.journal_format = std::sync::Arc::new(config.journal_format());
         registry.config = config.clone();
         registry
     }
@@ -268,6 +275,7 @@ pub fn patch_registry(
         index,
         generation: base.generation,
         config: base.config.clone(),
+        journal_format: std::sync::Arc::clone(&base.journal_format),
     }
 }
 
@@ -385,6 +393,7 @@ pub fn build_registry(
         rows: rows_out,
         index,
         generation: 0,
+        journal_format: std::sync::Arc::new(config.journal_format()),
         config: config.clone(),
     })
 }

@@ -232,6 +232,10 @@ impl<'a> Rename<'a> {
             .iter()
             .map(|(at, native, name)| (*at..*at + native.len(), name.clone()))
             .collect();
+        let mut fallback = None;
+        let days = self
+            .days
+            .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
         let legal = tine_names::rename::propose_query_macro(
             &q.argument,
             &q.argument,
@@ -239,7 +243,7 @@ impl<'a> Rename<'a> {
             &tokens,
             &self.substitution,
             |native, to| respell_page_operand(family, native, to, tag_for),
-            |candidate| check_macro_argument(candidate, family).is_ok(),
+            |candidate| check_macro_argument(candidate, family, days).is_ok(),
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));
@@ -256,7 +260,7 @@ impl<'a> Rename<'a> {
     /// Lean `Date13.target P D [] s`: a day, else the page key.
     fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
         self.days
-            .and_then(|days| days.parse_stem(name))
+            .and_then(|days| days.parse_written(name))
             .ok_or_else(|| tine_names::page_key(name).into_string())
     }
 

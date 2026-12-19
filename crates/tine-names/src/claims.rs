@@ -4,7 +4,7 @@
 use crate::identity::{Address, Origin, PageEntry, PageKind};
 pub use crate::name_claims::{Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
 use std::borrow::Cow;
-use tine_base::key_fold::{key_boundary, page_key};
+use tine_base::key_fold::page_key;
 use tine_config::date::{JournalDate, JournalFormat};
 
 /// The claim a graph text file outside the journals directory makes, from
@@ -16,7 +16,7 @@ use tine_config::date::{JournalDate, JournalFormat};
 /// instead (the store's `journal_stem_name`). The one rule every listing, path
 /// read and build names such a file by. O(name).
 pub fn page_file_claim(format: &JournalFormat, name: String) -> (String, PageKind, Option<i64>) {
-    match format.parse_stem(&name) {
+    match format.parse_written(&name) {
         Some(day) => (
             format.title(day),
             PageKind::Journal,
@@ -61,28 +61,14 @@ impl ClaimLookup<'_> {
     }
 }
 
-/// Typed stem-first lookup: `kind` is the operation/route kind for a name that
-/// is not a date.
-pub(crate) fn claim_lookup<'a>(
+pub(crate) fn text_lookup<'a>(
     format: &JournalFormat,
-    name: &'a str,
-    kind: PageKind,
+    text: &'a str,
+    kind: Option<PageKind>,
 ) -> ClaimLookup<'a> {
-    day_lookup(format, format.parse_stem(name)).unwrap_or(ClaimLookup {
-        name: name.into(),
-        kind: Some(kind),
-        day: None,
-    })
-}
-
-/// The lookup of written text: the text reduced to its key's boundary,
-/// read by the written reader (the title format first) as a day, else the
-/// page the trimmed text names, with no kind.
-pub(crate) fn written_lookup<'a>(format: &JournalFormat, text: &'a str) -> ClaimLookup<'a> {
-    let day = format.parse_written(key_boundary(text));
-    day_lookup(format, day).unwrap_or(ClaimLookup {
-        name: text.trim().into(),
-        kind: None,
+    day_lookup(format, format.parse_written(text)).unwrap_or(ClaimLookup {
+        name: if kind.is_none() { text.trim() } else { text }.into(),
+        kind,
         day: None,
     })
 }
@@ -104,34 +90,33 @@ pub(crate) fn named_lookup<'a>(
     format: &JournalFormat,
     address: &Address<'a>,
 ) -> Option<(ClaimLookup<'a>, &'a str, bool)> {
-    match address.0 {
-        Origin::Written(text) | Origin::CliHandle(text) => {
-            let lookup = written_lookup(format, text);
-            let journal = lookup.day.is_some();
-            Some((lookup, text, journal))
+    let (name, kind, force_journal) = match address.0 {
+        Origin::Written(t) | Origin::CliHandle(t) => (t, None, false),
+        Origin::PersistedPage(n) | Origin::GeneratedGuide(n) | Origin::GeneratedPdf(n) => {
+            (n, Some(PageKind::Page), false)
         }
-        Origin::PersistedPage(name) | Origin::GeneratedGuide(name) | Origin::GeneratedPdf(name) => {
-            let lookup = claim_lookup(format, name, PageKind::Page);
-            let asks_journal = lookup.kind == Some(PageKind::Journal);
-            Some((lookup, name, asks_journal))
-        }
-        Origin::PersistedJournal(name) => {
-            Some((claim_lookup(format, name, PageKind::Journal), name, true))
-        }
+        Origin::PersistedJournal(n) => (n, Some(PageKind::Journal), true),
         Origin::ListedSubject(entry) => {
             let lookup = entry
                 .date_key
                 .and_then(|ord| day_lookup(format, Some(JournalDate::from_ordinal(ord))))
-                .unwrap_or_else(|| claim_lookup(format, &entry.name, entry.kind));
-            Some((lookup, entry.name.as_str(), entry.kind == PageKind::Journal))
+                .unwrap_or(ClaimLookup {
+                    name: entry.name.as_str().into(),
+                    kind: Some(entry.kind),
+                    day: None,
+                });
+            return Some((lookup, entry.name.as_str(), entry.kind == PageKind::Journal));
         }
-        Origin::Day(_) | Origin::File(_) => None,
-    }
+        Origin::Day(_) | Origin::File(_) => return None,
+    };
+    let lookup = text_lookup(format, name, kind);
+    let journal = force_journal || lookup.day.is_some();
+    Some((lookup, name, journal))
 }
 
 /// Whether one discovered row can satisfy a graph-qualified page address
 /// (a written name, read as the owner reads it).
 pub fn matches_page_claim(format: &JournalFormat, name: &str, entry: &PageEntry) -> bool {
-    let lookup = written_lookup(format, name);
+    let lookup = text_lookup(format, name, None);
     page_key(&entry.name) == page_key(&lookup.name) && lookup.holds(entry)
 }

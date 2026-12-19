@@ -1601,18 +1601,24 @@ function __tine_raw_render_block_html(raw, is_org) {
 }
 
 /**
- * Native date-token grammar (`tine_query::resolve_date_token`): the
- * `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+ * Native date-token grammar (`tine_config::date::JournalFormat::resolve_token`):
+ * the `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
  * @param {string} tok
  * @param {number} year
  * @param {number} month
  * @param {number} day
+ * @param {string | null} [file]
+ * @param {string | null} [title]
  * @returns {number | undefined}
  */
-function __tine_raw_resolve_date_token(tok, year, month, day) {
+function __tine_raw_resolve_date_token(tok, year, month, day, file, title) {
     const ptr0 = passStringToWasm0(tok, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.resolve_date_token(ptr0, len0, year, month, day);
+    var ptr1 = isLikeNone(file) ? 0 : passStringToWasm0(file, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(title) ? 0 : passStringToWasm0(title, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.resolve_date_token(ptr0, len0, year, month, day, ptr1, len1, ptr2, len2);
     return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
 }
 

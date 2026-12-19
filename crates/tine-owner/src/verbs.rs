@@ -285,7 +285,8 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             // The cue for a Logseq form that adds no condition travels
             // with the answer, in both outputs.
             if let (Some(hint), Some(fields)) = (&parsed.og_hint, payload.as_object_mut()) {
-                let hint = og_hint_payload(b.log(), hint, &parsed.view)?;
+                let format = graph.config().journal_format();
+                let hint = og_hint_payload(b.log(), hint, &parsed.view, &format)?;
                 fields.insert("og_hint".into(), hint);
             }
             Ok(ok("query", payload))
@@ -416,13 +417,14 @@ fn og_hint_payload(
     log: Log,
     hint: &tine_core::query::wire_parse::OgQueryHint,
     view: &tine_query::ir::ViewSettings,
+    format: &tine_config::date::JournalFormat,
 ) -> Result<Value, ErrorBody> {
     use tine_query::print::{og_expressible, query_print, PrintDialect};
     let mut value = to_value(log, hint)?;
     if let Some(rewrites) = value.get_mut("rewrites").and_then(Value::as_array_mut) {
         for (slot, rewrite) in rewrites.iter_mut().zip(&hint.rewrites) {
-            let text = og_expressible(&rewrite.query, view)
-                .then(|| query_print(&rewrite.query, view, PrintDialect::Og, false).ok())
+            let text = og_expressible(&rewrite.query, view, format)
+                .then(|| query_print(&rewrite.query, view, PrintDialect::Og, false, format).ok())
                 .flatten();
             if let Some(slot) = slot.as_object_mut() {
                 slot.insert("text".into(), json!(text));
@@ -512,15 +514,8 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
 
 /// The journal day `date` names: today when absent, else parsed by `tine-names`.
 pub fn parse_journal_day(b: &impl Binding, date: Option<&str>) -> Result<Day, ErrorBody> {
-    let raw = date.map_or("today", str::trim);
     tine_names::read_journal_argument(date, &b.store().config().journal_format(), Day::today())
-        .map_err(|_| {
-            ErrorBody::new(
-                "bad-args",
-                format!("`{raw}` is not a date (use YYYY-MM-DD)"),
-                false,
-            )
-        })
+        .map_err(|e| ErrorBody::new("bad-args", e.to_string(), false))
 }
 
 /// The byte bound of a preview, as the store's (`PREVIEW_MAX_BYTES`).

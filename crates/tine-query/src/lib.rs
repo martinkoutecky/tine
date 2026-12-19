@@ -61,21 +61,39 @@ pub mod tql;
 #[allow(missing_docs)]
 pub mod view;
 
-use date_token::{is_timestamp_token, DateToken, MAX_DATE_OFFSET_YEARS};
+use date_token::is_timestamp_token;
 pub use date_token::{resolve_date_token, resolve_timestamp_token};
 pub use parse::*;
+use tine_config::date::{JournalFormat, RelativeDate, MAX_DATE_OFFSET_YEARS};
 
-/// The graph index as the language reads it: only to suggest names for an
-/// identifier it does not know.
+/// The graph index as the language reads it: property suggestions and the
+/// graph's journal date format.
 pub trait IndexRead {
     /// Known property keys near `ident`, best first, written as `prop('…')`.
     fn suggestions(&self, ident: &str) -> Vec<String>;
+
+    /// The graph's journal date format, if known.
+    fn journal_format(&self) -> Option<&JournalFormat> {
+        None
+    }
 }
 
 /// No index yet: no suggestions.
 impl IndexRead for () {
     fn suggestions(&self, _ident: &str) -> Vec<String> {
         Vec::new()
+    }
+}
+
+/// Only the graph's journal date format, no suggestions: what an executed
+/// query reads without building the property registry (I-13/I-25).
+impl IndexRead for JournalFormat {
+    fn suggestions(&self, _ident: &str) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn journal_format(&self) -> Option<&JournalFormat> {
+        Some(self)
     }
 }
 

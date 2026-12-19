@@ -7,9 +7,10 @@ it("opens only the published graph before claims arrive on startup and hash chan
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const { setQuickSharePrefix } = await import("./publishedPermalink");
   const pub = testPublishedBackend({
+    "logseq/config.edn": "{:journal/page-title-format \"yyyy-MM-dd Café\"}\n",
     "pages/A.md": "title:: Parent/Child\nalias:: Shared\n\n- Public child",
     "pages/Parent.md": "- Public parent",
-    "pages/Collision.md": "title:: Nov 9th, 2026/\n\n- Ordinary public body",
+    "pages/Collision.md": "title:: 2026-11-09 CAFÉ\n\n- Ordinary public body",
     "journals/2026_11_09.md": "- Journal public body",
   });
   const unrelated = testPublishedBackend({
@@ -46,7 +47,7 @@ it("opens only the published graph before claims arrive on startup and hash chan
       window.dispatchEvent(new Event("hashchange"));
       await vi.waitFor(() => expect(read).toHaveBeenCalledWith(name));
     };
-    for (const [page, body] of [["Nov 9th, 2026", "Journal public body"], ["Nov 9th, 2026/", "Ordinary public body"]]) {
+    for (const [page, body] of [["2026-11-09 Café", "Journal public body"], ["2026-11-09 CAFÉ", "Ordinary public body"]]) {
       await visit(page);
       await vi.waitFor(() => expect(host.textContent).toContain(body));
       expect(location.hash).toBe(prefix + "/page/" + encodeURIComponent(page));

@@ -573,8 +573,14 @@ fn d18_conversion_and_agenda_keep_the_previous_answers() {
                     &ExecutionContext::none(),
                 ));
                 let converted = &parsed.og_hint.unwrap().rewrites[0].query;
-                let printed =
-                    query_print(converted, &parsed.view, PrintDialect::Tql, false).unwrap();
+                let printed = query_print(
+                    converted,
+                    &parsed.view,
+                    PrintDialect::Tql,
+                    false,
+                    &tine_config::date::JournalFormat::default(),
+                )
+                .unwrap();
                 assert_eq!(
                     before,
                     block_lines(&run_text(&fixture.graph, &printed, QueryDialect::Tql)),
@@ -884,7 +890,14 @@ fn all_page_tags_round_trips_through_tql() {
             "{source}"
         );
         for dialect in [PrintDialect::Tql, PrintDialect::TqlMacro] {
-            let printed = query_print(&query, &view, dialect, false).expect("printable");
+            let printed = query_print(
+                &query,
+                &view,
+                dialect,
+                false,
+                &tine_config::date::JournalFormat::default(),
+            )
+            .expect("printable");
             let (again, _) = parse_query_text(&printed, QueryDialect::Tql, today);
             assert!(!again.is_invalid(), "{printed}: {:?}", again.diagnostics);
             assert_eq!(again.anchor, query.anchor, "{printed}");
@@ -1205,8 +1218,9 @@ fn a_relative_date_query_answers_for_the_execution_day_across_a_rollover() {
         month: 9,
         day: 5,
     };
-    let before = tine_query::resolve_for_execution(&query, &context, thursday);
-    let after = tine_query::resolve_for_execution(&query, &context, friday);
+    let fmt = tine_config::date::JournalFormat::default();
+    let before = tine_query::resolve_for_execution(&query, &context, thursday, &fmt);
+    let after = tine_query::resolve_for_execution(&query, &context, friday, &fmt);
     assert_eq!(before.today(), thursday);
     assert_eq!(after.today(), friday);
     assert_ne!(before.query().filter, after.query().filter);

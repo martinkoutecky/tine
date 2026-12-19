@@ -1,4 +1,4 @@
-use crate::claims::{claim_lookup, written_lookup, Claims, PhysicalClaims};
+use crate::claims::{text_lookup, Claims, PhysicalClaims};
 use crate::identity::{Day, FileId, PageEntry, PageId, PageKind};
 use crate::name_claims::OrdinaryClaims;
 use crate::target::Inventory;
@@ -136,7 +136,7 @@ impl Claims {
 
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
-        let lookup = claim_lookup(self.format(), name, PageKind::from_journal(journal));
+        let lookup = text_lookup(self.format(), name, Some(PageKind::from_journal(journal)));
         Inventory::new(self)
             .resolve_lookup(&lookup, name, journal)
             .to_wire_in(self)
@@ -396,7 +396,7 @@ pub struct WrittenTarget {
 fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::written_name_request();
-    let lookup = written_lookup(claims.format(), text);
+    let lookup = text_lookup(claims.format(), text, None);
     let target = Inventory::new(claims).resolve_lookup(&lookup, text, lookup.day.is_some());
     let opened = target.opened_entry(claims);
     let title = opened

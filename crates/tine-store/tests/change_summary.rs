@@ -376,6 +376,7 @@ pub(super) fn query_cases() -> Vec<(
             &parsed.query,
             &Default::default(),
             tine_config::date::JournalDate::today(),
+            &tine_config::date::JournalFormat::default(),
         );
         assert!(
             !resolved.query().is_invalid(),

@@ -79,7 +79,7 @@ impl<'g> Inventory<'g> {
                 }
             }
             Origin::Written(text) | Origin::CliHandle(text) => {
-                if let Some(date) = self.claims.format().parse_written(key_boundary(text)) {
+                if let Some(date) = self.claims.format().parse_written(text) {
                     let day = Day::from_date(date);
                     if let Some(entry) = self
                         .indexed
@@ -243,13 +243,6 @@ impl<'g> Inventory<'g> {
         self.resolve(&crate::identity::written(title))
     }
 
-    fn parse_date_spelling(&self, name: &str) -> Option<JournalDate> {
-        name.bytes()
-            .any(|b| b.is_ascii_digit())
-            .then(|| self.claims.format().parse_stem(name))
-            .flatten()
-    }
-
     /// What a `[[name]]` link opens in this captured view: derived from the
     /// single owner resolve (`resolve(&written(name))`), preserving a safe
     /// opening spelling when an absent day's title is masked by another file.
@@ -301,6 +294,7 @@ impl<'g> Inventory<'g> {
     }
 
     fn build_row(&self, subject: Subject<'g>, enrich: bool) -> Row {
+        let fmt = self.claims.format();
         let mut row = match subject {
             Subject::Physical(entry) => {
                 let choice = match entry.rel_path.as_ref() {
@@ -338,7 +332,7 @@ impl<'g> Inventory<'g> {
                 Row::new(spelling.to_owned(), target, is_journal, day)
             }
             Subject::Named(name) => {
-                let day = self.parse_date_spelling(name).map(Day::from_date);
+                let day = fmt.parse_written(name).map(Day::from_date);
                 let addr = if day.is_some() {
                     crate::identity::persisted_journal(name)
                 } else {
@@ -355,7 +349,7 @@ impl<'g> Inventory<'g> {
                             .date(key.as_str())
                             .and_then(|ord| Day::from_ordinal(ord).ok())
                     })
-                    .or_else(|| self.parse_date_spelling(spelling).map(Day::from_date));
+                    .or_else(|| fmt.parse_written(spelling).map(Day::from_date));
                 let display = resolved_day.map_or_else(
                     || spelling.to_owned(),
                     |d| self.claims.format().title(d.date()),
@@ -380,7 +374,7 @@ impl<'g> Inventory<'g> {
                 spelling,
                 namespace_parent,
             } => {
-                let parsed_day = self.parse_date_spelling(spelling).map(Day::from_date);
+                let parsed_day = fmt.parse_written(spelling).map(Day::from_date);
                 let (display_name, opening_name) = match parsed_day {
                     Some(d) => {
                         let title = self.claims.format().title(d.date());
@@ -469,7 +463,7 @@ impl<'g> Inventory<'g> {
                         is_journal: p.kind == PageKind::Journal,
                     })
                     .unwrap_or_else(|| {
-                        let day = self.parse_date_spelling(prefix);
+                        let day = self.claims.format().parse_written(prefix);
                         LinkDestination {
                             name: day.map_or_else(
                                 || prefix.to_owned(),
@@ -544,11 +538,7 @@ impl<'g> Inventory<'g> {
                 self.single_owner_target(target)
             }
             Operation::CliWriteOrCreate { name } => {
-                let mut target = self.resolve(&crate::identity::persisted_page(name));
-                if target.is_absent() && self.claims.format().absent_link_is_journal(name) {
-                    target = self.resolve(&crate::identity::persisted_journal(name));
-                }
-                self.single_owner_target(target)
+                self.single_owner_target(self.resolve(&crate::identity::persisted_page(name)))
             }
             Operation::CliRead { name } => {
                 let target = self.resolve_page_or_journal(name);

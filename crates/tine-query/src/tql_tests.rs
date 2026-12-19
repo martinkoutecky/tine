@@ -1381,8 +1381,12 @@ fn advanced_next_query_prints_query_text_that_reads_back() {
         &(),
     );
     // An advanced source lowers against the execution's day.
-    let resolved =
-        crate::resolve_for_execution(&advanced, &crate::ir::ExecutionContext::none(), today);
+    let resolved = crate::resolve_for_execution(
+        &advanced,
+        &crate::ir::ExecutionContext::none(),
+        today,
+        &tine_config::date::JournalFormat::default(),
+    );
     let advanced = resolved.query();
     assert!(!advanced.is_invalid(), "{:?}", advanced.diagnostics);
     let printed = crate::print::print_tql(advanced);
