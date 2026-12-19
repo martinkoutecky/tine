@@ -14,6 +14,7 @@ use tine_store::WriteEngine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
+use tine_base::property_key::normalized_property_key_eq;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Target};
 use tine_store::{
@@ -24,7 +25,6 @@ use tine_text::authored::IdOperand;
 use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
-use tine_base::property_key::normalized_property_key_eq;
 
 use crate::claimants::{resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
