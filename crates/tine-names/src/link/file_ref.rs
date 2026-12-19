@@ -40,10 +40,12 @@ impl FileReference {
 /// or `[[file:…][label]]`) through `format`. Returns `None` for any link
 /// without a `file:` path or with an empty stem. Cost O(link bytes).
 pub fn file_reference(link: &str, format: FileNameFormat) -> Option<FileReference> {
-    let body = link
-        .get(2..link.len().saturating_sub(2))?
-        .strip_prefix("file:")?;
-    let path = &body[..body.find("][").unwrap_or(body.len())];
+    let inner = link.get(2..link.len().saturating_sub(2))?;
+    let target = &inner[..inner.find("][").unwrap_or(inner.len())];
+    let path = target.strip_prefix("file:")?;
+    if super::is_ambiguous_drive(target) {
+        return None;
+    }
     let slash = path.rfind('/').map_or(0, |at| at + 1);
     let file = &path[slash..];
     let stem_len = file.rfind('.').unwrap_or(file.len());

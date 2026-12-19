@@ -2014,29 +2014,18 @@ impl Store {
     /// unclaimed (an owner before its first publication, an unreadable file)
     /// answers with its own read or read error, never an empty day.
     pub fn page_named(&self, address: &Address<'_>) -> Result<Option<PageRead>, StoreError> {
-        let probe_listing = || -> Result<(Option<PageRead>, bool), StoreError> {
-            let format = self.graph.current_journal_format();
-            let config = || self.graph.current_config();
-            let discover = |name: &str, kind: PageKind| self.graph.find_claimants(name, kind);
-            let provisional = tine_names::Listing::new(&format, &config, &discover).probe(address);
-            let read = match provisional.file() {
-                Some(id) => match self.page(id) {
-                    Ok(read) => Some(read),
-                    Err(StoreError::NotFound(_)) => None,
-                    Err(error) => return Err(error),
-                },
-                None => None,
-            };
-            Ok((
-                read,
-                provisional.asks_journal() && !provisional.is_inconclusive(),
-            ))
+        let listed_read = |probe: &tine_names::Provisional| match probe.file() {
+            Some(id) => match self.page(id) {
+                Ok(read) => Ok(Some(read)),
+                Err(StoreError::NotFound(_)) => Ok(None),
+                Err(error) => Err(error),
+            },
+            None => Ok(None),
         };
         if matches!(*self.load.status.lock().unwrap(), LoadStatus::Loading) {
-            let (read, journal) = probe_listing()?;
-            // Journal/date-page fallback claimants are files only (BqbeQ);
-            // a served checkpoint answers an unclaimed day itself.
-            if read.is_some() || (journal && self.first_view_pending()) {
+            let probe = self.listing(address);
+            let read = listed_read(&probe)?;
+            if read.is_some() || self.day_before_view(&probe) {
                 return Ok(read);
             }
         }
@@ -2045,7 +2034,7 @@ impl Store {
         let id = loop {
             let view = match self.whole_graph() {
                 Ok(view) => view,
-                Err(LoadError::Failed { .. }) => return Ok(probe_listing()?.0),
+                Err(LoadError::Failed { .. }) => return listed_read(&self.listing(address)),
                 Err(LoadError::Closed) => return Err(StoreError::Closed),
             };
             let target = view.names().resolve(address);
@@ -2066,6 +2055,39 @@ impl Store {
             Err(StoreError::NotFound(_)) => Ok(None),
             Err(error) => Err(error),
         }
+    }
+
+    /// The file-name listing's answer for `address`, in the index's claimant
+    /// order: what a read before the first view, or after a failed parse,
+    /// sees. One listing of the matching files; no page read.
+    fn listing(&self, address: &Address<'_>) -> tine_names::Provisional {
+        let format = self.graph.current_journal_format();
+        let config = || self.graph.current_config();
+        let discover = |name: &str, kind: PageKind| self.graph.find_claimants(name, kind);
+        tine_names::Listing::new(&format, &config, &discover).probe(address)
+    }
+
+    /// Whether the listing settles a journal request while no view exists:
+    /// a day is claimed by files only (no alias resolves a day, BqbeQ), so
+    /// the listing is its answer then; a served checkpoint answers it itself.
+    fn day_before_view(&self, probe: &tine_names::Provisional) -> bool {
+        probe.asks_journal() && !probe.is_inconclusive() && self.first_view_pending()
+    }
+
+    /// Before the first view, the file a journal day no file claims would be
+    /// created as ([`Self::day_file_or_proposal`]); `None` once a view exists
+    /// (it answers), for a claimed day, or for a request that is no day.
+    /// Cost: O(1) when a view exists or the request names no day; before the
+    /// first view for a day request, one listing with zero page reads.
+    pub fn absent_day_before_view(&self, address: &Address<'_>) -> Option<PageId> {
+        if !self.first_view_pending() {
+            return None;
+        }
+        tine_names::requested_day(&self.graph.current_journal_format(), address)?;
+        let probe = self.listing(address);
+        (probe.file().is_none() && self.day_before_view(&probe))
+            .then(|| probe.day().map(|day| self.day_file_or_proposal(day)))
+            .flatten()
     }
 
     /// Wait without a timeout for the initial parse (or close), then acquire

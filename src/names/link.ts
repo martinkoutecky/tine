@@ -5,18 +5,11 @@
 // `AssetName` and passes browser URL-parser facts where needed.
 import {
   link_anchor_route,
-  link_asset_destination,
   link_browser_handoff,
-  link_external_pdf_path,
-  link_file_path_url,
-  link_file_target,
   link_has_web_prefix,
   link_media_http_allowed,
   link_preview_resource,
-  link_published_asset_url,
   link_refused_scheme,
-  link_relative_pdf_url,
-  link_resolve_file,
   link_scheme_name,
   link_scheme_prefix_bytes,
   local_target_json,
@@ -50,23 +43,23 @@ export type LocalRoute =
 
 export type LocalPdf =
   | { kind: "asset_reader"; name: AssetName; label: string; page?: number }
-  | { kind: "outside_reader"; fallback: AssetName; label: string; page?: number }
-  | { kind: "outside_reader"; fallback: null };
+  | { kind: "outside_reader"; path?: string; fallback: AssetName; label?: string; page?: number }
+  | { kind: "outside_reader"; path?: string; fallback: null; label?: string; page?: number };
 
 export type MediaSource = { asset: AssetName; web?: never } | { web: string; asset?: never } | null;
 
 export interface LocalTarget {
+  dest: string;
+  decision: AnchorDecision;
   route: LocalRoute;
   pdf: LocalPdf | null;
 }
 
-/** The parser's link node's `url`, or the text of a macro argument, raw HTML
- * attribute or page icon value. */
-export type LocalDestination = { url: Url } | { text: string };
+/** The parser's link node's `url` (with optional source `full` slice), or the
+ * text of a macro argument, raw HTML attribute or page icon value. */
+export type LocalDestination = { url: Url; full?: string } | { text: string };
 
-export type FileLinkTarget =
-  | { kind: "graph"; path: string }
-  | { kind: "outside"; reason: "absolute" | "escapes"; path: string };
+export type LocalFileRoute = Extract<LocalRoute, { kind: "graph_file" | "outside_file" | "drive" }>;
 
 export type AnchorDecision = "relative" | "web" | "mail" | "file" | "drive" | "defer" | "drop";
 
@@ -91,14 +84,25 @@ export function mediaSource(route: LocalRoute): MediaSource {
   return route.kind === "attachment" ? { asset: route.name } : route.kind === "web" ? { web: route.url } : null;
 }
 
-/** Classify a destination through `tine_names::link::classify`. Pure, O(bytes). */
-export function localTarget(destination: LocalDestination, origin: LocalTargetOrigin): LocalTarget {
+/** Format a parsed `Url` (and optional source `full` slice) through
+ * `tine_names::link::link_destination`. Pure, O(bytes). */
+export function linkDestination(url: Url, full?: string): string {
+  if (url.type !== "complex") return url.v;
+  return local_target_json(9, full ?? "", url.protocol ?? undefined, url.link ?? undefined, 0);
+}
+
+/** Classify a destination through `tine_names::link::classify_in`. Pure, O(bytes). */
+export function localTarget(destination: LocalDestination, origin: LocalTargetOrigin, root?: string): LocalTarget {
   const at = ORIGINS.indexOf(origin);
+  const r = root || undefined;
   const json = "text" in destination
-    ? local_target_json(0, destination.text, undefined, undefined, at)
+    ? local_target_json(0, destination.text, r, undefined, at)
     : destination.url.type === "complex"
-      ? local_target_json(URL_TYPES.indexOf("complex"), "", destination.url.protocol, destination.url.link, at)
-      : local_target_json(URL_TYPES.indexOf(destination.url.type), destination.url.v, undefined, undefined, at);
+      ? local_target_json(
+          URL_TYPES.indexOf("complex"), destination.full ?? "", destination.url.protocol ?? undefined,
+          destination.url.link ?? undefined, at,
+        )
+      : local_target_json(URL_TYPES.indexOf(destination.url.type), destination.url.v, r, undefined, at);
   const answer = JSON.parse(json) as LocalTarget | null;
   if (answer === null) throw new Error(`local target: unreadable destination for ${origin}`);
   return answer;
@@ -120,7 +124,7 @@ export function anchorDecision(dest: string): AnchorDecision { return ROUTES[lin
 export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }
 export function anchorKeepsHref(decision: AnchorDecision): boolean { return decision === "relative" || decision === "web" || decision === "mail"; }
 export function previewResourceDecision(dest: string): "local-candidate" | "browser" | "drop" { return PREVIEWS[link_preview_resource(head(dest))]; }
-export function assetDestination(name: string): string { return link_asset_destination(name); }
+export function assetDestination(name: string): string { return local_target_json(11, name, undefined, undefined, 0); }
 export function webUrlPrefix(dest: string): boolean { return link_has_web_prefix(dest); }
 
 /** Media-macro HTTP(S) URL admission: browser supplies URL parse facts, Rust decides. */
@@ -161,35 +165,23 @@ export function rawHtmlLocalImagePath(src: string): string | null {
   return route.kind === "drive" || route.kind === "outside_file" ? route.path : null;
 }
 
-/** Classify a graph-relative or outside local file link (owned in Rust). */
-export function classifyFileLink(dest: string): FileLinkTarget | null {
-  const raw = link_file_target(dest);
-  if (!raw) return null;
-  const path = raw.slice(1);
-  if (raw[0] === "g") return { kind: "graph", path };
-  return { kind: "outside", reason: raw[0] === "a" ? "absolute" : "escapes", path };
-}
-
-/** Resolve a local file target against a graph root (owned in Rust). */
-export const resolveFileTarget = (target: FileLinkTarget, root: string): string =>
-  link_resolve_file(target.kind === "graph" ? "graph" : target.reason, target.path, root);
+/** Resolve a local file route against a graph root (owned in Rust). */
+export const resolveFileTarget = (route: LocalFileRoute, root: string): string =>
+  local_target_json(
+    13,
+    route.path,
+    route.kind === "graph_file" ? "graph" : route.kind === "drive" ? "drive" : route.reason,
+    root,
+    0,
+  );
 
 /** Turn a resolved local/UNC path into a `file:` URL (owned in Rust). */
-export const filePathUrl = (path: string): string => link_file_path_url(path);
-
-/** Classify an absolute `file://` PDF URL (owned in Rust). */
-export function classifyExternalPdf(dest: string): { kind: "pdf"; path: string } | { kind: "other" } {
-  const path = link_external_pdf_path(dest);
-  return path ? { kind: "pdf", path } : { kind: "other" };
-}
-
-/** Resolve a relative PDF file target into an absolute `file:` URL (owned in Rust). */
-export const resolveRelativePdfUrl = (dest: string, target: FileLinkTarget, root: string): string | null =>
-  link_relative_pdf_url(dest, target.kind === "outside" && target.reason === "absolute", target.path, root) ?? null;
+export const filePathUrl = (path: string): string => local_target_json(10, path, undefined, undefined, 0);
 
 /** Whether a PDF viewer filename routes through the outside-file reader. */
 export const isExternalPdf = (filename: string): boolean =>
   anchorDecision(filename) === "file" && !/^\s/.test(filename);
 
 /** Published browser asset URL (`../assets/<encoded>`), owned in Rust. */
-export const publishedAssetUrl = (name: string): string | null => link_published_asset_url(name) ?? null;
+export const publishedAssetUrl = (name: string): string | null =>
+  local_target_json(12, name, undefined, undefined, 0) || null;

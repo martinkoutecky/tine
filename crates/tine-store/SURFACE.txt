@@ -240,6 +240,11 @@ fn store::Store::may_carry_vcs_markers
 fn store::Store::open_read
 fn store::Store::page
 fn store::Store::page_named
+# Index unit (33 -> 34): pre-view unclaimed day id from the store's own listing
+# rule (replaces `tine_ops::journals::absent_journal_id` and `view_at_hand`).
+# `Store::page_named` reads file bytes and returns `None` for any absent name;
+# it cannot return the proposed day id without re-parsing the date outside the store.
+fn store::Store::absent_day_before_view
 # Browser core slice 4a reads a physical document held by this view.
 # Store::page cannot take a view parameter: it validates and reads live files.
 fn store::WholeGraph::page

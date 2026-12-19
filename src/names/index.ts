@@ -7,12 +7,11 @@ export { highlight, highlightAssetOrName } from "./highlight";
 export { namespaceAncestors, namespaceTree, type NamespaceNode } from "./namespace";
 export { hasTagMember, tagMemberKey, tags, type TagMembers } from "./tags";
 export {
-  DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, classifyExternalPdf,
-  classifyFileLink, filePathUrl, iconName, isExternalPdf, isSchemeLess, linkScheme, localTarget,
-  mediaHttpUrl, mediaSource, previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
-  refusedLinkScheme, rememberableLinkScheme, resolveFileTarget, resolveRelativePdfUrl,
-  verifyBrowserHandoff, webUrlPrefix,
-  type AnchorDecision, type AssetName, type FileLinkTarget, type LocalDestination,
+  DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, filePathUrl, iconName,
+  isExternalPdf, isSchemeLess, linkDestination, linkScheme, localTarget, mediaHttpUrl, mediaSource,
+  previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath, refusedLinkScheme,
+  rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webUrlPrefix,
+  type AnchorDecision, type AssetName, type LocalDestination, type LocalFileRoute,
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
 } from "./link";
 export {

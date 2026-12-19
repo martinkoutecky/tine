@@ -44,10 +44,12 @@ fn reference_route(dest: &str) -> SchemeRoute {
     let Some(scheme) = reference_prefix(dest, false) else {
         return match reference_prefix(dest, true) {
             Some(s) if refused_scheme(&s) => SchemeRoute::Drop,
+            _ if is_ambiguous_drive(dest) => SchemeRoute::Drop,
             _ => SchemeRoute::Relative,
         };
     };
     match scheme.as_str() {
+        "" if is_ambiguous_drive(dest) => SchemeRoute::Drop,
         "" => SchemeRoute::Drive,
         s if refused_scheme(s) => SchemeRoute::Drop,
         "http" | "https" => SchemeRoute::Web,
@@ -57,13 +59,21 @@ fn reference_route(dest: &str) -> SchemeRoute {
                 .get(..5)
                 .is_some_and(|p| p.eq_ignore_ascii_case("file:")) =>
         {
-            SchemeRoute::File
+            if is_ambiguous_drive(dest) {
+                SchemeRoute::Drop
+            } else {
+                SchemeRoute::File
+            }
         }
+        "file" if is_ambiguous_drive(dest) => SchemeRoute::Drop,
         _ => SchemeRoute::Defer(scheme),
     }
 }
 
 fn reference_preview(dest: &str) -> PreviewResource {
+    if is_ambiguous_drive(dest) {
+        return PreviewResource::Drop;
+    }
     match reference_prefix(dest, true).as_deref() {
         None | Some("") | Some("file") => PreviewResource::LocalCandidate,
         Some("http" | "https" | "data") => PreviewResource::Browser,
@@ -278,7 +288,13 @@ fn export_url_golden_answers() {
         ),
         ("docs/a:b", Some("docs/a:b"), Some("docs/a:b")),
         ("?q=a:b", Some("?q=a:b"), Some("?q=a:b")),
-        ("a%3Ab", Some("a%3Ab"), Some("a%3Ab")),
+        ("foo%3Abar", Some("foo%3Abar"), Some("foo%3Abar")),
+        ("a%3Ab", None, None),
+        ("C%3Adocs/note.txt", None, None),
+        ("/C:docs/note.txt", None, None),
+        ("%2FC:docs/note.txt", None, None),
+        ("//C:docs/note.txt", None, None),
+        ("\\C:docs\\note.txt", None, None),
         (
             "assets/x%ZZ.png",
             Some("assets/x%ZZ.png"),

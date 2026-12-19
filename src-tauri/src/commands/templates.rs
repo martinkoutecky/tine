@@ -1,11 +1,11 @@
-//! Early answers for an empty today's daily template (BqbeQ): the configured
-//! template and the absent day's file id, without waiting for the graph-wide
-//! parse when the graph's files settle them.
-use super::{GraphSlot, PageKind, ResolvedWire, StoreError, WholeGraph};
-use std::sync::atomic::{AtomicBool, Ordering};
+//! Template listing commands: the picker (`None`) reads the served view, while
+//! a named lookup (`Some(name)`, used for the daily journal template and
+//! Settings "Edit") waits for `Publication::Ready` so disk wins over a stale
+//! launch checkpoint.
+use super::{GraphSlot, Publication};
 use std::sync::Arc;
 use tine_core::model::TemplateDto;
-use tine_ops::templates::{named_template_from_files, view_templates, NamedTemplate};
+use tine_ops::templates::view_templates;
 
 /// Names only, in discovery order. Same fallible graph load as the full listing.
 #[tine_interface::command]
@@ -15,130 +15,170 @@ pub(crate) async fn list_template_names(
     super::off_ui_graph_read(&state, |_, view| Ok(view.template_names())).await
 }
 
-/// All insertion DTOs, or the first template with the exact given name.
+/// All insertion DTOs (`Publication::Served`), or the first template with the
+/// exact given name (`Publication::Ready`).
 #[tine_interface::command]
-pub(crate) async fn list_templates(
+pub(crate) async fn list_templates<R: tauri::Runtime>(
     name: Option<String>,
-    state: super::GraphContext<'_>,
+    state: super::GraphContext<'_, R>,
 ) -> Result<Vec<TemplateDto>, String> {
-    let Some(name) = name else {
-        return super::off_ui_graph_read(&state, |_, view| Ok(view_templates(&view, None))).await;
-    };
-    named_template(super::slot_for_context(&state)?, name).await
+    templates(super::slot_for_context(&state)?, name).await
 }
 
-/// Whether this binding's launch warm already holds a graph view (a served
-/// launch checkpoint or the loaded graph; `graph::warm_cache_async` sets it
-/// once `whole_graph` returned). The early file answers stand down then: the
-/// view answers at once. Before it flips, the named-template race below still
-/// lets an arriving view stop the file lookup.
-fn view_at_hand(slot: &GraphSlot) -> bool {
-    slot.warm_done.load(Ordering::Acquire)
-}
-
-/// A journal day no file claims is absent at its configured id
-/// (`absent_journal_id`); `None` leaves the answer to the graph.
-pub(super) fn early_absent_journal(
-    slot: &GraphSlot,
-    name: &str,
-    kind: PageKind,
-) -> Option<Result<ResolvedWire, String>> {
-    if kind != PageKind::Journal || view_at_hand(slot) {
-        return None;
-    }
-    match tine_ops::journals::absent_journal_id(&slot.store, name) {
-        Ok(Some(id)) => Some(Ok(ResolvedWire::Absent { id: id.to_string() })),
-        Err(StoreError::Closed) => Some(Err("graph load failed: Closed".to_owned())),
-        // Claimed, not a day, or a read error: the graph-wide answer decides.
-        Ok(None) | Err(_) => None,
-    }
-}
-
-/// The template graph-wide discovery picks for `name` (at most one). The file
-/// lookup and the graph wait run side by side on the blocking pool and the
-/// first usable answer wins: a graph view (already loaded, or a served launch
-/// checkpoint) answers at once and stops the file lookup between files; a
-/// settled file answer returns without the graph, whose wait then ends with
-/// the load. With a view already at hand only the graph answers. Cost: see
-/// `named_template_from_files`.
-pub(super) async fn named_template(
+pub(super) async fn templates(
     slot: Arc<GraphSlot>,
-    name: String,
+    name: Option<String>,
 ) -> Result<Vec<TemplateDto>, String> {
-    enum First {
-        Graph(Result<WholeGraph, tine_store::LoadError>),
-        Files(std::io::Result<NamedTemplate>),
-    }
-    let files = !view_at_hand(&slot);
-    let arrived = Arc::new(AtomicBool::new(false));
-    let (send, answers) = std::sync::mpsc::channel();
-    {
-        let (slot, arrived, send) = (Arc::clone(&slot), Arc::clone(&arrived), send.clone());
-        tauri::async_runtime::spawn_blocking(move || {
-            let view = slot.store.whole_graph();
-            arrived.store(true, Ordering::Release);
-            let _ = send.send(First::Graph(view));
-        });
-    }
-    if files {
-        let wanted = name.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            let stop = || arrived.load(Ordering::Acquire);
-            let _ = send.send(First::Files(named_template_from_files(
-                &slot.store,
-                &wanted,
-                stop,
-            )));
-        });
-    }
-    tauri::async_runtime::spawn_blocking(move || loop {
-        match answers.recv() {
-            Ok(First::Graph(view)) => {
-                let view = view.map_err(|e| format!("graph load failed: {e:?}"))?;
-                return Ok(view_templates(&view, Some(&name)));
-            }
-            Ok(First::Files(Ok(NamedTemplate::Settled(found)))) => {
-                return Ok(found.into_iter().collect())
-            }
-            // Unsettled, or a read error (a closed store also ends the graph
-            // wait): the graph answers.
-            Ok(First::Files(_)) => continue,
-            Err(_) => return Err("template lookup ended without an answer".to_owned()),
-        }
+    let at = if name.is_some() {
+        Publication::Ready
+    } else {
+        Publication::Served
+    };
+    super::off_ui_slot_read(slot, at, move |_, view| {
+        Ok(view_templates(&view, name.as_deref()))
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+    use std::time::Duration;
+    use tine_store::{CheckpointWrite, OpenOptions, Store, WatchMode};
 
-    /// BqbeQ: the early absent-day answer runs only until the launch warm
-    /// holds a view (a served launch checkpoint answers at once).
-    #[test]
-    fn the_early_absent_day_answer_stands_down_once_a_view_is_at_hand() {
+    fn make_graph(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        for area in ["pages", "journals", "logseq"] {
-            std::fs::create_dir_all(root.join(area)).unwrap();
+        let root = dir.path().join("graph");
+        for sub in ["pages", "journals", "logseq"] {
+            std::fs::create_dir_all(root.join(sub)).unwrap();
         }
-        std::fs::write(root.join("pages/A.md"), "- a\n").unwrap();
-        std::fs::write(root.join(".tine-test-pause-load"), "").unwrap();
-        let store = tine_store::Store::open(root, Default::default()).unwrap().0;
-        let slot = GraphSlot::new(store, root.to_path_buf());
-        let today = tine_config::date::JournalDate::today().title();
-        assert!(matches!(
-            early_absent_journal(&slot, &today, PageKind::Journal),
-            Some(Ok(ResolvedWire::Absent { .. }))
-        ));
-        assert!(early_absent_journal(&slot, "A", PageKind::Page).is_none());
-        slot.warm_done.store(true, Ordering::Release);
-        assert!(
-            early_absent_journal(&slot, &today, PageKind::Journal).is_none(),
-            "with a view at hand the graph answers"
-        );
-        std::fs::remove_file(root.join(".tine-test-pause-load")).unwrap();
-        slot.store.close();
+        std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
+        for (rel, text) in files {
+            let path = root.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        dir
+    }
+
+    fn slot_for(root: &Path, checkpoint: Option<std::path::PathBuf>) -> Arc<GraphSlot> {
+        let opts = OpenOptions {
+            watch: WatchMode::Poll,
+            launch_checkpoint: checkpoint,
+            ..Default::default()
+        };
+        let (store, _, _) = Store::open(root, opts).unwrap();
+        Arc::new(GraphSlot::new(store, root.to_path_buf()))
+    }
+
+    #[test]
+    fn warm_named_template_waits_for_ready_so_disk_wins_over_checkpoint() {
+        tauri::async_runtime::block_on(async {
+            let dir = make_graph(&[(
+                "pages/Templates.md",
+                "- Daily\n  template:: Daily\n  template-including-parent:: false\n  - OLD body\n",
+            )]);
+            let root = dir.path().join("graph");
+            let ckpt = dir.path().join("launch.bin");
+            {
+                let slot = slot_for(&root, Some(ckpt.clone()));
+                slot.store.whole_graph_reconciled().unwrap();
+                assert!(matches!(
+                    slot.store.write_checkpoint_now(),
+                    Some(CheckpointWrite::Written { .. })
+                ));
+                slot.store.close();
+            }
+            std::thread::sleep(Duration::from_millis(20));
+            std::fs::write(
+                root.join("pages/Templates.md"),
+                "- Daily\n  template:: Daily\n  template-including-parent:: false\n  - NEW body text\n- Added\n  template:: Added\n  template-including-parent:: false\n  - second template\n",
+            )
+            .unwrap();
+            let hold = root.join(".tine-test-pause-launch-diff");
+            std::fs::write(&hold, "").unwrap();
+
+            let slot = slot_for(&root, Some(ckpt));
+            // Checkpoint is served immediately while launch diff is still held.
+            let served = templates(Arc::clone(&slot), None).await.unwrap();
+            assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
+            assert_eq!(served.len(), 1);
+            assert_eq!(served[0].blocks[0].raw, "OLD body");
+
+            let mut edited = Box::pin(templates(Arc::clone(&slot), Some("Daily".into())));
+            let mut added = Box::pin(templates(Arc::clone(&slot), Some("Added".into())));
+            assert!(
+                tokio::time::timeout(Duration::from_millis(120), &mut edited)
+                    .await
+                    .is_err(),
+                "named template must wait for Ready instead of returning stale checkpoint"
+            );
+            assert!(
+                tokio::time::timeout(Duration::from_millis(20), &mut added)
+                    .await
+                    .is_err(),
+                "added template must wait for Ready instead of returning empty from checkpoint"
+            );
+
+            std::fs::remove_file(&hold).unwrap();
+            let edited = edited.await.unwrap();
+            let added = added.await.unwrap();
+            assert_eq!(edited.len(), 1);
+            assert_eq!(edited[0].blocks[0].raw, "NEW body text");
+            assert_eq!(added.len(), 1);
+            assert_eq!(added[0].blocks[0].raw, "second template");
+            slot.store.close();
+        });
+    }
+
+    #[test]
+    fn cold_named_template_waits_for_ready_excludes_stray_and_closed_store_errors() {
+        tauri::async_runtime::block_on(async {
+            let dir = make_graph(&[
+                (
+                    "pages/Daily.md",
+                    "- Daily\n  template:: Daily\n  template-including-parent:: false\n  - disk body\n",
+                ),
+                ("journals/2026_01_02.md", "- canonical\n"),
+                (
+                    "pages/2026_01_02.md",
+                    "- stray\n  template:: StrayOnly\n",
+                ),
+            ]);
+            let root = dir.path().join("graph");
+            let hold = root.join(".tine-test-pause-load");
+            std::fs::write(&hold, "").unwrap();
+
+            let slot = slot_for(&root, None);
+            assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
+
+            let mut pending = Box::pin(templates(Arc::clone(&slot), Some("Daily".into())));
+            assert!(
+                tokio::time::timeout(Duration::from_millis(120), &mut pending)
+                    .await
+                    .is_err(),
+                "cold named template must wait for Ready rather than scan files"
+            );
+            assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
+
+            std::fs::remove_file(&hold).unwrap();
+            let found = pending.await.unwrap();
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].blocks[0].raw, "disk body");
+
+            let stray = templates(Arc::clone(&slot), Some("StrayOnly".into()))
+                .await
+                .unwrap();
+            assert!(stray.is_empty(), "duplicate-day stray must be excluded");
+
+            slot.store.close();
+            assert!(
+                templates(Arc::clone(&slot), Some("Daily".into()))
+                    .await
+                    .is_err(),
+                "closed store must return Err"
+            );
+        });
     }
 }

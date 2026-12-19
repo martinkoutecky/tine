@@ -57,6 +57,7 @@ async function loadHarness(
   const events: string[] = [];
   let meta: GraphMeta | null = null;
   const api = {
+    graphBindingGeneration: () => 1,
     inspectGraphAccess: vi.fn(async () => access),
     approveExternalAssets: vi.fn(async () => {}),
     confirm: vi.fn(async () => confirm),
@@ -165,6 +166,9 @@ async function loadHarness(
     installRenameRefreshHandler: vi.fn(),
     favoritesArrangementPage: vi.fn(), favoritesArrangementBlocks: vi.fn(),
     createPage,
+    CreatePageRefusal: class CreatePageRefusal extends Error { constructor(readonly reason: string) { super(reason); } },
+    isDirty: () => false, isSaving: () => false, isConflicted: () => false, isBlockMoving: () => false,
+    loadedPage: () => undefined, mainPages: () => [], node: () => undefined, resolveConflict: vi.fn(async () => true),
     pageFromJournalDay: (answer: JournalDayAnswer) => answer.page,
     journalWorkingPage: (page: PageRead) => page,
     ensurePageLoaded: vi.fn(),
@@ -190,8 +194,9 @@ async function loadHarness(
   vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
-    journalClock: { now: () => new Date() },
+    journalClock: { now: () => new Date(), title: journal?.journalTitle ?? (() => "Jul 10th, 2026") },
     localDayKey,
+    onDayRollover: vi.fn(),
     setJournalFormats: journal ? (title: string | null | undefined) => journal.setJournalTitleFormat(title) : vi.fn(),
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
@@ -205,6 +210,7 @@ async function loadHarness(
   let typing = 0;
   const noteTyping = () => { typing++; };
   vi.doMock("./editorController", () => ({
+    editingId: () => null,
     endEdit: vi.fn(),
     captureTyping: () => {
       const revision = typing;
@@ -600,6 +606,7 @@ describe("default journal template graph bind", () => {
     api.journalDay.mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
     const first = ensureJournalTemplateForDay(new Date());
     const second = ensureJournalTemplateForDay(new Date());
+    await vi.waitFor(() => expect(api.journalDay).toHaveBeenCalledTimes(1));
     finishRead(templateJournal(null));
     expect(await Promise.all([first, second])).toEqual(["ready", "ready"]);
     expect(api.journalDay).toHaveBeenCalledTimes(1); // graph bind reads none; one shared refresh
@@ -607,9 +614,9 @@ describe("default journal template graph bind", () => {
   });
   describe.each(["existing journal", "creation proposal"] as const)("%s", (destination) => {
     it.each([
-      ["before the day read", 0, 0, 0],
-      ["during the day read", 1, 0, 0],
-      ["during the template read", 1, 1, 0],
+      ["before the template read", 0, 0, 0],
+      ["during the template read", 0, 1, 0],
+      ["during the day read", 1, 1, 0],
       ["during variable preparation", 1, 1, 1],
       ["during variable expansion", 1, 1, 1],
     ] as const)("template_across_midnight %s", async (phase, dayReads, templateReads, preparations) => {
@@ -630,14 +637,14 @@ describe("default journal template graph bind", () => {
         vi.setSystemTime(beforeMidnight);
         const [template] = await api.listTemplates();
         api.listTemplates.mockClear();
-        if (phase === "before the day read") rollOver();
-        if (phase === "during the day read") api.journalDay.mockImplementationOnce(async () => {
-          rollOver();
-          return templateJournal(existing);
-        });
+        if (phase === "before the template read") rollOver();
         if (phase === "during the template read") api.listTemplates.mockImplementationOnce(async () => {
           rollOver();
           return [template];
+        });
+        if (phase === "during the day read") api.journalDay.mockImplementationOnce(async () => {
+          rollOver();
+          return templateJournal(existing);
         });
         if (phase === "during variable preparation") prepareTemplateVars.mockImplementationOnce(async () => {
           rollOver();

@@ -89,8 +89,8 @@ describe("batch 11e page identity and journal continuity", () => {
     } finally { mounted.dispose(); uninstallKeys(); vi.unstubAllGlobals(); }
   });
 
-  // GH #811: a failed template step no longer withholds the feed; it is
-  // surfaced and retried while the journals are shown without it.
+  // GH #811: a failed template step never withholds the feed; it is surfaced
+  // via toast while the journals render immediately and retried on next trigger.
   it("shows the feed, surfaces a template read failure and retries the template", async () => {
     setGraphMeta({ root: "/tmp/template-read-failure", default_journal_template: "Daily" } as GraphMeta);
     setDoc({ byId: { old: node("old", "Old feed", "Yesterday") }, pages: [page("Yesterday", "journal", ["old"])], feed: ["Yesterday"] });
@@ -100,16 +100,19 @@ describe("batch 11e page identity and journal continuity", () => {
       source: null, page: { ...journalDto("Today"), blocks: [], id: "journals/today.md", day, proposed: true },
       journal: { day, proposed: true, unreadable: null },
     });
-    vi.spyOn(backend(), "listTemplates").mockResolvedValue([]);
+    vi.spyOn(backend(), "listTemplates").mockResolvedValue([{
+      name: "Daily", page: "Templates", kind: "page",
+      blocks: [{ id: "tpl", raw: "Daily row", collapsed: false, children: [] }],
+    }]);
     const feedRead = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([journalDto("Today", "New feed")]));
     const owner = { graphEpoch: graphEpoch(), isLive: () => true };
     await reloadJournalsFeedFromStart(owner);
     expect(feedRead).toHaveBeenCalledTimes(1);
     expect(feedNames()).toContain("Today");
-    expect(toasts().some((toast) => toast.kind === "error"
-      && toast.message.includes("Couldn't add the journal template") && toast.message.includes("template page unreadable"))).toBe(true);
+    await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
+      && toast.message.includes("Couldn't add the journal template") && toast.message.includes("template page unreadable"))).toBe(true));
     await reloadJournalsFeedFromStart(owner);
-    expect(dayRead).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(dayRead).toHaveBeenCalledTimes(2));
     expect(feedRead).toHaveBeenCalledTimes(2);
     expect(feedNames()).toContain("Today");
   });

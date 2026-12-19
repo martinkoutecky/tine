@@ -609,7 +609,7 @@ export class HostClient {
    * token that no longer holds sends the text stale, so it becomes a conflict),
    * submit due now, and return once the answered version is published. */
   async createPage(name: string, dto: PageDto,
-    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number } } = {}):
+    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number }; requireExpected?: boolean } = {}):
     Promise<{ kind: "created"; key: string; path: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
       | { kind: "refused"; refusal: Refusal | null }> {
     if (options.at && !this.creationSlotMatches(name, options.at.path, true))
@@ -627,7 +627,7 @@ export class HostClient {
       const disk = page.observed?.disk ?? null;
       const expected = options.expected ?? { kind: "no-file" };
       const current = sameToken(disk, expected);
-      if (!current && !options.expected) return { kind: "exists" };
+      if (!current && (!options.expected || options.requireExpected)) return { kind: "exists" };
       // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
       const held = inFileFormat(dto, page.path!);
       this.doc.install(name, { kind: "page", dto: held });

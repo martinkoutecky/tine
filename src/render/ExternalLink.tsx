@@ -37,11 +37,13 @@ export function fileUrlTitle(dest: string): string | undefined {
  *  the default) or always (a caret-followed URL, which stays meaningful across
  *  a graph switch). Resolves when handled; never rejects. */
 export async function openOutboundLink(dest: string, graphScoped = true): Promise<void> {
+  const decision = anchorDecision(dest);
   const scheme = linkScheme(dest);
-  if (scheme === "file") return openFileLink(dest);
+  if (scheme === "file" && decision !== "drop") return openFileLink(dest);
   const owner = ownedWhen(...(graphScoped ? [graphOwner()] : []));
   try {
     if (scheme && refusedLinkScheme(scheme)) throw new Error(`${scheme}: links are never opened`);
+    if (decision === "drop") throw new Error("that link does not name a valid destination");
     if (scheme && rememberableLinkScheme(scheme)) {
       if ((await readOwned(owner, loadLinkSchemeSettings())).kind === "stale") return;
       if (!rememberedLinkSchemes().includes(scheme)) {

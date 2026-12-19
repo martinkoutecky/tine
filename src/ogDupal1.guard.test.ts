@@ -32,11 +32,12 @@ describe("OG-DUPAL1 shared computation owners", () => {
     expect(rawPolicy.native).toBeUndefined();
     expect((rawPolicy.export as Record<string, unknown>)?.denyDataTagAttributes).toBeUndefined();
   });
-  it("F09 I-12: browser URL formatting belongs to render/urlDest.ts", () => {
-    for (const path of ["src/render/inline.tsx", "src/render/renderedText.ts"]) {
-      expect(importsFrom(path, "urlDest", "src/render/urlDest"), `I-12: ${path} must import urlDest from render/urlDest.ts`).toBe(true);
+  it("F09 I-12: link destination formatting belongs to src/names (tine_names::link)", () => {
+    for (const path of ["src/render/inline.tsx", "src/render/renderedText.ts", "src/render/inlineLabel.ts", "src/editor/nearestLink.ts"]) {
       expect(declaresFunction(path, "urlDest"), `I-12: ${path} must not declare its own urlDest`).toBe(false);
     }
+    expect(importsFrom("src/render/renderedText.ts", "linkDestination", "src/names")).toBe(true);
+    expect(importsFrom("src/render/inlineLabel.ts", "linkDestination", "src/names")).toBe(true);
   });
   it("F11 I-12: schema guard mechanics belong to schemaGuards.ts; schemas own diagnostics and plain-text policy", () => {
     for (const path of ["src/plugins/manifest.ts", "src/plugins/settings.ts", "src/plugins/registry.ts", "src/themes/manifest.ts"]) {

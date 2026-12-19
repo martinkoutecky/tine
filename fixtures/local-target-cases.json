@@ -170,14 +170,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](C:%2fdocs%2fnote.pdf)",
-      "owner": "drive:C:/docs/note.pdf",
+      "owner": "fragment:C:%2fdocs%2fnote.pdf",
       "today": {
         "renderer": "open:C:%2fdocs%2fnote.pdf",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -188,14 +188,14 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](C:%2Fdocs%2Fnote.PDF)",
-      "owner": "drive:C:/docs/note.PDF pdf=outside",
+      "owner": "fragment:C:%2Fdocs%2Fnote.PDF",
       "today": {
         "renderer": "open:C:%2Fdocs%2Fnote.PDF",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -224,14 +224,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](C:%5Cdocs%5Cnote.txt)",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "graph-file:C:\\docs\\note.txt",
       "today": {
         "renderer": "graph-file:C:\\docs\\note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -260,14 +260,14 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](C%3A%2Fdocs%2Fnote.pdf)",
-      "owner": "drive:C:/docs/note.pdf pdf=outside",
+      "owner": "fragment:C%3A%2Fdocs%2Fnote.pdf",
       "today": {
         "renderer": "open:C%3A%2Fdocs%2Fnote.pdf",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -278,14 +278,14 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](C:/docs/note.PDF)",
-      "owner": "drive:C:/docs/note.PDF pdf=outside",
+      "owner": "drive:C:/docs/note.PDF",
       "today": {
         "renderer": "open:file:///C:/docs/note.PDF",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive PDF opens the outside reader",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -296,14 +296,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](C://docs/note.txt)",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "drive:C://docs/note.txt",
       "today": {
         "renderer": "open:file:///C://docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -314,14 +314,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "<C://docs/note.txt>",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "drive:C://docs/note.txt",
       "today": {
         "renderer": "open:file:///C://docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -332,14 +332,14 @@
       "format": "org",
       "origin": "org-link",
       "source": "[[C://docs/note.txt][x]]",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "drive:C://docs/note.txt",
       "today": {
         "renderer": "open:file:///C://docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -350,14 +350,14 @@
       "format": "org",
       "origin": "org-bare",
       "source": "[[C://docs/note.txt]]",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "drive:C://docs/note.txt",
       "today": {
         "renderer": "open:file:///C://docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -368,14 +368,14 @@
       "format": "org",
       "origin": "org-bare",
       "source": "<C://docs/note.txt>",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "drive:C://docs/note.txt",
       "today": {
         "renderer": "open:file:///C://docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -404,14 +404,14 @@
       "format": "org",
       "origin": "org-link",
       "source": "[[C:docs/note.txt][x]]",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "refused-malformed",
       "today": {
-        "renderer": "open:file:///C://docs/note.txt",
+        "renderer": "inert",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "parser gives no distinction; as Logseq (C:x arrives as C://x; a drive path is normalized, C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -422,14 +422,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "<C:docs/note.txt>",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "refused-malformed",
       "today": {
-        "renderer": "open:file:///C://docs/note.txt",
+        "renderer": "inert",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "parser gives no distinction; as Logseq (C:x arrives as C://x; a drive path is normalized, C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -440,14 +440,14 @@
       "format": "org",
       "origin": "org-bare",
       "source": "[[C%3A//docs/note.PDF]]",
-      "owner": "drive:C:/docs/note.PDF pdf=outside",
+      "owner": "page:C%3A//docs/note.PDF",
       "today": {
         "renderer": "page:c%3a//docs/note.pdf",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a bare Org drive link is a file, not a page",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -458,14 +458,14 @@
       "format": "org",
       "origin": "org-bare",
       "source": "[[C:/docs/note.txt]]",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "page:C:/docs/note.txt",
       "today": {
         "renderer": "page:c:/docs/note.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a bare Org drive link is a file, not a page",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -476,14 +476,14 @@
       "format": "org",
       "origin": "org-bare",
       "source": "[[%43:%5Cdocs%5Cnote.txt]]",
-      "owner": "drive:C:/docs/note.txt",
+      "owner": "page:%43:%5Cdocs%5Cnote.txt",
       "today": {
         "renderer": "page:%43:%5cdocs%5cnote.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: a bare Org drive link is a file, not a page",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -720,7 +720,7 @@
       "source": "[x](C:assets/note.txt)",
       "owner": "refused-malformed",
       "today": {
-        "renderer": "graph-file:C:assets/note.txt",
+        "renderer": "inert",
         "collector": [
           "note.txt"
         ],
@@ -729,7 +729,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: a drive-relative path (C:x) is refused",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -740,7 +740,7 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](C://assets/note.txt)",
-      "owner": "drive:C:/assets/note.txt",
+      "owner": "drive:C://assets/note.txt",
       "today": {
         "renderer": "open:file:///C://assets/note.txt",
         "collector": [
@@ -751,7 +751,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: a drive path is normalized (C:// to C:/)",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -784,14 +784,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](C%3A%2Fdocs%2Fbad%.txt)",
-      "owner": "drive:C:/docs/bad%.txt",
+      "owner": "graph-file:C%3A%2Fdocs%2Fbad%.txt",
       "today": {
         "renderer": "graph-file:C%3A%2Fdocs%2Fbad%.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "decision 1: bad escapes",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -802,14 +802,14 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](%43:%5Cdocs%5Cbad%ZZ.PDF)",
-      "owner": "drive:C:/docs/bad%ZZ.PDF pdf=outside",
+      "owner": "fragment:%43:%5Cdocs%5Cbad%ZZ.PDF",
       "today": {
         "renderer": "open:%43:%5Cdocs%5Cbad%ZZ.PDF",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "decision 1: bad escapes",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -820,7 +820,7 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](C%3a%5Cassets/bad%.png)",
-      "owner": "drive:C:/assets/bad%.png",
+      "owner": "graph-file:C%3a%5Cassets/bad%.png",
       "today": {
         "renderer": "none",
         "collector": [
@@ -2107,7 +2107,7 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](file:///tmp/a.pdf)",
-      "owner": "outside-absolute:/tmp/a.pdf",
+      "owner": "file-url:file:///tmp/a.pdf",
       "today": {
         "renderer": "open:file:///tmp/a.pdf",
         "collector": [],
@@ -2125,7 +2125,7 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](file:///tmp/a.pdf)",
-      "owner": "outside-absolute:/tmp/a.pdf pdf=outside",
+      "owner": "file-url:file:///tmp/a.pdf pdf=outside",
       "today": {
         "renderer": "outside-pdf:file:///tmp/a.pdf",
         "collector": [],
@@ -2331,14 +2331,14 @@
       "format": "md",
       "origin": "md-link",
       "source": "[x](file:////server/share/a.txt)",
-      "owner": "graph-file:server/share/a.txt",
+      "owner": "file-url:file://server/share/a.txt",
       "today": {
         "renderer": "open:file://server/share/a.txt",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "parser gives no distinction; as Logseq (file:////server and file://server arrive alike, and a Complex file link is its bare path)",
+        "renderer": null,
         "liveness": null,
         "export": null
       }

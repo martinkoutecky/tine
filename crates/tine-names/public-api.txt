@@ -309,6 +309,7 @@ impl core::marker::Copy for tine_names::link::AnchorRoute
 impl core::marker::StructuralPartialEq for tine_names::link::AnchorRoute
 pub enum tine_names::link::Destination<'a>
 pub tine_names::link::Destination::Link
+pub tine_names::link::Destination::Link::full: core::option::Option<&'a str>
 pub tine_names::link::Destination::Link::url: &'a lsdoc::projection::Url
 pub tine_names::link::Destination::Text(&'a str)
 impl<'a> core::clone::Clone for tine_names::link::Destination<'a>
@@ -316,20 +317,6 @@ pub fn tine_names::link::Destination<'a>::clone(&self) -> tine_names::link::Dest
 impl<'a> core::fmt::Debug for tine_names::link::Destination<'a>
 pub fn tine_names::link::Destination<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_names::link::Destination<'a>
-pub enum tine_names::link::FileTarget
-pub tine_names::link::FileTarget::Graph
-pub tine_names::link::FileTarget::Graph::path: alloc::string::String
-pub tine_names::link::FileTarget::Outside
-pub tine_names::link::FileTarget::Outside::path: alloc::string::String
-pub tine_names::link::FileTarget::Outside::reason: tine_names::link::OutsideReason
-impl core::clone::Clone for tine_names::link::FileTarget
-pub fn tine_names::link::FileTarget::clone(&self) -> tine_names::link::FileTarget
-impl core::cmp::Eq for tine_names::link::FileTarget
-impl core::cmp::PartialEq for tine_names::link::FileTarget
-pub fn tine_names::link::FileTarget::eq(&self, &tine_names::link::FileTarget) -> bool
-impl core::fmt::Debug for tine_names::link::FileTarget
-pub fn tine_names::link::FileTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_names::link::FileTarget
 pub enum tine_names::link::Origin
 pub tine_names::link::Origin::HtmlResource
 pub tine_names::link::Origin::ImgMacro
@@ -368,6 +355,7 @@ pub tine_names::link::Pdf::OutsideReader
 pub tine_names::link::Pdf::OutsideReader::fallback: core::option::Option<tine_names::link::AssetName>
 pub tine_names::link::Pdf::OutsideReader::label: alloc::string::String
 pub tine_names::link::Pdf::OutsideReader::page: core::option::Option<u32>
+pub tine_names::link::Pdf::OutsideReader::path: alloc::string::String
 impl core::clone::Clone for tine_names::link::Pdf
 pub fn tine_names::link::Pdf::clone(&self) -> tine_names::link::Pdf
 impl core::cmp::Eq for tine_names::link::Pdf
@@ -376,8 +364,6 @@ pub fn tine_names::link::Pdf::eq(&self, &tine_names::link::Pdf) -> bool
 impl core::fmt::Debug for tine_names::link::Pdf
 pub fn tine_names::link::Pdf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::link::Pdf
-impl serde_core::ser::Serialize for tine_names::link::Pdf
-pub fn tine_names::link::Pdf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_names::link::PreviewResource
 pub tine_names::link::PreviewResource::Browser
 pub tine_names::link::PreviewResource::Drop
@@ -460,8 +446,6 @@ pub fn tine_names::link::AssetName::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::hash::Hash for tine_names::link::AssetName
 pub fn tine_names::link::AssetName::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for tine_names::link::AssetName
-impl serde_core::ser::Serialize for tine_names::link::AssetName
-pub fn tine_names::link::AssetName::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_names::link::ExportUrl<'a>
 impl<'a> tine_names::link::ExportUrl<'a>
 pub fn tine_names::link::ExportUrl<'a>::media(self) -> core::option::Option<&'a str>
@@ -482,6 +466,8 @@ impl core::marker::StructuralPartialEq for tine_names::link::FileReference
 pub struct tine_names::link::Link
 impl tine_names::link::Link
 pub fn tine_names::link::Link::attachment(&self) -> core::option::Option<&tine_names::link::AssetName>
+pub fn tine_names::link::Link::decision(&self) -> tine_names::link::AnchorRoute
+pub fn tine_names::link::Link::dest(&self) -> &str
 pub fn tine_names::link::Link::pdf(&self) -> core::option::Option<&tine_names::link::Pdf>
 pub fn tine_names::link::Link::route(&self) -> &tine_names::link::Route
 pub fn tine_names::link::Link::to_json(&self) -> alloc::string::String
@@ -500,15 +486,15 @@ pub fn tine_names::link::asset_destination(&str) -> alloc::string::String
 pub fn tine_names::link::before_suffix(&str) -> &str
 pub fn tine_names::link::browser_handoff(&str, core::option::Option<&str>, bool, core::option::Option<&str>, bool) -> core::result::Result<(), alloc::string::String>
 pub fn tine_names::link::classify(tine_names::link::Destination<'_>, tine_names::link::Origin) -> tine_names::link::Link
-pub fn tine_names::link::complex_destination(&str, &str) -> alloc::string::String
-pub fn tine_names::link::external_pdf_path(&str) -> core::option::Option<alloc::string::String>
-pub fn tine_names::link::file_link_target(&str) -> core::option::Option<tine_names::link::FileTarget>
+pub fn tine_names::link::classify_in(tine_names::link::Destination<'_>, tine_names::link::Origin, &str) -> tine_names::link::Link
 pub fn tine_names::link::file_path_url(&str) -> alloc::string::String
 pub fn tine_names::link::file_reference(&str, tine_config::FileNameFormat) -> core::option::Option<tine_names::link::FileReference>
 pub fn tine_names::link::has_web_url_prefix(&str) -> bool
 pub fn tine_names::link::html_schemes() -> std::collections::hash::set::HashSet<&'static str>
 pub fn tine_names::link::icon_asset(&str, &str, bool) -> core::option::Option<alloc::string::String>
+pub fn tine_names::link::is_ambiguous_drive(&str) -> bool
 pub fn tine_names::link::is_pdf(&str) -> bool
+pub fn tine_names::link::link_destination(&lsdoc::projection::Url, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_names::link::link_scheme(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::media_http_allowed(&str, &str, bool) -> bool
 pub fn tine_names::link::pdf_asset_file(&str) -> alloc::string::String
@@ -516,7 +502,6 @@ pub fn tine_names::link::percent_decode(&str) -> alloc::string::String
 pub fn tine_names::link::preview_resource(&str) -> tine_names::link::PreviewResource
 pub fn tine_names::link::push_segments<'a>(&mut alloc::vec::Vec<&'a str>, &'a str, bool)
 pub fn tine_names::link::refused_scheme(&str) -> bool
-pub fn tine_names::link::relative_pdf_url_parts(&str, bool, &str, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::resolve_file(&tine_names::link::Route, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::scheme_route(&str) -> tine_names::link::SchemeRoute
 pub mod tine_names::rename
@@ -835,6 +820,7 @@ impl core::marker::StructuralPartialEq for tine_names::target::Proposal
 pub struct tine_names::target::Provisional
 impl tine_names::Provisional
 pub fn tine_names::Provisional::asks_journal(&self) -> bool
+pub fn tine_names::Provisional::day(&self) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::Provisional::file(&self) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_names::Provisional::is_inconclusive(&self) -> bool
 impl core::clone::Clone for tine_names::Provisional
@@ -912,6 +898,7 @@ pub trait tine_names::target::IndexedEntries
 pub fn tine_names::target::IndexedEntries::by_day(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::target::IndexedEntries::by_file(&self, &tine_names::identity::PageId) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::target::propose(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::target::ProposalOp<'_>) -> tine_names::target::Proposal
+pub fn tine_names::target::requested_day(&tine_config::date::JournalFormat, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::target::validate_claimants(&[tine_names::identity::PageId], core::option::Option<&str>) -> core::result::Result<(), tine_names::target::Refusal>
 pub enum tine_names::Deletion<'a>
 pub tine_names::Deletion::ConfirmedJournal
@@ -1412,6 +1399,7 @@ impl core::marker::StructuralPartialEq for tine_names::target::Proposal
 pub struct tine_names::Provisional
 impl tine_names::Provisional
 pub fn tine_names::Provisional::asks_journal(&self) -> bool
+pub fn tine_names::Provisional::day(&self) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::Provisional::file(&self) -> core::option::Option<&tine_names::identity::PageId>
 pub fn tine_names::Provisional::is_inconclusive(&self) -> bool
 impl core::clone::Clone for tine_names::Provisional
@@ -1545,6 +1533,7 @@ pub fn tine_names::persisted_page(&str) -> tine_names::identity::Address<'_>
 pub fn tine_names::propose(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::target::ProposalOp<'_>) -> tine_names::target::Proposal
 pub fn tine_names::read(&tine_names::identity::Address<'_>, &tine_config::date::JournalFormat) -> core::result::Result<tine_names::identity::Identity, tine_names::identity::Invalid>
 pub fn tine_names::read_journal_argument(core::option::Option<&str>, &tine_config::date::JournalFormat, tine_names::identity::Day) -> core::result::Result<tine_names::identity::Day, tine_names::identity::Invalid>
+pub fn tine_names::requested_day(&tine_config::date::JournalFormat, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::Day>
 pub fn tine_names::subject(&tine_names::identity::PageEntry) -> tine_names::identity::Address<'_>
 pub fn tine_names::url_has_origin(&str) -> bool
 pub fn tine_names::validate_claimants(&[tine_names::identity::PageId], core::option::Option<&str>) -> core::result::Result<(), tine_names::target::Refusal>

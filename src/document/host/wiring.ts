@@ -796,7 +796,8 @@ export class CreatePageRefusal extends Error {
  * file is a `conflict` and nothing is written. `bindingGeneration` refuses a
  * text authored for another graph binding. */
 export async function createPage(name: string, dto: PageDto,
-  options: { baseRev?: string | null; bindingGeneration?: number; at?: { path: string; day?: number } } = {}): Promise<{ key: string; rev: string | null }> {
+  options: { baseRev?: string | null; bindingGeneration?: number; at?: { path: string; day?: number };
+    refusedNow?: () => CreatePageRefusalReason | null; requireExpected?: boolean } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -809,17 +810,19 @@ export async function createPage(name: string, dto: PageDto,
   const generation = pageInstanceGeneration(name);
   untombstone(name);
   const expected: DiskToken | undefined = options.baseRev ? { kind: "file", rev: options.baseRev } : undefined;
+  let localRefusal: CreatePageRefusalReason | null = null;
   const finish = beginResultsChange();
   let created: Awaited<ReturnType<HostClient["createPage"]>>;
   try { created = await c.createPage(name, dto, { kinds: [expected ? "replace-page" : "create-page"], expected, at: options.at,
-    refusedNow: () => graphRewriteFrozen() ? "graph-rewrite" : null }); }
+    requireExpected: options.requireExpected,
+    refusedNow: () => (localRefusal = graphRewriteFrozen() ? "graph-rewrite" : (options.refusedNow?.() ?? null)) }); }
   finally { finish(); }
   if (host() !== c) throw new CreatePageRefusal("graph-changed");
   if (created.kind === "exists") throw new Error("conflict");
   if (created.kind === "unpublished") throw new Error(`Couldn't save “${name}” to disk.`);
   if (created.kind === "refused") {
+    if (localRefusal) throw new CreatePageRefusal(localRefusal);
     const refusal = created.refusal;
-    if (refusal === "graph-rewrite") throw new CreatePageRefusal("graph-rewrite");
     if (typeof refusal === "object" && refusal?.reason === "alias") throw new CreatePageRefusal("alias");
     const message = refusal ? refusalMessage(name, refusal) : null;
     throw new Error(refusal ? (message ? renderEnglish(message) : (typeof refusal === "string" ? refusal : refusal.reason))
