@@ -186,7 +186,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
     // The paired operation draft adds 5 bytes to each (escape, tag, pair
     // count, two indexes): 300/4,137 before. The 60-block source case grows
     // with its payload in the source base, the receiver draft and the page.
-    for (source_blocks, blocks, bytes) in [(1, 1, 311), (1, 60, 4148), (60, 1, 1906)] {
+    for (source_blocks, blocks, bytes) in [(1, 1, 320), (1, 60, 4157), (60, 1, 1915)] {
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("pages")).unwrap();
         fs::write(
@@ -237,7 +237,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
         );
         // The documented unit-cost values are pinned to this actual write path.
         let contract = include_str!("../../../docs/storage-contract.md");
-        assert!(contract.contains("311/4,148 bytes"));
+        assert!(contract.contains("320/4,157 bytes"));
         store.close();
     }
 }
@@ -595,4 +595,4 @@ fn namespace_rename_cost_scale_probe() {
 /// Windows writes no custody marker (D-20261021-GQ3).
 const MARKERS_OFF: bool = cfg!(windows);
 /// The source page's custody marker, which names the page in its trash.
-const MARKER_BYTES: u64 = 107;
+const MARKER_BYTES: u64 = 116;

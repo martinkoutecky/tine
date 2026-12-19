@@ -199,7 +199,7 @@ fn store::Store::move_occupant
 fn store::Store::path_for_os_handoff
 struct store::FileRev
 
-## Reads (ceiling: 34)
+## Reads (ceiling: 35)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.

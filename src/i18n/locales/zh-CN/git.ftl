@@ -12,7 +12,7 @@ git-settings-sync-heading = 同步
 git-settings-sync-hint = 同步会拉取并推送当前分支的上游：按需同步通过“立即同步”进行，自动同步在每次提交后以及每个间隔进行一次。Tine 从不合并、变基或强制推送。
 git-settings-ignore-heading = 忽略的文件
 git-settings-search-hint = { git-settings-sync-hint } { git-settings-ignore-hint }
-git-settings-ignore-hint = Tine 的提交不包含 git 忽略的文件。Tine 会在每台设备上向图谱的 .gitignore 添加一次 .syncthing.* 和 logseq/.tine-*，并将这些文件的副本从 git 中移除（不会从磁盘删除）。如果你删除其中一行，Tine 不会在此设备上再次添加。Syncthing 的冲突副本仍会被提交，除非你自己的规则将其忽略。
+git-settings-ignore-hint = Tine 的提交不包含 git 忽略的文件。Tine 会在每台设备上向图谱的 .gitignore 添加一次 .syncthing.*、logseq/.tine-* 和 logseq/.recycle，并将这些文件的副本从 git 中移除（不会从磁盘删除）。如果你删除其中一行，Tine 不会在此设备上再次添加。Syncthing 的冲突副本仍会被提交，除非你自己的规则将其忽略。
 git-settings-not-available = 本设备暂不支持 git。
 git-settings-not-a-repository = 此图谱不在 git 仓库中。你可以在这里创建仓库，保留图谱的历史记录。
 
@@ -38,23 +38,29 @@ git-settings-repack-deferred = Git 清理正在等待；提交仍会继续。Tin
 git-settings-stale-lock = { $path } 已被占用超过 30 分钟，可能有 git 程序崩溃了。确认没有 git 命令在运行后请删除它。
 git-settings-load-failed = 无法加载 git 设置：{ $error }
 git-settings-save-failed = 无法更改 git 设置：{ $error }
+git-settings-ignore-list =
+    { $count ->
+        [1] { $last }
+       *[other] { $init } 和 { $last }
+    }
 git-settings-ignore-added =
     { $which ->
-        [tine] Tine 已将 logseq/.tine-* 添加到 { $path }，以免将 Tine 在本设备上的自有文件（例如其回收站）提交到 git，这样同步同一仓库的多台设备不会在删除页面后停止同步。已在 git 中的副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。你可以删除这一行；Tine 不会在本设备上再次添加它，并且仍会将这些文件排除在其提交之外。
-        [both] Tine 已将 .syncthing.* 和 logseq/.tine-* 添加到 { $path }，以免将 Syncthing 的临时文件和 Tine 在本设备上的自有文件（例如其回收站）提交到 git。已在 git 中的副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。你可以删除这些行；Tine 不会在本设备上再次添加它们。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
-       *[syncthing] Tine 已将 .syncthing.* 添加到 { $path }，以免将 Syncthing 的临时文件提交到 git。你可以删除这一行；Tine 不会在本设备上再次添加它。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
+        [tine] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Tine 在本设备上的自有文件（例如其回收站）提交到 git，这样同步同一仓库的多台设备不会在删除页面后停止同步。已在 git 中的副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。{ $count ->
+            [1] 你可以删除这一行；Tine 不会在本设备上再次添加它，并且仍会将这些文件排除在其提交之外。
+           *[other] 你可以删除这些行；Tine 不会在本设备上再次添加它们，并且仍会将这些文件排除在其提交之外。
+        }
+        [both] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Syncthing 的临时文件和 Tine 在本设备上的自有文件（例如其回收站）提交到 git。已在 git 中的副本会在一次单独的 Tine 提交中从 git 移除，但不会从磁盘删除。你可以删除这些行；Tine 不会在本设备上再次添加它们。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
+       *[syncthing] Tine 已将 { git-settings-ignore-list } 添加到 { $path }，以免将 Syncthing 的临时文件提交到 git。你可以删除这一行；Tine 不会在本设备上再次添加它。除非你自己的规则将其忽略，否则冲突副本仍会被提交。
     }
-git-settings-ignore-status =
-    { $which ->
-        [tine] Tine 已将 logseq/.tine-* 添加到 { $path }。
-        [both] Tine 已将 .syncthing.* 和 logseq/.tine-* 添加到 { $path }。
-       *[syncthing] Tine 已将 .syncthing.* 添加到 { $path }。
-    }
+git-settings-ignore-status = Tine 已将 { git-settings-ignore-list } 添加到 { $path }。
 git-settings-ignore-failed =
     { $which ->
-        [tine] Tine 无法确认是否已将 logseq/.tine-* 添加到图谱的 .gitignore。Tine 的提交仍会排除其自有文件。如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这一行。
-        [both] Tine 无法确认是否已将 .syncthing.* 和 logseq/.tine-* 添加到图谱的 .gitignore。Tine 的提交仍会排除临时文件和 Tine 的自有文件。如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这些行。
-       *[syncthing] Tine 无法确认是否已将 .syncthing.* 添加到图谱的 .gitignore。Tine 的提交仍会排除临时文件。如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这一行。
+        [tine] Tine 无法确认是否已将 { git-settings-ignore-list } 添加到图谱的 .gitignore。Tine 的提交仍会排除其自有文件。{ $count ->
+            [1] 如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这一行。
+           *[other] 如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这些行。
+        }
+        [both] Tine 无法确认是否已将 { git-settings-ignore-list } 添加到图谱的 .gitignore。Tine 的提交仍会排除临时文件和 Tine 的自有文件。如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这些行。
+       *[syncthing] Tine 无法确认是否已将 { git-settings-ignore-list } 添加到图谱的 .gitignore。Tine 的提交仍会排除临时文件。如果希望其他 git 工具也忽略它们，请检查该文件并手动添加这一行。
     }
 git-settings-remote = 远程仓库：{ $name }（{ $url }）
 git-settings-sync-unusable = Tine 无法在此同步：{ $message }

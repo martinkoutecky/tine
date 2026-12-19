@@ -4523,10 +4523,24 @@ pub(crate) enum TrashEntryKind {
 
 /// Single trash destination owner (D-20261218-TRL): flat OG Logseq `logseq/.recycle/`.
 pub(crate) const TRASH_REL: &str = "logseq/.recycle";
+pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
 const LEGACY_TRASH_BUCKETS: [&str; 5] = ["assets", "pages", "journals", "conflicts", "other"];
+const LEGACY_ASSET_EXTS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp", "tif", "tiff", "heic", "heif",
+    "pdf", "mp4", "mov", "m4v", "webm", "mkv", "avi", "mp3", "wav", "m4a", "ogg", "flac", "aac",
+    "opus", "txt", "csv", "tsv", "json", "yaml", "yml", "zip", "tar", "gz", "tgz", "7z", "rar",
+    "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf",
+];
 
 pub(crate) fn trash_root(root: &Path) -> PathBuf {
     root.join(TRASH_REL)
+}
+
+pub(crate) fn trash_roots(root: &Path) -> [(PathBuf, bool); 2] {
+    [
+        (trash_root(root), true),
+        (root.join(LEGACY_TRASH_REL), false),
+    ]
 }
 
 pub(crate) fn is_trash_rel(rel: &str) -> bool {
@@ -4549,18 +4563,25 @@ pub(crate) fn trash_file(rel: &str, tag: &str) -> FileId {
     FileId::from(format!("{TRASH_REL}/{}", trash_payload(rel, &prefix)))
 }
 
-/// Resolve a host custody payload under `root` (flat `.recycle`, or a
-/// pre-switch `<bucket>/<leaf>` marker under `.tine-trash/`).
+/// Resolve a host custody payload under `root`:
+/// - `.recycle/<leaf>` -> `logseq/.recycle/<leaf>` (current flat recycle layout)
+/// - `<bucket>/<leaf>` -> `logseq/.tine-trash/<bucket>/<leaf>` (typed bucket)
+/// - `<leaf>` -> `logseq/.tine-trash/pages/<leaf>` (legacy pre-upgrade bare marker)
 pub(crate) fn host_trash_path(root: &Path, payload: &str) -> Option<PathBuf> {
     use std::path::Component::Normal;
     let mut parts = Path::new(payload).components();
     match (parts.next(), parts.next(), parts.next()) {
-        (Some(Normal(leaf)), None, None) => Some(trash_root(root).join(leaf)),
+        (Some(Normal(b)), Some(Normal(leaf)), None) if b == ".recycle" => {
+            Some(trash_root(root).join(leaf))
+        }
         (Some(Normal(b)), Some(Normal(leaf)), None)
             if b.to_str()
                 .is_some_and(|b| LEGACY_TRASH_BUCKETS.contains(&b)) =>
         {
-            Some(root.join("logseq/.tine-trash").join(b).join(leaf))
+            Some(root.join(LEGACY_TRASH_REL).join(b).join(leaf))
+        }
+        (Some(Normal(leaf)), None, None) => {
+            Some(root.join(LEGACY_TRASH_REL).join("pages").join(leaf))
         }
         _ => None,
     }
@@ -4576,21 +4597,30 @@ pub(crate) fn trash_dir_kind(path: &Path) -> Option<TrashEntryKind> {
     }
 }
 
-/// A flat (pre-typed-directory) trash entry keeps only its file name, so a
-/// journal is recognised by the graph's one date answerer: the stem is its
-/// day's own file name ([`JournalFormat::is_canonical_stem`]).
+/// Classify a file in flat `logseq/.recycle/` (`flat_recycle = true`) or in
+/// pre-upgrade `logseq/.tine-trash/` (`flat_recycle = false`).
+///
+/// In `logseq/.recycle/`, only Tine-stamped `<stamp>__assets_<name>` entries
+/// passing [`legacy_name_is_asset`] count as purgeable assets; OG Logseq's own
+/// unstamped `.recycle` entries, text, extensionless files, unknown types, and
+/// `pages/` files never purge. A journal is recognised by the graph's one date
+/// answerer ([`JournalFormat::is_canonical_stem`]).
 pub(crate) fn classify_legacy_trash_entry(
     path: &Path,
     ft: fs::FileType,
     format: &JournalFormat,
+    flat_recycle: bool,
 ) -> TrashEntryKind {
-    if !ft.is_file() {
-        return TrashEntryKind::Other;
-    }
-    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+    let Some(name) = ft.is_file().then(|| path.file_name()?.to_str()).flatten() else {
         return TrashEntryKind::Other;
     };
-    let original = legacy_trash_original_name(name);
+    let (tine_stamped, original) = match name.split_once("__") {
+        Some((p, rest)) => (
+            !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit() || b == b'-'),
+            rest,
+        ),
+        None => (false, name),
+    };
     let original_path = Path::new(original);
     if path_is_sync_conflict(original_path) {
         return TrashEntryKind::Conflict;
@@ -4610,21 +4640,28 @@ pub(crate) fn classify_legacy_trash_entry(
             TrashEntryKind::Page
         };
     }
-    if original.starts_with("assets_")
-        && ext.as_deref() != Some("edn")
-        && !original.contains('/')
-        && !original.contains('\\')
-    {
+    let asset = if flat_recycle {
+        tine_stamped
+            && original
+                .strip_prefix("assets_")
+                .is_some_and(legacy_name_is_asset)
+    } else {
+        legacy_name_is_asset(original)
+    };
+    if asset {
         TrashEntryKind::Asset
     } else {
         TrashEntryKind::Other
     }
 }
 
-fn legacy_trash_original_name(name: &str) -> &str {
-    name.split_once("__")
-        .map(|(_, original)| original)
-        .unwrap_or(name)
+fn legacy_name_is_asset(name: &str) -> bool {
+    !name.starts_with('.')
+        && !name.contains(['/', '\\'])
+        && Path::new(name)
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| LEGACY_ASSET_EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 pub(crate) fn trash_stamp() -> String {
@@ -7641,7 +7678,7 @@ mod tests {
             fs::write(path, b"- x\n").unwrap();
         }
         let kind = |path: &Path, format: &JournalFormat| {
-            classify_legacy_trash_entry(path, fs::metadata(path).unwrap().file_type(), format)
+            classify_legacy_trash_entry(path, fs::metadata(path).unwrap().file_type(), format, true)
         };
         let configured = JournalFormat::new(Some("dd-MM-yyyy"), None);
         assert_eq!(kind(&custom, &configured), TrashEntryKind::Journal);
@@ -7723,6 +7760,145 @@ mod tests {
         assert_eq!(stats[1].1, 1);
         assert_eq!(stats[2].1, 1);
         assert_eq!(stats[3].1, 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// F3 (mutant M4): "Empty asset trash" in `logseq/.recycle/` purges only
+    /// Tine-stamped `assets_*` files passing `legacy_name_is_asset`; text,
+    /// extensionless files, unknown types, Logseq's own recycle entries, and
+    /// Tine's trashed `assets/` text/sidecars are never purged.
+    #[test]
+    fn purge_asset_trash_recycle_keeps_text_extensionless_unknown_logseq_and_assets_text() {
+        let dir = scratch("purge-recycle-f3");
+        let recycle = dir.join("logseq/.recycle");
+        fs::create_dir_all(&recycle).unwrap();
+        let purged = [("1700000000-0__assets_photo.png", b"png!".as_slice())];
+        let kept = [
+            // text under pages (M4 + markdown/org)
+            ("1700000000-1__pages_notes.txt", b"pages txt".as_slice()),
+            ("1700000000-2__pages_Note.md", b"- page\n".as_slice()),
+            ("1700000000-3__pages_Note.org", b"* page\n".as_slice()),
+            // extensionless under assets
+            ("1700000000-4__assets_notes", b"no ext".as_slice()),
+            // unknown types under assets
+            ("1700000000-5__assets_drawing.excalidraw", b"{}".as_slice()),
+            ("1700000000-6__assets_blob.bin", b"\x00\x01".as_slice()),
+            // Logseq's own recycle entries (no Tine stamp prefix)
+            ("assets_photo.png", b"logseq png".as_slice()),
+            ("assets_drawing.excalidraw", b"logseq draw".as_slice()),
+            ("assets_notes", b"logseq noext".as_slice()),
+            ("assets_a__assets_b.png", b"logseq dunder".as_slice()),
+            // Tine's trashed assets/ text, sidecar, and sync conflict
+            ("1700000000-7__assets_Note.md", b"- asset md\n".as_slice()),
+            ("1700000000-8__assets_Note.org", b"* asset org\n".as_slice()),
+            ("1700000000-9__assets_sidecar.edn", b"{:a 1}".as_slice()),
+            (
+                "1700000000-10__assets_photo.sync-conflict-20260101-120000-ABCDEFG.png",
+                b"conflict".as_slice(),
+            ),
+        ];
+        for (name, bytes) in purged.iter().chain(kept.iter()) {
+            fs::write(recycle.join(name), bytes).unwrap();
+        }
+        let store = crate::store::Store::open(&dir, Default::default())
+            .unwrap()
+            .0;
+        assert_eq!(
+            store.trash_stats().unwrap()[0],
+            (crate::store::TrashKind::Asset, 1, 4)
+        );
+        assert_eq!(store.purge_asset_trash().unwrap(), (1, 4));
+        for (name, _) in &purged {
+            assert!(!recycle.join(name).exists(), "{name} should be purged");
+        }
+        for (name, _) in &kept {
+            assert!(recycle.join(name).exists(), "{name} must never be purged");
+        }
+        assert_eq!(store.trash_stats().unwrap()[0].1, 0);
+        store.close();
+        drop(store);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// F2: a graph holding both pre-upgrade `logseq/.tine-trash/` and new
+    /// `logseq/.recycle/` counts both in `trash_stats()`, reclaims allowed
+    /// assets from both under the F3 rule, and moves no files between them.
+    #[test]
+    fn trash_stats_and_purge_cover_both_recycle_and_legacy_tine_trash() {
+        let dir = scratch("trash-both-folders");
+        let legacy = dir.join("logseq/.tine-trash");
+        let recycle = dir.join("logseq/.recycle");
+        let legacy_purged = [
+            ("assets/1__old.png", b"old!".as_slice()),
+            ("2__loose-old.pdf", b"pdf12".as_slice()),
+        ];
+        let legacy_kept = [
+            ("assets/3__Note.md", b"- old assets md\n".as_slice()),
+            ("assets/4__notes", b"noext".as_slice()),
+            ("assets/5__draw.excalidraw", b"draw".as_slice()),
+            ("pages/6__OldPage.md", b"- old page\n".as_slice()),
+            ("journals/7__2026_09_25.md", b"- old journal\n".as_slice()),
+            (
+                "conflicts/8__Old.sync-conflict-20260101-120000-ABCDEFG.md",
+                b"- old conflict\n".as_slice(),
+            ),
+            ("9__loose-unknown.excalidraw", b"unknown".as_slice()),
+        ];
+        let recycle_purged = [("1700000000-0__assets_new.png", b"new123".as_slice())];
+        let recycle_kept = [
+            ("1700000000-1__pages_NewPage.md", b"- new page\n".as_slice()),
+            (
+                "1700000000-2__journals_2026_09_26.md",
+                b"- new journal\n".as_slice(),
+            ),
+            ("assets_logseq.png", b"logseq".as_slice()),
+        ];
+        for (name, bytes) in legacy_purged.iter().chain(legacy_kept.iter()) {
+            let path = legacy.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+        fs::create_dir_all(&recycle).unwrap();
+        for (name, bytes) in recycle_purged.iter().chain(recycle_kept.iter()) {
+            fs::write(recycle.join(name), bytes).unwrap();
+        }
+        let store = crate::store::Store::open(&dir, Default::default())
+            .unwrap()
+            .0;
+        let stats = store.trash_stats().unwrap();
+        // Assets: old.png (4) + loose-old.pdf (5) + new.png (6) = 3 files, 15 bytes
+        assert_eq!(stats[0], (crate::store::TrashKind::Asset, 3, 15));
+        // Pages: assets/3__Note.md + pages/6__OldPage.md + 1700000000-1__pages_NewPage.md = 3
+        assert_eq!(stats[1].1, 3, "pages across both folders: {stats:?}");
+        // Journals: journals/7__2026_09_25.md + 1700000000-2__journals_2026_09_26.md = 2
+        assert_eq!(stats[2].1, 2, "journals across both folders: {stats:?}");
+        // Conflicts: conflicts/8__Old.sync-conflict-... = 1
+        assert_eq!(stats[3].1, 1, "conflicts across both folders: {stats:?}");
+        // Legacy/other: assets/4__notes + assets/5__draw.excalidraw + 9__loose-unknown.excalidraw + assets_logseq.png = 4
+        assert_eq!(stats[4].1, 4, "other across both folders: {stats:?}");
+
+        assert_eq!(store.purge_asset_trash().unwrap(), (3, 15));
+        for (name, _) in &legacy_purged {
+            assert!(!legacy.join(name).exists(), "legacy {name} purged");
+        }
+        for (name, _) in &recycle_purged {
+            assert!(!recycle.join(name).exists(), "recycle {name} purged");
+        }
+        for (name, _) in &legacy_kept {
+            assert!(
+                legacy.join(name).exists(),
+                "legacy {name} stays in .tine-trash (never moved or purged)"
+            );
+        }
+        for (name, _) in &recycle_kept {
+            assert!(
+                recycle.join(name).exists(),
+                "recycle {name} stays in .recycle"
+            );
+        }
+        assert_eq!(store.trash_stats().unwrap()[0].1, 0);
+        store.close();
+        drop(store);
         let _ = fs::remove_dir_all(dir);
     }
 

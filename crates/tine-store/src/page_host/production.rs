@@ -907,12 +907,16 @@ impl HostIo for ProductionIo {
             }
             directories.extend(chain(root, path.parent().unwrap()).map(Path::to_path_buf));
         }
-        let trash_dir = crate::model::trash_root(root);
-        directories.extend(
-            chain(root, &trash_dir)
-                .filter(|dir| dir.try_exists().unwrap_or(true))
-                .map(Path::to_path_buf),
-        );
+        for trash_dir in [
+            crate::model::trash_root(root),
+            root.join(crate::model::LEGACY_TRASH_REL).join("pages"),
+        ] {
+            directories.extend(
+                chain(root, &trash_dir)
+                    .filter(|d| d.try_exists().unwrap_or(true))
+                    .map(Path::to_path_buf),
+            );
+        }
         let mut witnessed = std::collections::BTreeSet::new();
         for (path, _) in reads.iter().filter(|(_, read)| read.is_ok()) {
             if self.check_path(path).is_ok() {
@@ -1155,7 +1159,10 @@ impl HostIo for ProductionIo {
     }
 
     fn trash_payload(&self, page: &str, id: &str) -> String {
-        crate::model::trash_payload(&self.spellings.spelling(page), &format!("{id}__"))
+        format!(
+            ".recycle/{}",
+            crate::model::trash_payload(&self.spellings.spelling(page), &format!("{id}__"))
+        )
     }
 
     fn valid_trash_payload(&self, payload: &str) -> bool {
@@ -1237,6 +1244,15 @@ impl HostIo for ProductionIo {
             self.check_path(dir)?;
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::fsync();
+            #[cfg(test)]
+            if let Some(&kind) = self.sync_faults.get(dir) {
+                let err = io::Error::new(kind, "injected directory sync failure");
+                return if durability::dir_sync_is_unsupported(&err) {
+                    Ok(Witness::Unsupported)
+                } else {
+                    Err(sync_failure(err))
+                };
+            }
             let synced = durability::sync_directory_witness(dir).map_err(sync_failure)?;
             let synced = witness(synced);
             Ok(if synced == Witness::Unsupported {

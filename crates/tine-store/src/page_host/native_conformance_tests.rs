@@ -66,7 +66,7 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
                     Phase::PageTemp => fs.page_temp("a.md", &Some(Arc::from(&b"typed"[..]))),
                     Phase::PageRename => fs.page_publish("a.md", None).map(|_| ()),
                     Phase::PageSync => fs.page_sync("a.md").map(|_| ()),
-                    Phase::TrashMove => fs.trash_move("a.md", "payload").result,
+                    Phase::TrashMove => fs.trash_move("a.md", ".recycle/payload").result,
                     _ => unreachable!(),
                 }
             };
@@ -394,6 +394,12 @@ impl HostIo for NativeFs {
         // Only the native witness is bounded; the ledger's is the model's
         // physical durability, which no release changes.
         self.native.release_durable(page);
+    }
+    fn trash_payload(&self, page: &str, id: &str) -> String {
+        self.native.trash_payload(page, id)
+    }
+    fn valid_trash_payload(&self, payload: &str) -> bool {
+        self.native.valid_trash_payload(payload)
     }
     fn trash_move(&mut self, page: &str, name: &str) -> MoveResult {
         let mut removed = None;

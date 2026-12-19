@@ -42,7 +42,9 @@ use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
 use tine_base::{clock::Instant, io_error::IoError, persistent::Map as SharedMap};
 
-use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
+use crate::model::{
+    classify_legacy_trash_entry, trash_dir_kind, trash_root, trash_roots, TrashEntryKind,
+};
 
 use serde::{Deserialize, Serialize};
 use tine_config::date::{JournalDate, JournalFormat};
@@ -1564,43 +1566,50 @@ impl Store {
         if self.is_closed() {
             return Err(StoreError::Closed);
         }
-        let trash = trash_root(&self.graph.root);
         let mut counts = [(0, 0); 5];
-        let entries = match fs::read_dir(trash) {
-            Ok(entries) => Some(entries),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(StoreError::from_io(error)),
+        let format = self.graph.current_journal_format();
+        let entry_len = |entry: &fs::DirEntry, ft: fs::FileType| -> Result<u64, StoreError> {
+            Ok(if ft.is_file() {
+                entry.metadata().map_err(StoreError::from_io)?.len()
+            } else {
+                0
+            })
         };
-        for entry in entries.into_iter().flatten() {
-            let entry = entry.map_err(StoreError::from_io)?;
-            let kind = entry.file_type().map_err(StoreError::from_io)?;
-            if kind.is_dir() {
-                if let Some(typed) = trash_dir_kind(&entry.path()) {
-                    for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
-                        let child = child.map_err(StoreError::from_io)?;
-                        let bytes =
-                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?;
-                        add_trash_count(&mut counts, TrashKind::from(typed), bytes);
-                    }
-                } else {
+        for (trash, flat_recycle) in trash_roots(&self.graph.root) {
+            let entries = match fs::read_dir(trash) {
+                Ok(entries) => Some(entries),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => return Err(StoreError::from_io(error)),
+            };
+            for entry in entries.into_iter().flatten() {
+                let entry = entry.map_err(StoreError::from_io)?;
+                let kind = entry.file_type().map_err(StoreError::from_io)?;
+                if !kind.is_dir() {
+                    let k = classify_legacy_trash_entry(&entry.path(), kind, &format, flat_recycle);
+                    add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
+                    continue;
+                }
+                let Some(typed) = trash_dir_kind(&entry.path()) else {
                     let bytes = trash_entry_bytes(&entry.path()).map_err(StoreError::from_io)?;
                     add_trash_count(&mut counts, TrashKind::Legacy, bytes);
-                }
-            } else {
-                let bytes = if kind.is_file() {
-                    entry.metadata().map_err(StoreError::from_io)?.len()
-                } else {
-                    0
+                    continue;
                 };
-                add_trash_count(
-                    &mut counts,
-                    TrashKind::from(classify_legacy_trash_entry(
-                        &entry.path(),
-                        kind,
-                        &self.graph.current_journal_format(),
-                    )),
-                    bytes,
-                );
+                for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
+                    let child = child.map_err(StoreError::from_io)?;
+                    let ft = child.file_type().map_err(StoreError::from_io)?;
+                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && !ft.is_dir() {
+                        (
+                            classify_legacy_trash_entry(&child.path(), ft, &format, false),
+                            entry_len(&child, ft)?,
+                        )
+                    } else {
+                        (
+                            typed,
+                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
+                        )
+                    };
+                    add_trash_count(&mut counts, TrashKind::from(bucket), bytes);
+                }
             }
         }
         let asset_recovery = self
@@ -1635,54 +1644,51 @@ impl Store {
         if self.is_closed() {
             return Err((StoreError::Closed, 0, 0));
         }
-        let trash = trash_root(&self.graph.root);
-        let trash = self
-            .graph
-            .ensure_write_target(&trash)
-            .map_err(|error| (StoreError::from_io(error), 0, 0))?;
         let mut removed = (0, 0);
-        let entries = match fs::read_dir(&trash) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(removed),
-            Err(error) => return Err((StoreError::from_io(error), 0, 0)),
-        };
-        for entry in entries {
-            let entry =
-                entry.map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-            let file_type = entry
-                .file_type()
-                .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-            let path = trash.below(entry.file_name());
-            if file_type.is_dir() {
-                if trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
-                    continue;
-                }
-                let assets = fs::read_dir(&path)
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                for asset in assets {
-                    let asset = asset
-                        .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                    let asset = path.below(asset.file_name());
-                    remove_trash_entry_counted(&asset, &mut removed.1, &mut |path| {
-                        crate::model::remove_graph_file(path)
-                    })
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
+        let format = self.graph.current_journal_format();
+        let fail = |r: (u64, u64)| move |e| (StoreError::from_io(e), r.0, r.1);
+        for (trash_dir, flat_recycle) in trash_roots(&self.graph.root) {
+            let trash = self
+                .graph
+                .ensure_write_target(&trash_dir)
+                .map_err(fail(removed))?;
+            let entries = match fs::read_dir(&trash) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(fail(removed)(error)),
+            };
+            for entry in entries {
+                let entry = entry.map_err(fail(removed))?;
+                let ft = entry.file_type().map_err(fail(removed))?;
+                let path = trash.below(entry.file_name());
+                if ft.is_dir() {
+                    if trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
+                        continue;
+                    }
+                    for asset in fs::read_dir(&path).map_err(fail(removed))? {
+                        let asset = asset.map_err(fail(removed))?;
+                        let asset_ft = asset.file_type().map_err(fail(removed))?;
+                        let asset = path.below(asset.file_name());
+                        if !asset_ft.is_dir()
+                            && classify_legacy_trash_entry(&asset, asset_ft, &format, false)
+                                != TrashEntryKind::Asset
+                        {
+                            continue;
+                        }
+                        remove_trash_entry_counted(&asset, &mut removed.1, &mut |p| {
+                            crate::model::remove_graph_file(p)
+                        })
+                        .map_err(fail(removed))?;
+                        removed.0 += 1;
+                    }
+                } else if classify_legacy_trash_entry(&path, ft, &format, flat_recycle)
+                    == TrashEntryKind::Asset
+                {
+                    let bytes = entry.metadata().map_err(fail(removed))?.len();
+                    crate::model::remove_graph_file(&path).map_err(fail(removed))?;
                     removed.0 += 1;
+                    removed.1 += bytes;
                 }
-            } else if classify_legacy_trash_entry(
-                &path,
-                file_type,
-                &self.graph.current_journal_format(),
-            ) == TrashEntryKind::Asset
-            {
-                let bytes = entry
-                    .metadata()
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?
-                    .len();
-                crate::model::remove_graph_file(&path)
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                removed.0 += 1;
-                removed.1 += bytes;
             }
         }
         Ok(removed)

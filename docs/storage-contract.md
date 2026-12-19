@@ -3112,9 +3112,9 @@ pages once; it still reloads only clean rewritten pages and discards moved pages
 
 Unit cost (step 3b P2b, a single page's rename through the page host, Q-P2b-2;
 re-measured after RENAME-COST 2026-10-11 and flat `.recycle` D-20261218-TRL): the 1-/60-block referrer fixtures
-write 4 files and 311/4,148 bytes with 14 syncs for the rename itself (the paired operation
+write 4 files and 320/4,157 bytes with 14 syncs for the rename itself (the paired operation
 draft adds 5 bytes: escape, tag, pair count and two indexes; a 60-block source writes
-1,906 bytes; the flat `.recycle` payload prefix adds 6 bytes to the custody marker and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
+1,915 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
 two receiver reads per removed source: the operation draft, the
 referrer, the destination page and the source's custody marker (16 before
 RO3 (a), which stopped syncing the trashed source's data). The probe counts 18: one more is the

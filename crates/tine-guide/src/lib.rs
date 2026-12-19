@@ -1162,6 +1162,22 @@ mod rename_guide_tests {
                 "missing git Guide text: {behavior}"
             );
         }
+        for behavior in [
+            "Deleting a page or journal moves the file to `logseq/.recycle/`",
+            "Items deleted by an earlier Tine stay untouched in `logseq/.tine-trash/`",
+            "Settings counts both `logseq/.recycle/` and `logseq/.tine-trash/`",
+            "Logseq's own `.recycle` entries are always kept",
+        ] {
+            assert!(
+                files.contains(behavior),
+                "missing trash Guide text: {behavior}"
+            );
+        }
+        let recovery = include_str!("templates/troubleshooting-recovery.md");
+        assert!(
+            recovery.contains("logseq/.recycle/") && recovery.contains("logseq/.tine-trash/"),
+            "troubleshooting-recovery.md must name both trash folders"
+        );
     }
 
     #[test]
