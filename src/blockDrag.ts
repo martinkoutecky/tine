@@ -6,7 +6,7 @@
 
 import { selectBlock, extendSelectionTo, scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./actions";
 import { documentOf, onEachWindow } from "./windowRealm";
-import { rowHostOf } from "./render/block/embedRowHost";
+import { rowHostOf } from "./actions";
 
 // Interactive chrome whose drags mean something else (bullet = reorder handle,
 // links/buttons/chips = clicks). A text-selection drag must not start on these.

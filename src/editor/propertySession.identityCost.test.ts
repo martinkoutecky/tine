@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, expect, it, vi } from "vitest";
-import { propertyEditorSession } from "./propertySession";
+import { propertyEditorSession } from "../render/propertySession";
 import { clearSeededFacets, facetsFromDto, seedFacets } from "../render/facets";
 import { loadSingle, resetStore } from "../document/workingSet";
 import * as parser from "../render/parse";
@@ -65,7 +65,7 @@ it("keeps exact editor-owned identity authoritative and rejects mismatched buffe
 });
 
 it("routes editor and badge identity through the shared answerer", () => {
-  const editor = readFileSync(new URL("./propertySession.ts", import.meta.url), "utf8");
+  const editor = readFileSync(new URL("../render/propertySession.ts", import.meta.url), "utf8");
   const badges = readFileSync(new URL("../references/blockRefCounts.ts", import.meta.url), "utf8");
   expect(editor, "I-12: ordinary editor identity uses existingBlockId; exemplar document/edits/identity.ts").toContain("value: existingBlockId(raw, format)");
   expect(editor).not.toContain("knownIdentityAbsent");

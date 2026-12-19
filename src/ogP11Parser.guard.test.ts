@@ -258,7 +258,7 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(frontend).toContain("reference_target_name(");
     expect(frontend).not.toMatch(/decode_page_name|lastIndexOf|new RegExp|\.indexOf\(|\.match(?:All)?\(|\.exec\(|\.test\(/);
     // A block's page references are the evidence's own walk, in wasm too.
-    expect(readFileSync("src/render/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
+    expect(readFileSync("src/actions/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
     expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_text::reference_evidence::project_with_config(");
     const native = readFileSync("crates/tine-text/src/reference_evidence/walk.rs", "utf8");
     expect(native).toContain("use crate::{block_regions, property_refs};");
@@ -358,7 +358,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
   it("I-12: code fences come from the parser's literal_blocks (src/text/fences.ts); imitate editor/codeFence.ts", () => {
-    for (const path of ["src/text/fences.ts", "src/editor/codeFence.ts", "src/editor/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
+    for (const path of ["src/text/fences.ts", "src/editor/codeFence.ts", "src/text/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
       expect(fenceRecognizers(readFileSync(path, "utf8")),
         `I-12: ${path} must not recognize fences itself; use codeFences()/caretInFence() in src/text/fences.ts (blockRegions literal_blocks)`).toEqual([]);
     }

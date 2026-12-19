@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { GitAutocommitSetting } from "../render/GitAutocommitSetting";
+import { GitAutocommitSetting } from "./GitAutocommitSetting";
 import { backend } from "../backend";
 import type { GitStatus, LastAttempt, SyncStatus } from "../ipc.gen";
 import { gitStatus, lastGitAttempt } from "../tests/gitStatus";

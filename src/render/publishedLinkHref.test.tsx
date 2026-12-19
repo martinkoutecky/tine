@@ -2,7 +2,7 @@ import { localTarget, mediaSource } from "../names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { AudioOverlay } from "./AudioOverlay";
+import { AudioOverlay } from "../components/AudioOverlay";
 import { ExternalLink } from "./ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { initLinkSchemeSettings } from "../linkSchemeSettings";

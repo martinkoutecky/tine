@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { initParser } from "../render/parse";
-import { calcSource, evalCalc, serializeCalcExitCommit, wrapCalc } from "./calc";
+import { calcSource, evalCalc, serializeCalcExitCommit, wrapCalc } from "../text/calc";
 import { normalizePlanning } from "./planning";
 
 beforeAll(async () => {

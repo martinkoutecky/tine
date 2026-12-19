@@ -1,5 +1,5 @@
 import { touchPrimary } from "./inputCapability";
-import { isLongPressContextMenu } from "./render/longPress";
+import { isLongPressContextMenu } from "./actions";
 import { isElementNode, isElementTag, isMouseEventValue } from "./windowRealm";
 import { textFieldOf } from "./actions";
 import { BLOCK_SURFACE_ATTR } from "./render/blockSurface";

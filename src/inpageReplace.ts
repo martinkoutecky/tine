@@ -15,7 +15,7 @@ import { msg } from "./i18n";
 // occurrence find did not show (a link target) can never pass the proof.
 import { createRoot, createSignal } from "solid-js";
 import { blockWritable, formatForBlock, node as docNode, setRaw, withUndoUnit } from "./document";
-import { annotationInfo } from "./editor/annotation";
+import { annotationInfo } from "./render/annotation";
 import { BUILTIN_HIDE, HIDE_ALL, joinProps, splitProps } from "./text";
 import { facetsOf } from "./render/facets";
 import type { Format } from "./types";

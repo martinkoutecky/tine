@@ -13,13 +13,13 @@ import { t, msg } from "../i18n";
  * exact function the source block's own checkbox calls (`setRaw`: writability
  * check, undo entry, base-revision-guarded save of that page). */
 import { Show, type JSX } from "solid-js";
-import { resolveBlockRef, node as docNode, type blockRef } from "../document";
+import { formatForBlock, resolveBlockRef, node as docNode, type blockRef } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { bindingOwner } from "../owned";
 import { leadingMarker, taskCheckboxState } from "../markers";
 import { pushToast } from "../toasts";
 import { flashTaskToggle } from "../actions";
-import { formatForBlockId, toggleBlockCheckbox } from "./blockParts";
+import { toggleBlockCheckbox } from "./blockParts";
 import { noticeChangedResults, resolveResultRow, type ResultRow } from "../components/queryResultIdentity";
 
 /** A durable reference to a block plus its exact owner page. */
@@ -44,7 +44,7 @@ export async function toggleTaskAtSource(ref: LoadedBlockRef, expectChecked: boo
     pushToast(msg("macro-source-task-checkbox-the-task-is-no-longer-on-so-it-was-not", { value1: ref.page }), "error");
     return "missing";
   }
-  if (taskCheckboxState(leadingMarker(docNode(id).raw, formatForBlockId(id))) !== expectChecked) return "stale";
+  if (taskCheckboxState(leadingMarker(docNode(id).raw, formatForBlock(id))) !== expectChecked) return "stale";
   toggleBlockCheckbox(id);
   return "toggled";
 }

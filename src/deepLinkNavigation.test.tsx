@@ -6,7 +6,7 @@ import type { LinkTarget } from "./ipc.gen";
 import { copyTineLink } from "./components/blockLinkCopy";
 import { pageLink, blockLink } from "./navigation/deepLinks";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
-import { ContextMenu } from "./render/ContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { resetPageIndex } from "./pageIndex";
 import { journalTitle, journalClock } from "./journal";

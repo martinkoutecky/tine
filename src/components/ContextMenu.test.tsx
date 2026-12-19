@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "../render/ContextMenu";
+import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "./ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, pageByName, readPageProperty, resetStore, setPageProperty } from "../document";
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";

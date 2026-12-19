@@ -1,10 +1,8 @@
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
-import { codeFences, rangeInLiteral } from "../text";
+import { codeFences, rangeInLiteral, calcSource, languageEntry } from "../text";
 import { typoTypeReplace } from "../render/typography";
 import { fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";
 import { autoPairInsertOnInput, backspacePairEdit, SELECTION_WRAP, wrapSelectionEdit } from "./autopair";
-import { calcSource } from "./calc";
-import { languageEntry } from "./codeFence";
 
 type Format = "md" | "org";
 const FENCE_SCAFFOLD = "```\n\n```";

@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from "vitest";
-import { quoteEdnString, unquoteEdnString, splitTrailingMap, editEdnTitle, readEdnOptions } from "./edn";
+import { quoteEdnString, unquoteEdnString, splitTrailingMap, editEdnTitle, readEdnOptions } from "../render/edn";
 import { setJournalFormats } from "../journal";
 
 import { initParser } from "../render/parse";
