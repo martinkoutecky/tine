@@ -720,7 +720,7 @@ impl Snapshot {
             // namespace ancestors. Backlinks exclude self; keep these keys
             // separate so typing in P does not refresh P's reference sections.
             for graph in [&old.graph, &self.graph] {
-                for name in tine_core::refs::namespace_refs(&entry.name) {
+                for name in tine_names::refs::namespace_refs(&entry.name) {
                     summary
                         .tag_table_to
                         .extend(crate::query::reference_invalidation_names(graph, &name));

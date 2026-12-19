@@ -1904,3 +1904,8 @@ fn departure_asks_its_draft_failures_only_after_the_cheap_rejects() {
     assert!(!leaves(&h, version), "no exact durable draft");
     assert_eq!(asked.get(), 1, "the terms run once the cheap rejects pass");
 }
+
+/// The model scheduler's query-macro hooks: machine files name no `crate::` path outside `page_host`.
+pub(super) fn query_macros() -> &'static dyn tine_names::rename::QueryMacros {
+    crate::query_rename_macros()
+}

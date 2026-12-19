@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-use tine_core::model::sync_conflict_base;
+use tine_names::file_kind::sync_conflict_base;
 use tine_pagehost::conflicts;
 use tine_store::Store;
 

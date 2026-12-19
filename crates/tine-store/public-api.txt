@@ -9,13 +9,6 @@ pub fn tine_store::feature_refusal::rename_refusal(std::io::error::Error, impl c
 pub fn tine_store::feature_refusal::rename_unsaved(alloc::string::String) -> std::io::error::Error
 pub fn tine_store::feature_refusal::unsaved_in_app(core::option::Option<&str>) -> alloc::string::String
 pub fn tine_store::feature_refusal::unsaved_page(&std::io::error::Error) -> core::option::Option<&tine_names::identity::PageId>
-pub mod tine_store::file_kind
-pub fn tine_store::file_kind::case_only(&tine_names::identity::FileId, &tine_names::identity::FileId) -> bool
-pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
-pub fn tine_store::file_kind::graph_text_file_stem(&tine_names::identity::FileId) -> core::option::Option<&str>
-pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) -> bool
-pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
-pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_names::identity::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
 pub struct tine_store::host_write::Attempt(_)
 impl tine_store::host_write::Attempt
@@ -595,7 +588,7 @@ impl serde_core::ser::Serialize for tine_store::store::GraphRev
 pub fn tine_store::store::GraphRev::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::store::GraphRev
 pub fn tine_store::store::GraphRev::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_store::store::Inventory(pub alloc::vec::Vec<tine_store::InventoryEntry>)
+pub struct tine_store::store::Inventory(pub alloc::vec::Vec<tine_names::target::Row>)
 impl core::cmp::Eq for tine_store::Inventory
 impl core::cmp::PartialEq for tine_store::Inventory
 pub fn tine_store::Inventory::eq(&self, &tine_store::Inventory) -> bool
@@ -785,7 +778,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::template_names(&self) -> alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
-pub type tine_store::store::InventoryEntry = tine_names::target::Row
+pub fn tine_store::store::query_rename_macros() -> &'static dyn tine_names::rename::query::QueryMacros
 pub mod tine_store::transaction
 pub enum tine_store::transaction::Content
 pub tine_store::transaction::Content::Bytes(alloc::vec::Vec<u8>)
@@ -810,7 +803,7 @@ pub enum tine_store::transaction::MoveRewrite
 pub tine_store::transaction::MoveRewrite::Prepared
 pub tine_store::transaction::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_store::transaction::MoveRewrite::Prepared::old: alloc::string::String
-pub tine_store::transaction::MoveRewrite::Prepared::proposal: tine_core::refs::rename::RenameProposal
+pub tine_store::transaction::MoveRewrite::Prepared::proposal: tine_names::refs::rename::RenameProposal
 pub tine_store::transaction::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_store::transaction::RenameMap>
 pub tine_store::transaction::MoveRewrite::Rewrite(alloc::sync::Arc<tine_store::transaction::RenameMap>)
 pub tine_store::transaction::MoveRewrite::Verbatim
@@ -936,10 +929,10 @@ pub fn tine_store::transaction::PagePlan<'a>::save_page(&mut self, &[tine_outlin
 pub fn tine_store::transaction::PagePlan<'a>::trash(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
 pub struct tine_store::transaction::RenameCheck
 pub tine_store::transaction::RenameCheck::fixed: bool
-pub tine_store::transaction::RenameCheck::observed: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
+pub tine_store::transaction::RenameCheck::observed: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
 pub tine_store::transaction::RenameCheck::page: alloc::string::String
 pub tine_store::transaction::RenameCheck::plan: alloc::sync::Arc<tine_store::CheckPlan>
-pub tine_store::transaction::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
+pub tine_store::transaction::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
 pub struct tine_store::transaction::RenameMap(pub alloc::vec::Vec<(alloc::string::String, alloc::string::String)>)
 impl core::clone::Clone for tine_store::transaction::RenameMap
 pub fn tine_store::transaction::RenameMap::clone(&self) -> Self
@@ -1204,7 +1197,7 @@ pub enum tine_store::MoveRewrite
 pub tine_store::MoveRewrite::Prepared
 pub tine_store::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_store::MoveRewrite::Prepared::old: alloc::string::String
-pub tine_store::MoveRewrite::Prepared::proposal: tine_core::refs::rename::RenameProposal
+pub tine_store::MoveRewrite::Prepared::proposal: tine_names::refs::rename::RenameProposal
 pub tine_store::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_store::transaction::RenameMap>
 pub tine_store::MoveRewrite::Rewrite(alloc::sync::Arc<tine_store::transaction::RenameMap>)
 pub tine_store::MoveRewrite::Verbatim
@@ -1725,7 +1718,7 @@ impl core::clone::Clone for tine_store::HostSaved
 pub fn tine_store::HostSaved::clone(&self) -> tine_store::HostSaved
 impl core::fmt::Debug for tine_store::HostSaved
 pub fn tine_store::HostSaved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_store::Inventory(pub alloc::vec::Vec<tine_store::InventoryEntry>)
+pub struct tine_store::Inventory(pub alloc::vec::Vec<tine_names::target::Row>)
 impl core::cmp::Eq for tine_store::Inventory
 impl core::cmp::PartialEq for tine_store::Inventory
 pub fn tine_store::Inventory::eq(&self, &tine_store::Inventory) -> bool
@@ -1873,10 +1866,10 @@ impl serde_core::ser::Serialize for tine_store::Reloaded
 pub fn tine_store::Reloaded::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::RenameCheck
 pub tine_store::RenameCheck::fixed: bool
-pub tine_store::RenameCheck::observed: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
+pub tine_store::RenameCheck::observed: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
 pub tine_store::RenameCheck::page: alloc::string::String
 pub tine_store::RenameCheck::plan: alloc::sync::Arc<tine_store::CheckPlan>
-pub tine_store::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
+pub tine_store::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
 pub struct tine_store::RenameMap(pub alloc::vec::Vec<(alloc::string::String, alloc::string::String)>)
 impl core::clone::Clone for tine_store::transaction::RenameMap
 pub fn tine_store::transaction::RenameMap::clone(&self) -> Self
@@ -2087,7 +2080,5 @@ pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outl
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
 pub fn tine_store::drafts_dir_empty(&std::path::Path) -> std::io::error::Result<bool>
-pub fn tine_store::is_asset_sidecar(&tine_names::identity::FileId) -> bool
-pub fn tine_store::is_graph_text(&tine_names::identity::FileId) -> bool
 pub fn tine_store::not_utf8() -> std::io::error::Error
-pub type tine_store::InventoryEntry = tine_names::target::Row
+pub fn tine_store::query_rename_macros() -> &'static dyn tine_names::rename::query::QueryMacros

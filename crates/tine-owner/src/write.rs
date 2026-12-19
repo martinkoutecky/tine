@@ -666,7 +666,7 @@ pub(crate) fn write_page_in_turn(
                 if !absent
                     && current.doc.kind == tine_names::PageKind::Page
                     && saved.kind == tine_names::PageKind::Page
-                    && !tine_core::refs::same_page(&current.doc.name, &saved.name)
+                    && !tine_names::refs::same_page(&current.doc.name, &saved.name)
                 {
                     let follow = tine_ops::pages::follow_page_identity(
                         slot.store(),

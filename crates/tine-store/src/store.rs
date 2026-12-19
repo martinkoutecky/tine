@@ -426,11 +426,17 @@ pub(crate) mod memory_owner_tests;
 #[cfg(test)]
 mod memory_replace_tests;
 mod name_publication;
+mod query_macros;
 mod query_request;
+
+/// Query-macro dialect hooks backed by `tine-query` for rename and `cm_check`.
+pub fn query_rename_macros() -> &'static dyn tine_names::rename::QueryMacros {
+    &query_macros::QueryRenameMacros
+}
 #[cfg(test)]
 mod subgraph_tests;
 pub(crate) use inventory::InventoryDelta;
-pub use inventory::{Inventory, InventoryEntry, InventoryScope};
+pub use inventory::{Inventory, InventoryScope};
 #[cfg(test)]
 mod legacy_request_tests;
 #[cfg(any(test, feature = "test-faults"))]
@@ -1911,7 +1917,7 @@ impl Store {
                 let name = entry.file_name();
                 let Some(name) = name.to_str() else {
                     if area == Area::Graph
-                        && !crate::file_kind::is_graph_text_path(Path::new(&name))
+                        && !tine_names::file_kind::is_graph_text_path(Path::new(&name))
                     {
                         continue;
                     }
@@ -2361,7 +2367,7 @@ impl FileRev {
     pub(crate) fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
         let mut file = File::open(path)?;
         #[cfg(feature = "test-faults")]
-        if crate::file_kind::is_graph_text_path(path) {
+        if tine_names::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::hash_read();
         }
         let mut hash = tine_base::hash::FNV1A64_OFFSET_BASIS;
@@ -2870,11 +2876,11 @@ impl WholeGraph {
             && !path
                 .split('/')
                 .any(|part| part.is_empty() || part == "." || part == "..")
-            && crate::file_kind::is_graph_text_path(Path::new(path))
+            && tine_names::file_kind::is_graph_text_path(Path::new(path))
             && Path::new(path)
                 .file_stem()
                 .and_then(|stem| stem.to_str())
-                .is_some_and(|stem| !tine_core::model::is_sync_conflict(stem));
+                .is_some_and(|stem| !tine_names::file_kind::is_sync_conflict(stem));
         if !valid_area || !valid_name {
             return Err(QueryError::InvalidTarget(id.as_str().to_owned()));
         }
@@ -3497,14 +3503,14 @@ mod rev5_tests {
         assert_eq!(
             alias_rows
                 .iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, "TEAM/ALPHA"))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, "TEAM/ALPHA"))
                 .count(),
             2
         );
         assert_eq!(
             alias_rows
                 .iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, "Cafe\u{301}"))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, "Cafe\u{301}"))
                 .count(),
             2
         );
@@ -3523,7 +3529,7 @@ mod rev5_tests {
                 .graph
                 .page_aliases_with_owners()
                 .into_iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, name))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
             let resolved = view.resolve(&tine_names::persisted_page(name));
@@ -3537,7 +3543,7 @@ mod rev5_tests {
                 assert!(legacy.is_empty(), "lost alias for {name}");
             } else if resolved.is_existing() {
                 assert!(
-                    tine_core::refs::same_page(name, "Café")
+                    tine_names::refs::same_page(name, "Café")
                         || name == "Owner A"
                         || name == "Owner B",
                     "unexpected file for {name}"

@@ -42,6 +42,7 @@ pub use macro_names::macro_dialect;
 pub mod macro_text;
 #[allow(missing_docs)]
 pub mod og;
+pub mod page_names;
 #[allow(missing_docs)]
 mod parse;
 #[cfg(test)]

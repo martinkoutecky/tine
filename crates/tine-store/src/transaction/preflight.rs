@@ -177,9 +177,9 @@ impl<'a> PagePlan<'a> {
         titles: &mut validation::TitleIndexes,
         certified: (
             Option<Box<PreparedRewrite>>,
-            Option<Arc<tine_core::cm_check::Content>>,
+            Option<Arc<tine_names::cm_check::Content>>,
         ),
-        observed: &mut Option<Arc<tine_core::cm_check::Content>>,
+        observed: &mut Option<Arc<tine_names::cm_check::Content>>,
     ) -> Result<Prepared, Why> {
         let (kept, carried) = certified;
         let unsupported_config_step = match step {
@@ -374,10 +374,11 @@ impl<'a> PagePlan<'a> {
                 let config = self.store.config();
                 let name_format = config.file_name_format;
                 let days = config.config.journal_format();
-                let format = tine_core::refs::RenameFormat {
-                    names: name_format,
-                    days: Some(&days),
-                };
+                let format = tine_names::refs::RenameFormat::new(
+                    name_format,
+                    &days,
+                    crate::query_rename_macros(),
+                );
                 let reused = kept
                     .map(|prepared| prepared.reuse(&file, &old, name_format))
                     .transpose()?
@@ -453,10 +454,11 @@ impl<'a> PagePlan<'a> {
                     (Some(old), Some(map)) => {
                         let path = self.spelled_path(to)?;
                         let name_format = config.file_name_format;
-                        let format = tine_core::refs::RenameFormat {
-                            names: name_format,
-                            days: Some(&days),
-                        };
+                        let format = tine_names::refs::RenameFormat::new(
+                            name_format,
+                            &days,
+                            crate::query_rename_macros(),
+                        );
                         // The planning read's rewrite, when it was made from
                         // these staged bytes, this format and this syntax.
                         let same_syntax =

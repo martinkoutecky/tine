@@ -1,7 +1,7 @@
 //! Deterministic native-body placements through both checked merge entries.
 use super::*;
 use tine_base::format::Format;
-use tine_core::cm_check;
+use tine_names::cm_check;
 use tine_store::io_error::MergeRefused;
 
 struct Case {
@@ -89,22 +89,24 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
         }
         let fmt = if case.org { Format::Org } else { Format::Md };
         let names = store.config().file_name_format;
+        let q = tine_store::query_rename_macros();
         let rename = cm_check::Rename::new(
             if case.rename { source } else { "" },
             if case.rename { target } else { "" },
             None,
             names,
+            q,
         );
         let expected = cm_check::expected(
             &rename,
             fmt,
             cm_check::Expect::Survivor {
-                source: &cm_check::observe(src, fmt, names),
-                target: &cm_check::observe(dst, fmt, names),
+                source: &cm_check::observe(src, fmt, names, q),
+                target: &cm_check::observe(dst, fmt, names, q),
             },
         );
         assert!(
-            cm_check::matches(&expected, &cm_check::observe(&after, fmt, names), true),
+            cm_check::matches(&expected, &cm_check::observe(&after, fmt, names, q), true),
             "{}",
             label()
         );

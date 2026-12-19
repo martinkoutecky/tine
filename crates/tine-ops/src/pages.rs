@@ -7,12 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
-use tine_store::WriteEngine;
-
 use tine_base::format::Format;
-use tine_core::refs;
-use tine_names::{FileId, PageId, PageKind, Target};
-use tine_store::parsed_text::text_file;
+use tine_names::{page_title::page_title_from_header, refs, FileId, PageId, PageKind, Target};
+use tine_store::{parsed_text::text_file, query_rename_macros as qm, WriteEngine};
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
 pub use rename_plan::{RenameBlocked, RenameChoice, RenamedPage};
@@ -134,7 +131,7 @@ fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result
     Ok(listing.files.iter().any(|file| {
         let path = std::path::Path::new(&file.rel);
         file.page.is_none()
-            && tine_store::is_graph_text(&file.id)
+            && tine_names::file_kind::is_graph_text(&file.id)
             && path
                 .file_stem()
                 .and_then(|stem| stem.to_str())
@@ -271,7 +268,7 @@ pub fn rename_affects_texts(
             .filter(|entry| !entry.is_journal)
             .map(|entry| entry.name.as_str()),
     );
-    let format = refs::RenameFormat::new(config.file_name_format, &days);
+    let format = refs::RenameFormat::new(config.file_name_format, &days, qm());
     Ok(texts
         .iter()
         .map(|text| {
@@ -729,7 +726,7 @@ fn rename_transaction<'s>(
         );
     }
     let name_format = config.file_name_format;
-    let spelling = refs::RenameFormat::new(name_format, &days);
+    let spelling = refs::RenameFormat::new(name_format, &days, qm());
     let mut edits = Vec::new();
     // Moved pages' planning reads and proposals, for their move steps.
     let mut carried = HashMap::new();
@@ -759,7 +756,7 @@ fn rename_transaction<'s>(
         let own_title = moved
             && (org || marked)
             && std::panic::catch_unwind(|| {
-                tine_core::model::page_title_from_header(&content, syntax).is_some_and(|title| {
+                page_title_from_header(&content, syntax).is_some_and(|title| {
                     tine_names::rename::Substitution::from_borrowed(&lookup, Some(&days))
                         .map_site(&title)
                         .is_some_and(|new| org || new != title)
@@ -1298,7 +1295,7 @@ fn merged_survivor(
         &src_text,
         renames.map_or(&empty, |n| n.links),
         org,
-        refs::RenameFormat::new(config.file_name_format, &days),
+        refs::RenameFormat::new(config.file_name_format, &days, qm()),
     )
     .map_err(|e| realization_refused(e, src, dst))?;
     if let Some(names) = renames {

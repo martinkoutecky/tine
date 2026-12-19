@@ -440,7 +440,10 @@ fn valid_merge(
         src,
         &Default::default(),
         org,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     assert_eq!(bytes, proof.text);
@@ -1149,7 +1152,10 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                         &source,
                         &map,
                         org,
-                        tine_config::FileNameFormat::Legacy,
+                        tine_names::refs::RenameFormat::with_names(
+                            tine_config::FileNameFormat::Legacy,
+                            tine_store::query_rename_macros(),
+                        ),
                     )
                     .unwrap();
                     let expected = if token.contains("[[") || destination.contains(' ') {
@@ -1287,7 +1293,10 @@ fn merge(
         src,
         &Default::default(),
         org,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     proposal
@@ -1428,7 +1437,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
     ] {
         merge(src, dst, org, |text, store, _| {
             assert_eq!(
-                tine_core::model::page_title_from_preamble(
+                tine_names::page_title::page_title_from_preamble(
                     text,
                     if org { Format::Org } else { Format::Md }
                 )
@@ -1577,7 +1586,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                 );
                 for name in tine_text::property_refs::linkable_names(source, org) {
                     assert!(
-                        names.iter().any(|n| tine_core::refs::same_page(n, &name)),
+                        names.iter().any(|n| tine_names::refs::same_page(n, &name)),
                         "{name}: {names:?}"
                     );
                 }
@@ -1646,7 +1655,10 @@ fn invalid_merge_certificate_refuses_before_the_survivor_or_source_changes() {
         source,
         &Default::default(),
         false,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     for wrong_old in [false, true] {

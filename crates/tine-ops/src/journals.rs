@@ -33,7 +33,7 @@ fn complete_files(store: &Store) -> io::Result<Vec<FileEntry>> {
 }
 
 fn migration_target(entry: &FileEntry, fmt: &JournalFormat) -> Option<String> {
-    let source_stem = tine_store::file_kind::graph_text_file_stem(&entry.id)?;
+    let source_stem = tine_names::file_kind::graph_text_file_stem(&entry.id)?;
     if fmt.is_canonical_stem(source_stem) {
         return None;
     }
@@ -84,9 +84,11 @@ impl Listing {
     fn new(store: &Store) -> io::Result<Self> {
         let entries = complete_files(store)?;
         let rels = entries.iter().map(|entry| entry.rel.clone()).collect();
-        let shared_days = tine_store::file_kind::journal_files_sharing_days(&entries)
-            .into_keys()
-            .collect();
+        let shared_days = tine_names::file_kind::journal_files_sharing_days(&entries, |entry| {
+            (&entry.id, entry.day)
+        })
+        .into_keys()
+        .collect();
         Ok(Self {
             entries,
             rels,
@@ -100,7 +102,7 @@ impl Listing {
 /// top-level journal whose stem parses as a `:journal/page-title-format` title
 /// gets `to` from `:journal/file-name-format`, unless that file exists,
 /// it shares its day with another journal file
-/// ([`tine_store::file_kind::journal_files_sharing_days`]), or `to` is not a
+/// ([`tine_names::file_kind::journal_files_sharing_days`]), or `to` is not a
 /// valid journal file name. `Err` is the reason;
 /// `None` means the file is not a title-named journal. Cost O(log J).
 fn migration_plan(

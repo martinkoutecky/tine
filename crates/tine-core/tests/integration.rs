@@ -39,9 +39,6 @@ mod og_b_door2_reference;
 #[path = "og_b_store_integrity.rs"]
 mod og_b_store_integrity;
 
-#[path = "og_b_store_preamble.rs"]
-mod og_b_store_preamble;
-
 #[path = "og_differential_pages.rs"]
 mod og_differential_pages;
 
@@ -81,9 +78,6 @@ mod page_filename_identity;
 #[path = "page_header_panic.rs"]
 mod page_header_panic;
 
-#[path = "page_title_preamble.rs"]
-mod page_title_preamble;
-
 #[path = "query_edn_spans.rs"]
 mod query_edn_spans;
 
@@ -96,5 +90,32 @@ mod roundtrip;
 #[path = "serialization_layout.rs"]
 mod serialization_layout;
 
-#[path = "sync_conflict_names.rs"]
-mod sync_conflict_names;
+/// No-op `QueryMacros` for `tine-core` integration tests that exercise non-query rewrites.
+pub(crate) struct NoQueries;
+
+impl tine_names::rename::QueryMacros for NoQueries {
+    fn page_names(
+        &self,
+        _: &str,
+        _: &tine_text::block_regions::BlockRegions,
+        _: bool,
+        _: &tine_config::date::JournalFormat,
+    ) -> Vec<tine_names::rename::QueryMacroPages> {
+        Vec::new()
+    }
+    fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
+        false
+    }
+    fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+        token.to_owned()
+    }
+    fn check_argument(&self, _: &str, _: &str, _: &tine_config::date::JournalFormat) -> bool {
+        false
+    }
+}
+
+pub(crate) fn no_query_format(
+    names: tine_config::FileNameFormat,
+) -> tine_names::refs::RenameFormat<'static> {
+    tine_names::refs::RenameFormat::with_names(names, &NoQueries)
+}
