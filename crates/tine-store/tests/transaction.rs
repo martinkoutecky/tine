@@ -833,14 +833,12 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
     ));
-    let tx = f
+    // A move into Tine's own folders cannot be planned: `file_id` refuses the path. A move into
+    // Logseq's `.recycle` is admitted, as on develop (review 1665982ce F1).
+    assert!(f
         .store
-        .transaction(Some(crate::EditKind::ReplacePage))
-        .move_file(&x, f.rev(&x), &f.id(Area::Trash, "assets/illegal"), None);
-    assert!(matches!(
-        refused(tx.commit()).0,
-        Why::Refused(Refusal::InvalidTarget(_))
-    ));
+        .file_id(Area::Meta, ".tine-trash/assets/illegal")
+        .is_err());
     let tx = f
         .store
         .transaction(Some(crate::EditKind::ReplacePage))

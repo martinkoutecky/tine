@@ -241,9 +241,8 @@ impl<'a> PagePlan<'a> {
                 })
             }
             Step::Create { file, content } => {
-                if crate::model::is_trash_rel(file.as_str())
-                    || file.as_str().starts_with("logseq/.tine-")
-                {
+                // Logseq's `logseq/.recycle` takes a pull's files as develop did (review 1665982ce F1).
+                if file.as_str().starts_with("logseq/.tine-") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 self.path(file)?;
@@ -433,9 +432,7 @@ impl<'a> PagePlan<'a> {
                 renames,
                 ..
             } => {
-                if crate::model::is_trash_rel(to.as_str())
-                    || to.as_str().starts_with("logseq/.tine-")
-                {
+                if to.as_str().starts_with("logseq/.tine-") {
                     return Err(Why::Refused(Refusal::InvalidTarget(to.as_str().into())));
                 }
                 let opaque_rev = if renames.is_none() {
@@ -515,7 +512,7 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if crate::model::is_trash_rel(file.as_str()) {
+                if file.as_str().starts_with("logseq/.tine-trash/") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;

@@ -1103,6 +1103,31 @@ fn tine_own_in(repo: &Repository, commit: Oid) -> Vec<String> {
     own
 }
 
+/// Review 1665982ce F1: a repository that tracks Logseq's `logseq/.recycle`
+/// (Logseq deleted a page on another device) still syncs: the pull applies the
+/// page's move into the trash.
+#[test]
+fn a_pulled_logseq_deletion_into_the_tracked_recycle_syncs() {
+    let phone = Phone::new();
+    let slot = phone.slot();
+    let theirs = phone.peer_pushes(&[
+        ("pages/gone.md", None),
+        (
+            "logseq/.recycle/pages_gone.md",
+            Some("- deleted elsewhere\n"),
+        ),
+    ]);
+    let pulled = cycle(&slot, &credentials(), &GIT);
+    assert_eq!(pulled.code, "pulled", "{pulled:?}");
+    assert_eq!(head(&phone.repo), theirs);
+    assert!(!phone.root.join("pages/gone.md").exists());
+    assert_eq!(
+        phone.disk("logseq/.recycle/pages_gone.md"),
+        "- deleted elsewhere\n"
+    );
+    slot.background_cancelled.store(true, Ordering::Release);
+}
+
 /// REG-SB1-GIT-TINE-OWN-TRASH (D-20261029-GT): a pulled deletion leaves this
 /// device's trash copy on disk; the next pull's pre-pull autocommit must not
 /// commit it and turn the fast-forward into `diverged`.
@@ -1578,7 +1603,8 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
             .unwrap()
             .iter()
             .filter_map(|s| s.path().ok().map(str::to_owned))
-            .filter(|p| !p.starts_with("logseq/.tine-"))
+            // Tine's own files, and this device's untracked trash (never committed).
+            .filter(|p| !p.starts_with("logseq/.tine-") && !p.starts_with("logseq/.recycle/"))
             .collect();
         // A publication the kill interrupted leaves its hidden temp file,
         // as any crash does; autocommit and the watcher skip it.
@@ -1593,7 +1619,9 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
             let trash = phone.root.join("logseq/.recycle");
             assert!(
                 fs::read_dir(&trash).unwrap().flatten().any(|e| {
-                    e.file_name().to_string_lossy().ends_with("__extra.md")
+                    e.file_name()
+                        .to_string_lossy()
+                        .ends_with("__pages_extra.md")
                         && fs::read_to_string(e.path()).ok().as_deref() == Some(kept.as_str())
                 }),
                 "{what}: the deleted page is not in the trash"
