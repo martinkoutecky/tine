@@ -1,6 +1,7 @@
 // Opening / switching the active graph from the UI (native folder picker),
 // persisting the choice so it reopens next launch.
 
+import { createEffect, createRoot, untrack } from "solid-js";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
@@ -8,13 +9,13 @@ import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type
 import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend } from "./backend";
 import type { CustomCssChange, GraphConfigChange } from "./ipc.gen";
-import { captureBinding, bindingCurrent } from "./binding";
+import { captureBinding, bindingCurrent, clearOnBindingInvalidated } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, resolveConflict, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -23,7 +24,10 @@ import {
 } from "./navigation";
 import { fromRow } from "./names";
 import { selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./routeTypes";
-import { localDayKey, setJournalFormats } from "./journal";
+import { journalClock, localDayKey, onDayRollover, setJournalFormats } from "./journal";
+import { changed } from "./changeKeys";
+import { errorFamily } from "./errorFamily";
+import { recordFeedReason } from "./journalFeedDiagnostic";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
 import { resetPageIndex } from "./pageIndex";
@@ -35,7 +39,7 @@ import type { BlockDto, GraphMeta, RenameRefusal } from "./types";
 import type { DraftStatus, RenameOffer, TagUnion } from "./ipc.gen";
 import type { Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
-import { endEdit } from "./editorController";
+import { editingId, endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
 import { openConfiguredHomePage } from "./homePage";
@@ -699,7 +703,10 @@ export function renameOutcomeMessage(outcome: RenameOutcome, from: string, to: s
 export type JournalTemplateEnsureResult = "ready" | "deferred" | "stale" | { kind: "error"; error: unknown };
 
 type JournalTemplateOwner = { root: string; epoch: number; day: number; template: string };
+const settledTemplateDays = new Set<number>();
 let journalTemplateFlight: { owner: JournalTemplateOwner; promise: Promise<JournalTemplateEnsureResult> } | null = null;
+let missingTemplateSignature: string | null = null;
+clearOnBindingInvalidated(() => { settledTemplateDays.clear(); journalTemplateFlight = null; missingTemplateSignature = null; });
 
 function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
   const meta = graphMeta();
@@ -707,67 +714,103 @@ function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
     && graphEpoch() === owner.epoch && localDayKey() === owner.day;
 }
 
-/** Ensure a configured template is present before the feed reads this local day.
- * Reads the admitted ordinal and the named template; concurrent refreshes
- * share a flight. `ready` means no template, existing content, absent named
- * template, or a successful guarded write; it does not prove insertion.
- * `deferred` means the day was unavailable or a write guard refused. `error`
- * carries a read/write failure for the feed's route error/toast policy.
- * `stale` means the graph, template or local day changed, possibly after a
- * successful save. The named template lookup reads the graph's files (one
- * read per page file, a parse of those mentioning `template`) when the graph
- * is still loading; the day read, expansion and save add their own cost.
- * The write uses the document's edit-kind and base-revision door. */
+function pageEditing(name: string): boolean {
+  const edited = editingId();
+  return !!(edited && docNode(edited)?.page === name);
+}
+
+function refusalForToday(day: number, slot?: string): "content" | "busy" | null {
+  const page = (slot ? loadedPage(slot) : undefined) ?? mainPages().find((p) => p.day === day) ?? loadedPage(journalClock.title());
+  const name = slot ?? page?.name;
+  if (page && journalHasContent(page.roots, (id) => docNode(id)?.raw ?? "", (id) => docNode(id)?.children ?? [])) return "content";
+  if (name && isDirty(name)) return "content";
+  if (name && (pageEditing(name) || isSaving(name) || isConflicted(name) || isBlockMoving(name))) return "busy";
+  return null;
+}
+
+/** Single graph-scoped owner for applying `:default-templates :journals` to
+ * today's empty journal. Waits for `listTemplates(name)` (`Publication::Ready`)
+ * first so disk wins over a stale launch checkpoint, then reads `journalDay` at
+ * Ready, expands template variables, and writes through the guarded `createPage`
+ * door with a post-open `refusedNow` check. Concurrent callers for the same
+ * `(graphEpoch, day)` share one flight; unmounting a Journals surface never
+ * cancels it. */
 export async function ensureJournalTemplateForDay(
-  date: Date,
-  canWrite: (slot?: string) => boolean = () => true,
+  date: Date = journalClock.now(),
 ): Promise<JournalTemplateEnsureResult> {
-  const meta = graphMeta();
-  const template = meta?.default_journal_template;
+  if (isPublishedExport()) return "ready";
+  const meta = graphMeta(), template = meta?.default_journal_template;
   if (!meta || !template) return "ready";
-  const owner: JournalTemplateOwner = {
-    root: meta.root, epoch: graphEpoch(), day: localDayKey(date), template,
-  };
+  const owner: JournalTemplateOwner = { root: meta.root, epoch: graphEpoch(), day: localDayKey(date), template };
   if (!templateOwnerCurrent(owner)) return "stale";
-  try { if (!canWrite()) return "deferred"; }
-  catch (error) { return { kind: "error", error }; }
-  if (journalTemplateFlight &&
-      journalTemplateFlight.owner.root === owner.root &&
-      journalTemplateFlight.owner.epoch === owner.epoch &&
-      journalTemplateFlight.owner.day === owner.day &&
-      journalTemplateFlight.owner.template === owner.template) return journalTemplateFlight.promise;
+  if (settledTemplateDays.has(owner.day)) return "ready";
+  const localStop = (slot?: string): "ready" | "deferred" | null => {
+    const why = refusalForToday(owner.day, slot);
+    if (why === "content") { settledTemplateDays.add(owner.day); return "ready"; }
+    return why === "busy" ? "deferred" : null;
+  };
+  const early = localStop();
+  if (early) return early;
+  if (journalTemplateFlight && journalTemplateFlight.owner.root === owner.root && journalTemplateFlight.owner.epoch === owner.epoch
+      && journalTemplateFlight.owner.day === owner.day && journalTemplateFlight.owner.template === owner.template)
+    return journalTemplateFlight.promise;
 
   const binding = captureBinding();
   const promise = (async (): Promise<JournalTemplateEnsureResult> => {
     try {
+      const templatesRev = untrack(() => changed("templates"));
+      const current = () => templateOwnerCurrent(owner) && untrack(() => changed("templates")) === templatesRev;
+      const templates = await readOwned(graphOwner(), backend().listTemplates(owner.template));
+      if (templates.kind === "stale" || !current()) return "stale";
+      const tmpl = templates.value.find((t) => t.name === owner.template);
+      if (!tmpl) { missingTemplateSignature = `${owner.epoch}:${owner.template}:${templatesRev}`; return "ready"; }
+      missingTemplateSignature = null;
       const page = await readOwned(graphOwner(), backend().journalDay(owner.day));
-      if (page.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
+      if (page.kind === "stale" || !current()) return "stale";
       const selected = selectedJournalDay(page.value);
       if (!selected) return "deferred";
       const existing = selected.page;
-      if (journalHasContent(existing.blocks)) return "ready";
-      // The named lookup: the template graph-wide discovery picks, answered
-      // from the files when they settle it, so an empty today need not wait
-      // for the whole graph (BqbeQ).
-      const templates = await readOwned(graphOwner(), backend().listTemplates(owner.template));
-      if (templates.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
-      const tmpl = templates.value.find((t) => t.name === owner.template);
-      if (!tmpl) return "ready";
+      if (journalHasContent(existing.blocks)) { settledTemplateDays.add(owner.day); return "ready"; }
       await prepareTemplateVars();
-      if (!templateOwnerCurrent(owner)) return "stale";
+      if (!current()) return "stale";
       const input = journalWorkingPage(existing, selected.target);
-      if (!canWrite(input.name)) return "deferred";
+      const pre = localStop(input.name);
+      if (pre) return pre;
       const resolve = (b: BlockDto): BlockDto => ({
-        id: "", raw: applyTemplateVars(b.raw, existing.title), collapsed: b.collapsed,
-        children: b.children.map(resolve),
+        id: "", raw: applyTemplateVars(b.raw, existing.title), collapsed: b.collapsed, children: b.children.map(resolve),
       });
-      if (ensurePageLoaded(input, true)) return "deferred";
       const prepared = journalTemplatePage(existing.title, tmpl.blocks.map(resolve), existing);
-      if (!templateOwnerCurrent(owner)) return "stale";
-      await createPage(input.name, { ...prepared, name: existing.name }, {
-        baseRev: existing.rev ?? null,
-        bindingGeneration: binding.backendGeneration,
-      });
+      if (!current()) return "stale";
+      if (ensurePageLoaded(input, true)) return "deferred";
+      const refusedNow = () => {
+        if (!current()) return "stale-binding" as const;
+        if (settledTemplateDays.has(owner.day)) return "page-dirty" as const;
+        const now = refusalForToday(owner.day, input.name);
+        if (now === "content") return "page-dirty" as const;
+        return now === "busy" ? (isConflicted(input.name) ? "page-conflicted" as const : "page-saving" as const) : null;
+      };
+      let createErr: unknown;
+      try {
+        await createPage(input.name, { ...prepared, name: existing.name }, {
+          baseRev: existing.rev ?? null, bindingGeneration: binding.backendGeneration, requireExpected: true, refusedNow,
+        });
+      } catch (error) { createErr = error; }
+      if (createErr instanceof CreatePageRefusal) {
+        if (createErr.reason === "stale-binding" || createErr.reason === "graph-changed") return "stale";
+        if (createErr.reason === "page-dirty") return localStop(input.name) ?? "deferred";
+        if (createErr.reason === "page-saving" || createErr.reason === "page-conflicted" || createErr.reason === "graph-rewrite") return "deferred";
+        return templateOwnerCurrent(owner) ? { kind: "error", error: createErr } : "stale";
+      }
+      const staleConflict = isConflicted(input.name) && !isDirty(input.name) && !pageEditing(input.name);
+      if (staleConflict) await resolveConflict(input.name, "disk");
+      if (staleConflict || (createErr !== undefined && errorFamily(createErr) === "conflict")) {
+        const fresh = await readOwned(graphOwner(), backend().journalDay(owner.day));
+        if (fresh.kind === "stale" || !templateOwnerCurrent(owner)) return "stale";
+        const now = selectedJournalDay(fresh.value);
+        if (now && journalHasContent(now.page.blocks)) { settledTemplateDays.add(owner.day); return "ready"; }
+      }
+      if (createErr !== undefined) return templateOwnerCurrent(owner) ? { kind: "error", error: createErr } : "stale";
+      settledTemplateDays.add(owner.day);
       return templateOwnerCurrent(owner) ? "ready" : "stale";
     } catch (error) {
       return templateOwnerCurrent(owner) ? { kind: "error", error } : "stale";
@@ -777,6 +820,49 @@ export async function ensureJournalTemplateForDay(
   journalTemplateFlight = flight;
   try { return await promise; }
   finally { if (journalTemplateFlight === flight) journalTemplateFlight = null; }
+}
+
+/** Fire-and-forget trigger for today's configured daily journal template.
+ * Reports failures via diagnostic + toast without blanking the Journals feed
+ * (GH #811), and retries once on "stale" while the same day stays eligible. */
+export function requestDailyJournalTemplate(date?: Date, retried = false): void {
+  if (isPublishedExport() || !graphMeta()?.default_journal_template || backend().graphBindingGeneration() === 0) return;
+  const target = date ?? journalClock.now(), day = localDayKey(target), epoch = graphEpoch();
+  void ensureJournalTemplateForDay(target).then((ensured) => {
+    if (typeof ensured === "object") {
+      recordFeedReason("template-error", ensured.error);
+      if (graphEpoch() === epoch) pushToast(msg("page-ui-journal-template-not-applied", { error: String(ensured.error) }), "error");
+    } else if (ensured === "stale" && !retried && graphEpoch() === epoch && localDayKey() === day
+        && !!graphMeta()?.default_journal_template && !settledTemplateDays.has(day)) {
+      requestDailyJournalTemplate(target, true);
+    }
+  });
+}
+
+/** Install the window's single graph-scoped daily journal template owner.
+ * Runs independently of whether any Journals surface is mounted. */
+export function installDailyJournalTemplate(): () => void {
+  return createRoot((dispose) => {
+    createEffect(() => {
+      graphEpoch(); changed("templates");
+      if (graphMeta()?.default_journal_template) untrack(() => requestDailyJournalTemplate());
+    });
+    onDayRollover(() => requestDailyJournalTemplate());
+    let busyDay: number | null = null;
+    createEffect(() => {
+      const epoch = graphEpoch(), template = graphMeta()?.default_journal_template;
+      if (!template || isPublishedExport()) { busyDay = null; return; }
+      const day = localDayKey(), refusal = refusalForToday(day);
+      if (refusal === "content") { settledTemplateDays.add(day); busyDay = null; }
+      else if (refusal === "busy") { if (!settledTemplateDays.has(day)) busyDay = day; }
+      else if (busyDay === day) {
+        busyDay = null;
+        if (!settledTemplateDays.has(day) && missingTemplateSignature !== `${epoch}:${template}:${untrack(() => changed("templates"))}`)
+          untrack(() => requestDailyJournalTemplate());
+      }
+    });
+    return dispose;
+  });
 }
 
 /** Newest custom.css read: an older read that lands after a newer one is dropped. */

@@ -10,12 +10,14 @@ interface ContentBlock { raw: string; children: readonly ContentBlock[] }
  * property-shaped line and a root-level `id::` are all the user's (OG-C5
  * L12-S1), and the template replaces every root. Cost O(blocks + text of one
  * page), iterative so nesting depth cannot overflow the stack; pure. */
-export function journalHasContent(blocks: readonly ContentBlock[]): boolean {
+export function journalHasContent(blocks: readonly ContentBlock[]): boolean;
+export function journalHasContent<T>(blocks: readonly T[], rawOf: (block: T) => string, childrenOf: (block: T) => readonly T[]): boolean;
+export function journalHasContent<T>(blocks: readonly T[], rawOf?: (block: T) => string, childrenOf?: (block: T) => readonly T[]): boolean {
   const pending = [...blocks];
   while (pending.length) {
     const block = pending.pop()!;
-    if (block.raw.trim() !== "") return true;
-    pending.push(...block.children);
+    if ((rawOf ? rawOf(block) : (block as unknown as ContentBlock).raw).trim() !== "") return true;
+    pending.push(...(childrenOf ? childrenOf(block) : (block as unknown as ContentBlock).children as readonly T[]));
   }
   return false;
 }

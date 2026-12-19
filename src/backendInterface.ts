@@ -320,8 +320,9 @@ interface WindowMethods {
   captureQuickSwitch(query: Args<"capture_quick_switch">["query"], limit: Args<"capture_quick_switch">["limit"],
     transliteration?: NonNullable<Args<"capture_quick_switch">["transliteration"]>):
     Promise<Commands["capture_quick_switch"]["result"] | PageEntry[]>;
-  /** Every template; with `name`, at most the one graph-wide discovery picks
-   * for that exact name, answered early when the graph's files settle it. */
+  /** Every template (`Publication::Served` for `None`); with `name`, at most
+   * the one graph-wide discovery picks for that exact name (`Publication::Ready`
+   * on desktop so disk wins over a stale launch checkpoint). */
   listTemplates(name?: string): GraphReadResult<"list_templates">;
   resolveBlock(uuid: string): GraphReadResult<"resolve_block">;
   resolveBlocks(uuids: string[]): GraphReadResult<"resolve_blocks">;
