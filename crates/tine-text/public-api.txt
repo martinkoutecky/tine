@@ -854,15 +854,13 @@ pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub fn tine_text::property_keys::block_property_key_formats(&str) -> u8
-pub fn tine_text::property_keys::fold_property_key(&str) -> alloc::string::String
-pub fn tine_text::property_keys::folded_property_key_bytes(&str) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::clone::Clone + '_
 pub fn tine_text::property_keys::is_folded_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_render_hidden_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
-pub fn tine_text::property_keys::normalized_property_key_eq(&str, &str) -> bool
+pub fn tine_text::property_keys::linkable_property_keys(&tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_keys::reference_parsing_suppressed(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::separated_by_commas(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::sheet_property_key_fallback_formats(&str, &str) -> u8
@@ -928,7 +926,13 @@ pub tine_text::property_refs::Reading::string: bool
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
 pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_text::property_refs::property_members(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
+pub mod tine_text::property_value_code
+pub struct tine_text::property_value_code::PropertyValueCode<'a>
+impl<'a> tine_text::property_value_code::PropertyValueCode<'a>
+pub fn tine_text::property_value_code::PropertyValueCode<'a>::literal_at(&mut self, usize) -> bool
+pub fn tine_text::property_value_code::PropertyValueCode<'a>::new(&'a str, &'a tine_text::block_regions::BlockRegions, bool) -> Self
 pub mod tine_text::reference_evidence
 pub mod tine_text::reference_evidence::reference_rule
 pub const tine_text::reference_evidence::reference_rule::RULES: &[&str]
@@ -1331,8 +1335,6 @@ impl core::fmt::Debug for tine_text::Slot
 pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_text::Slot
 impl core::marker::StructuralPartialEq for tine_text::Slot
-pub const tine_text::DONE_MARKERS: &[&str]
-pub const tine_text::MARKERS: &[&str]
 pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_text::paste_outline(&str, tine_text::Format, bool) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
 pub fn tine_text::removed_indent(&[u8], usize) -> usize

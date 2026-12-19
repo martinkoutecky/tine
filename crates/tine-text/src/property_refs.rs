@@ -417,6 +417,42 @@ impl<'a> PlainSource<'a> {
     }
 }
 
+/// How OG reads the value of `key` (`text.cljs` `parse-property`).
+pub(crate) fn property_grammar(key: &str, config: &tine_config::ParseConfig) -> Grammar {
+    let key = tine_base::property_key::fold_property_key(key);
+    if crate::property_keys::reference_parsing_suppressed(&key, config) {
+        Grammar::Literal
+    } else if crate::property_keys::separated_by_commas(&key, config) {
+        Grammar::Linkable
+    } else {
+        Grammar::Parsed
+    }
+}
+
+/// The page references and (for comma-configured keys) plain comma segments of
+/// one trimmed property value under `key`. Returns empty vectors when
+/// reference parsing is suppressed for `key`.
+pub fn property_members(
+    key: &str,
+    trimmed: &str,
+    is_org: bool,
+    config: &tine_config::ParseConfig,
+) -> (Vec<String>, Vec<String>) {
+    let grammar = property_grammar(key, config);
+    if grammar == Grammar::Literal {
+        return (Vec::new(), Vec::new());
+    }
+    let (mut refs, mut segments) = (Vec::new(), Vec::new());
+    for m in members(trimmed, is_org, grammar) {
+        if m.kind == Kind::Plain {
+            segments.push(m.name);
+        } else {
+            refs.push(m.name);
+        }
+    }
+    (refs, segments)
+}
+
 #[cfg(test)]
 mod member_range_tests {
     use super::{Grammar, Kind};

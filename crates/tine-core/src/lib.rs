@@ -19,7 +19,6 @@ pub mod query_plan;
 #[path = "reference_evidence/name_slot_tests.rs"]
 mod reference_evidence_name_slot_tests;
 pub mod reference_occurrences;
-pub mod search_query;
 pub mod template;
 pub mod vcs_markers;
 

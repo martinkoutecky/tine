@@ -106,9 +106,9 @@ impl QueryCache {
 pub(crate) type SharedQueryCache = RefCell<QueryCache>;
 
 use crate::render::RenderGraph;
-use tine_core::query::wire_parse::{anchored_view, parse_query_pair, QueryTextDialect};
 use tine_core::query::QueryRows;
 use tine_query::ir::ExecutionContext;
+use tine_query::wire_parse::{anchored_view, parse_query_pair, QueryTextDialect};
 use tine_store::{IrAnswer, IrRequest};
 
 impl RenderGraph<'_> {
@@ -139,7 +139,7 @@ impl RenderGraph<'_> {
         dialect: QueryTextDialect,
         block_properties: &[(String, String)],
         current_page: Option<&str>,
-    ) -> Option<(tine_core::query::wire_parse::ParsedQuery, BoundedGroups)> {
+    ) -> Option<(tine_query::wire_parse::ParsedQuery, BoundedGroups)> {
         let Ok(IrAnswer::Registry(registry)) = self
             .whole
             .query_ir(IrRequest::Registry, &tine_store::Cancel::default())
@@ -158,7 +158,7 @@ impl RenderGraph<'_> {
             execution.as_deref().unwrap_or(source),
             dialect,
             &host,
-            &registry,
+            &*registry,
         );
         let view = anchored_view(&parsed, parsed.query.anchor);
         let context = ExecutionContext {

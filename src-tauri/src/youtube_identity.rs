@@ -29,7 +29,7 @@ pub(crate) fn install_extension(app: &mut tauri::App) {
     use tauri::Manager;
     let extract = || -> std::io::Result<tempfile::TempDir> {
         let dir = tempfile::Builder::new().prefix("tine-youtube-").tempdir()?;
-        crate::device_io::atomic_write(
+        tine_files::atomic_file::atomic_write(
             &dir.path().join("libtine_youtube.so"),
             include_bytes!(concat!(env!("OUT_DIR"), "/libtine_youtube.so")),
         )?;

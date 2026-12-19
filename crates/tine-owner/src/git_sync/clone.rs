@@ -2,14 +2,10 @@
 //! inspect the complete tree before creating any work-tree file, then checkout.
 use super::*;
 use git2::build::{CheckoutBuilder, CloneLocal, RepoBuilder};
-use std::collections::HashSet;
 use std::fs;
+use std::path::PathBuf;
+use tine_files::destination_alias::{DestinationTree, NamePolicy};
 use tine_store::BoundDirectory;
-
-#[cfg(any(target_os = "android", target_os = "macos", target_os = "ios"))]
-const FOLD_NAMES: bool = true;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-const FOLD_NAMES: bool = false;
 
 /// Validate before making a directory or retaining a credential. UI accepts
 /// HTTPS only; file remotes are available to Rust fixture tests.
@@ -121,12 +117,28 @@ impl Operation {
                 if !head.is_branch() { return Err(refused("The remote must name a default branch before cloning.")); }
                 repo.branch_upstream_name(head.name().map_err(git_error)?).map_err(git_error)?;
                 let tree = head.peel_to_tree().map_err(git_error)?;
-                // Android's shared storage folds names even when libgit2's
-                // probe doesn't report it. Other targets use the volume probe.
-                let folds = folding.unwrap_or_else(|| {
-                    FOLD_NAMES || config.get_bool("core.ignorecase").unwrap_or(false)
-                });
-                check_tree(&repo, &tree, folds)?;
+                let policy = match folding {
+                    Some(true) => NamePolicy::FoldCaseAndUnicode,
+                    Some(false) => NamePolicy::Exact,
+                    None => NamePolicy::probe_for_clone(root),
+                };
+                let mut dest_tree = DestinationTree::new(policy);
+                let mut pending = vec![(tree.id(), PathBuf::new())];
+                while let Some((id, prefix)) = pending.pop() {
+                    for entry in &repo.find_tree(id).map_err(git_error)? {
+                        let name = entry
+                            .name()
+                            .map_err(|_| refused("Clone requires UTF-8 file names."))?;
+                        let is_dir = entry.kind() == Some(git2::ObjectType::Tree);
+                        let rel = prefix.join(name);
+                        dest_tree
+                            .insert(&rel, is_dir)
+                            .map_err(|_| refused("This repository contains names differing only in case or Unicode normalization. This device cannot store both; rename one in the remote repository before cloning."))?;
+                        if is_dir {
+                            pending.push((entry.id(), rel));
+                        }
+                    }
+                }
                 self.check_cancel()?;
                 let mut checkout = CheckoutBuilder::new();
                 checkout.safe().disable_filters(true);
@@ -319,26 +331,6 @@ fn retained(root: &Path, result: Outcome) -> Outcome {
 
 fn io_error(error: std::io::Error) -> Outcome {
     refused(&format!("Couldn't prepare the clone folder: {error}"))
-}
-
-fn check_tree(repo: &git2::Repository, tree: &git2::Tree<'_>, folds: bool) -> Result<(), Outcome> {
-    let mut pending = vec![tree.id()];
-    while let Some(id) = pending.pop() {
-        let tree = repo.find_tree(id).map_err(git_error)?;
-        let mut names = HashSet::new();
-        for entry in &tree {
-            let name = entry
-                .name()
-                .map_err(|_| refused("Clone requires UTF-8 file names."))?;
-            if folds && !names.insert(tine_names::fold_file_name(name)) {
-                return Err(refused("This repository contains names differing only in case or Unicode normalization. This device cannot store both; rename one in the remote repository before cloning."));
-            }
-            if entry.kind() == Some(git2::ObjectType::Tree) {
-                pending.push(entry.id());
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

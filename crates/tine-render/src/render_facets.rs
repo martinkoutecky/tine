@@ -7,8 +7,9 @@
 //! with the editor, plus exceptions for ordinary blocks and page pre-blocks.
 //! Query filter availability remains a separate question.
 
+use tine_base::property_key::fold_property_key;
 use tine_text::property_keys::{
-    fold_property_key, is_render_hidden_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS,
+    is_render_hidden_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS,
 };
 
 /// Whether a block property key is hidden from the rendered chips: a built-in
@@ -54,7 +55,7 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
     if marker == "DONE" {
         Some(true)
     } else {
-        (tine_text::MARKERS.contains(&marker) && !tine_text::DONE_MARKERS.contains(&marker))
+        (tine_base::MARKERS.contains(&marker) && !tine_base::DONE_MARKERS.contains(&marker))
             .then_some(false)
     }
 }

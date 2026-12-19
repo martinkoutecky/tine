@@ -17,8 +17,8 @@
 use std::fs;
 use std::path::Path;
 
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_names::page_key;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::{plan_query, publish_query, QueryExportRequest};
 use tine_store::Store;
 

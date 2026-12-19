@@ -1,17 +1,12 @@
 //! File-name comparison for collision checks.
 
-use tine_base::key_fold::page_key;
-use unicode_normalization::UnicodeNormalization;
+use tine_base::key_fold::{fold_case_full, key_boundary};
 
-/// A file name folded for collision tests: [`page_key`], then upper and lower
-/// again (so `ß` and `SS` meet), then NFC. Coarser than any filesystem's name
-/// equivalence, never finer: two names some volume treats as one entry fold
-/// alike. O(name bytes).
+/// A file name folded for collision tests: [`key_boundary`], then
+/// [`fold_case_full`] (so `ß` and `SS` meet, NFC). Coarser than any
+/// filesystem's name equivalence, never finer: two names some volume treats
+/// as one entry fold alike, and no [`crate::page_key`] class is split.
+/// O(name bytes).
 pub fn fold_file_name(name: &str) -> String {
-    let key = page_key(name);
-    // ASCII is already folded and NFC.
-    if key.is_ascii() {
-        return key.into_string();
-    }
-    key.as_str().to_uppercase().to_lowercase().nfc().collect()
+    fold_case_full(key_boundary(name))
 }

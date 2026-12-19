@@ -85,3 +85,44 @@ fn directory_sync_tolerates_filesystems_without_directory_sync() {
     result.expect("EACCES on a directory open is tolerated as in master");
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn namespace_sync_preserves_results_and_uses_the_private_windows_boundary() {
+    let _integration_guard = crate::integration_lock();
+    let dir = crate::test_support::fresh_dir("tine-namespace-sync-");
+    fs::create_dir_all(&dir).unwrap();
+    tine_files::directory_durability::sync_private_directory(&dir).unwrap();
+    let missing = dir.join("missing");
+    #[cfg(target_os = "windows")]
+    {
+        let (store, ..) = tine_store::Store::open(&dir, Default::default()).unwrap();
+        let before = store.diagnostics()["storage"]["windowsDirectoryFlush"]["apiFailed"]
+            .as_u64()
+            .unwrap();
+        tine_files::directory_durability::sync_private_directory(&missing).unwrap();
+        let after = store.diagnostics()["storage"]["windowsDirectoryFlush"]["apiFailed"]
+            .as_u64()
+            .unwrap();
+        assert!(
+            after >= before + 1,
+            "namespace sync must attempt the private flush"
+        );
+        store.close();
+    }
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios"
+    ))]
+    {
+        let expected =
+            tine_files::directory_durability::sync_directory_witness(&missing).unwrap_err();
+        let actual =
+            tine_files::directory_durability::sync_private_directory(&missing).unwrap_err();
+        assert_eq!(actual.kind(), std::io::ErrorKind::NotFound);
+        assert_eq!(actual.kind(), expected.kind());
+        assert_eq!(actual.to_string(), expected.to_string());
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

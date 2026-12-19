@@ -1,7 +1,7 @@
 use tine_base::edn::{self, Edn};
 use tine_config::date::JournalDate;
-use tine_core::query::registry::Registry;
 use tine_query::ir::ExecutionContext;
+use tine_query::registry::Registry;
 use tine_query::{parse_query_input, resolve_for_execution, QueryInput};
 
 #[test]
@@ -83,7 +83,14 @@ fn audit_l7s1_01_character_literal_delimiters_do_not_end_collections() {
         );
         let vector = format!("[{literal} \"keep\"]");
         assert_eq!(
-            tine_query::query_edn::read(&vector).unwrap().span.end,
+            tine_base::edn::read(
+                &vector,
+                tine_base::edn::QUERY_BYTES,
+                tine_base::edn::Mode::SpanCodec
+            )
+            .unwrap()
+            .span
+            .end,
             vector.len(),
             "{literal}"
         );

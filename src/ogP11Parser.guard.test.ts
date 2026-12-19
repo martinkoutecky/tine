@@ -40,7 +40,6 @@ describe("OG-P11 parser ownership", () => {
   it("I-12: durability race tests call the production updater in tine-files", () => {
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
     const production = readFileSync("crates/tine-files/src/atomic_file.rs", "utf8");
-    expect(readFileSync("src-tauri/src/device_io.rs", "utf8")).not.toContain("CONFIG_LOCK");
     expect(store).not.toContain("fn atomic_update_with_hooks(");
     for (const name of ["atomic_update_retries_on_external_change_without_losing_it", "atomic_update_absent_publish_preserves_a_concurrent_creator"]) {
       expect(store).not.toContain(`fn ${name}`);

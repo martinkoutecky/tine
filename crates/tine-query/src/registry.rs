@@ -19,12 +19,28 @@
 //! sources: they aggregate owner identity away, and owner identity is what
 //! gives cardinality and the distinct-owner counts (§6.2).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
-use crate::query::atom::ParseConfig;
-use crate::query::atom::{atom_key, Atom, AtomFormat};
-use tine_query::ir::{Cardinality, ObservedType, RegistryRow, RegistrySnapshot};
-use tine_text::property_keys::fold_property_key;
+use crate::atom::{atom_key, Atom, AtomDeduper, AtomFormat, PropertyMembers};
+use crate::ir::{Cardinality, ObservedType, RegistryRow, RegistrySnapshot};
+use tine_base::key_fold::page_key;
+use tine_base::property_key::fold_property_key;
+use tine_config::ParseConfig;
+
+/// Properties that are internal/metadata and are not offered as query
+/// filters or registry keys (mirrors the frontend's hidden-property set).
+const INTERNAL_PROPS: &[&str] = &[
+    "id",
+    "collapsed",
+    "hl-page",
+    "hl-color",
+    "hl-type",
+    "ls-type",
+    "background-color",
+    "logseq.order-list-type",
+    "template",
+    "template-including-parent",
+];
 
 /// The declaration key (Q9): `tine.type:: <type>` on the page whose name is the
 /// property key.
@@ -100,7 +116,7 @@ pub struct Registry {
     journal_format: std::sync::Arc<tine_config::date::JournalFormat>,
 }
 
-impl tine_query::IndexRead for Registry {
+impl crate::IndexRead for Registry {
     fn suggestions(&self, ident: &str) -> Vec<String> {
         Registry::suggestions(self, ident)
     }
@@ -289,19 +305,12 @@ const MAX_TOP_VALUES: usize = 8;
 /// registry excludes `INTERNAL_PROPS` ∪ the user's `hidden_properties` ∪ every
 /// `tine.*` key.
 pub fn is_internal_key(normalized: &str, config: &ParseConfig) -> bool {
-    if normalized.starts_with("tine.") {
-        return true;
-    }
-    if crate::query::internal_property_keys()
-        .iter()
-        .any(|key| fold_property_key(key) == normalized)
-    {
-        return true;
-    }
-    config
-        .hidden_properties
-        .iter()
-        .any(|key| fold_property_key(key.trim_start_matches(':')) == normalized)
+    normalized.starts_with("tine.")
+        || INTERNAL_PROPS.contains(&normalized)
+        || config
+            .hidden_properties
+            .iter()
+            .any(|key| fold_property_key(key.trim_start_matches(':')) == normalized)
 }
 
 /// Per-owner accumulation while the row stream is consumed.
@@ -323,6 +332,7 @@ pub fn build_registry(
     rows: impl Iterator<Item = OwnerRow>,
     page_of: &dyn Fn(&str) -> Option<PageMeta>,
     config: &ParseConfig,
+    members: PropertyMembers,
 ) -> Result<Registry, RegistryError> {
     // (normalized key, owner type, owner id) → the owner's source rows.
     let mut groups: BTreeMap<(String, OwnerType, String), OwnerGroup> = BTreeMap::new();
@@ -351,10 +361,7 @@ pub fn build_registry(
         // The declaration is read BEFORE the internal-key exclusion, because
         // `tine.type` is itself a `tine.*` key and never becomes a registry row.
         if normalized == DECLARED_TYPE_KEY && row.owner_type == OwnerType::Page {
-            declarations.insert(
-                tine_names::page_key(&meta.name).into_string(),
-                row.value.clone(),
-            );
+            declarations.insert(page_key(&meta.name).into_string(), row.value.clone());
         }
         if is_internal_key(&normalized, config) {
             continue;
@@ -372,7 +379,7 @@ pub fn build_registry(
     // Per key, fold every owner's flattened atom list into the aggregate.
     let mut keys: BTreeMap<String, KeyAccumulator> = BTreeMap::new();
     for ((normalized, owner_type, _owner_id), group) in groups {
-        let atoms = flatten_owner_atoms(&group, &normalized, config);
+        let atoms = flatten_owner_atoms(&group, &normalized, config, members);
         let accumulator = keys.entry(normalized).or_default();
         accumulator.observe_owner(owner_type, &atoms, config);
     }
@@ -380,7 +387,7 @@ pub fn build_registry(
     let mut rows_out: Vec<RegistryRow> = Vec::new();
     for (normalized, accumulator) in keys {
         let declared = declarations
-            .get(tine_names::page_key(&normalized).as_str())
+            .get(page_key(&normalized).as_str())
             .and_then(|value| parse_declaration(value));
         rows_out.push(accumulator.finish(normalized, declared));
     }
@@ -411,14 +418,15 @@ pub fn flatten_property_atoms(
     rows: &[(u32, &str)],
     format: AtomFormat,
     config: &ParseConfig,
+    members: PropertyMembers,
 ) -> Vec<Atom> {
     let mut ordered: Vec<(u32, &str)> = rows.to_vec();
     ordered.sort_by_key(|(ordinal, _)| *ordinal);
     let mut out: Vec<Atom> = Vec::new();
-    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut seen = AtomDeduper::default();
     for (_, value) in ordered {
-        for atom in crate::query::atom::property_atoms(key, value, format, config) {
-            if seen.insert(atom.key.clone()) {
+        for atom in crate::atom::property_atoms(key, value, format, config, members) {
+            if seen.admit(&atom.key) {
                 let ordinal = out.len() as u32;
                 out.push(Atom { ordinal, ..atom });
             }
@@ -427,7 +435,12 @@ pub fn flatten_property_atoms(
     out
 }
 
-fn flatten_owner_atoms(group: &OwnerGroup, normalized: &str, config: &ParseConfig) -> Vec<Atom> {
+fn flatten_owner_atoms(
+    group: &OwnerGroup,
+    normalized: &str,
+    config: &ParseConfig,
+    members: PropertyMembers,
+) -> Vec<Atom> {
     let key = if group.source_name.is_empty() {
         normalized
     } else {
@@ -438,14 +451,14 @@ fn flatten_owner_atoms(group: &OwnerGroup, normalized: &str, config: &ParseConfi
         .iter()
         .map(|(ordinal, value)| (*ordinal, value.as_str()))
         .collect();
-    flatten_property_atoms(key, &rows, group.format, config)
+    flatten_property_atoms(key, &rows, group.format, config, members)
 }
 
 #[derive(Default)]
 struct KeyAccumulator {
     count_blocks: u64,
     count_pages: u64,
-    histogram: BTreeMap<u8, u64>,
+    histogram: [u64; 5],
     /// Every owner's atom classes, kept so `mismatch_count` can be computed
     /// against the EFFECTIVE type, which is not known until the declaration is
     /// resolved at the end.
@@ -454,24 +467,16 @@ struct KeyAccumulator {
     cardinality_many: bool,
 }
 
-fn class_index(kind: ObservedType) -> u8 {
-    match kind {
-        ObservedType::Text => 0,
-        ObservedType::Number => 1,
-        ObservedType::Date => 2,
-        ObservedType::Checkbox => 3,
-        ObservedType::Ref => 4,
-    }
-}
+const CLASSES: [ObservedType; 5] = [
+    ObservedType::Text,
+    ObservedType::Number,
+    ObservedType::Date,
+    ObservedType::Checkbox,
+    ObservedType::Ref,
+];
 
-fn class_of_index(index: u8) -> ObservedType {
-    match index {
-        1 => ObservedType::Number,
-        2 => ObservedType::Date,
-        3 => ObservedType::Checkbox,
-        4 => ObservedType::Ref,
-        _ => ObservedType::Text,
-    }
+fn class_index(kind: ObservedType) -> usize {
+    CLASSES.iter().position(|c| *c == kind).unwrap_or(0)
 }
 
 impl KeyAccumulator {
@@ -487,7 +492,7 @@ impl KeyAccumulator {
         for atom in atoms {
             let class = atom.class(config);
             classes.push(class);
-            *self.histogram.entry(class_index(class)).or_default() += 1;
+            self.histogram[class_index(class)] += 1;
             let entry = self
                 .values
                 .entry(atom.key.clone())
@@ -504,15 +509,19 @@ impl KeyAccumulator {
     ) -> RegistryRow {
         // Observed type: the class with the most atoms, ties → text; a key whose
         // owners have zero atoms in total is `text` (K14).
-        let max = self.histogram.values().copied().max().unwrap_or(0);
-        let leaders: Vec<u8> = self
-            .histogram
+        let histogram: Vec<(ObservedType, u64)> = CLASSES
+            .into_iter()
+            .zip(self.histogram)
+            .filter(|(_, count)| *count > 0)
+            .collect();
+        let max = histogram.iter().map(|(_, c)| *c).max().unwrap_or(0);
+        let leaders: Vec<ObservedType> = histogram
             .iter()
-            .filter(|(_, count)| **count == max && max > 0)
-            .map(|(index, _)| *index)
+            .filter(|(_, count)| *count == max)
+            .map(|(kind, _)| *kind)
             .collect();
         let observed_type = match leaders.as_slice() {
-            [only] => class_of_index(*only),
+            [only] => *only,
             _ => ObservedType::Text,
         };
         let effective = declared.map_or(observed_type, |(kind, _)| kind);
@@ -521,12 +530,6 @@ impl KeyAccumulator {
             .iter()
             .filter(|classes| classes.iter().any(|class| *class != effective))
             .count() as u64;
-        let mut histogram: Vec<(ObservedType, u64)> = self
-            .histogram
-            .iter()
-            .map(|(index, count)| (class_of_index(*index), *count))
-            .collect();
-        histogram.sort_by_key(|(kind, _)| class_index(*kind));
         let mut top_values: Vec<(String, u64)> = self
             .values
             .into_iter()
@@ -673,6 +676,7 @@ mod tests {
             rows.into_iter(),
             &markdown_page("Page"),
             &ParseConfig::default(),
+            tine_text::property_refs::property_members,
         )
         .unwrap()
     }
@@ -783,7 +787,13 @@ mod tests {
                 .to_string(),
             })
         };
-        let registry = build_registry(rows.into_iter(), &page_of, &ParseConfig::default()).unwrap();
+        let registry = build_registry(
+            rows.into_iter(),
+            &page_of,
+            &ParseConfig::default(),
+            tine_text::property_refs::property_members,
+        )
+        .unwrap();
         let cost = registry.row("cost").unwrap();
         assert_eq!(
             cost.observed_type,
@@ -836,6 +846,7 @@ mod tests {
             .into_iter(),
             &markdown_page("Page"),
             &config,
+            tine_text::property_refs::property_members,
         )
         .unwrap();
         assert_eq!(registry.rows().len(), 1);
@@ -848,6 +859,7 @@ mod tests {
             vec![row(OwnerType::Block, "b1", "k", 0, "x")].into_iter(),
             &|_| None,
             &ParseConfig::default(),
+            tine_text::property_refs::property_members,
         )
         .unwrap_err();
         assert_eq!(error, RegistryError::UnknownPage("p1".into()));
@@ -866,6 +878,7 @@ mod tests {
                 })
             },
             &ParseConfig::default(),
+            tine_text::property_refs::property_members,
         )
         .unwrap();
         assert_eq!(org.row("k").unwrap().observed_type, ObservedType::Ref);
@@ -1083,6 +1096,7 @@ mod tests {
             vec![row(OwnerType::Block, "b1", "k", 0, "a, b")].into_iter(),
             &markdown_page("Page"),
             &config,
+            tine_text::property_refs::property_members,
         )
         .unwrap();
         assert_eq!(registry.config(), &config);

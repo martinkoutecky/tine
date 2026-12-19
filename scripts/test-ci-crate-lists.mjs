@@ -5,8 +5,8 @@ import { test } from 'node:test';
 // The hosted Rust test lines (`cargo test … -p tine-core …`) name every workspace crate under crates/, so a new
 // crate's tests run where tine-core's do from its first day. Not listed, each with why:
 //   lsdoc-wasm: wasm32 only; `npm run build:wasm` builds it.
-//   tine-outline, tine-search: their tests were never in the hosted lists; adding them is a separate CI change.
-const NOT_LISTED = new Set(['lsdoc-wasm', 'tine-outline', 'tine-search']);
+//   tine-outline: its tests were never in the hosted lists; adding them is a separate CI change.
+const NOT_LISTED = new Set(['lsdoc-wasm', 'tine-outline']);
 
 function workspaceCrates() {
   const manifest = readFileSync('Cargo.toml', 'utf8');

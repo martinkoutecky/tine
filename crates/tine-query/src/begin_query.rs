@@ -1,6 +1,9 @@
 /// The ASCII opener of a whole Logseq query container.
 pub const BEGIN_QUERY_OPENER: &str = "#+BEGIN_QUERY";
 
+/// The ASCII closer of a whole Logseq query container.
+pub const BEGIN_QUERY_CLOSER: &str = "#+END_QUERY";
+
 /// Borrow the payload of a whole terminated BEGIN_QUERY block. Delimiters
 /// allow ASCII case variants and horizontal padding. LF, CR and CRLF are
 /// line endings, with one optional ending after the closer. The opener and
@@ -9,7 +12,6 @@ pub const BEGIN_QUERY_OPENER: &str = "#+BEGIN_QUERY";
 /// O(delimiter bytes), with no allocation or I/O. Callers confirm the block
 /// with the document AST before interpreting the returned text as a query.
 pub fn begin_query_payload(raw: &str) -> Option<&str> {
-    const END: &str = "#+END_QUERY";
     const PADDING: [char; 2] = [' ', '\t'];
 
     let (begin, rest) = raw
@@ -25,8 +27,8 @@ pub fn begin_query_payload(raw: &str) -> Option<&str> {
     let rest = strip_line_ending(rest)
         .unwrap_or(rest)
         .trim_end_matches(PADDING);
-    let (before, end) = rest.split_at_checked(rest.len().checked_sub(END.len())?)?;
-    if !end.eq_ignore_ascii_case(END) {
+    let (before, end) = rest.split_at_checked(rest.len().checked_sub(BEGIN_QUERY_CLOSER.len())?)?;
+    if !end.eq_ignore_ascii_case(BEGIN_QUERY_CLOSER) {
         return None;
     }
     strip_line_ending(before.trim_end_matches(PADDING))

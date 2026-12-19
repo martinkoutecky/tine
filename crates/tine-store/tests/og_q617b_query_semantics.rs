@@ -22,8 +22,8 @@ use std::collections::BTreeSet;
 
 use tine_query::ir::ExecutionContext;
 
-use tine_core::query::registry::Registry;
 use tine_core::query::QueryRows;
+use tine_query::registry::Registry;
 use tine_query::{parse_query_input, QueryInput};
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 

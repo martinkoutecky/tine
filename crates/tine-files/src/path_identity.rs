@@ -99,6 +99,24 @@ pub fn deepest_existing<T>(
     Ok((floor, found))
 }
 
+/// Whether `parent` (or its resolved existing target) lies inside Windows
+/// WSL1's backing rootfs, where Windows-created files bypass Linux metadata
+/// and can corrupt it. Inspecting the resolved parent prevents a directory
+/// junction from bypassing the refusal. Always `Ok(false)` off Windows.
+pub fn is_windows_wsl_rootfs_parent(parent: &Path) -> io::Result<bool> {
+    #[cfg(windows)]
+    {
+        let resolved = canonical_existing_path(parent)?;
+        if tine_base::graph_paths::is_windows_wsl_rootfs(&parent.to_string_lossy())
+            || tine_base::graph_paths::is_windows_wsl_rootfs(&resolved.to_string_lossy())
+        {
+            return Ok(true);
+        }
+    }
+    let _ = parent;
+    Ok(false)
+}
+
 #[cfg(test)]
 mod deepest_existing_tests {
     use super::*;

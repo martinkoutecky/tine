@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, RegistrySnapshot, ViewSettings};
 
-use tine_core::query::registry::Registry;
-use tine_core::query::wire_parse::{parse_query_pair, ParsedQuery, QueryTextDialect};
 use tine_core::query::QueryResult;
+use tine_query::registry::Registry;
+use tine_query::wire_parse::{parse_query_pair, ParsedQuery, QueryTextDialect};
 use tine_store::{Cancel, IrAnswer, IrRequest, Served, WholeGraph};
 
 /// O(source bytes); refuse before parsing or acquiring the registry.

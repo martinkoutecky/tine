@@ -26,7 +26,6 @@ mod data_home;
 mod debug;
 mod deep_links;
 mod defender;
-mod device_io;
 mod drafts;
 #[cfg(test)]
 mod edit_kind_guard_tests;
