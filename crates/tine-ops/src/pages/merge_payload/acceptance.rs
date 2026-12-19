@@ -1,7 +1,8 @@
 //! One comparison of allocation's intended description with the output reader.
 use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
-use tine_core::{lsdoc::ast::Block, refs};
+use tine_core::lsdoc::ast::Block;
+use tine_names::refs;
 use tine_store::io_error::RealizationError;
 use tine_text::DocBlock;
 

@@ -13,8 +13,8 @@ use tine_core::query_plan::{
     ExplainNode, MatchEvidence, MatchSpan, ObjectiveMatchClass, QueryDiagnostic, QueryExecution,
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
 };
-use tine_core::refs;
 use tine_core::search_query::{Matcher, Term};
+use tine_names::refs;
 use tine_names::{page_key, PageEntry, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::{SortDir, ViewSettings};

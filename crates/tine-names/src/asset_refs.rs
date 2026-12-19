@@ -8,7 +8,7 @@
 //!   link-target owner too, because until then it is the only answer that
 //!   never forgets a spelling the reader may show. Publication copies this
 //!   answer alone;
-//! - the link-target owner ([`crate::local_target`]), asked for every Markdown
+//! - the link-target owner ([`crate::link`]), asked for every Markdown
 //!   link and embed, Org link and `img` macro the parser reports; attachments
 //!   and PDF reader asset names are kept ([`collect_live_asset_refs`]);
 //! - the widening rule W ([`widen_one`]): one generous rule that holds every
@@ -17,28 +17,12 @@
 
 use std::collections::HashSet;
 
-use tine_names::link::{
+use crate::link::{
     before_suffix, classify, is_pdf, percent_decode, push_segments, Destination, Link, Origin, Pdf,
 };
 use tine_text::doc::{DocBlock, Document};
 use tine_text::editor_text::{is_js_whitespace, js_trim};
 use tine_text::page_filename::decode_escapes_keeping_malformed as lenient_decode;
-
-#[cfg(test)]
-thread_local! {
-    /// Inline parser calls by format (Markdown, Org).
-    pub(crate) static INLINE_PARSES: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
-    /// Block parses the `file-path` read made (a cost test's count).
-    pub(crate) static PROPERTY_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// Adds `n` to a cost test's count; compiled out of every other build.
-macro_rules! count {
-    ($counter:ident, $n:expr) => {
-        #[cfg(test)]
-        $counter.with(|c| c.set(c.get() + $n));
-    };
-}
 
 /// Asset collection combines the link owner's actual attachment dependencies
 /// with conservative plaintext mentions. The latter may retain extra files
@@ -50,13 +34,17 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
     }
     let mut targets = HashSet::new();
     collect(text, Some(&mut targets), None);
+    push_attachments(targets, into);
+    conservative_asset_mentions(text, into);
+}
+
+fn push_attachments(targets: HashSet<String>, into: &mut HashSet<String>) {
     for name in targets {
         if let Some((folder, _)) = name.split_once('/') {
             into.insert(folder.to_owned());
         }
         into.insert(name);
     }
-    conservative_asset_mentions(text, into);
 }
 
 /// Liveness (orphan listing, trash recheck): L' = L ∪ W. L is the link owner's
@@ -71,7 +59,11 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
 /// `assets` folder, a dot, a percent sign or a Hiccup escape. Text widening
 /// also covers HTML entities. One block parse per format when the text holds
 /// `file-path` in any case.
-pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
+pub fn collect_live_asset_refs(
+    text: &str,
+    sanitize_html: fn(&str) -> String,
+    into: &mut HashSet<String>,
+) {
     let has = |needle: &str| memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some();
     let folder = names_assets_folder(text);
     let hiccup = has("[:") && has("\\u");
@@ -89,17 +81,12 @@ pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
     if parse {
         let mut targets = HashSet::new();
         collect(text, Some(&mut targets), Some(&mut wide));
-        for name in targets {
-            if let Some((folder, _)) = name.split_once('/') {
-                live.insert(folder.to_owned());
-            }
-            live.insert(name);
-        }
+        push_attachments(targets, &mut live);
         if folder {
             conservative_asset_mentions(text, &mut live);
         }
     }
-    widen_text(text, property, &mut wide);
+    widen_text(text, property, sanitize_html, &mut wide);
     for name in live.iter().chain(&wide) {
         // A name with an empty key (whitespace only) is matched as written
         // ([`is_live`]).
@@ -113,10 +100,10 @@ pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
 }
 
 /// The key liveness compares a directory entry by: the file-name fold
-/// ([`tine_names::fold_file_name`]), coarser than any volume's equivalence,
+/// ([`crate::fold_file_name`]), coarser than any volume's equivalence,
 /// so two spellings one volume opens as the same file meet.
-pub fn live_key(name: &str) -> String {
-    tine_names::fold_file_name(name)
+fn live_key(name: &str) -> String {
+    crate::fold_file_name(name)
 }
 
 /// Whether directory entry `name` is live in a set [`collect_live_asset_refs`]
@@ -131,15 +118,6 @@ pub fn is_live(name: &str, holds: impl Fn(&str) -> bool) -> bool {
     }
 }
 
-/// The owner's attachments alone: exactly the files the owner says `text`'s
-/// destinations name (decoded once; the folder itself is no file).
-#[cfg(test)]
-pub(crate) fn collect_asset_targets(text: &str, into: &mut HashSet<String>) {
-    if names_assets_folder(text) {
-        collect(text, Some(into), None);
-    }
-}
-
 /// One parse per format serves both answers. `targets`, when given, receives
 /// the link owner's attachments. `widened`, when given, receives W of every
 /// destination the parser reports: each link's, each macro argument and its
@@ -150,7 +128,7 @@ fn collect(
     mut targets: Option<&mut HashSet<String>>,
     mut widened: Option<&mut HashSet<String>>,
 ) {
-    use crate::lsdoc::ast::{Inline, Url};
+    use lsdoc::ast::{Inline, Url};
     fn destinations(nodes: &[Inline], into: &mut HashSet<String>) {
         for node in nodes {
             match node {
@@ -248,11 +226,7 @@ fn collect(
     // accepted targets; neither removes a target recognized by the other.
     for format in ["md", "org"] {
         #[cfg(test)]
-        INLINE_PARSES.with(|counts| {
-            let mut n = counts.get();
-            n[usize::from(format == "org")] += 1;
-            counts.set(n);
-        });
+        tests::count_inline(format == "org");
         if let Some(nodes) = tine_text::bound::parse_inline_bounded(text, format) {
             if let Some(into) = targets.as_deref_mut() {
                 owner(&nodes, format == "md", &mut |target| {
@@ -362,41 +336,34 @@ fn insert_asset_ref(into: &mut HashSet<String>, raw: &str) {
     into.insert(raw.to_string());
 }
 
-/// [`collect_asset_refs`] over one block and its whole subtree.
-pub fn collect_block_asset_refs(b: &DocBlock, into: &mut HashSet<String>) {
-    collect_asset_refs(b.raw(), into);
-    for c in &b.children {
-        collect_block_asset_refs(c, into);
+fn visit_document_texts(doc: &Document, f: &mut impl FnMut(&str)) {
+    fn visit(b: &DocBlock, f: &mut impl FnMut(&str)) {
+        f(b.raw());
+        b.children.iter().for_each(|c| visit(c, f));
     }
+    if let Some(pre) = &doc.pre_block {
+        f(pre);
+    }
+    doc.roots.iter().for_each(|b| visit(b, f));
 }
 
 /// [`collect_asset_refs`] over a document's preamble and every block.
 /// Cost O(document text bytes).
 pub fn collect_document_asset_refs(doc: &Document, into: &mut HashSet<String>) {
-    if let Some(pre) = &doc.pre_block {
-        collect_asset_refs(pre, into);
-    }
-    for block in &doc.roots {
-        collect_block_asset_refs(block, into);
-    }
+    visit_document_texts(doc, &mut |raw| collect_asset_refs(raw, into));
 }
 
 /// [`collect_live_asset_refs`] over a document's preamble and every block:
 /// the names the orphan list and the trash recheck keep alive.
 /// Cost O(document text bytes).
-pub fn collect_document_live_asset_refs(doc: &Document, into: &mut HashSet<String>) {
-    fn block(b: &DocBlock, into: &mut HashSet<String>) {
-        collect_live_asset_refs(b.raw(), into);
-        for c in &b.children {
-            block(c, into);
-        }
-    }
-    if let Some(pre) = &doc.pre_block {
-        collect_live_asset_refs(pre, into);
-    }
-    for b in &doc.roots {
-        block(b, into);
-    }
+pub fn collect_document_live_asset_refs(
+    doc: &Document,
+    sanitize_html: fn(&str) -> String,
+    into: &mut HashSet<String>,
+) {
+    visit_document_texts(doc, &mut |raw| {
+        collect_live_asset_refs(raw, sanitize_html, into)
+    });
 }
 
 /// The widening rule W for one written destination `candidate`: every name a
@@ -536,7 +503,12 @@ fn replace_escaped_backslash(s: &str) -> String {
 /// decoded views (percent-decoded both ways; the attribute values the HTML
 /// sanitizer keeps, entities decoded), and with `property`, every `file-path`
 /// pointer value as a destination. O(text bytes).
-fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
+fn widen_text(
+    text: &str,
+    property: bool,
+    sanitize_html: fn(&str) -> String,
+    into: &mut HashSet<String>,
+) {
     mentions(text, true, into);
     if text.contains('%') {
         for view in [percent_decode(text), lenient_decode(text)] {
@@ -546,7 +518,7 @@ fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
         }
     }
     if text.contains('<') && text.contains('&') {
-        mentions(&sanitized_view(text), true, into);
+        mentions(&sanitized_view(text, sanitize_html), true, into);
     }
     // The PDF pane reads an `hls__` page's `file-path` pointer through the
     // parser's property values (Markdown properties, Org drawers and
@@ -554,7 +526,8 @@ fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
     // `assets` folder. Every such property in either format is a pointer.
     if property {
         for org in [false, true] {
-            count!(PROPERTY_PARSES, 1);
+            #[cfg(test)]
+            tests::count_property();
             let regions = tine_text::block_regions::parse_document(text, org);
             for p in &regions.properties {
                 if p.key.eq_ignore_ascii_case("file-path") {
@@ -584,8 +557,8 @@ fn hiccup_strings(form: &tine_base::edn::Edn, into: &mut HashSet<String>) {
 
 /// The HTML sanitizer's output with the entities it writes into attribute
 /// values decoded back: the values a browser loads, as the sanitizer read them.
-fn sanitized_view(html: &str) -> String {
-    crate::html_sanitize::sanitize(html)
+fn sanitized_view(html: &str, sanitize_html: fn(&str) -> String) -> String {
+    sanitize_html(html)
         .replace("&quot;", "\"")
         .replace("&nbsp;", "\u{a0}")
         .replace("&amp;", "&")

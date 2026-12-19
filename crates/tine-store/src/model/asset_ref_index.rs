@@ -4,7 +4,7 @@
 //! generation builds it on first use with one walk of its pages, and a later
 //! generation carries it by the pages its publication changed, as the
 //! referenced-name index does. Each page's names come from the one collector
-//! the full scan used (`tine_core::asset_refs`: parser-accepted links and
+//! the full scan used (`tine_names::asset_refs`: parser-accepted links and
 //! images in Markdown and Org, macros' `assets/` mentions and the conservative
 //! plaintext fallback), so the index protects exactly what the scan did.
 use super::*;
@@ -113,7 +113,11 @@ impl ReadSnapshot {
             // Oracle: the carried index answers what a full scan does.
             let mut scanned = HashSet::new();
             for (_, doc) in self.physical_pages.iter() {
-                tine_core::asset_refs::collect_document_live_asset_refs(doc, &mut scanned);
+                tine_names::asset_refs::collect_document_live_asset_refs(
+                    doc,
+                    tine_core::html_sanitize::sanitize,
+                    &mut scanned,
+                );
             }
             let indexed: HashSet<String> = index.names().cloned().collect();
             assert_eq!(

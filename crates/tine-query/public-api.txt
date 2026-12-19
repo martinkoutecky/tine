@@ -741,6 +741,14 @@ pub const tine_query::og::DATE_WINDOW_REFUSAL: &str
 pub fn tine_query::og::page_name_arguments(&str, &tine_config::date::JournalFormat) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub fn tine_query::og::page_tags_filter(alloc::vec::Vec<alloc::string::String>) -> tine_query::ir::Filter
 pub fn tine_query::og::rebase_to_block(&tine_query::ir::Filter) -> tine_query::ir::Filter
+pub mod tine_query::page_names
+pub struct tine_query::page_names::MacroPageNames
+pub tine_query::page_names::MacroPageNames::argument: alloc::string::String
+pub tine_query::page_names::MacroPageNames::argument_start: usize
+pub tine_query::page_names::MacroPageNames::family: tine_query::FormFamily
+pub tine_query::page_names::MacroPageNames::name: alloc::string::String
+pub tine_query::page_names::MacroPageNames::names: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
+pub fn tine_query::page_names::macro_page_names(&str, &tine_text::block_regions::BlockRegions, bool, &tine_config::date::JournalFormat) -> alloc::vec::Vec<tine_query::page_names::MacroPageNames>
 pub mod tine_query::print
 pub enum tine_query::print::PrintDialect
 pub tine_query::print::PrintDialect::AdvancedMacro

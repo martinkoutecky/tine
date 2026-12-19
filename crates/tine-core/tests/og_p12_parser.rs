@@ -1,5 +1,5 @@
 use tine_base::format::Format;
-use tine_core::model::page_title_from_preamble;
+use tine_names::page_title::page_title_from_preamble;
 
 #[test]
 fn preamble_titles_exclude_literal_source() {

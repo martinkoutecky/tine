@@ -25,7 +25,6 @@ mod conformance;
 mod ir_wire_tests;
 #[cfg(test)]
 mod language_tests;
-pub(crate) mod page_names;
 #[allow(missing_docs)]
 pub mod path_refs;
 #[allow(missing_docs)]

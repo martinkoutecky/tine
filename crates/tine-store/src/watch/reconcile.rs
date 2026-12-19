@@ -531,7 +531,7 @@ impl Core {
                 retry_baseline(&mut now, &path, before);
                 continue;
             }
-            if tine_core::model::path_is_sync_conflict(&path) {
+            if tine_names::file_kind::path_is_sync_conflict(&path) {
                 // Conflict copies are in the file feed so the window adapter can
                 // refresh the conflicts panel, but never enter the page cache.
             } else if matches!(kind, ChangeKind::Removed) {

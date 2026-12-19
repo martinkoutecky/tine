@@ -8,7 +8,7 @@
 //! I-12 (the region answer is lsdoc's). Exemplar: `block_regions::parse`.
 
 use tine_base::format::Format;
-use tine_core::model::{page_title_from_preamble, preamble_read, PreambleRead};
+use tine_names::page_title::{page_title_from_preamble, preamble_read, PreambleRead};
 use tine_text::block_regions::{parse, parse_document};
 
 /// Every shape lsdoc folds across a blank or whitespace-only line, in both

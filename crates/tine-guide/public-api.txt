@@ -24,4 +24,4 @@ pub fn tine_guide::bundled_guide_pages() -> alloc::vec::Vec<tine_guide::GuidePag
 pub fn tine_guide::guide_copy_page_name(&str) -> alloc::string::String
 pub fn tine_guide::guide_link_renames() -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_guide::guide_page_name(&str) -> alloc::string::String
-pub fn tine_guide::rewrite_bundled_guide_links(&str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> alloc::string::String
+pub fn tine_guide::rewrite_bundled_guide_links(&str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &dyn tine_names::rename::query::QueryMacros) -> alloc::string::String
