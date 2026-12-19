@@ -47,7 +47,7 @@ import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../prefs/state";
 import { copyBlockOutline, writeClipboardText } from "../clipboard";
 import { cutBlocks } from "../cut";
-import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
+import { copyBlockLink, copyTineLink } from "../actions/blockLinkCopy";
 import type { PageKind } from "../types";
 import { registerTransientLayer } from "../transientLayers";
 import { openInPageFind } from "../inpageFind";

@@ -5,7 +5,7 @@ import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
 import { displayLimitThrough, sheetCellMenu } from "./interactions";
 import { clearOnBindingInvalidated } from "../binding";
-import { resultWriteTarget } from "../components/queryResultIdentity";
+import { resultWriteTarget } from "../query/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode } from "../document";

@@ -17,7 +17,7 @@ import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames } from "../pageIndex";
-import { SidebarTitle } from "./SidebarTitle";
+import { SidebarTitle } from "../render/SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "./CloneGraphDialog";
 import { SidebarFavorites } from "./SidebarFavorites";

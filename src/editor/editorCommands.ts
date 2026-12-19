@@ -1,10 +1,9 @@
 import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving } from "../document";
-import { copyIn, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
+import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { captureEditIntent, startEditing, type EditorSelection } from "../editorController";
 import { commentFromEditor } from "../comments";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
-import { rowPosition, rowPositionOf, selectAtPosition } from "../actions";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";
