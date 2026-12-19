@@ -711,7 +711,7 @@ fn cli_graph_discovery_needs_logseq_config_not_a_bare_logseq_folder() {
 #[test]
 fn a_stale_host_deletion_answers_stale_and_a_refusal_stays_host() {
     use tine_owner::pages::host_deleted;
-    use tine_store::PageOperation;
+    use tine_pagehost::PageOperation;
     let page = PageId::from("pages/a.md".to_owned());
     let stale = host_deleted(PageOperation::Stale, &page).unwrap_err();
     assert_eq!(stale.code, "stale");
@@ -875,7 +875,8 @@ fn a_cli_delete_of_an_id_duplicated_while_closed_is_refused_right_after_launch()
 #[test]
 fn delete_refusal_protection_covers_all_desktop_and_cli_doors() {
     use tine_names::PageKind;
-    use tine_store::{DraftOwnership, FileRev, PageOperation};
+    use tine_pagehost::{DraftOwnership, PageOperation};
+    use tine_store::FileRev;
 
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("graph");

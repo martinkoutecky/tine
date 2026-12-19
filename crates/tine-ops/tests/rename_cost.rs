@@ -15,10 +15,10 @@ use tine_store::Store;
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     let result = run(&host);
     // The measurement boundary (contract §5.4, REVIEW-3b-P2b-2 N3).
     assert!(
@@ -280,7 +280,7 @@ fn rename_through_cleanup(
     fs::write(root.join("pages/Target.md"), "- the target\n").unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
     let started = std::time::Instant::now();
     while !host.quiescent_for_tests() {
         assert!(
@@ -524,7 +524,8 @@ fn namespace_rename_unit_cost_on_one_and_sixty_blocks() {
         fs::write(root.join("pages/Ref.md"), body("links [[Ns/a]]")).unwrap();
         let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
         store.whole_graph().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+        let host =
+            tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
         let started = std::time::Instant::now();
         while !host.quiescent_for_tests() {
             assert!(started.elapsed().as_secs() < 30);
@@ -572,7 +573,8 @@ fn namespace_rename_cost_scale_probe() {
         fs::write(root.join("pages/Ref.md"), "- links [[Ns/c000]]\n").unwrap();
         let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
         store.whole_graph().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+        let host =
+            tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
         while !host.quiescent_for_tests() {
             std::thread::yield_now();
         }

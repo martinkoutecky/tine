@@ -8,7 +8,8 @@ use tine_store::io_error::load_error;
 
 use tine_names::rename::{select_source, TagUnion};
 use tine_names::PageId;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 use super::rename_helpers::{
     self, released_alias_retarget, summarize_names, AliasEdit, Effect, Retarget,

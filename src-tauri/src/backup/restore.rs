@@ -71,7 +71,7 @@ pub(crate) async fn restore_backup(
 pub(crate) struct RestoreReply {
     error: Option<String>,
     #[cfg_attr(test, ts(type = "{ session: number; nextId: number } | null"))]
-    reloaded: Option<tine_store::Reloaded>,
+    reloaded: Option<tine_pagehost::Reloaded>,
 }
 
 /// A backup restore around the binding's page host (STEP3 §7, R7; plan v3
@@ -103,7 +103,7 @@ pub(crate) fn restore_hosted(
             reloaded: None,
         });
     };
-    let stopped = match host.stop_saved(consumed_last_id, tine_store::StopMode::Restore) {
+    let stopped = match host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore) {
         Ok(stopped) => stopped,
         Err((host, pages)) => {
             *slot = PageHostSlot::Running(*host);
@@ -579,7 +579,7 @@ mod tests {
             serde_json::to_value(reply).unwrap(),
             serde_json::json!({ "error": null, "reloaded": null })
         );
-        let host = tine_store::PageHost::start_for_tests(&store, &app_data).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, &app_data).unwrap();
         let slot = RwLock::new(PageHostSlot::Running(host));
         let mut sessions = std::collections::BTreeSet::new();
         for outcome in [Ok(()), Err("restore-failed:Other: copy".to_owned())] {
@@ -650,7 +650,7 @@ mod tests {
         let app_data = scratch("restore-retire-app");
         let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
         let mut slot = GraphSlot::new(store.clone(), Store::canonical_root(&root).unwrap());
-        let host = tine_store::PageHost::start_for_tests(&store, &app_data).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, &app_data).unwrap();
         *slot.host.get_mut().unwrap() = PageHostSlot::Running(host);
         let slot = Arc::new(slot);
         let mut registry = GraphRegistry::default();
@@ -701,7 +701,7 @@ mod tests {
         let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
         let canonical = Store::canonical_root(&root).unwrap();
         let mut old = GraphSlot::new(store.clone(), canonical.clone());
-        let host = tine_store::PageHost::start_for_tests(&store, &app_data).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, &app_data).unwrap();
         let reservation = host.pause_for_tests(&[tine_names::PageId::from("pages/a.md")]);
         *old.host.get_mut().unwrap() = PageHostSlot::Running(host);
         let old = Arc::new(old);

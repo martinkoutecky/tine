@@ -33,9 +33,9 @@ pub(crate) struct Barrier {
     done: Condvar,
     /// Tests: (first request of the plant, notifications the callback may
     /// still take); None: all pass.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     gate: Mutex<Option<(u64, u64)>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     opened: Condvar,
 }
 
@@ -87,7 +87,7 @@ impl Barrier {
 
     /// Tests: the callback takes a notification only with a permit, except
     /// a late one of a request made before the gate was set.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(super) fn pass_gate(&self, event: &notify::Result<notify::Event>) {
         let mut gate = self.gate.lock().unwrap();
         if let Some((first, _)) = *gate {
@@ -145,7 +145,7 @@ impl WatchHandle {
     /// Tests: let the notify callback take only `permits` more
     /// notifications (None: all), holding the rest in order. Late
     /// notifications of drains requested before the gate was first set pass.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn gate_notifications(&self, permits: Option<u64>) {
         let barrier = &self.core.barrier;
         let mut gate = barrier.gate.lock().unwrap();

@@ -1,11 +1,11 @@
 //! DESIGN §3.1c: planning shares commit's preflight and writes nothing.
-use crate::transaction::WriteEngine;
-use crate::{
-    Area, Content, EditKind, HostEffect, HostExpected, PageHost, Refusal, SaveBase, Store, TrashIf,
-    Why,
-};
 use std::fs;
 use tine_names::PageId;
+use tine_pagehost::PageHost;
+use tine_store::transaction::WriteEngine;
+use tine_store::{
+    Area, Content, EditKind, HostEffect, HostExpected, Refusal, SaveBase, Store, TrashIf, Why,
+};
 
 fn graph() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     let dir = tempfile::tempdir().unwrap();
@@ -23,7 +23,7 @@ fn a_save_plan_stages_the_same_bytes_as_commit_without_publishing() {
     let (dir, store) = graph();
     let page = PageId::from("pages/A.md");
     fs::write(dir.path().join(page.as_str()), "- original\n").unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let read = store.page(&page).unwrap();
     let mut doc = read.doc;
     doc.blocks[0].raw = "edited".into();
@@ -86,7 +86,7 @@ fn a_move_plan_keeps_the_source_exception_and_publication_order() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let (dir, store) = graph();
     fs::write(dir.path().join("journals/Jun 19th, 2026.md"), "- source\n").unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let src = store.file_id(Area::Journals, "Jun 19th, 2026.md").unwrap();
     let dst = store.file_id(Area::Journals, "2026_06_19.md").unwrap();
     let (_, rev) = store.read(&src, None).unwrap();
@@ -136,7 +136,7 @@ fn a_merge_declares_its_move_after_planning_and_keeps_both_kinds() {
         )
         .unwrap();
     }
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let receiver = PageId::from("pages/A.md");
     let source = PageId::from("pages/B.md");
     let mut read = store.page(&receiver).unwrap();
@@ -182,13 +182,13 @@ fn admission_retains_the_raw_create_and_dto_name_distinction() {
         let mut owner = b"title:: Hidden\nbroken:: ".to_vec();
         owner.extend_from_slice(b"\xff\n\n- imported\n");
         fs::write(dir.path().join("pages/Other.md"), &owner).unwrap();
-        store.refresh(crate::Depth::Bytes).unwrap();
+        store.refresh(tine_store::Depth::Bytes).unwrap();
         store.whole_graph().unwrap();
         let app = tempfile::tempdir().unwrap();
         let host = PageHost::start_for_tests(&store, app.path()).unwrap();
         let applied = host.apply(op);
         if structured {
-            assert_eq!(applied, Err(crate::ApplyRefusal::Changed));
+            assert_eq!(applied, Err(tine_pagehost::ApplyRefusal::Changed));
             assert!(!dir.path().join(page.as_str()).exists());
             assert!(
                 host.quiescent_for_tests(),
@@ -209,7 +209,13 @@ fn two_unique_creates_allocate_the_same_names_as_commit() {
     let transaction = || {
         let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         for _ in 0..2 {
-            tx.create_unique(Area::Pages, "A", ".md", Content::Bytes(b"- a\n".to_vec()));
+            tine_store::test_host_probes::plan_create_unique(
+                &mut tx,
+                Area::Pages,
+                "A",
+                ".md",
+                Content::Bytes(b"- a\n".to_vec()),
+            );
         }
         tx
     };
@@ -237,7 +243,7 @@ fn a_declared_transfer_keeps_create_news_dto_name_check() {
     let src = PageId::from("pages/Src.md");
     let dst = PageId::from("pages/A.md");
     fs::write(dir.path().join(src.as_str()), b"- source\n").unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let source = store.page(&src).unwrap();
     let doc = store
         .page_of(&dst, b"title:: Hidden\n\n- source\n")
@@ -258,7 +264,7 @@ fn a_declared_transfer_keeps_create_news_dto_name_check() {
     op.moves.push((dst.clone(), src.clone()));
     let owner = b"title:: Hidden\nbroken:: \xff\n\n- imported\n";
     fs::write(dir.path().join("pages/Other.md"), owner).unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     store.whole_graph().unwrap();
     assert!(matches!(
         transaction().plan(),
@@ -266,7 +272,7 @@ fn a_declared_transfer_keeps_create_news_dto_name_check() {
     ));
     let app = tempfile::tempdir().unwrap();
     let host = PageHost::start_for_tests(&store, app.path()).unwrap();
-    assert_eq!(host.apply(op), Err(crate::ApplyRefusal::Changed));
+    assert_eq!(host.apply(op), Err(tine_pagehost::ApplyRefusal::Changed));
     assert!(!dir.path().join(dst.as_str()).exists());
     assert_eq!(
         fs::read(dir.path().join(src.as_str())).unwrap(),
@@ -281,7 +287,7 @@ fn independent_save_and_trash_do_not_infer_a_transfer() {
     let (dir, store) = graph();
     let src = PageId::from("pages/Src.md");
     fs::write(dir.path().join(src.as_str()), b"- source\n").unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let source = store.page(&src).unwrap();
     let mut tx = store.page_plan(Some(EditKind::ReplacePage));
     tx.create(
@@ -302,7 +308,7 @@ fn a_view_bound_operation_refuses_after_a_config_delivery() {
     let (dir, store) = graph();
     fs::create_dir(dir.path().join("logseq")).unwrap();
     fs::write(dir.path().join("logseq/config.edn"), "{}\n").unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     let app = tempfile::tempdir().unwrap();
     let host = PageHost::start_for_tests(&store, app.path()).unwrap();
     let page = PageId::from("pages/B.md");
@@ -319,9 +325,9 @@ fn a_view_bound_operation_refuses_after_a_config_delivery() {
         "{:file/name-format :triple-lowbar}\n",
     )
     .unwrap();
-    store.refresh(crate::Depth::Bytes).unwrap();
+    store.refresh(tine_store::Depth::Bytes).unwrap();
     store.whole_graph().unwrap();
-    assert_eq!(host.apply(stale), Err(crate::ApplyRefusal::Changed));
+    assert_eq!(host.apply(stale), Err(tine_pagehost::ApplyRefusal::Changed));
     assert!(!dir.path().join(page.as_str()).exists());
     host.apply(plan()).unwrap();
     assert_eq!(fs::read(dir.path().join(page.as_str())).unwrap(), b"- b\n");

@@ -29,7 +29,8 @@ use tine_owner::git_run::RUN_LOCK;
 use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use tine_owner::git_sync_cycle::cycle;
 use tine_owner::git_worker_sync::{Credentials, NoCredentials};
-use tine_store::{Depth, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{Depth, Store};
 
 fn me() -> Signature<'static> {
     Signature::now("Martin", "martin@example.org").unwrap()

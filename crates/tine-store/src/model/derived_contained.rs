@@ -212,7 +212,7 @@ impl Graph {
         .unwrap_or(false)
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn contained_retries_left(&self, path: &Path) -> Option<u8> {
         let retired = self.derived.index_retired.read().unwrap();
         retired.get(path).map(|known| known.retries)

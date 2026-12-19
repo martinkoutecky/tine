@@ -5,7 +5,8 @@ use std::fs;
 use std::sync::Arc;
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
-use tine_store::{PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::Store;
 
 fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {
     let root = tempfile::tempdir().unwrap();

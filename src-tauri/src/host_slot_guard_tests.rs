@@ -492,10 +492,13 @@ fn window_admissions_run_only_from_the_page_commands() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     production_files(&root.join("src"), &mut files);
-    // Every production crate but tine-store, which defines the admissions.
+    // Every production crate but tine-pagehost, which defines the admissions.
     for entry in std::fs::read_dir(root.join("../crates")).unwrap() {
         let krate = entry.unwrap().path();
-        if krate.file_name().is_some_and(|name| name != "tine-store") && krate.join("src").is_dir()
+        if krate
+            .file_name()
+            .is_some_and(|name| name != "tine-pagehost")
+            && krate.join("src").is_dir()
         {
             production_files(&krate.join("src"), &mut files);
         }

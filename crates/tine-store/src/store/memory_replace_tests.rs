@@ -383,7 +383,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
         dto.blocks[0].raw.push_str(" edited");
         dto.blocks.remove(1);
         let (desktop, _) = store
-            .page_plan(None)
+            .host_seam()
             .serialize_host_input(&id.file(), &dto, Some(old.as_bytes()))
             .unwrap();
         let rev = memory.rev().0;
@@ -404,7 +404,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
         // A creation: no old text on either side.
         let fresh = PageId::from(rel.replace("pages/", "pages/New "));
         let (desktop, _) = store
-            .page_plan(None)
+            .host_seam()
             .serialize_host_input(&fresh.file(), &dto, None)
             .unwrap();
         assert_eq!(memory.submit_page(&fresh, &dto, true).unwrap().0, desktop);

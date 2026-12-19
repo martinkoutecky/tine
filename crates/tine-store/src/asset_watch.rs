@@ -22,7 +22,7 @@ use std::sync::Mutex;
 
 use crate::model::Graph;
 use crate::store::ChangeKind;
-use crate::watch::{stamp_from_metadata, stamp_metadata, Stamp};
+use crate::watch::Stamp;
 
 /// Where the asset capability lives, and the lexical spelling under the graph
 /// root that a recursive watch may report for it (notify follows links).
@@ -230,7 +230,7 @@ fn collect(root: &Path) -> (HashMap<PathBuf, Stamp>, bool) {
                 match entry
                     .metadata()
                     .ok()
-                    .and_then(|metadata| stamp_from_metadata(&metadata))
+                    .and_then(|metadata| Stamp::from_metadata(&metadata))
                 {
                     Some(stamp) => {
                         files.insert(path, stamp);
@@ -269,7 +269,7 @@ impl AssetObserver {
             return;
         };
         let mut snapshot = self.snapshot.lock().unwrap();
-        match stamp_metadata(&path) {
+        match Stamp::of_path(&path) {
             Some(stamp) => snapshot.insert(path, stamp),
             None => snapshot.remove(&path),
         };
@@ -310,7 +310,7 @@ impl AssetObserver {
                 .iter()
                 .filter(|path| !is_tine_file(path, &self.scope.root))
             {
-                let now = stamp_metadata(path);
+                let now = Stamp::of_path(path);
                 match (snapshot.get(path), now) {
                     (None, None) => {}
                     (None, Some(stamp)) => {

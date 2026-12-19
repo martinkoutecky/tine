@@ -1,5 +1,5 @@
 use crate::EditKind;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use tine_names::PageId;
 
@@ -21,30 +21,11 @@ pub enum Expected {
     Absent,
 }
 
-/// Held input used to select an operation's write set. Admission checks the
-/// entire set again, including pages excluded because their input was unchanged.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HostInputs(
-    pub(crate) u64,
-    pub(crate) BTreeMap<String, (PageId, Option<Arc<[u8]>>, u64, bool)>,
-);
-
-impl HostInputs {
-    /// Each held page's current spelling, buffer and saved-input status.
-    pub fn pages(&self) -> impl Iterator<Item = (&PageId, Option<&[u8]>, bool)> {
-        self.1
-            .values()
-            .map(|(id, text, _, clean)| (id, text.as_deref(), *clean))
-    }
-}
-
 /// One feature write (DESIGN §3.1).
 #[derive(Clone, Debug)]
 pub struct HostOp {
     /// Use distinct entries for an absent case-only target on a sensitive volume.
     pub separate_case_entries: bool,
-    /// Optional held-input selection guard, checked before admission effects.
-    pub inputs: Option<HostInputs>,
     /// Host keys of pages a window holds input for that the host never took:
     /// the operation refuses to write their entries, wherever they are spelled.
     pub unsent: BTreeSet<String>,
@@ -84,6 +65,36 @@ pub struct HostOp {
     /// instead of parsing them again (PRINCIPLES 3). Hand-built operations
     /// leave it empty. Memory only.
     pub saved: Vec<(PageId, Saved)>,
+}
+
+impl HostOp {
+    /// Snapshot of the view and effective config that planned this operation.
+    pub fn view(&self) -> crate::host_seam::HostView {
+        crate::host_seam::HostView(self.view.clone())
+    }
+
+    /// Advance this operation's expected graph revision after a spelling step.
+    pub fn advance_view(&mut self, rev: crate::GraphRev) {
+        if let Some((view, _)) = &mut self.view {
+            *view = rev;
+        }
+    }
+
+    /// Planned creation preconditions for `page`, if any.
+    pub fn creation_check(
+        &self,
+        page: &PageId,
+    ) -> Option<(Option<&str>, Option<&tine_names::FileId>)> {
+        self.creation_checks
+            .iter()
+            .find(|(id, ..)| id == page)
+            .map(|(_, name, source)| (name.as_deref(), source.as_ref()))
+    }
+
+    /// Drop creation preconditions for pages that moved out of the plan.
+    pub fn retain_creation_checks(&mut self, mut keep: impl FnMut(&PageId) -> bool) {
+        self.creation_checks.retain(|(page, ..)| keep(page));
+    }
 }
 
 /// One page a plan serialized: the name and kind its new bytes give it, and

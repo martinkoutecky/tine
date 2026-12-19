@@ -42,7 +42,8 @@ impl BoundDirectory {
         }
     }
 
-    pub(crate) fn binding(&self) -> &RootBinding {
+    /// Bind the root identity witness for host physical writes.
+    pub fn binding(&self) -> &RootBinding {
         &self.binding
     }
 
@@ -61,7 +62,8 @@ impl BoundDirectory {
         self.write_target(path).map(drop)
     }
 
-    pub(crate) fn write_target(&self, path: &Path) -> io::Result<crate::model::WriteTarget> {
+    /// Recheck root identity and return a checked write target inside this bound directory.
+    pub fn write_target(&self, path: &Path) -> io::Result<crate::model::WriteTarget> {
         crate::model::checked_write_target(&self.root, path, self.label, Some(&self.binding))
     }
 }

@@ -238,11 +238,11 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (PAGES, "rename_file_to_page", "host_write::plan("),
         (PAGES, "merge_pages_checked", "host_write::plan("),
         (PAGES, "multi_rename", "host_write::plan("),
-        (CONFLICTS, "fold_pair", "tine_store::host_write::plan("),
+        (CONFLICTS, "fold_pair", "host_write::plan("),
         (
             CONFLICTS,
             "resolve_vcs_marker_conflict",
-            "tine_store::host_write::plan(",
+            "host_write::plan(",
         ),
         (PDF, "write_highlights", "host_write::plan("),
     ] {

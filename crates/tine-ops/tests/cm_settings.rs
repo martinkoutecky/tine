@@ -29,7 +29,7 @@ fn renamed(
     choice: RenameChoice<'_>,
 ) -> tine_ops::pages::RenameReport {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     rename_page_as(store, &host, old, new, None, choice, &[], &[]).unwrap()
 }
 
@@ -46,7 +46,7 @@ fn o8_a_failed_step_keeps_the_whole_old_settings_record_and_reports_pages_done()
     let (root, store) = with_config("failed-record", settings, &[("pages/A.md", "- source\n")]);
     fs::create_dir_all(root.join("logseq/.recycle")).unwrap();
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let directory = root.join("logseq");
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o555)).unwrap();
     let result = rename_page_as(

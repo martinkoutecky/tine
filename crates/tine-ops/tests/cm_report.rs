@@ -15,7 +15,7 @@ fn report(store: &Arc<Store>, old: &str, new: &str) -> RenameReport {
 
 fn report_as(store: &Arc<Store>, old: &str, new: &str, choice: RenameChoice<'_>) -> RenameReport {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     rename_page_as(store, &host, old, new, None, choice, &[], &[]).unwrap()
 }
 

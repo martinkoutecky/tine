@@ -12,7 +12,7 @@ use tine_core::model::{AssetInfo, TrashStats};
 use tine_store::WriteEngine;
 use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
 
-use tine_store::host_write::Attempt;
+use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::{load_error, store_error, tx_error, AssetReferenced};
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];

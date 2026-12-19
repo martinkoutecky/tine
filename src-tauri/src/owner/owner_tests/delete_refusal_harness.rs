@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tine_names::{PageId, PageKind};
-use tine_store::{DraftOwnership, FileRev, PageHost, PageOperation, Store};
+use tine_pagehost::{DraftOwnership, PageHost, PageOperation};
+use tine_store::{FileRev, Store};
 
 use super::{verb, GraphSlot, PageHostSlot};
 

@@ -61,7 +61,7 @@ fn snapshot(root: &Path) -> BTreeMap<String, String> {
 
 fn rename(store: &Arc<Store>, old: &str, new: &str, choice: RenameChoice<'_>) -> RenameOutcome {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     rename_page_as(store, &host, old, new, None, choice, &[], &[])
         .unwrap()
         .outcome

@@ -1,11 +1,11 @@
-use crate::transaction::WriteEngine;
-use crate::{Area, FaultPoint, OpenOptions, RenameMap, SaveBase, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_store::transaction::WriteEngine;
+use tine_store::{Area, FaultPoint, OpenOptions, RenameMap, SaveBase, Store};
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-i02-{label}-"));
@@ -91,7 +91,11 @@ fn crash_transaction_worker() {
     let change = match boundary.as_str() {
         "0" => tx.replace(&a, store.read(&a, None).unwrap().1, b"- new A\n".to_vec()),
         "1" => tx.move_file(&b, store.read(&b, None).unwrap().1, &d, None),
-        "2" => tx.trash(&c, store.read(&c, None).unwrap().1, crate::TrashIf::Any),
+        "2" => tx.trash(
+            &c,
+            store.read(&c, None).unwrap().1,
+            tine_store::TrashIf::Any,
+        ),
         _ => panic!("unknown crash test case: {boundary}"),
     };
     store.inject_fault(FaultPoint::AbortAfterStep(0));
@@ -159,17 +163,17 @@ fn crash_receiver_before_source_worker() {
     let target_rev = store.read(&target.file(), None).unwrap().1;
     let source_rev = store.read(&source.file(), None).unwrap().1;
     let uuid = "48ae2a7a-e09b-4a21-aa3a-010101010101";
-    let mut tx = store.page_plan(Some(crate::EditKind::RenamePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
     tx.save_page(
-        &[crate::EditKind::RenamePage],
+        &[tine_store::EditKind::RenamePage],
         &target,
         SaveBase::Existing(target_rev),
         &page("M target", &format!("target\nid:: {uuid}")),
     );
-    tx.trash(&source.file(), source_rev, crate::TrashIf::Any);
+    tx.trash(&source.file(), source_rev, tine_store::TrashIf::Any);
     let mut op = tx.plan().unwrap();
     op.moves.push((target, source));
-    crate::host_faults::abort_before(crate::host_faults::Phase::TrashMove, 0);
+    tine_pagehost::host_faults::abort_before(tine_pagehost::host_faults::Phase::TrashMove, 0);
     let host = crate::test_host_writer::HostWriter::start(&store);
     let _ = host.apply(op);
     panic!("the operation did not abort before the source's deletion");
@@ -294,7 +298,10 @@ fn failed_rewritten_move_removes_its_trash_copy_during_rollback() {
         Some(&RenameMap(vec![("Old".into(), "New".into())])),
     );
     store.inject_fault(FaultPoint::MoveAfterTrashCopyIo);
-    assert!(matches!(tx.commit(), crate::TxOutcome::NotCommitted { .. }));
+    assert!(matches!(
+        tx.commit(),
+        tine_store::TxOutcome::NotCommitted { .. }
+    ));
     assert_eq!(fs::read(root.join("assets/Old.md")).unwrap(), old);
     assert!(!root.join("assets/New.md").exists());
     let trash = root.join("logseq/.recycle");

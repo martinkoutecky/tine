@@ -24,17 +24,17 @@ const RECOGNISERS: &[&str] = &[
 /// "is this one of Tine's temp names", so they do not go through the owner.
 const OTHER_QUESTIONS: &[(&str, &str, &str)] = &[
     (
-        "crates/tine-store/src/page_host/model_fs.rs",
+        "crates/tine-pagehost/src/page_host/model_fs.rs",
         ".filter(|key| key.starts_with(CUSTODY) && key.ends_with(\".tmp\"))",
         "any unpublished file in the private custody folder, whoever wrote it",
     ),
     (
-        "crates/tine-store/src/page_host/production.rs",
+        "crates/tine-pagehost/src/page_host/production.rs",
         "if is_skeleton_dir(&entry)? || entry.file_name().to_string_lossy().ends_with(\".tmp\") {",
         "a draft-folder entry that is no draft (the private drafts folder)",
     ),
     (
-        "crates/tine-store/src/page_host/production.rs",
+        "crates/tine-pagehost/src/page_host/production.rs",
         "if name.ends_with(\".tmp\") {",
         "any unpublished file in the private custody folder, whoever wrote it",
     ),

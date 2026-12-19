@@ -8,7 +8,8 @@ use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::concord_queue::ConflictSource;
 use tine_pagehost::conflicts;
-use tine_store::{FileRev, PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::{FileRev, Store};
 
 const WINNER: &str = "pages/XX1.md";
 const SUBFOLDER: &str = "pages/笔记集/XX1.md";

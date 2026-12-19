@@ -436,7 +436,7 @@ fn search_cache_reflects_saves_and_deletes() {
             .unwrap();
     assert_eq!(
         (deleted, published),
-        (tine_store::PageOperation::Applied, Some(true))
+        (tine_pagehost::PageOperation::Applied, Some(true))
     );
     assert_eq!(find().len(), 0, "deleted page should drop out");
 
@@ -701,13 +701,11 @@ fn save_refuses_to_clobber_external_change() {
     let path = root.join("pages").join("N.md");
     std::fs::write(&path, "- one").unwrap();
 
-    let g = Arc::new(Graph::open(&root));
-    let store = InternalStore::from_graph_for_tests(Arc::clone(&g));
-    let store = std::sync::Arc::new(store);
-    let host_writer = crate::test_host_writer::HostWriter::start(&store);
+    let store = std::sync::Arc::new(store_at(&root));
+    let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let id = PageId::from("pages/N.md");
     // Build the cache (Tine now "knows" N = "- one"), then load it for editing.
-    g.search("one", 10);
+    store.whole_graph().unwrap();
     let read = store.page(&id).unwrap();
     let dto = read.doc;
 
@@ -716,16 +714,16 @@ fn save_refuses_to_clobber_external_change() {
 
     // Saving the now-stale page must fail with a conflict and NOT overwrite.
     let outcome = host_writer.save(
-        crate::EditKind::ReplacePage,
+        tine_store::EditKind::ReplacePage,
         &id,
-        SaveBase::Existing(read.rev),
+        tine_store::SaveBase::Existing(read.rev),
         &dto,
     );
     assert!(
         matches!(
             outcome,
-            Err(crate::test_host_writer::SaveRefused::Planned(
-                crate::Why::Conflict { disk: Some(_), .. }
+            Err(crate::test_host_writer_ext::SaveRefused::Planned(
+                tine_store::Why::Conflict { disk: Some(_), .. }
             ))
         ),
         "stale save over an external edit: {outcome:?}"
@@ -736,9 +734,9 @@ fn save_refuses_to_clobber_external_change() {
     let (_, disk_rev) = store.read(&id.file(), None).unwrap();
     host_writer
         .save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
-            SaveBase::Existing(disk_rev),
+            tine_store::SaveBase::Existing(disk_rev),
             &dto,
         )
         .unwrap();
@@ -749,19 +747,16 @@ fn save_refuses_to_clobber_external_change() {
 
 #[test]
 fn save_conflicts_when_file_deleted_externally() {
-    use crate::store::SaveBase;
     let root = crate::test_support::fresh_dir("tine-del-");
     std::fs::create_dir_all(root.join("pages")).unwrap();
     // Canonical like production `Store::open` (see save_refuses_to_clobber_external_change).
     let root = std::fs::canonicalize(&root).unwrap();
     let path = root.join("pages").join("N.md");
     std::fs::write(&path, "- one").unwrap();
-    let g = Arc::new(Graph::open(&root));
-    let store = InternalStore::from_graph_for_tests(Arc::clone(&g));
-    let store = std::sync::Arc::new(store);
-    let host_writer = crate::test_host_writer::HostWriter::start(&store);
+    let store = std::sync::Arc::new(store_at(&root));
+    let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let id = PageId::from("pages/N.md");
-    g.search("one", 10); // warm cache
+    store.whole_graph().unwrap(); // warm cache
     let read = store.page(&id).unwrap();
 
     // The file is deleted on disk (Syncthing / Logseq) after we loaded it.
@@ -769,16 +764,16 @@ fn save_conflicts_when_file_deleted_externally() {
 
     // Saving must conflict, NOT silently resurrect the deleted note.
     let outcome = host_writer.save(
-        crate::EditKind::ReplacePage,
+        tine_store::EditKind::ReplacePage,
         &id,
-        SaveBase::Existing(read.rev),
+        tine_store::SaveBase::Existing(read.rev),
         &read.doc,
     );
     assert!(
         matches!(
             outcome,
-            Err(crate::test_host_writer::SaveRefused::Planned(
-                crate::Why::Conflict { disk: None, .. }
+            Err(crate::test_host_writer_ext::SaveRefused::Planned(
+                tine_store::Why::Conflict { disk: None, .. }
             ))
         ),
         "stale save over an external delete: {outcome:?}"

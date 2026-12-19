@@ -15,7 +15,7 @@ struct DeferredChange {
 }
 
 #[derive(Default)]
-pub(super) struct Deferred {
+pub(crate) struct Deferred {
     changes: Vec<DeferredChange>,
     /// A publication was deferred since open, also one with no change of
     /// its own (rows an ownership transition retired).
@@ -167,7 +167,7 @@ impl ChangeFeed {
     }
 
     /// Whether deferred changes wait to be published.
-    pub(super) fn has_deferred_changes(&self) -> bool {
+    pub(crate) fn has_deferred_changes(&self) -> bool {
         !self.deferred.lock().unwrap().changes.is_empty()
     }
 

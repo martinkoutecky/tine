@@ -3,17 +3,18 @@
 //! block (the daily template); the host's open, save and publication finish
 //! without the whole-graph build, and the first complete view holds the
 //! page once with the saved text, from the launch pass's own install.
-use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::Path;
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
+use tine_store::transaction::WriteEngine;
 
-use crate::{EditKind, PageHost, PageOperation, Store};
 use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::{EditKind, Store};
 
 fn answer(mail: &mpsc::Receiver<serde_json::Value>, id: u64) -> serde_json::Value {
     loop {
@@ -56,7 +57,7 @@ fn todays_journal_created_on_the_host_while_loading_waits_for_no_graph_build() {
         &store,
         &dir.path().join("app"),
         "load",
-        crate::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         send,
     )
@@ -217,13 +218,13 @@ fn own_saves_while_loading_match_a_fresh_open_on_the_anonymized_graph() {
     tx.save_page(
         &[EditKind::ReplacePage],
         &PageId::from(rel.as_str()),
-        crate::SaveBase::CreateNew,
+        tine_store::SaveBase::CreateNew,
         &journal,
     );
     tx.save_page(
         &[EditKind::ReplacePage],
         &PageId::from(edited.as_str()),
-        crate::SaveBase::Existing(read.rev.clone()),
+        tine_store::SaveBase::Existing(read.rev.clone()),
         &doc,
     );
     crate::test_host_writer::HostWriter::start(&store)

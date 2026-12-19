@@ -19,7 +19,7 @@ mod generation_tests;
 mod launch;
 mod racy;
 mod rebuild;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) use rebuild::REBUILD_WRITER_TIME;
 mod reconcile;
 mod restore;
@@ -29,11 +29,11 @@ mod test_drain;
 use runtime::run;
 pub(crate) use runtime::RACY_FOLLOW_UP;
 mod stamp;
-#[cfg(test)]
+pub(crate) use stamp::RACY_WINDOW;
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) use stamp::STAMPS_BY_PATH;
 #[cfg(test)]
 use stamp::STAMP_HASHES;
-pub(crate) use stamp::{stamp_from_metadata, stamp_metadata, RACY_WINDOW};
 
 pub(crate) use launch::{Baseline, Deferred};
 
@@ -99,8 +99,9 @@ fn event_is_tool_noise(event: &notify::Event, root: &Path) -> bool {
             .all(|path| path_is_tool_noise(root, path))
 }
 
+/// Observed OS metadata and optional byte revision for one file.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Stamp {
+pub struct Stamp {
     modified: Option<SystemTime>,
     len: u64,
     identity: u128,
@@ -118,7 +119,7 @@ struct ReadRefusal {
 }
 
 fn stamp(path: &Path) -> Option<Stamp> {
-    let mut value = stamp_metadata(path)?;
+    let mut value = Stamp::of_path(path)?;
     #[cfg(test)]
     STAMP_HASHES.with(|count| count.set(count.get() + 1));
     value.rev = FileRev::from_file(path).ok();
@@ -175,21 +176,9 @@ impl Observations {
     }
 }
 
-/// The read error an owner's failed observation answers (A-H1): its OS
-/// error when it has one, else one naming the failed operation.
-pub(crate) fn observation_failed(
-    os_error: Option<i32>,
-    operation: Option<&'static str>,
-) -> std::io::Error {
-    os_error.map_or_else(
-        || std::io::Error::other(operation.unwrap_or("page read failed")),
-        std::io::Error::from_raw_os_error,
-    )
-}
-
-/// How long a held page's read waits for its forwarded observation (A-H1),
-/// and the page host's `OPERATION_WAIT`, which is defined as this.
-pub(crate) const OBSERVED_WAIT: Duration = Duration::from_secs(10);
+/// How long a held page's read waits for its forwarded observation,
+/// and the page host's `OPERATION_WAIT`.
+pub const OBSERVED_WAIT: Duration = Duration::from_secs(10);
 
 thread_local! {
     /// Set on the thread that runs forwarded observations (the page host's
@@ -198,7 +187,7 @@ thread_local! {
 }
 
 /// Mark the calling thread as the one that runs forwarded observations.
-pub(crate) fn mark_observer_thread() {
+pub fn mark_observer_thread() {
     OBSERVER.with(|observer| observer.set(true));
 }
 
@@ -244,10 +233,10 @@ fn retry_baseline(now: &mut HashMap<PathBuf, Stamp>, path: &Path, before: Option
 /// Windows), the store's one answer: the watcher's root-replacement check
 /// and the custody witness's chain both ask it. `None`: the lookup failed or
 /// the path is not a directory.
-pub(crate) fn directory_identity(path: &Path) -> Option<u128> {
-    #[cfg(test)]
+pub fn directory_identity(path: &Path) -> Option<u128> {
+    #[cfg(any(test, feature = "test-faults"))]
     DIRECTORY_IDENTITIES.with(|ids| ids.set(ids.get() + 1));
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if IDENTITY_FAULTS.with(|faults| faults.borrow().contains(path)) {
         return None;
     }
@@ -276,7 +265,7 @@ pub(crate) fn directory_identity(path: &Path) -> Option<u128> {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Identities taken on this thread (`directory_identity`), for cost
     /// tests.
@@ -352,7 +341,7 @@ fn collect_dir(
                     let value = entry
                         .metadata()
                         .ok()
-                        .and_then(|metadata| stamp_from_metadata(&metadata));
+                        .and_then(|metadata| Stamp::from_metadata(&metadata));
                     times.stat += began.elapsed();
                     times.files += 1;
                     #[cfg(feature = "test-faults")]
@@ -615,16 +604,16 @@ pub(crate) struct Core {
     custom_css_stamp: Mutex<Option<Stamp>>,
     #[cfg(test)]
     full_walk_locked_files: std::sync::atomic::AtomicUsize,
-    #[cfg(test)]
-    full_walk_pause: Mutex<Option<crate::store::TestPause>>,
+    #[cfg(any(test, feature = "test-faults"))]
+    pub(crate) full_walk_pause: Mutex<Option<crate::store::TestPause>>,
     unreadable_dirs: Mutex<HashMap<PathBuf, String>>,
     read_refusals: Mutex<HashMap<PathBuf, ReadRefusal>>,
     closed: AtomicBool,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) recovery_reconcile_pause: Mutex<Option<crate::store::TestPause>>,
     #[cfg(test)]
     pub(crate) recovery_warm_pause: Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) note_own_pause: Mutex<Option<crate::store::TestPause>>,
     #[cfg(test)]
     pub(crate) after_collect_pause: Mutex<Option<crate::store::TestPause>>,
@@ -633,7 +622,7 @@ pub(crate) struct Core {
     #[cfg(test)]
     force_mismatched_rev_once: AtomicBool,
     /// Event-driven batches that took the full stat diff (GH #623 tests).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) event_full_diffs: std::sync::atomic::AtomicUsize,
     /// Files `announce_written_since_open` considered, and the duplicate
     /// checks it made for them (GJ5 S8).
@@ -643,7 +632,7 @@ pub(crate) struct Core {
     pub(crate) announce_dedup_probes: std::sync::atomic::AtomicUsize,
     /// Drop every OS notification: a watch that installs but never reports
     /// (a network or FUSE mount a sync service writes to).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) deaf: AtomicBool,
     /// The tests' acknowledged drain (`test_drain.rs`, REVIEW-3b-P2b-2 N3).
     #[cfg(feature = "test-faults")]
@@ -702,7 +691,7 @@ impl Core {
         let (mut files, mut bytes) = (0u64, 0u64);
         for (path, value) in self.snapshot.lock().unwrap().iter_mut() {
             let started = Instant::now();
-            let current = stamp_metadata(path);
+            let current = Stamp::of_path(path);
             stat += started.elapsed();
             if let Some(now) = current {
                 if now.modified == value.modified
@@ -805,7 +794,7 @@ impl Core {
         files: &[(FileId, Option<FileRev>)],
         observed_before: &HashMap<FileId, Stamp>,
     ) -> HashSet<PathBuf> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.note_own_pause);
         let mut snapshot = self.snapshot.lock().unwrap();
         let mut racy = self.racy.lock().unwrap();
@@ -834,7 +823,7 @@ impl Core {
                 // editor or sync race) takes the full stamp (GH #623).
                 Some(before)
                     if before.rev.as_ref() == expected.as_ref()
-                        && stamp_metadata(&path).is_some_and(|now| now.same_metadata(before)) =>
+                        && Stamp::of_path(&path).is_some_and(|now| now.same_metadata(before)) =>
                 {
                     Some(before.clone())
                 }
@@ -901,27 +890,47 @@ pub(crate) struct WatchHandle {
 /// The watcher's side of the ownership transitions, verbs of a write
 /// section on its own store (model/derived_owners.rs has the graph's).
 impl crate::store::Writing<'_> {
-    /// Send held pages' changes to `forward` (STEP3 §5), naming them by
-    /// the keys of `spellings`, the host's table (B1): one owner per store.
-    pub(crate) fn forward_held(
+    /// Register the host's forwarded-observation callback and spelling table.
+    pub fn attach_forward(
         &self,
-        forward: Forward,
+        forward: Box<dyn Fn(Vec<String>, Option<Sender<std::io::Result<()>>>) + Send + Sync>,
         spellings: std::sync::Arc<crate::model::entry_identity::Spellings>,
     ) {
-        self.attach_spellings(spellings);
+        self.graph().attach_spellings(spellings);
         *self.watch().core.forward.lock().unwrap() = Some(forward);
     }
 
-    /// Hand `key`'s index back to the watcher, which reconciles its file
-    /// against the owner's last publication at once.
-    pub(crate) fn release_hold(&self, key: &str) {
-        self.watch().reread_released(self.released(key));
+    /// Release one held key (`Some(key)`) or all held keys (`None`) back to the watcher.
+    pub fn release(&self, key: Option<&str>) {
+        let paths = match key {
+            Some(key) => self.graph().release(key),
+            None => {
+                *self.watch().core.forward.lock().unwrap() = None;
+                self.graph().release_all()
+            }
+        };
+        self.watch().reread_released(paths);
     }
 
-    /// The owner stopped: every held page returns to the watcher.
-    pub(crate) fn release_holds(&self) {
-        *self.watch().core.forward.lock().unwrap() = None;
-        self.watch().reread_released(self.released_all());
+    /// Align the watcher's stamp for a confirmed host read and reconcile any raced paths.
+    pub fn confirm_held(&self, file: FileId, stamp: Stamp) {
+        if self.store.is_closed() {
+            return;
+        }
+        let watch = self.watch();
+        let path = watch.core.path_for_id(&file);
+        let indexed = watch
+            .core
+            .snapshot
+            .lock()
+            .unwrap()
+            .get(&path)
+            .and_then(|old| old.rev.clone());
+        if indexed.is_some() && indexed == stamp.rev {
+            let raced = watch
+                .note_own_observed(&[(file.clone(), indexed)], &HashMap::from([(file, stamp)]));
+            watch.reconcile_raced(&raced);
+        }
     }
 }
 
@@ -978,16 +987,16 @@ impl WatchHandle {
             custom_css_stamp: Mutex::new(stamp(&graph_root.join("logseq/custom.css"))),
             #[cfg(test)]
             full_walk_locked_files: std::sync::atomic::AtomicUsize::new(0),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             full_walk_pause: Mutex::new(None),
             unreadable_dirs: Mutex::new(HashMap::new()),
             read_refusals: Mutex::new(HashMap::new()),
             closed: AtomicBool::new(false),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             recovery_reconcile_pause: Mutex::new(None),
             #[cfg(test)]
             recovery_warm_pause: Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             note_own_pause: Mutex::new(None),
             #[cfg(test)]
             after_collect_pause: Mutex::new(None),
@@ -995,13 +1004,13 @@ impl WatchHandle {
             before_install_pause: Mutex::new(None),
             #[cfg(test)]
             force_mismatched_rev_once: AtomicBool::new(false),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             event_full_diffs: std::sync::atomic::AtomicUsize::new(0),
             #[cfg(test)]
             announce_candidates: std::sync::atomic::AtomicUsize::new(0),
             #[cfg(test)]
             announce_dedup_probes: std::sync::atomic::AtomicUsize::new(0),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             deaf: AtomicBool::new(false),
             #[cfg(feature = "test-faults")]
             barrier: Default::default(),
@@ -1077,7 +1086,7 @@ impl WatchHandle {
                     None,
                     Some(&mut observed),
                 );
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 crate::store::pause_at_hook(&self.core.recovery_reconcile_pause);
                 if let Err(error) = result {
                     let mut status = self.core.load.status.lock().unwrap();
@@ -1186,24 +1195,6 @@ impl WatchHandle {
         raced
     }
 
-    /// A held page's owner read `id` and found the bytes it already holds
-    /// (A-H1): that read's pre-read `stamp` becomes the file's observation,
-    /// as an unchanged publication's does, so a later read trusts it (and
-    /// an own save's racy stamp settles once read outside the window).
-    /// Only when the watcher's entry already carries the revision of those
-    /// bytes: otherwise the entry stays and the next read asks again.
-    /// Returns the paths that raced. The caller holds the writer.
-    pub(crate) fn note_confirmed(&self, id: FileId, stamp: Stamp) -> HashSet<PathBuf> {
-        let path = self.core.path_for_id(&id);
-        let snapshot = self.core.snapshot.lock().unwrap();
-        let indexed = snapshot.get(&path).and_then(|old| old.rev.clone());
-        drop(snapshot);
-        if indexed.is_none() || indexed != stamp.rev {
-            return HashSet::new();
-        }
-        self.note_own_observed(&[(id.clone(), indexed)], &HashMap::from([(id, stamp)]))
-    }
-
     /// The transaction's final bytes for this path are now the asset baseline,
     /// also when it was rolled back and published nothing (no external echo).
     pub(crate) fn settle_asset(&self, path: &Path) {
@@ -1230,10 +1221,10 @@ impl WatchHandle {
     /// Make `path`'s current metadata the owner's last observation, `racy`
     /// or not: what a rewrite in the observation's time granule leaves on a
     /// platform with coarse change times (GH #863 D2 tests).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn forge_unchanged_observation_for_tests(&self, path: &Path, racy: bool) {
         let metadata = fs::symlink_metadata(path).unwrap();
-        let mut stamp = stamp_from_metadata(&metadata).unwrap();
+        let mut stamp = Stamp::from_metadata(&metadata).unwrap();
         let mut snapshot = self.core.snapshot.lock().unwrap();
         stamp.rev = snapshot.get(path).and_then(|old| old.rev.clone());
         snapshot.insert(path.to_path_buf(), stamp);
@@ -1257,7 +1248,7 @@ impl WatchHandle {
         true
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn observe_forward_for_tests(
         &self,
         observed: impl Fn(bool) + Send + Sync + 'static,
@@ -1305,7 +1296,7 @@ impl WatchHandle {
         self.reconcile_raced(&stale);
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn holds(&self, path: &Path) -> bool {
         self.core.graph.held_key(path).is_some()
     }
@@ -1351,7 +1342,7 @@ fn install_watch(
     let wake = wake.clone();
     let callback_graph = Arc::clone(&core.graph);
     let callback_assets = core.assets.scope().clone();
-    #[cfg(test)]
+    #[cfg(feature = "test-faults")]
     let barrier = Arc::clone(&core.barrier);
     let mut created = notify::recommended_watcher(move |event| {
         // notify's own event thread delivers the watcher's notifications, so
@@ -1361,7 +1352,7 @@ fn install_watch(
         // land in a measured save depends on the host's scheduling.
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::mark_watcher_thread();
-        #[cfg(test)]
+        #[cfg(feature = "test-faults")]
         barrier.pass_gate(&event);
         #[cfg(feature = "test-faults")]
         if let Some(id) = test_drain::Barrier::sentinel(&event) {
@@ -2024,7 +2015,7 @@ mod tests {
             "a full diff stamped files by path instead of from the directory listing"
         );
         for (path, value) in &files {
-            let by_path = stamp_metadata(path).unwrap();
+            let by_path = Stamp::of_path(path).unwrap();
             assert_eq!(
                 *value, by_path,
                 "listing stamp differs from the per-path stamp for {path:?}"
@@ -2264,11 +2255,11 @@ mod tests {
         let root = temp_root("own-save-no-full-diff");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- old\n").unwrap();
-        let store = Store::open(
+        let store = tine_store::Store::open(
             &root,
-            OpenOptions {
+            tine_store::OpenOptions {
                 approved_external_assets: None,
-                watch: WatchMode::Notify,
+                watch: tine_store::WatchMode::Notify,
                 launch_checkpoint: None,
             },
         )
@@ -2278,8 +2269,7 @@ mod tests {
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         store.whole_graph().unwrap();
         std::thread::sleep(Duration::from_millis(400));
-        let core = store.watch.core_for_load();
-        let before = core.event_full_diffs.load(Ordering::Relaxed);
+        let before = tine_store::test_host_probes::event_full_diffs(&store);
         let id = tine_names::PageId::from("pages/A.md");
         for round in 0..3 {
             let read = store.page(&id).unwrap();
@@ -2287,16 +2277,16 @@ mod tests {
             doc.blocks[0].raw = format!("edit {round}");
             host_writer
                 .save(
-                    crate::EditKind::ReplacePage,
+                    tine_store::EditKind::ReplacePage,
                     &id,
-                    crate::SaveBase::Existing(read.rev),
+                    tine_store::SaveBase::Existing(read.rev),
                     &doc,
                 )
                 .unwrap();
             std::thread::sleep(Duration::from_millis(600));
         }
         assert_eq!(
-            core.event_full_diffs.load(Ordering::Relaxed) - before,
+            tine_store::test_host_probes::event_full_diffs(&store) - before,
             0,
             "a save was followed by a full stat diff"
         );
@@ -2550,7 +2540,7 @@ mod tests {
                 Some(crate::model::content_rev("- a\n")),
                 "while held, the owner's row stays installed"
             );
-            _writer.release_hold("pages/a.md");
+            _writer.release(Some("pages/a.md"));
             assert_eq!(
                 store.graph.cached_rev(&path),
                 Some(crate::model::content_rev("- changed while held\n")),

@@ -474,26 +474,26 @@ fn write_transcript_corpus() {
             "pages/proof.md"
         });
         for (name, outcome) in [
-            ("changed-twice", tine_store::ApplyRefusal::Changed),
+            ("changed-twice", tine_pagehost::ApplyRefusal::Changed),
             (
                 "unsaved",
-                tine_store::ApplyRefusal::Unsaved {
+                tine_pagehost::ApplyRefusal::Unsaved {
                     participant: page.clone(),
                     spelling: page.clone(),
                 },
             ),
-            ("page-busy", tine_store::ApplyRefusal::Busy),
-            ("host", tine_store::ApplyRefusal::Refused),
-            ("draft-failed", tine_store::ApplyRefusal::DraftFailed),
+            ("page-busy", tine_pagehost::ApplyRefusal::Busy),
+            ("host", tine_pagehost::ApplyRefusal::Refused),
+            ("draft-failed", tine_pagehost::ApplyRefusal::DraftFailed),
             (
                 "unwritten",
-                tine_store::ApplyRefusal::Unwritten(page.clone()),
+                tine_pagehost::ApplyRefusal::Unwritten(page.clone()),
             ),
             (
                 "superseded",
-                tine_store::ApplyRefusal::Superseded(page.clone()),
+                tine_pagehost::ApplyRefusal::Superseded(page.clone()),
             ),
-            ("uncertain", tine_store::ApplyRefusal::Uncertain),
+            ("uncertain", tine_pagehost::ApplyRefusal::Uncertain),
         ] {
             let body = tine_owner::write::apply_refused(outcome, &page);
             corpus.push(json!({"case": format!("{}-host-{name}", if org {"org"} else {"md"}), "command": cli_command("block.edit", &json!({"handle": UUID, "text": "x"})), "request": {"verb": "block.edit", "args": {"handle": UUID, "text": "x"}}, "injected_host_outcome": name, "input": input, "after": input, "text": error_text(&body), "json": serde_json::from_str::<Value>(&error_json(&body)).unwrap(), "exit": exit_code(&body.code)}));

@@ -18,7 +18,7 @@ use tine_config::edit::{self, check_root};
 use tine_names::FileId;
 use tine_store::{Area, Content, FileRev, Store};
 
-use tine_store::host_write::Attempt;
+use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::{config_unreadable, store_error};
 
 fn config_id(store: &Store) -> io::Result<FileId> {

@@ -8,7 +8,8 @@ use tine_core::query::wire_parse::QueryTextDialect;
 use tine_interface::query_error_wire::{query_error, reference_error};
 use tine_names::{Day, PageId, PageKind};
 use tine_ops::pages::RenameReport;
-use tine_store::{HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
+use tine_pagehost::{HostRead, HostReadError};
+use tine_store::{InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;
 use crate::git_run;
@@ -34,7 +35,10 @@ pub trait Binding {
     /// How long a write may wait for its turn.
     fn turn_wait(&self) -> std::time::Duration;
     /// Run `work` on the bound host, with a CLI error if the host is missing or revoked.
-    fn with_host<T>(&self, work: impl FnOnce(&tine_store::PageHost) -> T) -> Result<T, ErrorBody>;
+    fn with_host<T>(
+        &self,
+        work: impl FnOnce(&tine_pagehost::PageHost) -> T,
+    ) -> Result<T, ErrorBody>;
     /// Ask the window to save typed text for one page or all pages. Returns `None` without a window.
     fn flush_window(&self, page: Option<&str>) -> Option<crate::write::Flushed>;
     /// An English shell catalog entry.

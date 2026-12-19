@@ -55,9 +55,9 @@ pub struct DayDestination {
 }
 
 /// A vacant path selected for the ordinal retained by a creating host.
-pub(crate) struct DayProposal {
-    day: Day,
-    path: PageId,
+pub struct DayProposal {
+    pub(crate) day: Day,
+    pub(crate) path: PageId,
 }
 
 impl DayDestination {
@@ -79,7 +79,7 @@ pub enum DaySelection {
     Unavailable,
 }
 
-enum DayPath {
+pub(crate) enum DayPath {
     File(PageId),
     Proposed(PageId),
     Unavailable,
@@ -213,34 +213,11 @@ impl Store {
         Ok(DayDestination { day, selection })
     }
 
-    /// Validate the requested proposal before custody. A read only: the
-    /// creating save revalidates it ([`Self::check_journal_create`]).
-    pub(crate) fn admit_journal_proposal(
+    pub(crate) fn journal_day_path(
         &self,
         day: Day,
-        id: &PageId,
-    ) -> Result<Option<DayProposal>, StoreError> {
-        Ok(match self.journal_day_path(day, DayDepth::Read)? {
-            DayPath::Proposed(path) if path == *id => Some(DayProposal { day, path }),
-            _ => None,
-        })
-    }
-
-    /// Revalidate a held proposal before its first save, without a body read.
-    /// A concrete claimant prevents creation whether readable or unavailable.
-    pub(crate) fn check_journal_create(
-        &self,
-        proposal: &DayProposal,
-        id: &PageId,
-    ) -> Result<Option<PageId>, StoreError> {
-        match self.journal_day_path(proposal.day, DayDepth::Read)? {
-            DayPath::Proposed(path) if path == proposal.path && path == *id => Ok(None),
-            DayPath::File(path) if path != *id => Ok(Some(path)),
-            _ => Err(StoreError::InvalidTarget(id.to_string())),
-        }
-    }
-
-    fn journal_day_path(&self, day: Day, depth: DayDepth) -> Result<DayPath, StoreError> {
+        depth: DayDepth,
+    ) -> Result<DayPath, StoreError> {
         if self.is_closed() {
             return Err(StoreError::Closed);
         }
@@ -300,7 +277,7 @@ impl Store {
                     tine_base::cost_counters::stamp_by_path();
                     match fs::symlink_metadata(&path) {
                         Ok(metadata) => {
-                            paths.push((id, crate::watch::stamp_from_metadata(&metadata)))
+                            paths.push((id, crate::watch::Stamp::from_metadata(&metadata)))
                         }
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                         Err(error) => return Err(StoreError::Io(error.into())),
@@ -311,19 +288,8 @@ impl Store {
         Ok(paths)
     }
 
-    /// The validated page file `id` names: its disk spelling, path and
-    /// listing entry. Refuses a symlinked page or one outside the areas.
-    pub(super) fn page_target(
-        &self,
-        id: &PageId,
-    ) -> Result<(PageId, PathBuf, PageEntry), StoreError> {
-        let (id, path) = self.page_spot(id)?;
-        let entry = self.page_entry(&id, &path)?;
-        Ok((id, path, entry))
-    }
-
-    /// [`Self::page_target`]'s checks that read no page file: its disk
-    /// spelling and path, refusing a symlinked page or one outside the areas.
+    /// The validated page file's disk spelling and path, refusing a symlinked
+    /// page or one outside the areas.
     pub(crate) fn page_spot(&self, id: &PageId) -> Result<(PageId, PathBuf), StoreError> {
         self.page_spot_observed(id).map(|(id, path, _)| (id, path))
     }
@@ -401,7 +367,7 @@ impl Store {
 
     /// How long a held page's read waits for its owner's observation.
     fn held_read_wait(&self) -> std::time::Duration {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         if let Some(wait) = *self.held_read_wait.lock().unwrap() {
             return wait;
         }
@@ -429,7 +395,7 @@ impl Store {
             return None;
         }
         let now = match metadata {
-            Ok(metadata) => crate::watch::stamp_from_metadata(metadata).map(Some),
+            Ok(metadata) => crate::watch::Stamp::from_metadata(metadata).map(Some),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(None),
             Err(_) => None,
         };
@@ -621,7 +587,7 @@ impl Store {
         text: Option<&str>,
     ) -> Result<(PageDto, Option<i64>), StoreError> {
         page_dto(|| {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if text.map_or_else(
                 || {
                     fs::read_to_string(path)
@@ -665,7 +631,8 @@ impl Store {
     #[cfg(any(test, feature = "test-faults"))]
     pub fn hold_page(&self, id: &PageId) -> Result<(), StoreError> {
         let _writing = self.writing();
-        let (id, path, _) = self.page_target(id)?;
+        let (id, path) = self.page_spot(id)?;
+        let _ = self.page_entry(&id, &path)?;
         let bytes = fs::read(&path).map_err(StoreError::from_io)?;
         self.graph.hold_unhosted(id.as_str());
         let _ = (self.graph).publish_owned(id.as_str(), Some(Arc::from(bytes)), None);

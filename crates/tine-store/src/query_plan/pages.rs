@@ -258,7 +258,7 @@ pub(super) fn best_page_match(
     page_name: &str,
     aliases: &[String],
 ) -> Option<(i32, ObjectiveMatchClass, String, Option<String>)> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     COMPLETION_SCORES.with(|count| count.set(count.get() + 1));
     let page_match = page_base_score(plan, expr, page_name, &plan.fold(page_name));
     let mut best = page_match.map(|(score, class)| (score, class, page_name.to_string(), None));

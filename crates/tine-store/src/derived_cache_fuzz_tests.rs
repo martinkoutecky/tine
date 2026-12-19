@@ -2,11 +2,10 @@
 //! publishes a new generation. Compare its carried memos against a memo-free
 //! capture of the same parsed pages, and verify an older view stays unchanged.
 
-use crate::model::ReadSnapshot;
-use crate::store::{OpenOptions, SaveBase, Store, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS};
-use std::sync::Arc;
-use tine_core::{BlockDto, RefGroup};
+use tine_core::BlockDto;
 use tine_names::PageId;
+use tine_store::test_host_probes as probes;
+use tine_store::{CheckpointWrite, EditKind, OpenOptions, SaveBase, Store};
 
 // --- deterministic PRNG (xorshift64) so a failure reproduces from its seed ----
 struct Rng(u64);
@@ -94,53 +93,8 @@ fn gen_pre(r: &mut Rng, page_idx: usize) -> Option<String> {
 // Order-sensitive fingerprint (page order + within-page block order both matter,
 // e.g. for sorted queries). uuid-free: compares block first-lines, since the two
 // graphs assign generated uuids independently.
-fn fingerprint(g: &ReadSnapshot) -> String {
-    let fmt = |label: String, groups: Arc<Vec<RefGroup>>| {
-        let body = groups
-            .iter()
-            .map(|grp| {
-                let blocks = grp
-                    .blocks
-                    .iter()
-                    .map(|bl| bl.raw.lines().next().unwrap_or("").to_string())
-                    .collect::<Vec<_>>()
-                    .join("|");
-                format!("{}/{:?}[{}]", grp.page, grp.kind, blocks)
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
-        format!("{label}=> {body}")
-    };
-    let mut out = Vec::new();
-    for p in PAGES {
-        out.push(fmt(
-            format!("bl:{p}"),
-            g.backlinks_bounded(p, RESULT_BRIDGE_MAX_ROWS, RESULT_BRIDGE_MAX_BYTES)
-                .groups,
-        ));
-        out.push(fmt(
-            format!("ul:{p}"),
-            g.unlinked_refs_bounded(p, RESULT_BRIDGE_MAX_ROWS, RESULT_BRIDGE_MAX_BYTES)
-                .groups,
-        ));
-        out.push(fmt(
-            format!("blAlt:{p}"),
-            g.backlinks_bounded(
-                &format!("Alt{}", &p[1..]),
-                RESULT_BRIDGE_MAX_ROWS,
-                RESULT_BRIDGE_MAX_BYTES,
-            )
-            .groups,
-        ));
-    }
-    for q in QUERIES {
-        out.push(fmt(
-            format!("q:{q}"),
-            g.run_query_bounded(q, RESULT_BRIDGE_MAX_ROWS, RESULT_BRIDGE_MAX_BYTES)
-                .groups,
-        ));
-    }
-    out.join("\n")
+fn fingerprint(view: &tine_store::WholeGraph) -> String {
+    probes::view_derived_fingerprint(view, PAGES, QUERIES)
 }
 
 fn mk(tag: &str) -> std::path::PathBuf {
@@ -174,7 +128,7 @@ fn run_seed(seed: u64) {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let mut previous = store.whole_graph().unwrap();
-    let mut previous_fp = fingerprint(&previous.graph);
+    let mut previous_fp = fingerprint(&previous);
 
     for iter in 0..220 {
         // Apply one random CONTENT edit to a random page through the real save path.
@@ -203,7 +157,7 @@ fn run_seed(seed: u64) {
         let base = read.rev;
         let saved = host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(base.clone()),
                 &dto,
@@ -216,12 +170,7 @@ fn run_seed(seed: u64) {
                 dto.pre_block.unwrap_or_default()
             ));
             host_writer
-                .save(
-                    crate::EditKind::ReplacePage,
-                    &id,
-                    SaveBase::Existing(saved),
-                    &dto,
-                )
+                .save(EditKind::ReplacePage, &id, SaveBase::Existing(saved), &dto)
                 .unwrap();
         }
 
@@ -232,21 +181,14 @@ fn run_seed(seed: u64) {
             "seed {seed} iter {iter}: no publication"
         );
         assert_eq!(
-            fingerprint(&previous.graph),
+            fingerprint(&previous),
             previous_fp,
             "seed {seed} iter {iter}: old view changed"
         );
         // The same publication constructor, without a parent, gives this
         // generation an empty memo table for the differential oracle.
-        let fresh = ReadSnapshot::capture(
-            &store.graph,
-            (*view.config.config).clone(),
-            Arc::clone(&view.list),
-            None,
-            &[],
-        );
-        let live_fp = fingerprint(&view.graph);
-        let fresh_fp = fingerprint(&fresh);
+        let live_fp = fingerprint(&view);
+        let fresh_fp = probes::fresh_derived_fingerprint(&store, &view, PAGES, QUERIES);
         if live_fp != fresh_fp {
             // Find the first diverging probe line for a readable failure.
             let diff = live_fp
@@ -365,16 +307,13 @@ fn run_checkpoint_seed(seed: u64) -> usize {
             outcome, expected,
             "seed {seed} cycle {cycle}: checkpoint load"
         );
-        let (_, _, _, derived, queries) = reconciled.graph.warm_parts();
+        let (_, _, _, derived, queries) = probes::view_warm_parts(&reconciled);
         if cycle > 0 && derived + queries > 0 {
             warm_reloads += 1;
         }
         let fresh = Store::open(&root, Default::default()).unwrap().0;
         let fresh_view = fresh.whole_graph().unwrap();
-        let (live_fp, fresh_fp) = (
-            fingerprint(&reconciled.graph),
-            fingerprint(&fresh_view.graph),
-        );
+        let (live_fp, fresh_fp) = (fingerprint(&reconciled), fingerprint(&fresh_view));
         if live_fp != fresh_fp {
             let diff = live_fp
                 .lines()
@@ -402,7 +341,7 @@ fn run_checkpoint_seed(seed: u64) -> usize {
                 }
             }
             match host_writer.save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &dto,
@@ -411,10 +350,10 @@ fn run_checkpoint_seed(seed: u64) -> usize {
                 other => panic!("seed {seed} cycle {cycle}: save failed: {other:?}"),
             }
         }
-        fingerprint(&store.whole_graph_reconciled().unwrap().graph);
+        fingerprint(&store.whole_graph_reconciled().unwrap());
         let written = store.write_checkpoint_now();
         assert!(
-            matches!(written, Some(crate::CheckpointWrite::Written { .. })),
+            matches!(written, Some(CheckpointWrite::Written { .. })),
             "seed {seed} cycle {cycle}: checkpoint not written: {written:?}"
         );
         store.close();

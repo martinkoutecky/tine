@@ -270,14 +270,14 @@ impl ReadSnapshot {
         self.day_support.get().is_some()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_name_index_built(&self) -> bool {
         self.referenced_name_index.get().is_some()
     }
 
     pub(crate) fn resident_namespace_seed(&self, key: &str) -> Option<Option<&str>> {
         let support = self.day_support.get()?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         super::namespace_parents::seed_visit(key);
         Some(
             support
@@ -288,7 +288,7 @@ impl ReadSnapshot {
         )
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn assert_day_support_fresh(&self) {
         let rows = |support: &DaySupport| {
             support

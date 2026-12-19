@@ -35,7 +35,7 @@ impl Graph {
                 Ok(content) => {
                     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         if let Some(saved) = saved {
-                            #[cfg(test)]
+                            #[cfg(any(test, feature = "test-faults"))]
                             if !self.cache_built() {
                                 crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
                             }

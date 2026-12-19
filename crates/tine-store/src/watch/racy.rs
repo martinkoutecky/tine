@@ -1,5 +1,5 @@
 //! §5.4 racy-observation helpers for the watcher's full diff.
-use super::{stamp_metadata, Stamp};
+use super::Stamp;
 use crate::store::FileRev;
 use std::path::Path;
 
@@ -43,7 +43,7 @@ pub(super) fn hash_settled(path: &Path, value: &mut Stamp) -> std::io::Result<bo
             )
         });
         let revision = hash_revision(path);
-        let Some(fresh) = stamp_metadata(path) else {
+        let Some(fresh) = Stamp::of_path(path) else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 "file disappeared during read",

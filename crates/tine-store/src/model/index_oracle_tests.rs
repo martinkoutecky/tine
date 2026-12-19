@@ -229,7 +229,7 @@ pub(crate) fn first_difference(live: &str, other: &str) -> Option<String> {
 /// a parent-free capture of the same parsed pages and with a second store
 /// opened on the same files. Differences go to `mismatches`.
 fn check(
-    store: &crate::store::Store,
+    store: &tine_store::Store,
     root: &Path,
     label: &str,
     probes: &[&str],
@@ -241,7 +241,7 @@ fn check(
 
 /// [`check`] comparing only the image lines `keep` admits (the log keeps all).
 fn check_lines(
-    store: &crate::store::Store,
+    store: &tine_store::Store,
     root: &Path,
     label: &str,
     probes: &[&str],
@@ -257,22 +257,17 @@ fn check_lines(
             .collect()
     };
     let view = store.whole_graph().unwrap();
-    let live_image = snapshot_image(&view.graph, probes);
+    let live_image = tine_store::test_host_probes::view_snapshot_image(&view, probes);
     let live = only(&live_image);
-    let fresh = ReadSnapshot::capture(
-        &store.graph,
-        (*view.config.config).clone(),
-        Arc::clone(&view.list),
-        None,
-        &[],
-    );
-    let fresh = only(&snapshot_image(&fresh, probes));
+    let fresh = only(&tine_store::test_host_probes::fresh_capture_image(
+        store, &view, probes,
+    ));
     let reopened = {
-        let other = crate::store::Store::open(root, Default::default())
-            .unwrap()
-            .0;
+        let other = tine_store::Store::open(root, Default::default()).unwrap().0;
         let view = other.whole_graph().unwrap();
-        let image = only(&snapshot_image(&view.graph, probes));
+        let image = only(&tine_store::test_host_probes::view_snapshot_image(
+            &view, probes,
+        ));
         drop(view);
         other.close();
         image
@@ -288,11 +283,11 @@ fn check_lines(
     log.push_str(&format!("=== {label}\n{live_image}"));
 }
 
-fn rev(root: &Path, rel: &str) -> crate::FileRev {
-    crate::FileRev::from_file(&root.join(rel)).unwrap()
+fn rev(root: &Path, rel: &str) -> tine_store::FileRev {
+    tine_store::test_host_probes::file_rev_from_file(&root.join(rel)).unwrap()
 }
 
-fn commit(store: &std::sync::Arc<crate::store::Store>, tx: crate::PagePlan<'_>, what: &str) {
+fn commit(store: &std::sync::Arc<tine_store::Store>, tx: tine_store::PagePlan<'_>, what: &str) {
     let op = tx
         .plan()
         .unwrap_or_else(|why| panic!("{what}: not planned: {why:?}"));
@@ -301,7 +296,7 @@ fn commit(store: &std::sync::Arc<crate::store::Store>, tx: crate::PagePlan<'_>, 
 }
 
 fn save(
-    store: &std::sync::Arc<crate::store::Store>,
+    store: &std::sync::Arc<tine_store::Store>,
     rel: &str,
     edit: impl FnOnce(&mut tine_core::PageDto),
 ) {
@@ -311,9 +306,9 @@ fn save(
     let mut doc = read.doc;
     edit(&mut doc);
     match host_writer.save(
-        crate::EditKind::ReplacePage,
+        tine_store::EditKind::ReplacePage,
         &id,
-        crate::SaveBase::Existing(read.rev),
+        tine_store::SaveBase::Existing(read.rev),
         &doc,
     ) {
         Ok(_) => {}
@@ -323,7 +318,7 @@ fn save(
 
 /// [`save`] for an edit that may change nothing.
 fn save_any(
-    store: &std::sync::Arc<crate::store::Store>,
+    store: &std::sync::Arc<tine_store::Store>,
     rel: &str,
     edit: impl FnOnce(&mut tine_core::PageDto),
 ) {
@@ -333,9 +328,9 @@ fn save_any(
     let mut doc = read.doc;
     edit(&mut doc);
     match host_writer.save(
-        crate::EditKind::ReplacePage,
+        tine_store::EditKind::ReplacePage,
         &id,
-        crate::SaveBase::Existing(read.rev),
+        tine_store::SaveBase::Existing(read.rev),
         &doc,
     ) {
         Ok(_) => {}
@@ -401,11 +396,10 @@ fn pick_pages(snapshot: &ReadSnapshot) -> (String, String) {
 /// through the store's guarded save, move and trash. Returns the step images
 /// (for the base comparison) and the mismatches.
 fn incremental_run(root: &Path) -> (String, Vec<String>) {
-    let store = crate::store::Store::open(root, Default::default())
-        .unwrap()
-        .0;
+    use tine_store::transaction::WriteEngine as _;
+    let store = tine_store::Store::open(root, Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
-    let (target, editor) = pick_pages(&store.whole_graph().unwrap().graph);
+    let (target, editor) = tine_store::test_host_probes::pick_pages(&store.whole_graph().unwrap());
     let renamed = format!("{target} GJ5");
     let probe_rel = "pages/GJ5 Probe.md";
     let probes = [
@@ -420,10 +414,10 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     let mut step = |label: &str| check(&store, root, label, &probes, &mut log, &mut mismatches);
     step("open");
 
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.create(
         &tine_names::PageId::from(probe_rel.to_owned()).file(),
-        crate::Content::Bytes(
+        tine_store::Content::Bytes(
             format!(
                 "alias:: 探针别名\n\n- probe [[孤独测试]] [[{target}]] #gj5tag\n  gj5key:: [[孤独测试]]\n- TODO second [[GJ5 Other]]\n"
             )
@@ -445,10 +439,13 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     });
     step("edit a block");
 
-    let map = std::sync::Arc::new(crate::RenameMap(vec![(target.clone(), renamed.clone())]));
+    let map = std::sync::Arc::new(tine_store::RenameMap(vec![(
+        target.clone(),
+        renamed.clone(),
+    )]));
     let from = format!("pages/{target}.md");
     let to = format!("pages/{renamed}.md");
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.move_file(
         &tine_names::PageId::from(from.clone()).file(),
         rev(root, &from),
@@ -468,7 +465,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
                 rev(root, rel),
                 Some(&text),
                 &map,
-                crate::TitleRebind::Keep,
+                tine_store::TitleRebind::Keep,
             );
         }
     }
@@ -481,20 +478,20 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     });
     step("edit away the last owner of a Han name");
 
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.trash(
         &tine_names::PageId::from(to.clone()).file(),
         rev(root, &to),
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     commit(&store, tx, "delete renamed page");
     step("delete the renamed page");
 
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.trash(
         &tine_names::PageId::from(probe_rel.to_owned()).file(),
         rev(root, probe_rel),
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     commit(&store, tx, "delete probe");
     step("delete the last owner of a Han alias");
@@ -591,9 +588,8 @@ fn random_alias_edits_equal_a_fresh_build() {
             .unwrap();
             live.push(rel);
         }
-        let store = crate::store::Store::open(root, Default::default())
-            .unwrap()
-            .0;
+        use tine_store::transaction::WriteEngine as _;
+        let store = tine_store::Store::open(root, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let mut rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut next = move |bound: usize| {
@@ -651,10 +647,10 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let rel = format!("pages/Twin {fresh_page}.md");
                     let claimed = ["Page 1", "Page 2", "Page 3"][next(3)];
                     let alias = POOL[next(POOL.len())];
-                    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+                    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.create(
                         &tine_names::PageId::from(rel.clone()).file(),
-                        crate::Content::Bytes(
+                        tine_store::Content::Bytes(
                             format!("title:: {claimed}\naliases:: {alias}\n\n- twin\n")
                                 .into_bytes(),
                         ),
@@ -695,10 +691,10 @@ fn random_alias_edits_equal_a_fresh_build() {
                     fresh_page += 1;
                     let rel = format!("pages/Created {fresh_page}.md");
                     let alias = POOL[next(POOL.len())];
-                    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+                    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.create(
                         &tine_names::PageId::from(rel.clone()).file(),
-                        crate::Content::Bytes(
+                        tine_store::Content::Bytes(
                             format!("aliases:: {alias}\n\n- created\n").into_bytes(),
                         ),
                     );
@@ -709,7 +705,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                 5 => {
                     fresh_page += 1;
                     let to = format!("pages/Moved {fresh_page}.md");
-                    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+                    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.move_file(
                         &tine_names::PageId::from(target.clone()).file(),
                         rev(root, &target),
@@ -722,11 +718,11 @@ fn random_alias_edits_equal_a_fresh_build() {
                     format!("rename {target} to {to}")
                 }
                 _ if live.len() > 3 => {
-                    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+                    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.trash(
                         &tine_names::PageId::from(target.clone()).file(),
                         rev(root, &target),
-                        crate::TrashIf::Any,
+                        tine_store::TrashIf::Any,
                     );
                     commit(&store, tx, "delete");
                     live.retain(|rel| *rel != target);
@@ -735,7 +731,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                 _ => continue,
             };
             assert!(
-                store.whole_graph().unwrap().graph.alias_list_built(),
+                tine_store::test_host_probes::view_alias_list_built(&store.whole_graph().unwrap()),
                 "seed {seed} step {step}: the generation inherits the relation by delta, \
                  so the comparison below is delta against rebuild"
             );

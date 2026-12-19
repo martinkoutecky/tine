@@ -55,20 +55,20 @@ fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)>
 /// host, so `&test_host(&store)` is a writer's `&PageHost`. Drop it before
 /// removing the graph.
 struct TestHost {
-    host: tine_store::PageHost,
+    host: tine_pagehost::PageHost,
     _app_data: tempfile::TempDir,
 }
 
 impl std::ops::Deref for TestHost {
-    type Target = tine_store::PageHost;
-    fn deref(&self) -> &tine_store::PageHost {
+    type Target = tine_pagehost::PageHost;
+    fn deref(&self) -> &tine_pagehost::PageHost {
         &self.host
     }
 }
 
 fn test_host(store: &std::sync::Arc<tine_store::Store>) -> TestHost {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     TestHost {
         host,
         _app_data: app_data,

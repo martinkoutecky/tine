@@ -44,7 +44,7 @@ fn config_failure_opens_but_never_creates_in_default_directories() {
     assert!(store.config().problem.is_none());
     let store = std::sync::Arc::new(store);
     let app = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
     let id = store.file_id(Area::Pages, "Recovered.md").unwrap();
     let mut tx = store.page_plan(Some(EditKind::CreatePage));
     tx.create(&id, Content::Bytes(b"- recovered\n".to_vec()));

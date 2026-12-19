@@ -702,7 +702,8 @@ fn every_content_mutation_has_a_reviewed_owner() {
         );
         if owner.host_method {
             let syntax = syn::parse_file(
-                &fs::read_to_string(repo().join("crates/tine-store/src/page_host/io.rs")).unwrap(),
+                &fs::read_to_string(repo().join("crates/tine-pagehost/src/page_host/io.rs"))
+                    .unwrap(),
             )
             .unwrap();
             let name = key.1.strip_prefix("ProductionIo::").unwrap();
@@ -723,8 +724,8 @@ fn ledger_paths_are_portable_without_hiding_stale_or_changed_sites() {
     // Exercise both Rust and Swift spellings even on a Unix test host.
     for (portable, native) in [
         (
-            "crates/tine-store/src/page_host/production.rs",
-            r"crates/tine-store/src\page_host\production.rs",
+            "crates/tine-pagehost/src/page_host/production.rs",
+            r"crates/tine-pagehost/src\page_host\production.rs",
         ),
         (
             "src-tauri/ios-app/Shared/ShareInbox.swift",
@@ -822,7 +823,7 @@ fn census_detects_raw_handle_and_crate_primitives_and_respects_cfg() {
 fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
     let _integration_guard = crate::integration_lock();
     let syntax = syn::parse_file(
-        &fs::read_to_string(repo().join("crates/tine-store/src/page_host/io.rs")).unwrap(),
+        &fs::read_to_string(repo().join("crates/tine-pagehost/src/page_host/io.rs")).unwrap(),
     )
     .unwrap();
     let phases = syntax
@@ -846,11 +847,10 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
             _ => snake.replace_all(&name, "${1}_${2}").to_lowercase(),
         };
         assert!(
-            rows.iter().any(
-                |row| row["file"] == "crates/tine-store/src/page_host/production.rs"
-                    && row["fn"] == format!("ProductionIo::{method}")
-                    && row["oracle"] == "true"
-            ),
+            rows.iter().any(|row| row["file"]
+                == "crates/tine-pagehost/src/page_host/production.rs"
+                && row["fn"] == format!("ProductionIo::{method}")
+                && row["oracle"] == "true"),
             "Phase::{name}: missing oracle mutation owner {method}"
         );
     }

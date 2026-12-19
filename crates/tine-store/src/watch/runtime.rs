@@ -106,7 +106,7 @@ pub(super) fn run(
                 continue;
             }
             core.follow_up_if_due();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if core.deaf.load(Ordering::Acquire) {
                 *pending.lock().unwrap() = Pending::default();
                 continue;
@@ -130,7 +130,7 @@ pub(super) fn run(
                 )
             };
             // A rescan or unusable event may hide a config write: re-check it.
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if full {
                 core.event_full_diffs.fetch_add(1, Ordering::Relaxed);
             }

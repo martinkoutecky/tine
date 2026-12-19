@@ -1,13 +1,13 @@
 //! Checkpoint-3 S findings (content loss), each driven through the public
 //! `Store` entry points a user action reaches.
-use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::{Path, PathBuf};
+use tine_store::transaction::WriteEngine;
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
-use crate::{FileRev, SaveBase, Store};
 use std::sync::Arc;
 use tine_names::PageId;
+use tine_store::{FileRev, SaveBase, Store};
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-c3s-{label}-"));
@@ -32,7 +32,7 @@ fn save_raw(store: &Arc<Store>, id: &PageId, raw: &[&str]) -> Result<FileRev, Sa
         })
         .collect();
     HostWriter::for_store(store).save(
-        crate::EditKind::ReplacePage,
+        tine_store::EditKind::ReplacePage,
         id,
         SaveBase::Existing(read.rev),
         &doc,
@@ -158,12 +158,12 @@ fn f2_completed_undo_restores_old_bytes_and_leaves_no_staged_copy() {
     fs::create_dir_all(root.join("assets")).unwrap();
     fs::write(root.join("assets/A.txt"), "- old A\n").unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
-    store.inject_fault(crate::FaultPoint::MidStepIo);
+    store.inject_fault(tine_store::FaultPoint::MidStepIo);
     assert!(matches!(
         replace_asset(&store),
-        crate::TxOutcome::NotCommitted {
+        tine_store::TxOutcome::NotCommitted {
             step: 0,
-            why: crate::Why::Failed(_),
+            why: tine_store::Why::Failed(_),
             ..
         }
     ));
@@ -180,8 +180,8 @@ fn f2_completed_undo_restores_old_bytes_and_leaves_no_staged_copy() {
 }
 
 #[cfg(feature = "test-faults")]
-fn replace_asset(store: &Store) -> crate::TxOutcome {
-    let file = store.file_id(crate::Area::Assets, "A.txt").unwrap();
+fn replace_asset(store: &Store) -> tine_store::TxOutcome {
+    let file = store.file_id(tine_store::Area::Assets, "A.txt").unwrap();
     let rev = store.read(&file, None).unwrap().1;
     store
         .transaction(None)
@@ -197,8 +197,8 @@ fn f2_undo_crash_worker() {
         return;
     };
     let store = Store::open(Path::new(&root), Default::default()).unwrap().0;
-    store.inject_fault(crate::FaultPoint::MidStepIo);
-    store.inject_fault(crate::FaultPoint::AbortAfterUndoWithdraw);
+    store.inject_fault(tine_store::FaultPoint::MidStepIo);
+    store.inject_fault(tine_store::FaultPoint::AbortAfterUndoWithdraw);
     panic!(
         "undo did not reach the withdraw abort point: {:?}",
         replace_asset(&store)

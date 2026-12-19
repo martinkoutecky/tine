@@ -10,7 +10,7 @@ impl Graph {
     /// graph; none when no row explains the panic or naming them would take
     /// more than [`PROBE_BUILDS`] builds. Under the writer.
     pub(crate) fn rows_that_panic_an_index_build(&self) -> Vec<PathBuf> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         let _cost = ProbeCost::charge(&self.root);
         let Some(pages) = self.peek_pages() else {
             return Vec::new();
@@ -26,9 +26,9 @@ impl Graph {
     /// Whether every index a first capture builds panics over just `rows`.
     /// Touches no installed state.
     pub(super) fn index_build_panics(&self, rows: &[Page]) -> bool {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         let _probing = ProbeScope::enter();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         ProbeCost::count_build(&self.root);
         // The panic this provokes is caught right here: no crash to record.
         let _contained = tine_base::diag_line::ContainedPanics::enter();
@@ -105,11 +105,11 @@ fn narrow<'a, R>(
 
 /// Test-only: while listed, this page's row panics a reference-index stage,
 /// whatever its bytes: a transient panic its bytes do not explain.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) static TEST_ROW_PANIC_PATHS: std::sync::Mutex<Vec<PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(super) fn test_row_fault(path: &Path) {
     if TEST_ROW_PANIC_PATHS
         .lock()
@@ -123,11 +123,11 @@ pub(super) fn test_row_fault(path: &Path) {
 
 /// Test-only: per graph root, the probe builds and the wall time the probe
 /// spent under the writer.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) static PROBE_COSTS: std::sync::Mutex<Vec<(PathBuf, usize, std::time::Duration)>> =
     std::sync::Mutex::new(Vec::new());
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn probe_cost(root: &Path) -> (usize, std::time::Duration) {
     (PROBE_COSTS.lock().unwrap().iter())
         .find(|(known, ..)| known == root)
@@ -136,10 +136,10 @@ pub(crate) fn probe_cost(root: &Path) -> (usize, std::time::Duration) {
         })
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 struct ProbeCost(PathBuf, std::time::Instant);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl ProbeCost {
     fn charge(root: &Path) -> Self {
         Self(root.to_path_buf(), std::time::Instant::now())
@@ -158,22 +158,22 @@ impl ProbeCost {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl Drop for ProbeCost {
     fn drop(&mut self) {
         Self::add(&self.0, 0, self.1.elapsed());
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static PROBING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 struct ProbeScope;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl ProbeScope {
     fn enter() -> Self {
         PROBING.with(|probing| probing.set(true));
@@ -181,7 +181,7 @@ impl ProbeScope {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl Drop for ProbeScope {
     fn drop(&mut self) {
         PROBING.with(|probing| probing.set(false));
@@ -190,7 +190,7 @@ impl Drop for ProbeScope {
 
 /// `TEST_FULL_INDEX_PANIC_ROOTS` means "a panic no row explains": it fires on
 /// a publication's own build and is silent in the probes above.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(super) fn test_full_build_fault<'a>(mut rows: impl Iterator<Item = &'a Path>) {
     if PROBING.with(std::cell::Cell::get) {
         return;

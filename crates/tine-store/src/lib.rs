@@ -7,7 +7,7 @@
 //! [`Store::read`] and [`Store::open_read`] provide raw file data. These calls
 //! are synchronous and should run off a UI thread.
 //!
-//! Page edits go through the [`PageHost`]. A [`Transaction`] takes revision
+//! Page edits go through `tine_pagehost::PageHost`. A [`Transaction`] takes revision
 //! expectations followed by one guarded change. Structured page saves require an [`EditKind`]; raw
 //! page-file plans use [`Store::page_plan`] with `Some(kind)`, while
 //! asset/config changes pass `None`. Restore also declares
@@ -101,28 +101,17 @@ mod launch_diag;
 pub use storage_diag::DraftAdoptionReason;
 use tine_files::storage_diag;
 pub mod feature_refusal;
-pub mod host_write;
+pub mod host_seam;
 pub mod io_error;
 pub mod link_identity;
 #[cfg(test)]
 mod no_replace_tests;
 mod page_backlinks;
-mod page_host;
 pub mod parsed_text;
 mod root_binding;
-/// Fault and abort plants in the page host's I/O (tests only, Q-P2b-2).
-#[cfg(feature = "test-faults")]
-pub use page_host::faults as host_faults;
-pub use page_host::{
-    drafts_dir_empty, Admission, ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostRead,
-    HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
-    StopMode, StopState, Stopped,
-};
 pub use root_binding::BoundDirectory;
 #[cfg(test)]
 mod merge_reader_guard_tests;
-#[cfg(test)]
-mod page_state;
 mod path_identity;
 #[cfg(test)]
 mod production_index_guard_tests;
@@ -143,12 +132,12 @@ mod test_cfg;
 mod test_config_client;
 #[cfg(test)]
 mod test_fixture_io;
-#[cfg(test)]
-use crate as store_crate;
-#[cfg(test)]
-mod test_host_writer;
+#[cfg(any(test, feature = "test-faults"))]
+pub mod test_host_probes;
 #[cfg(test)]
 mod test_host_writer_ext;
+#[cfg(test)]
+use test_host_writer_ext as test_host_writer;
 #[cfg(test)]
 mod thread_local_hosts_guard;
 pub mod transaction;
@@ -173,10 +162,7 @@ pub use store::{
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};
 pub use transaction::{
-    host_op::{
-        Effect as HostEffect, Expected as HostExpected, HostInputs, HostOp, Input,
-        Saved as HostSaved,
-    },
+    host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input, Saved as HostSaved},
     CheckPlan, Content, Guarantee, MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck,
     RenameMap, RewriteEffect, Rollback, StepResult, TitleRebind, Transaction, TrashIf, TxOutcome,
     Why, WriteEngine,

@@ -1,6 +1,6 @@
 //! Direct page-commit regression tests live inside tine-store. Feature crates
 //! can only construct PagePlan and hand it to the host.
-use crate::Store;
+use tine_store::Store;
 // The moved integration cases share one lock: a cost case takes it
 // exclusively, every other case shares it and runs in parallel.
 static INTEGRATION_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());

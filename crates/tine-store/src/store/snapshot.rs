@@ -70,13 +70,13 @@ impl Store {
 
 /// Test-only hook on snapshot publication: a pause before a snapshot is
 /// published.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 #[derive(Default)]
 pub(crate) struct PublishHooks {
     pub(crate) pause: Mutex<Option<super::TestPause>>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl PublishHooks {
     pub(super) fn before_publish(&self) {
         super::pause_at_hook(&self.pause);
@@ -143,7 +143,7 @@ impl PendingFiles {
 /// Multi-row patch failure that no individual row explains. Root-scoped like
 /// the full-index fault; solo probes pass, so containment cannot blame a page.
 #[cfg(any(test, feature = "test-faults"))]
-pub(super) static TEST_PATCH_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
+pub(crate) static TEST_PATCH_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
 impl Snapshot {
@@ -634,7 +634,7 @@ impl ChangeFeed {
             .ok()
         };
         let mut pending = PendingFiles::of(&files, &self.graph);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         super::faults::retirement::hit(super::faults::retirement::Drained);
         let captured = capture(&pending, config_changed).or_else(|| {
             // Parses are isolated per page before this, so this is a Rust
@@ -720,7 +720,7 @@ impl ChangeFeed {
         {
             self.checkpoint.get().inspect(|signal| signal.published());
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         self.publish_hooks.before_publish();
         let pages = snapshot.page_changes(old.as_deref(), origin, &files);
         let mut state = self.state.lock().unwrap();
@@ -774,7 +774,7 @@ impl Store {
         (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.physical().contains_path(path))
     }
 
-    pub(super) fn publish_own(
+    pub(crate) fn publish_own(
         &self,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         observations: PublishedObservations,

@@ -2,7 +2,7 @@
 #[test]
 fn save_publication_reuses_only_verified_prepared_bytes() {
     let _integration_guard = crate::integration_lock();
-    let host = include_str!("../src/page_host/binding.rs");
+    let host = include_str!("../../tine-pagehost/src/page_host/binding.rs");
     let published = host.split_once("let handoff = self").unwrap().1;
     let published = published.split_once("Event::Observed").unwrap().0;
     let (version, verified) = published

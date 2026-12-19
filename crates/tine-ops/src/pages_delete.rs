@@ -6,7 +6,8 @@
 use std::io;
 
 use tine_names::{Deletion, PageId, PageKind};
-use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::{Area, FileRev, Store, StoreError, WholeGraph};
 
 use super::{error, rewrite_refusal, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};

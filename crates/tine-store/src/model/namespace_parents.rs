@@ -63,11 +63,11 @@ pub(crate) fn document_supplies_parents(doc: &tine_text::doc::Document) -> bool 
 /// Names the one-key namespace-parent answer read, per asked key (the
 /// publication's inventory delta asks once per compared key and side, on the
 /// store's worker thread; a key keeps parallel tests apart).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 static SEED_VISITS: std::sync::Mutex<BTreeMap<String, usize>> =
     std::sync::Mutex::new(BTreeMap::new());
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(super) fn seed_visit(key: &str) {
     *SEED_VISITS
         .lock()
@@ -77,7 +77,7 @@ pub(super) fn seed_visit(key: &str) {
 }
 
 /// Read and reset the names visited for `key` since the last call.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn take_seed_visits(key: &str) -> usize {
     SEED_VISITS.lock().unwrap().remove(key).unwrap_or(0)
 }
@@ -106,7 +106,7 @@ impl ReadSnapshot {
     /// Every namespace seed key of this generation with its spelling (see the
     /// module doc). O(F + R) for F file claims and R referenced names, plus a
     /// key fold per prefix of a name that contains `/`.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn namespace_seeds<'a>(
         &'a self,
         table: &'a ReferencedNameTable,
@@ -203,7 +203,7 @@ impl ReadSnapshot {
             if !child.starts_with(key) {
                 break;
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             seed_visit(key);
             if name.contains('/') && self.file_supplies_parents(path) {
                 for (prefix, prefix_key) in parent_prefixes(name) {
@@ -217,7 +217,7 @@ impl ReadSnapshot {
             if !child.starts_with(key) {
                 break;
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             seed_visit(key);
             if referrers.spelling.contains('/') {
                 for (prefix, prefix_key) in parent_prefixes(&referrers.spelling) {

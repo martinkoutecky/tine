@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tine_names::PageId;
 use tine_ops::pages;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 #[path = "conformance_fixture.rs"]
 mod fixture;
@@ -462,7 +463,7 @@ fn generated_semantic_rename_merge_matches_independent_bytes_and_fresh_indexes()
                 assert_eq!(
                     host.wait_published(sid, &[(key.clone(), 0, None)], Duration::from_secs(10))
                         .0,
-                    tine_store::PageOperation::Applied,
+                    tine_pagehost::PageOperation::Applied,
                     "Open applied and its clean held buffer is indexed: {at}"
                 );
                 held += 1;

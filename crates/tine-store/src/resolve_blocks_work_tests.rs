@@ -1,10 +1,9 @@
 //! I-13 (D-20261022-GX, related to GH #746): resolving `((uuid))` references
 //! touches only the pages that hold the requested blocks, never every page,
 //! and answers exactly what a scan of every page in page order would.
-use crate::model::ReadSnapshot;
-use crate::store::{Depth, OpenOptions, SaveBase, Store};
 use tine_names::PageId;
-use tine_text::doc::DocBlock;
+use tine_store::test_host_probes as probes;
+use tine_store::{Depth, EditKind, OpenOptions, SaveBase, Store};
 
 /// Enough pages that any per-call whole-graph pass dwarfs the allowed work.
 const BALLAST: usize = 1_500;
@@ -52,62 +51,8 @@ fn first_line(raw: &str) -> String {
     raw.lines().next().unwrap_or("").to_owned()
 }
 
-/// Every runtime uuid and persisted `id::` in `blocks`.
-fn held_ids(blocks: &[DocBlock], out: &mut std::collections::BTreeSet<String>) {
-    for block in blocks {
-        out.insert(block.uuid.to_string());
-        if let Some(id) = block.property("id") {
-            out.insert(id);
-        }
-        held_ids(&block.children, out);
-    }
-}
-
-/// The reference answer: the first block, in page order then walk order,
-/// whose runtime uuid or persisted `id::` is `id`.
-fn scan(graph: &ReadSnapshot, id: &str) -> Option<(String, String)> {
-    fn find<'a>(blocks: &'a [DocBlock], id: &str) -> Option<&'a DocBlock> {
-        blocks.iter().find_map(|block| {
-            (block.uuid == id || block.property("id").as_deref() == Some(id))
-                .then_some(block)
-                .or_else(|| find(&block.children, id))
-        })
-    }
-    graph.with_pages(|pages| {
-        pages.iter().find_map(|(entry, doc)| {
-            find(&doc.roots, id).map(|block| (entry.name.clone(), first_line(block.raw())))
-        })
-    })
-}
-
-/// Resolve `ids` on the current generation: assert the answer equals the
-/// whole-graph scan and return it with the number of pages the resolve walked.
 fn resolve(store: &Store, ids: &[&str]) -> (Vec<Option<(String, String)>>, usize) {
-    let view = store.whole_graph().unwrap();
-    let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
-    // Publication already built or carried the exact index; this call only
-    // measures resolving the requested ids.
-    let before = crate::query::resolve_pages_touched();
-    let got: Vec<_> = view
-        .blocks(&ids, true)
-        .unwrap()
-        .into_iter()
-        .map(|group| group.map(|group| (group.page, first_line(&group.blocks[0].raw))))
-        .collect();
-    let touched = crate::query::resolve_pages_touched() - before;
-    let expected: Vec<_> = ids.iter().map(|id| scan(&view.graph, id)).collect();
-    assert_eq!(got, expected, "resolve_blocks must answer as a full scan");
-    for id in &ids {
-        let preview = view
-            .preview_block(&tine_text::authored::IdOperand::exact(id), 10)
-            .unwrap();
-        assert_eq!(
-            preview.map(|preview| preview.group.page),
-            scan(&view.graph, id).map(|(page, _)| page),
-            "preview_block must answer as a full scan"
-        );
-    }
-    (got, touched)
+    probes::view_resolve_blocks_check(&store.whole_graph().unwrap(), ids)
 }
 
 fn save(store: &std::sync::Arc<Store>, rel: &str, edit: impl FnOnce(&mut tine_core::PageDto)) {
@@ -117,7 +62,7 @@ fn save(store: &std::sync::Arc<Store>, rel: &str, edit: impl FnOnce(&mut tine_co
     edit(&mut read.doc);
     host_writer
         .save(
-            crate::EditKind::ReplacePage,
+            EditKind::ReplacePage,
             &id,
             SaveBase::Existing(read.rev),
             &read.doc,
@@ -175,7 +120,7 @@ fn a_moved_block_resolves_on_its_new_page() {
     assert_eq!(got[0].as_ref().unwrap().0.as_str(), {
         // Both pages hold it now; the answer is the first in page order.
         let view = store.whole_graph().unwrap();
-        scan(&view.graph, TARGET).unwrap().0
+        probes::view_scan_block_owner_page(&view, TARGET).unwrap()
     });
     save(&store, "pages/Target.md", |page| {
         page.blocks.remove(0);
@@ -274,13 +219,7 @@ fn runtime_ids_resolve_after_edits() {
         page.blocks.insert(0, added);
     });
     let view = store.whole_graph().unwrap();
-    let ids: Vec<String> = view.graph.with_pages(|pages| {
-        pages
-            .iter()
-            .filter(|(entry, _)| entry.name == "Other" || entry.name == "Target")
-            .flat_map(|(_, doc)| doc.roots.iter().map(|block| block.uuid.to_string()))
-            .collect()
-    });
+    let ids = probes::view_block_uuids_for_pages(&view, &["Other", "Target"]);
     drop(view);
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
     let (got, touched) = resolve(&store, &ids);
@@ -349,7 +288,7 @@ fn the_carried_block_index_equals_a_fresh_build_under_random_edits() {
                             page.blocks.push(added);
                         }
                         let outcome = host_writer.save(
-                            crate::EditKind::ReplacePage,
+                            EditKind::ReplacePage,
                             &id_,
                             SaveBase::Existing(read.rev),
                             &read.doc,
@@ -379,25 +318,12 @@ fn the_carried_block_index_equals_a_fresh_build_under_random_edits() {
             // A held page's external change reaches the index through its host.
             assert!(host_writer.quiesce_for_tests(std::time::Duration::from_secs(30)));
             let view = store.whole_graph().unwrap();
-            view.graph.with_pages(|pages| {
-                for (_, doc) in pages.iter() {
-                    held_ids(&doc.roots, &mut seen);
-                }
-            });
-            let fresh = ReadSnapshot::capture(
-                &store.graph,
-                (*view.config.config).clone(),
-                std::sync::Arc::clone(&view.list),
-                None,
-                &[],
+            probes::view_assert_block_index_matches_fresh(
+                &store,
+                &view,
+                &mut seen,
+                &format!("seed {seed} step {step}"),
             );
-            for id in &seen {
-                assert_eq!(
-                    view.graph.block_owner_slots(id),
-                    fresh.block_owner_slots(id),
-                    "seed {seed} step {step}: block index diverged for {id}"
-                );
-            }
             drop(view);
             let ids: Vec<&str> = seen.iter().map(String::as_str).collect();
             resolve(&store, &ids);
@@ -418,14 +344,19 @@ fn acceptance_resolve_every_reference_in_a_graph() {
     let Ok(root) = std::env::var("TINE_RESOLVE_GRAPH") else {
         return;
     };
-    let store = open(std::path::Path::new(&root));
+    let store = crate::store::Store::open(
+        std::path::Path::new(&root),
+        crate::store::OpenOptions::default(),
+    )
+    .unwrap()
+    .0;
     let view = store.whole_graph().unwrap();
     // The full-scan answer for every held id: first page in page order, then
     // walk order (one pass).
     let started = std::time::Instant::now();
     let (refs, oracle) = view.graph.with_pages(|pages| {
         fn visit(
-            blocks: &[DocBlock],
+            blocks: &[tine_text::doc::DocBlock],
             page: &str,
             oracle: &mut std::collections::HashMap<String, (String, String)>,
         ) {

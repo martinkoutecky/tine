@@ -2,11 +2,10 @@
 use super::*;
 
 /// The destination accepted by the graph's path-based mutation wrappers.
-/// Production targets come from [`checked_write_target`] or derive from a
-/// checked target via [`Self::below`] or [`Self::folder`] without further
-/// probes. Path identity remains an assumption until the write.
+/// Production targets come from [`crate::BoundDirectory::write_target`] or derive from
+/// a checked target without further probes.
 #[derive(Clone, Debug)]
-pub(crate) struct WriteTarget {
+pub struct WriteTarget {
     path: PathBuf,
     /// How many components the bound has: [`Self::folder`] never rises above it.
     bound: usize,
@@ -39,12 +38,13 @@ impl WriteTarget {
     }
 
     /// The prefix of this path used as the bound for the containment check.
-    pub(crate) fn bound(&self) -> &Path {
+    pub fn bound(&self) -> &Path {
         let above = self.path.components().count() - self.bound;
         self.path.ancestors().nth(above).expect("bound")
     }
 
-    pub(crate) fn into_path(self) -> PathBuf {
+    /// Consume the target and return its checked OS path.
+    pub fn into_path(self) -> PathBuf {
         self.path
     }
 
@@ -156,12 +156,12 @@ const TARGET_PROBE_PAUSES: [std::time::Duration; 3] = [
 /// With `folded_target`, `target` itself may be a case alias in its own folder
 /// ([`in_own_folder`]): contained, as the same entry on a folding volume.
 fn write_target_contained(root: &Path, target: &Path, folded_target: bool) -> io::Result<bool> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
         counts.set((r + 1, l, c));
     });
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     DENIED_TARGET.with(|fault| {
         if let Some((path, skip)) = fault.borrow_mut().as_mut() {
             if path == target {
@@ -324,17 +324,20 @@ fn in_own_folder(existing: &Path, resolved: PathBuf) -> io::Result<(PathBuf, boo
 // Test faults for the write-target probes: `(path, step, failures)` makes the
 // next `failures` probes of `path` at `step` fail as Windows does while a
 // save replaces the file (`u32::MAX`: every probe).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Root resolutions, ancestor lstats, ancestor resolutions: metadata-only
     /// API calls, measured without counting the platform's internal syscalls.
     pub(crate) static TARGET_PROBES: std::cell::Cell<(u64, u64, u64)> = const { std::cell::Cell::new((0, 0, 0)) };
+    #[cfg(test)]
     static PROBE_FAULTS: std::cell::RefCell<Vec<(PathBuf, ProbeStep, u32)>> = const { std::cell::RefCell::new(Vec::new()) };
     static DENIED_TARGET: std::cell::RefCell<Option<(PathBuf, usize)>> = const { std::cell::RefCell::new(None) };
     /// `(path, resolution)`: `path` resolves to `resolution`, as a page a
     /// rename is replacing can on Windows.
+    #[cfg(test)]
     static PROBE_DISPLACED: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Every path `lstat`ed while `Some`.
+    #[cfg(test)]
     static PROBE_LOG: std::cell::RefCell<Option<Vec<PathBuf>>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -361,7 +364,7 @@ fn probe_fault(path: &Path, step: ProbeStep) -> io::Result<()> {
 }
 
 fn probe_lstat(path: &Path) -> io::Result<fs::Metadata> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
         counts.set((r, l + 1, c));
@@ -387,7 +390,7 @@ fn probe_lstat(path: &Path) -> io::Result<fs::Metadata> {
 }
 
 fn probe_canonical(path: &Path) -> io::Result<PathBuf> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
         counts.set((r, l, c + 1));
@@ -421,7 +424,7 @@ thread_local! {
 }
 
 /// Deny inspection of just this target after the specified successful checks.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn deny_target_after<T>(path: &Path, skip: usize, run: impl FnOnce() -> T) -> T {
     DENIED_TARGET.with(|fault| {
         *fault.borrow_mut() = Some((path.to_owned(), skip));

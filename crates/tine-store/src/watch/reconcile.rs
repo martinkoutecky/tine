@@ -114,12 +114,12 @@ impl Core {
     ) -> Result<(), LoadError> {
         if include_config {
             let _writer = self.writer.lock().unwrap();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             let locked_at = Instant::now();
             // An actual config change retains its existing full reparse protocol.
             // Otherwise this bounded check visits no page paths.
             self.reconcile_inner(Some(&HashSet::new()), true, scan_semantics, batch, trigger)?;
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if matches!(trigger, DiffTrigger::Rebuild) {
                 super::REBUILD_WRITER_TIME.with(|time| time.set(time.get() + locked_at.elapsed()));
             }
@@ -142,7 +142,7 @@ impl Core {
                 times,
             };
             let _writer = self.writer.lock().unwrap();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             let locked_at = Instant::now();
             if generation != self.graph.cache_generation() || revision != self.changes.rev() {
                 continue;
@@ -157,7 +157,7 @@ impl Core {
                 Some(prepared),
                 completion,
             );
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if matches!(trigger, DiffTrigger::Rebuild) {
                 super::REBUILD_WRITER_TIME.with(|time| time.set(time.get() + locked_at.elapsed()));
             }
@@ -305,7 +305,7 @@ impl Core {
                             self.graph.ensure_write_target(path).is_ok()
                         }
                     })
-                    .filter_map(|path| stamp_metadata(path).map(|value| (path.clone(), value)))
+                    .filter_map(|path| Stamp::of_path(path).map(|value| (path.clone(), value)))
                     .collect(),
                 Some(self.unreadable_dirs.lock().unwrap().clone()),
             )
@@ -397,7 +397,7 @@ impl Core {
         for path in names {
             let before = snapshot.get(&path);
             if before.is_some() && !now.contains_key(&path) {
-                if let Some(value) = stamp_metadata(&path) {
+                if let Some(value) = Stamp::of_path(&path) {
                     now.insert(path.clone(), value);
                 }
             }
@@ -579,7 +579,7 @@ impl Core {
                         // existing settling window, and re-stat before treating
                         // any error as belonging to this observation.
                         let settled = !value.racy_at(observed)
-                            && stamp_metadata(&path)
+                            && Stamp::of_path(&path)
                                 .is_some_and(|fresh| fresh.same_metadata(value));
                         // Access can recover without a stamp change (Windows
                         // ACLs, mobile scopes, minifilters). Retry its cheap
@@ -704,7 +704,7 @@ impl Core {
         CollectTimes,
     ) {
         let found = collect_with_errors(&self.graph.root, config);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.full_walk_pause);
         #[cfg(test)]
         if self.writer.try_lock().is_err() {
@@ -867,7 +867,7 @@ mod tests {
             core.reconcile(paths.as_ref(), false, false, DiffTrigger::Test)
                 .unwrap();
             assert!(
-                core.snapshot.lock().unwrap()[&path].same_metadata(&stamp_metadata(&path).unwrap()),
+                core.snapshot.lock().unwrap()[&path].same_metadata(&Stamp::of_path(&path).unwrap()),
                 "terminal failure was queued for another read"
             );
             assert_eq!(store.graph.cache_generation(), generation);
@@ -1028,14 +1028,14 @@ mod tests {
         store.watch.stop_background_for_test();
         let core = store.watch.core_for_load();
         let path = dir.path().join("pages/P0.md");
-        let original = stamp_metadata(&path).unwrap();
+        let original = Stamp::of_path(&path).unwrap();
         let paths = HashSet::from([path.clone()]);
         let fault = OpenFailure::new(&path, std::io::ErrorKind::PermissionDenied);
         core.reconcile(Some(&paths), false, false, DiffTrigger::Test)
             .unwrap();
         assert!(!store.whole_graph().unwrap().unreadable_files().is_empty());
         drop(fault);
-        assert!(stamp_metadata(&path).unwrap().same_metadata(&original));
+        assert!(Stamp::of_path(&path).unwrap().same_metadata(&original));
         store.refresh(crate::Depth::Stamps).unwrap();
         assert!(
             store.whole_graph().unwrap().unreadable_files().is_empty(),
@@ -1254,7 +1254,7 @@ mod tests {
             let path = dir.path().join("pages/P0.md");
             fs::write(&path, "- delivered before access was denied\n").unwrap();
             age(&path);
-            let original = stamp_metadata(&path).unwrap();
+            let original = Stamp::of_path(&path).unwrap();
             let fault = OpenFailure::new(&path, std::io::ErrorKind::PermissionDenied);
             core.reconcile(None, false, false, DiffTrigger::Test)
                 .unwrap();
@@ -1272,7 +1272,7 @@ mod tests {
             assert_eq!(store.graph.cache_generation(), generation);
             assert!(changes.try_recv().unwrap().is_none());
             drop(fault);
-            assert!(stamp_metadata(&path).unwrap().same_metadata(&original));
+            assert!(Stamp::of_path(&path).unwrap().same_metadata(&original));
             core.reconcile(paths.as_ref(), false, false, DiffTrigger::Test)
                 .unwrap();
             assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
@@ -1331,30 +1331,48 @@ mod tests {
 
     #[test]
     fn gh543_r1_save_racing_append_or_truncation_remains_a_conflict() {
+        use tine_store::test_host_probes as probes;
         for external in ["- original\n- external append\n", "- cut\n"] {
-            let (dir, store) = open();
+            let dir = tempfile::tempdir().unwrap();
+            fs::create_dir_all(dir.path().join("pages")).unwrap();
+            fs::create_dir_all(dir.path().join("journals")).unwrap();
+            fs::create_dir_all(dir.path().join("logseq")).unwrap();
+            for i in 0..4 {
+                fs::write(dir.path().join(format!("pages/P{i}.md")), "- original\n").unwrap();
+            }
+            let store = Arc::new(
+                tine_store::Store::open(
+                    dir.path(),
+                    tine_store::OpenOptions {
+                        watch: tine_store::WatchMode::Poll,
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+                .0,
+            );
+            store.whole_graph().unwrap();
             let host_writer = crate::test_host_writer::HostWriter::start(&store);
-            store.watch.stop_background_for_test();
+            store.stop_watcher_for_tests();
             let path = dir.path().join("pages/P0.md");
             let id = PageId::from("pages/P0.md");
             let mut read = store.page(&id).unwrap();
             read.doc.blocks[0].raw = "unsaved typing".into();
             let delivering = path.clone();
-            crate::model::READ_PARSE_BYTES_HOOK.with(|hook| {
-                *hook.borrow_mut() =
-                    Some(Box::new(move || fs::write(delivering, external).unwrap()));
-            });
+            probes::set_read_parse_bytes_hook(Some(Box::new(move || {
+                fs::write(delivering, external).unwrap()
+            })));
             let outcome = host_writer.save(
-                crate::EditKind::SaveBlock,
+                tine_store::EditKind::SaveBlock,
                 &id,
-                crate::SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &read.doc,
             );
             assert!(
                 matches!(
                     outcome,
                     Err(crate::test_host_writer::SaveRefused::Planned(
-                        crate::Why::Conflict { disk: Some(_), .. }
+                        tine_store::Why::Conflict { disk: Some(_), .. }
                     ))
                 ),
                 "external delivery during save staging must use the conflict flow: {outcome:?}"
@@ -1677,22 +1695,35 @@ mod tests {
 
     #[test]
     fn focus_observation_retries_an_intervening_save_and_keeps_external_changes() {
-        let (dir, store) = open();
+        use tine_store::test_host_probes as probes;
+        use tine_store::transaction::WriteEngine as _;
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        fs::create_dir_all(dir.path().join("journals")).unwrap();
+        fs::create_dir_all(dir.path().join("logseq")).unwrap();
+        fs::write(dir.path().join("logseq/config.edn"), "{}\n").unwrap();
+        for i in 0..4 {
+            fs::write(dir.path().join(format!("pages/P{i}.md")), "- original\n").unwrap();
+        }
+        let store = Arc::new(
+            tine_store::Store::open(
+                dir.path(),
+                tine_store::OpenOptions {
+                    watch: tine_store::WatchMode::Poll,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0,
+        );
+        store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let core = store.watch.core_for_load();
-        // REG-LOAD-FLAKY-FOCUS-WRITER: only the refresh may reach the walk
-        // pause, and only this test may hold the writer while it waits there.
-        // Under load the background watcher's own diffs can reach the same
-        // hook or hold the writer (an install diff's config check, an asset
-        // pass), so the probe below judged the watcher, not the refresh
-        // (failed at load ~14, beta.5 og gate); with it stopped,
-        // the late external changes are also the refresh's own to observe.
-        store.watch.stop_background_for_test();
-        let pause: crate::store::TestPause =
+        store.stop_watcher_for_tests();
+        let pause: probes::TestPause =
             Arc::new((Mutex::new((false, false)), std::sync::Condvar::new()));
-        *core.full_walk_pause.lock().unwrap() = Some(Arc::clone(&pause));
+        probes::set_full_walk_pause(&store, Some(Arc::clone(&pause)));
         let reader = Arc::clone(&store);
-        let scan = std::thread::spawn(move || reader.refresh(crate::Depth::Stamps).unwrap());
+        let scan = std::thread::spawn(move || reader.refresh(tine_store::Depth::Stamps).unwrap());
         let (state, ready) = &*pause;
         let mut waiting = state.lock().unwrap();
         while !waiting.0 {
@@ -1704,7 +1735,7 @@ mod tests {
         }
         drop(waiting);
         // This is a lock/work assertion, not a wall-clock response threshold.
-        let available = core.writer.try_lock().is_ok();
+        let available = probes::writer_try_lock_ok(&store);
         if !available {
             state.lock().unwrap().1 = true;
             ready.notify_all();
@@ -1717,9 +1748,9 @@ mod tests {
         read.doc.blocks[0].raw = "saved during observation".into();
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::SaveBlock,
+                tine_store::EditKind::SaveBlock,
                 &id,
-                crate::SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &read.doc
             ),
             Ok(_)
@@ -1728,17 +1759,20 @@ mod tests {
         // generation. Its writer must not wait for a directory-read guard.
         let config = dir.path().join("logseq/config.edn");
         let tx = store
-            .transaction(Some(crate::EditKind::ReplacePage))
+            .transaction(Some(tine_store::EditKind::ReplacePage))
             .replace(
                 &FileId::from("logseq/config.edn".to_owned()),
-                FileRev::from_file(&config).unwrap(),
+                probes::file_rev_from_file(&config).unwrap(),
                 b"{:hidden [\"pages/P2.md\"]}\n".to_vec(),
             );
-        assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
+        assert!(matches!(
+            tx.commit(),
+            tine_store::TxOutcome::Committed { .. }
+        ));
         // Include changes delivered after the stale directory observation.
         fs::write(dir.path().join("pages/New.md"), "- late external\n").unwrap();
         fs::remove_file(dir.path().join("pages/P1.md")).unwrap();
-        *core.full_walk_pause.lock().unwrap() = None;
+        probes::set_full_walk_pause(&store, None);
         state.lock().unwrap().1 = true;
         ready.notify_all();
         scan.join().unwrap();

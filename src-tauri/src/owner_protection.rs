@@ -287,7 +287,7 @@ mod tests {
         );
         let slot = Arc::new(GraphSlot::new(store, data.path().to_owned()));
         *slot.host.write().unwrap() = PageHostSlot::Running(
-            tine_store::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
+            tine_pagehost::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
         );
         let paths = Namespace::at(data.path().join("owners"))
             .unwrap()
@@ -350,7 +350,7 @@ mod tests {
         );
         let slot = Arc::new(GraphSlot::new(store.clone(), root));
         *slot.host.write().unwrap() = PageHostSlot::Running(
-            tine_store::PageHost::start_for_tests(&store, data.path()).unwrap(),
+            tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap(),
         );
         let paths = Namespace::at(data.path().join("owners"))
             .unwrap()
@@ -395,7 +395,7 @@ mod tests {
         );
         let slot = Arc::new(GraphSlot::new(store, data.path().to_owned()));
         *slot.host.write().unwrap() = PageHostSlot::Running(
-            tine_store::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
+            tine_pagehost::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
         );
         let paths = Namespace::at(data.path().join("owners"))
             .unwrap()
@@ -420,7 +420,7 @@ mod tests {
         );
         let slot = Arc::new(GraphSlot::new(store, data.path().to_owned()));
         *slot.host.write().unwrap() = PageHostSlot::Running(
-            tine_store::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
+            tine_pagehost::PageHost::start_for_tests(&slot.store, data.path()).unwrap(),
         );
         let guard = slot.owner_retry.lock().unwrap();
         retry_with(&slot, || {

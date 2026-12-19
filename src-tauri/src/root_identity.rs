@@ -121,7 +121,7 @@ fn rename_empty_target_with_sync(
     }
     if new.try_exists()? {
         if drafts {
-            if !tine_store::drafts_dir_empty(new)? {
+            if !tine_pagehost::drafts_dir_empty(new)? {
                 return Ok(NamespaceMove::Skipped);
             }
             remove_skeleton(new)?;
@@ -275,7 +275,7 @@ pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Or
         {
             continue;
         }
-        if tine_store::drafts_dir_empty(&entry.path()).unwrap_or(false) {
+        if tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false) {
             continue;
         }
         let old_root = roots.get(&id).copied();
@@ -346,7 +346,7 @@ pub(crate) fn adopt_namespace(
     if old == new || !old.is_dir() {
         return Err("draft-recovery-no-longer-available".into());
     }
-    if !tine_store::drafts_dir_empty(&new).map_err(|e| e.to_string())? {
+    if !tine_pagehost::drafts_dir_empty(&new).map_err(|e| e.to_string())? {
         return Err("draft-recovery-current-unsaved".into());
     }
     let result = rename_empty_target(&old, &new, true);

@@ -93,7 +93,7 @@ impl QueryIndexSlot {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl SlotState {
     pub(crate) fn is_built(&self) -> bool {
         self.built.is_some()

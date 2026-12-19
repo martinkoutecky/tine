@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::{fs, path::Path};
 use tine_names::PageId;
+use tine_pagehost::host_write::AFTER_FLUSH;
+use tine_pagehost::PageHost;
 use tine_pagehost::{conflicts, journals};
-use tine_store::host_write::AFTER_FLUSH;
-use tine_store::{EditKind, PageHost, Store, WatchMode};
+use tine_store::{EditKind, Store, WatchMode};
 
 const CONFIG: &str = "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n";
 const KEEPER: &str = "journals/2026_06_26.md";

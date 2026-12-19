@@ -21,7 +21,7 @@ export function isProduction(file) {
   // The storage model's executable transcription (`#[cfg(test)] mod page_state;`
   // in tine-store's lib.rs): a test oracle shaped like storage-s3.qnt, never
   // compiled into Tine; scripts/s2/net_lines.py classifies it the same way.
-  if (file.startsWith("crates/tine-store/src/page_state/")) return false;
+  if (file.startsWith("crates/tine-pagehost/src/page_state/")) return false;
   return true;
 }
 

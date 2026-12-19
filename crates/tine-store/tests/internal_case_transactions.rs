@@ -1,10 +1,10 @@
-use crate::transaction::WriteEngine;
-use crate::{Store, Why};
 use std::fs;
+use tine_store::transaction::WriteEngine;
+use tine_store::{Store, Why};
 /// The retained case move on a case-folding volume: a failed step rolls back.
 #[test]
 fn transaction_case_move_failures() {
-    use crate::FaultPoint;
+    use tine_store::FaultPoint;
     let mut cases = vec![
         (FaultPoint::MoveAfterTrashCopyIo, false),
         (FaultPoint::MidStepIoAt(0), false),
@@ -27,16 +27,19 @@ fn transaction_case_move_failures() {
         }
         // This is the transaction helper's undo contract, independent of
         // the feature's HostOp + non-drafted spelling command (S3).
-        let src = store.file_id(crate::Area::Assets, "old.md").unwrap();
-        let dst = store.file_id(crate::Area::Assets, "Old.md").unwrap();
+        let src = store.file_id(tine_store::Area::Assets, "old.md").unwrap();
+        let dst = store.file_id(tine_store::Area::Assets, "Old.md").unwrap();
         let rev = store.read(&src, None).unwrap().1;
         let tx = store.transaction(None).move_file(
             &src,
             rev,
             &dst,
-            Some(&crate::RenameMap(vec![("old".into(), "Old".into())])),
+            Some(&tine_store::RenameMap(vec![("old".into(), "Old".into())])),
         );
-        assert!(matches!(tx.commit(), crate::TxOutcome::NotCommitted { .. }));
+        assert!(matches!(
+            tx.commit(),
+            tine_store::TxOutcome::NotCommitted { .. }
+        ));
         assert_eq!(
             fs::read_to_string(dir.path().join("assets/old.md")).unwrap(),
             "- [[old]]\n"
@@ -53,7 +56,7 @@ fn transaction_case_move_failures() {
 #[test]
 fn a_competing_destination_before_case_move_is_never_overwritten() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use crate::{Area, FaultPoint, TxOutcome};
+    use tine_store::{Area, FaultPoint, TxOutcome};
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -105,7 +108,7 @@ fn a_competing_destination_before_case_move_is_never_overwritten() {
 #[test]
 fn separately_listed_hardlinked_case_destination_is_not_an_alias_spelling() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use crate::{Area, TxOutcome};
+    use tine_store::{Area, TxOutcome};
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -130,7 +133,7 @@ fn separately_listed_hardlinked_case_destination_is_not_an_alias_spelling() {
 #[test]
 fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use crate::{Area, TxOutcome};
+    use tine_store::{Area, TxOutcome};
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -155,7 +158,7 @@ fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
 #[test]
 fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use crate::{Area, FaultPoint, TxOutcome};
+    use tine_store::{Area, FaultPoint, TxOutcome};
     // `noop`: the provider keeps the old case, so the move goes through its
     // temporary entry (GS1); with `temp_fails` that second half fails and
     // the entry moves back.
@@ -234,7 +237,7 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
 #[test]
 fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use crate::{Area, FaultPoint, TxOutcome};
+    use tine_store::{Area, FaultPoint, TxOutcome};
     for alias in [false, true] {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("assets")).unwrap();
@@ -267,7 +270,7 @@ fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
 
 #[test]
 fn gs1_case_move_kill_worker() {
-    use crate::{Area, FaultPoint};
+    use tine_store::{Area, FaultPoint};
     let Ok(root) = std::env::var("TINE_GS1_KILL_ROOT") else {
         return;
     };
@@ -320,7 +323,7 @@ fn gs1_a_case_move_killed_between_its_halves_finishes_at_the_next_launch() {
     assert_eq!(fs::read(&temporary).unwrap(), b"- original\n");
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let app_data = tempfile::tempdir().unwrap();
-    let host = crate::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     assert_eq!(pages(), ["Old.md"]);
     assert_eq!(
         fs::read(dir.path().join("assets/Old.md")).unwrap(),
@@ -331,11 +334,11 @@ fn gs1_a_case_move_killed_between_its_halves_finishes_at_the_next_launch() {
     store.close();
 }
 
-fn page_case_move(store: &std::sync::Arc<Store>) -> Result<(), crate::ApplyRefusal> {
-    let src = store.file_id(crate::Area::Pages, "old.md").unwrap();
-    let dst = store.file_id(crate::Area::Pages, "Old.md").unwrap();
+fn page_case_move(store: &std::sync::Arc<Store>) -> Result<(), tine_pagehost::ApplyRefusal> {
+    let src = store.file_id(tine_store::Area::Pages, "old.md").unwrap();
+    let dst = store.file_id(tine_store::Area::Pages, "Old.md").unwrap();
     let rev = store.read(&src, None).unwrap().1;
-    let mut tx = store.page_plan(Some(crate::EditKind::RenamePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
     tx.move_file(&src, rev, &dst, None);
     let op = tx.plan().unwrap();
     crate::test_host_writer::HostWriter::start(store).apply(op)
@@ -377,10 +380,10 @@ fn a_hardlinked_case_destination_refuses_the_host_move_and_keeps_both_names() {
         return;
     }
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-    let src = store.file_id(crate::Area::Pages, "old.md").unwrap();
-    let dst = store.file_id(crate::Area::Pages, "Old.md").unwrap();
+    let src = store.file_id(tine_store::Area::Pages, "old.md").unwrap();
+    let dst = store.file_id(tine_store::Area::Pages, "Old.md").unwrap();
     let rev = store.read(&src, None).unwrap().1;
-    let mut tx = store.page_plan(Some(crate::EditKind::RenamePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
     tx.move_file(&src, rev, &dst, None);
     // GH #609: a listed destination is a distinct entry even when it is a
     // hard link to the source, so the plan refuses it as occupied.

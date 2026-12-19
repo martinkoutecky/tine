@@ -8,8 +8,8 @@ use std::sync::{MutexGuard, TryLockError};
 
 /// Proof that this thread holds the store's write lock, until dropped.
 #[must_use]
-pub(crate) struct Writing<'s> {
-    pub(super) store: &'s Store,
+pub struct Writing<'s> {
+    pub(crate) store: &'s Store,
     _held: MutexGuard<'s, ()>,
 }
 
@@ -24,13 +24,17 @@ impl Drop for Writing<'_> {
     }
 }
 
-/// Why [`Store::try_writing`] gave no section.
-#[derive(Debug)]
-pub(crate) enum NoSection<'s> {
-    /// Another thread holds the lock.
-    Busy,
-    /// Carries the poisoned guard through the caller's panic.
-    Poisoned { _held: MutexGuard<'s, ()> },
+/// Why [`crate::host_seam::HostStore::try_writing`] gave no section.
+pub struct NoSection<'s>(pub(crate) Option<MutexGuard<'s, ()>>);
+
+impl NoSection<'_> {
+    /// Panic while holding a poisoned guard so the lock stays poisoned.
+    #[track_caller]
+    pub fn panic_if_poisoned(self) {
+        if let Some(_held) = self.0 {
+            panic!("poisoned lock: another task failed inside");
+        }
+    }
 }
 
 /// Try `lock` every 10 ms until `deadline`. The attempt precedes the deadline
@@ -55,17 +59,9 @@ impl Store {
     /// Wait for the write lock. Panics when a writer panicked holding it.
     #[track_caller]
     pub(crate) fn writing(&self) -> Writing<'_> {
-        self.section(self.writer.lock().unwrap())
-    }
-
-    /// Take the write lock only if it is free now; never waits.
-    pub(crate) fn try_writing(&self) -> Result<Writing<'_>, NoSection<'_>> {
-        match self.writer.try_lock() {
-            Ok(held) => Ok(self.section(held)),
-            Err(TryLockError::WouldBlock) => Err(NoSection::Busy),
-            Err(TryLockError::Poisoned(held)) => Err(NoSection::Poisoned {
-                _held: held.into_inner(),
-            }),
+        Writing {
+            store: self,
+            _held: self.writer.lock().unwrap(),
         }
     }
 
@@ -73,19 +69,35 @@ impl Store {
     /// Returns `None` if the lock is busy then. Panics on a poisoned lock.
     #[track_caller]
     pub(crate) fn writing_by(&self, deadline: Instant) -> Option<Writing<'_>> {
-        lock_by(&self.writer, deadline).map(|held| self.section(held))
+        lock_by(&self.writer, deadline).map(|_held| Writing { store: self, _held })
     }
+}
 
-    /// Wait for the write lock and take it over from a writer that panicked.
-    /// The lock stays poisoned for the other doors.
-    pub(crate) fn writing_after_panic(&self) -> Writing<'_> {
-        self.section(self.writer.lock().unwrap_or_else(|e| e.into_inner()))
-    }
-
-    fn section<'s>(&'s self, held: MutexGuard<'s, ()>) -> Writing<'s> {
+impl<'a> crate::host_seam::HostStore<'a> {
+    /// Acquire the store's write section. When `after_panic` is true, takes the
+    /// lock over from a writer that panicked while leaving it poisoned for others.
+    #[track_caller]
+    pub fn writing(&self, after_panic: bool) -> Writing<'a> {
+        let _held = match self.0.writer.lock() {
+            Ok(held) => held,
+            Err(poisoned) if after_panic => poisoned.into_inner(),
+            Err(poisoned) => Err(poisoned).unwrap(),
+        };
         Writing {
-            store: self,
-            _held: held,
+            store: self.0,
+            _held,
+        }
+    }
+
+    /// Take the write section only if it is free now; never waits.
+    pub fn try_writing(&self) -> Result<Writing<'a>, NoSection<'a>> {
+        match self.0.writer.try_lock() {
+            Ok(_held) => Ok(Writing {
+                store: self.0,
+                _held,
+            }),
+            Err(TryLockError::WouldBlock) => Err(NoSection(None)),
+            Err(TryLockError::Poisoned(held)) => Err(NoSection(Some(held.into_inner()))),
         }
     }
 }
@@ -113,11 +125,8 @@ impl Writing<'_> {
     }
 
     /// Publish what ownership transitions settled that no publication has
-    /// captured yet (REVIEW-3a4 #2), so no view taken after it shows a
-    /// pre-transition row. The section's end calls it; so does whoever tells
-    /// someone about the section's work before it ends ([`Self::rev`], the
-    /// page host's driver before it answers a command).
-    pub(crate) fn publish_retired(&self) {
+    /// captured yet, so no view taken after it shows a pre-transition row.
+    pub fn publish_retired(&self) {
         let store = self.store;
         // After a failed load nothing publishes until a successful refresh;
         // that refresh's first view takes the rows.
@@ -128,10 +137,10 @@ impl Writing<'_> {
         if store.defers_publication(false) {
             store.defer_retired();
         } else {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             faults::retirement::hit(faults::retirement::BeforeDrain);
             store.changes.publish(Origin::External, Vec::new(), false);
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             faults::retirement::hit(faults::retirement::Installed);
         }
     }
@@ -152,7 +161,7 @@ impl Writing<'_> {
     }
 
     /// The graph revision naming everything this section did so far.
-    pub(crate) fn rev(&self) -> GraphRev {
+    pub fn rev(&self) -> GraphRev {
         self.publish_retired();
         self.store.changes.rev()
     }
@@ -160,9 +169,9 @@ impl Writing<'_> {
     /// Catch a panic in `work`, then drop the section outside the catch
     /// before resuming it. A panic publishing at drop poisons the lock
     /// and replaces any panic from the work.
-    pub(crate) fn contain<R>(self, work: impl FnOnce(&Self) -> R) -> R {
+    pub fn contain<R>(self, work: impl FnOnce(&Self) -> R) -> R {
         let result = catch_unwind(AssertUnwindSafe(|| work(&self)));
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         faults::retirement::after_catch();
         drop(self);
         result.unwrap_or_else(|panic| resume_unwind(panic))

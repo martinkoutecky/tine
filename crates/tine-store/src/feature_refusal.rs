@@ -28,16 +28,25 @@ pub fn rename_unsaved(name: String) -> io::Error {
 
 /// Keep the feature refusal's type for callers that know more about the page.
 #[derive(Debug)]
-pub(crate) enum FeatureRefusal {
+pub enum FeatureRefusal {
+    /// Retry inner host plan after a concurrent page change.
     Replan,
+    /// Restart outer discovery after a scope mismatch.
     Rediscover,
+    /// Host busy with another operation.
     Busy(Option<&'static str>),
+    /// Preflight planning was blocked by a busy writer.
     PlanningBusy(String),
+    /// Participant holds unsaved input.
     Unsaved {
+        /// The page ID of the refused participant.
         participant: PageId,
+        /// The held page's current spelling for display.
         spelling: PageId,
     },
+    /// Rename refused due to unsaved input on a named page.
     RenameUnsaved(String),
+    /// Durable draft record could not be written.
     DraftFailed(&'static str),
 }
 
@@ -59,7 +68,8 @@ impl std::fmt::Display for FeatureRefusal {
 }
 impl std::error::Error for FeatureRefusal {}
 
-pub(crate) fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
+/// Downcast an I/O error to a typed [`FeatureRefusal`], if it carries one.
+pub fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
     error.get_ref()?.downcast_ref()
 }
 

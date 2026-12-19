@@ -5423,18 +5423,29 @@ dependencies = [
 name = "tine-pagehost"
 version = "0.10.0-beta.3"
 dependencies = [
+ "libc",
+ "postcard",
+ "proc-macro2",
+ "quote",
+ "same-file",
  "serde",
  "serde_json",
  "sha2",
+ "syn 2.0.117",
+ "tempfile",
  "tine-base",
  "tine-config",
  "tine-core",
  "tine-files",
  "tine-names",
  "tine-pagehost",
+ "tine-query",
  "tine-store",
  "tine-text",
  "ts-rs",
+ "unicode-casefold",
+ "unicode-normalization",
+ "uuid",
 ]
 
 [[package]]

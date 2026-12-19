@@ -622,7 +622,7 @@ impl FileSource {
                 let Origin::Disk(entry) = &item.origin else {
                     return None;
                 };
-                crate::watch::stamp_from_metadata(&entry.metadata().ok()?)
+                crate::watch::Stamp::from_metadata(&entry.metadata().ok()?)
             }
             FileSource::Memory(files) => {
                 let Origin::Memory(at) = item.origin else {

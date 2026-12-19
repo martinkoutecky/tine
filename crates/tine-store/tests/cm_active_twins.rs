@@ -1,5 +1,5 @@
-use crate::{Depth, InventoryScope, OpenOptions, QueryDialect, QueryResult, Store, WatchMode};
 use tine_names::PageKind;
+use tine_store::{Depth, InventoryScope, OpenOptions, QueryDialect, QueryResult, Store, WatchMode};
 
 fn rows(store: &Store, query: &str) -> Vec<String> {
     let result = store
@@ -75,12 +75,10 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
         let active = view.corpus(Some("Shared"), true);
         assert_eq!(active.pages.len(), 1);
         let block = &active.pages[0].document.roots[0];
-        let snapshot = view.test_read_snapshot();
-        let baseline = snapshot.referenced_names_for_completion(Some((
-            "Shared",
-            &block.uuid.text(),
-            "baseline [[BaselineOnly]]",
-        )));
+        let baseline = tine_store::test_host_probes::view_referenced_names_for_completion(
+            &view,
+            Some(("Shared", &block.uuid.text(), "baseline [[BaselineOnly]]")),
+        );
         assert!(baseline.iter().any(|name| name == "BaselineOnly"));
         assert!(!baseline
             .iter()

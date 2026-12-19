@@ -5,10 +5,10 @@ use tine_base::format::Format;
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     run(&host)
 }
 
@@ -882,7 +882,7 @@ fn resolve_preblock_keep_choices_match_legacy_bytes() {
 #[test]
 fn failed_journal_repair_keeps_legacy_filename() {
     let _integration_guard = crate::integration_lock();
-    use tine_store::host_faults::{fail, Phase};
+    use tine_pagehost::host_faults::{fail, Phase};
     let (root, store) = fixture("journal-repair-rollback");
     fail(Phase::PageTemp, std::io::ErrorKind::Other, 10_000);
     let host = crate::test_host(&store);
@@ -1957,7 +1957,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
         let page = tine_names::PageId::from("pages/delete.md");
         assert_eq!(
             host.delete(session, &page, Some(&stale[..])),
-            tine_store::PageOperation::Stale
+            tine_pagehost::PageOperation::Stale
         );
         assert_eq!(disk_tree(&a), before_delete, "stale delete changed disk");
         assert_eq!(
@@ -1970,7 +1970,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
                 Some(page.as_str()),
             )
             .unwrap(),
-            tine_store::PageOperation::Applied
+            tine_pagehost::PageOperation::Applied
         );
         let needs: Vec<_> = host
             .owed(session, Some(std::slice::from_ref(&page)))
@@ -1981,7 +1981,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
         let bound = std::time::Duration::from_secs(20);
         assert_eq!(
             host.wait_published(session, &needs, bound).0,
-            tine_store::PageOperation::Applied
+            tine_pagehost::PageOperation::Applied
         );
     });
     assert_disk_tree(
@@ -2047,7 +2047,7 @@ fn org_merge_and_binary_rescue_match_legacy() {
 #[test]
 fn page_rename_keeps_an_external_referrer_change_and_a_failed_draft_changes_nothing() {
     let _integration_guard = crate::integration_lock();
-    use tine_store::host_faults::{fail, Phase};
+    use tine_pagehost::host_faults::{fail, Phase};
     let (a, _) = fixture("rename-fault-external");
     put(&a, "pages/x.md", "- [[x]]\n");
     put(&a, "pages/one.md", "- [[x]]\n");
@@ -2057,7 +2057,7 @@ fn page_rename_keeps_an_external_referrer_change_and_a_failed_draft_changes_noth
     // (0.1 + 0.3 + 1 + 3 s, then 10 s) outlasts the caller's 10 s wait.
     fail(Phase::PageTemp, std::io::ErrorKind::Other, 5);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let renamed = pages::rename_page_expected(&store, &host, "x", "y", None);
     assert!(
         renamed.is_err(),

@@ -12,7 +12,8 @@ use std::time::Duration;
 use tine_base::cost_counters::{self, Counts};
 use tine_names::PageKind;
 use tine_ops::pages;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 const PAGES: usize = 120;
 const ASSETS: usize = 80;

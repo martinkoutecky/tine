@@ -137,7 +137,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     // then page_owed and page_wait until it is published (Q-P2b-5).
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
         .as_u64()
         .unwrap();
@@ -145,7 +145,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     assert_eq!(
         pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, Some(&rel))
             .expect("delete an 84-char page"),
-        tine_store::PageOperation::Applied
+        tine_pagehost::PageOperation::Applied
     );
     let needs: Vec<_> = host
         .owed(session, Some(std::slice::from_ref(&page)))
@@ -156,7 +156,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     let bound = std::time::Duration::from_secs(20);
     assert_eq!(
         host.wait_published(session, &needs, bound).0,
-        tine_store::PageOperation::Applied
+        tine_pagehost::PageOperation::Applied
     );
     drop(host);
     assert!(!root.join(&rel).exists());
@@ -197,7 +197,7 @@ fn y2_marker_resolution_of_a_long_page_stages_its_recovery_copy() {
         .stage_marker_copy(&id.file(), MARKED.as_bytes())
         .unwrap();
     let app = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
     host.apply(tx.plan().unwrap()).unwrap();
     assert_eq!(fs::read_to_string(root.join(&rel)).unwrap(), "- mine\n");
     let copies = names(&root.join("logseq/.recycle"));

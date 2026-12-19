@@ -17,7 +17,8 @@ use tine_ops::pages;
 use tine_ops::pdf::{self, Highlight};
 use tine_ops::pdf_graph as features_pdf;
 use tine_pagehost::conflicts;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar\n :default-home {:page \"Start\"}}\n";
 

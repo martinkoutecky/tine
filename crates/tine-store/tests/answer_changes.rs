@@ -1,9 +1,9 @@
 //! I-12/I-25: every publisher uses the same bounded native answer signal.
-use crate::transaction::WriteEngine;
-use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::{json, Value};
 use std::fs;
 use tine_names::PageId;
+use tine_store::transaction::WriteEngine;
+use tine_store::{Area, EditKind, SaveBase, Store};
 const ONE: &str = "00000000-0000-4000-8000-000000000001";
 const TWO: &str = "00000000-0000-4000-8000-000000000002";
 fn fixture() -> (tempfile::TempDir, std::sync::Arc<Store>) {
@@ -15,7 +15,7 @@ fn fixture() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     (dir, std::sync::Arc::new(store))
 }
 /// One operation through the page host, the published change as a value.
-fn apply_published(store: &std::sync::Arc<Store>, tx: crate::PagePlan<'_>) -> Value {
+fn apply_published(store: &std::sync::Arc<Store>, tx: tine_store::PagePlan<'_>) -> Value {
     let sub = store.subscribe();
     let op = tx.plan().expect("planned");
     crate::test_host_writer::HostWriter::for_store(store)
@@ -25,7 +25,7 @@ fn apply_published(store: &std::sync::Arc<Store>, tx: crate::PagePlan<'_>) -> Va
     // publish too and name no file.
     let mut own = Vec::new();
     while let Some(change) = sub.try_recv().unwrap() {
-        if change.origin == crate::Origin::Own {
+        if change.origin == tine_store::Origin::Own {
             own.push(serde_json::to_value(change).unwrap());
         } else {
             assert!(
@@ -56,7 +56,7 @@ fn save(store: &std::sync::Arc<Store>, raw: &str) -> Value {
 /// Each publication carries final counts for the targets it changed, so read
 /// publications until `target` reaches `count` and report whether any of them
 /// changed the inventory.
-fn settled(sub: &crate::Subscription, target: &str, count: u64) -> (bool, Value) {
+fn settled(sub: &tine_store::Subscription, target: &str, count: u64) -> (bool, Value) {
     let mut inventory = false;
     for _ in 0..64 {
         let signal = serde_json::to_value(sub.recv().unwrap()).unwrap();
@@ -151,7 +151,7 @@ fn create_delete_and_rename_publish_both_answers() {
     tx.trash(
         &renamed,
         store.page(&PageId::from(renamed.as_str())).unwrap().rev,
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     let deleted = apply_published(&store, tx);
     precise(&deleted, &["renamed"]);
@@ -169,7 +169,7 @@ fn external_single_and_bulk_changes_publish_final_target_counts() {
         format!("alias:: Outside\n- (({ONE}))\n"),
     )
     .unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let (inventory, single) = settled(&sub, ONE, 1);
     assert_eq!(single["summary"]["full"], true, "alias changes are full");
     assert!(inventory);
@@ -181,7 +181,7 @@ fn external_single_and_bulk_changes_publish_final_target_counts() {
         )
         .unwrap();
     }
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let (inventory, bulk) = settled(&sub, TWO, 40);
     assert!(inventory);
     counts(&bulk, json!({TWO:40}));
@@ -192,7 +192,7 @@ fn external_single_and_bulk_changes_publish_final_target_counts() {
         )
         .unwrap();
     }
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let (_, removed) = settled(&sub, TWO, 0);
     assert_eq!(removed["inventoryChanged"], false);
     counts(&removed, json!({TWO:0}));
