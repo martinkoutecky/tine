@@ -11,7 +11,7 @@ use tine_text::block_regions::{self, Edit};
 use crate::claimants::{named_rewrite_page, plan_view, target_error};
 use crate::handles::{block_at_mut, resolve_on, Handle};
 use crate::verbs::{not_found, parse, parse_uuid_arg, whole_graph, Binding};
-use crate::wire::{ok, ErrorBody};
+use crate::wire::{ok, ErrorBody, ReplyKind};
 use crate::write::{self, apply_refused, flush_window, refused, store_refused, Planned};
 
 #[derive(Deserialize)]
@@ -154,7 +154,7 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     let result = slot.with_host(|host| host.delete(None, &page, Some(&bytes)))?;
     host_deleted(result, &page)?;
     let mut reply = ok(
-        "page-deleted",
+        ReplyKind::PageDeleted,
         json!({"page":page.as_str(),"name":parsed.doc.name,"broken_refs":broken}),
     );
     crate::git_run::commit_if_in_run(slot, &page, Some(&bytes), None, &mut reply);
@@ -274,7 +274,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     let old = path.and(report.source_name.as_deref()).unwrap_or(typed);
     notify(old, &report);
     Ok(ok(
-        "page-renamed",
+        ReplyKind::PageRenamed,
         json!({"old":old,"name":new,"report":report}),
     ))
 }
@@ -360,7 +360,8 @@ pub(crate) fn block_reference(
             })
         },
     )?;
-    reply["kind"] = json!(if embed { "embed" } else { "ref" });
+    let kind = if embed { ReplyKind::Embed } else { ReplyKind::Ref };
+    reply["kind"] = json!(kind.as_str());
     reply["uuid"] = json!(uuid);
     reply["text"] = json!(if embed {
         format!("{{{{embed (({uuid}))}}}}")

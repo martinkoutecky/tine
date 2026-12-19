@@ -152,7 +152,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   "crates/tine-owner/src/wire.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
   "crates/tine-owner/src/endpoint.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
   // The command's answer on stdout.
-  "src-tauri/src/owner/terminal.rs": { sites: 1, approval: "Martin 2026-10-13: CLI stdout output, not a persisted format" },
+  "crates/tine-owner/src/terminal.rs": { sites: 1, approval: "Martin 2026-10-13: CLI stdout output, not a persisted format" },
   // The detached serve's stderr capture, emptied past 1 MiB (serve.rs bound_start_log); read only to report a failed start.
   "crates/tine-owner/src/client.rs": { sites: 1, approval: "Martin 2026-10-13: tine serve start log, bounded diagnostic, not a persisted format" },
   // CLI slice 3 git runs: git's own index file, under git's index.lock protocol

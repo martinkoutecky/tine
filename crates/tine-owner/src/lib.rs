@@ -26,29 +26,32 @@ mod command_name;
 pub use command_name::command_name;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use command_name::set_command_name;
+macro_rules! test_mod {
+    ($($m:ident),+) => {
+        $(#[cfg(any(test, feature = "test-hooks"))] pub mod $m; #[cfg(not(any(test, feature = "test-hooks")))] mod $m;)+
+    };
+}
 pub mod endpoint;
 pub mod git_autocommit;
-pub mod git_identity;
 pub mod git_ignore_setup;
-pub mod git_open;
 pub mod git_pull;
-pub mod git_run;
 pub mod git_setup;
 pub mod git_stale_lock;
 pub mod git_status;
 pub mod git_sync;
-pub mod git_sync_cycle;
 pub mod git_worker_sync;
-pub mod handles;
+test_mod! { git_identity, git_open, git_run, git_sync_cycle, handles, op_counts, pages }
 pub mod lease;
 pub mod lock;
 pub mod namespace;
-pub mod op_counts;
-pub mod pages;
 mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;
 pub mod seen;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod serve;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod terminal;
 pub mod verbs;
 #[cfg(windows)]
 pub mod windows;

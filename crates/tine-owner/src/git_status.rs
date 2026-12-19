@@ -105,7 +105,7 @@ pub fn git_status(root: &Path, settings: GitSettings, git: &'static GitEnvironme
     }
 }
 
-pub fn report_setup(root: &Path, result: git_sync::Outcome) {
+pub(crate) fn report_setup(root: &Path, result: git_sync::Outcome) {
     record_setup(root, || git_sync_cycle::network_outcome(result));
 }
 

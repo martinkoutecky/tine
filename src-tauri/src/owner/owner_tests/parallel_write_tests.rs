@@ -382,7 +382,7 @@ fn gh842_a_write_past_its_wait_in_line_is_page_busy_and_writes_nothing() {
         let detail = body.detail.as_ref().unwrap();
         assert_eq!(detail["reason"], "page-busy", "{name}");
         assert_eq!(detail["admitted"], false, "{name}");
-        assert_eq!(super::super::terminal::exit_code(&body.code), 6);
+        assert_eq!(tine_owner::terminal::exit_code(&body.code), 6);
         assert_eq!(disk(&graph, "pages/a.md"), before, "{name}");
     }
     assert!(!graph.root.join("pages/late.md").exists());

@@ -23,7 +23,7 @@ describe("og campaign enforcement", () => {
     expect(isProduction("src-tauri/src/owner/output_tests/mod.rs")).toBe(false);
     expect(isProduction("src/i18n/messages.gen.ts")).toBe(false);
     expect(isProduction("src/i18n/messages.ts")).toBe(true);
-    expect(isProduction("src-tauri/src/owner/serve.rs")).toBe(true);
+    expect(isProduction("crates/tine-owner/src/serve.rs")).toBe(true);
     expect(isProduction("crates/tine-store/src/contests.rs")).toBe(true);
     expect(isProduction("crates/tine-store/src/page_state/mod.rs")).toBe(false);
     // That exemption holds only while the transcription stays test-gated.

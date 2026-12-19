@@ -2,12 +2,9 @@
 //! PROTOCOL.md`): the one process running a graph's page host, the app or a
 //! headless `tine serve`, holding the graph's owner lock and answering the
 //! command line on a per-user endpoint. The command line is a client of the
-//! owner; it never opens a page host of its own. The protocol itself (key,
-//! lock, frames, endpoint, lease, client) is `tine_owner`; here:
-//!
-//! - `tine_owner::verbs` answers every shared CLI verb through the binding.
-//! - `serve` and `terminal`: the command line's side (desktop only): the
-//!   headless owner and the read commands.
+//! owner; it never opens a page host of its own. The protocol, verbs,
+//! `serve` and `terminal` live in `tine_owner`; here is only the app's
+//! `GraphSlot` binding and `WindowLink`.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -17,16 +14,12 @@ use tine_names::PageKind;
 use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
 use tine_owner::lease::{Claimed, Lease};
-use tine_owner::wire::{Drafts, ErrorBody, Request};
+use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_store::{ApplyRefusal, HostOp, PageHost};
 
 use crate::state::GraphSlot;
 
-#[cfg(desktop)]
-pub(crate) mod serve;
-#[cfg(desktop)]
-pub(crate) mod terminal;
 pub(crate) mod window;
 
 // Both exercise `serve`, `client` and `terminal`, which are desktop only.
@@ -103,7 +96,7 @@ impl tine_owner::verbs::Binding for GraphSlot {
     }
 
     fn shell_text(&self, id: &'static str) -> &'static str {
-        crate::i18n_shell::shell_text("en", id)
+        english_shell_text(id)
     }
 
     fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes {
@@ -116,7 +109,7 @@ impl tine_owner::verbs::Binding for GraphSlot {
 
     fn current_page(&self) -> Result<Value, ErrorBody> {
         self.window.get().map_or_else(
-            || Ok(window::CurrentPage::absent().payload()),
+            || Ok(CurrentPage::absent().payload()),
             |window| window.current_page(),
         )
     }
@@ -142,6 +135,65 @@ impl tine_owner::verbs::Binding for GraphSlot {
     fn export_bundle(&self) -> Vec<(String, Vec<u8>)> {
         crate::cli::bundle()
     }
+}
+
+pub(crate) fn english_shell_text(id: &'static str) -> &'static str {
+    crate::i18n_shell::shell_text("en", id)
+}
+
+#[cfg(desktop)]
+impl tine_owner::serve::ServeBinding for GraphSlot {
+    fn start_background(self: &Arc<Self>, app_data: &Path) -> Option<std::thread::JoinHandle<()>> {
+        // Settle the binding's launch warm once the graph has loaded, as
+        // `graph::warm_cache_async` does; the launch backup waits on it.
+        let (slot, gen) = (self.clone(), self.begin_startup_warm());
+        std::thread::spawn(move || {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _ = slot.store.whole_graph();
+            }));
+            slot.finish_startup_warm(gen);
+        });
+        crate::backup::launch_backup_headless(self.clone(), app_data.to_owned())
+    }
+
+    fn cancel_background(&self) {
+        GraphSlot::cancel_background(self);
+    }
+
+    fn stop_host_pass(&self, backoff: &mut std::time::Duration) -> Option<std::time::Duration> {
+        let mut host = self.host.write().unwrap_or_else(|e| e.into_inner());
+        crate::host_retirement::stop_pass(&mut host, backoff)
+    }
+}
+
+#[cfg(desktop)]
+pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFailure> {
+    // Before anything reads settings, as the app's startup does (§3.5).
+    crate::data_home::ensure_usable(crate::app_identity::APP_IDENTIFIER);
+    tine_owner::serve::serve_graph(graph, |root, drafts| {
+        let app_data = crate::app_identity::current_app_data_dir()
+            .ok_or("no app data directory for crash drafts")?;
+        let (store, _, _) = tine_store::Store::open(
+            root,
+            tine_store::OpenOptions {
+                approved_external_assets: crate::settings::approved_external_assets_in(
+                    &app_data, root,
+                ),
+                watch: crate::watcher::watch_mode_in(&app_data),
+                launch_checkpoint: Some(crate::graph::launch_checkpoint_path(&app_data, root)),
+            },
+        )
+        .map_err(|error| crate::graph::open_error_text(error, true))?;
+        let slot = Arc::new(GraphSlot::new(store, root.to_owned()));
+        let graph_id = crate::settings::host_graph_id(root);
+        let host = crate::graph::launch_host(&slot.store, &app_data, root, drafts, |_| {})?;
+        *slot.host.write().unwrap() = crate::state::PageHostSlot::Running(host);
+        let drafts = Drafts {
+            app_data: app_data.display().to_string(),
+            graph_id,
+        };
+        Ok((slot, app_data, drafts))
+    })
 }
 
 fn host_failed(message: String) -> ErrorBody {
@@ -255,8 +307,8 @@ mod platform_gate_tests {
 
     #[test]
     fn windows_and_unix_enable_the_shared_owner_protocol() {
-        let source = include_str!("serve.rs");
-        let function = &source[source.find("fn serve_graph(").unwrap()..];
+        let source = include_str!("../../../crates/tine-owner/src/serve.rs");
+        let function = &source[source.find("fn serve_graph").unwrap()..];
         let before_claim = &function[..function.find("lease::claim(").unwrap()];
         assert!(!before_claim.contains("OwnerError::Unsupported"));
         assert!(include_str!("../../../crates/tine-owner/src/windows.rs")

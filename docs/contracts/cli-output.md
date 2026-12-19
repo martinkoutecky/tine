@@ -4,7 +4,7 @@ What `tine status`, `tine page show`, `tine journal`, `tine block show`, `tine r
 `tine search`, `tine query` and `tine pages` print, and what each JSON field means.
 Source of truth for the payloads is `crates/tine-owner/src/verbs.rs` (and the two
 `status` producers in `lease.rs` and `serve.rs`); the text rendering is
-`src-tauri/src/owner/terminal.rs`. `src-tauri/src/owner/output_tests/mod.rs` reads this
+`crates/tine-owner/src/terminal.rs`. `src-tauri/src/owner/output_tests/mod.rs` reads this
 file and compares it with both, so a field added to a payload without a row here, or a
 row here that no payload carries, fails the build. Protocol, framing and handover are
 in `tine-agents/specs/campaigns/2026-10-cli/PROTOCOL.md`; this file owns the *content* of

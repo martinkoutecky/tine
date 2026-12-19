@@ -16,9 +16,49 @@ pub const REQUEST_CAP: usize = 1 << 20;
 /// A request line after the hello: slice 2's write verbs carry page text, up
 /// to the parse bound JSON-escaped (§2.1: `8 × MAX_PARSE_BYTES + 1 MiB`). Only
 /// what a peer sends is buffered.
-pub const TEXT_REQUEST_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + REQUEST_CAP;
+pub(crate) const TEXT_REQUEST_CAP: usize =
+    8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + REQUEST_CAP;
 /// Eight times the parse bound (JSON escaping) plus outline metadata.
-pub const REPLY_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + (16 << 20);
+pub(crate) const REPLY_CAP: usize = 8 * tine_store::PARSE_INPUT_MAX_BYTES as usize + (16 << 20);
+
+/// The frontend's focused route, read once without consulting the Store.
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum CurrentPage {
+    CurrentPage {
+        name: String,
+        url: String,
+        block_url: Option<String>,
+    },
+    NoCurrentPage {
+        reason: NoCurrentPage,
+    },
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum NoCurrentPage {
+    NoOwnerEndpoint,
+    NoFocusedWindow,
+    NotPage,
+    Journals,
+}
+
+impl CurrentPage {
+    pub fn absent() -> Self {
+        Self::NoCurrentPage {
+            reason: NoCurrentPage::NoFocusedWindow,
+        }
+    }
+
+    pub fn payload(self) -> Value {
+        let mut value = serde_json::to_value(self).expect("current page contains only strings");
+        value["schema"] = serde_json::json!(SCHEMA);
+        value
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Hello {
@@ -132,9 +172,9 @@ pub fn read_line<T: serde::de::DeserializeOwned>(line: &[u8]) -> Result<T, Strin
 }
 
 /// [`read_line`] for a parsed value: `null` request args read as `{}`.
-pub fn read_object<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, String> {
+pub(crate) fn read_object<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, String> {
     let value = if value.is_null() {
-        Value::Object(Default::default())
+        serde_json::json!({})
     } else {
         value
     };
@@ -152,13 +192,52 @@ pub fn write_frame(writer: &mut impl Write, message: &impl Serialize) -> std::io
     writer.flush()
 }
 
+macro_rules! reply_kinds {
+    ($($variant:ident: $name:literal),+ $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub(crate) enum ReplyKind { $($variant),+ }
+        impl ReplyKind {
+            pub(crate) fn as_str(self) -> &'static str {
+                match self { $(Self::$variant => $name),+ }
+            }
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            pub(crate) fn parse(name: &str) -> Option<Self> {
+                match name { $($name => Some(Self::$variant),)+ _ => None }
+            }
+        }
+    };
+}
+
+reply_kinds! {
+    CurrentPage: "current-page", NoCurrentPage: "no-current-page",
+    Page: "page", Journal: "journal", Block: "block", Written: "written",
+    Ref: "ref", Embed: "embed", PageDeleted: "page-deleted", PageRenamed: "page-renamed",
+    RunCommits: "run-commits", Run: "run", RunEnd: "run-end", RunRevert: "run-revert",
+    Deleted: "deleted", Refs: "refs", Search: "search", Query: "query",
+    Pages: "pages", Status: "status", Yield: "yield",
+}
+
 /// A success payload: `schema` and `kind` first, then the verb's fields.
-pub fn ok(kind: &str, fields: Value) -> Value {
-    let mut payload = serde_json::json!({ "schema": SCHEMA, "kind": kind });
+pub(crate) fn ok(kind: ReplyKind, fields: Value) -> Value {
+    let mut payload = serde_json::json!({ "schema": SCHEMA, "kind": kind.as_str() });
     if let (Some(payload), Value::Object(fields)) = (payload.as_object_mut(), fields) {
         payload.extend(fields);
     }
     payload
+}
+
+/// The one `owner.status` payload shared by app and headless `serve` owners.
+pub(crate) fn status_payload(owner: &str, root: &std::path::Path, state: String) -> Value {
+    ok(
+        ReplyKind::Status,
+        serde_json::json!({
+            "owner": owner,
+            "graph": root.display().to_string(),
+            "pid": std::process::id(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "state": state,
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -204,7 +283,7 @@ mod tests {
 
     #[test]
     fn an_ok_payload_leads_with_schema_and_kind() {
-        let payload = ok("status", serde_json::json!({ "owner": "serve" }));
+        let payload = ok(ReplyKind::Status, serde_json::json!({ "owner": "serve" }));
         assert_eq!(payload["schema"], SCHEMA);
         assert_eq!(payload["kind"], "status");
         assert_eq!(payload["owner"], "serve");

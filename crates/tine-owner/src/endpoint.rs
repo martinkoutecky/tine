@@ -20,7 +20,7 @@ use crate::wire::{Hello, Reply};
 use crate::OwnerError;
 
 /// Idle time allowed between frames, and to write a reply (§2.1).
-pub const IO_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const IO_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What the connection does once the reply is written.
 #[derive(Debug, PartialEq, Eq)]
@@ -316,6 +316,7 @@ mod local {
     use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 
+    use crate::verbs::Verb;
     use crate::wire::{self, FrameError, PROTOCOL, REPLY_CAP, REQUEST_CAP, TEXT_REQUEST_CAP};
 
     const CONNECTION_THREAD: &str = "tine-owner-connection";
@@ -682,7 +683,9 @@ mod local {
             // the original cap, including status (which bypasses admission).
             // The verb may occur last in JSON, so framing still buffers under
             // TEXT_REQUEST_CAP before this semantic limit can be checked.
-            if line.len() > REQUEST_CAP && !crate::verbs::verb_carries_text(&request.verb) {
+            if line.len() > REQUEST_CAP
+                && !Verb::parse(&request.verb).is_some_and(Verb::carries_text)
+            {
                 send(
                     &mut writer,
                     &error(
@@ -696,7 +699,7 @@ mod local {
                 );
                 return;
             }
-            if request.verb == "owner.status" {
+            if request.verb == Verb::OwnerStatus.name() {
                 let ok = shared.handler.status(&shared.gate);
                 let reply = Reply {
                     id: request.id,

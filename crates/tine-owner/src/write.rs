@@ -20,8 +20,11 @@ use tine_store::{
     feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
     StoreError, WholeGraph, Why,
 };
+use tine_text::authored::{AuthoredId, IdOperand};
+use tine_text::block_regions::{self, block_ids, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
+use tine_text::property_keys::normalized_property_key_eq;
 
 use crate::claimants::{resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
@@ -30,7 +33,7 @@ use crate::handles::{
 };
 use crate::op_counts::{count, Op};
 use crate::verbs::{internal, parse, whole_graph, Binding, Diag, Log};
-use crate::wire::{ok, ErrorBody};
+use crate::wire::{ok, ErrorBody, ReplyKind};
 
 /// What the window answered to a flush request.
 #[derive(Debug, PartialEq, Eq)]
@@ -77,7 +80,7 @@ pub const REPLY_HANDLES: usize = 200;
 /// The name a CLI write stamps on blocks or commits: explicit name, then
 /// TINE_AUTHOR, then `agent`. Explicit blanks refuse; blank environment values
 /// count as unset. O(name bytes), with no graph reads, writes, stats or IPC.
-pub fn author_name(explicit: Option<&str>) -> Result<String, String> {
+pub(crate) fn author_name(explicit: Option<&str>) -> Result<String, String> {
     if let Some(name) = explicit {
         let name = name.trim();
         if name.is_empty() {
@@ -730,7 +733,7 @@ fn written(
         .map(|handle| format!("{name}/{handle}"))
         .collect();
     ok(
-        "written",
+        ReplyKind::Written,
         json!({
             "page": page.as_str(),
             "name": name,
@@ -858,27 +861,13 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                     "block.edit refuses a block its parser could not read".into(),
                 ));
             }
-            if let Some(id) = current.id {
-                let submitted = tine_text::block_regions::parse(&new_text, org);
-                if let Some(other) = submitted.properties.iter().find(|p| {
-                    p.primary
-                        && p.key.eq_ignore_ascii_case("id")
-                        && !p.value.trim().eq_ignore_ascii_case(id.value.trim())
-                }) {
-                    return Err(refused(
-                        "identity-change",
-                        Some(page),
-                        format!(
-                            "block.edit refuses to replace existing id {} with supplied id {}",
-                            id.value, other.value
-                        ),
-                    ));
-                }
-            }
             // Every accepted property and the LOGBOOK are outside the replaced
             // text; a key the text names replaces its retained row in the join.
             let joined = set_text_with_policy(&old, org, &new_text, &HidePolicy::All)
                 .map_err(|e| kernel_refused(page, e))?;
+            if let Some(msg) = bad_edit_id(&old, &current, &joined, org) {
+                return Err(refused("identity-change", Some(page), msg));
+            }
             let transitioned = tine_text::logbook::apply_edit_transition_at(
                 &old,
                 &joined,
@@ -1095,13 +1084,35 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             Ok(Planned { doc: next, changed })
         },
     )?;
-    reply["kind"] = json!("deleted");
+    reply["kind"] = json!(ReplyKind::Deleted.as_str());
     reply["deleted"] = json!(deleted.0);
     reply["broken_refs"] = json!(deleted.1);
     reply["removed_text"] = json!(removed.0);
     reply["removed_text_omitted_bytes"] = json!(removed.1);
     reply["format"] = json!(format);
     Ok(reply)
+}
+
+/// Raw CLI reads may be sent back verbatim. A copied buffer from another block
+/// must not silently replace, add, blank, or drop an authored identity.
+fn bad_edit_id(old: &str, cur: &BlockRegions, joined: &str, org: bool) -> Option<String> {
+    let id = match AuthoredId::of_regions(cur) {
+        Some(id) => id.as_str().to_owned(),
+        None if cur.id.is_some() => block_ids(old, org).into_iter().next()?,
+        None => return None,
+    };
+    let (want, after) = (IdOperand::handle(&id), block_regions::parse(joined, org));
+    let bad = after.properties.iter().find(|p| {
+        p.primary && normalized_property_key_eq(&p.key, "id") && {
+            let v = p.value.trim();
+            v.is_empty()
+                || (!want.matches_authored(v) && !block_ids(old, org).contains(&v.to_lowercase()))
+        }
+    });
+    (bad.is_some() || AuthoredId::of_regions(&after).is_none_or(|a| !a.matches(&want))).then(|| {
+        let s = bad.map_or("", |p| p.value.trim());
+        format!("block.edit refuses to replace existing id {id} with supplied id {s}")
+    })
 }
 
 #[cfg(test)]
