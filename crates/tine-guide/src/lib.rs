@@ -1152,7 +1152,7 @@ mod rename_guide_tests {
             "Git cleanup is waiting; commits continue. Tine will retry automatically.",
             "`.syncthing.*` for Syncthing's temporary files, `logseq/.tine-*` for Tine's own per-device files, and `logseq/.recycle` for its trash",
             "You can remove a line; Tine will not add it again",
-            "Tine's commits always exclude Syncthing temporary files and Tine's own files",
+            "Tine's commits always exclude Syncthing temporary files, Tine's own files and new files in `logseq/.recycle`",
             "removes them from git (not from disk) in a separate commit",
             "a sync never writes another device's copies",
             "conflict copies (`*.sync-conflict-*`) are still committed",

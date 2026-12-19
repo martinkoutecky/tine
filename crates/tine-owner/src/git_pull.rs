@@ -280,6 +280,7 @@ pub fn defers_autocommit(repo: &Repo) -> bool {
         // not the pull's paths: the pull leaves them out of `H` and `U`.
         if path.ends_with('/')
             || git_autocommit::tine_own(path.as_bytes())
+            || git_autocommit::new_trash(path.as_bytes(), entry.status())
             || git_autocommit::syncthing_temp(path.as_bytes())
         {
             continue;
