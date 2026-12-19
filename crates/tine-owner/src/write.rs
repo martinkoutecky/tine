@@ -1119,7 +1119,10 @@ fn bad_edit_id(old: &str, cur: &BlockRegions, joined: &str, org: bool) -> Option
             }
         }
     });
-    (bad.is_some() || AuthoredId::of_regions(&after).is_none_or(|a| !a.matches(&want))).then(|| {
+    // The first non-blank primary id row must be the block's id: a blank row the block already had may stand
+    // before it (review 2211ce6c3 F1).
+    let first = block_ids(joined, org).into_iter().next();
+    (bad.is_some() || first.is_none_or(|v| !want.matches_authored(&v))).then(|| {
         let s = bad.map_or("", |p| p.value.trim());
         format!("block.edit refuses to replace existing id {id} with supplied id {s}")
     })

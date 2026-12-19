@@ -1616,8 +1616,8 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         .unwrap_err();
         assert_eq!(followup_err.detail.unwrap()["reason"], "identity-change");
 
-        // Review 17e5bca1e F1: a file already holding a blank row after id:: UUID is edited as on develop:
-        // sending the block back with that blank row succeeds; adding a second blank row is refused.
+        // Review 17e5bca1e F1: a file already holding a blank row after id:: UUID may be sent back with that
+        // blank row (develop refuses this; nothing new is written); adding a second blank row is refused.
         let post_blank = if org {
             format!("* one\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:\n")
         } else {
@@ -1674,6 +1674,18 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         )
         .unwrap_err();
         assert_eq!(pre_err.detail.unwrap()["reason"], "identity-change");
+        // Review 2211ce6c3 F1: a plain edit of that block (its id rows stay hidden) is accepted, as on develop.
+        verb(
+            &pre_slot,
+            "block.edit",
+            json!({"handle": pre_handle, "text": "plain"}),
+        )
+        .unwrap();
+        let pre_doc = pre_graph.store.page(&PageId::from(rel)).unwrap().doc;
+        assert_eq!(
+            tine_text::block_regions::block_ids(&pre_doc.blocks[0].raw, org),
+            vec![UUID.to_string()]
+        );
     }
 }
 
