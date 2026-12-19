@@ -8,6 +8,7 @@
 //! `--force` replacement preserving the previous output in recovery.
 
 use clap::{ArgAction, Args, Parser, Subcommand};
+#[cfg(any(windows, test))]
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -322,11 +323,14 @@ impl AuthorArgs {
 impl WriteArgs {
     /// The verb's arguments plus `rev`, `run` and `author`.
     fn args(&self, mut fields: serde_json::Value) -> serde_json::Value {
-        if let Some(object) = fields.as_object_mut() {
-            object.insert("rev".into(), serde_json::json!(self.rev));
-            object.insert("run".into(), serde_json::json!(self.run));
-        }
+        fields["rev"] = serde_json::json!(self.rev);
+        fields["run"] = serde_json::json!(self.run);
         self.authors.args(fields)
+    }
+
+    fn run_verb(self, verb: tine_owner::verbs::Verb, fields: serde_json::Value) -> i32 {
+        let args = self.args(fields);
+        self.read.run_verb(verb, args)
     }
 }
 
@@ -407,11 +411,16 @@ struct ReadArgs {
 }
 
 impl ReadArgs {
-    fn target(self) -> crate::owner::terminal::Target {
-        crate::owner::terminal::Target {
+    fn target(self) -> tine_owner::terminal::Target {
+        tine_owner::terminal::Target {
             graph: self.graph,
             json: self.json,
+            shell_text: crate::owner::english_shell_text,
         }
+    }
+
+    fn run_verb(self, verb: tine_owner::verbs::Verb, args: serde_json::Value) -> i32 {
+        tine_owner::terminal::run_verb(self.target(), verb, args)
     }
 }
 
@@ -609,7 +618,7 @@ fn export_query(args: QueryExportArgs) -> Result<ExportReceipt, String> {
     let mut conn = tine_owner::client::connect(&root).map_err(|e| e.to_string())?;
     let reply = conn
         .call(
-            "query.export",
+            tine_owner::verbs::Verb::QueryExport.name(),
             serde_json::to_value(request).map_err(|e| e.to_string())?,
         )
         .map_err(|error| match error {
@@ -753,26 +762,13 @@ pub(crate) fn dispatch() -> Option<i32> {
         }
         Some(Command::Doctor { graph }) => doctor(&graph),
         Some(Command::Serve { graph, stop }) => {
-            return Some(crate::owner::terminal::serve(&graph, stop))
+            return Some(tine_owner::terminal::serve(
+                &graph,
+                stop,
+                crate::owner::serve_graph,
+            ))
         }
-        Some(
-            command @ (Command::Status(_)
-            | Command::Page { .. }
-            | Command::Block { .. }
-            | Command::Journal { .. }
-            | Command::Refs { .. }
-            | Command::Ref { .. }
-            | Command::Embed { .. }
-            | Command::Search { .. }
-            | Command::Query { .. }
-            | Command::Pages { .. }
-            | Command::Edit { .. }
-            | Command::Prop { .. }
-            | Command::Move { .. }
-            | Command::Delete { .. }
-            | Command::Add { .. }
-            | Command::Run { .. }),
-        ) => return Some(read_command(command)),
+        Some(Command::Open { .. } | Command::Capture) | None => return None,
         Some(Command::Export { format }) => export(format).map(|receipt| {
             terminal_stdout(format_args!(
                 "Published {} pages to {}",
@@ -782,7 +778,7 @@ pub(crate) fn dispatch() -> Option<i32> {
                 terminal_stderr(format_args!("tine: warning: {warning}"));
             }
         }),
-        _ => return None,
+        Some(command) => return Some(owner_command(command)),
     };
     match result {
         Ok(()) => Some(0),
@@ -793,131 +789,109 @@ pub(crate) fn dispatch() -> Option<i32> {
     }
 }
 
-/// A read command: one request to the graph's owner (CLI PROTOCOL §5).
-fn read_command(command: Command) -> i32 {
-    use crate::owner::terminal::{read_verb, write_verb};
+fn read_stdin(value: String, label: &str, trim_end: bool) -> Result<String, i32> {
+    if value != "-" {
+        return Ok(value);
+    }
+    let mut buffer = String::new();
+    if let Err(error) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buffer) {
+        eprintln!("tine: could not read {label} from standard input: {error}");
+        return Err(2);
+    }
+    Ok(if trim_end {
+        buffer.trim_end_matches(['\n', '\r']).to_string()
+    } else {
+        buffer
+    })
+}
+
+/// An owner protocol command: one request to the graph's owner (CLI PROTOCOL §5).
+fn owner_command(command: Command) -> i32 {
     use serde_json::json;
+    use tine_owner::verbs::Verb;
     match command {
-        Command::Status(args) => read_verb(args.target(), "owner.status", json!(null)),
-        Command::Page {
-            action: PageAction::Current { read },
-        } => read_verb(read.target(), "page.current", json!(null)),
-        Command::Page {
-            action: PageAction::Show { name, read: args },
-        } => read_verb(args.target(), "page.show", json!({ "name": name })),
+        Command::Status(r) => r.run_verb(Verb::OwnerStatus, json!(null)),
+        Command::Page { action } => match action {
+            PageAction::Current { read: r } => r.run_verb(Verb::PageCurrent, json!(null)),
+            PageAction::Show { name, read: r } => r.run_verb(Verb::PageShow, json!({"name": name})),
+            PageAction::Create { name, write: w } => {
+                w.run_verb(Verb::PageCreate, json!({"name": name}))
+            }
+            PageAction::Rename { old, new, write: w } => w.read.run_verb(
+                Verb::PageRename,
+                json!({"old": old, "new": new, "rev": w.rev, "run": w.run}),
+            ),
+            PageAction::Delete {
+                name,
+                yes,
+                write: w,
+            } => w.run_verb(Verb::PageDelete, json!({"name": name, "yes": yes})),
+        },
         Command::Block {
-            action: BlockAction::Show { uuid, read: args },
-        } => read_verb(args.target(), "block.show", json!({ "uuid": uuid })),
-        Command::Page {
-            action: PageAction::Create { name, write },
-        } => {
-            let args = write.args(json!({"name":name}));
-            write_verb(write.read.target(), "page.create", args)
-        }
-        Command::Page {
-            action: PageAction::Rename { old, new, write },
-        } => {
-            let args = json!({"old":old,"new":new,"rev":write.rev,"run":write.run});
-            write_verb(write.read.target(), "page.rename", args)
-        }
-        Command::Page {
-            action: PageAction::Delete { name, yes, write },
-        } => {
-            let args = write.args(json!({"name":name,"yes":yes}));
-            write_verb(write.read.target(), "page.delete", args)
-        }
-        Command::Ref { handle, write } => {
-            let args = write.args(json!({"handle":handle}));
-            write_verb(write.read.target(), "ref", args)
-        }
-        Command::Embed { handle, write } => {
-            let args = write.args(json!({"handle":handle}));
-            write_verb(write.read.target(), "embed", args)
-        }
-        Command::Journal { date, read: args } => {
-            read_verb(args.target(), "journal", json!({ "date": date }))
-        }
+            action: BlockAction::Show { uuid, read: r },
+        } => r.run_verb(Verb::BlockShow, json!({"uuid": uuid})),
+        Command::Ref { handle, write: w } => w.run_verb(Verb::Ref, json!({"handle": handle})),
+        Command::Embed { handle, write: w } => w.run_verb(Verb::Embed, json!({"handle": handle})),
+        Command::Journal { date, read: r } => r.run_verb(Verb::Journal, json!({"date": date})),
         Command::Refs {
             target,
             block,
-            read: args,
-        } => read_verb(
-            args.target(),
-            "refs",
-            json!({ "target": target, "block": block }),
-        ),
+            read: r,
+        } => r.run_verb(Verb::Refs, json!({"target": target, "block": block})),
         Command::Search {
             text,
             pages,
             blocks,
-            read: args,
-        } => read_verb(
-            args.target(),
-            "search",
-            json!({ "text": text, "pages": pages, "blocks": blocks }),
+            read: r,
+        } => r.run_verb(
+            Verb::Search,
+            json!({"text": text, "pages": pages, "blocks": blocks}),
         ),
-        Command::Query {
-            text,
-            tql,
-            read: args,
-        } => read_verb(args.target(), "query", json!({ "text": text, "tql": tql })),
-        Command::Pages {
-            namespace,
-            read: args,
-        } => read_verb(args.target(), "pages", json!({ "namespace": namespace })),
+        Command::Query { text, tql, read: r } => {
+            r.run_verb(Verb::Query, json!({"text": text, "tql": tql}))
+        }
+        Command::Pages { namespace, read: r } => {
+            r.run_verb(Verb::Pages, json!({"namespace": namespace}))
+        }
         Command::Edit {
             handle,
             text,
-            write,
+            write: w,
         } => {
-            let text = if text == "-" {
-                let mut buffer = String::new();
-                if let Err(error) =
-                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buffer)
-                {
-                    eprintln!("tine: could not read the text from standard input: {error}");
-                    return 2;
-                }
-                buffer.trim_end_matches(['\n', '\r']).to_string()
-            } else {
-                text
+            let Ok(text) = read_stdin(text, "the text", true) else {
+                return 2;
             };
-            let mut args = write.args(json!({ "handle": handle, "text": text }));
+            let mut args = w.args(json!({"handle": handle, "text": text}));
             if edit_author_is_a_flag(std::env::args_os()) {
-                args["author_property"] = json!(write.authors.author);
+                args["author_property"] = json!(w.authors.author);
             }
-            write_verb(write.read.target(), "block.edit", args)
+            w.read.run_verb(Verb::BlockEdit, args)
         }
         Command::Add {
             content,
             place,
-            write,
+            write: w,
         } => {
-            let content = if content == "-" {
-                let mut text = String::new();
-                if let Err(error) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
-                {
-                    eprintln!("tine: could not read content from standard input: {error}");
-                    return 2;
-                }
-                text
-            } else {
-                content
+            let Ok(content) = read_stdin(content, "content", false) else {
+                return 2;
             };
-            let args = write.args(json!({
-                "content": content, "under": place.under, "after": place.after,
-                "before": place.before, "page": place.page, "journal": place.journal,
-            }));
-            write_verb(write.read.target(), "block.add", args)
+            w.run_verb(
+                Verb::BlockAdd,
+                json!({
+                    "content": content, "under": place.under, "after": place.after,
+                    "before": place.before, "page": place.page, "journal": place.journal,
+                }),
+            )
         }
-        Command::Delete { handle, yes, write } => {
-            let args = write.args(json!({ "handle": handle, "yes": yes }));
-            write_verb(write.read.target(), "block.delete", args)
-        }
+        Command::Delete {
+            handle,
+            yes,
+            write: w,
+        } => w.run_verb(Verb::BlockDelete, json!({"handle": handle, "yes": yes})),
         Command::Move {
             handle,
             place,
-            write,
+            write: w,
         } => {
             let (at, to) = match (place.under, place.after, place.before) {
                 (Some(to), _, _) => ("under", to),
@@ -925,25 +899,25 @@ fn read_command(command: Command) -> i32 {
                 (_, _, Some(to)) => ("before", to),
                 _ => return 2,
             };
-            let args = write.args(json!({ "handle": handle, "to": to, "at": at }));
-            write_verb(write.read.target(), "block.move", args)
+            w.run_verb(
+                Verb::BlockMove,
+                json!({"handle": handle, "to": to, "at": at}),
+            )
         }
         Command::Prop { action } => action.dispatch_property(),
         Command::Run { action } => match action {
-            RunAction::Begin { read } => write_verb(read.target(), "run.begin", json!({})),
-            RunAction::Show { run, read } => {
-                read_verb(read.target(), "run.show", json!({ "run": run }))
-            }
-            RunAction::End { run, message, read } => write_verb(
-                read.target(),
-                "run.end",
-                json!({ "run": run, "message": message }),
-            ),
-            RunAction::Revert { run, authors, read } => write_verb(
-                read.target(),
-                "run.revert",
-                authors.args(json!({ "run": run })),
-            ),
+            RunAction::Begin { read: r } => r.run_verb(Verb::RunBegin, json!({})),
+            RunAction::Show { run, read: r } => r.run_verb(Verb::RunShow, json!({"run": run})),
+            RunAction::End {
+                run,
+                message,
+                read: r,
+            } => r.run_verb(Verb::RunEnd, json!({"run": run, "message": message})),
+            RunAction::Revert {
+                run,
+                authors,
+                read: r,
+            } => r.run_verb(Verb::RunRevert, authors.args(json!({"run": run}))),
         },
         _ => 2,
     }

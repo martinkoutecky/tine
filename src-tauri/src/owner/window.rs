@@ -15,7 +15,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::Emitter;
 use tine_names::PageKind;
@@ -25,6 +24,9 @@ use crate::event_surface::{
     OWNER_FLUSH_REQUEST, OWNER_PAGE_RENAMED,
 };
 use tine_owner::verbs::Diag;
+use tine_owner::wire::CurrentPage;
+#[cfg(all(test, desktop))]
+use tine_owner::wire::NoCurrentPage;
 use tine_owner::write::Flushed;
 
 /// How long a write waits for the window to save the typed text. The barrier
@@ -35,45 +37,6 @@ const FLUSH_WAIT: Duration = Duration::from_secs(5);
 /// Request ids are unique in the process, not per link: a late answer from a
 /// window's previous binding can never match a newer link's request.
 static NEXT_REQUEST: AtomicU64 = AtomicU64::new(1);
-
-/// The frontend's focused route, read once without consulting the Store.
-#[derive(Debug, Deserialize, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(tag = "kind", rename_all = "kebab-case")]
-pub(crate) enum CurrentPage {
-    CurrentPage {
-        name: String,
-        url: String,
-        block_url: Option<String>,
-    },
-    NoCurrentPage {
-        reason: NoCurrentPage,
-    },
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum NoCurrentPage {
-    NoOwnerEndpoint,
-    NoFocusedWindow,
-    NotPage,
-    Journals,
-}
-
-impl CurrentPage {
-    pub(crate) fn absent() -> Self {
-        Self::NoCurrentPage {
-            reason: NoCurrentPage::NoFocusedWindow,
-        }
-    }
-
-    pub(crate) fn payload(self) -> Value {
-        let mut value = serde_json::to_value(self).expect("current page contains only strings");
-        value["schema"] = json!(tine_owner::wire::SCHEMA);
-        value
-    }
-}
 
 /// Pending frontend questions belong to this graph binding; timeout removes
 /// them and late answers cannot satisfy later requests. No route cache;

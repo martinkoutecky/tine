@@ -1,6 +1,6 @@
 //! Reviewed transcripts and deterministic generated-page proofs (CLI spec §3).
 use super::*;
-use crate::owner::terminal::{error_json, error_text, exit_code, render};
+use tine_owner::terminal::{error_json, error_text, exit_code};
 
 #[path = "move_indent_tests.rs"]
 mod move_indent_tests;
@@ -454,7 +454,7 @@ fn write_transcript_corpus() {
             let (output, json_output, exit) = match verb(&slot, command, args.clone()) {
                 Ok(ok) => {
                     let mut text = String::new();
-                    render(&ok, &mut text);
+                    tine_owner::terminal::render(&ok, &mut text, crate::owner::english_shell_text);
                     (text, ok, 0)
                 }
                 Err(body) => (

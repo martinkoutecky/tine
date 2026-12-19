@@ -470,7 +470,7 @@ fn flush_server(server: &NamedPipeServer, io_timeout: Duration) -> io::Result<()
 /// Rust's append-only Windows handle lacks FILE_WRITE_DATA, which set_len
 /// needs. Reopen the same file object with truncate rights; never derive a
 /// path from stderr or reopen a possibly replaced startup-log pathname.
-pub fn truncate_start_log(log: &std::fs::File) -> io::Result<()> {
+pub(crate) fn truncate_start_log(log: &std::fs::File) -> io::Result<()> {
     use windows_sys::Win32::Foundation::{GENERIC_WRITE, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{
         ReOpenFile, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
