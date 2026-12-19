@@ -1102,11 +1102,21 @@ fn bad_edit_id(old: &str, cur: &BlockRegions, joined: &str, org: bool) -> Option
         None => return None,
     };
     let (want, after) = (IdOperand::handle(&id), block_regions::parse(joined, org));
+    // A blank `id::` row the block already had may come back unchanged (review 17e5bca1e F1); a new one may not.
+    let is_blank_id = |p: &&block_regions::Property| {
+        p.primary && normalized_property_key_eq(&p.key, "id") && p.value.trim().is_empty()
+    };
+    let mut kept_blank = cur.properties.iter().filter(is_blank_id).count();
     let bad = after.properties.iter().find(|p| {
         p.primary && normalized_property_key_eq(&p.key, "id") && {
             let v = p.value.trim();
-            v.is_empty()
-                || (!want.matches_authored(v) && !block_ids(old, org).contains(&v.to_lowercase()))
+            if v.is_empty() {
+                let new = kept_blank == 0;
+                kept_blank = kept_blank.saturating_sub(1);
+                new
+            } else {
+                !want.matches_authored(v) && !block_ids(old, org).contains(&v.to_lowercase())
+            }
         }
     });
     (bad.is_some() || AuthoredId::of_regions(&after).is_none_or(|a| !a.matches(&want))).then(|| {

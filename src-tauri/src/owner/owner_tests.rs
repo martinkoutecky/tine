@@ -1616,6 +1616,42 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         .unwrap_err();
         assert_eq!(followup_err.detail.unwrap()["reason"], "identity-change");
 
+        // Review 17e5bca1e F1: a file already holding a blank row after id:: UUID is edited as on develop:
+        // sending the block back with that blank row succeeds; adding a second blank row is refused.
+        let post_blank = if org {
+            format!("* one\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:\n")
+        } else {
+            format!("- one\n  id:: {UUID}\n  id:: \n")
+        };
+        let post_graph = Graph::seeded(Default::default(), &[(rel, post_blank.as_str())]);
+        let post_slot = post_graph.slot();
+        let post_read = verb(&post_slot, "page.show", json!({"name": "blank"})).unwrap();
+        let post_handle = format!("blank/{}", block_handle(&post_read, 0));
+        let (kept, added) = if org {
+            (
+                format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:"),
+                format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:id:\n:END:"),
+            )
+        } else {
+            (
+                format!("edited\nid:: {UUID}\nid:: "),
+                format!("edited\nid:: {UUID}\nid:: \nid:: "),
+            )
+        };
+        let added_err = verb(
+            &post_slot,
+            "block.edit",
+            json!({"handle": post_handle, "text": added}),
+        )
+        .unwrap_err();
+        assert_eq!(added_err.detail.unwrap()["reason"], "identity-change");
+        verb(
+            &post_slot,
+            "block.edit",
+            json!({"handle": post_handle, "text": kept}),
+        )
+        .unwrap();
+
         // A file already holding a blank row before id:: UUID still protects UUID.
         let pre_blank = if org {
             format!("* one\n:PROPERTIES:\n:id:\n:id: {UUID}\n:END:\n")
