@@ -20,25 +20,49 @@ pub enum NamePolicy {
     FoldCaseAndUnicode,
 }
 
+fn current_os() -> &'static str {
+    #[cfg(any(test, feature = "test-faults"))]
+    if let Some(os) = TARGET_OS.with(std::cell::Cell::get) {
+        return os;
+    }
+    if cfg!(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "windows"
+    )) {
+        std::env::consts::OS
+    } else {
+        "other"
+    }
+}
+
 impl NamePolicy {
     /// Read-only probe of `dir`'s equivalence policy across all five shipped
     /// targets. Empty or unreadable directories refuse conservatively.
     pub fn probe(dir: &Path) -> Self {
-        let non_folding = if cfg!(any(target_os = "macos", target_os = "ios")) {
-            Self::NormalizeUnicode
-        } else if cfg!(any(
-            target_os = "linux",
-            target_os = "android",
-            target_os = "windows"
-        )) {
-            Self::Exact
-        } else {
-            return Self::FoldCaseAndUnicode;
+        let non_folding = match current_os() {
+            "macos" | "ios" => Self::NormalizeUnicode,
+            "linux" | "android" | "windows" => Self::Exact,
+            _ => return Self::FoldCaseAndUnicode,
         };
         if directory_folds_case(dir) {
             Self::FoldCaseAndUnicode
         } else {
             non_folding
+        }
+    }
+
+    /// Clone destination equivalence policy across all five shipped targets.
+    /// Android, iOS, and macOS always fold regardless of the volume probe
+    /// (Android shared storage can fold names even when a probe misses it);
+    /// Linux and Windows follow the read-only volume probe.
+    pub fn probe_for_clone(dir: &Path) -> Self {
+        match current_os() {
+            "android" | "ios" | "macos" => Self::FoldCaseAndUnicode,
+            "linux" | "windows" => Self::probe(dir),
+            _ => Self::FoldCaseAndUnicode,
         }
     }
 
@@ -152,20 +176,39 @@ pub fn check_destinations(destinations: impl IntoIterator<Item = PathBuf>) -> io
 #[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static CASE_PROBE: std::cell::Cell<Option<fn(&Path) -> bool>> = const { std::cell::Cell::new(None) };
+    static TARGET_OS: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(any(test, feature = "test-faults"))]
+fn with_local<T: Copy + 'static, R>(
+    slot: &'static std::thread::LocalKey<std::cell::Cell<Option<T>>>,
+    value: T,
+    run: impl FnOnce() -> R,
+) -> R {
+    struct Reset<T: Copy + 'static>(
+        &'static std::thread::LocalKey<std::cell::Cell<Option<T>>>,
+        Option<T>,
+    );
+    impl<T: Copy + 'static> Drop for Reset<T> {
+        fn drop(&mut self) {
+            self.0.with(|c| c.set(self.1));
+        }
+    }
+    let _reset = Reset(slot, slot.with(|c| c.replace(Some(value))));
+    run()
 }
 
 /// Test-only seam to simulate case-folding directories (e.g. a folding external
 /// assets mount beside a case-sensitive graph root).
 #[cfg(any(test, feature = "test-faults"))]
 pub fn with_case_probe<R>(probe: fn(&Path) -> bool, run: impl FnOnce() -> R) -> R {
-    struct Reset(Option<fn(&Path) -> bool>);
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            CASE_PROBE.with(|c| c.set(self.0));
-        }
-    }
-    let _reset = Reset(CASE_PROBE.with(|c| c.replace(Some(probe))));
-    run()
+    with_local(&CASE_PROBE, probe, run)
+}
+
+/// Test-only seam to simulate a target platform in destination-policy probes.
+#[cfg(any(test, feature = "test-faults"))]
+pub fn with_target_os<R>(os: &'static str, run: impl FnOnce() -> R) -> R {
+    with_local(&TARGET_OS, os, run)
 }
 
 /// Whether `dir` folds ASCII letter case, probed read-only without creating files
@@ -281,5 +324,60 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(entries, ["pages"]);
+    }
+
+    #[test]
+    fn probe_and_probe_for_clone_cover_all_shipped_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = [
+            ("android", NamePolicy::Exact, NamePolicy::FoldCaseAndUnicode),
+            (
+                "ios",
+                NamePolicy::NormalizeUnicode,
+                NamePolicy::FoldCaseAndUnicode,
+            ),
+            (
+                "macos",
+                NamePolicy::NormalizeUnicode,
+                NamePolicy::FoldCaseAndUnicode,
+            ),
+            ("linux", NamePolicy::Exact, NamePolicy::Exact),
+            ("windows", NamePolicy::Exact, NamePolicy::Exact),
+            (
+                "other",
+                NamePolicy::FoldCaseAndUnicode,
+                NamePolicy::FoldCaseAndUnicode,
+            ),
+        ];
+        for (os, restore_non_folding, clone_non_folding) in cases {
+            with_target_os(os, || {
+                with_case_probe(
+                    |_| false,
+                    || {
+                        assert_eq!(NamePolicy::probe(dir.path()), restore_non_folding, "{os}");
+                        assert_eq!(
+                            NamePolicy::probe_for_clone(dir.path()),
+                            clone_non_folding,
+                            "{os}"
+                        );
+                    },
+                );
+                with_case_probe(
+                    |_| true,
+                    || {
+                        assert_eq!(
+                            NamePolicy::probe(dir.path()),
+                            NamePolicy::FoldCaseAndUnicode,
+                            "{os} folding restore"
+                        );
+                        assert_eq!(
+                            NamePolicy::probe_for_clone(dir.path()),
+                            NamePolicy::FoldCaseAndUnicode,
+                            "{os} folding clone"
+                        );
+                    },
+                );
+            });
+        }
     }
 }

@@ -140,6 +140,7 @@ pub tine_files::destination_alias::NamePolicy::FoldCaseAndUnicode
 pub tine_files::destination_alias::NamePolicy::NormalizeUnicode
 impl tine_files::destination_alias::NamePolicy
 pub fn tine_files::destination_alias::NamePolicy::probe(&std::path::Path) -> Self
+pub fn tine_files::destination_alias::NamePolicy::probe_for_clone(&std::path::Path) -> Self
 impl core::clone::Clone for tine_files::destination_alias::NamePolicy
 pub fn tine_files::destination_alias::NamePolicy::clone(&self) -> tine_files::destination_alias::NamePolicy
 impl core::cmp::Eq for tine_files::destination_alias::NamePolicy

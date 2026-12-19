@@ -120,7 +120,7 @@ impl Operation {
                 let policy = match folding {
                     Some(true) => NamePolicy::FoldCaseAndUnicode,
                     Some(false) => NamePolicy::Exact,
-                    None => NamePolicy::probe(root),
+                    None => NamePolicy::probe_for_clone(root),
                 };
                 let mut dest_tree = DestinationTree::new(policy);
                 let mut pending = vec![(tree.id(), PathBuf::new())];
