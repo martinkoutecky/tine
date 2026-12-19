@@ -4606,6 +4606,7 @@ pub(crate) fn classify_legacy_trash_entry(
     path: &Path,
     ft: fs::FileType,
     format: &JournalFormat,
+    journals_dir: &str,
     flat_recycle: bool,
 ) -> TrashEntryKind {
     let Some(name) = ft.is_file().then(|| path.file_name()?.to_str()).flatten() else {
@@ -4633,10 +4634,13 @@ pub(crate) fn classify_legacy_trash_entry(
         .and_then(|s| s.to_str())
         .map(|s| s.to_ascii_lowercase());
     if matches!(ext.as_deref(), Some("md" | "markdown" | "org")) {
-        let stem = original_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .map(|s| s.strip_prefix("journals_").unwrap_or(s));
+        let stem = original_path.file_stem().and_then(|s| s.to_str()).map(|s| {
+            // `trash_file` flattens `<journals dir>/<leaf>` with `_` (review 29f8aaa92 F2).
+            let dir = journals_dir.replace(['/', '\\'], "_");
+            s.strip_prefix(dir.as_str())
+                .and_then(|s| s.strip_prefix('_'))
+                .unwrap_or(s)
+        });
         return if stem.is_some_and(|s| format.is_canonical_stem(s)) {
             TrashEntryKind::Journal
         } else {
@@ -7681,9 +7685,28 @@ mod tests {
             fs::write(path, b"- x\n").unwrap();
         }
         let kind = |path: &Path, format: &JournalFormat| {
-            classify_legacy_trash_entry(path, fs::metadata(path).unwrap().file_type(), format, true)
+            classify_legacy_trash_entry(
+                path,
+                fs::metadata(path).unwrap().file_type(),
+                format,
+                "journals",
+                true,
+            )
         };
         let configured = JournalFormat::new(Some("dd-MM-yyyy"), None);
+        // review 29f8aaa92 F2: a journal under a configured journals folder.
+        let diary = dir.join("123-3__diary_2026_10_22.md");
+        fs::write(&diary, b"- x\n").unwrap();
+        let ft = fs::metadata(&diary).unwrap().file_type();
+        let default_format = JournalFormat::default();
+        assert_eq!(
+            classify_legacy_trash_entry(&diary, ft, &default_format, "diary", true),
+            TrashEntryKind::Journal
+        );
+        assert_eq!(
+            classify_legacy_trash_entry(&diary, ft, &default_format, "journals", true),
+            TrashEntryKind::Page
+        );
         assert_eq!(kind(&custom, &configured), TrashEntryKind::Journal);
         assert_eq!(kind(&iso, &configured), TrashEntryKind::Journal);
         assert_eq!(kind(&page, &configured), TrashEntryKind::Page);
@@ -7741,21 +7764,18 @@ mod tests {
             .0;
         assert_eq!(
             store.trash_stats().unwrap()[0],
-            (crate::store::TrashKind::Asset, 3, 17)
+            (crate::store::TrashKind::Asset, 2, 11)
         );
-        assert_eq!(store.purge_asset_trash().unwrap(), (3, 17));
+        assert_eq!(store.purge_asset_trash().unwrap(), (2, 11));
         for name in [
             "pages/1__Page.md",
             "journals/2__2026_09_25.md",
             "conflicts/3__Page.sync-conflict-1.md",
+            "assets/6__folder/inside.png", // a folder may hold text: kept (review 29f8aaa92 F5)
         ] {
             assert!(trash.join(name).exists(), "{name} remains recoverable");
         }
-        for name in [
-            "assets/4__image.png",
-            "5__assets_old-image.png",
-            "assets/6__folder",
-        ] {
+        for name in ["assets/4__image.png", "5__assets_old-image.png"] {
             assert!(!trash.join(name).exists(), "{name} was purged");
         }
         let stats = store.trash_stats().unwrap();
@@ -7797,7 +7817,7 @@ mod tests {
             ("1700000000-6__pages_X.md", TrashEntryKind::Page),
         ] {
             assert_eq!(
-                classify_legacy_trash_entry(&dir.join(name), ft, &format, true),
+                classify_legacy_trash_entry(&dir.join(name), ft, &format, "journals", true),
                 kind,
                 "{name}"
             );

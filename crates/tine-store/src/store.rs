@@ -1568,6 +1568,7 @@ impl Store {
         }
         let mut counts = [(0, 0); 5];
         let format = self.graph.current_journal_format();
+        let journals_dir = self.graph.current_config().journals_dir.clone();
         let entry_len = |entry: &fs::DirEntry, ft: fs::FileType| -> Result<u64, StoreError> {
             Ok(if ft.is_file() {
                 entry.metadata().map_err(StoreError::from_io)?.len()
@@ -1585,7 +1586,13 @@ impl Store {
                 let entry = entry.map_err(StoreError::from_io)?;
                 let kind = entry.file_type().map_err(StoreError::from_io)?;
                 if !kind.is_dir() {
-                    let k = classify_legacy_trash_entry(&entry.path(), kind, &format, flat_recycle);
+                    let k = classify_legacy_trash_entry(
+                        &entry.path(),
+                        kind,
+                        &format,
+                        &journals_dir,
+                        flat_recycle,
+                    );
                     add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
                     continue;
                 }
@@ -1601,9 +1608,21 @@ impl Store {
                 for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
                     let child = child.map_err(StoreError::from_io)?;
                     let ft = child.file_type().map_err(StoreError::from_io)?;
-                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && !ft.is_dir() {
+                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && ft.is_dir() {
+                        // Never purged (review 29f8aaa92 F5): a folder may hold text.
                         (
-                            classify_legacy_trash_entry(&child.path(), ft, &format, false),
+                            TrashEntryKind::Other,
+                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
+                        )
+                    } else if typed == TrashEntryKind::Asset {
+                        (
+                            classify_legacy_trash_entry(
+                                &child.path(),
+                                ft,
+                                &format,
+                                &journals_dir,
+                                false,
+                            ),
                             entry_len(&child, ft)?,
                         )
                     } else {
@@ -1650,6 +1669,7 @@ impl Store {
         }
         let mut removed = (0, 0);
         let format = self.graph.current_journal_format();
+        let journals_dir = self.graph.current_config().journals_dir.clone();
         let fail = |r: (u64, u64)| move |e| (StoreError::from_io(e), r.0, r.1);
         for (trash_dir, flat_recycle) in trash_roots(&self.graph.root) {
             let trash = self
@@ -1674,9 +1694,15 @@ impl Store {
                         let asset = asset.map_err(fail(removed))?;
                         let asset_ft = asset.file_type().map_err(fail(removed))?;
                         let asset = path.below(asset.file_name());
-                        if !asset_ft.is_dir()
-                            && classify_legacy_trash_entry(&asset, asset_ft, &format, false)
-                                != TrashEntryKind::Asset
+                        // A folder in the bucket may hold text: never purged (review 29f8aaa92 F5).
+                        if asset_ft.is_dir()
+                            || classify_legacy_trash_entry(
+                                &asset,
+                                asset_ft,
+                                &format,
+                                &journals_dir,
+                                false,
+                            ) != TrashEntryKind::Asset
                         {
                             continue;
                         }
@@ -1686,8 +1712,13 @@ impl Store {
                         .map_err(fail(removed))?;
                         removed.0 += 1;
                     }
-                } else if classify_legacy_trash_entry(&path, ft, &format, flat_recycle)
-                    == TrashEntryKind::Asset
+                } else if classify_legacy_trash_entry(
+                    &path,
+                    ft,
+                    &format,
+                    &journals_dir,
+                    flat_recycle,
+                ) == TrashEntryKind::Asset
                 {
                     let bytes = entry.metadata().map_err(fail(removed))?.len();
                     crate::model::remove_graph_file(&path).map_err(fail(removed))?;
