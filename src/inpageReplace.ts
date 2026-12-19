@@ -10,7 +10,7 @@ import { createExactHitMemo, exactHit, withReadView, type ExactHit } from "./ren
 import { activeDocument } from "./windowRealm";
 import {
   activateInPageFindIndex, findCountsForTests, findDomMatchSettled, findPub, findTextOccurrences,
-  inPageFindActiveIndex, inPageFindMatches, inPageFindOpenPaneId, inPageFindQuery, inPageFindRanges,
+  inPageFindActiveIndex, inPageFindMatches, inPageFindOpenPaneId, inPageFindQuery, inPageFindRanges, readViewOrdinal,
   mountedRowsInScope, paintInPageFindNow, sameFindOccurrence, type InPageFindMatch,
 } from "./inpageFind";
 import { searchRemoveAccents } from "./ui";
@@ -86,7 +86,8 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
   const node = docNode(match.blockId);
   const hit = now.activeHit ?? (!now.activeHasOwnRead && node
     ? withReadView(match.blockId, activeDocument(), (root) => {
-        const range = inPageFindRanges(root, query)[match.ordinalInBlock];
+        const ordinal = readViewOrdinal(root, match, query);
+        const range = ordinal === null ? undefined : inPageFindRanges(root, query)[ordinal];
         return range ? exactHit(root, match.blockId, node.raw, range) : null;
       })
     : null);

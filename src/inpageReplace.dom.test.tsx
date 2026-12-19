@@ -212,6 +212,30 @@ describe("F1: single Replace works without a data-rendered-block root (open edit
     } finally { dispose(); }
   });
 
+  it("never writes another occurrence than the highlighted one when the read view draws a block ref differently (review db40c6974 F1)", async () => {
+    const U = "6650f7a1-0000-4000-8000-000000000001";
+    loadSingle(page(NAME, [blk("a", `[needle](((${U}))) and needle`), blk(U, "target")]));
+    startEditing("a", 0);
+    const { dispose } = mount(() => (
+      <main data-pane-id="main">
+        <Block id="a" />
+        <InPageFind />
+      </main>
+    ));
+    try {
+      openInPageFind();
+      setInPageFindQuery("needle");
+      const { refreshInPageFindHighlights } = await import("./inpageFind");
+      const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+      await refreshInPageFindHighlights();
+      const outcome = replaceActiveInPageFindMatch("X");
+      // Either the highlighted (first) occurrence is written, or nothing is.
+      expect(doc.byId.a.raw).not.toBe(`[needle](((${U}))) and X`);
+      if (outcome.replaced) expect(doc.byId.a.raw).toBe(`[X](((${U}))) and needle`);
+      else expect(doc.byId.a.raw).toBe(`[needle](((${U}))) and needle`);
+    } finally { dispose(); }
+  });
+
   it("replaces an active match in a sheet-table title cell (TitleBody/AstBody has no data-rendered-block)", async () => {
     const tbl = { ...blk("tbl", "Table\ntine.view:: table"), properties: [["tine.view", "table"]] as [string, string][], children: [blk("row1", "foo parent")] };
     loadSingle(page(NAME, [tbl]));

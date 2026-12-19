@@ -13,10 +13,13 @@ const TABLE: &str = include_str!("../../../../fixtures/local-target-cases.json")
 fn icon_names_are_bound_after_one_strict_decode() {
     let bind = |value: &str, file| icon_asset(value, "pages/sub/A.org", file);
     for (value, expected) in [
-        ("../../assets/png", "png"),
         ("../../assets/.JPG", ".JPG"),
         ("%2E%2E/../assets//./a%2Fb%2520.Jpeg", "a/b%20.Jpeg"),
         ("../../assets/null.png", "null.png"),
+        // Every image the shared media table names (review db40c6974 F3).
+        ("../../assets/a.gif", "a.gif"),
+        ("../../assets/fav.ICO", "fav.ICO"),
+        ("../../assets/a.apng", "a.apng"),
     ] {
         assert_eq!(bind(value, false).as_deref(), Some(expected));
         let prefixed = format!("file:{value}");
@@ -27,7 +30,10 @@ fn icon_names_are_bound_after_one_strict_decode() {
         "",
         "../../../assets/a.png",
         "../../Assets/a.jpg",
-        "../../assets/a.gif",
+        // An extensionless file is no image, even one named `png`.
+        "../../assets/png",
+        "../../assets/a.pdf",
+        "../../assets/a.txt",
         "FILE:../../assets/a.png",
         "file:file:../../assets/a.png",
         "%2F../../assets/a.png",
