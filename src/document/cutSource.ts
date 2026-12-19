@@ -1,4 +1,4 @@
-import type { ClipboardSourcePage } from "../clipboard";
+import type { ClipboardSourcePage } from "./clipboardSlot";
 import type { PageKind } from "../types";
 
 /** Does a cut grant's source still name the page instance it was taken from

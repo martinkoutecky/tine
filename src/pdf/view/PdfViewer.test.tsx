@@ -31,7 +31,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
-} from "../../transientLayers";
+} from "../../actions/transientLayers";
 
 const getDocumentMock = vi.hoisted(() => vi.fn());
 

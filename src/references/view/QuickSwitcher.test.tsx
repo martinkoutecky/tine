@@ -17,7 +17,7 @@ import { bindTestHost } from "../../document/host/wiring.test.support";
 import { openMockGraph } from "../../mockGraph";
 import { mockPageHost } from "../../mockPageHost";
 import { setActiveLocale } from "../../i18n";
-import * as keybindings from "../../keybindings";
+import * as keybindings from "../../actions/keybindings";
 import { changeCodeWrapping, codeWrapping } from "../../codeDisplay";
 import { current as currentRouter } from "../../navigation";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";

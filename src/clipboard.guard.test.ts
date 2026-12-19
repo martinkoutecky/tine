@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const DIRECT_BACKEND_WRITERS = new Set(["writeText", "writeRich", "copyImageToClipboard"]);
-const ALLOWED = new Set(["src/clipboard.ts", "src/backend.ts", "src/mock.ts"]);
+const ALLOWED = new Set(["src/actions/clipboard.ts", "src/backend.ts", "src/mock.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -70,7 +70,7 @@ describe("clipboard writer facade guard", () => {
       "src/render/CopyButton.tsx": /writeClipboardText\(props\.text\)/,
       "src/copyImage.ts": /writeClipboardImage\(/,
       "src/sheet/mutations.ts": /copyRich\(text, html\)/,
-      "src/components/ContextMenu.tsx": /writeClipboardText\(/,
+      "src/actions/ContextMenu.tsx": /writeClipboardText\(/,
       "src/editor/ClassicBlockEditor.tsx": /copyBlockLink\(props\.id, "ref"\)/,
       "src/actions/blockLinkCopy.ts": /writeClipboardText\(refs\.join\("\\n"\)\)/,
       "src/pdf/view/PdfViewer.tsx": /writeClipboardText\(/,

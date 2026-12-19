@@ -4,7 +4,7 @@ import { Show, createSignal } from "solid-js";
 import { backend } from "../../backend";
 import { KeyedPdfViewer } from "./PdfViewer";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { makePdfRoute } from "../../navigation/router";
 import type { PdfRoute } from "../../routeTypes";
 import { installTouchMedia, setTouchInput } from "../../tests/touchMediaTestkit";

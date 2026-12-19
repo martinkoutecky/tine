@@ -12,7 +12,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 import {
   QueryWorkspace,
   materializeQueryWorkspace,

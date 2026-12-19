@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { HelpPopup } from "../actions/views";
 import { InPageFind } from "../references/view/InPageFind";
 import { Lightbox } from "./Toasts";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { closeInPageFind, openInPageFind } from "../inpageFind";
 import { closeHelpPopup, lightbox, setLightbox, toggleHelpPopup } from "../ui";
 import {
@@ -11,7 +11,7 @@ import {
   dismissTopTransient,
   registerTransientLayer,
   topTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

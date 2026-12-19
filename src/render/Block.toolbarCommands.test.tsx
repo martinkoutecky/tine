@@ -11,12 +11,12 @@ import { loadSingle } from "../document/workingSet";
 import { node, pageByName, readSchedule, resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
-import { installKeybindings } from "../keybindings";
+import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
+import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { closeDatePicker, datePicker, setWorkflow } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import * as caretRows from "../editor/caretRows";
 
 vi.mock("../inputCapability", async original => ({

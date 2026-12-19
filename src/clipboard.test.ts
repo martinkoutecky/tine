@@ -1,19 +1,17 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { backend } from "./backend";
-import { cutBlocks } from "./cut";
+import { cutBlocks } from "./actions/cut";
 import {
-  clearClipboardPayload,
-  consumeClipboardCutGrant,
   copyBlockOutline,
   normalizeClipboardText,
   outlineToHtml,
-  peekClipboardPayload,
   writeClipboardImage,
   writeClipboardRich,
   writeClipboardText,
   writeClipboardTextStrict,
-  type ClipboardPayloadData,
-} from "./clipboard";
+} from "./actions/clipboard";
+import { clearClipboardPayload, peekClipboardPayload, type ClipboardPayloadData } from "./document";
+import { consumeClipboardCutGrant } from "./document/clipboardSlot";
 
 const payload: ClipboardPayloadData = {
   blocks: [{ raw: "raw\nid:: 11111111-1111-1111-1111-111111111111", sourceFormat: "md", children: [] }],

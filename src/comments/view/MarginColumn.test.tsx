@@ -15,7 +15,7 @@ import { node as docNode, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { pageByName } from "../../document/model";
 import type { BlockDto } from "../../types";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { marginMeasurePasses } from "../margin";
 import { BlockList } from "../../render/BlockList";
 import { SurfaceContext } from "../../render/BlockView";

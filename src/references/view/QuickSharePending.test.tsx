@@ -15,7 +15,7 @@ import { installDiskHost } from "../../diskHost.test.support";
 import { QuickShareDialog } from "./QuickShareDialog";
 import { QuickShareSettings } from "./QuickShareSettings";
 import { closeQuickShare, openQuickShare, quickShareRequest } from "../../shareState";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { setToasts } from "../../toasts";
 import type { BlockDto, PageDto, PageRead, QueryPublicationRequest } from "../../types";
 import type { QuickShareListed, QuickShareListing } from "../../quickShare/commands";

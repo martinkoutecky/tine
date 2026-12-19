@@ -6,7 +6,7 @@ import { authoredBlockLine } from "../../render/block";
 import { EmojiText } from "../../render/emoji";
 import { openReferenceResultsCopy } from "../../query/ui";
 import type { BlockDto, RefGroup } from "../../types";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 
 /** Choose from a stable snapshot of the filtered reference rows. Opening
  * costs O(reference rows). Continuing reads only the chosen source pages. */

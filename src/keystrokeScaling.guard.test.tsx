@@ -22,7 +22,7 @@ import { setDoc, doc } from "./document/model";
 import { endEdit, startEditing } from "./editorController";
 import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 import { resetNearObserverForTests } from "./lazyObserve";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import { PageView } from "./components/Page";
 import { Block } from "./render/BlockView";
 import { PaneTree } from "./App";

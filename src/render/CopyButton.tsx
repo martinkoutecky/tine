@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 
 // Shared raw-source copy affordance for inline code/links and fenced blocks.
 export function CopyButton(props: { text: string; title: string; class?: string; preserveFocus?: boolean }): JSX.Element {

@@ -29,7 +29,7 @@ vi.mock("../update", () => ({
   openReleasesPage: openReleasesMock,
 }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: getVersionMock }));
-vi.mock("../clipboard", () => ({ writeClipboardTextStrict: copyVersionMock }));
+vi.mock("../actions/clipboard", () => ({ writeClipboardTextStrict: copyVersionMock }));
 import { IDENTITY } from "../../scripts/lib/app-identity.mjs";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

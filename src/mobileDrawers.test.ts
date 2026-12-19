@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "./transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "./actions/transientLayers";
 
 afterEach(clearTransientLayersForTest);
 

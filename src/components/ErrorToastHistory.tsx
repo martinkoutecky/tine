@@ -4,7 +4,7 @@ import { msg, t } from "../i18n";
 // newest first, each copyable. In memory only (src/errorToastHistory.ts); it is
 // not part of the diagnostic report because messages can name pages.
 import { For, Show, type JSX } from "solid-js";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { dbg } from "../debug";
 import { errorToastHistory } from "../errorToastHistory";
 import { pushToast } from "../toasts";

@@ -5,7 +5,7 @@ import { backend } from "../../backend";
 import { resetStore } from "../../document";
 import { setDoc } from "../../document/model";
 import { closeExportModal, openExportModal } from "../../ui";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 
 afterEach(() => {
   closeExportModal(); clearTransientLayersForTest(); resetStore();

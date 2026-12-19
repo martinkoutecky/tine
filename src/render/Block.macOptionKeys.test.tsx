@@ -14,7 +14,7 @@ import { selectBlock, topSelected, cellSel } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import type { ShortcutBinding } from "../ipc.gen";
 import { current } from "../navigation";
 import { Block } from "./BlockView";

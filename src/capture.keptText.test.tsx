@@ -32,7 +32,7 @@ vi.mock("./document", () => ({
   deleteBlock: (id: unknown) => { h.deleted.push(id); }, setRaw: (id: unknown) => { h.setRaw.push(id); }, node: () => null,
 }));
 vi.mock("./editorController", () => ({ startEditing: () => {} }));
-vi.mock("./keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
+vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null }));
 vi.mock("./prefs/state", async (importOriginal) => ({

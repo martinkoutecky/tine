@@ -17,7 +17,7 @@ import { App } from "./App";
 import { initParser } from "./render/parse";
 import { resetMobileNavigationAtBottomForTests } from "./prefs/navSettings";
 import { isMobilePlatform } from "./nativeChrome";
-import { registerFocusedEditorCommandBridge } from "./editorCommandBridge";
+import { registerFocusedEditorCommandBridge } from "./actions/editorCommandBridge";
 import { describeControl, controlsIn, measureContextMenus, mount, required, settled } from "./uiCensus.test.support";
 
 const counts: Record<string, number> = {};

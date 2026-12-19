@@ -47,7 +47,7 @@ import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
 import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../prefs/state";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";
 import { Rich } from "../i18n/Rich";

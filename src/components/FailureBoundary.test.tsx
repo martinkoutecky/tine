@@ -7,7 +7,7 @@ import { setToasts, toasts } from "../toasts";
 import { setActiveLocale, t } from "../i18n";
 
 const { recordDiagnostic, copyDetails } = vi.hoisted(() => ({ recordDiagnostic: vi.fn(async () => {}), copyDetails: vi.fn(async (_text: string) => {}) }));
-vi.mock("../clipboard", () => ({ writeClipboardText: copyDetails }));
+vi.mock("../actions/clipboard", () => ({ writeClipboardText: copyDetails }));
 vi.mock("../debug", () => ({ dbg: () => {}, recordDiagnostic }));
 
 beforeEach(() => {

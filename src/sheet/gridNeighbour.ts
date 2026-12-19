@@ -19,7 +19,7 @@
 // `blockIdAt` reads them. Every grid nested in a grid renders on its outer grid's surface,
 // so a move keeps the surface it started on.
 import { blockIsGridView, blockIsOpaqueSheetView, nextVisible, node, threadRootOf } from "../document";
-import type { SheetCellCtx } from "./context";
+import type { SheetCellCtx } from "../actions";
 
 export type GridMove = "left" | "right" | "up" | "down" | "tab-forward" | "tab-back";
 

@@ -1,7 +1,7 @@
 import { msg } from "../../i18n";
 import { type Format } from "../../types";
 import { BUILTIN_HIDE, isEditorEmpty, offsetInLiteral } from "../../text";
-import { type ClipboardBlock, type ClipboardPayloadSlot, consumeClipboardCutGrant } from "../../clipboard";
+import { type ClipboardBlock, type ClipboardPayloadSlot, consumeClipboardCutGrant } from "../clipboardSlot";
 import { doc, Node, formatForPage, loadedHolders } from "../model";
 import { graphTransitioning } from "../../ui";
 import { pageInstanceGeneration } from "../instance";

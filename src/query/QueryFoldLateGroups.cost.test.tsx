@@ -14,7 +14,7 @@ import type { ParsedQuery, Source } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { paletteCommands, installKeybindings } from "../keybindings";
+import { paletteCommands, installKeybindings } from "../actions/keybindings";
 import { __livRefGroupInternals } from "../references/view/LiveRefGroup";
 import type { BlockDto, RefGroup } from "../types";
 
@@ -37,8 +37,8 @@ vi.mock("../lazyObserve", async (importOriginal) => {
 });
 /** `roots()` calls of the registered (drawn) groups. */
 const counts = vi.hoisted(() => ({ roots: 0, folds: new Map<string, number>() }));
-vi.mock("../collapseCommandSurface", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../collapseCommandSurface")>();
+vi.mock("../actions/collapseCommandSurface", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../actions/collapseCommandSurface")>();
   return { ...actual, registerQueryResultFold: (group: Parameters<typeof actual.registerQueryResultFold>[0]) =>
     actual.registerQueryResultFold({ ...group, roots: () => { counts.roots += 1; return group.roots(); } }) };
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipboardSizeAllowed } from "./clipboardImage";
+import { clipboardSizeAllowed } from "./actions/clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
 describe("clipboard size admission (GH #654)", () => {

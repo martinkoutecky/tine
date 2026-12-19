@@ -9,7 +9,7 @@ import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";
 import { Block } from "../../render/BlockView";
-import { ContextMenu } from "../../components/ContextMenu";
+import { ContextMenu } from "../../actions/ContextMenu";
 import { closeContextMenu, contextMenu } from "../../ui";
 import { isMobilePlatform } from "../../nativeChrome";
 import { LONG_PRESS_DELAY } from "../../actions/longPress";

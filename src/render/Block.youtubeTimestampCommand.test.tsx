@@ -10,7 +10,7 @@ import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { VideoMacro } from "./MediaMacros";
 import { Block } from "./BlockView";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 
 beforeAll(async () => {
   await initParser();

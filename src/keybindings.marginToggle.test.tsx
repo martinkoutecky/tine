@@ -1,7 +1,7 @@
 // GH #845: the comment margin toggles from the palette, a default shortcut and
 // any shortcut the user maps it to, like wide and document mode.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./keybindings";
+import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./actions/keybindings";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "./ui";
 import { commentMarginHidden, forceCommentMarginShown } from "./comments/commentMarginPref";
 

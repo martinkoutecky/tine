@@ -6,7 +6,7 @@ import { resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
-import { installBlockSelectionDrag } from "../blockDrag";
+import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 

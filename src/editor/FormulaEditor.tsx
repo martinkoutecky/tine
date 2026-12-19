@@ -4,7 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCl
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
 import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from "../sheet";
-import { registerTransientLayer } from "../transientLayers";
+import { registerTransientLayer } from "../actions";
 import { refuseStaleWrite } from "../binding";
 import { useOwnerWindow } from "../windowRealm";
 

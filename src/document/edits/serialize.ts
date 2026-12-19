@@ -1,6 +1,6 @@
 import { doc, formatForBlock, pageByName } from "../model";
 import { hideKeys, splitProps } from "../../text";
-import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../../clipboard";
+import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../clipboardSlot";
 import { pageInstanceGeneration } from "../instance";
 import { stampCutSource } from "../host/wiring";
 import { dashedOutlineBlockLines, type ExportNode } from "../../render/export";

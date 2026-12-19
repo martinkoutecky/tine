@@ -9,7 +9,7 @@ import { resetStore, setRaw, node as docNode } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { Block } from "../render/BlockView";
 import { endEdit } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { backend } from "../backend";
 import { AstBody } from "../render/body";
 import type { BlockDto } from "../types";

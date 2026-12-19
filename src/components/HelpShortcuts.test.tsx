@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { commandDefaults } from "../keybindings";
+import { commandDefaults } from "../actions/keybindings";
 import { renderEnglish } from "../i18n";
 import { HELP_ITEMS, ShortcutsSettingsPane, buildShortcutPaneData, shortcutPaneCommandIds, type ShortcutSettingRow } from "../actions/HelpShortcuts";
 

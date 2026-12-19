@@ -14,7 +14,7 @@ import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";
 import { endEdit } from "./editorController";
 import { handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
-import { handlePaneSelectKey } from "./keybindings";
+import { handlePaneSelectKey } from "./actions/dispatch";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { closeSwitcher, switcherOpen } from "./ui";

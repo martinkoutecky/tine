@@ -12,6 +12,6 @@ it.each([
   vi.resetModules();
   vi.stubGlobal("navigator", { platform, userAgent: "", language: "en-US" });
   vi.stubGlobal("__TINE_PLATFORM__", host);
-  const { commandDefaults } = await import("./keybindings");
+  const { commandDefaults } = await import("./actions/keybindings");
   expect(commandDefaults().find(command => command.id === "app/quit")?.binding).toBe(binding);
 });

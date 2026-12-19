@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const RULE = "I-20: an async write or navigation must prove its captured graph and route/tab owner; exemplar src/components/ContextMenu.tsx MakeTemplate";
+const RULE = "I-20: an async write or navigation must prove its captured graph and route/tab owner; exemplar src/actions/ContextMenu.tsx MakeTemplate";
 
 function section(file: string, start: string, end: string): string {
   const source = readFileSync(file, "utf8");
@@ -18,7 +18,7 @@ function check(file: string, start: string, end: string, rules: RegExp[]) {
 
 describe("async ownership guard", () => {
   it("pins graph-bound component and module continuations", () => {
-    check("src/components/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
+    check("src/actions/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
     check("src/actions/blockGestures.ts", "export function beginDrag(", "// --- Click / drag gesture", [/captureBinding\(\)/, /bindingCurrent\(binding\) && dragMoved/]);
     // Every panel write (Field, bool, Remove, AddRow) goes through writeOne: graph session + subject instance.
     check("src/components/PageProps.tsx", "function writeOne(", "function scopeLabel(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
@@ -50,7 +50,7 @@ describe("async ownership guard", () => {
       /scratchRevision !== submittedRevision/, /scratchMarkdown\(\) !== submittedScratch/, /title\(\) !== submittedTitle/,
       /if \(pendingCapture === pending\) scheduleTimeout\(\)/,
     ]);
-    check("src/components/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
+    check("src/actions/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
       /const path = props\.path;/,
       /const openedPath = openedPage\?\.id;/,
       /const expectedPath = captured\.path \?\? openedPath \?\? null;[\s\S]*const matchesName = namedTargetMatches\(openedPath\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
@@ -59,7 +59,7 @@ describe("async ownership guard", () => {
       /loadedPage\(name\)\?\.id !== openedPath \|\| !matchesName/,
       /writeOwned\(owner, deletePage\(\s*name, kind, captured\.path,[\s\S]*confirmedPath: expectedPath/,
     ]);
-    const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
+    const menu = section("src/actions/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
     expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\} keyed>/);
     expect(menu, `${RULE}: PageMenu retains the caller's explicit path`).toMatch(/path=\{\(page as \{ path\?: string \}\)\.path\}/);
     const inline = readFileSync("src/render/inline.tsx", "utf8");

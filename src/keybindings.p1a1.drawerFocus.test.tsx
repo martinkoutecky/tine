@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { takeDrawerOpener } from "./mobileDrawers";
 import { installMainViewportLayout, mobileDrawerMode } from "./viewportClass";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import { activeDrawer, setLeftSidebarOpen, setRightSidebarOpen } from "./ui";
 
 type MediaListener = EventListenerOrEventListenerObject;

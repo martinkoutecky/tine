@@ -11,7 +11,7 @@ import { RefBlocks } from "./RefBlocks";
 import { LiveRefGroup } from "../references";
 import { editingId, endEdit } from "../editorController";
 import type { BlockDto } from "../types";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { isHTMLElementNode, isNodeValue, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 
 export const PeekContext = createContext(false);

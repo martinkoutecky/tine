@@ -13,7 +13,7 @@
  * commit before disabling projection and returning visible source, or null if
  * no code view is showing. Editors own display and caret placement. */
 import { createMemo, createSignal, type Accessor } from "solid-js";
-import type { EditorNavigationKey } from "../ctrlArrowAlias";
+import type { EditorNavigationKey } from "../actions";
 import { codeFences } from "../text";
 import { codeBodyJoin, codeBodyProjection, type CodeBodyProjection } from "./codeFence";
 
