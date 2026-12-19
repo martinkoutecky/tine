@@ -298,7 +298,7 @@ impl<F: HostIo> Host<F> {
                 text,
                 Format::from_path(std::path::Path::new(key)) == Format::Org,
                 &[(from.into(), to.into())],
-                tine_names::refs::RenameFormat::with_names(format, crate::query_rename_macros()),
+                tine_names::refs::RenameFormat::with_names(format, super::tests::query_macros()),
             )
             .into_bytes(),
         )))
@@ -333,7 +333,7 @@ impl<F: HostIo> Host<F> {
                 text,
                 org,
                 &none,
-                tine_names::refs::RenameFormat::with_names(format, crate::query_rename_macros()),
+                tine_names::refs::RenameFormat::with_names(format, super::tests::query_macros()),
             )
             .map_err(drop)?;
             proposal.rebind_title(org, to).map_err(drop)?;
