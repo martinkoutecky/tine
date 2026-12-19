@@ -957,6 +957,9 @@ pub fn tine_query::IndexRead::suggestions(&self, &str) -> alloc::vec::Vec<alloc:
 impl tine_query::IndexRead for ()
 pub fn ()::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn ()::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+impl tine_query::IndexRead for tine_config::date::JournalFormat
+pub fn tine_config::date::JournalFormat::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
+pub fn tine_config::date::JournalFormat::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_query::admit_source(&str) -> core::result::Result<(), tine_query::SourceRefusal>
 pub fn tine_query::begin_query_payload(&str) -> core::option::Option<&str>
 pub fn tine_query::is_advanced(&str) -> bool

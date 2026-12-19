@@ -1438,9 +1438,8 @@ pub(crate) fn run_dialect_query_at(
     max_bytes: usize,
     today: JournalDate,
 ) -> (BoundedGroups, Arc<Plan>) {
-    let registry = graph.with_pages(|pages| graph.query_index().registry(pages));
     let (query, view) =
-        tine_query::parse_query_text_with_registry(source, dialect, today, &*registry);
+        tine_query::parse_query_text_with_registry(source, dialect, today, graph.journal_format());
     let resolved = resolve_for_execution(
         &query,
         &ExecutionContext::none(),

@@ -85,6 +85,18 @@ impl IndexRead for () {
     }
 }
 
+/// Only the graph's journal date format, no suggestions: what an executed
+/// query reads without building the property registry (I-13/I-25).
+impl IndexRead for JournalFormat {
+    fn suggestions(&self, _ident: &str) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn journal_format(&self) -> Option<&JournalFormat> {
+        Some(self)
+    }
+}
+
 /// Maximum query source length accepted by evaluators, in UTF-8 bytes.
 pub const QUERY_SOURCE_MAX_BYTES: usize = 64 * 1024;
 /// Maximum parenthesis depth either query parser accepts, matching the
