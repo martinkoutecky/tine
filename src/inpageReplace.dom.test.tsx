@@ -748,4 +748,131 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       vi.unstubAllGlobals();
     }
   });
+
+  it("moves footnote reference and definition names together on single Replace and Replace All across Read, Edit, and SheetTitle (Round 7 F1)", async () => {
+    const registry = new Map<string, Range[]>();
+    vi.stubGlobal("CSS", { highlights: registry });
+    vi.stubGlobal("Highlight", class extends Array<Range> {});
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+
+    const cases: {
+      name: string; raw: string; format: "md" | "org"; query: string; replacement: string;
+      allExpected: string; singleSteps: { k: number; expected: string; inDefSup?: boolean }[];
+    }[] = [
+      {
+        name: "md ref + def + body",
+        raw: "a [^needle] b\n\n[^needle]: c needle",
+        format: "md", query: "needle", replacement: "XX",
+        allExpected: "a [^XX] b\n\n[^XX]: c XX",
+        singleSteps: [
+          { k: 0, expected: "a [^XX] b\n\n[^needle]: c needle" },
+          { k: 1, expected: "a [^needle] b\n\n[^XX]: c needle", inDefSup: true },
+          { k: 2, expected: "a [^needle] b\n\n[^needle]: c XX" },
+        ],
+      },
+      {
+        name: "org ref + def + body",
+        raw: "a [fn:needle] b\n\n[fn:needle] c needle",
+        format: "org", query: "needle", replacement: "XX",
+        allExpected: "a [fn:XX] b\n\n[fn:XX] c XX",
+        singleSteps: [
+          { k: 0, expected: "a [fn:XX] b\n\n[fn:needle] c needle" },
+          { k: 1, expected: "a [fn:needle] b\n\n[fn:XX] c needle", inDefSup: true },
+          { k: 2, expected: "a [fn:needle] b\n\n[fn:needle] c XX" },
+        ],
+      },
+      {
+        name: "org fn-prefix name collision",
+        raw: "a [fn:fn] b\n\n[fn:fn] c fn",
+        format: "org", query: "fn", replacement: "XX",
+        allExpected: "a [fn:XX] b\n\n[fn:XX] c XX",
+        singleSteps: [
+          { k: 0, expected: "a [fn:XX] b\n\n[fn:fn] c fn" },
+          { k: 1, expected: "a [fn:fn] b\n\n[fn:XX] c fn", inDefSup: true },
+          { k: 2, expected: "a [fn:fn] b\n\n[fn:fn] c XX" },
+        ],
+      },
+      {
+        name: "md def containing inline ref with same name",
+        raw: "[^needle]: see [^needle] and needle",
+        format: "md", query: "needle", replacement: "XX",
+        allExpected: "[^XX]: see [^XX] and XX",
+        singleSteps: [
+          { k: 0, expected: "[^XX]: see [^needle] and needle", inDefSup: true },
+          { k: 1, expected: "[^needle]: see [^XX] and needle" },
+          { k: 2, expected: "[^needle]: see [^needle] and XX" },
+        ],
+      },
+      {
+        name: "md indented def + non-ASCII name",
+        raw: "a [^čneedle] b\n\n  [^čneedle]: c čneedle",
+        format: "md", query: "čneedle", replacement: "XX",
+        allExpected: "a [^XX] b\n\n  [^XX]: c XX",
+        singleSteps: [
+          { k: 1, expected: "a [^čneedle] b\n\n  [^XX]: c čneedle", inDefSup: true },
+        ],
+      },
+      {
+        name: "md repeated substring in footnote name",
+        raw: "a [^foofoo] b\n\n[^foofoo]: c foo",
+        format: "md", query: "foo", replacement: "X",
+        allExpected: "a [^XX] b\n\n[^XX]: c X",
+        singleSteps: [
+          { k: 2, expected: "a [^foofoo] b\n\n[^Xfoo]: c foo", inDefSup: true },
+          { k: 3, expected: "a [^foofoo] b\n\n[^fooX]: c foo", inDefSup: true },
+        ],
+      },
+    ];
+
+    try {
+      for (const mode of ["read", "edit", "title"] as const) {
+        for (const c of cases) {
+          registry.clear();
+          const { dispose } = await mountAndFind(c.raw, c.query, mode, c.format);
+          try {
+            for (const step of c.singleSteps) {
+              activateInPageFindIndex(step.k);
+              await frame();
+              await refreshInPageFindHighlights();
+              if (mode !== "edit" && step.inDefSup) {
+                const r = registry.get("tine-find-active")?.[0];
+                expect(r?.toString(), `${c.name} k=${step.k} (${mode}) highlight`).toBe(c.query);
+                expect(r!.startContainer.parentElement?.closest(".footnote-def > .footnote-ref:first-child"), `${c.name} k=${step.k} (${mode}) def sup`).not.toBeNull();
+              }
+              expect(replaceActiveInPageFindMatch(c.replacement), `${c.name} k=${step.k} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+              expect(doc.byId.a.raw, `${c.name} k=${step.k} (${mode}) single raw`).toBe(step.expected);
+              expect(undo(), `${c.name} k=${step.k} (${mode}) undo`).toBe(true);
+              expect(doc.byId.a.raw, `${c.name} k=${step.k} (${mode}) restored`).toBe(c.raw);
+            }
+            if (mode === "read") {
+              const total = inPageFindMatches().length;
+              expect(replaceAllInPageFindMatches(c.replacement), `${c.name} all`).toEqual({ replaced: total, skipped: 0 });
+              expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.allExpected);
+            }
+          } finally {
+            endEdit("blur");
+            setInPageFindQuery("");
+            closeInPageFind({ restoreFocus: false });
+            dispose();
+          }
+        }
+      }
+
+      // Brackets around footnote ref/def names remain non-writable syntax.
+      const { dispose } = await mountAndFind("a [^needle] b\n\n[^needle]: c needle", "[needle]", "read", "md");
+      try {
+        await refreshInPageFindHighlights();
+        expect(replaceAllInPageFindMatches("XX")).toEqual({ replaced: 0, skipped: 2, refused: "unprovable" });
+        expect(doc.byId.a.raw).toBe("a [^needle] b\n\n[^needle]: c needle");
+      } finally {
+        setInPageFindQuery("");
+        closeInPageFind({ restoreFocus: false });
+        dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

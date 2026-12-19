@@ -43,7 +43,7 @@ export type RenderedPieceMeta =
 export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
 
 interface PieceCollector {
-  buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions;
+  buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions; rawBytes: () => Uint8Array;
   forceCoarse?: { span?: Span; keepWrite: boolean }; callout?: { lead: Inline; span?: Span; text: string; empty: boolean }; topProp?: boolean;
 }
 
@@ -64,6 +64,16 @@ const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?
   emit(text, { kind: "coarse", span, fallbackSelector, writeSpan, writeSpanMap });
 const noWrite = (text: string, span?: Span, fallbackSelector?: string) =>
   emit(text, { kind: "coarse", span, fallbackSelector, noWrite: true });
+
+function footnoteNameSpan(span: Span | undefined, name: string): Span | undefined {
+  if (!collector || !span || !name) return undefined;
+  const rb = collector.rawBytes(), len = UTF8.encode(name).length;
+  let i = span[0];
+  while (i < span[1] && (rb[i] === 32 || rb[i] === 9)) i++;
+  const pre = rb[i] === 91 && rb[i + 1] === 94 ? 2
+    : rb[i] === 91 && rb[i + 1] === 102 && rb[i + 2] === 110 && rb[i + 3] === 58 ? 4 : 0;
+  return pre && i + pre + len <= span[1] ? [i + pre, i + pre + len] : undefined;
+}
 
 function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T): T {
   if (!collector) return fn();
@@ -328,7 +338,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
       case "macro": if (!o) return p!.macro(context!, s); out += noWrite(resolvedMacroText(s.name, s.args, o), s.span); break;
       case "latex": if (!o) return p!.latex(context!, s); out += noWrite(latexInlineText(s, o), s.span); break;
       case "timestamp": if (!o) return p!.timestamp(context!, s); out += noWrite(timestampText(s).text, s.span, ".date-chip"); break;
-      case "fnref": if (!o) return p!.fnref(context!, s); out += noWrite("[") + coarse(s.name, s.span) + noWrite("]"); break;
+      case "fnref": if (!o) return p!.fnref(context!, s); out += noWrite("[") + coarse(s.name, s.span, undefined, footnoteNameSpan(s.span, s.name)) + noWrite("]"); break;
       case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
       case "entity": if (!o) return p!.entity(context!, s); out += noWrite(s.unicode, s.span); break;
       case "hiccup": if (!o) return p!.hiccup(context!, s); out += coarse(s.v, s.span); break;
@@ -435,7 +445,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "displayed_math": return o ? noWrite(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
     case "raw_html": return o ? coarse(b.text, b.span).split("\n") : p!.raw_html(context!, b);
     case "latex_env": return o ? noWrite(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
-    case "footnote_def": return o ? [noWrite(`[${b.name}] `, b.span) + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
+    case "footnote_def": return o ? [noWrite("[") + coarse(b.name, b.span, ":scope > .footnote-ref:first-child", footnoteNameSpan(b.span, b.name)) + noWrite("] ") + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
     case "hiccup": return o ? [coarse(b.v, b.span)] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
@@ -467,8 +477,9 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
   const prev = collector;
-  let regionsCache: BlockRegions | undefined;
-  const active: PieceCollector | null = output === "pieces" ? { buf: [], quarantined: isQuarantined(blocks), regions: () => regionsCache ??= blockRegions(raw, format) } : null;
+  let regionsCache: BlockRegions | undefined, rawBytesCache: Uint8Array | undefined;
+  const active: PieceCollector | null = output === "pieces"
+    ? { buf: [], quarantined: isQuarantined(blocks), regions: () => regionsCache ??= blockRegions(raw, format), rawBytes: () => rawBytesCache ??= UTF8.encode(raw) } : null;
   collector = active;
   try {
     const lines: string[] = [];
