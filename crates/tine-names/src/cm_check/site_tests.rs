@@ -5,6 +5,7 @@
 //! every rule the writer rewrites has an observed kind.
 
 use super::*;
+use crate::rename::TestQueryMacros as Q;
 use std::collections::HashMap;
 use tine_query::FormFamily;
 use tine_text::reference_evidence::RewriteTarget;
@@ -71,7 +72,7 @@ fn spelling_rules_agree_at_every_site_kind() {
 #[test]
 fn a_labels_parsed_name_is_compared_even_with_equal_native_text() {
     let before = read("- [Old](file:x.md)\n", MD);
-    let rename = Rename::new("Old", "New", None, NAMES);
+    let rename = Rename::new("Old", "New", None, NAMES, &Q);
     let want = expected(
         &rename,
         MD,
@@ -128,7 +129,7 @@ fn file_link_labels_are_not_alias_members() {
 }
 
 fn read(text: &str, format: Format) -> Content {
-    observe(text, format, NAMES)
+    observe(text, format, NAMES, &Q)
 }
 
 fn kinds(text: &str, format: Format) -> Vec<SiteKind> {
@@ -142,7 +143,7 @@ fn kinds(text: &str, format: Format) -> Vec<SiteKind> {
 }
 
 fn accepts(old: &str, new: &str, before: &str, after: &str, format: Format) -> bool {
-    let rename = Rename::new(old, new, None, NAMES);
+    let rename = Rename::new(old, new, None, NAMES, &Q);
     let content = read(before, format);
     let want = expected(
         &rename,
@@ -157,10 +158,15 @@ fn accepts(old: &str, new: &str, before: &str, after: &str, format: Format) -> b
 
 /// The rename writer's text for `before` (`refs::rename_proposal`).
 fn written(old: &str, new: &str, before: &str, format: Format) -> String {
-    let map = HashMap::from([(tine_names::page_key(old).into_string(), new.to_owned())]);
-    crate::refs::rename_proposal(before, format == ORG, &map, NAMES)
-        .unwrap()
-        .text
+    let map = HashMap::from([(crate::page_key(old).into_string(), new.to_owned())]);
+    crate::refs::rename_proposal(
+        before,
+        format == ORG,
+        &map,
+        crate::refs::RenameFormat::with_names(NAMES, &Q),
+    )
+    .unwrap()
+    .text
 }
 
 /// The writer turns `before` into `after`, the check accepts that, and it
@@ -311,9 +317,9 @@ fn a_query_macro_is_read_once_however_many_tokens_it_holds() {
     for n in [1, 10, 100] {
         let before = format!("- {{{{query (or {})}}}}\n", "[[Old]] ".repeat(n).trim_end());
         let after = before.replace("Old", "New");
-        MACRO_READINGS.with(|r| r.set(0));
+        counters::MACRO_READINGS.with(|r| r.set(0));
         assert!(accepts("Old", "New", &before, &after, MD));
-        assert_eq!(MACRO_READINGS.with(|r| r.get()), 1, "{n} tokens");
+        assert_eq!(counters::MACRO_READINGS.with(|r| r.get()), 1, "{n} tokens");
     }
 }
 
@@ -690,7 +696,7 @@ fn a_nested_namespace_name_keeps_its_inner_name() {
 /// namespace, so its file stays where it is.
 #[test]
 fn a_page_whose_name_holds_the_renamed_name_stays() {
-    let rename = Rename::new("Old", "New", None, NAMES);
+    let rename = Rename::new("Old", "New", None, NAMES, &Q);
     let path = "pages/a [[Old]].md";
     assert_eq!(expected_path(&rename, path, "a [[Old]]", false), path);
 }

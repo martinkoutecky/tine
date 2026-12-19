@@ -9,13 +9,13 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
+use crate::rename::QueryMacros;
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_text::block_regions::{BlockRegions, Property};
-use tine_text::doc::RenameReadings;
-use tine_text::doc::{parse_page, DocBlock};
+use tine_text::doc::{parse_page, DocBlock, Document, RenameReadings};
 use tine_text::reference_evidence::{RewriteTarget, SlottedPageRef};
 
 /// How one file is read: its format and the graph's file-name codec (an Org
@@ -26,40 +26,56 @@ struct Reader<'a> {
     org: bool,
     names: FileNameFormat,
     days: &'a tine_config::date::JournalFormat,
+    queries: &'a dyn QueryMacros,
 }
 
 /// Observe file text. One document read, O(page bytes).
-pub fn observe(text: &str, format: Format, names: FileNameFormat) -> Content {
-    observe_parsed(&parse_page(format, text, false).0, format, names)
+pub fn observe(
+    text: &str,
+    format: Format,
+    names: FileNameFormat,
+    queries: &dyn QueryMacros,
+) -> Content {
+    observe_parsed(&parse_page(format, text, false).0, format, names, queries)
 }
 
 /// Observe the caller's whole-document parse (the store parses a candidate
 /// once for this check and its save).
 pub fn observe_parsed(
-    doc: &tine_text::doc::Document,
+    doc: &Document,
     format: Format,
     names: FileNameFormat,
+    queries: &dyn QueryMacros,
 ) -> Content {
-    observe_with_readings(doc, format, names, None, &RenameReadings::default())
+    observe_with_readings(
+        doc,
+        format,
+        names,
+        None,
+        &RenameReadings::default(),
+        queries,
+    )
 }
 
 /// Input observation sharing file-local reader evidence with the span writer.
 pub(crate) fn observe_with_readings(
-    doc: &tine_text::doc::Document,
+    doc: &Document,
     format: Format,
     names: FileNameFormat,
     days: Option<&tine_config::date::JournalFormat>,
     readings: &RenameReadings,
+    queries: &dyn QueryMacros,
 ) -> Content {
     let mut fallback = None;
     let days = days.unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
+    let org = format == Format::Org;
     let reader = Reader {
         readings,
-        org: format == Format::Org,
+        org,
         names,
         days,
+        queries,
     };
-    let org = reader.org;
     let mut content = Content {
         header: Vec::new(),
         blocks: Vec::new(),
@@ -343,7 +359,7 @@ fn block_sites(block: &DocBlock, r: Reader<'_>) -> Vec<(Range<usize>, Site)> {
     let projection = block.projection();
     let mut sites = reference_sites(raw, &source.explicit, &projection.regions, r);
     if raw.contains("{{") {
-        query_sites(raw, &projection.regions, r.org, r.days, &mut sites);
+        query_sites(raw, &projection.regions, r, &mut sites);
     }
     for target in &source.targets {
         target_sites(raw, target.clone(), r, &mut sites);
@@ -398,7 +414,7 @@ fn label_site(
     p: &SlottedPageRef,
     r: Reader<'_>,
 ) -> Option<(Range<usize>, Site)> {
-    let label = tine_names::rename::FileLabel::read(raw, p, r.org)?;
+    let label = crate::rename::FileLabel::read(raw, p, r.org)?;
     let node = &raw[p.range.clone()];
     let extent = if r.org && kind != SiteKind::MacroArg {
         label.label.clone()
@@ -495,11 +511,10 @@ fn reference_sites(
 fn query_sites(
     raw: &str,
     regions: &BlockRegions,
-    org: bool,
-    days: &tine_config::date::JournalFormat,
+    r: Reader<'_>,
     out: &mut Vec<(Range<usize>, Site)>,
 ) {
-    for query in crate::query::page_names::macro_page_names(raw, regions, org, days) {
+    for query in r.queries.page_names(raw, regions, r.org, r.days) {
         let argument_start = query.argument_start;
         let within = Arc::new(QueryMacro {
             name: query.name,
@@ -550,10 +565,10 @@ fn target_sites(
         }
         RewriteTarget::FileLink(range) => {
             // The stem of the path's last component names a page through
-            // the file-name codec (`tine_names::link::file_reference`).
+            // the file-name codec (`crate::link::file_reference`).
             let Some(fref) = raw
                 .get(range.clone())
-                .and_then(|slice| tine_names::link::file_reference(slice, r.names))
+                .and_then(|slice| crate::link::file_reference(slice, r.names))
             else {
                 return;
             };

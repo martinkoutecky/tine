@@ -16,7 +16,7 @@ use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_core::reference_occurrences::{self, ReferenceSourceExclusions};
-use tine_core::refs;
+use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
 use tine_text::doc::{DocBlock, Document};

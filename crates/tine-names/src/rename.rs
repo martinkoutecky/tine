@@ -14,9 +14,13 @@ use crate::identity::{ancestors, persisted_page, PageId};
 use crate::target::Inventory;
 
 mod members;
+mod query;
 mod spelling;
 
 pub use members::{merge_members, release_alias_line, AliasLineEdit, TagUnion};
+#[cfg(test)]
+pub(crate) use query::test_query_macros::TestQueryMacros;
+pub use query::{QueryMacroPages, QueryMacros};
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
     member_spelling, property_key_spelling, propose, propose_query_macro, reads_reference,

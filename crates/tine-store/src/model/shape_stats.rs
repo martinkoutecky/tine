@@ -120,7 +120,7 @@ pub(crate) fn shape(pages: &Pages, facts: FileFacts, crlf_files: Option<u64>) ->
     let mut in_degree: Vec<u64> = pages
         .iter()
         .map(|(entry, _)| {
-            let key = tine_core::refs::normalize(&entry.name);
+            let key = tine_names::refs::normalize(&entry.name);
             referrers.get(key.as_str()).map_or(0, |slot| slot.0)
         })
         .collect();

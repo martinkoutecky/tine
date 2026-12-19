@@ -54,13 +54,13 @@ impl TitleIndexes {
 
 /// A rewrite's new bytes, with the model's reading of `old` from the parse
 /// the rewrite read (the rename check's old observation).
-pub(crate) type Rewritten = (Vec<u8>, Option<Arc<tine_core::cm_check::Content>>);
+pub(crate) type Rewritten = (Vec<u8>, Option<Arc<tine_names::cm_check::Content>>);
 
 pub(crate) fn rewrite(
     old: &[u8],
     path: &Path,
     map: &RenameMap,
-    format: tine_core::refs::RenameFormat<'_>,
+    format: tine_names::refs::RenameFormat<'_>,
 ) -> Result<Rewritten, Why> {
     let proposal = rewrite_proposal(old, path, map, format)?;
     let is_org = Format::from_path(path) == Format::Org;
@@ -82,7 +82,7 @@ pub(super) fn title_identity(
 ) -> Result<(), Why> {
     let old = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     let new = std::str::from_utf8(new).map_err(|_| Why::Refused(Refusal::Undecodable))?;
-    if let Some(title) = tine_core::model::page_title_from_header(old, format) {
+    if let Some(title) = tine_names::page_title::page_title_from_header(old, format) {
         let keyed = titles.links.entry(Arc::as_ptr(map)).or_insert_with(|| {
             map.0
                 .iter()
@@ -91,9 +91,9 @@ pub(super) fn title_identity(
         });
         let subst = tine_names::rename::Substitution::from_borrowed(keyed, Some(days));
         let expected = subst.map_site(&title);
-        let actual = tine_core::model::page_title_from_header(new, format);
+        let actual = tine_names::page_title::page_title_from_header(new, format);
         if actual.as_deref().is_none_or(|actual| {
-            !tine_core::refs::same_page(actual, expected.as_deref().unwrap_or(&title))
+            !tine_names::refs::same_page(actual, expected.as_deref().unwrap_or(&title))
         }) {
             return Err(Why::Refused(Refusal::TextRealization(
                 tine_text::text_trace::TraceError::TitleIdentity,
@@ -107,8 +107,8 @@ fn rewrite_proposal(
     old: &[u8],
     path: &Path,
     map: &RenameMap,
-    format: tine_core::refs::RenameFormat<'_>,
-) -> Result<tine_core::refs::RenameProposal, Why> {
+    format: tine_names::refs::RenameFormat<'_>,
+) -> Result<tine_names::refs::RenameProposal, Why> {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::transaction_rewrite();
     let text = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
@@ -119,7 +119,7 @@ fn rewrite_proposal(
             .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
             .collect()
     };
-    let proposal = tine_core::refs::rename_proposal(text, is_org, &keyed(&map.0), format)
+    let proposal = tine_names::refs::rename_proposal(text, is_org, &keyed(&map.0), format)
         .map_err(|e| Why::Refused(Refusal::TextRealization(e)))?;
     Ok(proposal)
 }
@@ -145,8 +145,8 @@ pub(crate) fn rewrite_move(
     path: &Path,
     map: &Arc<RenameMap>,
     titles: &mut TitleIndexes,
-    spelling: tine_core::refs::RenameFormat<'_>,
-    proposed: Option<tine_core::refs::RenameProposal>,
+    spelling: tine_names::refs::RenameFormat<'_>,
+    proposed: Option<tine_names::refs::RenameProposal>,
 ) -> Result<Rewritten, Why> {
     // `proposed`: the reference rewrite already proposed for these `old`
     // bytes (carried from the caller's planning read and checked by
@@ -162,7 +162,7 @@ pub(crate) fn rewrite_move(
         Format::from_path(path) == Format::Org,
     )?;
     let format = Format::from_path(path);
-    let done = |proposal: tine_core::refs::RenameProposal| {
+    let done = |proposal: tine_names::refs::RenameProposal| {
         Ok((proposal.text.into_bytes(), observed.clone()))
     };
     let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
@@ -174,7 +174,7 @@ pub(crate) fn rewrite_move(
     if source.contains(crate::model::TEST_TITLE_READ_PANIC_SENTINEL) {
         panic!("deterministic test sentinel for a rename title-read panic");
     }
-    let Some(title) = tine_core::model::page_title_from_header(source, format) else {
+    let Some(title) = tine_names::page_title::page_title_from_header(source, format) else {
         return done(proposal);
     };
     let Some(new_name) = titles.new_name(map, &title, &destination_name) else {

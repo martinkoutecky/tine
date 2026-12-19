@@ -29,8 +29,16 @@ impl PageHost {
             let path = self.store.graph.root.join(id.as_str());
             // This adapter supplies valid fixtures for writer/order proofs.
             // Feature-boundary tests own malformed/marked/unsaved policy.
-            rewrite(bytes, &path, map, view.config.file_name_format.into())
-                .expect("valid general-writer rename fixture")
+            rewrite(
+                bytes,
+                &path,
+                map,
+                tine_names::refs::RenameFormat::with_names(
+                    view.config.file_name_format,
+                    crate::query_rename_macros(),
+                ),
+            )
+            .expect("valid general-writer rename fixture")
         };
         refs.remove(source);
         refs.remove(target);
@@ -56,11 +64,14 @@ impl PageHost {
                         .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                         .collect()
                 };
-                let certificate = tine_core::refs::rename_proposal(
+                let certificate = tine_names::refs::rename_proposal(
                     std::str::from_utf8(&old).unwrap(),
                     id.as_str().ends_with(".org"),
                     &keyed(&map.0),
-                    view.config.file_name_format,
+                    tine_names::refs::RenameFormat::with_names(
+                        view.config.file_name_format,
+                        crate::query_rename_macros(),
+                    ),
                 )
                 .unwrap()
                 .trace;

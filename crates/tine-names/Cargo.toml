@@ -12,6 +12,7 @@ publish = false
 
 [features]
 ts = ["dep:ts-rs"]
+test-counters = ["tine-text/test-counters"]
 test-faults = ["tine-base/test-faults"]
 
 [build-dependencies]
@@ -24,11 +25,17 @@ tine-config = { path = "../tine-config" }
 tine-text = { path = "../tine-text" }
 # Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
+memchr = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 unicode-normalization = "0.1"
 url = "2"
 
+[dev-dependencies]
+sha2 = "0.10"
+tine-query = { path = "../tine-query" }
+tine-text = { path = "../tine-text", features = ["test-counters"] }
+
 [[test]]
-name = "constructors"
-path = "tests/constructors.rs"
+name = "integration"
+path = "tests/integration.rs"

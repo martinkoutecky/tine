@@ -30,9 +30,10 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
-use tine_core::model::{page_title_from_preamble, RefGroup};
+use tine_core::model::RefGroup;
 use tine_core::query::QueryRows;
 use tine_core::reference_occurrences::visit_reference_targets;
+use tine_names::page_title::page_title_from_preamble;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
@@ -728,7 +729,7 @@ pub fn is_sync_copy(rel: &str) -> bool {
     Path::new(rel)
         .file_stem()
         .and_then(|s| s.to_str())
-        .is_some_and(|stem| tine_core::model::sync_conflict_base(stem).is_some())
+        .is_some_and(|stem| tine_names::file_kind::sync_conflict_base(stem).is_some())
 }
 
 /// Run the Lean bridge on one input.
@@ -997,7 +998,7 @@ impl<'a> Ctx<'a> {
         for (kind, s) in occ {
             // `occClosure` (round 10): a non-namespace spelling (`./x`, a
             // URL) references only itself.
-            for u in tine_core::refs::namespace_refs(s) {
+            for u in tine_names::refs::namespace_refs(s) {
                 let ku = self.key(u);
                 let ns = u != s.as_str();
                 let way = if ku == t {
@@ -1594,7 +1595,7 @@ pub fn compare_reference_days(ctx: &Ctx) -> Vec<Diff> {
             let dated: Vec<String> = occ
                 .iter()
                 .flat_map(|(_, s)| {
-                    std::iter::once(s.as_str()).chain(tine_core::refs::namespace_refs(s))
+                    std::iter::once(s.as_str()).chain(tine_names::refs::namespace_refs(s))
                 })
                 .filter(|s| ctx.journal.parse_stem(s.trim()).is_some())
                 .map(str::to_owned)

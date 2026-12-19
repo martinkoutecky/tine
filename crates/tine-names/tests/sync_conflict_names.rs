@@ -4,7 +4,7 @@
 //! (master `4280da0e6`): a real page named `Foo.sync-conflict-notes.md` must
 //! stay a real page, and Seafile copies must be recognized.
 
-use tine_core::model::sync_conflict_base;
+use tine_names::file_kind::sync_conflict_base;
 
 #[test]
 fn sync_conflict_base_matches_real_provider_formats_only() {

@@ -143,7 +143,7 @@ fn macro_tags_decide_nesting_before_selecting_links() {
                                         .find(|site| &site.path == path)
                                         .unwrap();
                                     assert_eq!(&before[site.start..site.end], old, "{case}");
-                                    assert_eq!(site.kind, tine_core::refs::SiteKind::MacroArg);
+                                    assert_eq!(site.kind, tine_names::refs::SiteKind::MacroArg);
                                     assert_eq!(
                                         site.disposition,
                                         tine_ops::pages::Disposition::Unspellable
@@ -347,7 +347,7 @@ fn macro_property_and_query_readings_keep_their_own_context() {
         for site in report.site_exceptions {
             assert_eq!(site.path, path);
             assert_eq!(&before[site.start..site.end], "Old");
-            assert_eq!(site.kind, tine_core::refs::SiteKind::MacroArg);
+            assert_eq!(site.kind, tine_names::refs::SiteKind::MacroArg);
         }
     }
 }
@@ -456,9 +456,9 @@ fn nested_names_are_left_and_reported_by_the_transaction() {
             assert_eq!(
                 site.kind,
                 if body.contains("renderer") {
-                    tine_core::refs::SiteKind::MacroArg
+                    tine_names::refs::SiteKind::MacroArg
                 } else {
-                    tine_core::refs::SiteKind::Link
+                    tine_names::refs::SiteKind::Link
                 }
             );
             assert_eq!(site.disposition, tine_ops::pages::Disposition::Unspellable);
@@ -1149,7 +1149,7 @@ fn unspellable_labels_are_left_and_reported_by_the_transaction() {
             panic!("{:?}", report.site_exceptions)
         };
         assert_eq!(site.path, path);
-        assert_eq!(site.kind, tine_core::refs::SiteKind::Link);
+        assert_eq!(site.kind, tine_names::refs::SiteKind::Link);
         assert_eq!(site.disposition, tine_ops::pages::Disposition::Unspellable);
     }
 }
@@ -1275,10 +1275,11 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             assert_eq!(site.path, path);
             assert_eq!(site.disposition, tine_ops::pages::Disposition::Unspellable);
         }
-        let reading = tine_core::cm_check::observe(
+        let reading = tine_names::cm_check::observe(
             after,
             if org { Format::Org } else { Format::Md },
             tine_config::FileNameFormat::Legacy,
+            tine_store::query_rename_macros(),
         );
         let sites: Vec<_> = reading
             .header
@@ -1286,7 +1287,7 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             .flat_map(|h| h.text.iter())
             .chain(reading.blocks.iter().flat_map(|b| b.body.iter()))
             .filter_map(|a| match a {
-                tine_core::cm_check::Atom::Site(s) => Some(s),
+                tine_names::cm_check::Atom::Site(s) => Some(s),
                 _ => None,
             })
             .collect();
@@ -1345,7 +1346,7 @@ fn an_unspellable_macro_link_is_reported_as_a_macro_argument() {
     };
     assert_eq!(site.path, "pages/r.org");
     assert_eq!(&before[site.start..site.end], "Old");
-    assert_eq!(site.kind, tine_core::refs::SiteKind::MacroArg);
+    assert_eq!(site.kind, tine_names::refs::SiteKind::MacroArg);
     assert_eq!(site.disposition, tine_ops::pages::Disposition::Unspellable);
 }
 
@@ -1392,7 +1393,7 @@ fn macro_file_labels_share_the_name_run_and_keep_the_macro_guard() {
             assert_eq!(fs::read_to_string(root.join(path)).unwrap(), expected);
             assert_eq!(report.site_exceptions.len(), exceptions);
             for site in &report.site_exceptions {
-                assert_eq!(site.kind, tine_core::refs::SiteKind::MacroArg);
+                assert_eq!(site.kind, tine_names::refs::SiteKind::MacroArg);
             }
         }
     }
