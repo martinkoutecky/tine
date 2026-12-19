@@ -19,7 +19,12 @@ fn advanced_exists_runs_once_and_stops_at_the_first_block() {
         r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"] [?w :block/marker "DONE"]]"#;
     for (text, graph_wide) in [(plain, false), (source, true)] {
         let (query, _) = parse_query_input(text, QueryInput::Advanced, today, &());
-        let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+        let resolved = resolve_for_execution(
+            &query,
+            &ExecutionContext::none(),
+            today,
+            &tine_config::date::JournalFormat::default(),
+        );
         assert!(resolved.is_executable(), "{:?}", resolved.report());
         let plan = plan(&whole.graph, resolved.query(), today, false, false);
         assert_eq!(plan.reads_links(), graph_wide);

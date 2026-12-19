@@ -52,6 +52,7 @@ pub fn is_definition(block: &DocBlock) -> bool {
 mod tests {
     use crate::query::registry::Registry;
     use crate::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_config::date::JournalFormat;
     use tine_config::FileNameFormat;
     use tine_query::print::{query_print, PrintDialect};
 
@@ -82,12 +83,21 @@ mod tests {
             assert!(parsed.query.diagnostics.is_empty(), "{selector}");
             assert_eq!(parsed.query.anchor, tine_query::ir::Anchor::Page);
             assert_eq!(parsed.query.filter, parse(typed).query.filter);
-            let printed =
-                query_print(&parsed.query, &parsed.view, PrintDialect::TqlMacro, false).unwrap();
+            let fmt = JournalFormat::default();
+            let printed = query_print(
+                &parsed.query,
+                &parsed.view,
+                PrintDialect::TqlMacro,
+                false,
+                &fmt,
+            )
+            .unwrap();
             assert_eq!(printed, selector, "printQuery round-trips the selector");
             // D-18: OG's DSL has no page-row name form, so the builder can never
             // save this selector as `{{query}}` text OG would read differently.
-            assert!(query_print(&parsed.query, &parsed.view, PrintDialect::Og, false).is_err());
+            assert!(
+                query_print(&parsed.query, &parsed.view, PrintDialect::Og, false, &fmt).is_err()
+            );
         }
     }
 
@@ -104,6 +114,7 @@ mod tests {
             &tine_query::ir::ViewSettings::default(),
             PrintDialect::TqlMacro,
             false,
+            &JournalFormat::default(),
         )
         .unwrap();
         assert_eq!(printed, "@page and name = 'Project'");

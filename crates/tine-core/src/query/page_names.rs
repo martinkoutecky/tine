@@ -32,6 +32,7 @@ pub(crate) fn macro_page_names(
     raw: &str,
     regions: &block_regions::BlockRegions,
     is_org: bool,
+    days: &tine_config::date::JournalFormat,
 ) -> Vec<MacroPageNames> {
     let mut out = Vec::new();
     if !raw.contains("{{") {
@@ -45,7 +46,7 @@ pub(crate) fn macro_page_names(
         let family = macro_dialect(&extent.name);
         let argument_end = extent.end - 2;
         let argument_start = argument_end - extent.argument.len();
-        let (form, _) = split_trailing_map(&extent.argument, family);
+        let (form, _) = split_trailing_map(&extent.argument, family, days);
         let form_start =
             argument_start + extent.argument.len() - extent.argument.trim_start().len();
         if raw.get(argument_start..argument_end) != Some(extent.argument.as_str())
@@ -58,7 +59,7 @@ pub(crate) fn macro_page_names(
         let names = match family {
             FormFamily::Tql => tine_query::tql::page_name_literals(&form),
             FormFamily::Edn if tine_query::is_advanced(&form) => Vec::new(),
-            FormFamily::Edn => tine_query::og::page_name_arguments(&form),
+            FormFamily::Edn => tine_query::og::page_name_arguments(&form, days),
         };
         out.push(MacroPageNames {
             name: extent.name,

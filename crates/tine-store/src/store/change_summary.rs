@@ -124,7 +124,12 @@ impl QueryTarget {
         match request {
             QuerySubscription::Query { query, context } => {
                 let today = tine_config::date::JournalDate::today();
-                let resolved = tine_query::resolve_for_execution(query, context, today);
+                let resolved = tine_query::resolve_for_execution(
+                    query,
+                    context,
+                    today,
+                    graph.journal_format(),
+                );
                 (!resolved.query().is_invalid()).then(|| {
                     crate::query::exec::plan(
                         graph,

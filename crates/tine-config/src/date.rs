@@ -755,7 +755,7 @@ fn match_name(cs: &[char], i: usize, tables: &[&[&str]]) -> Option<(usize, usize
 /// The journal date formats for a graph: the user's filename + title patterns,
 /// plus a fallback parse list so foreign/default journal files still resolve.
 #[deny(missing_docs)]
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct JournalFormat {
     file_pat: String,
     title_pat: String,
@@ -816,8 +816,8 @@ impl JournalFormat {
         Self::new(None, None)
     }
 
-    /// Cached default formats for callers without a graph config (query parse/print).
-    pub fn shared_default() -> &'static JournalFormat {
+    /// Cached default formats for `default_title()` inside this module.
+    fn shared_default() -> &'static JournalFormat {
         static DEFAULT: std::sync::OnceLock<JournalFormat> = std::sync::OnceLock::new();
         DEFAULT.get_or_init(Self::default)
     }

@@ -39,11 +39,12 @@ use tine_query::ir::{
     Rel, SortDir, Source, ViewSettings,
 };
 use tine_query::og::rebase_to_block;
+#[cfg(test)]
+use tine_query::parse_query_text;
 use tine_query::sort::{compare_sort_decorations, SortDecor};
 use tine_query::view::{explain_empty_plan, statistics_execution_view};
 use tine_query::{
-    parse_query_input, parse_query_text, resolve_for_execution, QueryDialect, QueryInput,
-    ResolvedQuery,
+    parse_query_input, resolve_for_execution, QueryDialect, QueryInput, ResolvedQuery,
 };
 use tine_text::doc::{DocBlock, Document};
 
@@ -604,6 +605,7 @@ impl Plan {
     ) -> bool {
         self.ref_classes(graph);
         let atoms = EvalCache::default();
+        atoms.prepare_bounds(&self.filter, self.today, config);
         if self.skips(entry, facts, config, &atoms) {
             return false;
         }
@@ -664,8 +666,8 @@ impl Plan {
                     let day = cache.reference_day(name, config);
                     day.is_some()
                         && preds.iter().any(|pred| {
-                            let clock = (self.today, cache.format(config));
-                            eval::reference_date_pred(pred, day, clock) == Some(true)
+                            eval::reference_date_pred(pred, day, Some((cache, self.today, config)))
+                                == Some(true)
                         })
                 })
             }))
@@ -751,15 +753,8 @@ fn required_reference_days(filter: &Filter) -> Option<Vec<&Filter>> {
                     pred,
                 },
             // A reference that is no day answers the same on every day.
-        } => (eval::reference_date_pred(
-            pred,
-            None,
-            (
-                JournalDate::today(),
-                tine_config::date::JournalFormat::shared_default(),
-            ),
-        ) == Some(false))
-        .then(|| vec![pred.as_ref()]),
+        } => (eval::reference_date_pred(pred, None, None) == Some(false))
+            .then(|| vec![pred.as_ref()]),
         Filter::And { items } => items.iter().find_map(required_reference_days),
         Filter::Or { items } if !items.is_empty() => items
             .iter()
@@ -881,6 +876,7 @@ fn execute_cancellable(
         let config = candidates.config();
         let atoms = EvalCache::default();
         atoms.spell_ref_classes(graph, &plan.filter);
+        atoms.prepare_bounds(&plan.filter, plan.today, config);
         let Some(links) = plan.link_answers(graph, &candidates, config, &atoms, cancelled) else {
             stopped = true;
             return Ok(());
@@ -1144,6 +1140,7 @@ fn count<const FIRST: bool>(
         let config = candidates.config();
         let atoms = EvalCache::default();
         atoms.spell_ref_classes(graph, &plan.filter);
+        atoms.prepare_bounds(&plan.filter, plan.today, config);
         let links = plan.link_answers(graph, &candidates, config, &atoms, cancelled)?;
         let mut count = 0usize;
         let mut hits = Vec::new();
@@ -1263,7 +1260,8 @@ fn query_ir_on_day_cancellable(
             return Ok(Some(crate::IrAnswer::Registry(registry)));
         }
         crate::IrRequest::ExplainEmpty { query, context } => {
-            let resolved = tine_query::resolve_for_execution(query, context, today);
+            let resolved =
+                tine_query::resolve_for_execution(query, context, today, graph.journal_format());
             return Ok(
                 explain_empty(graph, &resolved, cancelled).map(crate::IrAnswer::ExplainEmpty)
             );
@@ -1274,7 +1272,7 @@ fn query_ir_on_day_cancellable(
             context,
         } => (query, view, context),
     };
-    let resolved = tine_query::resolve_for_execution(query, context, today);
+    let resolved = tine_query::resolve_for_execution(query, context, today, graph.journal_format());
     let key = format!(
         "R\0{}\0{}",
         serde_json::to_string(&(resolved.query(), resolved.report())).unwrap_or_default(),
@@ -1440,8 +1438,15 @@ pub(crate) fn run_dialect_query_at(
     max_bytes: usize,
     today: JournalDate,
 ) -> (BoundedGroups, Arc<Plan>) {
-    let (query, view) = parse_query_text(source, dialect, today);
-    let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+    let registry = graph.with_pages(|pages| graph.query_index().registry(pages));
+    let (query, view) =
+        tine_query::parse_query_text_with_registry(source, dialect, today, &*registry);
+    let resolved = resolve_for_execution(
+        &query,
+        &ExecutionContext::none(),
+        today,
+        graph.journal_format(),
+    );
     run_block_groups(graph, &resolved, &view, max_rows, max_bytes)
 }
 
@@ -1468,7 +1473,12 @@ pub(crate) fn run_advanced_query_at(
     // The view carries a recognised result transform's sort (Martin
     // 2026-10-11), so this bridge orders as the macro does.
     let (query, view) = parse_query_input(source, QueryInput::Advanced, today, Registry::none());
-    let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+    let resolved = resolve_for_execution(
+        &query,
+        &ExecutionContext::none(),
+        today,
+        graph.journal_format(),
+    );
     let report = resolved.report().clone();
     if !resolved.is_executable() {
         let result = AdvancedResult {

@@ -4,11 +4,9 @@
 
 use tine_config::date::{JournalDate, JournalFormat, RelativeDate, MAX_DATE_OFFSET_YEARS};
 
-/// Resolve a date-literal token against `today` under default formats.
-pub fn resolve_date_token(tok: &str, today: JournalDate) -> Option<i64> {
-    JournalFormat::shared_default()
-        .resolve_token(tok, today)
-        .map(|d| d.ordinal_key())
+/// Resolve a date-literal token against `today` under `format`.
+pub fn resolve_date_token(tok: &str, today: JournalDate, format: &JournalFormat) -> Option<i64> {
+    format.resolve_token(tok, today).map(|d| d.ordinal_key())
 }
 
 /// Whether a `Value::Date` literal resolves against the execution day (card hB3Lv8).
@@ -46,26 +44,25 @@ fn clock_offset_ms(token: &str) -> Option<Option<i64>> {
     })
 }
 
-/// Whether `tok` is a relative or default-format calendar date token.
-pub(crate) fn is_date_token(tok: &str) -> bool {
-    RelativeDate::parse(tok).is_some()
-        || JournalFormat::shared_default().parse_written(tok).is_some()
+/// Whether `tok` is a relative or calendar date token under `format`.
+pub(crate) fn is_date_token(tok: &str, format: &JournalFormat) -> bool {
+    RelativeDate::parse(tok).is_some() || format.parse_written(tok).is_some()
 }
 
-/// Whether `tok` is a bound of a `created_at` / `last_modified_at` range.
-pub(crate) fn is_timestamp_token(tok: &str) -> bool {
+/// Whether `tok` is a bound of a `created_at` / `last_modified_at` range under `format`.
+pub(crate) fn is_timestamp_token(tok: &str, format: &JournalFormat) -> bool {
     let tok = tok.trim();
     match clock_offset_ms(tok) {
         Some(offset) => offset.is_some(),
         None => RelativeDate::parse(tok).map_or_else(
-            || JournalFormat::shared_default().parse_written(tok).is_some(),
+            || format.parse_written(tok).is_some(),
             RelativeDate::reads_today,
         ),
     }
 }
 
 /// Resolve a `created_at` / `last_modified_at` bound under `format` to epoch ms.
-pub fn resolve_timestamp_token_in(
+pub fn resolve_timestamp_token(
     tok: &str,
     today: JournalDate,
     now_ms: i64,
@@ -81,11 +78,6 @@ pub fn resolve_timestamp_token_in(
     Some(midnight_ms(format.resolve_token(tok, today)?))
 }
 
-/// Resolve a `created_at` / `last_modified_at` bound under default formats.
-pub fn resolve_timestamp_token(tok: &str, today: JournalDate, now_ms: i64) -> Option<i64> {
-    resolve_timestamp_token_in(tok, today, now_ms, JournalFormat::shared_default())
-}
-
 #[cfg(test)]
 mod date_token_tests {
     use super::*;
@@ -93,6 +85,7 @@ mod date_token_tests {
     #[test]
     fn an_out_of_range_offset_resolves_to_nothing_and_never_panics() {
         let today = JournalDate::from_ordinal(20260904);
+        let fmt = JournalFormat::default();
         for token in [
             "+9223372036854775807d",
             "-9223372036854775807w",
@@ -106,23 +99,27 @@ mod date_token_tests {
                 Some(RelativeDate::OutOfRange),
                 "{token}"
             );
-            assert_eq!(resolve_date_token(token, today), None, "{token}");
+            assert_eq!(resolve_date_token(token, today, &fmt), None, "{token}");
         }
         assert!(
-            resolve_date_token("-10000y", today).is_some(),
+            resolve_date_token("-10000y", today, &fmt).is_some(),
             "the admitted limit resolves"
         );
-        assert_eq!(resolve_date_token("+2w", today), Some(20260918));
+        assert_eq!(resolve_date_token("+2w", today, &fmt), Some(20260918));
         assert_eq!(
-            resolve_date_token("-7D", today),
+            resolve_date_token("-7D", today, &fmt),
             None,
             "units are lowercase"
         );
-        assert_eq!(resolve_date_token("2026_01_05", today), Some(20260105));
+        assert_eq!(
+            resolve_date_token("2026_01_05", today, &fmt),
+            Some(20260105)
+        );
     }
 
     #[test]
     fn the_shared_date_token_golden_resolves_as_recorded() {
+        let fmt = JournalFormat::default();
         let golden: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/i12-date-token-golden.json"
         ))
@@ -132,7 +129,7 @@ mod date_token_tests {
             let today = JournalDate::from_ordinal(case["today"].as_i64().expect("today"));
             let token = case["token"].as_str().expect("token");
             let expected = case["ordinal"].as_i64();
-            let actual = resolve_date_token(token, today);
+            let actual = resolve_date_token(token, today, &fmt);
             if actual != expected {
                 mismatches.push(format!(
                     "today {} token {token:?}: golden {expected:?}, resolver {actual:?}",

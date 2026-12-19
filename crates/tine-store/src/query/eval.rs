@@ -186,10 +186,11 @@ fn planning_text<'a>(
 
 /// One execution's memo of the work a query repeats per block: atomizing a
 /// property value (a graph repeats few distinct values across many blocks,
-/// and atomizing runs the inline parser), and compiling a `LIKE` pattern
-/// (folded per call site, compiled once per distinct pattern). Dies with the
-/// execution; at most [`EvalCache::MAX_ENTRIES`] values are retained (the rest
-/// are recomputed).
+/// and atomizing runs the inline parser), compiling a `LIKE` pattern
+/// (folded per call site, compiled once per distinct pattern), and the
+/// pre-resolved query date/timestamp bounds (F6: resolved once before the row
+/// loop). Dies with the execution; at most [`EvalCache::MAX_ENTRIES`] values
+/// are retained (the rest are recomputed).
 #[derive(Default)]
 pub(crate) struct EvalCache {
     atoms: RefCell<AtomSlots>,
@@ -200,6 +201,12 @@ pub(crate) struct EvalCache {
     /// Reference name -> the journal day it denotes, for the digit-bearing
     /// names only (every other name is no day without a parse).
     reference_days: RefCell<HashMap<String, Option<i64>>>,
+    /// Query `Value::Date` day bounds resolved once before the row loop (F6).
+    bound_days: RefCell<HashMap<String, Option<i64>>>,
+    /// Query `Value::Date` timestamp bounds resolved once before the row loop (F6).
+    bound_timestamps: RefCell<HashMap<String, Option<i64>>>,
+    /// Execution wall-clock instant (`now`), read once per execution.
+    now_ms: OnceCell<i64>,
     /// This execution's reference classes with the snapshot's referenced
     /// spellings of each journal day ([`RefClasses::build`] `spelled`), so a
     /// reference compares by key, not by a date parse. Unset outside an
@@ -249,6 +256,79 @@ impl EvalCache {
     pub(crate) fn format(&self, config: &ParseConfig) -> &JournalFormat {
         self.reference_format
             .get_or_init(|| config.journal_format())
+    }
+
+    pub(crate) fn now_ms(&self) -> i64 {
+        *self.now_ms.get_or_init(clock_now_ms)
+    }
+
+    /// Resolve every `Value::Date` bound in `filter` once before the row loop
+    /// so `compare_day` and `eval_timestamp` do zero allocations per row.
+    pub(crate) fn prepare_bounds(&self, filter: &Filter, today: JournalDate, config: &ParseConfig) {
+        let resolve = |value: &Value, ts: bool| {
+            let one = |lit: &str| {
+                if ts {
+                    let _ = self.bound_timestamp(lit, today, self.now_ms(), config);
+                } else {
+                    let _ = self.bound_day(lit, today, config);
+                }
+            };
+            match value {
+                Value::Date { literal } => one(literal),
+                Value::List { items } => items.iter().for_each(|v| {
+                    if let Value::Date { literal } = v {
+                        one(literal);
+                    }
+                }),
+                _ => {}
+            }
+        };
+        filter.any_leaf(&mut |leaf| {
+            if let Leaf::Attr { attr, value, .. } = leaf {
+                match attr {
+                    Attr::CreatedAt | Attr::LastModifiedAt => resolve(value, true),
+                    Attr::Day | Attr::Scheduled | Attr::Deadline | Attr::Value => {
+                        resolve(value, false)
+                    }
+                    _ => {}
+                }
+            }
+            false
+        });
+    }
+
+    pub(crate) fn bound_day(
+        &self,
+        lit: &str,
+        today: JournalDate,
+        cfg: &ParseConfig,
+    ) -> Option<i64> {
+        if let Some(&day) = self.bound_days.borrow().get(lit) {
+            return day;
+        }
+        let day = self
+            .format(cfg)
+            .resolve_token(lit, today)
+            .map(|d| d.ordinal_key());
+        self.bound_days.borrow_mut().insert(lit.to_owned(), day);
+        day
+    }
+
+    pub(crate) fn bound_timestamp(
+        &self,
+        lit: &str,
+        today: JournalDate,
+        now_ms: i64,
+        cfg: &ParseConfig,
+    ) -> Option<i64> {
+        if let Some(&ts) = self.bound_timestamps.borrow().get(lit) {
+            return ts;
+        }
+        let ts = tine_query::resolve_timestamp_token(lit, today, now_ms, self.format(cfg));
+        self.bound_timestamps
+            .borrow_mut()
+            .insert(lit.to_owned(), ts);
+        ts
     }
 
     /// The journal day reference `name` denotes, read as [`reference_day`]
@@ -354,7 +434,7 @@ impl<'a> EvalCtx<'a> {
             page_props,
             page_roots,
             today,
-            now_ms: clock_now_ms(),
+            now_ms: cache.now_ms(),
             compiled,
             format,
             config,
@@ -373,8 +453,8 @@ impl<'a> EvalCtx<'a> {
         self
     }
 
-    fn day_clock(&self) -> (JournalDate, &JournalFormat) {
-        (self.today, self.cache.format(self.config))
+    fn bound_ctx(&self) -> (&EvalCache, JournalDate, &ParseConfig) {
+        (self.cache, self.today, self.config)
     }
 }
 
@@ -545,7 +625,7 @@ pub(crate) fn eval_page(filter: &Filter, ctx: &EvalCtx) -> bool {
                         _ => false,
                     }
                 }
-                Attr::Day => eval_day(*op, value, ctx.journal, ctx.day_clock()),
+                Attr::Day => eval_day(*op, value, ctx.journal, Some(ctx.bound_ctx())),
                 Attr::UsedAsTag => {
                     let used = ctx.tag_targets.contains(&ctx.page_key);
                     match (op, value.as_bool()) {
@@ -663,7 +743,7 @@ fn reference_date_leaf(
     op: CmpOp,
     value: &Value,
     day: Option<i64>,
-    clock: (JournalDate, &JournalFormat),
+    bounds: Option<(&EvalCache, JournalDate, &ParseConfig)>,
 ) -> bool {
     match attr {
         Attr::Journal => match value {
@@ -674,7 +754,7 @@ fn reference_date_leaf(
             },
             _ => false,
         },
-        _ => eval_day(op, value, day, clock),
+        _ => eval_day(op, value, day, bounds),
     }
 }
 
@@ -684,18 +764,18 @@ fn reference_date_leaf(
 pub(crate) fn reference_date_pred(
     pred: &Filter,
     day: Option<i64>,
-    clock: (JournalDate, &JournalFormat),
+    bounds: Option<(&EvalCache, JournalDate, &ParseConfig)>,
 ) -> Option<bool> {
     match pred {
         Filter::True => Some(true),
         Filter::False => Some(false),
         Filter::And { items } => items.iter().try_fold(true, |all, item| {
-            Some(reference_date_pred(item, day, clock)? && all)
+            Some(reference_date_pred(item, day, bounds)? && all)
         }),
         Filter::Or { items } => items.iter().try_fold(false, |any, item| {
-            Some(reference_date_pred(item, day, clock)? || any)
+            Some(reference_date_pred(item, day, bounds)? || any)
         }),
-        Filter::Not { inner } => reference_date_pred(inner, day, clock).map(|hit| !hit),
+        Filter::Not { inner } => reference_date_pred(inner, day, bounds).map(|hit| !hit),
         Filter::Leaf {
             leaf:
                 Leaf::Attr {
@@ -703,7 +783,7 @@ pub(crate) fn reference_date_pred(
                     op,
                     value,
                 },
-        } => Some(reference_date_leaf(*attr, *op, value, day, clock)),
+        } => Some(reference_date_leaf(*attr, *op, value, day, bounds)),
         _ => None,
     }
 }
@@ -727,7 +807,7 @@ fn eval_direct_ref(pred: &Filter, name: &str, ctx: &EvalCtx) -> bool {
             *op,
             value,
             ctx.cache.reference_day(name, ctx.config),
-            ctx.day_clock(),
+            Some(ctx.bound_ctx()),
         ),
         _ => eval_ref_element(pred, name, ctx),
     }
@@ -990,7 +1070,7 @@ fn eval_atom_value(
         ObservedType::Number => atom.num.is_some_and(|num| compare_number(op, value, num)),
         ObservedType::Date => atom
             .day
-            .is_some_and(|day| compare_day(op, value, day, ctx.day_clock())),
+            .is_some_and(|day| compare_day(op, value, day, ctx.cache, ctx.today, ctx.config)),
         _ => return compare_atom_text(op, value, &atom.key, ctx),
     };
     // An OG `(property key value)` literal is text, and OG compares it as a
@@ -1188,12 +1268,15 @@ fn eval_day(
     op: CmpOp,
     value: &Value,
     day: Option<i64>,
-    clock: (JournalDate, &JournalFormat),
+    bounds: Option<(&EvalCache, JournalDate, &ParseConfig)>,
 ) -> bool {
     match op {
         CmpOp::IsSet => day.is_some(),
         CmpOp::IsNotSet => day.is_none(),
-        _ => day.is_some_and(|day| compare_day(op, value, day, clock)),
+        _ => day.is_some_and(|day| {
+            let (cache, today, config) = bounds.expect("bounds required when day is Some");
+            compare_day(op, value, day, cache, today, config)
+        }),
     }
 }
 
@@ -1205,7 +1288,7 @@ fn eval_planning(op: CmpOp, value: &Value, text: Option<&str>, ctx: &EvalCtx) ->
         CmpOp::IsNotSet => text.is_none(),
         _ => text
             .and_then(planning_day)
-            .is_some_and(|day| compare_day(op, value, day, ctx.day_clock())),
+            .is_some_and(|day| compare_day(op, value, day, ctx.cache, ctx.today, ctx.config)),
     }
 }
 
@@ -1249,12 +1332,9 @@ fn eval_timestamp(
         return false;
     };
     let resolve = |value: &Value| match value {
-        Value::Date { literal } => tine_query::resolve_timestamp_token_in(
-            literal,
-            ctx.today,
-            ctx.now_ms,
-            ctx.cache.format(ctx.config),
-        ),
+        Value::Date { literal } => ctx
+            .cache
+            .bound_timestamp(literal, ctx.today, ctx.now_ms, ctx.config),
         Value::Number { number } => Some(*number as i64),
         _ => None,
     };
@@ -1285,10 +1365,12 @@ fn compare_day(
     op: CmpOp,
     value: &Value,
     day: i64,
-    (today, fmt): (JournalDate, &JournalFormat),
+    cache: &EvalCache,
+    today: JournalDate,
+    config: &ParseConfig,
 ) -> bool {
     let resolve = |value: &Value| match value {
-        Value::Date { literal } => fmt.resolve_token(literal, today).map(|d| d.ordinal_key()),
+        Value::Date { literal } => cache.bound_day(literal, today, config),
         Value::Number { number } => Some(*number as i64),
         _ => None,
     };

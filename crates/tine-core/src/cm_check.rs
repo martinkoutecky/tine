@@ -232,6 +232,10 @@ impl<'a> Rename<'a> {
             .iter()
             .map(|(at, native, name)| (*at..*at + native.len(), name.clone()))
             .collect();
+        let mut fallback = None;
+        let days = self
+            .days
+            .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
         let legal = tine_names::rename::propose_query_macro(
             &q.argument,
             &q.argument,
@@ -239,7 +243,7 @@ impl<'a> Rename<'a> {
             &tokens,
             &self.substitution,
             |native, to| respell_page_operand(family, native, to, tag_for),
-            |candidate| check_macro_argument(candidate, family).is_ok(),
+            |candidate| check_macro_argument(candidate, family, days).is_ok(),
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));

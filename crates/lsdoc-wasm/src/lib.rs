@@ -1077,7 +1077,11 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
             serde_json::to_string(&tine_base::edn::read_image_metadata(source)).unwrap()
         }
         "split" => {
-            serde_json::to_string(&tine_query::query_edn::split_trailing_map(source)).unwrap()
+            let (file, title) = value.split_once('\0').unwrap_or(("", ""));
+            with_journal_format(file, title, |format| {
+                serde_json::to_string(&tine_query::query_edn::split_trailing_map(source, format))
+                    .unwrap()
+            })
         }
         "quote" => serde_json::to_string(&tine_base::edn::quote(source)).unwrap(),
         "unquote" => serde_json::to_string(&tine_base::edn::read_string(source)).unwrap(),

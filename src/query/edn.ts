@@ -1,5 +1,6 @@
 // I-4/I-12: the native EDN reader supplies authored structure.
 // These clients never discover delimiters or edit spans in JavaScript.
+import { journalFormats } from "../journal";
 import { query_edn_json } from "../render/wasm/lsdoc_wasm.js";
 import { QueryPrintRefusedError } from "../backend";
 
@@ -31,6 +32,7 @@ export function unquoteEdnString(inner: string): string {
   return text;
 }
 export function splitTrailingMap(source: string): { form: string; opts: string } {
-  const [form, opts] = call<[string, string]>(source, "split");
+  const { file, title } = journalFormats();
+  const [form, opts] = call<[string, string]>(source, "split", `${file}\0${title}`);
   return { form, opts };
 }

@@ -73,7 +73,12 @@ fn run(graph: &ReadSnapshot, source: &str, dialect: QueryDialect, narrow: bool) 
         "{source}: {:?}",
         query.diagnostics
     );
-    let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+    let resolved = resolve_for_execution(
+        &query,
+        &ExecutionContext::none(),
+        today,
+        &tine_config::date::JournalFormat::default(),
+    );
     candidates::NARROW_BY_KEYS.with(|on| on.set(narrow));
     candidates::CANDIDATE_PAGES.with(|count| count.set(0));
     let bounds = Bounds {
@@ -247,7 +252,12 @@ fn page_property_presence_enumerates_no_fileless_rows() {
             assert!(!narrowed.contains("Ghost"), "{source}: {narrowed}");
             let today = JournalDate::today();
             let (query, _) = parse_query_text(source, dialect, today);
-            let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+            let resolved = resolve_for_execution(
+                &query,
+                &ExecutionContext::none(),
+                today,
+                &tine_config::date::JournalFormat::default(),
+            );
             assert!(
                 !plan(
                     graph,

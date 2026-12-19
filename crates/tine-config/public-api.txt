@@ -73,13 +73,14 @@ pub fn tine_config::date::JournalFormat::new(core::option::Option<&str>, core::o
 pub fn tine_config::date::JournalFormat::parse_stem(&self, &str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalFormat::parse_written(&self, &str) -> core::option::Option<tine_config::date::JournalDate>
 pub fn tine_config::date::JournalFormat::resolve_token(&self, &str, tine_config::date::JournalDate) -> core::option::Option<tine_config::date::JournalDate>
-pub fn tine_config::date::JournalFormat::shared_default() -> &'static tine_config::date::JournalFormat
 pub fn tine_config::date::JournalFormat::spellings(&self, tine_config::date::JournalDate) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_config::date::JournalFormat::title(&self, tine_config::date::JournalDate) -> alloc::string::String
 pub fn tine_config::date::JournalFormat::title_format(&self) -> &str
 pub fn tine_config::date::JournalFormat::writes_stem(&self, tine_config::date::JournalDate, &str) -> bool
 impl core::clone::Clone for tine_config::date::JournalFormat
 pub fn tine_config::date::JournalFormat::clone(&self) -> tine_config::date::JournalFormat
+impl core::fmt::Debug for tine_config::date::JournalFormat
+pub fn tine_config::date::JournalFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const tine_config::date::MAX_DATE_OFFSET_YEARS: i64
 pub fn tine_config::date::utc_backup_stamp() -> alloc::string::String
 pub mod tine_config::edit

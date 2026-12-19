@@ -33,6 +33,7 @@ use crate::ir::{
     Source, Value, ViewSettings,
 };
 use crate::{macro_text, FormFamily};
+use tine_config::date::JournalFormat;
 
 /// The four printed forms of a query (§4.3, §7.1).
 ///
@@ -91,6 +92,7 @@ pub fn query_print(
     view: &ViewSettings,
     dialect: PrintDialect,
     preserve_form: bool,
+    format: &JournalFormat,
 ) -> Result<String, Diagnostic> {
     if matches!(dialect, PrintDialect::Tql | PrintDialect::TqlMacro) && query.filter.has_exists() {
         return Err(Diagnostic::new(
@@ -115,7 +117,7 @@ pub fn query_print(
         match dialect {
             PrintDialect::Og => {
                 let options = query.source.og_options();
-                with_options(print_og(query, view, !options.is_empty())?, options)
+                with_options(print_og(query, view, !options.is_empty(), format)?, options)
             }
             PrintDialect::TqlMacro => with_options(
                 print_tql_macro(&tql_reading(query)),
@@ -129,7 +131,7 @@ pub fn query_print(
     } else {
         FormFamily::Edn
     };
-    macro_text::check_macro_argument(&argument, family)?;
+    macro_text::check_macro_argument(&argument, family, format)?;
     Ok(argument)
 }
 
@@ -669,18 +671,23 @@ pub fn sql_string(text: &str) -> String {
 
 /// Whether the OG DSL can say this query — the precondition of the OG printer
 /// and of the Q3 "save as `{{query}}`" policy.
-pub fn og_expressible(query: &Query, view: &ViewSettings) -> bool {
-    og_form(query).is_some() && og_view(view).is_some()
+pub fn og_expressible(query: &Query, view: &ViewSettings, format: &JournalFormat) -> bool {
+    og_form(query, format).is_some() && og_view(view).is_some()
 }
 
-fn print_og(query: &Query, view: &ViewSettings, has_options: bool) -> Result<String, Diagnostic> {
+fn print_og(
+    query: &Query,
+    view: &ViewSettings,
+    has_options: bool,
+    format: &JournalFormat,
+) -> Result<String, Diagnostic> {
     let not_applicable = |what: &str| {
         Err(Diagnostic::new(
             DiagnosticKind::NotApplicable,
             format!("the OG query syntax cannot express {what}"),
         ))
     };
-    let Some(form) = og_form(query) else {
+    let Some(form) = og_form(query, format) else {
         return not_applicable("this filter");
     };
     let Some(directives) = og_view(view) else {
@@ -714,7 +721,7 @@ fn print_og(query: &Query, view: &ViewSettings, has_options: bool) -> Result<Str
 
 /// `toDsl`'s root rule: a single-child `and` simplifies to the child, matching
 /// OG `simplify-query`; an empty root is the empty string.
-fn og_form(query: &Query) -> Option<String> {
+fn og_form(query: &Query, format: &JournalFormat) -> Option<String> {
     // Print the editable tree itself. `Query::normalized()` is the execution
     // equivalence form and deliberately flattens authored same-kind groups.
     let filter = &query.filter;
@@ -724,8 +731,8 @@ fn og_form(query: &Query) -> Option<String> {
     let form = match filter {
         Filter::True => Some(String::new()),
         Filter::And { items } if items.is_empty() => Some(String::new()),
-        Filter::And { items } if items.len() == 1 => og_clause(&items[0], query.anchor),
-        other => og_clause(other, query.anchor),
+        Filter::And { items } if items.len() == 1 => og_clause(&items[0], query.anchor, format),
+        other => og_clause(other, query.anchor, format),
     }?;
     // The OG dialect carries no anchor of its own: OG's `blocks?` rule infers it
     // from the form (`query_dsl.cljs:build-query`). A form that would read back
@@ -740,12 +747,12 @@ fn og_form(query: &Query) -> Option<String> {
     // shape (`page-property` printed as `property`, og lane qfix #2) become a
     // refusal instead of a silent meaning change; the generated 760-form test in
     // `print_tests.rs` pins that no ordinary form is refused by it.
-    let (reread, _) = super::og::parse_og(&form, tine_config::date::JournalDate::today());
+    let (reread, _) = super::og::parse_og(&form, tine_config::date::JournalDate::today(), format);
     (reread.anchor == query.anchor && reread.normalized().filter == query.normalized().filter)
         .then_some(form)
 }
 
-fn og_clause(filter: &Filter, anchor: Anchor) -> Option<String> {
+fn og_clause(filter: &Filter, anchor: Anchor, format: &JournalFormat) -> Option<String> {
     match filter {
         // OG has no boolean literal and an empty nested group is one. The root
         // empty `And` is handled as the historical empty query in `og_form`.
@@ -758,24 +765,33 @@ fn og_clause(filter: &Filter, anchor: Anchor) -> Option<String> {
             };
             let kids = items
                 .iter()
-                .map(|item| og_clause(item, anchor))
+                .map(|item| og_clause(item, anchor, format))
                 .collect::<Option<Vec<_>>>()?;
             Some(format!("({head} {})", kids.join(" ")))
         }
-        Filter::Not { inner } => Some(format!("(not {})", og_clause(inner, anchor)?)),
-        Filter::Leaf { leaf } => og_leaf(leaf, anchor, false),
+        Filter::Not { inner } => Some(format!("(not {})", og_clause(inner, anchor, format)?)),
+        Filter::Leaf { leaf } => og_leaf(leaf, anchor, false, format),
         // `Off`, `Raw`, `True` and `False` have no OG spelling: OG has no
         // disabled node, no unknown head it would keep, and no boolean literal.
         _ => None,
     }
 }
 
-fn og_leaf(leaf: &Leaf, anchor: Anchor, through_page: bool) -> Option<String> {
+fn og_leaf(
+    leaf: &Leaf,
+    anchor: Anchor,
+    through_page: bool,
+    format: &JournalFormat,
+) -> Option<String> {
     match leaf {
-        Leaf::Attr { attr, op, value } => {
-            og_attr(*attr, *op, value, through_page || anchor == Anchor::Page)
-        }
-        Leaf::Rel { rel, quant, pred } => og_rel(*rel, *quant, pred, anchor, through_page),
+        Leaf::Attr { attr, op, value } => og_attr(
+            *attr,
+            *op,
+            value,
+            through_page || anchor == Anchor::Page,
+            format,
+        ),
+        Leaf::Rel { rel, quant, pred } => og_rel(*rel, *quant, pred, anchor, through_page, format),
         // Tine-only (docs/contracts/tql-links-near.md): OG's DSL has no link
         // traversal, so a query using one saves as `{{tine-query}}`.
         Leaf::Near { .. } | Leaf::Exists { .. } => None,
@@ -788,7 +804,13 @@ fn og_leaf(leaf: &Leaf, anchor: Anchor, through_page: bool) -> Option<String> {
 /// because a `{{query}}` block containing one would not mean the same thing in
 /// OG. An edited presence leaf is persisted as `{{tine-query …}}` in TQL, and an
 /// untouched block stays byte-stable (I-4).
-fn og_attr(attr: Attr, op: CmpOp, value: &Value, on_page: bool) -> Option<String> {
+fn og_attr(
+    attr: Attr,
+    op: CmpOp,
+    value: &Value,
+    on_page: bool,
+    format: &JournalFormat,
+) -> Option<String> {
     match (attr, op) {
         (Attr::Content, CmpOp::Like) => {
             // `(content-like)` does not exist: a bare string IS the substring
@@ -804,9 +826,11 @@ fn og_attr(attr: Attr, op: CmpOp, value: &Value, on_page: bool) -> Option<String
         // OG build-between-three-arg accepts timestamp properties only;
         // scheduled/deadline return nil, so these windows must save as TQL.
         (Attr::Scheduled | Attr::Deadline, CmpOp::Between) => None,
-        (Attr::CreatedAt, CmpOp::Between) => og_timestamp_between("created-at", value),
-        (Attr::LastModifiedAt, CmpOp::Between) => og_timestamp_between("last-modified-at", value),
-        (Attr::Day, CmpOp::Between) if on_page => og_between("journal", value),
+        (Attr::CreatedAt, CmpOp::Between) => og_timestamp_between("created-at", value, format),
+        (Attr::LastModifiedAt, CmpOp::Between) => {
+            og_timestamp_between("last-modified-at", value, format)
+        }
+        (Attr::Day, CmpOp::Between) if on_page => og_between("journal", value, format),
         (Attr::Journal, CmpOp::Eq) if on_page && *value == (Value::Bool { value: true }) => {
             Some("(journal)".to_string())
         }
@@ -836,6 +860,7 @@ fn og_rel(
     pred: &Filter,
     anchor: Anchor,
     through_page: bool,
+    format: &JournalFormat,
 ) -> Option<String> {
     if quant != Quant::Any {
         return None;
@@ -843,7 +868,7 @@ fn og_rel(
     match rel {
         Rel::Refs => Some(format!("[[{}]]", pred.ref_name()?)),
         Rel::Page => match pred {
-            Filter::Leaf { leaf } => og_leaf(leaf, anchor, true),
+            Filter::Leaf { leaf } => og_leaf(leaf, anchor, true, format),
             _ => None,
         },
         Rel::Props => og_props(pred, through_page || anchor == Anchor::Page),
@@ -906,7 +931,7 @@ fn og_words(head: &str, items: Vec<String>) -> String {
     }
 }
 
-fn og_between(field: &str, value: &Value) -> Option<String> {
+fn og_between(field: &str, value: &Value, format: &JournalFormat) -> Option<String> {
     let Value::List { items } = value else {
         return None;
     };
@@ -920,14 +945,14 @@ fn og_between(field: &str, value: &Value) -> Option<String> {
     };
     Some(format!(
         "(between {field}{} {})",
-        date_bound(low)?,
-        date_bound(high)?
+        date_bound(low, format)?,
+        date_bound(high, format)?
     ))
 }
 
 /// `(between created-at START END)`: always the four-token form, since the OG
 /// reader only knows a timestamp range with its field named.
-fn og_timestamp_between(field: &str, value: &Value) -> Option<String> {
+fn og_timestamp_between(field: &str, value: &Value, format: &JournalFormat) -> Option<String> {
     let Value::List { items } = value else {
         return None;
     };
@@ -939,12 +964,12 @@ fn og_timestamp_between(field: &str, value: &Value) -> Option<String> {
             return None;
         };
         let text = literal.trim();
-        if !crate::is_timestamp_token(text) {
+        if !crate::is_timestamp_token(text, format) {
             return None;
         }
         // A journal title is the one shape that needs its brackets back.
         Some(
-            if is_bare_date_token(text) || !crate::date_token::is_date_token(text) {
+            if is_bare_date_token(text, format) || !crate::date_token::is_date_token(text, format) {
                 text.to_string()
             } else {
                 format!("[[{text}]]")
@@ -961,24 +986,24 @@ fn og_timestamp_between(field: &str, value: &Value) -> Option<String> {
 /// A bound that resolves on its own is bare; a journal page title is wrapped in
 /// `[[ ]]`. Read back by `og`'s `between` parser, which is what defines the
 /// distinction now that the frontend's `dateBound` is gone.
-fn date_bound(value: &Value) -> Option<String> {
+fn date_bound(value: &Value, format: &JournalFormat) -> Option<String> {
     let Value::Date { literal } = value else {
         return None;
     };
     let text = literal.trim();
-    Some(if is_bare_date_token(text) {
+    Some(if is_bare_date_token(text, format) {
         text.to_string()
     } else {
         format!("[[{text}]]")
     })
 }
 
-/// The [`DateToken`](crate::DateToken) grammar's own answer, so the
-/// printer and the resolver cannot drift (Rule 3). A non-date literal is
-/// written as a page title, `[[ ]]`.
-fn is_bare_date_token(text: &str) -> bool {
+/// Whether `text` prints bare (relative token or stem accepted by `format`);
+/// journal page titles and non-date literals are wrapped in `[[ ]]`.
+fn is_bare_date_token(text: &str, format: &JournalFormat) -> bool {
     tine_config::date::RelativeDate::parse(text).is_some()
-        || tine_config::date::JournalDate::from_file_stem(text).is_some()
+        || (tine_config::date::JournalDate::from_file_stem(text).is_some()
+            && format.parse_written(text).is_some())
 }
 
 /// A DSL double-quoted string with `\` and `"` escaped, so a value containing a

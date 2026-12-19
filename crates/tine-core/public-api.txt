@@ -727,6 +727,7 @@ pub fn tine_core::query::registry::Registry::clone(&self) -> tine_core::query::r
 impl core::fmt::Debug for tine_core::query::registry::Registry
 pub fn tine_core::query::registry::Registry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl tine_query::IndexRead for tine_core::query::registry::Registry
+pub fn tine_core::query::registry::Registry::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn tine_core::query::registry::Registry::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub const tine_core::query::registry::DECLARED_TYPE_KEY: &str
 pub fn tine_core::query::registry::build_registry(impl core::iter::traits::iterator::Iterator<Item = tine_core::query::registry::OwnerRow>, &dyn core::ops::function::Fn(&str) -> core::option::Option<tine_core::query::registry::PageMeta>, &tine_config::parse_config::ParseConfig) -> core::result::Result<tine_core::query::registry::Registry, tine_core::query::registry::RegistryError>

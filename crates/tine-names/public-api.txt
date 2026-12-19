@@ -650,6 +650,7 @@ impl<'a> tine_names::rename::SiteSpec<'a>
 pub fn tine_names::rename::SiteSpec<'a>::new(tine_names::rename::SiteKind, &'a str, core::ops::range::Range<usize>, bool, &'a str) -> Self
 pub struct tine_names::rename::Substitution<'a>
 impl<'a> tine_names::rename::Substitution<'a>
+pub fn tine_names::rename::Substitution<'a>::days(&self) -> core::option::Option<&'a tine_config::date::JournalFormat>
 pub fn tine_names::rename::Substitution<'a>::file_name_format(&self) -> tine_config::FileNameFormat
 pub fn tine_names::rename::Substitution<'a>::from_borrowed(&'a std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, core::option::Option<&'a tine_config::date::JournalFormat>) -> Self
 pub fn tine_names::rename::Substitution<'a>::from_keyed(std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_config::FileNameFormat, core::option::Option<&'a tine_config::date::JournalFormat>) -> Self

@@ -23,7 +23,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Field, Filter, Leaf, Quant, Query, Rel,
     SortDir, Source, Span, Value, ViewSettings,
 };
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
 use tine_text::property_keys::fold_property_key;
 
 use super::QUERY_NESTING_MAX;
@@ -432,6 +432,7 @@ struct OgParse<'a> {
     toks: Vec<Spanned>,
     pos: usize,
     src: &'a str,
+    format: &'a JournalFormat,
     view: ViewSettings,
     diagnostics: Vec<Diagnostic>,
     /// OG's `blocks?` atom (`build-query:388-393`): the anchor rule.
@@ -1007,7 +1008,9 @@ impl OgParse<'_> {
             .name()
             .map(|t| t.strip_prefix(':').unwrap_or(&t).to_string());
         for (index, token) in [&low, &high].into_iter().enumerate() {
-            let ok = token.as_deref().is_some_and(crate::is_timestamp_token);
+            let ok = token
+                .as_deref()
+                .is_some_and(|tok| crate::is_timestamp_token(tok, self.format));
             if !ok {
                 let span = self.span_at(at + index);
                 let shown = token.as_deref().unwrap_or("(missing)");
@@ -1116,7 +1119,7 @@ pub(crate) fn plain_like_substring(pattern: &str) -> Option<String> {
 
 /// Tokenize and read one OG DSL form (no trailing options map): the parse
 /// state and the top-level filters, in order.
-fn read(form: &str) -> (OgParse<'_>, Vec<Filter>) {
+fn read<'a>(form: &'a str, format: &'a JournalFormat) -> (OgParse<'a>, Vec<Filter>) {
     let mut toks = tokenize(form);
     // OG reader/read-string reads the first form; the trailing table marker
     // selects presentation in components/query.cljs, never another predicate.
@@ -1135,6 +1138,7 @@ fn read(form: &str) -> (OgParse<'_>, Vec<Filter>) {
         toks,
         pos: 0,
         src: form,
+        format,
         view: ViewSettings::default(),
         diagnostics,
         blocks: false,
@@ -1173,8 +1177,8 @@ fn read(form: &str) -> (OgParse<'_>, Vec<Filter>) {
 /// reads as a page name ([`OgParse::page_names`]). The rename reads these so it
 /// rewrites a query's page names and leaves its search text (D-20261031-CMQ).
 /// One tokenize and parse of `form`, O(form).
-pub fn page_name_arguments(form: &str) -> Vec<(Range<usize>, String)> {
-    let mut names = read(form).0.page_names;
+pub fn page_name_arguments(form: &str, format: &JournalFormat) -> Vec<(Range<usize>, String)> {
+    let mut names = read(form, format).0.page_names;
     names.sort_by_key(|(range, _)| (range.start, range.end));
     names.dedup();
     names
@@ -1189,9 +1193,13 @@ pub fn page_name_arguments(form: &str) -> Vec<(Range<usize>, String)> {
 /// without it (§3.1), so a caller re-emits the pair rather than re-deriving the
 /// boundary. Splitting a form that has no trailing map is a no-op, so the
 /// dispatch may split first and still call in here.
-pub(crate) fn parse_og(text: &str, _today: JournalDate) -> (Query, ViewSettings) {
-    let (form, og_options) = split_trailing_map(text);
-    let (parse, items) = read(&form);
+pub(crate) fn parse_og(
+    text: &str,
+    _today: JournalDate,
+    format: &JournalFormat,
+) -> (Query, ViewSettings) {
+    let (form, og_options) = split_trailing_map(text, format);
+    let (parse, items) = read(&form, format);
     let had_clauses = !items.is_empty();
     let items = lift_directives(items);
     // OG parses a query made only of directives (`(sort-by x)`, `(sample 3)`,
@@ -1250,8 +1258,8 @@ fn lift_directives(items: Vec<Filter>) -> Vec<Filter> {
 /// The scan itself moved to [`crate::macro_text`] when TQL and advanced
 /// forms gained a trailing options map too: one splitter, parameterized by the
 /// language family, rather than a second copy per grammar (I-12, D-14).
-fn split_trailing_map(arg: &str) -> (String, String) {
-    crate::macro_text::split_trailing_map(arg, crate::FormFamily::Edn)
+fn split_trailing_map(arg: &str, format: &tine_config::date::JournalFormat) -> (String, String) {
+    crate::macro_text::split_trailing_map(arg, crate::FormFamily::Edn, format)
 }
 
 /// The inverse of [`rebase_to_page`]: put every page-row leaf of a
@@ -1291,7 +1299,12 @@ mod tests {
     }
 
     fn parse(source: &str) -> Query {
-        parse_og(source, JournalDate::from_ordinal(20260904)).0
+        parse_og(
+            source,
+            JournalDate::from_ordinal(20260904),
+            &tine_config::date::JournalFormat::default(),
+        )
+        .0
     }
 
     #[test]

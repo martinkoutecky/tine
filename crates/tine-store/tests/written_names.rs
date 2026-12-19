@@ -491,3 +491,219 @@ fn cli_journal_argument_matches_written_on_crossed_formats() {
         Some("journals/2026_11_04.md")
     );
 }
+
+#[test]
+fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats() {
+    use tine_config::date::JournalDate;
+    use tine_core::query::QueryRows;
+    use tine_query::ir::ExecutionContext;
+    use tine_query::{parse_query_input, QueryInput};
+
+    let today = JournalDate::from_ordinal(20260601);
+    let march_5_noon_ms = JournalDate::from_ordinal(20260305).to_days() * 86_400_000 + 43_200_000;
+    let may_3_noon_ms = JournalDate::from_ordinal(20260503).to_days() * 86_400_000 + 43_200_000;
+
+    for (label, config, mar5_file, may3_file) in [
+        (
+            "crossed file yyyy-dd-MM",
+            r#"{:journal/file-name-format "yyyy-dd-MM"}"#,
+            "journals/2026-05-03.md",
+            "journals/2026-03-05.md",
+        ),
+        (
+            "crossed title yyyy-dd-MM",
+            r#"{:journal/file-name-format "yyyy-MM-dd" :journal/page-title-format "yyyy-dd-MM"}"#,
+            "journals/2026-03-05.md",
+            "journals/2026-05-03.md",
+        ),
+    ] {
+        let mar5_body = format!("- March fifth entry\n  created-at:: {march_5_noon_ms}\n");
+        let may3_body = format!("- May third entry\n  created-at:: {may_3_noon_ms}\n");
+        let (_dir, store) = graph(config, &[(mar5_file, &mar5_body), (may3_file, &may3_body)]);
+        let view = store.whole_graph_reconciled().unwrap();
+        let tine_store::IrAnswer::Registry(registry) = view
+            .query_ir(
+                tine_store::IrRequest::Registry,
+                &tine_store::Cancel::default(),
+            )
+            .unwrap()
+            .expect("never cancelled")
+        else {
+            panic!("expected registry");
+        };
+
+        let run = |source: &str, input: QueryInput| -> Vec<String> {
+            let (query, qview) = parse_query_input(source, input, today, &*registry);
+            let advanced = matches!(query.source, tine_query::ir::Source::Advanced { .. });
+            if !advanced {
+                assert!(
+                    !query.is_invalid(),
+                    "{label} {source}: {:?}",
+                    query.diagnostics
+                );
+            }
+            let tine_store::IrAnswer::Result(result) = view
+                .query_ir(
+                    tine_store::IrRequest::Run {
+                        query: &query,
+                        view: &qview,
+                        context: &ExecutionContext {
+                            current_page: None,
+                            day: Some(today.ordinal_key()),
+                        },
+                    },
+                    &tine_store::Cancel::default(),
+                )
+                .unwrap()
+                .expect("never cancelled")
+            else {
+                panic!("expected query result");
+            };
+            let QueryRows::Block { groups } = result.rows else {
+                panic!("expected block rows");
+            };
+            groups
+                .into_iter()
+                .flat_map(|g| g.blocks.into_iter().map(|b| b.raw))
+                .collect()
+        };
+
+        // Under both crossed formats, written `2026-05-03` means March 5 (2026-03-05).
+        // Every dialect — simple OG, advanced datalog, TQL, and created-at — must agree.
+        let simple = run("(between 2026-05-03 2026-05-03)", QueryInput::MacroQuery);
+        let advanced = run(
+            r#"[:find (pull ?b [*]) :where (between ?b "2026-05-03" "2026-05-03")]"#,
+            QueryInput::MacroQuery,
+        );
+        let tql = run("page.day = '2026-05-03'", QueryInput::Tql);
+        let created = run(
+            "(between created-at 2026-05-03 2026-06-03)",
+            QueryInput::MacroQuery,
+        );
+
+        for (dialect, rows) in [
+            ("simple", &simple),
+            ("advanced", &advanced),
+            ("tql", &tql),
+            ("created-at", &created),
+        ] {
+            assert_eq!(rows.len(), 1, "{label} {dialect}: {rows:?}");
+            assert!(
+                rows[0].contains("March fifth entry"),
+                "{label} {dialect}: expected March 5, got {rows:?}"
+            );
+        }
+        assert_eq!(simple, advanced, "{label}: simple vs advanced");
+        assert_eq!(simple, tql, "{label}: simple vs tql");
+    }
+}
+
+#[test]
+fn custom_title_format_created_at_between_parses_prints_and_runs() {
+    use tine_config::date::JournalDate;
+    use tine_core::query::QueryRows;
+    use tine_query::ir::ExecutionContext;
+    use tine_query::print::{og_expressible, query_print, PrintDialect};
+    use tine_query::{parse_query_input, QueryInput};
+
+    let today = JournalDate::from_ordinal(20260601);
+    let jan_7_noon_ms = JournalDate::from_ordinal(20260107).to_days() * 86_400_000 + 43_200_000;
+    let feb_1_noon_ms = JournalDate::from_ordinal(20260201).to_days() * 86_400_000 + 43_200_000;
+    let jan7_body = format!("- January seventh\n  created-at:: {jan_7_noon_ms}\n");
+    let feb1_body = format!("- February first\n  created-at:: {feb_1_noon_ms}\n");
+    let (_dir, store) = graph(
+        r#"{:journal/page-title-format "dd.MM.yyyy"}"#,
+        &[
+            ("journals/2026_01_07.md", &jan7_body),
+            ("journals/2026_02_01.md", &feb1_body),
+        ],
+    );
+    let view = store.whole_graph_reconciled().unwrap();
+    let fmt = view.config().config.journal_format();
+    let tine_store::IrAnswer::Registry(registry) = view
+        .query_ir(
+            tine_store::IrRequest::Registry,
+            &tine_store::Cancel::default(),
+        )
+        .unwrap()
+        .expect("never cancelled")
+    else {
+        panic!("expected registry");
+    };
+
+    // Parser gate + OG printer accept custom-title timestamp bounds under the graph's format.
+    let src = "(between created-at [[05.01.2026]] [[10.01.2026]])";
+    let (query, qview) = parse_query_input(src, QueryInput::MacroQuery, today, &*registry);
+    assert!(!query.is_invalid(), "{:?}", query.diagnostics);
+    assert!(og_expressible(&query, &qview, &fmt));
+    assert_eq!(
+        query_print(&query, &qview, PrintDialect::Og, false, &fmt).unwrap(),
+        src
+    );
+    let tine_store::IrAnswer::Result(result) = view
+        .query_ir(
+            tine_store::IrRequest::Run {
+                query: &query,
+                view: &qview,
+                context: &ExecutionContext {
+                    current_page: None,
+                    day: Some(today.ordinal_key()),
+                },
+            },
+            &tine_store::Cancel::default(),
+        )
+        .unwrap()
+        .expect("never cancelled")
+    else {
+        panic!("expected query result");
+    };
+    let QueryRows::Block { groups } = result.rows else {
+        panic!("expected block rows");
+    };
+    let hits: Vec<String> = groups
+        .into_iter()
+        .flat_map(|g| g.blocks.into_iter().map(|b| b.raw))
+        .collect();
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(hits[0].contains("January seventh"), "{hits:?}");
+
+    // Macro splitting recognizes custom-format bare date tokens before trailing options.
+    let (with_opts, _) = parse_query_input(
+        "(between 05.01.2026 10.01.2026) {:title \"Jan\"}",
+        QueryInput::MacroQuery,
+        today,
+        &*registry,
+    );
+    assert!(!with_opts.is_invalid(), "{:?}", with_opts.diagnostics);
+    assert_eq!(with_opts.source.og_options(), "{:title \"Jan\"}");
+
+    // Advanced dialect reads the same custom-format date bounds.
+    let (adv, adv_view) = parse_query_input(
+        r#"[:find (pull ?b [*]) :where (between ?b "05.01.2026" "10.01.2026")]"#,
+        QueryInput::MacroQuery,
+        today,
+        &*registry,
+    );
+    let tine_store::IrAnswer::Result(adv_res) = view
+        .query_ir(
+            tine_store::IrRequest::Run {
+                query: &adv,
+                view: &adv_view,
+                context: &ExecutionContext {
+                    current_page: None,
+                    day: Some(today.ordinal_key()),
+                },
+            },
+            &tine_store::Cancel::default(),
+        )
+        .unwrap()
+        .expect("never cancelled")
+    else {
+        panic!("expected query result");
+    };
+    let QueryRows::Block { groups } = adv_res.rows else {
+        panic!("expected block rows");
+    };
+    assert_eq!(groups.len(), 1);
+    assert!(groups[0].blocks[0].raw.contains("January seventh"));
+}

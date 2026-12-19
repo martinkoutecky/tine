@@ -336,6 +336,7 @@ impl Graph {
             pages,
             semantic_changed_paths: Vec::new(),
             config,
+            journal_format: std::sync::OnceLock::new(),
             list: Arc::clone(&list),
             active_list: std::sync::OnceLock::new(),
             observed_mtimes: state.observed_mtimes,

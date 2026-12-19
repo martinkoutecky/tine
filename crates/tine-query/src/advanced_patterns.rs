@@ -10,8 +10,7 @@ use super::date_token::resolve_date_token;
 use super::ir::{Anchor, Attr, CmpOp, Filter, Quant, Query, Rel, Source, Value};
 use super::{og, query_nesting_within_limit, query_source_within_limit, QUERY_NESTING_MAX};
 use tine_base::edn::Edn;
-use tine_config::date::JournalDate;
-use tine_config::date::RelativeDate;
+use tine_config::date::{JournalDate, JournalFormat, RelativeDate};
 
 #[path = "advanced_joins.rs"]
 mod joins;
@@ -376,7 +375,8 @@ pub(crate) fn advanced_pred(
     current_page: Option<&str>,
     today: JournalDate,
 ) -> (Option<Query>, Vec<String>, Vec<String>) {
-    let lowered = lower_advanced(query_src, current_page, &LoweringDay::new(today));
+    let format = JournalFormat::default();
+    let lowered = lower_advanced(query_src, current_page, &LoweringDay::new(today, &format));
     (lowered.query, lowered.ran, lowered.ignored)
 }
 
@@ -406,7 +406,7 @@ pub(super) fn lower_advanced(
         return refusal("query-nesting-too-deep");
     }
     let Some(declaration) = crate::query_edn::advanced(source) else {
-        let reason = if crate::query_edn::declares_result_transform(source) {
+        let reason = if crate::query_edn::declares_result_transform(source, day.format) {
             "result-transform"
         } else {
             "query-vector"
@@ -988,26 +988,29 @@ fn adv_text_list(values: Vec<String>) -> Value {
     }
 }
 
-/// The execution day as the advanced lowering reads it. The lowering bakes
-/// resolved ordinals into the IR, so whether the answer depends on the day is
-/// recorded here, at the one place the lowering resolves a token, rather than
-/// recovered from the lowered tree (card hB3Lv8).
-pub(super) struct LoweringDay {
+/// The execution day and graph journal format as the advanced lowering reads
+/// them. The lowering bakes resolved ordinals into the IR, so whether the
+/// answer depends on the day is recorded here, at the one place the lowering
+/// resolves a token, rather than recovered from the lowered tree (card hB3Lv8).
+pub(super) struct LoweringDay<'a> {
     day: JournalDate,
+    format: &'a JournalFormat,
     read: std::cell::Cell<bool>,
 }
 
-impl LoweringDay {
-    pub(super) fn new(day: JournalDate) -> LoweringDay {
+impl<'a> LoweringDay<'a> {
+    pub(super) fn new(day: JournalDate, format: &'a JournalFormat) -> LoweringDay<'a> {
         LoweringDay {
             day,
+            format,
             read: std::cell::Cell::new(false),
         }
     }
 
-    /// [`resolve_date_token`], noting a token that reads the day.
+    /// [`resolve_date_token`] under the graph's journal format, noting a token
+    /// that reads the day.
     fn resolve(&self, tok: &str) -> Option<i64> {
-        let ord = resolve_date_token(tok, self.day)?;
+        let ord = resolve_date_token(tok, self.day, self.format)?;
         if RelativeDate::parse(tok).is_some_and(RelativeDate::reads_today) {
             self.read.set(true);
         }
