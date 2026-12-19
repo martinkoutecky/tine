@@ -109,7 +109,7 @@ try {
     assert.deepEqual(await page.evaluate(visible), results.find(result => result.width === 390) && { buttons: results.find(result => result.width === 390).buttons, clipped: [] });
     // A desktop choice and a width change exercise measured rightmost overflow.
     await page.setViewportSize({ width: 900, height: 844 });
-    await page.evaluate(async () => { const preferences = await import("/src/toolbarChoice.ts"); preferences.saveToolbarChoice({ bar: ["settings", "theme", "calendar", "journals", "share", "right-sidebar", "workspaces"], menu: [] }); });
+    await page.evaluate(async () => { const preferences = await import("/src/prefs/state.ts"); preferences.saveToolbarChoice({ bar: ["settings", "theme", "calendar", "journals", "share", "right-sidebar", "workspaces"], menu: [] }); });
     await page.screenshot({ path: `${out}/after-choice-900.png` });
     await page.locator('[data-toolbar-action="settings"]').focus();
     await page.keyboard.press("Tab");

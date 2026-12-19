@@ -62,25 +62,35 @@ test("src/document is entered through its index only, by every import form", () 
   }), ["a", "b", "c", "d", "e"].map((f) => `document-index-only: src/deep.ts -> src/document/${f}.ts`));
 });
 
-test("src/prefs is entered through its index only, and imports only the toasts and the catalog", () => {
+test("src/prefs is entered through its doors only, keeps its storage leaf pure, and keeps controllers clean", () => {
   const prefs = {
     "src/toasts.ts": 'import { msg } from "./i18n";\nexport const toast = msg;\n',
     "src/i18n/index.ts": "export const msg = 1;\n",
     "src/ui.ts": "export const ui = 1;\n",
-    "src/prefs/index.ts": 'import { toast } from "../toasts";\nimport { msg } from "../i18n";\nexport { table } from "./table";\nexport const x = [toast, msg];\n',
-    "src/prefs/table.ts": "export const table = 1;\n",
+    "src/document/index.ts": "export const doc = 1;\n",
+    "src/prefs/index.ts": 'import { toast } from "../toasts";\nimport { msg } from "../i18n";\nexport { table } from "./settingsFile";\nexport const x = [toast, msg];\n',
+    "src/prefs/settingsFile.ts": "export const table = 1;\n",
+    "src/prefs/state.ts": 'export { flag } from "./flag";\n',
+    "src/prefs/flag.ts": "export const flag = true;\n",
+    "src/prefs/settingsForm.ts": 'export { Field } from "./view/settingsField";\n',
+    "src/prefs/view/settingsField.tsx": "export const Field = 1;\n",
+    "src/prefs/view/Settings.tsx": "export const Settings = 1;\n",
     "src/prefs/door.test.ts": 'import { ui } from "../ui";\nexport const y = ui;\n',
-    "src/owner.ts": 'import { table } from "./prefs";\nexport const z = table;\n',
+    "src/components/WindowOverlays.tsx": 'export const Settings = () => import("../prefs/view/Settings");\n',
+    "src/owner.ts": 'import { table } from "./prefs";\nimport { flag } from "./prefs/state";\nimport { Field } from "./prefs/settingsForm";\nexport const z = [table, flag, Field];\n',
   };
   assert.deepEqual(violations(prefs), []);
   assert.deepEqual(violations({
     ...prefs,
     "src/prefs/index.ts": 'import { ui } from "../ui";\nimport "solid-js";\nexport const x = ui;\n',
-    "src/deep.ts": 'export { table } from "./prefs/table";\n',
+    "src/prefs/flag.ts": 'import { doc } from "../document";\nexport const flag = doc;\n',
+    "src/deep.ts": 'export { flag } from "./prefs/flag";\nexport { Settings } from "./prefs/view/Settings";\n',
   }), [
-    "prefs-index-only: src/deep.ts -> src/prefs/table.ts",
+    "prefs-controllers-clean: src/prefs/flag.ts -> src/document/index.ts",
+    "prefs-entry-only: src/deep.ts -> src/prefs/flag.ts",
     "prefs-leaf: src/prefs/index.ts -> solid-js",
     "prefs-leaf: src/prefs/index.ts -> src/ui.ts",
+    "prefs-settings-overlays-only: src/deep.ts -> src/prefs/view/Settings.tsx",
   ]);
 });
 

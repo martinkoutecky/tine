@@ -81,7 +81,7 @@ try {
     {
       const { ctx, page } = await open(width);
       await page.evaluate(async () => {
-        const { saveToolbarChoice } = await import("/src/toolbarChoice.ts");
+        const { saveToolbarChoice } = await import("/src/prefs/state.ts");
         saveToolbarChoice({ bar: ["workspaces", "right-sidebar", "settings"], menu: ["journals", "calendar", "share", "theme"] });
       });
       const control = page.locator('header.topbar [data-workspace-switcher-compact="true"]').first();

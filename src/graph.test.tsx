@@ -201,8 +201,8 @@ async function loadHarness(
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
   vi.doMock("./pageIndex", () => ({ resetPageIndex, linkTarget: (name: string) => ({ name, kind: "page" }) }));
-  vi.doMock("./plugins/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
-  vi.doMock("./themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
+  vi.doMock("./prefs/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
+  vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
   vi.doMock("./platform", () => ({ isMobile: () => platform !== "desktop", platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));

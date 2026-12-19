@@ -353,7 +353,7 @@ Tine ships no icon of its own.
 - scripts/shot-comment-styling.mjs (routed browser custom.css: comment tokens and author rules at wide, compact and phone widths)
 
 - src/components/justToggled.test.tsx (the `just-toggled` class: absent on load and remount, present on a user toggle, removed after the window)
-- src/themes/typography.test.ts (the typography vocabulary: every accepted and rejected fixture, judged by both the app parser and `tine-theme.mjs check`; the CSS built from parsed families only)
+- src/prefs/themes/typography.test.ts (the typography vocabulary: every accepted and rejected fixture, judged by both the app parser and `tine-theme.mjs check`; the CSS built from parsed families only)
 - src/themeGallery.typography.test.tsx and src/components/Settings.themeTypography.test.tsx (the third composition role: apply, revert, uninstall, revoke, persistence; the Settings actions and the not-installed hint)
 - src/themeTokens.guard.test.ts (the token tables against the shipped CSS, the code and the Guide page)
 - src/styleKnobs.test.ts and src/styleKnobs.render.test.tsx (the knob table, what reaches CSS, the order of #tine-knobs, safe mode, the Settings control, the Author marks row's class on `<html>`)

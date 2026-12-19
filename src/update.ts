@@ -30,7 +30,7 @@ import { ownedWhen, readOwned } from "./owned";
 import { platformKind } from "./platform";
 import { pushToast, dismissToast } from "./toasts";
 import { openSettings } from "./ui";
-import { checkForUpdatesAutomatically, initUpdateSettings } from "./updateSettings";
+import { checkForUpdatesAutomatically, initUpdateSettings } from "./prefs/state";
 import { reportUiFailure } from "./uiFailure";
 
 function isMacDesktop(): boolean {

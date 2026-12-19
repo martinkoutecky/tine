@@ -137,3 +137,5 @@ topSelected
 trackSelectionToolbarHeight  # why: measure floating selection toolbar height for placement; batch-unit-wrender-home
 viewportPoint  # why: clamp drag coordinates to the viewport; batch-crate-wactions-7a
 wireBlockSwipe  # why: wire block swipe gestures with cleanup; batch-unit-wrender-home
+zoomInOnTarget  # why: block zoom command moved from misclassified src/zoomCommands.ts; batch-unit-wprefs-home
+zoomOutOneLevel  # why: block zoom command moved from misclassified src/zoomCommands.ts; batch-unit-wprefs-home

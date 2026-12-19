@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { initCopySettings } from "./copySettings";
+import { initCopySettings } from "./prefs/copySettings";
 
 afterEach(() => vi.restoreAllMocks());
 it("startup reads only the collapsed-property and reference-navigation preferences", async () => {

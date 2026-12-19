@@ -14,7 +14,7 @@ it.each(["0.1.0", "1.2.3-beta.1", "1.2.3-.", "1.2.3-beta.", "9999999999999999999
 it.each(["01.2.3", "1.2", "1.2.3.4", "1.2.3-", "1.2.3+build", "../1"])("rejects manifest version: %s", (value) => {
   expect(isPackageVersion(value)).toBe(false);
 });
-it.each(["src/plugins/manifest.ts", "src/themes/manifest.ts", "src/plugins/registry.ts"])("I-12: %s delegates identity syntax to packageIdentity.ts", (path) => {
+it.each(["src/plugins/manifest.ts", "src/prefs/themes/manifest.ts", "src/plugins/registry.ts"])("I-12: %s delegates identity syntax to packageIdentity.ts", (path) => {
   const source = readFileSync(path, "utf8");
   expect(source, "I-12: use isPackageId/isPackageVersion from src/packageIdentity.ts").toContain("isPackageId(id)");
   expect(source, "I-12: use isPackageVersion from src/packageIdentity.ts").toMatch(/isPackageVersion\((?:parsedVersion|version)\)/);

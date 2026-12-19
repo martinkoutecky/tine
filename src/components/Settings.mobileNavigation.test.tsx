@@ -18,9 +18,9 @@ async function open(platform: "android" | "desktop") {
   stubPointer(platform !== "desktop");
   const { render } = await import("solid-js/web");
   const { backend } = await import("../backend");
-  const { Settings } = await import("./Settings");
+  const { Settings } = await import("../prefs/view/Settings");
   const ui = await import("../ui");
-  const nav = await import("../navSettings");
+  const nav = await import("../prefs/navSettings");
   nav.resetMobileNavigationAtBottomForTests(false);
   const saved = vi.spyOn(backend(), "setAppBool").mockResolvedValue();
   const root = document.createElement("div");

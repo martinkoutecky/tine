@@ -1,5 +1,4 @@
-import { settingLabel, settingAttributes, settingDescription } from "../components/settingsField";
-import { settings } from "../components/settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription, settings } from "../prefs/settingsForm";
 import { t } from "../i18n";
 import { onMount, type JSX } from "solid-js";
 import { queryExportBudgetMiB, changeQueryExportBudgetMiB, initQueryExportBudget } from "./queryExportBudget";

@@ -1,8 +1,8 @@
 // Test support for styleKnobs.test.ts: the knob-table validator. Only the test
 // runs it (the built-in table is checked there), so it stays out of production.
-import { COLOR_RE } from "./themes/manifest";
+import { COLOR_RE } from "./prefs/themes/manifest";
 import { renderEnglish, type Msg } from "./i18n";
-import { HEX_ALPHA_RE, HEX_RE, type KnobOption, type StyleKnob } from "./styleKnobs";
+import { HEX_ALPHA_RE, HEX_RE, type KnobOption, type StyleKnob } from "./prefs/styleKnobs";
 
 // --- table validation -------------------------------------------------------
 

@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { writeGraphSignal } from "./graphPreferences";
+import { writeGraphSignal } from "./prefs/state";
 import type { GraphConfig } from "./types";
 
 // Task workflow from config.edn (:preferred-workflow): every editor surface

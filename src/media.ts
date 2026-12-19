@@ -3,7 +3,7 @@
 // insert paths (paste / file-picker) and the renderer agree on what counts as
 // image vs video vs audio.
 
-import { assetNameFormat } from "./assetSettings";
+import { assetNameFormat } from "./prefs/state";
 import type { Format } from "./types";
 
 import { journalClock } from "./journal";
