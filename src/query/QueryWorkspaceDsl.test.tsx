@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";
 import type { PaneRouter } from "../navigation/router";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });

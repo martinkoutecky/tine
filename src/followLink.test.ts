@@ -1,8 +1,8 @@
 import { fromRow } from "./names";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
+import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./navigation";
 import { current as currentRouter } from "./navigation";
-import * as navigation from "./navigation";
+import * as navigation from "./navigation/open";
 import { backend } from "./backend";
 import { setToasts, toasts } from "./toasts";
 import { setFileNameFormat } from "./render/pageRefs";

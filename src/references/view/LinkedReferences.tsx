@@ -27,7 +27,7 @@ import { bindOutlineSelection, createCollapsedRevision, createOutlineOwner, regi
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
 import { StaleReferenceCount } from "./StaleReferenceCount";
-import { trackViewportAnchor } from "../../scrollContainer";
+import { trackViewportAnchor } from "../../navigation/leaf";
 import { pref, updatePref } from "../../prefs";
 
 // One identity fold for chips, filters and group merging: the old private `norm`

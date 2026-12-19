@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { batchViewportChanges, cachedScrollContainer, preserveAboveViewport, scrollContainer, trackViewportAnchor } from "./scrollContainer";
+import { batchViewportChanges, cachedScrollContainer, preserveAboveViewport, scrollContainer, trackViewportAnchor } from "./navigation/scrollContainer";
 import { observeNear, resetNearObserverForTests } from "./lazyObserve";
 import { createSignal, createRoot } from "solid-js";
 import { render } from "solid-js/web";

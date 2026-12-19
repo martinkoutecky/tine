@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::endpoint::{busy, After, Endpoint, Gate, Handler, YieldRequest};
 use crate::lock::OwnerLock;
 use crate::namespace::{GraphPaths, Namespace};
-use crate::wire::{ok, Drafts, ErrorBody, Hello, Request, PROTOCOL};
+use crate::wire::{status_payload, Drafts, ErrorBody, Hello, Request, PROTOCOL};
 use crate::{Answer, OwnerError};
 
 /// A held lease. Field order is drop order (§3.2): the endpoint closes
@@ -124,7 +124,7 @@ impl Lease {
         self.endpoint_error.as_ref()
     }
 
-    pub fn seal(&self, except: Option<u64>) {
+    pub(crate) fn seal(&self, except: Option<u64>) {
         if let Some(endpoint) = &self.endpoint {
             endpoint.seal(except);
         }
@@ -157,7 +157,7 @@ impl Handler for AppOwner {
         request: &Request,
         _yielder: &mut YieldRequest,
     ) -> (Result<Value, ErrorBody>, After) {
-        if request.verb == "owner.yield" {
+        if request.verb == crate::verbs::Verb::OwnerYield.name() {
             let mut body = ErrorBody::new(
                 "refused",
                 "the graph is open in the Tine app, which stays its owner",
@@ -179,16 +179,7 @@ impl Handler for AppOwner {
     }
 
     fn status(&self, gate: &Gate) -> Value {
-        ok(
-            "status",
-            json!({
-                "owner": "app",
-                "graph": self.root.display().to_string(),
-                "pid": std::process::id(),
-                "version": env!("CARGO_PKG_VERSION"),
-                "state": gate.state(),
-            }),
-        )
+        status_payload("app", &self.root, gate.state())
     }
 }
 

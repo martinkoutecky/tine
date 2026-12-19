@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openJournalsFromClick } from "./navigation/journalsNavigation";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import { tabRoute } from "./navigation/router";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
 import { journalClock, journalTitle } from "./journal";
 
 const viewport = vi.hoisted(() => ({ singlePane: false }));
-vi.mock("./viewportClass", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./viewportClass")>()),
+vi.mock("./navigation/viewportClass", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./navigation/viewportClass")>()),
   isSinglePaneShell: () => viewport.singlePane,
 }));
 

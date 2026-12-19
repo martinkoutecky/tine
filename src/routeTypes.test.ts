@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromFile as file, fromRow } from "./names";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/routeTypes";
 
 if (false) {
   // @ts-expect-error A file target requires a path.

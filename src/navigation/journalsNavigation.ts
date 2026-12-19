@@ -8,7 +8,7 @@ import { reportUiFailure } from "../uiFailure";
 import { captureTyping } from "../editorController";
 import { t } from "../i18n";
 import { fromRow } from "../names";
-import { journalFeedDestination, selectedJournalDay, type DayDestination } from "../routeTypes";
+import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./routeTypes";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
 export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {

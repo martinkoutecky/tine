@@ -7,7 +7,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";
 import type { PaneRouter } from "../navigation/router";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
 import type { QuerySubscription } from "./querySubscription";
 import { beginResultsChange } from "../queryResultsEpoch";

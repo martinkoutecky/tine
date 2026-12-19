@@ -12,7 +12,7 @@ import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { fromRow } from "../names";
 import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, openBlockInSidebar, rightSidebar, setRightSidebar, type SidebarItem } from "../ui";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import * as ui from "../ui";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
 import { current, open } from "../navigation";

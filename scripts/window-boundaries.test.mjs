@@ -100,25 +100,31 @@ test("src/prefs is entered through its doors only, keeps its storage leaf pure, 
   ]);
 });
 
-test("src/navigation is entered through its index only", () => {
+test("src/navigation is entered through its doors only, and its leaf stays clean", () => {
   const navigation = {
+    "src/windowRealm.ts": "export const w = 1;\n",
+    "src/ui.ts": "export const ui = 1;\n",
     "src/navigation/index.ts": 'export { open } from "./open";\n',
-    "src/navigation/views.ts": 'export { Dialog } from "./Dialog";\n',
+    "src/navigation/leaf.ts": 'export { route } from "./routeTypes";\n',
+    "src/navigation/views.ts": 'export { Dialog } from "./Dialog";\nexport { view } from "./inside";\n',
     "src/navigation/Dialog.tsx": "export const Dialog = () => null;\n",
+    "src/navigation/routeTypes.ts": 'import { w } from "../windowRealm";\nexport const route = w;\n',
     "src/navigation/open.ts": "export const open = 1;\n",
-    "src/navigation/inside.ts": 'import { open } from "./open";\nexport const y = open;\n',
+    "src/navigation/inside.ts": 'import { open } from "./open";\nexport const view = open;\n',
     "src/navigation/navigation.test.ts": 'import { open } from "./open";\nexport const t = open;\n',
-    "src/site.ts": 'import { open } from "./navigation";\nimport { Dialog } from "./navigation/views";\nexport const z = [open, Dialog];\n',
+    "src/site.ts": 'import { open } from "./navigation";\nimport { route } from "./navigation/leaf";\nimport { Dialog, view } from "./navigation/views";\nexport const z = [open, route, Dialog, view];\n',
     "src/deep.test.ts": 'export { open } from "./navigation/open";\n',
   };
   assert.deepEqual(violations(navigation), []);
   assert.deepEqual(violations({
     ...navigation,
+    "src/navigation/routeTypes.ts": 'import { ui } from "../ui";\nexport const route = ui;\n',
     "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport { Dialog } from "./navigation/Dialog";\nexport type O = typeof open;\n',
   }), [
     "navigation-index-only: src/deep.ts -> src/navigation/Dialog.tsx",
     "navigation-index-only: src/deep.ts -> src/navigation/inside.ts",
     "navigation-index-only: src/deep.ts -> src/navigation/open.ts",
+    "navigation-leaf-clean: src/navigation/routeTypes.ts -> src/ui.ts",
   ]);
 });
 

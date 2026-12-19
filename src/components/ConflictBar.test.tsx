@@ -5,13 +5,13 @@ import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../d
 import { backend } from "../backend";
 import { endEdit } from "../editorController";
 import { current } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import type { PageTarget } from "../navigation/leaf";
 import { bindTestHost, mailPage } from "../document/host/wiring.test.support";
 import { baseRevFor } from "../document/host/wiring";
 import { conflictedInHost, openAsLoaded, openInHost, reportConflict } from "./hostConflict.test.support";
 import { conflictReviewRequest } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
-import { ConflictQueueBadge } from "./Sidebar";
+import { ConflictQueueBadge } from "../navigation/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 
 let host: HTMLDivElement;

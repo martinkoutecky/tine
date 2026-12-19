@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { installMainViewportLayout } from "../viewportClass";
+import { installMainViewportLayout } from "../navigation/leaf";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry } from "../types";
@@ -11,7 +11,7 @@ import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { bumpGraphEpoch } from "../graphSession";
-import { Sidebar, type GraphNavigationActions } from "./Sidebar";
+import { Sidebar, type GraphNavigationActions } from "../navigation/Sidebar";
 import { current as currentRouter } from "../navigation";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };

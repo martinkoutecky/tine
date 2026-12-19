@@ -9,7 +9,7 @@ import { journalTitle, localDayKey } from "../journal";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { endEdit } from "../editorController";
 import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
-import { PaneContext } from "../paneContext";
+import { PaneContext } from "../navigation/paneContext";
 import type { PageRead } from "../types";
 import { changeCommentsInPopup } from "../comments/commentMarginPref";
 import { openCommentThread } from "../tests/commentEntry";

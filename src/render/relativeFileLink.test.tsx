@@ -9,7 +9,7 @@ import * as panes from "../navigation/panes";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { PageView } from "../components/Page";
-import { RightSidebar } from "../components/RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { AstBody } from "./body";
 import { applySidebarSession } from "../ui";
 import { graphMeta, setGraphMeta } from "../graphSession";

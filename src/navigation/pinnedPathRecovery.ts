@@ -3,7 +3,7 @@ import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
 import { adoptsPathRead } from "../names";
-import type { Route } from "../routeTypes";
+import type { Route } from "./routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 

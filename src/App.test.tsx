@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as tauriCore from "@tauri-apps/api/core";
 import { setToasts, toasts } from "./toasts";
 import { backend } from "./backend";
-import * as deepLinkNavigation from "./deepLinkNavigation";
+import * as deepLinkNavigation from "./navigation/deepLinkNavigation";
 import { installMobileExternalLinkHandler } from "./App";
 import { App } from "./App";
 import { render } from "solid-js/web";

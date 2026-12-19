@@ -1,4 +1,4 @@
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "./outlineViewport";
 import { elementFromPointIn, isKeyboardEventValue, requestFrame } from "../windowRealm";
 
 /** The row first in view when a route was left, and how far below the scroller's

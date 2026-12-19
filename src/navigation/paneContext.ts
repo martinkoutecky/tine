@@ -1,5 +1,5 @@
 import { createContext } from "solid-js";
-import type { PaneRouter } from "./navigation";
+import type { PaneRouter } from "./router";
 
 export interface PaneContextValue {
   paneId: string;

@@ -1,6 +1,6 @@
 import { fromRow, resolveForPlacement } from "../names";
 import { describe, expect, it, vi } from "vitest";
-import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
+import { openKnownGraph, type KnownGraphOpenDeps } from "../navigation/Sidebar";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";

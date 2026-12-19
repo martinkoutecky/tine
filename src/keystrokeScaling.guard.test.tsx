@@ -30,7 +30,7 @@ import { InPageFind } from "./references/view/InPageFind";
 import { openInPageFind, closeInPageFind, setInPageFindQuery } from "./inpageFind";
 import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
-import { RightSidebar } from "./components/RightSidebar";
+import { RightSidebar } from "./navigation/views";
 import { TodayTaskSummary } from "./references/view/TodayTaskSummary";
 import { loadSingle } from "./document/workingSet";
 import { applySidebarSession, setRightSidebar } from "./ui";

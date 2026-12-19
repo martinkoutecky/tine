@@ -1,18 +1,13 @@
 import { t as translate } from "../i18n";
 import { For, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { FloatingPortal } from "./FloatingPortal";
-import { hoverIntent } from "./hoverIntent";
-import {
-  resolveRouteBlock, routeTitle, type PaneRouter, type Tab, moveTabToPane, moveTabToSeamSplit,
-  moveTabToSplitPane, layoutHasMultiplePanes, layoutRoot, windowOfPane,
-} from "../navigation";
-import type { Route } from "../routeTypes";
+import { FloatingPortal } from "../components/FloatingPortal";
+import { hoverIntent } from "../components/hoverIntent";
+import { resolveRouteBlock, routeTitle, type PaneRouter, type Tab } from "./router";
+import { moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, layoutHasMultiplePanes, layoutRoot, windowOfPane } from "./panes";
+import type { Route } from "./routeTypes";
 import { formatForBlock, node as docNode } from "../document";
-import { BUILTIN_HIDE, type PropFormat } from "../text";
 import { EmojiText } from "../render/emoji";
-import { parseBlock, parserReady } from "../render/parse";
-import { firstBlockSourceLine } from "../render/block";
-import { inlineLabel } from "../render/inlineLabel";
+import { blockSummary } from "../render/block";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";
@@ -27,21 +22,7 @@ export function closeOffered(router: PaneRouter, t: Tab): boolean {
     && (layoutHasMultiplePanes(layoutRoot(windowId)) || windowId !== MAIN_WINDOW_ID));
 }
 
-const MAX_TITLE = 32;
 const DRAG_THRESHOLD_PX = 4;
-
-// A short, plain-text summary of a zoomed-into block, for the tab label. Drops
-// the hidden id::/collapsed:: lines, takes the first non-empty line, and reads it
-// as the PARSER does (I-12): links show their label, page refs their name, emphasis
-// and code spans their text, and a heading its title - no regex over the markup.
-export function blockSummary(raw: string, format: PropFormat, truncate = true): string {
-  const line = firstBlockSourceLine(raw, format, BUILTIN_HIDE);
-  const first = line && parserReady() ? parseBlock(line, format === "org")[0] : undefined;
-  const text = first && "inline" in first && Array.isArray(first.inline) ? inlineLabel(first.inline, "bare") : line;
-  const marker = first && "marker" in first && first.marker ? `${first.marker} ` : "";
-  const plain = (marker + text).replace(/\s+/g, " ").trim();
-  return truncate && plain.length > MAX_TITLE ? plain.slice(0, MAX_TITLE - 1).trimEnd() + "…" : plain;
-}
 
 // The loaded block a zoomed tab shows. A restored (position-saved) zoom has no
 // trustworthy key until its page loads, so it resolves by position.

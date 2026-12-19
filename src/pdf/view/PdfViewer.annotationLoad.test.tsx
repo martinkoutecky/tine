@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../backend";
 import { activatePdfOwnership, resetPdfOwnershipForTest, retirePdfOwnership, type PdfOwnership } from "../pdfOwnership";
 import { makePdfRoute } from "../../navigation/router";
-import type { PdfRoute } from "../../routeTypes";
+import type { PdfRoute } from "../../navigation/routeTypes";
 import { setToasts, toasts } from "../../toasts";
 import { KeyedPdfViewer } from "./KeyedPdfViewer";
 

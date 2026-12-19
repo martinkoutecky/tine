@@ -1864,7 +1864,7 @@ note = "Private bounded owner startup log only. ReOpenFile obtains truncate righ
 mutations = ".set_len=1"
 
 [[site]]
-file = "src-tauri/src/owner/serve.rs"
+file = "crates/tine-owner/src/serve.rs"
 fn = "bound_log"
 domain = "app"
 guard = ""
@@ -1874,7 +1874,7 @@ note = "Bounds the private owner subprocess log (disposable diagnostics)."
 mutations = ".set_len=1"
 
 [[site]]
-file = "src-tauri/src/owner/terminal.rs"
+file = "crates/tine-owner/src/terminal.rs"
 fn = "print"
 domain = "primitive"
 guard = ""

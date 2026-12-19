@@ -23,16 +23,16 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tine_store::{PageHost, Store};
 
-use super::serve::ServeOwner;
-use super::terminal::{error_json, error_text, exit_code, render, serve_exit, EXIT_CODES};
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::client::dial;
 use tine_owner::endpoint::Gate;
 use tine_owner::lease::{hello, Claimed};
 use tine_owner::lock::OwnerLock;
 use tine_owner::namespace::GraphPaths;
+use tine_owner::serve::ServeOwner;
+use tine_owner::terminal::{error_json, error_text, exit_code, serve_exit, EXIT_CODES};
 use tine_owner::verbs::{Diag, PREVIEW_NODES};
-use tine_owner::wire::{Drafts, ErrorBody, Request};
+use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 
 const UUID: &str = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
 const BIG_UUID: &str = "c20ad4d7-6fe9-4b9a-8c64-5a0a1b2c3d4e";
@@ -650,7 +650,7 @@ fn the_contract_outline_example_is_the_real_output() {
     let fixture = Fixture::new();
     let page = fixture.ok("page.show", json!({ "name": "a" }));
     let mut text = String::new();
-    render(&page, &mut text);
+    tine_owner::terminal::render(&page, &mut text, super::english_shell_text);
     let example = section("The text outline")
         .into_iter()
         .skip_while(|l| !l.starts_with("```"))
@@ -695,7 +695,7 @@ fn text_of(payload: &Value) -> String {
     let mut payload = payload.clone();
     strip(&mut payload);
     let mut out = String::new();
-    render(&payload, &mut out);
+    tine_owner::terminal::render(&payload, &mut out, super::english_shell_text);
     out
 }
 
@@ -704,7 +704,7 @@ fn a_page_read_prints_each_blocks_handle() {
     let fixture = Fixture::new();
     let page = fixture.ok("page.show", json!({ "name": "a" }));
     let mut text = String::new();
-    render(&page, &mut text);
+    tine_owner::terminal::render(&page, &mut text, super::english_shell_text);
     for (line, handle) in [
         (
             text.lines().nth(2).unwrap(),
@@ -767,7 +767,7 @@ fn query_ab(f: &Fixture) -> Value {
 }
 
 fn current_page_fixture(_: &Fixture) -> Value {
-    super::window::CurrentPage::CurrentPage {
+    CurrentPage::CurrentPage {
         name: "Notes".into(),
         url: "tine://page/Notes".into(),
         block_url: None,
@@ -780,7 +780,7 @@ const DISCLOSURES: &[Disclosure] = &[
         section: "page.current",
         field: "reason",
         base: current_page_fixture,
-        on: |p| *p = super::window::CurrentPage::absent().payload(),
+        on: |p| *p = CurrentPage::absent().payload(),
         words: &["no-focused-window"],
     },
     Disclosure {
@@ -1062,7 +1062,7 @@ fn an_ambiguous_name_and_a_query_that_does_not_parse_say_what_the_json_says() {
 
 #[test]
 fn tine_serve_exits_5_for_its_typed_startup_errors_and_0_for_a_clean_stop() {
-    use super::serve::ServeFailure;
+    use tine_owner::serve::ServeFailure;
     assert_eq!(serve_exit(Ok(())), 0);
     for error in [
         tine_owner::OwnerError::Lock("the lock call failed".into()),
@@ -1078,7 +1078,11 @@ fn tine_serve_exits_5_for_its_typed_startup_errors_and_0_for_a_clean_stop() {
         "owner-lock: looks like a code but is not one",
         "no app data directory for crash drafts",
     ] {
-        assert_eq!(serve_exit(Err(message.into())), 1, "{message}");
+        assert_eq!(
+            serve_exit(Err(ServeFailure::Other(message.into()))),
+            1,
+            "{message}"
+        );
     }
 }
 

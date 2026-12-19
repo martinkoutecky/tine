@@ -1,6 +1,6 @@
-import type { JournalDayAnswer, PageKind, PageRead } from "./types";
-import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import type { BrandedPageTarget, NamedPageLocation } from "./names";
+import type { JournalDayAnswer, PageKind, PageRead } from "../types";
+import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "../query";
+import type { BrandedPageTarget, NamedPageLocation } from "../names";
 
 declare const selectedDay: unique symbol;
 
@@ -20,7 +20,7 @@ export type PageLocation = NamedPageLocation | DayDestination;
 export type PageTarget = BrandedPageTarget;
 
 /** The served claims, after a miss. Ordinary drafts remain pathless. */
-export function writtenProposal([name, path, day]: NonNullable<import("./ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
+export function writtenProposal([name, path, day]: NonNullable<import("../ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
   return day === null
     ? ({ name, pageKind: "page" } as BrandedPageTarget)
     : dayDestination(name, "journal", path, day, true);

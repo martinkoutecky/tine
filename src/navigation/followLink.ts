@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg } from "../i18n";
 // GH #274: open the link at the caret without reaching for the mouse.
 //
 // OG bindings this reproduces (`frontend/modules/shortcut/config.cljs`):
@@ -9,19 +9,19 @@ import { msg } from "./i18n";
 // `thingatpt.cljs`. This module is only the dispatch: what to DO with what was
 // found, and how to read the caret out of the live editor.
 
-import { nearestLink, type NearestLink } from "./editor/nearestLink";
-import { node as docNode, pageByName } from "./document";
-import { editingId } from "./editorController";
-import type { Format } from "./render/ast";
-import { open } from "./navigation";
-import { fromRow } from "./names";
-import { pushToast } from "./toasts";
-import { openOutboundLink } from "./render/ExternalLink";
-import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
-import { readOwned } from "./owned";
-import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { activeElement, isElementTag } from "./windowRealm";
-import { focusedEditorCommandBridge } from "./actions";
+import { nearestLink, type NearestLink } from "../editor/nearestLink";
+import { node as docNode, pageByName } from "../document";
+import { editingId } from "../editorController";
+import type { Format } from "../render/ast";
+import { open } from "./open";
+import { fromRow } from "../names";
+import { pushToast } from "../toasts";
+import { openOutboundLink } from "../render/ExternalLink";
+import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
+import { readOwned } from "../owned";
+import { focusedSurfaceOwner } from "../actions/focusedSurface";
+import { activeElement, isElementTag } from "../windowRealm";
+import { focusedEditorCommandBridge } from "../actions";
 
 type CaretContext = { text: string; caret: number; format: Format };
 

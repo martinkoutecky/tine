@@ -1,6 +1,6 @@
 import type { PaneRouter, open } from "./navigation";
 import { fromFile as file, fromRow } from "./names";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/leaf";
 import type { Backend } from "./backend";
 
 export type PublishedPermalinkTarget =

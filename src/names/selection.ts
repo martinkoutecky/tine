@@ -1,7 +1,7 @@
 import { absentLinkIsJournal } from "../journal";
 import { resolveName } from "../nameIndex";
 import { resolvedTarget } from "../pageIndex";
-import type { Route } from "../routeTypes";
+import type { Route } from "../navigation/leaf";
 import type { PageKind, PageRead } from "../types";
 import { canonicalDisplay, canonicalLink, isGuide, ownerFileOf } from "./inventory";
 import type {

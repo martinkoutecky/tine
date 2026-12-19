@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
-import { openTineLink } from "./deepLinkNavigation";
+import { openTineLink } from "./navigation/deepLinkNavigation";
 import type { LinkTarget } from "./ipc.gen";
 import { copyTineLink } from "./actions/blockLinkCopy";
 import { pageLink, blockLink } from "./navigation/deepLinks";

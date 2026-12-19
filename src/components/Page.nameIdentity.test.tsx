@@ -16,7 +16,7 @@ import { setToasts } from "../toasts";
 import type { PageRead, Served } from "../types";
 import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
 import { PageView } from "./Page";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 
 const page = (name: string, id: string, raw: string, kind: PageRead["kind"] = "page"): PageRead => ({
   name, title: name, id, kind, rev: id, pre_block: null,

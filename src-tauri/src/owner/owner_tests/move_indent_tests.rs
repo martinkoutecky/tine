@@ -105,7 +105,11 @@ pub(super) fn shallower_move_transcripts() -> Vec<Value> {
                             failures.push(format!("{name}: expected {expected:?}, got {after:?}"));
                         }
                         let mut text = String::new();
-                        render(&reply, &mut text);
+                        tine_owner::terminal::render(
+                            &reply,
+                            &mut text,
+                            crate::owner::english_shell_text,
+                        );
                         transcripts.push(json!({"case": name, "command": cli_command("block.move", &args), "request": {"verb": "block.move", "args": args}, "input": input, "text": text, "json": reply, "exit": 0, "after": after}));
                         drop(graph);
                     }
@@ -123,7 +127,7 @@ pub(super) fn shallower_move_transcripts() -> Vec<Value> {
         let after = std::fs::read_to_string(path).unwrap();
         assert_eq!(after, input.replacen("root", "root!", 1));
         let mut text = String::new();
-        render(&reply, &mut text);
+        tine_owner::terminal::render(&reply, &mut text, crate::owner::english_shell_text);
         transcripts.push(json!({"case": format!("md-mixed-prefix-{}-edit-neighbor", if newline == "\n" { "lf" } else { "crlf" }), "command": cli_command("block.edit", &args), "request": {"verb": "block.edit", "args": args}, "input": input, "text": text, "json": reply, "exit": 0, "after": after}));
     }
     assert_eq!(transcripts.len(), 66);

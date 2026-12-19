@@ -9,7 +9,7 @@ import { EmojiText } from "../render/emoji";
 import { pushToast } from "../toasts";
 import { hoverIntent } from "./hoverIntent";
 import { useOwnerWindow, listen } from "../windowRealm";
-import { mobileDrawerMode } from "../viewportClass";
+import { mobileDrawerMode } from "../navigation/leaf";
 import { sidebarOpen } from "../ui";
 import {
   activeWorkspaceId,

@@ -15,7 +15,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { loadedDayDestination, type PageTarget } from "../routeTypes";
+import { loadedDayDestination, type PageTarget } from "../navigation/leaf";
 import { backend } from "../backend";
 import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";

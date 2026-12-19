@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Route } from "./routeTypes";
+import type { Route } from "./navigation/routeTypes";
 
 const state = vi.hoisted(() => ({
   focused: true, window: "main", route: { kind: "page", name: "日本 / A?#%", pageKind: "page" } as Route,

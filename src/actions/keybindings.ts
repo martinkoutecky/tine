@@ -25,7 +25,7 @@ import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutRoot, moveActiveTabInDirection, splitPane,
   togglePaneMaximize, installMouseHistory, routedPage,
-  openTodayInSidebar, requestAppQuit,
+  openTodayInSidebar, requestAppQuit, followLinkUnderCaret, openLinkUnderCaretInSidebar, goHome,
 } from "../navigation";
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
@@ -43,13 +43,11 @@ import { bindingAlternatives } from "./shortcutBindings";
 import { nearestPaneInDirection, readingOrderPanes, type PaneDirection } from "./paneSelect";
 import { editingId } from "../editorController";
 import { releaseHeldHandoffKey } from "../editor/renderedSelectionDelete";
-import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "../followLink";
 import { openInPageFind } from "../inpageFind";
 import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
 import { openGuide } from "../guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "../references";
 import { installPlainPasteMenu } from "../editor/plainPasteMenu";
-import { goHome } from "../homePage";
 import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, pluginManager, type OwnedPluginBlockSnapshot } from "../plugins";
 

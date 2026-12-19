@@ -10,15 +10,15 @@ import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
-import { PaneContext } from "../paneContext";
-import type { Route } from "../routeTypes";
+import { PaneContext } from "../navigation";
+import type { Route } from "../navigation/leaf";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../navigation/session";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { SurfaceContext } from "../render/BlockView";
 import { PageView } from "./Page";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });
