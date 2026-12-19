@@ -3,11 +3,11 @@
 use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
-use tine_core::query::atom::ParseConfig;
+use tine_base::property_key::fold_property_key;
+use tine_config::ParseConfig;
 use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
 use tine_text::doc::{DocBlock, Document};
-use tine_text::property_keys::fold_property_key;
 use tine_text::BlockId;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
@@ -32,7 +32,7 @@ pub enum QuerySubscription {
         /// Query source without outer macro delimiters.
         source: String,
         /// The same wire dialect supplied to query_parse.
-        dialect: tine_core::query::wire_parse::QueryTextDialect,
+        dialect: tine_query::wire_parse::QueryTextDialect,
     },
     /// Both families of a friendly Search tab, using execution's text plan.
     Search {
@@ -124,7 +124,12 @@ impl QueryTarget {
         match request {
             QuerySubscription::Query { query, context } => {
                 let today = tine_config::date::JournalDate::today();
-                let resolved = tine_query::resolve_for_execution(query, context, today);
+                let resolved = tine_query::resolve_for_execution(
+                    query,
+                    context,
+                    today,
+                    graph.journal_format(),
+                );
                 (!resolved.query().is_invalid()).then(|| {
                     crate::query::exec::plan(
                         graph,
@@ -137,11 +142,11 @@ impl QueryTarget {
             }
             QuerySubscription::Source { source, dialect } => {
                 let parsed = graph.with_pages(|pages| {
-                    tine_core::query::wire_parse::parse_query_pair(
+                    tine_query::wire_parse::parse_query_pair(
                         source,
                         *dialect,
                         &[],
-                        &graph.query_index().registry(pages),
+                        &*graph.query_index().registry(pages),
                     )
                 });
                 Self::plan(
@@ -590,7 +595,7 @@ impl Snapshot {
                 .any(|graph| graph.alias_edges().neighbors(&key).next().is_some());
             // A fileless day is a virtual journal: a day, not a journal file.
             let day = entry.kind == PageKind::Journal
-                || self.journal_format.parse_stem(&entry.name).is_some();
+                || self.journal_format.parse_written(&entry.name).is_some();
             let journal = entry.kind == PageKind::Journal && entry.rel_path.is_some();
             if day {
                 day_keys.push(key.clone());
@@ -715,7 +720,7 @@ impl Snapshot {
             // namespace ancestors. Backlinks exclude self; keep these keys
             // separate so typing in P does not refresh P's reference sections.
             for graph in [&old.graph, &self.graph] {
-                for name in tine_core::refs::namespace_refs(&entry.name) {
+                for name in tine_names::refs::namespace_refs(&entry.name) {
                     summary
                         .tag_table_to
                         .extend(crate::query::reference_invalidation_names(graph, &name));
@@ -813,7 +818,7 @@ impl Snapshot {
         summary.days |= summary
             .links_to
             .iter()
-            .any(|name| self.journal_format.parse_stem(name).is_some());
+            .any(|name| self.journal_format.parse_written(name).is_some());
         summary
     }
 }

@@ -14,8 +14,9 @@
 use crate::block_regions::{self, BlockRegions};
 use serde::{Deserialize, Serialize};
 
-use crate::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
+use crate::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
 use crate::tine_keys::{AUTHOR, COMMENT_QUOTE, COMMENT_QUOTE_PREFIX, COMMENT_QUOTE_SUFFIX};
+use tine_base::property_key::fold_property_key;
 const COMMENT_HIDDEN: [&str; 4] = [
     COMMENT_QUOTE,
     COMMENT_QUOTE_PREFIX,
@@ -797,17 +798,6 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
         return Some(visible.to_string());
     }
     append_in_markdown_group(visible, hidden, regions, region)
-}
-
-/// Place a new Markdown fold row without regrouping any of the authored rows.
-pub(crate) fn append_markdown_property(raw: &str, row: &str, regions: &BlockRegions) -> String {
-    regions
-        .properties
-        .iter()
-        .find(|p| p.primary)
-        .and_then(|p| append_in_markdown_group(raw, row, regions, p.region))
-        .or_else(|| before_properties_drawer(raw, row, regions))
-        .unwrap_or_else(|| markdown_property_without_group(raw, row))
 }
 
 fn markdown_property_without_group(visible: &str, hidden: &str) -> String {

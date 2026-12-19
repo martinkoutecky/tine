@@ -201,8 +201,8 @@ async function loadHarness(
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
   vi.doMock("./pageIndex", () => ({ resetPageIndex, linkTarget: (name: string) => ({ name, kind: "page" }) }));
-  vi.doMock("./plugins/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
-  vi.doMock("./themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
+  vi.doMock("./prefs/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
+  vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
   vi.doMock("./platform", () => ({ isMobile: () => platform !== "desktop", platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
@@ -472,7 +472,7 @@ describe("GH #621 graph name prompt flow", () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android", namePrompt: true });
     h.api.suggestGraphName.mockResolvedValue("notes-3");
     const { render } = await import("solid-js/web");
-    const { GraphNamePrompt } = await import("./render/GraphNamePrompt");
+    const { GraphNamePrompt } = await import("./components/GraphNamePrompt");
     const host = document.createElement("div"); document.body.append(host);
     const dispose = render(() => <GraphNamePrompt />, host);
     try {
@@ -491,7 +491,7 @@ describe("GH #621 graph name prompt flow", () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { namePrompt: true });
     h.api.createGraph.mockRejectedValueOnce(new Error("Folder is not empty; choose another name."));
     const { render } = await import("solid-js/web");
-    const { GraphNamePrompt } = await import("./render/GraphNamePrompt");
+    const { GraphNamePrompt } = await import("./components/GraphNamePrompt");
     const host = document.createElement("div"); document.body.append(host);
     const dispose = render(() => <GraphNamePrompt />, host);
     try {

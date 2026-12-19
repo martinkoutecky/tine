@@ -217,6 +217,38 @@ fn initial_setup_refuses_a_nonempty_remote_and_can_keep_only_local_history() {
     );
 }
 
+fn publish_tree(f: &Fixture, entries: &[(&str, &[u8])]) {
+    let mut builder = git2::build::TreeUpdateBuilder::new();
+    for (name, bytes) in entries {
+        let blob = f.repo.blob(bytes).unwrap();
+        builder.upsert(*name, blob, git2::FileMode::Blob);
+    }
+    let empty = f.repo.treebuilder(None).unwrap().write().unwrap();
+    let tree = f
+        .repo
+        .find_tree(
+            builder
+                .create_updated(&f.repo, &f.repo.find_tree(empty).unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+    let signature = Signature::now("Fixture", "fixture@example.invalid").unwrap();
+    let oid = f
+        .repo
+        .commit(None, &signature, &signature, "fixture tree", &tree, &[])
+        .unwrap();
+    f.repo
+        .reference("refs/heads/main", oid, true, "fixture")
+        .unwrap();
+    let mut remote = f
+        .bare
+        .remote_anonymous(&reqwest::Url::from_file_path(&f.root).unwrap().to_string())
+        .unwrap();
+    remote
+        .fetch(&["+refs/heads/main:refs/heads/main"], None, None)
+        .unwrap();
+}
+
 #[test]
 fn clone_refuses_folding_tree_before_checkout_including_directories_and_nfc() {
     for names in [
@@ -227,36 +259,8 @@ fn clone_refuses_folding_tree_before_checkout_including_directories_and_nfc() {
         let f = Fixture::new();
         // Build the colliding tree in memory, so the fixture also runs on a
         // folding host. No reliance on the host representing both names.
-        let blob = f.repo.blob(b"- name\n").unwrap();
-        let mut builder = git2::build::TreeUpdateBuilder::new();
-        for name in names {
-            builder.upsert(name, blob, git2::FileMode::Blob);
-        }
-        let empty = f.repo.treebuilder(None).unwrap().write().unwrap();
-        let tree = f
-            .repo
-            .find_tree(
-                builder
-                    .create_updated(&f.repo, &f.repo.find_tree(empty).unwrap())
-                    .unwrap(),
-            )
-            .unwrap();
-        let signature = Signature::now("Fixture", "fixture@example.invalid").unwrap();
-        let oid = f
-            .repo
-            .commit(None, &signature, &signature, "colliding names", &tree, &[])
-            .unwrap();
-        f.repo
-            .reference("refs/heads/main", oid, true, "fixture")
-            .unwrap();
-        // Publish objects to a new bare remote through libgit2's local fetch.
-        let mut remote = f
-            .bare
-            .remote_anonymous(&reqwest::Url::from_file_path(&f.root).unwrap().to_string())
-            .unwrap();
-        remote
-            .fetch(&["+refs/heads/main:refs/heads/main"], None, None)
-            .unwrap();
+        let entries: Vec<_> = names.iter().map(|n| (*n, &b"- name\n"[..])).collect();
+        publish_tree(&f, &entries);
         let root = f._dir.path().join("cloned");
         let result = operation().clone_on_volume(&f.url, &root, Some(true));
         assert!(
@@ -273,6 +277,95 @@ fn clone_refuses_folding_tree_before_checkout_including_directories_and_nfc() {
             Outcome::UpToDate
         );
         assert_eq!(fs::read(root.join("pages/a.md")).unwrap(), b"- base\n");
+    }
+}
+
+#[test]
+fn clone_preflight_always_folds_on_android_ios_and_macos() {
+    use tine_files::destination_alias::{with_case_probe, with_target_os};
+
+    let colliding = [
+        [("A.md", &b"- upper\n"[..]), ("a.md", &b"- lower\n"[..])],
+        [("É.md", &b"- nfc\n"[..]), ("E\u{301}.md", &b"- nfd\n"[..])],
+        [
+            ("Folder/a.md", &b"- a\n"[..]),
+            ("folder/b.md", &b"- b\n"[..]),
+        ],
+    ];
+    for os in ["android", "ios", "macos", "other"] {
+        for entries in colliding {
+            let f = Fixture::new();
+            publish_tree(&f, &entries);
+            let root = f._dir.path().join("cloned");
+            // Even when the single-entry `.git` probe reports non-folding
+            // (e.g. Android app-private storage, a missed Android shared-storage
+            // probe, or case-sensitive Apple APFS), production `clone_graph`
+            // must fold and refuse before checkout.
+            let result = with_target_os(os, || {
+                with_case_probe(|_| false, || operation().clone_graph(&f.url, &root))
+            });
+            assert!(
+                matches!(&result, Outcome::Refused(m) if m.contains("Unicode normalization")),
+                "{os} {entries:?}: {result:?}"
+            );
+            assert!(
+                !root.exists(),
+                "{os}: a refused clone must remove its new folder"
+            );
+        }
+        let clean = Fixture::new();
+        let root = clean._dir.path().join("cloned-clean");
+        let ok = with_target_os(os, || {
+            with_case_probe(|_| false, || operation().clone_graph(&clean.url, &root))
+        });
+        assert_eq!(ok, Outcome::UpToDate, "{os}: clean clone must succeed");
+    }
+}
+
+#[test]
+fn clone_preflight_follows_volume_probe_on_linux_and_windows() {
+    use tine_files::destination_alias::{with_case_probe, with_target_os, NamePolicy};
+
+    let twins = [("A.md", &b"- upper\n"[..]), ("a.md", &b"- lower\n"[..])];
+    let probe_dir = tempdir();
+    fs::write(probe_dir.path().join("probe"), b"").unwrap();
+    let host_is_exact = NamePolicy::probe(probe_dir.path()) == NamePolicy::Exact;
+
+    for os in ["linux", "windows"] {
+        // Folding probe refuses before checkout on every host.
+        let f = Fixture::new();
+        publish_tree(&f, &twins);
+        let root = f._dir.path().join("cloned-folding");
+        let refused = with_target_os(os, || {
+            with_case_probe(|_| true, || operation().clone_graph(&f.url, &root))
+        });
+        assert!(
+            matches!(&refused, Outcome::Refused(m) if m.contains("Unicode normalization")),
+            "{os} folding: {refused:?}"
+        );
+        assert!(!root.exists());
+
+        // Non-folding probe accepts and checks out both files when the host FS
+        // can represent both spellings.
+        if host_is_exact {
+            let root = f._dir.path().join("cloned-exact");
+            let accepted = with_target_os(os, || {
+                with_case_probe(|_| false, || operation().clone_graph(&f.url, &root))
+            });
+            assert_eq!(accepted, Outcome::UpToDate, "{os} exact");
+            assert_eq!(fs::read(root.join("A.md")).unwrap(), b"- upper\n");
+            assert_eq!(fs::read(root.join("a.md")).unwrap(), b"- lower\n");
+        }
+    }
+
+    // Exercise the real unmocked `.git` probe on a case-sensitive Linux host.
+    if cfg!(target_os = "linux") && host_is_exact {
+        let f = Fixture::new();
+        publish_tree(&f, &twins);
+        let root = f._dir.path().join("cloned-real-probe");
+        assert_eq!(operation().clone_graph(&f.url, &root), Outcome::UpToDate);
+        assert_eq!(fs::read(root.join("A.md")).unwrap(), b"- upper\n");
+        assert_eq!(fs::read(root.join("a.md")).unwrap(), b"- lower\n");
     }
 }
 

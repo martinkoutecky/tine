@@ -1,11 +1,10 @@
 //! Match projected reference evidence against page names without reparsing the block.
 
 use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
-use crate::refs;
 use std::ops::Range;
 use std::sync::OnceLock;
-use tine_names::page_key;
-use tine_text::property_keys::fold_property_key;
+use tine_base::property_key::fold_property_key;
+use tine_names::{page_key, refs};
 use tine_text::reference_evidence::{ProjectedPageRef, ReferenceSource};
 
 mod plain_match;
@@ -132,7 +131,7 @@ pub fn occurrence_constructions() -> usize {
 pub enum ReferenceTarget<'a> {
     /// A normalized page key (`tine_names::page_key`).
     PageKey(&'a str),
-    /// A property-key fold (`tine_text::property_keys::fold_property_key`) of a page name.
+    /// A property-key fold (`tine_base::property_key::fold_property_key`) of a page name.
     PropertyKey(&'a str),
 }
 
@@ -147,7 +146,7 @@ pub fn visit_reference_targets(
     if reference.rule == "explicit_property_key" {
         return property_page_key_enabled(config, &reference.name)
             && visit(ReferenceTarget::PropertyKey(
-                &tine_text::property_keys::fold_property_key(&reference.name),
+                &tine_base::property_key::fold_property_key(&reference.name),
             ));
     }
     let key = tine_names::page_key(&reference.name);
@@ -171,7 +170,7 @@ fn projected_reference_matches(
     visit_reference_targets(reference, config, |target| match target {
         ReferenceTarget::PropertyKey(folded) => names_norm
             .iter()
-            .any(|name| tine_text::property_keys::fold_property_key(name) == folded),
+            .any(|name| tine_base::property_key::fold_property_key(name) == folded),
         ReferenceTarget::PageKey(key) => names_norm.iter().any(|name| name == key),
     })
 }

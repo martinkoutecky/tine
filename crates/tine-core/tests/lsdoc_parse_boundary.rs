@@ -38,10 +38,6 @@ const EXEMPT: &[(&str, &str)] = &[
         "crates/tine-text/src/bound.rs",
         "the bounded boundary itself: the unframed doors and the page outline parse",
     ),
-    (
-        "crates/tine-core/src/query/conformance.rs",
-        "a #[cfg(test)] module (asserted below)",
-    ),
 ];
 
 /// Functions allowed to call lsdoc directly, by file and name, each with its
@@ -161,11 +157,6 @@ fn every_production_lsdoc_parse_goes_through_the_bounded_boundary() {
          which refuses a quote staircase before lsdoc recurses and drains too-deep \
          trees iteratively:\n{}",
         hits.join("\n")
-    );
-    let query = std::fs::read_to_string(root.join("crates/tine-core/src/query.rs")).unwrap();
-    assert!(
-        query.contains("#[cfg(test)]\nmod conformance;"),
-        "conformance.rs is exempt only while it stays a #[cfg(test)] module"
     );
 }
 

@@ -11,13 +11,13 @@ import {
   selectedThemeColors,
   selectedThemeStyle,
   selectedThemeTypography,
-} from "./themeGallery";
+} from "./prefs/themeGallery";
 import {
   applyThemeRevocations,
   installThemePackage,
   installedThemes,
   uninstallThemePackage,
-} from "./themes/manager";
+} from "./prefs/themes/manager";
 
 // Theme API 0.3 typography (GH #760): the third, independent composition role.
 

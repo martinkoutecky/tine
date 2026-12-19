@@ -246,9 +246,13 @@ fn the_pure_function_parses_and_serializes_once() {
         let (doc, opts) = parse_page(format, text, true);
         let parsed = (doc, opts.unwrap_or_default());
         let names = tine_config::FileNameFormat::TripleLowbar;
-        let observed = tine_core::cm_check::observe_parsed(&parsed.0, format, names);
+        let queries = crate::query_rename_macros();
+        let observed = tine_names::cm_check::observe_parsed(&parsed.0, format, names, queries);
         assert_eq!(work(), (1, 0), "{text:?}");
-        assert_eq!(observed, tine_core::cm_check::observe(text, format, names));
+        assert_eq!(
+            observed,
+            tine_names::cm_check::observe(text, format, names, queries)
+        );
         assert_eq!(work(), (2, 0), "{text:?}");
         assert_eq!(unchanged_save(path, Some(rel), text, parsed).unwrap(), text);
         assert_eq!(work(), (3, 1), "{text:?}");

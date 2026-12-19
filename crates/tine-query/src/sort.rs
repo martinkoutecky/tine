@@ -5,7 +5,7 @@
 //! lexical property-or-fallback rule, so a comparator never parses row text.
 
 use std::cmp::Ordering;
-use tine_text::property_keys::fold_property_key;
+use tine_base::property_key::fold_property_key;
 
 /// A result row's precomputed sort key: a numeric axis or lexical text.
 /// Within one requested field every row supplies the same variant.
@@ -45,6 +45,18 @@ pub fn compare_sort_decorations(
         .unwrap_or(Ordering::Equal)
 }
 
+/// The first property whose folded key matches `field`, in source order.
+pub fn first_property<'a>(
+    properties: impl IntoIterator<Item = (&'a str, &'a str)>,
+    field: &str,
+) -> Option<&'a str> {
+    let field = fold_property_key(field);
+    properties
+        .into_iter()
+        .find(|(key, _)| fold_property_key(key) == field)
+        .map(|(_, value)| value)
+}
+
 /// The existing saved-sort property rule, independent of a row DTO.
 ///
 /// Match the first property whose normalized key equals the requested field,
@@ -56,14 +68,7 @@ pub fn lexical_property_sort_text<'a>(
     field: &str,
     fallback: impl FnOnce() -> String,
 ) -> String {
-    let field = fold_property_key(field);
-    properties
-        .into_iter()
-        .find(|(key, _)| fold_property_key(key) == field)
-        .map_or_else(
-            || fallback().to_lowercase(),
-            |(_, value)| value.to_lowercase(),
-        )
+    first_property(properties, field).map_or_else(|| fallback().to_lowercase(), str::to_lowercase)
 }
 
 #[cfg(test)]

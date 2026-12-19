@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./keybindings";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "./ui";
 import { commentMarginHidden } from "./comments/commentMarginPref";
-import { authorMarksHidden, setAuthorMarksHidden } from "./authorMarksPref";
+import { authorMarksHidden, setAuthorMarksHidden } from "./prefs/authorMarksPref";
 
 const ID = "ui/toggle-author-marks";
 const KEY = "logseq-claude.author-marks-hidden";

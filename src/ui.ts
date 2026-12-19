@@ -23,13 +23,12 @@ import { parseBlockPos, type PageFollower, type PageLocation, type PageTarget } 
 import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
-import { changeGraphSetting } from "./graphPreferences";
+import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
+import { QUERY_MACRO_NAMES } from "./text";
 import { pref, setPref, type PrefValue } from "./prefs";
 
-export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
-export type { ThemePreference } from "./themePreference";
-import { theme, setAppearancePreference } from "./themePreference";
+export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference, type ThemePreference } from "./prefs/state";
 import { isHTMLElementNode } from "./windowRealm";
 import { sameSidebarQuery, validSidebarQuery, type SidebarQuery } from "./query";
 export type { SidebarQuery };
@@ -332,7 +331,7 @@ export function setAgendaDaysAhead(n: number) {
  * `:block/marker "NIL"` default).
  */
 export function agendaQuery(): string {
-  return `tine-query ${agendaTql()}`;
+  return `${QUERY_MACRO_NAMES[1]} ${agendaTql()}`;
 }
 
 /** The agenda's days ahead: the graph's `:scheduled/future-days` when its config.edn sets it, else this device's

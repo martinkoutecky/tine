@@ -1,5 +1,6 @@
 //! Borrowed publication resolver (`Inventory`), cold listing (`Listing`), and provisional answers.
 use super::*;
+use std::collections::{BTreeMap, HashSet};
 
 /// Borrowed resolver over one captured publication's [`Claims`].
 #[derive(Clone, Copy)]
@@ -79,7 +80,7 @@ impl<'g> Inventory<'g> {
                 }
             }
             Origin::Written(text) | Origin::CliHandle(text) => {
-                if let Some(date) = self.claims.format().parse_written(key_boundary(text)) {
+                if let Some(date) = self.claims.format().parse_written(text) {
                     let day = Day::from_date(date);
                     if let Some(entry) = self
                         .indexed
@@ -243,13 +244,6 @@ impl<'g> Inventory<'g> {
         self.resolve(&crate::identity::written(title))
     }
 
-    fn parse_date_spelling(&self, name: &str) -> Option<JournalDate> {
-        name.bytes()
-            .any(|b| b.is_ascii_digit())
-            .then(|| self.claims.format().parse_stem(name))
-            .flatten()
-    }
-
     /// What a `[[name]]` link opens in this captured view: derived from the
     /// single owner resolve (`resolve(&written(name))`), preserving a safe
     /// opening spelling when an absent day's title is masked by another file.
@@ -301,6 +295,7 @@ impl<'g> Inventory<'g> {
     }
 
     fn build_row(&self, subject: Subject<'g>, enrich: bool) -> Row {
+        let fmt = self.claims.format();
         let mut row = match subject {
             Subject::Physical(entry) => {
                 let choice = match entry.rel_path.as_ref() {
@@ -338,7 +333,7 @@ impl<'g> Inventory<'g> {
                 Row::new(spelling.to_owned(), target, is_journal, day)
             }
             Subject::Named(name) => {
-                let day = self.parse_date_spelling(name).map(Day::from_date);
+                let day = fmt.parse_written(name).map(Day::from_date);
                 let addr = if day.is_some() {
                     crate::identity::persisted_journal(name)
                 } else {
@@ -355,7 +350,7 @@ impl<'g> Inventory<'g> {
                             .date(key.as_str())
                             .and_then(|ord| Day::from_ordinal(ord).ok())
                     })
-                    .or_else(|| self.parse_date_spelling(spelling).map(Day::from_date));
+                    .or_else(|| fmt.parse_written(spelling).map(Day::from_date));
                 let display = resolved_day.map_or_else(
                     || spelling.to_owned(),
                     |d| self.claims.format().title(d.date()),
@@ -380,7 +375,7 @@ impl<'g> Inventory<'g> {
                 spelling,
                 namespace_parent,
             } => {
-                let parsed_day = self.parse_date_spelling(spelling).map(Day::from_date);
+                let parsed_day = fmt.parse_written(spelling).map(Day::from_date);
                 let (display_name, opening_name) = match parsed_day {
                     Some(d) => {
                         let title = self.claims.format().title(d.date());
@@ -469,7 +464,7 @@ impl<'g> Inventory<'g> {
                         is_journal: p.kind == PageKind::Journal,
                     })
                     .unwrap_or_else(|| {
-                        let day = self.parse_date_spelling(prefix);
+                        let day = self.claims.format().parse_written(prefix);
                         LinkDestination {
                             name: day.map_or_else(
                                 || prefix.to_owned(),
@@ -544,11 +539,7 @@ impl<'g> Inventory<'g> {
                 self.single_owner_target(target)
             }
             Operation::CliWriteOrCreate { name } => {
-                let mut target = self.resolve(&crate::identity::persisted_page(name));
-                if target.is_absent() && self.claims.format().absent_link_is_journal(name) {
-                    target = self.resolve(&crate::identity::persisted_journal(name));
-                }
-                self.single_owner_target(target)
+                self.single_owner_target(self.resolve(&crate::identity::persisted_page(name)))
             }
             Operation::CliRead { name } => {
                 let target = self.resolve_page_or_journal(name);
@@ -605,6 +596,194 @@ impl<'g> Inventory<'g> {
             return Err(Refusal::AmbiguousAliases(target.alias_owners().to_vec()));
         }
         Ok(target)
+    }
+
+    fn has_opening_journal(&self, key: &str) -> bool {
+        self.claims
+            .opening_real_entry(key)
+            .is_some_and(|e| e.kind == PageKind::Journal)
+    }
+
+    /// Sort inventory rows by folded page key, breaking ties by display name.
+    pub fn sort_rows(entries: &mut [Row]) {
+        #[cfg(feature = "test-faults")]
+        tine_base::cost_counters::inventory_sort();
+        entries.sort_by_cached_key(|e| (page_key(&e.name).into_string(), e.name.clone()));
+    }
+
+    /// One row per distinct spelling of `page`'s claimant bucket.
+    pub fn claimed_rows(&self, page: &PageEntry, full: bool) -> Vec<Row> {
+        let target = self.resolve(&subject(page));
+        let Some(winner_id) = target.claimant() else {
+            return Vec::new();
+        };
+        let mut names = Vec::new();
+        for id in std::iter::once(winner_id).chain(target.alternates()) {
+            if let Some(c) = self.claims.claimant_by_id(id) {
+                if !names.contains(&c.name) {
+                    names.push(c.name.clone());
+                }
+            }
+        }
+        if names.is_empty() {
+            names.push(page.name.clone());
+        }
+        names
+            .into_iter()
+            .filter_map(|spelling| {
+                let row = self.build_row(
+                    Subject::ClaimedSpelling {
+                        spelling: &spelling,
+                        entry: page,
+                    },
+                    full,
+                );
+                row.target.is_existing().then_some(row)
+            })
+            .collect()
+    }
+
+    fn claimed_rows_if_new(
+        &self,
+        visited: &mut HashSet<String>,
+        page: &PageEntry,
+        full: bool,
+    ) -> Vec<Row> {
+        match self.resolve(&subject(page)).claimant() {
+            Some(id) if visited.insert(id.as_str().to_owned()) => self.claimed_rows(page, full),
+            _ => Vec::new(),
+        }
+    }
+
+    /// File-claimed rows whose page key equals `key` or lies under `key/`.
+    pub fn files_at_or_under<'a>(
+        &self,
+        pages: impl IntoIterator<Item = &'a PageEntry>,
+        key: &str,
+    ) -> Vec<Row> {
+        let prefix = format!("{key}/");
+        let (mut entries, mut visited) = (Vec::new(), HashSet::new());
+        for page in pages {
+            let k = page_key(&page.name);
+            if k.as_str() == key
+                || (k.as_str().starts_with(&prefix) && crate::is_namespace_name(&page.name))
+            {
+                entries.extend(self.claimed_rows_if_new(&mut visited, page, false));
+            }
+        }
+        Self::sort_rows(&mut entries);
+        entries
+    }
+
+    /// Assemble the complete sorted `All` inventory from physical pages,
+    /// declared aliases, reference spellings, and fileless names.
+    pub fn all_rows<'a>(
+        &self,
+        pages: impl IntoIterator<Item = &'a PageEntry>,
+        aliases: impl IntoIterator<Item = String>,
+        ref_spelling: impl Fn(&str) -> Option<&'a str>,
+        fileless: impl IntoIterator<Item = (String, bool)>,
+    ) -> Vec<Row> {
+        let (mut entries, mut visited, mut page_claimed) =
+            (Vec::new(), HashSet::new(), HashSet::new());
+        for page in pages {
+            for entry in self.claimed_rows_if_new(&mut visited, page, true) {
+                if !entry.is_journal {
+                    page_claimed.insert(page_key(&entry.name).into_string());
+                }
+                entries.push(entry);
+            }
+        }
+        let (mut seen_aliases, mut alias_entries) = (HashSet::new(), BTreeMap::new());
+        for alias in aliases {
+            let key = page_key(&alias).into_string();
+            if page_claimed.contains(&key) || !seen_aliases.insert(key.clone()) {
+                continue;
+            }
+            let spelling = ref_spelling(&key).unwrap_or(&alias);
+            let mut row = self.full_row(Subject::DeclaredAlias {
+                spelling,
+                day: None,
+            });
+            if !row.target.is_alias() {
+                continue;
+            }
+            let canonical_key = page_key(&row.name).into_string();
+            if row.day.is_some() && self.has_opening_journal(&canonical_key) {
+                continue;
+            }
+            // A date-shaped alias keeps its canonical day title rather than reference spelling.
+            if row.day.is_some() && spelling != alias {
+                row = self.full_row(Subject::DeclaredAlias {
+                    spelling: &alias,
+                    day: None,
+                });
+                if !row.target.is_alias() {
+                    continue;
+                }
+            }
+            alias_entries.entry(canonical_key).or_insert(row);
+        }
+        entries.extend(alias_entries.into_values());
+        for (spelling, namespace_parent) in fileless {
+            entries.push(self.full_row(Subject::Fileless {
+                spelling: &spelling,
+                namespace_parent,
+            }));
+        }
+        Self::sort_rows(&mut entries);
+        #[cfg(feature = "test-faults")]
+        tine_base::cost_counters::name_inventory_entries(entries.len());
+        entries
+    }
+
+    /// Build one alias, reference-only, or namespace-parent `All` row for `key`.
+    pub fn all_row_for_key<'a>(
+        &self,
+        key: &str,
+        day: Option<Day>,
+        ref_spelling: Option<&'a str>,
+        namespace_seed: impl FnOnce() -> Option<&'a str>,
+        fileless_for_day: impl Fn(Day) -> Option<(String, bool)>,
+    ) -> Option<Row> {
+        let claimed = self.resolve(&persisted_page(key)).is_existing()
+            || self.resolve(&persisted_journal(key)).is_existing();
+        if day.is_none() && claimed || day.is_some() && self.has_opening_journal(key) {
+            return None;
+        }
+        let alias = self.full_row(Subject::DeclaredAlias {
+            spelling: ref_spelling.unwrap_or(key),
+            day,
+        });
+        if alias.target.is_alias() {
+            return (page_key(&alias.name).as_str() == key).then_some(alias);
+        }
+        let fileless_day = |day: Day| {
+            let (spelling, namespace_parent) = fileless_for_day(day)?;
+            let row = self.full_row(Subject::Fileless {
+                spelling: &spelling,
+                namespace_parent,
+            });
+            (page_key(&row.name).as_str() == key).then_some(row)
+        };
+        if let Some(day) = day {
+            return fileless_day(day);
+        }
+        let (spelling, namespace_parent) = match ref_spelling {
+            Some(spelling) => (spelling, false),
+            None => (namespace_seed()?, true),
+        };
+        let row = self.full_row(Subject::Fileless {
+            spelling,
+            namespace_parent,
+        });
+        match row.day {
+            Some(d) if !namespace_parent => (page_key(&row.name).as_str() == key)
+                .then(|| fileless_day(d))
+                .flatten(),
+            Some(_) => None,
+            None => Some(row),
+        }
     }
 }
 

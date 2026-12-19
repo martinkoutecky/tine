@@ -44,24 +44,24 @@ const EXTRA_PATHS: &[&str] = &[
 ];
 
 fn parse(source: &str) -> Query {
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     parse_query_pair(
         source,
         QueryTextDialect::MacroQuery,
         &[],
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     )
     .query
 }
 
 /// A TQL query (`{{tine-query …}}`), the dialect with page rows by name.
 fn tql(source: &str) -> Query {
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     parse_query_pair(
         source,
         QueryTextDialect::MacroTql,
         &[],
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     )
     .query
 }

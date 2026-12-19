@@ -6,10 +6,10 @@ import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { installKeybindings } from "../keybindings";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { current } from "../navigation";
-import { initHoverPreviewSettings } from "../hoverPreviewSettings";
+import { initHoverPreviewSettings } from "../prefs/hoverPreviewSettings";
 
 const PEEK_OPEN_MS = 1000; // OG 0.10.9 tippy :delay [1000 100]; GH #735
 const PEEK_CLOSE_MS = 100;

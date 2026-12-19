@@ -48,7 +48,7 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
                 },
         } => pred
             .props_key()
-            .map(|key| Req::Need(Need::Key(tine_text::property_keys::fold_property_key(&key)))),
+            .map(|key| Req::Need(Need::Key(tine_base::property_key::fold_property_key(&key)))),
         Filter::Leaf {
             leaf:
                 Leaf::Rel {
@@ -85,8 +85,8 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
 /// (S12, `eval_page_name`): the journal is named by the configured title,
 /// so its key joins the probe. The one date answerer reads the spelling.
 fn name_keys(name: &str, format: &JournalFormat) -> impl Iterator<Item = String> {
-    let journal = eval::reference_day(name, format)
-        .and(format.parse_stem(name))
+    let journal = format
+        .parse_written(name)
         .map(|day| tine_names::page_key(&format.title(day)).into_string());
     std::iter::once(tine_names::page_key(name).into_string()).chain(journal)
 }

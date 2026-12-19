@@ -220,7 +220,7 @@ pub tine_ops::pages::merge_payload::MergeProposal::origins: alloc::vec::Vec<allo
 pub tine_ops::pages::merge_payload::MergeProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
 pub tine_ops::pages::merge_payload::MergeProposal::text: alloc::string::String
 pub tine_ops::pages::merge_payload::MergeProposal::trace: tine_text::text_trace::TextTrace
-pub tine_ops::pages::merge_payload::MergeProposal::unrealized: alloc::vec::Vec<(usize, tine_core::refs::rename::Site)>
+pub tine_ops::pages::merge_payload::MergeProposal::unrealized: alloc::vec::Vec<(usize, tine_names::refs::rename::Site)>
 impl core::clone::Clone for tine_ops::pages::merge_payload::MergeProposal
 pub fn tine_ops::pages::merge_payload::MergeProposal::clone(&self) -> tine_ops::pages::merge_payload::MergeProposal
 impl core::fmt::Debug for tine_ops::pages::merge_payload::MergeProposal
@@ -241,7 +241,7 @@ pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core:
 impl core::fmt::Display for tine_ops::pages::merge_payload::RealizationFailure
 pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::RealizationFailure
-pub fn tine_ops::pages::merge_payload::propose<'f>(&tine_core::model::PageDto, &str, &tine_core::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
+pub fn tine_ops::pages::merge_payload::propose(&tine_core::model::PageDto, &str, &tine_core::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, tine_names::refs::RenameFormat<'_>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
 pub enum tine_ops::pages::Disposition
 pub tine_ops::pages::Disposition::NormalizedKey
 pub tine_ops::pages::Disposition::Unspellable
@@ -581,7 +581,7 @@ pub fn tine_ops::pages::Retarget::serialize<__S>(&self, __S) -> core::result::Re
 pub struct tine_ops::pages::SiteException
 pub tine_ops::pages::SiteException::disposition: tine_ops::pages::Disposition
 pub tine_ops::pages::SiteException::end: usize
-pub tine_ops::pages::SiteException::kind: tine_core::refs::rename::SiteKind
+pub tine_ops::pages::SiteException::kind: tine_names::refs::rename::SiteKind
 pub tine_ops::pages::SiteException::path: alloc::string::String
 pub tine_ops::pages::SiteException::start: usize
 impl core::clone::Clone for tine_ops::pages::SiteException

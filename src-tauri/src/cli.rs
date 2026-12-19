@@ -89,7 +89,7 @@ enum Command {
         #[command(subcommand)]
         action: BlockAction,
     },
-    /// Show a journal page: today, or the given date (YYYY-MM-DD).
+    /// Show a journal page: today, or a date as this graph's journal titles spell it (else its file names, else YYYY-MM-DD).
     Journal {
         #[arg(value_name = "DATE")]
         date: Option<String>,

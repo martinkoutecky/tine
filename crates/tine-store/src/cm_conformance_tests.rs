@@ -19,9 +19,7 @@ use crate::Store;
 
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
-    pub(crate) use crate::{
-        Cancel, InventoryEntry, InventoryScope, IrAnswer, IrRequest, Store, WholeGraph,
-    };
+    pub(crate) use crate::{Cancel, InventoryScope, IrAnswer, IrRequest, Store, WholeGraph};
 }
 
 #[path = "cm_conformance_shared_tests.rs"]
@@ -101,11 +99,7 @@ fn presentation_is_the_plans_row_gates() {
                 block_rows,
                 query.removes_block_children(),
                 false,
-                || {
-                    Arc::new(tine_core::query::registry::Registry::empty(
-                        &Default::default(),
-                    ))
-                },
+                || Arc::new(tine_query::registry::Registry::empty(&Default::default())),
                 || Arc::new(Default::default()),
             );
             let gates = plan.checkpoint_parts();

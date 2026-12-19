@@ -177,9 +177,9 @@ impl<'a> PagePlan<'a> {
         titles: &mut validation::TitleIndexes,
         certified: (
             Option<Box<PreparedRewrite>>,
-            Option<Arc<tine_core::cm_check::Content>>,
+            Option<Arc<tine_names::cm_check::Content>>,
         ),
-        observed: &mut Option<Arc<tine_core::cm_check::Content>>,
+        observed: &mut Option<Arc<tine_names::cm_check::Content>>,
     ) -> Result<Prepared, Why> {
         let (kept, carried) = certified;
         let unsupported_config_step = match step {
@@ -241,9 +241,8 @@ impl<'a> PagePlan<'a> {
                 })
             }
             Step::Create { file, content } => {
-                if crate::model::is_trash_rel(file.as_str())
-                    || file.as_str().starts_with("logseq/.tine-")
-                {
+                // Logseq's `logseq/.recycle` takes a pull's files as develop did (review 1665982ce F1).
+                if file.as_str().starts_with("logseq/.tine-") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 self.path(file)?;
@@ -375,10 +374,11 @@ impl<'a> PagePlan<'a> {
                 let config = self.store.config();
                 let name_format = config.file_name_format;
                 let days = config.config.journal_format();
-                let format = tine_core::refs::RenameFormat {
-                    names: name_format,
-                    days: Some(&days),
-                };
+                let format = tine_names::refs::RenameFormat::new(
+                    name_format,
+                    &days,
+                    crate::query_rename_macros(),
+                );
                 let reused = kept
                     .map(|prepared| prepared.reuse(&file, &old, name_format))
                     .transpose()?
@@ -433,9 +433,7 @@ impl<'a> PagePlan<'a> {
                 renames,
                 ..
             } => {
-                if crate::model::is_trash_rel(to.as_str())
-                    || to.as_str().starts_with("logseq/.tine-")
-                {
+                if to.as_str().starts_with("logseq/.tine-") {
                     return Err(Why::Refused(Refusal::InvalidTarget(to.as_str().into())));
                 }
                 let opaque_rev = if renames.is_none() {
@@ -456,10 +454,11 @@ impl<'a> PagePlan<'a> {
                     (Some(old), Some(map)) => {
                         let path = self.spelled_path(to)?;
                         let name_format = config.file_name_format;
-                        let format = tine_core::refs::RenameFormat {
-                            names: name_format,
-                            days: Some(&days),
-                        };
+                        let format = tine_names::refs::RenameFormat::new(
+                            name_format,
+                            &days,
+                            crate::query_rename_macros(),
+                        );
                         // The planning read's rewrite, when it was made from
                         // these staged bytes, this format and this syntax.
                         let same_syntax =
@@ -515,7 +514,7 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if crate::model::is_trash_rel(file.as_str()) {
+                if file.as_str().starts_with("logseq/.tine-trash/") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;

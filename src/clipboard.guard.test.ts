@@ -70,9 +70,9 @@ describe("clipboard writer facade guard", () => {
       "src/render/CopyButton.tsx": /writeClipboardText\(props\.text\)/,
       "src/copyImage.ts": /writeClipboardImage\(/,
       "src/sheet/mutations.ts": /copyRich\(text, html\)/,
-      "src/render/ContextMenu.tsx": /writeClipboardText\(/,
-      "src/render/BlockView.tsx": /copyBlockLink\(props\.id, "ref"\)/,
-      "src/components/blockLinkCopy.ts": /writeClipboardText\(refs\.join\("\\n"\)\)/,
+      "src/components/ContextMenu.tsx": /writeClipboardText\(/,
+      "src/editor/ClassicBlockEditor.tsx": /copyBlockLink\(props\.id, "ref"\)/,
+      "src/actions/blockLinkCopy.ts": /writeClipboardText\(refs\.join\("\\n"\)\)/,
       "src/pdf/view/PdfViewer.tsx": /writeClipboardText\(/,
     };
     for (const [file, pattern] of Object.entries(expected)) {

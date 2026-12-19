@@ -2685,7 +2685,7 @@ fn trash_sync_conflict_refuses_real_pages() {
 
 #[test]
 fn sync_conflict_base_recognises_syncthing_and_dropbox() {
-    use tine_core::model::sync_conflict_base;
+    use tine_names::file_kind::sync_conflict_base;
     // Syncthing.
     assert_eq!(
         sync_conflict_base("Foo.sync-conflict-20260705-120000-ABCDEFG"),

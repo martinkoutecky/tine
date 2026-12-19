@@ -5,7 +5,7 @@ import { pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../editorController";
-import { calcSource } from "../editor/calc";
+import { calcSource } from "../text/calc";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";
 

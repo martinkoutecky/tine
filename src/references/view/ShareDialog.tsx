@@ -15,7 +15,7 @@ import { registerModalLayer } from "../../transientLayers";
 import type { QueryPublicationRequest } from "../../types";
 import { QueryBuilder, type BuilderSession } from "../../query/ui";
 import { QueryLivePreview } from "../../query/ui";
-import { trapTab } from "../../components/focusableElements";
+import { trapTab } from "../../actions";
 import { queryWorkspaceDsl } from "../../query";
 import { QUICK_SHARE_OFF } from "../../quickShare/commands";
 import { pendingRecordId, shareGistId } from "../../quickShare/definitions";

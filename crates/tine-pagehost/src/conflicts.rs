@@ -17,8 +17,9 @@ use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
 use crate::PageHost;
 use tine_base::format::Format;
-use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
+use tine_core::model::{PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
+use tine_names::file_kind::sync_conflict_base;
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
 use tine_store::parsed_text::area_listing;
 use tine_store::WriteEngine;
@@ -165,7 +166,7 @@ fn graph_text_stem(store: &Store, file: &FileId) -> Option<(PageKind, String)> {
     } else {
         return None;
     };
-    let stem = tine_store::file_kind::graph_text_file_stem(file)?;
+    let stem = tine_names::file_kind::graph_text_file_stem(file)?;
     Some((kind, stem.to_owned()))
 }
 
@@ -536,11 +537,11 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                     let held: Vec<String> = split(mine_value)
                         .iter()
                         .chain(members.get(at).into_iter().flatten())
-                        .map(|m| tine_core::refs::normalize(m))
+                        .map(|m| tine_names::refs::normalize(m))
                         .collect();
                     let new: Vec<String> = split(value)
                         .into_iter()
-                        .filter(|m| !held.contains(&tine_core::refs::normalize(m)))
+                        .filter(|m| !held.contains(&tine_names::refs::normalize(m)))
                         .collect();
                     members.entry(*at).or_default().extend(new);
                 }

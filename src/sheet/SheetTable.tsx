@@ -8,13 +8,13 @@ import { formulaReferenceNames } from "./boardColumns";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
-import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
+import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../query/queryResultIdentity";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
@@ -57,7 +57,8 @@ import { openActionContextMenu, openDatePicker, openFormulaEditor, openSheetCont
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "../render";
+import { Editor } from "../editor/ClassicBlockEditor";
+import { SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";

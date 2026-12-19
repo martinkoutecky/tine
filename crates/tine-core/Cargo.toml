@@ -17,7 +17,6 @@ tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 # Page and file identity.
 tine-names = { path = "../tine-names" }
-tine-search = { path = "../tine-search" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
@@ -39,7 +38,7 @@ regex = "1"
 
 # The browser build (wasm32-unknown-unknown): uuid's randomness and chrono's
 # local time come from the JS host. regex without its default `perf` engines,
-# as tine-search builds it (about 150 KB of wasm; natively they stay on).
+# as tine-query builds it (about 150 KB of wasm; natively they stay on).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 uuid = { workspace = true, features = ["js"] }
@@ -48,7 +47,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "wasm
 [features]
 ts = ["dep:ts-rs", "tine-base/ts", "tine-names/ts", "tine-query/ts", "tine-config/ts"]
 # Exposes allocation counters to downstream crates' tests (tine-store).
-test-counters = ["tine-text/test-counters"]
+test-counters = ["tine-names/test-counters", "tine-text/test-counters"]
 # Test-only fault hooks and test-support helpers (items only tests call, such
 # as `BlockProjection::refs_contains`) for this crate's integration tests and
 # downstream crates' tests (tine-store); a shipped build never enables it.

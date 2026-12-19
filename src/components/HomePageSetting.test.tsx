@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { HomePageSetting } from "../render/HomePageSetting";
+import { HomePageSetting } from "../prefs/view/HomePageSetting";
 import { backend } from "../backend";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";

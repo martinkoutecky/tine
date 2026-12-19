@@ -1,7 +1,7 @@
 //! Query publication input shared by the planner, CLI and quick share.
 use crate::render;
 use serde::{Deserialize, Serialize};
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 
 /// The same raw argument, dialect and host properties passed to `query_parse`.
 /// A name chooses a portable query leaf in the graph; a current

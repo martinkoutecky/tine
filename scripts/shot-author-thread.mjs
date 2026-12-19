@@ -412,7 +412,7 @@ try {
   for (const width of [390, 640, 1280]) {
     const { ctx, page } = await newPage(width, "light", 2, "Author thread long names");
     activePage = page;
-    const hide = hidden => page.evaluate(async hidden => (await import("/src/authorMarksPref.ts")).setAuthorMarksHidden(hidden), hidden);
+    const hide = hidden => page.evaluate(async hidden => (await import("/src/prefs/state.ts")).setAuthorMarksHidden(hidden), hidden);
     await hide(true);
     const wide = await page.evaluate(layout);
     await setThreadClass(page, true);
@@ -429,9 +429,9 @@ try {
     const { ctx: ctx2, page: page2 } = await newPage(width, "light", 2, "Author thread long names");
     activePage = page2;
     await addCss(page2, guideThread);
-    await page2.evaluate(async () => (await import("/src/authorMarksPref.ts")).setAuthorMarksHidden(true));
+    await page2.evaluate(async () => (await import("/src/prefs/state.ts")).setAuthorMarksHidden(true));
     const guideHidden = await page2.evaluate(layout);
-    await page2.evaluate(async () => (await import("/src/authorMarksPref.ts")).setAuthorMarksHidden(false));
+    await page2.evaluate(async () => (await import("/src/prefs/state.ts")).setAuthorMarksHidden(false));
     const guideOn = await page2.evaluate(layout);
     await run(`guide CSS, marks hidden at ${width}px`, () => {
       assert.ok(guideHidden.every(r => r.pad === 0), `the Guide's CSS still reserves a gutter with marks hidden (${guideHidden.map(r => r.pad)})`);

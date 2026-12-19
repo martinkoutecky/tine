@@ -88,9 +88,7 @@ impl Snapshot {
         let mut keys: BTreeSet<String> = BTreeSet::new();
         let mut days = BTreeMap::new();
         let remember_day = |days: &mut BTreeMap<String, JournalDate>, name: &str| {
-            if let Some(day) =
-                crate::model::fileless_names::parse_fileless_day(&self.journal_format, name)
-            {
+            if let Some(day) = self.journal_format.parse_written(name) {
                 let title = self.journal_format.title(day);
                 days.insert(tine_names::page_key(&title).into_string(), day);
             }

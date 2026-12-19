@@ -16,7 +16,7 @@ impl WholeGraph {
                 tine_base::cost_counters::journal_reference_visit();
             })
             .filter_map(|name| {
-                let date = self.journal_format.parse_stem(name)?;
+                let date = self.journal_format.parse_written(name)?;
                 let title = self.journal_format.title(date);
                 let spellings =
                     crate::query::journal_spelling_keys(&self.journal_format, date, &title);
@@ -437,9 +437,9 @@ mod tests {
 
     #[test]
     fn pinyin_expansion_never_changes_saved_macro_query_results() {
-        use tine_core::query::registry::Registry;
         use tine_core::query::QueryRows;
         use tine_query::ir::ExecutionContext;
+        use tine_query::registry::Registry;
         use tine_query::{parse_query_input, QueryInput};
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("pages")).unwrap();

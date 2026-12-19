@@ -24,12 +24,21 @@ fn map() -> RenameMap {
 }
 
 /// The proposal the rename planner makes for `text`.
-fn proposal(store: &Store, text: &str) -> tine_core::refs::RenameProposal {
+fn proposal(store: &Store, text: &str) -> tine_names::refs::RenameProposal {
     let keyed = std::collections::HashMap::from([(
         tine_names::page_key("Old").into_string(),
         "New".into(),
     )]);
-    tine_core::refs::rename_proposal(text, false, &keyed, store.config().file_name_format).unwrap()
+    tine_names::refs::rename_proposal(
+        text,
+        false,
+        &keyed,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            crate::query_rename_macros(),
+        ),
+    )
+    .unwrap()
 }
 
 /// Move `pages/Old.md` to `pages/New.md`, carrying a proposal prepared from
@@ -56,11 +65,14 @@ fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
                 tine_names::page_key("Old").into_string(),
                 "New".into(),
             )]);
-            let p = tine_core::refs::rename_proposal(
+            let p = tine_names::refs::rename_proposal(
                 text,
                 false,
                 &keyed,
-                store.config().file_name_format,
+                tine_names::refs::RenameFormat::with_names(
+                    store.config().file_name_format,
+                    tine_store::query_rename_macros(),
+                ),
             )
             .unwrap();
             let prepared = tine_store::MoveRewrite::Prepared {
@@ -155,8 +167,14 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         days: store.config().config.journal_format(),
         names,
     });
-    let reading =
-        |text: &str| std::sync::Arc::new(tine_core::cm_check::observe(text, Format::Md, names));
+    let reading = |text: &str| {
+        std::sync::Arc::new(tine_names::cm_check::observe(
+            text,
+            Format::Md,
+            names,
+            crate::query_rename_macros(),
+        ))
+    };
     let check = |page: &str, observed| crate::RenameCheck {
         plan: std::sync::Arc::clone(&plan),
         page: page.into(),

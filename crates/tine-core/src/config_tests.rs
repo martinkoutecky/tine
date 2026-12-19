@@ -16,8 +16,8 @@ fn configured_queries_use_the_shared_macro_parser_and_metadata() {
         month: 10,
         day: 8,
     };
-    let registry =
-        crate::query::registry::Registry::empty(&crate::query::atom::ParseConfig::default());
+    let format = tine_config::date::JournalFormat::default();
+    let registry = tine_query::registry::Registry::empty(&tine_config::ParseConfig::default());
     for (i, configured) in cfg.default_journal_queries.iter().enumerate() {
         let argument = configured.body.strip_prefix("query ").unwrap();
         let (query, _) = parse_query_input(argument, QueryInput::MacroQuery, today, &registry);
@@ -33,6 +33,7 @@ fn configured_queries_use_the_shared_macro_parser_and_metadata() {
                 &query,
                 &tine_query::ir::ExecutionContext::default(),
                 today,
+                &format,
             );
             assert!(
                 !resolved.query().is_invalid(),
@@ -45,6 +46,7 @@ fn configured_queries_use_the_shared_macro_parser_and_metadata() {
                 &query,
                 &tine_query::ir::ExecutionContext::default(),
                 today,
+                &format,
             );
             assert!(resolved.query().is_invalid());
         }

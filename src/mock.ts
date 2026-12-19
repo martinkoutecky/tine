@@ -441,6 +441,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async setUiLocale() { /* no native shell in the mock */ },
     async applySpellcheck() { /* no native webview in the mock */ },
+    async getSpellcheckLanguages() { return []; },
     // A representative set so the picker renders in the browser mock / harness.
     async listSpellcheckDictionaries() { return ["cs_CZ", "de_DE", "en_GB", "en_US", "fr_FR", "sk_SK"]; },
     async debugInfo() { return { enabled: false, path: "", recorderActive: false, previousExitUnclean: false }; },

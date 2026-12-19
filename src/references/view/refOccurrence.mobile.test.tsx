@@ -9,10 +9,10 @@ import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";
 import { Block } from "../../render/BlockView";
-import { ContextMenu } from "../../render/ContextMenu";
+import { ContextMenu } from "../../components/ContextMenu";
 import { closeContextMenu, contextMenu } from "../../ui";
 import { isMobilePlatform } from "../../nativeChrome";
-import { LONG_PRESS_DELAY } from "../../render/longPress";
+import { LONG_PRESS_DELAY } from "../../actions/longPress";
 
 const T = "41700000-0000-4000-8000-000000000003";
 beforeAll(async () => { await initParser(); });

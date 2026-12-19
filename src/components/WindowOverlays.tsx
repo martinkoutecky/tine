@@ -1,11 +1,16 @@
 import { Show, Suspense, lazy, type JSX } from "solid-js";
 import { QuickSwitcher } from "../references";
-import { AudioOverlay, ContextMenu, CssEditor, GraphNamePrompt, RenameAliasDialog, RenameHelperDialog } from "../render/overlayViews";
+import { AudioOverlay } from "./AudioOverlay";
+import { ContextMenu } from "./ContextMenu";
+import { CssEditor } from "../prefs/view/CssEditor";
+import { GraphNamePrompt } from "./GraphNamePrompt";
+import { RenameAliasDialog } from "./RenameAliasDialog";
+import { RenameHelperDialog } from "./RenameHelperDialog";
 import { Toasts, Lightbox } from "./Toasts";
-import { HelpPopup } from "./HelpShortcuts";
+import { HelpPopup } from "../actions/views";
 import { DatePicker } from "./DatePicker";
 import { FormulaEditor } from "../editor/FormulaEditor";
-import { PageProps } from "../render/PageProps";
+import { PageProps } from "./PageProps";
 import { ExportModal } from "../references";
 import { PdfExportDialog } from "../pdf";
 import { QueryExportDialog } from "../query/ui";
@@ -19,7 +24,7 @@ import { quickShareRequest, shareTarget } from "../shareState";
 import { overlayWindowId } from "../transientLayers";
 import { t } from "../i18n";
 
-const Settings = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
+const Settings = lazy(() => import("../prefs/view/Settings").then((module) => ({ default: module.Settings })));
 
 /**
  * The app-level overlays (search, menus, dialogs, settings, toasts) of ONE Tine

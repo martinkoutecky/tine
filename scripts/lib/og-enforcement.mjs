@@ -130,8 +130,8 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   "src-tauri/src/flight_store.rs": { sites: 3, approval: "og QUESTIONS Q5 2026-09-29; docs/adr/0058" },
   "crates/tine-pagehost/src/concord_ledger.rs": { sites: 1, approval: "og QUESTIONS Q4 2026-09-29; docs/adr/0056" },
   "src-tauri/src/drafts.rs": { sites: 1, approval: "og QUESTIONS Q6 2026-09-29; docs/adr/0061" },
-  // Reuses atomic_write_new + no-replace move; replaces the two seed sites with one audited call.
-  "src-tauri/src/device_io.rs": { sites: 1, approval: "og QUESTIONS Q7 2026-09-29; OG-R6 replaces two seed sites with one audited atomic_write_new call" },
+  // Reuses atomic_write_new + no-replace move; moved home from deleted src-tauri/src/device_io.rs.
+  "crates/tine-files/src/no_replace.rs": { sites: 1, approval: "og QUESTIONS Q7 2026-09-29; OG-R6 copy_tree moved from deleted src-tauri/src/device_io.rs" },
   // The one checkpoint write (temp + fsync + rename + directory sync).
   "crates/tine-store/src/store/checkpoint.rs": { sites: 1, approval: "Martin 2026-10-02 (SPEC-storage §7.6); docs/adr/0070" },
   // Not a new format: the graph-text rewrite of a moved page, made crash-durable

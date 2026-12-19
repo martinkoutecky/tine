@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 import { initParser } from "../render/parse";
-import { swipeRefNames } from "../render/blockSwipeWiring";
+import { swipeRefNames } from "../actions/blockSwipeWiring";
 
 beforeAll(() => initParser());
 

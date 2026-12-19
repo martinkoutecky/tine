@@ -10,7 +10,7 @@ use super::ir::{self, Anchor, Filter, Query, Source, ViewSettings};
 use super::{
     is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, tql,
 };
-use tine_config::date::JournalDate;
+use tine_config::date::{JournalDate, JournalFormat};
 
 /// Which surface syntax a query's text is written in (SPEC §4).
 ///
@@ -40,10 +40,17 @@ pub fn parse_query_text(
     parse_query_text_with_registry(query_src, dialect, today, &())
 }
 
+fn with_index_format<T>(registry: &dyn crate::IndexRead, f: impl FnOnce(&JournalFormat) -> T) -> T {
+    match registry.journal_format() {
+        Some(format) => f(format),
+        None => f(&JournalFormat::default()),
+    }
+}
+
 /// [`parse_query_text`] against a registry snapshot. The parse is identical;
 /// only an `UnknownIdent` diagnostic differs, gaining the nearest property keys
 /// the graph actually has as `prop('…')` suggestions (§4.2.2). The OG dialect
-/// has no identifier vocabulary to be wrong about, so it ignores the registry.
+/// reads the graph's journal format from the registry.
 pub fn parse_query_text_with_registry(
     query_src: &str,
     dialect: QueryDialect,
@@ -51,7 +58,9 @@ pub fn parse_query_text_with_registry(
     registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings) {
     match dialect {
-        QueryDialect::Og => parse_query_source(query_src, today),
+        QueryDialect::Og => with_index_format(registry, |format| {
+            parse_query_source(query_src, today, format)
+        }),
         QueryDialect::Tql => {
             use ir::{Diagnostic, DiagnosticKind};
             if !query_source_within_limit(query_src) {
@@ -173,7 +182,9 @@ pub fn parse_query_input_details(
     registry: &dyn crate::IndexRead,
 ) -> (Query, ViewSettings, bool) {
     let parsed = match input {
-        QueryInput::Og => parse_query_source(text, today),
+        QueryInput::Og => {
+            with_index_format(registry, |format| parse_query_source(text, today, format))
+        }
         QueryInput::Advanced => {
             let declaration = crate::query_edn::advanced(text);
             return advanced_source_query(text, "", declaration.as_ref());
@@ -184,7 +195,9 @@ pub fn parse_query_input_details(
                 let (query, view) = refuse_tql_source(text, String::new());
                 return (query, view, false);
             }
-            let (form, og_options) = macro_text::split_trailing_map(text, crate::FormFamily::Tql);
+            let (form, og_options) = with_index_format(registry, |format| {
+                macro_text::split_trailing_map(text, crate::FormFamily::Tql, format)
+            });
             if !query_source_within_limit(&form) {
                 let (query, view) = refuse_tql_source(&form, og_options);
                 return (query, view, false);
@@ -192,28 +205,31 @@ pub fn parse_query_input_details(
             tql::parse_tql_with_options(&form, og_options, registry)
         }
         QueryInput::MacroQuery => {
-            if !query_source_within_limit(text) {
-                let (query, view) = parse_query_source(text, today);
-                return (query, view, false);
-            }
-            let (form, og_options, declaration) = crate::query_edn::read_query_macro(text);
-            if declaration.as_ref().is_some_and(|declaration| {
-                declaration
-                    .vector
-                    .iter()
-                    .any(|form| matches!(form.keyword(), Some("find" | "where")))
-            }) || (declaration.is_none() && advanced_form(form))
-            {
-                return advanced_source_query(form, og_options, declaration.as_ref());
-            }
-            let (mut query, view) = parse_query_source(form, today);
-            if let Source::Og {
-                og_options: slot, ..
-            } = &mut query.source
-            {
-                *slot = og_options.into();
-            }
-            (query, view)
+            return with_index_format(registry, |format| {
+                if !query_source_within_limit(text) {
+                    let (query, view) = parse_query_source(text, today, format);
+                    return (query, view, false);
+                }
+                let (form, og_options, declaration) =
+                    crate::query_edn::read_query_macro(text, format);
+                if declaration.as_ref().is_some_and(|declaration| {
+                    declaration
+                        .vector
+                        .iter()
+                        .any(|form| matches!(form.keyword(), Some("find" | "where")))
+                }) || (declaration.is_none() && advanced_form(form))
+                {
+                    return advanced_source_query(form, og_options, declaration.as_ref());
+                }
+                let (mut query, view) = parse_query_source(form, today, format);
+                if let Source::Og {
+                    og_options: slot, ..
+                } = &mut query.source
+                {
+                    *slot = og_options.into();
+                }
+                (query, view, false)
+            });
         }
     };
     (parsed.0, parsed.1, false)
@@ -281,7 +297,11 @@ fn refuse_tql_source(form: &str, og_options: String) -> (Query, ViewSettings) {
 }
 
 /// The OG `{{query}}` half of [`parse_query_text`].
-pub(crate) fn parse_query_source(query_src: &str, today: JournalDate) -> (Query, ViewSettings) {
+pub(crate) fn parse_query_source(
+    query_src: &str,
+    today: JournalDate,
+    format: &JournalFormat,
+) -> (Query, ViewSettings) {
     use ir::{Diagnostic, DiagnosticKind};
     let refuse = |kind, message: &str| {
         let mut query = Query::new(
@@ -307,7 +327,7 @@ pub(crate) fn parse_query_source(query_src: &str, today: JournalDate) -> (Query,
             "this is an advanced (datalog) query, not the simple DSL",
         );
     }
-    og::parse_og(query_src, today)
+    og::parse_og(query_src, today, format)
     // NOTE: the advanced refusal above is the SIMPLE-query engine's answer and
     // is unchanged. `query_parse`'s advanced inspection (§4.4) is Wave D's
     // `resolve_for_execution` boundary; `advanced_form` above is only the
@@ -469,6 +489,7 @@ pub fn resolve_for_execution(
     query: &Query,
     context: &ir::ExecutionContext,
     today: JournalDate,
+    format: &JournalFormat,
 ) -> ResolvedQuery {
     use ir::{Diagnostic, DiagnosticKind};
     let today = context.day.map_or(today, JournalDate::from_ordinal);
@@ -507,7 +528,7 @@ pub fn resolve_for_execution(
 
     // The advanced lowering bakes resolved ordinals into the IR; it records
     // whether it read the day while resolving them.
-    let day = LoweringDay::new(today);
+    let day = LoweringDay::new(today, format);
     let lowering = lower_advanced(original, context.current_page.as_deref(), &day);
     let lowered = lowering.query;
     let ignored = lowering.ignored;

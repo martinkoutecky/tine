@@ -181,11 +181,40 @@ fn nested_candidate_confirmation_keeps_one_source_parse_per_block() {
                 .map(|i| format!("{bullet} {i} [[a [[X]]]]\n"))
                 .collect();
             BLOCK_PARSES.with(|p| p.set(0));
-            let proposal = crate::refs::rename_proposal(
+            struct NoQueries;
+            impl tine_names::rename::QueryMacros for NoQueries {
+                fn page_names(
+                    &self,
+                    _: &str,
+                    _: &tine_text::block_regions::BlockRegions,
+                    _: bool,
+                    _: &tine_config::date::JournalFormat,
+                ) -> Vec<tine_names::rename::QueryMacroPages> {
+                    Vec::new()
+                }
+                fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
+                    false
+                }
+                fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+                    token.to_owned()
+                }
+                fn check_argument(
+                    &self,
+                    _: &str,
+                    _: &str,
+                    _: &tine_config::date::JournalFormat,
+                ) -> bool {
+                    false
+                }
+            }
+            let proposal = tine_names::refs::rename_proposal(
                 &text,
                 org,
                 &std::collections::HashMap::from([("a [[x]]".to_owned(), "b [[Y]]".to_owned())]),
-                tine_config::FileNameFormat::TripleLowbar,
+                tine_names::refs::RenameFormat::with_names(
+                    tine_config::FileNameFormat::TripleLowbar,
+                    &NoQueries,
+                ),
             )
             .unwrap();
             assert_eq!(
@@ -280,7 +309,7 @@ fn reader_name_extents_and_nesting_come_from_the_same_projection() {
 fn escaped_name_runs_keep_all_native_bytes() {
     for raw in [
         r"[[New\\\\Tail]]",
-        r"[**New\\\\Tail**](file:x.md)",
+        r"[New\\\\Tail](file:x.md)",
         r"tags:: New\\\\Tail, Other",
     ] {
         let block = DocBlock::new(raw);
@@ -292,6 +321,11 @@ fn escaped_name_runs_keep_all_native_bytes() {
             .unwrap();
         assert_eq!(&raw[r.slot.run().unwrap().clone()], r"New\\\\Tail");
     }
+    // M6b (OG first-label-value): formatted file-link labels are not page references.
+    assert!(DocBlock::new(r"[**New\\\\Tail**](file:x.md)")
+        .read_for_rename()
+        .explicit
+        .is_empty());
 }
 
 #[test]
@@ -389,11 +423,40 @@ fn rename_proposal_keeps_one_source_parse_per_block() {
         for (old, parses) in [("Other", n), ("Old", 2 * n)] {
             let text: String = (0..n).map(|i| format!("- {i} [[{old}]]\n")).collect();
             BLOCK_PARSES.with(|p| p.set(0));
-            let proposal = crate::refs::rename_proposal(
+            struct NoQueries;
+            impl tine_names::rename::QueryMacros for NoQueries {
+                fn page_names(
+                    &self,
+                    _: &str,
+                    _: &tine_text::block_regions::BlockRegions,
+                    _: bool,
+                    _: &tine_config::date::JournalFormat,
+                ) -> Vec<tine_names::rename::QueryMacroPages> {
+                    Vec::new()
+                }
+                fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
+                    false
+                }
+                fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+                    token.to_owned()
+                }
+                fn check_argument(
+                    &self,
+                    _: &str,
+                    _: &str,
+                    _: &tine_config::date::JournalFormat,
+                ) -> bool {
+                    false
+                }
+            }
+            let proposal = tine_names::refs::rename_proposal(
                 &text,
                 false,
                 &std::collections::HashMap::from([("old".to_owned(), "New".to_owned())]),
-                tine_config::FileNameFormat::TripleLowbar,
+                tine_names::refs::RenameFormat::with_names(
+                    tine_config::FileNameFormat::TripleLowbar,
+                    &NoQueries,
+                ),
             )
             .unwrap();
             assert_eq!(

@@ -4,9 +4,9 @@
 
 use crate::block_regions::Range;
 use crate::editor_text::js_trim;
-use crate::property_keys::folded_property_key_bytes;
 use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Span};
+use tine_base::property_key::folded_property_key_bytes;
 
 /// The grammar for reading page outlines and block text, given whether the file is Org.
 pub fn text_format(is_org: bool) -> Format {
@@ -494,7 +494,7 @@ mod tests {
             }),
             ("page writer", |t| {
                 let parts = ["old:: x\n".to_string()];
-                std::hint::black_box(crate::page_property_edit::set(
+                std::hint::black_box(crate::block_regions::set_page_properties(
                     &parts,
                     false,
                     "old",

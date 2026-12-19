@@ -5,7 +5,7 @@ import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, re
 import { insertEditorOutline, node, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../references";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { shortcutKey } from "../shortcutKey";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { graphOwner, readOwned } from "../owned";
@@ -13,15 +13,14 @@ import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { structuralSheetPasteNode, runGridOutline, type SheetCellCtx } from "../sheet";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, isPasteableUrl, wrapLink } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
 import { videoInsertion } from "../videoUrl";
 import { codeFenceOnly } from "./codeFence";
-import { calcSource } from "./calc";
 import type { HidePolicy } from "../text";
 import { structuredHtmlPaste } from "./htmlPaste";
 import { editorAssets } from "./editorAssets";
 import { plainTextPaste } from "./plainTextPaste";
-import { autoEmbedVideoLinks } from "../pasteSettings";
+import { autoEmbedVideoLinks } from "../prefs/state";
 
 interface ClipboardContext {
   cell?: SheetCellCtx | null;

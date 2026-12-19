@@ -1,20 +1,35 @@
+BlockRowSwipeDeps  # why: configure block swipe wiring on rendered rows; batch-unit-wrender-home
 BlockSwipeAction  # why: type the action committed by a row swipe; batch-crate-wactions-7a
 EDGE_ZONE_PX  # why: size the drag scroll zone; batch-crate-wactions-7a
 EdgeAutoscroll  # why: type the active drag scroll handle; batch-crate-wactions-7a
 FoldCopy  # why: branded fold copy constructed only by copyIn/copiesIn; batch-unit-wactions
 FoldView  # why: branded fold view constructed only by fold owner; batch-unit-wactions
 KeyContext  # why: dispatch context parameter for commandFor; batch-unit-wactions
+LONG_PRESS_DELAY  # why: shared long-press hold threshold across outline and menus; batch-unit-wrender-home
+LONG_PRESS_MOVE_TOLERANCE  # why: shared long-press pointer travel tolerance; batch-unit-wrender-home
+LongPressHandlers  # why: pointer handlers returned by createLongPress; batch-unit-wrender-home
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
 OutlineSelectionTarget
 PRESS_ZONE_PX  # why: size the initial press zone; batch-crate-wactions-7a
 PRIMARY_SELECTION_GUARD_PLACEHOLDER  # why: reserve a placeholder for the classic editor; batch-crate-wactions-7a
 PaneDirection  # why: type directional pane navigation; batch-crate-wactions-7b
+RowDropTarget  # why: type the drop target of a row reorder drag; batch-unit-wrender-home
+RowHost  # why: host identity of a mounted embed row; batch-unit-wrender-home
+RowPosition  # why: rendered row position token for selection and embed drag; batch-unit-wrender-home
+RowReorderOptions  # why: configure a pointer row reorder drag; batch-unit-wrender-home
+applySheetViewSlashAction  # why: convert a block to a sheet view from slash completion; batch-unit-wrender-home
 attachBlockSwipe  # why: bind row swipe gestures; batch-crate-wactions-7a
+beginDrag  # why: start outline bullet drag from BlockBullet; batch-unit-wrender-home
+beginEditGesture  # why: start outline click/drag edit gesture from BlockView and Rendered; batch-unit-wrender-home
+beginRowReorderDrag  # why: start a pointer-based row reorder drag; batch-unit-wrender-home
 bindLiveOutlineSelection  # why: publishes a live selection scope for a bound blank outline; batch-crate-wactions-G
 bindOutlineSelection  # why: registers the outline shell for blank presses; batch-crate-wactions-G
+bindRowHost  # why: bind an embed row host element to its source identity; batch-unit-wrender-home
+bindRowPosition  # why: bind a row DOM element to its selection position; batch-unit-wrender-home
 bindingAlternatives  # why: list shortcut choices; batch-crate-wactions-7b
 blankOutlineSelection
 bulkCollapseTarget  # why: choose the fold target for a group; batch-crate-wactions-7a
+bulletDragMoved  # why: suppress click after an outline bullet drag; batch-unit-wrender-home
 cellIsInLegacyRange  # why: which grid cells draw as a range, accepting unscoped selections; moved from src/sheet/selection.ts beside the cell selection; batch-crate-wactions-2b
 cellIsInRange  # why: which grid cells draw as inside the selected range; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellIsSelected  # why: which grid cell draws as the focused cell; moved from src/sheet/selection.ts; batch-crate-wactions-2b
@@ -28,10 +43,14 @@ commandTargetIds  # why: block and zoom commands share selection and edit target
 copiesIn  # why: pass-scoped per-page fold copy reader for windowed outline passes; batch-unit-wactions
 copyIn  # why: single fold home decision for every shown copy; batch-unit-wactions
 createCollapsedRevision  # why: freeze collapsed reference revisions; batch-crate-wactions-7b
+createLongPress  # why: attach touch long-press context menu gesture; batch-unit-wrender-home
 createNearBlockMount  # why: defer block and macro rendering until near the viewport; batch-crate-wactions-7a
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
 cycleSelectionTasks
 deleteSelection
+dispatchLongPressContextMenu  # why: fire synthetic contextmenu event after long press; batch-unit-wrender-home
+dragId  # why: reactive dragged block id for row highlight; batch-unit-wrender-home
+dropInd  # why: reactive drop indicator for row drag feedback; batch-unit-wrender-home
 dropSelection  # why: discard native selection during a drag; batch-crate-wactions-7a
 editingInSheet  # why: grids and tables check active edits against the cell owner key; batch-crate-wactions-4k
 editorCommandFor  # why: which editor command a key names, for the two editors and the grid's cell keys; moved from src/keybindings.ts; batch-crate-wactions-3
@@ -44,7 +63,10 @@ expandBlockSelection
 extendSelectionTo
 fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows; batch-unit-wactions
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
+focusPageTrailing  # why: focus or append a trailing block on a page; batch-unit-wrender-home
+focusableElements  # why: list Tab-reachable controls for modal focus traps; batch/step-wrender-components-owners
 folded  # why: single fold state read for a shown copy; batch-unit-wactions
+followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-wrender-home
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
@@ -54,6 +76,7 @@ installDispatch  # why: registers the key, paste and gesture ladder on every win
 installEdgeSwipe  # why: bind back and drawer gestures; batch-crate-wactions-7b
 installMiddleClickPasteGuard  # why: guard paste after a middle press outside the editor; batch-crate-wactions-7a
 installTextareaPrimarySelectionGuard  # why: protect textarea selections across windows; batch-crate-wactions-7a
+isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
 isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
@@ -77,8 +100,13 @@ registerOutlineBlankZone  # why: registers layout as empty space in its outline;
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
 resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
 resultView  # why: local session fold view for reference and query result groups; batch-unit-wactions
+rowHostOf  # why: read the bound embed row host of an element; batch-unit-wrender-home
+rowPosition  # why: construct a RowPosition token for a mounted row; batch-unit-wrender-home
+rowPositionOf  # why: read the bound RowPosition of a DOM row; batch-unit-wrender-home
+rowReorderClickSuppressed  # why: suppress click handlers immediately after a row reorder drag; batch-unit-wrender-home
 samePaneTarget  # why: compare pane targets; batch-crate-wactions-7b
 scrollHome  # why: find the drag scroll container; batch-crate-wactions-7a
+selectAtPosition  # why: select a block at its mounted RowPosition; batch-unit-wrender-home
 selectBlock
 selectBlockSubtree
 selectCells  # why: installs a cell selection; the block selection and the edit yield in the same module; batch-crate-wactions-2
@@ -86,6 +114,7 @@ selectedIds
 selectionClaim
 selectionMarkdown
 selectionScope
+selectionToolbarPlacement  # why: place the floating selection toolbar near the selection; batch-unit-wrender-home
 setDragSelectionSuppressed  # why: suppress native selection until drag release; batch-crate-wactions-7a
 setFolds  # why: single fold writer across file, embed-host and session homes; batch-unit-wactions
 setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
@@ -99,10 +128,16 @@ singleSelectedId
 startEdgeAutoscroll  # why: drive scrolling during a drag; batch-crate-wactions-7a
 surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions
 swipeDisabledByTags  # why: respect swipe exclusions on tagged rows; batch-crate-wactions-7a
+swipeRefNames  # why: extract ref names shown on a swiped row; batch-unit-wrender-home
 takeBlockSelectionForPaneReturn  # why: restore the block on pane return; batch-crate-wactions-7b
 takeBulletPress  # why: routes a bullet press to an outline drag or holds it for zoom; batch-crate-wactions-G
 takePreviewPress  # why: takes the preview gesture when it belongs to source reveal; batch-crate-wactions-G
 takeTextPress  # why: routes rendered text presses to edit or their nested surface; batch-crate-wactions-G
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
+trackSelectionToolbarHeight  # why: measure floating selection toolbar height for placement; batch-unit-wrender-home
+trapTab  # why: keep Tab and Shift+Tab inside a modal focus trap; batch/step-wrender-components-owners
 viewportPoint  # why: clamp drag coordinates to the viewport; batch-crate-wactions-7a
+wireBlockSwipe  # why: wire block swipe gestures with cleanup; batch-unit-wrender-home
+zoomInOnTarget  # why: block zoom command moved from misclassified src/zoomCommands.ts; batch-unit-wprefs-home
+zoomOutOneLevel  # why: block zoom command moved from misclassified src/zoomCommands.ts; batch-unit-wprefs-home

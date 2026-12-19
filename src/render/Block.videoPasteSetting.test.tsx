@@ -6,7 +6,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../editorController";
-import { setAutoEmbedVideoLinks } from "../pasteSettings";
+import { setAutoEmbedVideoLinks } from "../prefs/pasteSettings";
 import { initParser } from "./parse";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

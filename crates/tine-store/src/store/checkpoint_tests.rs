@@ -265,6 +265,46 @@ fn pre_ecmascript_editor_trim_checkpoints_are_rebuilt() {
 }
 
 #[test]
+fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
+    let root = graph();
+    let cache = tempfile::tempdir().unwrap();
+    let cp = cache.path().join("launch.bin");
+    for (rel, text) in [
+        ("pages/bar.md", "- title:: Foo\n- b\n"),
+        ("pages/links.md", "- [**Old**](file:x.md)\n"),
+    ] {
+        let path = root.path().join(rel);
+        fs::write(&path, text).unwrap();
+        set_mtime(&path, old());
+    }
+    write_checkpoint(root.path(), &cp);
+    // Stamp as format 47: warm launch must decline it and rebuild from files.
+    let mut bytes = fs::read(&cp).unwrap();
+    bytes[8..12].copy_from_slice(&47_u32.to_le_bytes());
+    fs::write(&cp, bytes).unwrap();
+
+    let store = open_cp(root.path(), &cp);
+    let view = store.whole_graph_reconciled().unwrap();
+    assert_eq!(load_outcome(&store), "format");
+    assert!(
+        parse_passes(&store) > 0,
+        "format 47 checkpoint must rebuild"
+    );
+    assert_eq!(
+        view.resolve(&tine_names::persisted_page("Foo"))
+            .claimant()
+            .map(PageId::as_str),
+        Some("pages/bar.md")
+    );
+    assert!(view
+        .graph
+        .backlinks_bounded("Old", RESULT_BRIDGE_MAX_ROWS, RESULT_BRIDGE_MAX_BYTES)
+        .groups
+        .is_empty());
+    store.close();
+}
+
+#[test]
 fn pre_native_header_checkpoints_rebuild_once_then_load() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir(root.path().join("pages")).unwrap();
@@ -1641,7 +1681,7 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (47, GOLDEN),
+        (48, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tine_base::io_error::IoError;
 use tine_names::FileId;
 
-use crate::asset_watch::{in_restore_recovery, ASSET_RECOVERY};
+use tine_files::asset_watch::{in_restore_recovery, ASSET_RECOVERY};
 static RECOVERY_SEQ: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "test-faults")]
 static RESTORE_BOUNDARY: AtomicU64 = AtomicU64::new(0);
@@ -162,7 +162,7 @@ impl Store {
     /// Two inputs that would be one file at their actual destination (names
     /// differing in letter case where that directory folds case, or on Apple
     /// volumes in Unicode normalization) refuse before anything is reserved,
-    /// retired or written; see `refuse_destination_aliases`.
+    /// retired or written; see `tine_files::destination_alias::check_destinations`.
     pub fn restore(
         &self,
         _kind: crate::EditKind,
@@ -197,13 +197,14 @@ impl Store {
         for file in &files {
             let allowed = match file.area {
                 Area::Pages | Area::Journals => {
-                    scope.is_none() && crate::file_kind::is_graph_text_path(Path::new(&file.rel))
+                    scope.is_none()
+                        && tine_names::file_kind::is_graph_text_path(Path::new(&file.rel))
                 }
                 Area::Graph => scope.as_ref().is_some_and(|scope| {
                     crate::model::graph_text_relative_eligible(&file.rel, scope)
                 }),
                 Area::Assets => {
-                    crate::file_kind::is_asset_sidecar_path(Path::new(&file.rel))
+                    tine_names::file_kind::is_asset_sidecar_path(Path::new(&file.rel))
                         && !in_restore_recovery(Path::new(&file.rel))
                 }
                 Area::Meta => file.rel == "config.edn",
@@ -292,7 +293,7 @@ impl Store {
             Area::Graph => root_path.join(&file.rel),
             Area::Meta | Area::Trash => root_path.join("logseq/config.edn"),
         });
-        if let Err(error) = refuse_destination_aliases(destinations) {
+        if let Err(error) = tine_files::destination_alias::check_destinations(destinations) {
             return Err(fail("restore", error, done));
         }
         let recovery_id = format!(
@@ -715,24 +716,23 @@ mod destination_tests {
     #[test]
     fn a_pair_aliasing_only_at_the_assets_target_refuses_before_mutation() {
         let (base, root) = graph("alias-mixed");
-        FOLD_PROBE.with(|probe| {
-            probe.set(Some(|dir: &Path| {
+        let store = open(&root);
+        let target = store.graph.assets_path();
+        let result = tine_files::destination_alias::with_case_probe(
+            |dir: &Path| {
                 matches!(
                     dir.file_name().and_then(|name| name.to_str()),
                     Some("folding-target" | "assets")
                 )
-            }))
-        });
-        let store = open(&root);
-        let target = store.graph.assets_path();
-        let result = store.restore(crate::EditKind::ReplacePage, inputs(), None);
-        FOLD_PROBE.with(|probe| probe.set(None));
+            },
+            || store.restore(crate::EditKind::ReplacePage, inputs(), None),
+        );
         let error = result.expect_err("a destination alias must refuse");
         assert_eq!(error.cause.kind, io::ErrorKind::InvalidInput);
         assert!(
             error.done.recovery.is_empty(),
-            "E2/I-2: refused before any recovery area is reserved (exemplar restore.rs \
-             refuse_destination_aliases)"
+            "E2/I-2: refused before any recovery area is reserved (exemplar \
+             tine_files::destination_alias::check_destinations)"
         );
         assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
         assert_eq!(names(&root.join("pages")), ["A.md"]);
@@ -748,10 +748,13 @@ mod destination_tests {
     /// volume is case-sensitive (Linux); elsewhere it says so and stops.
     #[test]
     fn the_same_pair_on_case_sensitive_destinations_restores_both() {
+        use tine_files::destination_alias::NamePolicy;
         let (base, root) = graph("alias-exact");
         let store = open(&root);
         let target = store.graph.assets_path();
-        if folds_case(&target) || folds_case(&root.join("pages")) {
+        if NamePolicy::probe(&target) == NamePolicy::FoldCaseAndUnicode
+            || NamePolicy::probe(&root.join("pages")) == NamePolicy::FoldCaseAndUnicode
+        {
             eprintln!("skipped: this host's temporary volume folds case");
         } else {
             let result = store.restore(crate::EditKind::ReplacePage, inputs(), None);
@@ -765,36 +768,114 @@ mod destination_tests {
         fs::remove_dir_all(base).unwrap();
     }
 
-    /// D8: the probe measures the directory without writing. Linux test
-    /// volumes tell case apart; the Windows and macOS runners' default
-    /// volumes fold it. A directory with nothing to probe counts as folding.
+    /// Drive the real mechanisms behind dir-prefix (`Folder/a.md` +
+    /// `folder/b.md`) and file-vs-dir (`Folder.md` + `folder.md/b.md`)
+    /// refusals:
+    /// - On a folding volume, both files land in `pages/Folder/` while
+    ///   `restored` holds the snapshot spellings, so `retire_extras` retires
+    ///   the mismatched-case sibling out of the live graph into recovery.
+    /// - `check_destinations` refuses both dir-prefix twins and file-vs-dir
+    ///   collisions (folding and exact) before reserving any recovery area.
     #[test]
-    fn the_probe_measures_a_directory_without_writing() {
-        let dir = crate::test_support::fresh_dir("tine-restore-probe-");
-        fs::create_dir_all(&dir).unwrap();
-        assert!(folds_case(&dir), "nothing to probe: the refusing side");
-        fs::create_dir(dir.join("pages")).unwrap();
-        let probed = folds_case(&dir);
-        if cfg!(target_os = "linux") {
-            assert!(!probed);
-        } else if cfg!(any(windows, target_os = "macos")) {
-            assert!(probed);
-        }
-        assert_eq!(names(&dir), ["pages"], "the probe writes nothing");
-        fs::remove_dir_all(dir).unwrap();
-    }
+    fn dir_prefix_retire_extras_hazard_and_file_vs_dir_refuse_before_mutation() {
+        let (base, root) = graph("retire-extras-prefix");
+        let store = open(&root);
+        fs::create_dir_all(root.join("pages/Folder")).unwrap();
+        fs::write(root.join("pages/Folder/a.md"), b"- a\n").unwrap();
+        fs::write(root.join("pages/Folder/b.md"), b"- b\n").unwrap();
+        let root_target = store.graph.ensure_write_target(&store.graph.root).unwrap();
+        let recovery = reserve(
+            root_target,
+            Path::new("logseq/.tine-trash"),
+            "test-prefix",
+            store.graph.root_binding.clone(),
+        )
+        .unwrap();
+        let restored: HashSet<PathBuf> =
+            [PathBuf::from("Folder/a.md"), PathBuf::from("folder/b.md")]
+                .into_iter()
+                .collect();
+        let mut changed = false;
+        retire_extras(
+            &recovery,
+            Path::new("pages"),
+            Path::new("pages"),
+            &restored,
+            Area::Pages,
+            None,
+            &mut changed,
+        )
+        .unwrap();
+        assert!(changed);
+        assert!(root.join("pages/Folder/a.md").is_file());
+        assert!(!root.join("pages/Folder/b.md").exists());
+        assert_eq!(
+            fs::read(recovery.path.join("pages/Folder/b.md")).unwrap(),
+            b"- b\n"
+        );
+        store.close();
+        drop(store);
+        fs::remove_dir_all(base).unwrap();
 
-    #[test]
-    fn names_fold_as_their_directory_compares_them() {
-        let fold = |name: &str, case, nfc| fold_name(std::ffi::OsStr::new(name), case, nfc);
-        assert_ne!(fold("A.md", false, false), fold("a.md", false, false));
-        assert_eq!(fold("A.md", true, false), fold("a.md", true, false));
-        assert_eq!(fold("Č.md", true, false), fold("č.md", true, false));
-        // Precomposed vs decomposed: distinct on NTFS and ext4, one on APFS.
-        let (nfc, nfd) = ("caf\u{e9}.md", "cafe\u{301}.md");
-        assert_ne!(fold(nfc, true, false), fold(nfd, true, false));
-        assert_eq!(fold(nfc, false, true), fold(nfd, false, true));
-        assert_eq!(fold("CAFE\u{301}.md", true, true), fold(nfc, true, true));
+        let (base, root) = graph("prefix-fvd-refuse");
+        let store = open(&root);
+        let file = |rel: &str, bytes: &str| RestoreFile {
+            area: Area::Pages,
+            rel: rel.into(),
+            bytes: bytes.as_bytes().to_vec(),
+        };
+        let err = tine_files::destination_alias::with_case_probe(
+            |_| true,
+            || {
+                store.restore(
+                    crate::EditKind::ReplacePage,
+                    vec![file("Folder/a.md", "- a\n"), file("folder/b.md", "- b\n")],
+                    None,
+                )
+            },
+        )
+        .expect_err("dir-prefix twin on folding volume must refuse");
+        assert_eq!(err.cause.kind, io::ErrorKind::InvalidInput);
+        assert!(err.done.recovery.is_empty());
+        assert!(!crate::model::trash_root(&root).exists());
+        assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
+
+        let err_folding = tine_files::destination_alias::with_case_probe(
+            |_| true,
+            || {
+                store.restore(
+                    crate::EditKind::ReplacePage,
+                    vec![
+                        file("Folder.md", "- file\n"),
+                        file("folder.md/b.md", "- nested\n"),
+                    ],
+                    None,
+                )
+            },
+        )
+        .expect_err("file-vs-dir collision on folding volume must refuse");
+        assert_eq!(err_folding.cause.kind, io::ErrorKind::InvalidInput);
+        assert!(err_folding.done.recovery.is_empty());
+        assert!(!crate::model::trash_root(&root).exists());
+
+        let err_exact = store
+            .restore(
+                crate::EditKind::ReplacePage,
+                vec![
+                    file("Folder.md", "- file\n"),
+                    file("Folder.md/b.md", "- nested\n"),
+                ],
+                None,
+            )
+            .expect_err("exact file-vs-dir collision must refuse before retiring live files");
+        assert_eq!(err_exact.cause.kind, io::ErrorKind::InvalidInput);
+        assert!(err_exact.done.recovery.is_empty());
+        assert!(!crate::model::trash_root(&root).exists());
+        assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
+
+        store.close();
+        drop(store);
+        fs::remove_dir_all(base).unwrap();
     }
 }
 
@@ -813,134 +894,6 @@ fn ensure_target_within_root(root: &Path, target: &Path) -> io::Result<()> {
             "target escapes graph root",
         ))
     }
-}
-
-/// Refuse inputs that would be one file at their actual destination
-/// (REVIEW-backup-zip-2 R2, E2; refusal row `tine-store::restore` in
-/// docs/storage-contract.md). Scenario: a snapshot taken where `assets/Pic.edn` and
-/// `assets/pic.edn` were two files (malformed import, or a case-sensitive
-/// volume) restored where a destination folds case, for example a
-/// case-insensitive external assets target under a case-sensitive graph
-/// root: the second copy would retire the first restored file, or fail
-/// after the graph was already changed. Each destination's nearest existing
-/// ancestor directory is resolved on disk (so case variants of existing
-/// directories meet by identity); the names below it, which restore creates
-/// there, are compared under that directory's probed folding. Nothing is
-/// written: the caller runs this before reserving any recovery area. Known
-/// gap (approved with D8): Unicode lowercasing approximates a volume's own
-/// table (NTFS's upcase table differs on a few characters); a pair only
-/// that table equates passes here, and the second copy then retires the
-/// first restored file into recovery.
-fn refuse_destination_aliases(destinations: impl IntoIterator<Item = PathBuf>) -> io::Result<()> {
-    use std::collections::HashMap;
-    let normalizes = cfg!(any(target_os = "macos", target_os = "ios"));
-    let mut existing: HashMap<PathBuf, Option<usize>> = HashMap::new();
-    let mut identities: HashMap<same_file::Handle, usize> = HashMap::new();
-    let mut folds: Vec<bool> = Vec::new();
-    let mut seen = HashSet::new();
-    for destination in destinations {
-        let mut found = None;
-        for dir in destination.ancestors().skip(1) {
-            let index = match existing.get(dir) {
-                Some(index) => *index,
-                None => {
-                    let index = std::fs::metadata(dir)
-                        .ok()
-                        .filter(std::fs::Metadata::is_dir)
-                        .and_then(|_| same_file::Handle::from_path(dir).ok())
-                        .map(|handle| {
-                            *identities.entry(handle).or_insert_with(|| {
-                                folds.push(folds_case(dir));
-                                folds.len() - 1
-                            })
-                        });
-                    existing.insert(dir.to_path_buf(), index);
-                    index
-                }
-            };
-            if let Some(index) = index {
-                found = Some((dir, index));
-                break;
-            }
-        }
-        let (dir, index) = found.ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "no existing restore destination")
-        })?;
-        let below: Vec<String> = destination
-            .strip_prefix(dir)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "unsafe restore file"))?
-            .components()
-            .map(|part| fold_name(part.as_os_str(), folds[index], normalizes))
-            .collect();
-        if !seen.insert((index, below)) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "two snapshot names are one file at their destination (letter case or Unicode \
-                 form); restore it by hand",
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// A name as a directory that folds case (Unicode lowercase) and, on Apple
-/// volumes, Unicode normalization (NFC) compares it.
-fn fold_name(name: &std::ffi::OsStr, folds_case: bool, normalizes: bool) -> String {
-    use unicode_normalization::UnicodeNormalization;
-    let name = name.to_string_lossy();
-    let name = if folds_case {
-        name.to_lowercase()
-    } else {
-        name.into_owned()
-    };
-    if normalizes {
-        name.nfc().collect()
-    } else {
-        name
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Tests stand in for volumes the host cannot create (a case-insensitive
-    /// directory beside a case-sensitive one).
-    static FOLD_PROBE: std::cell::Cell<Option<fn(&Path) -> bool>> = const { std::cell::Cell::new(None) };
-}
-
-/// Whether directory `dir` folds letter case, probed without writing
-/// (REVIEW-backup-zip D8): an entry whose ASCII letters are case-flipped
-/// either is not found (the directory tells case apart) or resolves to the
-/// same file (it folds case). Every case-insensitive directory folds ASCII.
-/// No usable entry, or an error, counts as folding: the side that refuses.
-fn folds_case(dir: &Path) -> bool {
-    #[cfg(test)]
-    if let Some(probe) = FOLD_PROBE.with(std::cell::Cell::get) {
-        return probe(dir);
-    }
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return true;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let flipped: String = name
-            .chars()
-            .map(|c| match c {
-                'a'..='z' => c.to_ascii_uppercase(),
-                'A'..='Z' => c.to_ascii_lowercase(),
-                _ => c,
-            })
-            .collect();
-        if flipped == name || entry.file_type().map_or(true, |kind| kind.is_symlink()) {
-            continue;
-        }
-        let variant = dir.join(&flipped);
-        return match std::fs::symlink_metadata(&variant) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-            Ok(_) => same_file::is_same_file(entry.path(), &variant).unwrap_or(true),
-            Err(_) => true,
-        };
-    }
-    true
 }
 
 /// Create the recovery root `<parent_rel>/<id>` and make its entry, and every
@@ -1168,10 +1121,10 @@ fn retire_extras(
                 pending.push((child, None));
             } else if ((area == Area::Assets
                 && kind.is_file()
-                && crate::file_kind::is_asset_sidecar_path(&child))
+                && tine_names::file_kind::is_asset_sidecar_path(&child))
                 || (area != Area::Assets
                     && (kind.is_file() || kind.is_symlink())
-                    && crate::file_kind::is_graph_text_path(&child)
+                    && tine_names::file_kind::is_graph_text_path(&child)
                     && (area != Area::Graph || graph(&child, false))))
                 && !restored.contains(&child)
             {

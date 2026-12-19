@@ -12,7 +12,7 @@
 //! [`HISTORY_FILE`] (this run's fixed-shape events, one JSON object per line,
 //! at most [`crate::flight::FLIGHT_MAX_BYTES`]), [`MARKER_FILE`] (empty; present
 //! while a session is live) and [`LOCK_FILE`] (empty; held by the one process
-//! that owns the directory). Every write is `device_io::atomic_write` (temp +
+//! that owns the directory). Every write is `tine_files::atomic_file::atomic_write` (temp +
 //! fsync + rename + directory sync).
 //!
 //! **Refusals.** None refuses startup. A lock another live process holds makes
@@ -92,7 +92,7 @@ impl FlightStore {
 
     /// Replace the history with `encoded` (newline-terminated event lines).
     pub(crate) fn write_history(&self, encoded: &[u8]) -> io::Result<()> {
-        crate::device_io::atomic_write(&self.dir.join(HISTORY_FILE), encoded)
+        tine_files::atomic_file::atomic_write(&self.dir.join(HISTORY_FILE), encoded)
     }
 
     /// Present marker = "a death from here on is unexpected". Cleared at an
@@ -100,7 +100,7 @@ impl FlightStore {
     pub(crate) fn set_session_active(&self, active: bool) -> io::Result<()> {
         let marker = self.dir.join(MARKER_FILE);
         if active {
-            return crate::device_io::atomic_write(&marker, b"");
+            return tine_files::atomic_file::atomic_write(&marker, b"");
         }
         match fs::remove_file(marker) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -110,7 +110,7 @@ impl FlightStore {
 
     /// Publish a report at a destination the user chose in the save dialog.
     pub(crate) fn save_report(destination: &Path, text: &str) -> io::Result<()> {
-        crate::device_io::atomic_write(destination, text.as_bytes())
+        tine_files::atomic_file::atomic_write(destination, text.as_bytes())
     }
 }
 

@@ -270,7 +270,7 @@ impl Store {
                 continue;
             }
             for directory in directories {
-                for extension in crate::file_kind::GRAPH_TEXT_EXTENSIONS {
+                for extension in tine_names::file_kind::GRAPH_TEXT_EXTENSIONS {
                     let id = PageId::from(format!("{directory}/{stem}.{extension}").as_str());
                     let path = self.graph.root.join(id.as_str());
                     #[cfg(feature = "test-faults")]

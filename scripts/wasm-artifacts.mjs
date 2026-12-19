@@ -38,7 +38,8 @@ export const wasmArtifacts = [
   // The shared authored line projection and its window bridge measured 1,734,307 parser bytes on the merge.
   // lsdoc v0.5.17 destination-span pin measured 1,713,178 parser bytes on the merge.
   // Effective block properties, nested reference ranges, and refused URL scheme exports measured 1,715,898 parser bytes on the merge.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_717_898 },
+  // Rust paste_outline and lsdoc::parse_outline moved into lite wasm (text unit 3): 1,730,480 parser bytes on the merge.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_732_480 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
@@ -48,7 +49,9 @@ export const wasmArtifacts = [
   // Outline paste identity measured 4,977,785 core bytes on the merge.
   // Shared authored lines and native breadcrumb labels measured 4,985,018 core bytes on the merge.
   // Replacing hand-written introsort in PhysicalClaims/DayIndex with slice::sort_unstable_by measured 4,964,845 core bytes.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_966_845 },
+  // text unit 3 save_page and unified pair_lines measured 4,971,566 core bytes.
+  // Text unit 3 on the merge: 4,974,200 core bytes (WSM: measured + 2,000).
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_976_200 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

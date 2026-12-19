@@ -1,4 +1,4 @@
-//! Master's execution conformance tests (`tine-core/src/query/conformance.rs`
+//! Master's execution conformance tests (`tine-query/tests/conformance.rs`
 //! at the 0.6.983 line, §3.4 truth table and §4.4 binding) that Q1 deferred,
 //! run end to end through og's engine: `Store::open` → `WholeGraph::query_ir`
 //! for the IR route and `WholeGraph::query` for the `{{query}}` bridge.
@@ -504,9 +504,9 @@ fn optional_block_attributes_are_two_valued() {
 #[test]
 fn d18_conversion_and_agenda_keep_the_previous_answers() {
     let _integration_guard = crate::integration_lock();
-    use tine_core::query::registry::Registry;
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
     use tine_query::print::{query_print, PrintDialect};
+    use tine_query::registry::Registry;
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
     let today = JournalDate::today();
     let date = |n| today.add_days(n).file_stem().replace('_', "-");
     let mut text = String::new();
@@ -573,8 +573,15 @@ fn d18_conversion_and_agenda_keep_the_previous_answers() {
                     &ExecutionContext::none(),
                 ));
                 let converted = &parsed.og_hint.unwrap().rewrites[0].query;
-                let printed =
-                    query_print(converted, &parsed.view, PrintDialect::Tql, false).unwrap();
+                let printed = query_print(
+                    converted,
+                    &parsed.view,
+                    PrintDialect::Tql,
+                    false,
+                    &tine_config::date::JournalFormat::default(),
+                    tine_text::bound::parse_inline_bounded,
+                )
+                .unwrap();
                 assert_eq!(
                     before,
                     block_lines(&run_text(&fixture.graph, &printed, QueryDialect::Tql)),
@@ -884,7 +891,15 @@ fn all_page_tags_round_trips_through_tql() {
             "{source}"
         );
         for dialect in [PrintDialect::Tql, PrintDialect::TqlMacro] {
-            let printed = query_print(&query, &view, dialect, false).expect("printable");
+            let printed = query_print(
+                &query,
+                &view,
+                dialect,
+                false,
+                &tine_config::date::JournalFormat::default(),
+                tine_text::bound::parse_inline_bounded,
+            )
+            .expect("printable");
             let (again, _) = parse_query_text(&printed, QueryDialect::Tql, today);
             assert!(!again.is_invalid(), "{printed}: {:?}", again.diagnostics);
             assert_eq!(again.anchor, query.anchor, "{printed}");
@@ -1043,7 +1058,7 @@ fn advanced_query(source: &str) -> Query {
         source,
         QueryInput::Advanced,
         JournalDate::today(),
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     )
     .0
 }
@@ -1205,8 +1220,9 @@ fn a_relative_date_query_answers_for_the_execution_day_across_a_rollover() {
         month: 9,
         day: 5,
     };
-    let before = tine_query::resolve_for_execution(&query, &context, thursday);
-    let after = tine_query::resolve_for_execution(&query, &context, friday);
+    let fmt = tine_config::date::JournalFormat::default();
+    let before = tine_query::resolve_for_execution(&query, &context, thursday, &fmt);
+    let after = tine_query::resolve_for_execution(&query, &context, friday, &fmt);
     assert_eq!(before.today(), thursday);
     assert_eq!(after.today(), friday);
     assert_ne!(before.query().filter, after.query().filter);

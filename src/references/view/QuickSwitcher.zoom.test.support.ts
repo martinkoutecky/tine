@@ -5,7 +5,7 @@ import { focusedPaneId } from "../../navigation/panes";
 import { backend } from "../../backend";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../../pdf/pdfOwnership";
 import { PdfViewer } from "../../pdf/view/PdfViewer";
-import { interfaceZoom } from "../../zoom";
+import { interfaceZoom } from "../../prefs/zoom";
 import { current } from "../../navigation";
 import { activeDocument, windowOf } from "../../windowRealm";
 

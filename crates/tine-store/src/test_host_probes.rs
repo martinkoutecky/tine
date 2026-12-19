@@ -402,7 +402,7 @@ pub fn rewrite_for_rename(
     old: &[u8],
     path: &Path,
     map: &RenameMap,
-    format: tine_core::refs::RenameFormat<'_>,
+    format: tine_names::refs::RenameFormat<'_>,
 ) -> Result<Vec<u8>, Why> {
     crate::transaction::validation::rewrite(old, path, map, format).map(|(bytes, _)| bytes)
 }

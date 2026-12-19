@@ -4,7 +4,7 @@ import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { initParser } from "./parse";
 import { closePageProps, openPageProps } from "../ui";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../components/PageProps";
 
 const reads = vi.hoisted(() => ({ opening: 0 }));
 vi.mock("../document", async (importOriginal) => {

@@ -10,7 +10,7 @@ import { resetStore, undo } from "../document";
 import { selectBlock } from "../actions";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";
-import { readEdnOptions } from "./edn";
+import { readEdnOptions } from "../render/edn";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";

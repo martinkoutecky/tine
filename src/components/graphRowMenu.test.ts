@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { graphRowMenuActions } from "../render/graphRowMenu";
+import { graphRowMenuActions } from "./graphRowMenu";
 import { renderEnglish } from "../i18n";
 import { toUiText } from "../toasts";
 

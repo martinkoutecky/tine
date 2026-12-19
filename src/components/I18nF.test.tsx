@@ -3,15 +3,15 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { setActiveLocale, t } from "../i18n";
 import { backend } from "../backend";
-import { PageConflictResolution } from "../render/ConflictResolution";
-import { DiffRowView } from "../render/DiffRows";
+import { PageConflictResolution } from "./ConflictResolution";
+import { DiffRowView } from "./DiffRows";
 import { QuerySentence } from "../query/querySheetParts";
 import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilter } from "../query/queryBuilder";
 import type { ConflictObject, DiffRow } from "../ipc.gen";
 import type { Filter, Query } from "../query/queryIr";
 import { PdfOutlineTree } from "../pdf/view/PdfOutlineTree";
 import { SheetAggregateFooterCell } from "../sheet/SheetAggregateFooter";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu } from "../ui";
 import { buildBoardColumns } from "../sheet/boardColumns";
 

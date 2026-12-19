@@ -1,7 +1,7 @@
 use super::{home_query, QueryExportRequest, QueryTextDialect};
 use serde::Deserialize;
 use tine_config::FileNameFormat;
-use tine_core::refs::rename_rewrite;
+use tine_names::refs::{rename_rewrite, RenameFormat};
 
 #[derive(Deserialize)]
 #[serde(tag = "target", rename_all = "snake_case")]
@@ -62,7 +62,10 @@ fn native_query_writes_match_reference_bytes() {
                     &source,
                     false,
                     &[("Old".into(), name)],
-                    FileNameFormat::TripleLowbar,
+                    RenameFormat::with_names(
+                        FileNameFormat::TripleLowbar,
+                        tine_store::query_rename_macros(),
+                    ),
                 );
                 (case, expected, actual)
             }

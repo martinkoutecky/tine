@@ -6,17 +6,21 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use tine_base::key_fold::page_key;
+use tine_base::property_key::fold_property_key;
 use tine_config::date::JournalFormat;
 use tine_config::FileNameFormat;
-use tine_text::property_keys::fold_property_key;
 
 use crate::identity::{ancestors, persisted_page, PageId};
 use crate::target::Inventory;
 
 mod members;
+mod query;
 mod spelling;
 
 pub use members::{merge_members, release_alias_line, AliasLineEdit, TagUnion};
+#[cfg(test)]
+pub(crate) use query::test_query_macros::TestQueryMacros;
+pub use query::{QueryMacroPages, QueryMacros};
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
     member_spelling, property_key_spelling, propose, propose_query_macro, reads_reference,
@@ -92,6 +96,10 @@ impl<'a> Substitution<'a> {
         self.file_name_format
     }
 
+    pub fn days(&self) -> Option<&'a JournalFormat> {
+        self.days
+    }
+
     /// Map `name` (exact or namespace prefix) without the day pin.
     pub fn map_name<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
         map_page_name(name, &self.pages)
@@ -117,7 +125,10 @@ impl<'a> Substitution<'a> {
     }
 
     fn pin<T>(&self, name: &str, rename: impl FnOnce() -> Option<T>) -> Option<T> {
-        rename().filter(|_| self.days.is_none_or(|days| days.parse_stem(name).is_none()))
+        rename().filter(|_| {
+            self.days
+                .is_none_or(|days| days.parse_written(name).is_none())
+        })
     }
 }
 

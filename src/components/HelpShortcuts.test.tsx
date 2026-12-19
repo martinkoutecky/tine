@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { commandDefaults } from "../keybindings";
 import { renderEnglish } from "../i18n";
-import { HELP_ITEMS, ShortcutsSettingsPane, buildShortcutPaneData, shortcutPaneCommandIds, type ShortcutSettingRow } from "./HelpShortcuts";
+import { HELP_ITEMS, ShortcutsSettingsPane, buildShortcutPaneData, shortcutPaneCommandIds, type ShortcutSettingRow } from "../actions/HelpShortcuts";
 
 function rows(): ShortcutSettingRow[] {
   return commandDefaults().map((c) => ({

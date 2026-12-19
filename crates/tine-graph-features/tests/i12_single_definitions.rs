@@ -27,7 +27,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
         found.push("graph-text client does not use file_kind".to_owned());
     }
     let uses_journal_classifier = file.ends_with("journals.rs")
-        && (source.contains("tine_store::file_kind::journal_files_sharing_days(")
+        && (source.contains("tine_names::file_kind::journal_files_sharing_days(")
             || (file.ends_with("tine-interface/src/journals.rs")
                 && source
                     .contains("tine_store::parsed_text::area_listing(store, Area::Journals)")));
@@ -36,7 +36,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     if ["journals.rs", "pages.rs", "conflicts.rs"]
         .iter()
         .any(|name| file.ends_with(name))
-        && !source.contains("tine_store::is_graph_text(")
+        && !source.contains("tine_names::file_kind::is_graph_text(")
         && !uses_journal_classifier
         && !uses_configured_text_classifier
     {
@@ -152,7 +152,7 @@ fn shared_answers_have_one_definition() {
         }
         assert_clean(file, &source);
     }
-    let owner = fs::read_to_string(root.join("crates/tine-store/src/file_kind.rs")).unwrap();
+    let owner = fs::read_to_string(root.join("crates/tine-names/src/file_kind.rs")).unwrap();
     let names = include_str!("../../tine-names/src/target.rs");
     let page_leaf = names.split_once("fn encode_leaf(").unwrap().1;
     let page_leaf = page_leaf.split_once("\n}").unwrap().0;
@@ -161,10 +161,10 @@ fn shared_answers_have_one_definition() {
         "I-12: filename proposals use the canonical page-name encoder"
     );
     assert!(owner.contains("pub fn is_graph_text(") && owner.contains("pub fn is_asset_sidecar("),
-        "I-12: tine-store owns the graph-text and asset-sidecar answers; exemplar tine_store::file_kind");
+        "I-12: tine-names owns the graph-text and asset-sidecar answers; exemplar tine_names::file_kind");
     assert!(
-        owner.contains("pub(crate) fn is_graph_text_path(")
-            && owner.contains("pub(crate) fn is_asset_sidecar_path(")
+        owner.contains("pub fn is_graph_text_path(")
+            && owner.contains("pub fn is_asset_sidecar_path(")
     );
     let configured_text = include_str!("../../tine-store/src/parsed_text.rs")
         .split_once("pub fn text_file(")
@@ -174,7 +174,7 @@ fn shared_answers_have_one_definition() {
         .unwrap()
         .0;
     assert!(
-        configured_text.contains("crate::is_graph_text("),
+        configured_text.contains("tine_names::file_kind::is_graph_text("),
         "I-12: configured text file admission asks the file-kind owner"
     );
     let model = fs::read_to_string(root.join("crates/tine-store/src/model.rs")).unwrap();
@@ -186,7 +186,7 @@ fn shared_answers_have_one_definition() {
         .unwrap()
         .0;
     assert!(
-        page_file.contains("crate::file_kind::is_graph_text_path")
+        page_file.contains("tine_names::file_kind::is_graph_text_path")
             && !page_file.contains("Some(\"md\"")
     );
     let query = fs::read_to_string(root.join("crates/tine-store/src/query.rs")).unwrap();
@@ -228,7 +228,7 @@ fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
 }
 
 /// Which journal files share a day, and a graph-text file's stem, are answered
-/// once, in `tine_store::file_kind`. The duplicate-day listing and the
+/// once, in `tine_names::file_kind`. The duplicate-day listing and the
 /// filename migration ask it, and the migration and conflict listings take
 /// their stems from it. Templates read the loaded view and do not scan journal
 /// files themselves.
@@ -243,10 +243,10 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
     ] {
         let source = read(file);
         assert!(
-            source.contains("tine_store::file_kind::journal_files_sharing_days(")
+            source.contains("tine_names::file_kind::journal_files_sharing_days(")
                 && !source.contains("per_day")
                 && !source.contains(".or_default().push(entry)"),
-            "I-12: {file} counts shared journal days itself; exemplar tine_store::file_kind::journal_files_sharing_days"
+            "I-12: {file} counts shared journal days itself; exemplar tine_names::file_kind::journal_files_sharing_days"
         );
     }
     let templates = read("crates/tine-ops/src/templates.rs");
@@ -262,9 +262,9 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
     ] {
         let source = read(file);
         assert!(
-            source.contains("tine_store::file_kind::graph_text_file_stem(")
+            source.contains("tine_names::file_kind::graph_text_file_stem(")
                 && !source.contains("fn stem("),
-            "I-12: {file} cuts a graph-text stem itself; exemplar tine_store::file_kind::graph_text_file_stem"
+            "I-12: {file} cuts a graph-text stem itself; exemplar tine_names::file_kind::graph_text_file_stem"
         );
     }
 }
@@ -275,7 +275,7 @@ fn planted_duplicate_classifier_fails() {
     let fake = "fn is_graph_text(p: &Path) -> bool { true }";
     assert!(
         std::panic::catch_unwind(|| assert_clean("restore.rs", fake)).is_err(),
-        "I-12: planted duplicate must fail; exemplar tine_store::file_kind"
+        "I-12: planted duplicate must fail; exemplar tine_names::file_kind"
     );
 }
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use tine_config::FileNameFormat;
-use tine_core::refs;
+use tine_names::refs;
 use tine_text::logbook::{self, LogbookFormat, TimestampParts};
 
 #[test]
@@ -101,7 +101,13 @@ fn rename_keeps_org_inline_literals() {
     let raw = "~[[Old]]~ =[[Old]]= [[Old]]";
     let map = HashMap::from([("old".to_string(), "New".to_string())]);
     assert_eq!(
-        refs::rename_block_raw(raw, true, &map, FileNameFormat::TripleLowbar, None),
+        refs::rename_block_raw(
+            raw,
+            true,
+            &map,
+            crate::no_query_format(FileNameFormat::TripleLowbar),
+            None,
+        ),
         "~[[Old]]~ =[[Old]]= [[New]]"
     );
 }

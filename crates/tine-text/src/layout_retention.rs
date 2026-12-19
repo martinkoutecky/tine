@@ -28,6 +28,63 @@ use std::collections::{HashMap, VecDeque};
 use crate::doc::{self, parse_page, record_serialization, DocBlock, Document, SerializeOpts};
 use crate::{line_endings, BlockId};
 
+/// Why [`save_page`] refused to publish bytes for a save candidate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveError {
+    /// Existing Org file on disk does not round-trip byte-for-byte (read-only firewall).
+    OrgReadOnly,
+}
+
+/// Pure save-candidate assembly for Markdown and Org (single `roundtrip` owner):
+/// promotes a qualifying first root (Q08), reuses unchanged physical lines where
+/// valid, falls back to full serialization when retention declines, preserves
+/// disk bytes on equal parses (A5), and enforces the Org read-only firewall.
+/// Writes the typed text without refusing for block structure (D-20261219-TXS).
+pub fn save_page(
+    doc: &mut Document,
+    org: bool,
+    base: Option<(&str, &Document, &SerializeOpts)>,
+) -> Result<(String, Document), SaveError> {
+    let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
+    let existing = base.map(|(s, _, _)| s);
+    let no_pre = base.is_none_or(|(_, d, _)| d.pre_block.as_deref().unwrap_or("").is_empty());
+    if no_pre && crate::page_header::promotable_first_root(doc.pre_block.as_deref(), first, org) {
+        doc.pre_block = Some(doc.roots.remove(0).raw().to_owned());
+    }
+    if !org {
+        let default_opts = SerializeOpts::default();
+        let opts = base.map_or(&default_opts, |(_, _, o)| o);
+        let (content, reparsed) = base
+            .and_then(|(s, old, o)| serialize(doc, s, old, o))
+            .unwrap_or_else(|| {
+                record_serialization();
+                let c = line_endings::restore(doc::serialize_with(doc, opts), existing);
+                let (r, _) = parse_page(tine_base::format::Format::Md, &c, false);
+                (c, r)
+            });
+        let keep = base.filter(|(s, old, _)| *s != content && **old == reparsed);
+        return Ok((keep.map_or(content, |(s, _, _)| s.to_string()), reparsed));
+    }
+    let mut content = None;
+    if let Some((source, old, _)) = base {
+        record_serialization();
+        let serialized = crate::org::serialize_org_detect(old, Some(source));
+        if serialized != doc::normalize_line_endings(source) {
+            return Err(SaveError::OrgReadOnly);
+        }
+        content = (*old == *doc).then_some(serialized);
+    }
+    let mut content = content.unwrap_or_else(|| {
+        record_serialization();
+        crate::org::serialize_org_detect(doc, existing)
+    });
+    if let Some((s, old, _)) = base {
+        content = restore_org(content, doc, s, old);
+    }
+    let (reparsed, _) = parse_page(tine_base::format::Format::Org, &content, false);
+    Ok((content, reparsed))
+}
+
 /// Serialize a Markdown `doc` reusing `source`'s physical lines for every block
 /// whose raw text is unchanged (re-indented as a unit only when its new position
 /// requires it). Every reused line keeps its own terminator (`\n`, `\r\n` or a
@@ -82,7 +139,7 @@ pub fn serialize(
     let end = |(_, origin): &(String, Option<usize>)| {
         origin
             .map(|i| ends[i])
-            .filter(|end| !end.is_empty())
+            .filter(|e| !e.is_empty())
             .unwrap_or(convention)
     };
     let mut result = String::with_capacity(source.len() + 64);
@@ -192,11 +249,9 @@ pub fn restore_org(serialized: String, doc: &Document, source: &str, old: &Docum
     // where `serialized`'s content ends, not at `at`: the serializer folds a
     // last block's own trailing newlines (a draft's `b\n`) into that run.
     let content = serialized.trim_end_matches('\n');
-    let tail = if content.is_empty() {
-        0
-    } else {
-        content.split('\n').count()
-    };
+    let tail = (!content.is_empty())
+        .then(|| content.split('\n').count())
+        .unwrap_or(0);
     for (t, slot) in origin.iter_mut().enumerate().skip(tail) {
         *slot = (lines.len() + t)
             .checked_sub(new.len())
@@ -462,15 +517,19 @@ fn lcs(n: usize, m: usize, eq: impl Fn(usize, usize) -> bool) -> Vec<(usize, usi
 fn pair_lines(a: &[&str], b: &[&str]) -> Vec<Option<usize>> {
     let head = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let room = a.len().min(b.len()) - head;
-    let tail = (a.iter().rev().zip(b.iter().rev()))
+    let tail = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
         .take(room)
         .take_while(|(x, y)| x == y)
         .count();
     let (am, bm) = (&a[head..a.len() - tail], &b[head..b.len() - tail]);
     let mut out: Vec<Option<usize>> = (0..head).map(Some).collect();
-    let anchors = match am.len() * bm.len() <= 4_096 {
-        true => lcs(am.len(), bm.len(), |i, j| am[i] == bm[j]),
-        false => greedy_anchors(am, bm),
+    let anchors = if am.len() * bm.len() <= 4_096 {
+        lcs(am.len(), bm.len(), |i, j| am[i] == bm[j])
+    } else {
+        greedy_anchors(am, bm)
     };
     let (mut pi, mut pj) = (0, 0);
     for (i, j) in anchors.into_iter().chain([(am.len(), bm.len())]) {
@@ -486,8 +545,7 @@ fn pair_lines(a: &[&str], b: &[&str]) -> Vec<Option<usize>> {
 /// first unused equal old line after the previous pair. The over-cap stand-in
 /// for [`lcs`], so untouched lines of a long block still keep their origin.
 fn greedy_anchors(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
-    let mut at: std::collections::HashMap<&str, std::collections::VecDeque<usize>> =
-        std::collections::HashMap::new();
+    let mut at: HashMap<&str, VecDeque<usize>> = HashMap::new();
     for (i, line) in a.iter().enumerate() {
         at.entry(line).or_default().push_back(i);
     }
@@ -527,7 +585,17 @@ fn emit_preamble(
     if old.pre_block == doc.pre_block {
         out.extend(reused(0..old_pre_len));
     } else if let Some(pre) = &doc.pre_block {
-        out.extend(pre.split('\n').map(|line| (line.to_string(), None)));
+        let new_lines: Vec<_> = pre.split('\n').collect();
+        let paired = old.pre_block.as_deref().map(|op| {
+            let old_lines: Vec<_> = op.split('\n').collect();
+            pair_lines(&old_lines, &new_lines)
+        });
+        out.extend(
+            new_lines
+                .into_iter()
+                .enumerate()
+                .map(|(j, line)| (line.to_string(), paired.as_ref().and_then(|p| p[j]))),
+        );
     }
     if doc.pre_block.is_none() {
         // Without a preamble the old region is blank lines only; keep them
@@ -665,86 +733,50 @@ impl Emitter<'_> {
         }
     }
 
-    /// Render a new or changed block. A changed block's lines take the
-    /// terminators of the old block it replaces (`hint`), line by line.
+    /// Render a new or changed block. A changed block's lines pair with the
+    /// old block it replaces (`hint`) through [`pair_lines`], matching Org's
+    /// [`restore_org`]: surviving lines keep their original terminators (and
+    /// untouched continuation lines keep their original bytes), while newly
+    /// inserted lines take the file's convention (`None`).
     fn render(&mut self, raw: &str, prefix: &str, hint: Option<usize>) {
-        let origin = |j: usize| {
-            hint.map(|o| &self.olds[o])
-                .filter(|old| j < old.len)
-                .map(|old| old.start + j)
-        };
-        let first = raw.split('\n').next().unwrap_or("");
-        // A changed unbulleted heading stays unbulleted while lsdoc still
-        // reads its first line, at this column, as one (OG writes a leading
-        // heading so: og@6e7afa8 file/core.cljs `transform-content`).
-        if hint.is_some_and(|o| !self.olds[o].bulleted)
+        let old = hint.map(|o| &self.olds[o]);
+        let raw_lines: Vec<_> = raw.split('\n').collect();
+        let old_lines: Option<Vec<_>> = old.map(|o| o.raw.split('\n').collect());
+        let paired = old_lines.as_deref().map(|a| pair_lines(a, &raw_lines));
+        let k_of = |j: usize| paired.as_deref().and_then(|p| p[j]);
+        let first = raw_lines[0];
+        if old.is_some_and(|o| !o.bulleted)
             && first
                 .strip_prefix(prefix)
-                .is_some_and(|rest| !rest.starts_with([' ', '\t']))
+                .is_some_and(|r| !r.starts_with([' ', '\t']))
             && is_unbulleted_heading_line(first)
         {
-            let emitted: Vec<_> = raw
-                .split('\n')
-                .enumerate()
-                .map(|(j, line)| (line.to_string(), origin(j)))
-                .collect();
-            self.out.extend(emitted);
+            self.out.extend(
+                raw_lines
+                    .iter()
+                    .enumerate()
+                    .map(|(j, l)| ((*l).into(), old.zip(k_of(j)).map(|(o, k)| o.start + k))),
+            );
             return;
         }
-        let untouched = self.untouched_lines(raw, prefix, hint);
-        let emitted =
-            doc::block_lines(raw, prefix)
-                .enumerate()
-                .map(|(j, parts)| match untouched.get(&j) {
-                    Some(&i) => (self.lines[i].to_string(), Some(i)),
-                    None => (parts.concat(), origin(j)),
-                });
-        self.out.extend(emitted);
-    }
-
-    /// The physical continuation lines of a changed block that the edit did
-    /// not touch, keyed by their line in `raw`: a raw line in the common head or
-    /// tail of the old and new raw lines whose old bytes still dedent to it
-    /// under the rendered bullet. Rendering would rewrite such a line from its
-    /// raw text and lose layout the DTO cannot carry: a whitespace-only line
-    /// (raw empty) or a continuation indented less than the bullet's content
-    /// column. Only a block that keeps its old prefix reuses them (a re-based
-    /// block rewrites its lines anyway). O(block lines).
-    fn untouched_lines(
-        &self,
-        raw: &str,
-        prefix: &str,
-        hint: Option<usize>,
-    ) -> HashMap<usize, usize> {
-        let Some(old) = hint.filter(|&o| self.old_prefix(o) == prefix) else {
-            return HashMap::new();
-        };
-        let OldBlock {
-            raw: was, start, ..
-        } = self.olds[old];
-        let (a, b): (Vec<_>, Vec<_>) = (was.split('\n').collect(), raw.split('\n').collect());
-        let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-        let tail = a[head.min(a.len())..]
-            .iter()
-            .rev()
-            .zip(b[head.min(b.len())..].iter().rev())
-            .take_while(|(x, y)| x == y)
-            .count();
-        // `render` writes `{prefix}- …`, so continuations dedent by this much.
+        let same_prefix = hint.is_some_and(|o| self.old_prefix(o) == prefix);
         let indent = prefix.len() + 2;
-        (1..b.len())
-            .filter_map(|j| {
-                let k = if j < head {
-                    j
-                } else if j >= b.len() - tail {
-                    a.len() - (b.len() - j)
-                } else {
-                    return None;
-                };
-                let line = self.lines[start + k];
-                (doc::continuation_raw(line, indent) == b[j]).then_some((j, start + k))
-            })
-            .collect()
+        for (j, parts) in doc::block_lines(raw, prefix).enumerate() {
+            let k = k_of(j);
+            let src = old.zip(k).map(|(o, k)| o.start + k);
+            let reused = src.filter(|&i| {
+                j > 0
+                    && same_prefix
+                    && old_lines
+                        .as_deref()
+                        .is_some_and(|a| a[k.unwrap()] == raw_lines[j])
+                    && doc::continuation_raw(self.lines[i], indent) == raw_lines[j]
+            });
+            self.out.push((
+                reused.map_or_else(|| parts.concat(), |i| self.lines[i].into()),
+                src,
+            ));
+        }
     }
 }
 

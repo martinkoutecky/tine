@@ -6,7 +6,7 @@
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::QueryExportRequest;
 use tine_render::quick_share::{self, b64u, b64u_decode, gunzip_bounded, open, seal, OpenError};
 use tine_store::Store;
@@ -502,13 +502,13 @@ fn quick_share_keeps_queries_in_page_properties_and_body() {
     let tine_store::IrAnswer::Registry(registry) = registry else {
         panic!("expected registry")
     };
-    let query = tine_core::query::wire_parse::parse_query_pair(
+    let query = tine_query::wire_parse::parse_query_pair(
         PAGE_PROPERTY_QUERY,
         QueryTextDialect::MacroQuery,
         &[],
-        &registry,
+        &*registry,
     );
-    let view = tine_core::query::wire_parse::anchored_view(&query, query.query.anchor);
+    let view = tine_query::wire_parse::anchored_view(&query, query.query.anchor);
     let result = graph
         .query_ir(
             tine_store::IrRequest::Run {

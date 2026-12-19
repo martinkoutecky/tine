@@ -18,15 +18,18 @@
 //! coordinates, O(file bytes + AST nodes). Org directives are readable page
 //! properties, but never primary block properties for structural editing.
 
-use crate::property_keys::{fold_property_key, same_field};
+use crate::property_keys::same_field;
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
+use tine_base::property_key::fold_property_key;
 
 mod fold;
+mod page;
 mod preservation;
 mod property_drawers;
 mod scan;
 pub use fold::FoldState;
+pub use page::{parse_document, set_page_properties};
 pub use scan::{top_level_render_planning, RenderPlanning};
 use scan::{visit_blocks, PlanningScan};
 
@@ -324,6 +327,13 @@ pub struct Drawer {
     pub close: usize,
     pub clocks: Vec<Range>,
 }
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct TransientRegion(pub Option<usize>);
+impl PartialEq for TransientRegion {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct BlockRegions {
     pub header: Header,
@@ -350,15 +360,24 @@ pub struct BlockRegions {
     /// closer. The editor shows them as text, and a merge refuses them.
     #[serde(default)]
     pub opaque_regions: Vec<usize>,
+    /// Index in `property_regions` of trailing Markdown rows recovered from a
+    /// final quote's lazy continuation (GH #721/#895). Transient (not in wire).
+    #[serde(skip)]
+    pub(crate) swallowed_region: TransientRegion,
 }
+
 impl Serialize for BlockRegions {
-    /// The window's JSON omits an empty `opaque_regions`, as nearly every
-    /// block has one; a binary form (the launch checkpoint) is positional and
-    /// always carries it.
+    /// The window's JSON omits an empty `opaque_regions` and absent
+    /// `swallowed_region`, as nearly every block has none; a binary form (the
+    /// launch checkpoint) is positional and carries `opaque_regions` only.
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let opaque = !s.is_human_readable() || !self.opaque_regions.is_empty();
-        let mut out = s.serialize_struct("BlockRegions", 11 + usize::from(opaque))?;
+        let swallowed = s.is_human_readable() && self.swallowed_region.0.is_some();
+        let mut out = s.serialize_struct(
+            "BlockRegions",
+            11 + usize::from(opaque) + usize::from(swallowed),
+        )?;
         out.serialize_field("header", &self.header)?;
         out.serialize_field("literals", &self.literals)?;
         out.serialize_field("property_regions", &self.property_regions)?;
@@ -372,6 +391,9 @@ impl Serialize for BlockRegions {
         out.serialize_field("headline_end", &self.headline_end)?;
         if opaque {
             out.serialize_field("opaque_regions", &self.opaque_regions)?;
+        }
+        if swallowed {
+            out.serialize_field("swallowed_region", &self.swallowed_region.0)?;
         }
         out.end()
     }
@@ -452,21 +474,6 @@ pub fn from_blocks_with_planning(
     let (blocks, mut planning) = (text.tree(), PlanningScan::for_render());
     let regions = mapped_regions(raw, is_org, blocks, Some(text.positions()), &mut planning);
     (regions, planning.into_render())
-}
-
-/// Parser-owned regions for a whole file or preamble, without a block wrapper.
-/// Refused parser input is quarantined and wholly literal; O(source bytes).
-pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
-    let Some(parsed) = crate::bound::parse_text_bounded(raw, if is_org { "org" } else { "md" })
-    else {
-        return BlockRegions {
-            literals: vec![Range(0, raw.len())],
-            quarantined: true,
-            ..Default::default()
-        };
-    };
-    let planning = &mut PlanningScan::default();
-    mapped_regions(raw, is_org, &parsed.blocks, None, planning)
 }
 
 /// The accepted header of a block's first node, its tokens placed by their
@@ -727,12 +734,12 @@ fn newline(raw: &str) -> &'static str {
         "\n"
     }
 }
+fn valid_property_input(key: &str, value: Option<&str>) -> bool {
+    !key.is_empty()
+        && !key.contains(['\n', '\r', ':'])
+        && value.is_none_or(|v| !v.contains(['\n', '\r']))
+}
 impl BlockRegions {
-    /// Page metadata in source order: native Markdown properties, or the head
-    /// Org drawer and Org directives. Literal and body-drawer entries excluded.
-    pub fn page_properties(&self) -> impl Iterator<Item = &Property> {
-        self.properties.iter().filter(|p| p.primary || p.directive)
-    }
     fn planning_removal(raw: &str, p: &Planning) -> Range {
         if raw[p.timestamp.1..p.line.1].trim().is_empty() {
             p.line
@@ -956,7 +963,7 @@ impl BlockRegions {
         let mut add = Vec::new();
         let mut add_trailer = false;
         for (key, value) in values {
-            if key.is_empty() || key.contains(['\n', '\r', ':']) || value.contains(['\n', '\r']) {
+            if !valid_property_input(&key, Some(&value)) {
                 return Err("Invalid property edit".into());
             }
             let value = crate::block_text::storable(&value);
@@ -972,17 +979,11 @@ impl BlockRegions {
             // Rows the final quote swallowed are not accepted properties: OG loads
             // them as quote text, so a write moves them before the quote, or the
             // old value stays beside the new one (GH #721 F1).
-            let swallowed = if org || only_add {
-                Vec::new()
+            let (stuck, matching): (Vec<_>, Vec<_>) = if org || only_add {
+                (Vec::new(), matching)
             } else {
-                crate::swallowed_rows::swallowed_lines(raw, &key)
+                matching.into_iter().partition(|p| self.is_swallowed(p))
             };
-            let (mut stuck, mut matching) = (Vec::new(), matching);
-            if !swallowed.is_empty() {
-                (stuck, matching) = matching
-                    .into_iter()
-                    .partition(|p| swallowed.contains(&p.line));
-            }
             edits.extend(stuck.iter().map(|p| (p.line, String::new())));
             // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
@@ -1069,12 +1070,26 @@ impl BlockRegions {
             } else {
                 // After the head properties, but not a property region the final
                 // quote swallowed or follows.
-                let head = self.head_end(raw, org);
-                let limit = quote.as_ref().and_then(|t| t.start).unwrap_or(usize::MAX);
-                self.property_regions
+                let (head, limit) = (
+                    self.head_end(raw, org),
+                    quote.as_ref().and_then(|t| t.start).unwrap_or(usize::MAX),
+                );
+                let head_reg = self
+                    .property_regions
                     .iter()
-                    .find(|r| r.1 <= limit && at_head(raw, head, r.0))
-                    .map_or(head, |r| r.1)
+                    .enumerate()
+                    .find(|(_, r)| r.1 <= limit && at_head(raw, head, r.0));
+                head_reg.map_or(head, |(idx, r)| {
+                    let tail = self
+                        .properties
+                        .iter()
+                        .filter(|p| p.primary && p.region == idx);
+                    let drawer = self.properties_drawer_at(raw, r.0)
+                        && self.insertion_close(raw, idx).is_some();
+                    tail.map(|p| p.line.1)
+                        .max()
+                        .unwrap_or(if drawer { head } else { r.1 })
+                })
             };
             (at, lines.to_string())
         };
@@ -1119,6 +1134,21 @@ impl BlockRegions {
     }
     /// Apply an operation using these regions from EXACTLY this raw source.
     /// Reuses regions except drawer restoration's ownership reparse; debug also checks literals.
+    fn remove_fields(&self, raw: &str, org: bool, keys: &[&str], own: bool, fold: bool) -> String {
+        let own_reg = own.then(|| self.own_org_region(raw)).flatten();
+        self.remove_properties(raw, org, &|p| {
+            let k = p.key_range.slice(raw);
+            (!own || Some(p.region) == own_reg)
+                && keys.iter().any(|w| {
+                    if fold {
+                        same_field(k, w)
+                    } else {
+                        k.eq_ignore_ascii_case(w)
+                    }
+                })
+        })
+    }
+
     pub fn apply(&self, raw: &str, org: bool, edit: Edit) -> Result<String, String> {
         if self.quarantined {
             return Err("Structural edit refused: block parsing is quarantined".into());
@@ -1128,7 +1158,7 @@ impl BlockRegions {
                 key, exact: true, ..
             } => {
                 use crate::property_keys::sheet_property_key_fallback_formats as fallback_formats;
-                use crate::property_keys::{fold_property_key, normalized_property_key_eq};
+                use tine_base::property_key::{fold_property_key, normalized_property_key_eq};
                 let folded = fold_property_key(key);
                 let first = self.properties.iter().find(|p| {
                     p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)
@@ -1149,15 +1179,10 @@ impl BlockRegions {
                 None,
             ),
             Edit::StripCopy { template } => (
-                if *template {
-                    vec![
-                        "id".into(),
-                        "template".into(),
-                        "template-including-parent".into(),
-                    ]
-                } else {
-                    vec!["id".into()]
-                },
+                crate::property_keys::STRIP_COPY_KEYS[usize::from(*template)]
+                    .iter()
+                    .map(|&s| s.into())
+                    .collect(),
                 false,
                 None,
                 None,
@@ -1171,17 +1196,18 @@ impl BlockRegions {
         let out = match edit {
             Edit::Fold { value } => self.set_fold(raw, org, value)?,
             Edit::Property { key, value, exact } => {
-                if key.is_empty()
-                    || key.contains(['\n', '\r', ':'])
-                    || value.as_ref().is_some_and(|v| v.contains(['\n', '\r']))
-                {
+                if !valid_property_input(&key, value.as_deref()) {
                     return Err("Invalid property edit".into());
                 }
                 // A row the final quote swallowed is quote text to Logseq, so a cell
                 // on such a key writes what the plain edit writes: the row is moved
                 // out or removed, never left beside the new value.
                 let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
-                if exact && !org && !crate::swallowed_rows::swallowed_lines(raw, named).is_empty() {
+                let has_sw = self
+                    .properties
+                    .iter()
+                    .any(|p| self.is_swallowed(p) && same_field(p.key_range.slice(raw), named));
+                if exact && !org && has_sw {
                     match value {
                         Some(v) => self.set_values(raw, org, vec![(named.into(), v)], false)?,
                         None => self.remove_properties(raw, org, &|p| {
@@ -1202,10 +1228,7 @@ impl BlockRegions {
                 } else if exact {
                     raw.to_string()
                 } else {
-                    let own = org.then(|| self.own_org_region(raw)).flatten();
-                    self.remove_properties(raw, org, &|p| {
-                        same_field(p.key_range.slice(raw), &key) && (!org || Some(p.region) == own)
-                    })
+                    self.remove_fields(raw, org, &[key.as_str()], org, true)
                 }
             }
             Edit::Properties { values } => self.set_values(raw, org, values, false)?,
@@ -1250,14 +1273,10 @@ impl BlockRegions {
                     )
                 }
             }
-            Edit::StripCopy { template } => self.remove_properties(raw, org, &|p| {
-                p.key.eq_ignore_ascii_case("id")
-                    || (template
-                        && matches!(
-                            p.key.to_ascii_lowercase().as_str(),
-                            "template" | "template-including-parent"
-                        ))
-            }),
+            Edit::StripCopy { template } => {
+                let keys = crate::property_keys::STRIP_COPY_KEYS[usize::from(template)];
+                self.remove_fields(raw, org, keys, false, false)
+            }
             Edit::Visible => {
                 let own = org.then(|| self.own_org_region(raw)).flatten();
                 let edits: Vec<_> = self
@@ -1648,3 +1667,6 @@ pub fn block_ids(raw: &str, is_org: bool) -> Vec<String> {
 pub fn is_collapsed(raw: &str, is_org: bool) -> bool {
     parse(raw, is_org).collapsed()
 }
+
+#[cfg(test)]
+mod page_tests;

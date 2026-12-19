@@ -3,6 +3,12 @@ pub use tine_names::AuthoredId -> tine_text::authored::AuthoredId
 pub use tine_names::IdOperand -> tine_text::authored::IdOperand
 pub use tine_names::PageKey -> tine_base::key_fold::PageKey
 pub use tine_names::page_key -> tine_base::key_fold::page_key
+pub mod tine_names::asset_refs
+pub fn tine_names::asset_refs::collect_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_names::asset_refs::collect_document_asset_refs(&tine_text::doc::Document, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_names::asset_refs::collect_document_live_asset_refs(&tine_text::doc::Document, fn(&str) -> alloc::string::String, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_names::asset_refs::collect_live_asset_refs(&str, fn(&str) -> alloc::string::String, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_names::asset_refs::is_live(&str, impl core::ops::function::Fn(&str) -> bool) -> bool
 pub mod tine_names::claims
 pub struct tine_names::claims::Claims
 impl tine_names::Claims
@@ -80,6 +86,200 @@ pub fn tine_names::PhysicalClaims::default() -> tine_names::PhysicalClaims
 pub fn tine_names::claims::matches_page_claim(&tine_config::date::JournalFormat, &str, &tine_names::identity::PageEntry) -> bool
 pub fn tine_names::claims::page_file_claim(&tine_config::date::JournalFormat, alloc::string::String) -> (alloc::string::String, tine_names::identity::PageKind, core::option::Option<i64>)
 pub fn tine_names::claims::set_page_file_claim(&tine_config::date::JournalFormat, &mut tine_names::identity::PageEntry, alloc::string::String)
+pub mod tine_names::cm_check
+pub enum tine_names::cm_check::Atom
+pub tine_names::cm_check::Atom::Site(tine_names::cm_check::Site)
+pub tine_names::cm_check::Atom::Text(alloc::string::String)
+pub tine_names::cm_check::Atom::Title(tine_names::cm_check::Site, alloc::vec::Vec<tine_names::cm_check::Part>)
+impl core::clone::Clone for tine_names::cm_check::Atom
+pub fn tine_names::cm_check::Atom::clone(&self) -> tine_names::cm_check::Atom
+impl core::cmp::Eq for tine_names::cm_check::Atom
+impl core::cmp::PartialEq for tine_names::cm_check::Atom
+pub fn tine_names::cm_check::Atom::eq(&self, &tine_names::cm_check::Atom) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Atom
+pub fn tine_names::cm_check::Atom::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::Atom
+pub fn tine_names::cm_check::Atom::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Atom
+pub enum tine_names::cm_check::Context
+pub tine_names::cm_check::Context::MacroArgument
+pub tine_names::cm_check::Context::MdTag
+pub tine_names::cm_check::Context::Ordinary
+pub tine_names::cm_check::Context::OrgHeadlineTag
+pub tine_names::cm_check::Context::QueryArg
+pub tine_names::cm_check::Context::SplitLine
+impl core::clone::Clone for tine_names::cm_check::Context
+pub fn tine_names::cm_check::Context::clone(&self) -> tine_names::cm_check::Context
+impl core::cmp::Eq for tine_names::cm_check::Context
+impl core::cmp::PartialEq for tine_names::cm_check::Context
+pub fn tine_names::cm_check::Context::eq(&self, &tine_names::cm_check::Context) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Context
+pub fn tine_names::cm_check::Context::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::Context
+pub fn tine_names::cm_check::Context::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for tine_names::cm_check::Context
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Context
+pub enum tine_names::cm_check::Expect<'a>
+pub tine_names::cm_check::Expect::File
+pub tine_names::cm_check::Expect::File::content: &'a tine_names::cm_check::Content
+pub tine_names::cm_check::Expect::File::skip: bool
+pub tine_names::cm_check::Expect::Survivor
+pub tine_names::cm_check::Expect::Survivor::source: &'a tine_names::cm_check::Content
+pub tine_names::cm_check::Expect::Survivor::target: &'a tine_names::cm_check::Content
+pub enum tine_names::cm_check::HeaderRole
+pub tine_names::cm_check::HeaderRole::Aliases
+pub tine_names::cm_check::HeaderRole::Other
+pub tine_names::cm_check::HeaderRole::Property
+pub tine_names::cm_check::HeaderRole::Title
+impl core::clone::Clone for tine_names::cm_check::HeaderRole
+pub fn tine_names::cm_check::HeaderRole::clone(&self) -> tine_names::cm_check::HeaderRole
+impl core::cmp::Eq for tine_names::cm_check::HeaderRole
+impl core::cmp::PartialEq for tine_names::cm_check::HeaderRole
+pub fn tine_names::cm_check::HeaderRole::eq(&self, &tine_names::cm_check::HeaderRole) -> bool
+impl core::fmt::Debug for tine_names::cm_check::HeaderRole
+pub fn tine_names::cm_check::HeaderRole::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::HeaderRole
+pub fn tine_names::cm_check::HeaderRole::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for tine_names::cm_check::HeaderRole
+impl core::marker::StructuralPartialEq for tine_names::cm_check::HeaderRole
+pub enum tine_names::cm_check::NativeForm
+pub tine_names::cm_check::NativeForm::Directive
+pub tine_names::cm_check::NativeForm::Drawer
+pub tine_names::cm_check::NativeForm::Markdown
+impl core::clone::Clone for tine_names::cm_check::NativeForm
+pub fn tine_names::cm_check::NativeForm::clone(&self) -> tine_names::cm_check::NativeForm
+impl core::cmp::Eq for tine_names::cm_check::NativeForm
+impl core::cmp::PartialEq for tine_names::cm_check::NativeForm
+pub fn tine_names::cm_check::NativeForm::eq(&self, &tine_names::cm_check::NativeForm) -> bool
+impl core::fmt::Debug for tine_names::cm_check::NativeForm
+pub fn tine_names::cm_check::NativeForm::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::NativeForm
+pub fn tine_names::cm_check::NativeForm::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for tine_names::cm_check::NativeForm
+impl core::marker::StructuralPartialEq for tine_names::cm_check::NativeForm
+pub enum tine_names::cm_check::Part
+pub tine_names::cm_check::Part::Site(tine_names::cm_check::Site)
+pub tine_names::cm_check::Part::Text(alloc::string::String)
+impl core::clone::Clone for tine_names::cm_check::Part
+pub fn tine_names::cm_check::Part::clone(&self) -> tine_names::cm_check::Part
+impl core::cmp::Eq for tine_names::cm_check::Part
+impl core::cmp::PartialEq for tine_names::cm_check::Part
+pub fn tine_names::cm_check::Part::eq(&self, &tine_names::cm_check::Part) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Part
+pub fn tine_names::cm_check::Part::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::Part
+pub fn tine_names::cm_check::Part::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Part
+pub struct tine_names::cm_check::Block
+pub tine_names::cm_check::Block::body: alloc::vec::Vec<tine_names::cm_check::Atom>
+pub tine_names::cm_check::Block::depth: usize
+pub tine_names::cm_check::Block::under_header: bool
+impl core::clone::Clone for tine_names::cm_check::Block
+pub fn tine_names::cm_check::Block::clone(&self) -> tine_names::cm_check::Block
+impl core::cmp::Eq for tine_names::cm_check::Block
+impl core::cmp::PartialEq for tine_names::cm_check::Block
+pub fn tine_names::cm_check::Block::eq(&self, &tine_names::cm_check::Block) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Block
+pub fn tine_names::cm_check::Block::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Block
+pub struct tine_names::cm_check::Content
+pub tine_names::cm_check::Content::blocks: alloc::vec::Vec<tine_names::cm_check::Block>
+pub tine_names::cm_check::Content::header: alloc::vec::Vec<tine_names::cm_check::Header>
+impl core::clone::Clone for tine_names::cm_check::Content
+pub fn tine_names::cm_check::Content::clone(&self) -> tine_names::cm_check::Content
+impl core::cmp::Eq for tine_names::cm_check::Content
+impl core::cmp::PartialEq for tine_names::cm_check::Content
+pub fn tine_names::cm_check::Content::eq(&self, &tine_names::cm_check::Content) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Content
+pub fn tine_names::cm_check::Content::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Content
+pub struct tine_names::cm_check::Header
+pub tine_names::cm_check::Header::form: tine_names::cm_check::NativeForm
+pub tine_names::cm_check::Header::key: alloc::string::String
+pub tine_names::cm_check::Header::role: tine_names::cm_check::HeaderRole
+pub tine_names::cm_check::Header::text: alloc::vec::Vec<tine_names::cm_check::Atom>
+impl core::clone::Clone for tine_names::cm_check::Header
+pub fn tine_names::cm_check::Header::clone(&self) -> tine_names::cm_check::Header
+impl core::cmp::Eq for tine_names::cm_check::Header
+impl core::cmp::PartialEq for tine_names::cm_check::Header
+pub fn tine_names::cm_check::Header::eq(&self, &tine_names::cm_check::Header) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Header
+pub fn tine_names::cm_check::Header::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::Header
+pub fn tine_names::cm_check::Header::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Header
+pub struct tine_names::cm_check::QueryMacro
+pub tine_names::cm_check::QueryMacro::argument: alloc::string::String
+pub tine_names::cm_check::QueryMacro::name: alloc::string::String
+pub tine_names::cm_check::QueryMacro::tokens: alloc::vec::Vec<(usize, alloc::string::String, alloc::string::String)>
+impl core::cmp::Eq for tine_names::cm_check::QueryMacro
+impl core::cmp::PartialEq for tine_names::cm_check::QueryMacro
+pub fn tine_names::cm_check::QueryMacro::eq(&self, &tine_names::cm_check::QueryMacro) -> bool
+impl core::fmt::Debug for tine_names::cm_check::QueryMacro
+pub fn tine_names::cm_check::QueryMacro::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::QueryMacro
+pub fn tine_names::cm_check::QueryMacro::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_names::cm_check::QueryMacro
+pub struct tine_names::cm_check::Rename<'a>
+impl<'a> tine_names::cm_check::Rename<'a>
+pub fn tine_names::cm_check::Rename<'a>::new(&'a str, &'a str, core::option::Option<&'a tine_config::date::JournalFormat>, tine_config::FileNameFormat, &'a dyn tine_names::rename::QueryMacros) -> Self
+pub fn tine_names::cm_check::Rename<'a>::none(core::option::Option<&'a tine_config::date::JournalFormat>, tine_config::FileNameFormat, &'a dyn tine_names::rename::QueryMacros) -> Self
+pub struct tine_names::cm_check::Semantic
+pub tine_names::cm_check::Semantic::alias_declarations: usize
+pub tine_names::cm_check::Semantic::alias_names: alloc::vec::Vec<alloc::string::String>
+pub tine_names::cm_check::Semantic::blocks: alloc::vec::Vec<tine_names::cm_check::Block>
+pub tine_names::cm_check::Semantic::header: alloc::vec::Vec<tine_names::cm_check::Header>
+impl core::clone::Clone for tine_names::cm_check::Semantic
+pub fn tine_names::cm_check::Semantic::clone(&self) -> tine_names::cm_check::Semantic
+impl core::cmp::Eq for tine_names::cm_check::Semantic
+impl core::cmp::PartialEq for tine_names::cm_check::Semantic
+pub fn tine_names::cm_check::Semantic::eq(&self, &tine_names::cm_check::Semantic) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Semantic
+pub fn tine_names::cm_check::Semantic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Semantic
+pub struct tine_names::cm_check::Site
+pub tine_names::cm_check::Site::context: tine_names::cm_check::Context
+pub tine_names::cm_check::Site::file_link: core::option::Option<alloc::sync::Arc<str>>
+pub tine_names::cm_check::Site::inner: alloc::vec::Vec<(core::ops::range::Range<usize>, tine_names::cm_check::Site)>
+pub tine_names::cm_check::Site::kind: tine_names::cm_check::SiteKind
+pub tine_names::cm_check::Site::label: core::option::Option<alloc::sync::Arc<tine_names::rename::FileLabel>>
+pub tine_names::cm_check::Site::name: alloc::string::String
+pub tine_names::cm_check::Site::native: alloc::string::String
+pub tine_names::cm_check::Site::nested: bool
+pub tine_names::cm_check::Site::org: bool
+pub tine_names::cm_check::Site::rule: core::option::Option<&'static str>
+pub tine_names::cm_check::Site::slot: core::ops::range::Range<usize>
+pub tine_names::cm_check::Site::within: core::option::Option<(alloc::sync::Arc<tine_names::cm_check::QueryMacro>, usize)>
+impl core::clone::Clone for tine_names::cm_check::Site
+pub fn tine_names::cm_check::Site::clone(&self) -> tine_names::cm_check::Site
+impl core::cmp::Eq for tine_names::cm_check::Site
+impl core::cmp::PartialEq for tine_names::cm_check::Site
+pub fn tine_names::cm_check::Site::eq(&self, &tine_names::cm_check::Site) -> bool
+impl core::fmt::Debug for tine_names::cm_check::Site
+pub fn tine_names::cm_check::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for tine_names::cm_check::Site
+pub fn tine_names::cm_check::Site::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for tine_names::cm_check::Site
+pub fn tine_names::cm_check::expected(&tine_names::cm_check::Rename<'_>, tine_base::format::Format, tine_names::cm_check::Expect<'_>) -> tine_names::cm_check::Semantic
+pub fn tine_names::cm_check::expected_path(&tine_names::cm_check::Rename<'_>, &str, &str, bool) -> alloc::string::String
+pub fn tine_names::cm_check::matches(&tine_names::cm_check::Semantic, &tine_names::cm_check::Content, bool) -> bool
+pub fn tine_names::cm_check::observe(&str, tine_base::format::Format, tine_config::FileNameFormat, &dyn tine_names::rename::QueryMacros) -> tine_names::cm_check::Content
+pub fn tine_names::cm_check::observe_parsed(&tine_text::doc::Document, tine_base::format::Format, tine_config::FileNameFormat, &dyn tine_names::rename::QueryMacros) -> tine_names::cm_check::Content
+pub fn tine_names::cm_check::skip_file(bool, &str, &str) -> bool
+pub type tine_names::cm_check::SiteKind = tine_names::rename::SiteKind
+pub mod tine_names::file_kind
+pub const tine_names::file_kind::GRAPH_TEXT_EXTENSIONS: [&str; 3]
+pub fn tine_names::file_kind::case_only(&tine_names::identity::FileId, &tine_names::identity::FileId) -> bool
+pub fn tine_names::file_kind::case_only_paths(&std::path::Path, &std::path::Path) -> bool
+pub fn tine_names::file_kind::graph_text_file_stem(&tine_names::identity::FileId) -> core::option::Option<&str>
+pub fn tine_names::file_kind::is_asset_sidecar(&tine_names::identity::FileId) -> bool
+pub fn tine_names::file_kind::is_asset_sidecar_path(&std::path::Path) -> bool
+pub fn tine_names::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
+pub fn tine_names::file_kind::is_graph_text_path(&std::path::Path) -> bool
+pub fn tine_names::file_kind::is_sync_conflict(&str) -> bool
+pub fn tine_names::file_kind::journal_files_sharing_days<'a, T>(&'a [T], impl core::ops::function::Fn(&'a T) -> (&'a tine_names::identity::FileId, core::option::Option<tine_names::identity::Day>)) -> alloc::collections::btree::map::BTreeMap<tine_names::identity::Day, alloc::vec::Vec<&'a T>>
+pub fn tine_names::file_kind::path_is_sync_conflict(&std::path::Path) -> bool
+pub fn tine_names::file_kind::sync_conflict_base(&str) -> core::option::Option<&str>
 pub mod tine_names::identity
 pub enum tine_names::identity::PageKind
 pub tine_names::identity::PageKind::Journal
@@ -504,6 +704,89 @@ pub fn tine_names::link::push_segments<'a>(&mut alloc::vec::Vec<&'a str>, &'a st
 pub fn tine_names::link::refused_scheme(&str) -> bool
 pub fn tine_names::link::resolve_file(&tine_names::link::Route, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::scheme_route(&str) -> tine_names::link::SchemeRoute
+pub mod tine_names::page_title
+pub enum tine_names::page_title::PreambleRead
+pub tine_names::page_title::PreambleRead::More
+pub tine_names::page_title::PreambleRead::Settled(core::option::Option<alloc::string::String>)
+pub tine_names::page_title::PreambleRead::Whole
+impl core::clone::Clone for tine_names::page_title::PreambleRead
+pub fn tine_names::page_title::PreambleRead::clone(&self) -> tine_names::page_title::PreambleRead
+impl core::cmp::Eq for tine_names::page_title::PreambleRead
+impl core::cmp::PartialEq for tine_names::page_title::PreambleRead
+pub fn tine_names::page_title::PreambleRead::eq(&self, &tine_names::page_title::PreambleRead) -> bool
+impl core::fmt::Debug for tine_names::page_title::PreambleRead
+pub fn tine_names::page_title::PreambleRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::page_title::PreambleRead
+pub fn tine_names::page_title::own_title_span(&str, tine_base::format::Format, &str) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_names::page_title::page_title_from_header(&str, tine_base::format::Format) -> core::option::Option<alloc::string::String>
+pub fn tine_names::page_title::page_title_from_preamble(&str, tine_base::format::Format) -> core::option::Option<alloc::string::String>
+pub fn tine_names::page_title::preamble_read(&str, tine_base::format::Format) -> tine_names::page_title::PreambleRead
+pub mod tine_names::refs
+pub enum tine_names::refs::SiteKind
+pub tine_names::refs::SiteKind::Embed
+pub tine_names::refs::SiteKind::Link
+pub tine_names::refs::SiteKind::MacroArg
+pub tine_names::refs::SiteKind::PropertyKey
+pub tine_names::refs::SiteKind::PropertyValue
+pub tine_names::refs::SiteKind::Query
+pub tine_names::refs::SiteKind::Tag
+impl core::clone::Clone for tine_names::refs::SiteKind
+pub fn tine_names::refs::SiteKind::clone(&self) -> tine_names::refs::SiteKind
+impl core::cmp::Eq for tine_names::refs::SiteKind
+impl core::cmp::PartialEq for tine_names::refs::SiteKind
+pub fn tine_names::refs::SiteKind::eq(&self, &tine_names::refs::SiteKind) -> bool
+impl core::fmt::Debug for tine_names::refs::SiteKind
+pub fn tine_names::refs::SiteKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_names::refs::SiteKind
+impl core::marker::StructuralPartialEq for tine_names::refs::SiteKind
+impl serde_core::ser::Serialize for tine_names::refs::SiteKind
+pub fn tine_names::refs::SiteKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_names::refs::RenameFormat<'a>
+pub tine_names::refs::RenameFormat::days: core::option::Option<&'a tine_config::date::JournalFormat>
+pub tine_names::refs::RenameFormat::names: tine_config::FileNameFormat
+pub tine_names::refs::RenameFormat::queries: &'a dyn tine_names::rename::QueryMacros
+impl<'a> tine_names::refs::RenameFormat<'a>
+pub fn tine_names::refs::RenameFormat<'a>::new(tine_config::FileNameFormat, &'a tine_config::date::JournalFormat, &'a dyn tine_names::rename::QueryMacros) -> Self
+pub fn tine_names::refs::RenameFormat<'a>::with_names(tine_config::FileNameFormat, &'a dyn tine_names::rename::QueryMacros) -> Self
+impl<'a> core::clone::Clone for tine_names::refs::RenameFormat<'a>
+pub fn tine_names::refs::RenameFormat<'a>::clone(&self) -> tine_names::refs::RenameFormat<'a>
+impl<'a> core::marker::Copy for tine_names::refs::RenameFormat<'a>
+pub struct tine_names::refs::RenameProposal
+pub tine_names::refs::RenameProposal::observed: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
+pub tine_names::refs::RenameProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
+pub tine_names::refs::RenameProposal::text: alloc::string::String
+pub tine_names::refs::RenameProposal::trace: tine_text::text_trace::TextTrace
+pub tine_names::refs::RenameProposal::unrealized: alloc::vec::Vec<tine_names::refs::Site>
+impl tine_names::refs::RenameProposal
+pub fn tine_names::refs::RenameProposal::rebind_title(&mut self, bool, &str) -> core::result::Result<(), tine_text::text_trace::TraceError>
+impl core::clone::Clone for tine_names::refs::RenameProposal
+pub fn tine_names::refs::RenameProposal::clone(&self) -> tine_names::refs::RenameProposal
+impl core::fmt::Debug for tine_names::refs::RenameProposal
+pub fn tine_names::refs::RenameProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_names::refs::Site
+pub tine_names::refs::Site::kind: tine_names::refs::SiteKind
+pub tine_names::refs::Site::range: core::ops::range::Range<usize>
+pub tine_names::refs::Site::reason: tine_names::refs::Unrealized
+impl core::clone::Clone for tine_names::refs::Site
+pub fn tine_names::refs::Site::clone(&self) -> tine_names::refs::Site
+impl core::cmp::Eq for tine_names::refs::Site
+impl core::cmp::PartialEq for tine_names::refs::Site
+pub fn tine_names::refs::Site::eq(&self, &tine_names::refs::Site) -> bool
+impl core::fmt::Debug for tine_names::refs::Site
+pub fn tine_names::refs::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::refs::Site
+pub fn tine_names::refs::namespace_refs(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
+pub fn tine_names::refs::normalize(&str) -> alloc::string::String
+pub fn tine_names::refs::rename_block_raw(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
+pub fn tine_names::refs::rename_described_proposal(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>) -> core::result::Result<(tine_names::refs::RenameProposal, tine_text::doc::native::NativeDocument), tine_text::text_trace::TraceError>
+pub fn tine_names::refs::rename_pre_block(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
+pub fn tine_names::refs::rename_proposal(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>) -> core::result::Result<tine_names::refs::RenameProposal, tine_text::text_trace::TraceError>
+pub fn tine_names::refs::rename_rewrite(&str, bool, &[(alloc::string::String, alloc::string::String)], tine_names::refs::RenameFormat<'_>) -> alloc::string::String
+pub fn tine_names::refs::rename_rewrite_keyed(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>) -> alloc::string::String
+pub fn tine_names::refs::rename_rewrite_recording(&str, bool, &[(alloc::string::String, alloc::string::String)], tine_names::refs::RenameFormat<'_>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
+pub fn tine_names::refs::rename_target_needs_report_or_write(&str, bool, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_names::refs::RenameFormat<'_>) -> bool
+pub fn tine_names::refs::same_page(&str, &str) -> bool
+pub type tine_names::refs::Unrealized = tine_names::rename::SiteRefusal
 pub mod tine_names::rename
 pub enum tine_names::rename::SiteKind
 pub tine_names::rename::SiteKind::AliasName
@@ -607,6 +890,11 @@ pub fn tine_names::rename::ProposedEdit::eq(&self, &tine_names::rename::Proposed
 impl core::fmt::Debug for tine_names::rename::ProposedEdit
 pub fn tine_names::rename::ProposedEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::rename::ProposedEdit
+pub struct tine_names::rename::QueryMacroPages
+pub tine_names::rename::QueryMacroPages::argument: alloc::string::String
+pub tine_names::rename::QueryMacroPages::argument_start: usize
+pub tine_names::rename::QueryMacroPages::name: alloc::string::String
+pub tine_names::rename::QueryMacroPages::names: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub struct tine_names::rename::QueryTokenEdit
 pub tine_names::rename::QueryTokenEdit::from: alloc::string::String
 pub tine_names::rename::QueryTokenEdit::range: core::ops::range::Range<usize>
@@ -635,6 +923,7 @@ impl<'a> tine_names::rename::SiteSpec<'a>
 pub fn tine_names::rename::SiteSpec<'a>::new(tine_names::rename::SiteKind, &'a str, core::ops::range::Range<usize>, bool, &'a str) -> Self
 pub struct tine_names::rename::Substitution<'a>
 impl<'a> tine_names::rename::Substitution<'a>
+pub fn tine_names::rename::Substitution<'a>::days(&self) -> core::option::Option<&'a tine_config::date::JournalFormat>
 pub fn tine_names::rename::Substitution<'a>::file_name_format(&self) -> tine_config::FileNameFormat
 pub fn tine_names::rename::Substitution<'a>::from_borrowed(&'a std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, core::option::Option<&'a tine_config::date::JournalFormat>) -> Self
 pub fn tine_names::rename::Substitution<'a>::from_keyed(std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, tine_config::FileNameFormat, core::option::Option<&'a tine_config::date::JournalFormat>) -> Self
@@ -660,6 +949,11 @@ pub fn tine_names::rename::TagUnion::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for tine_names::rename::TagUnion
 impl serde_core::ser::Serialize for tine_names::rename::TagUnion
 pub fn tine_names::rename::TagUnion::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub trait tine_names::rename::QueryMacros: core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe
+pub fn tine_names::rename::QueryMacros::check_argument(&self, &str, &str, &tine_config::date::JournalFormat) -> bool
+pub fn tine_names::rename::QueryMacros::in_query_macro(&self, &str, &core::ops::range::Range<usize>) -> bool
+pub fn tine_names::rename::QueryMacros::page_names(&self, &str, &tine_text::block_regions::BlockRegions, bool, &tine_config::date::JournalFormat) -> alloc::vec::Vec<tine_names::rename::QueryMacroPages>
+pub fn tine_names::rename::QueryMacros::respell_operand(&self, &str, &str, &str) -> alloc::string::String
 pub fn tine_names::rename::bracket_name(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::emit_tag(&str, tine_names::rename::TagForm, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::file_stem_spelling(&str, &str, tine_config::FileNameFormat) -> core::option::Option<alloc::string::String>
@@ -771,8 +1065,12 @@ pub fn tine_names::target::Subject<'g>::fmt(&self, &mut core::fmt::Formatter<'_>
 impl<'g> core::marker::Copy for tine_names::target::Subject<'g>
 pub struct tine_names::target::Inventory<'g>
 impl<'g> tine_names::Inventory<'g>
+pub fn tine_names::Inventory<'g>::all_row_for_key<'a>(&self, &str, core::option::Option<tine_names::identity::Day>, core::option::Option<&'a str>, impl core::ops::function::FnOnce() -> core::option::Option<&'a str>, impl core::ops::function::Fn(tine_names::identity::Day) -> core::option::Option<(alloc::string::String, bool)>) -> core::option::Option<tine_names::target::Row>
+pub fn tine_names::Inventory<'g>::all_rows<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, impl core::ops::function::Fn(&str) -> core::option::Option<&'a str>, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, bool)>) -> alloc::vec::Vec<tine_names::target::Row>
+pub fn tine_names::Inventory<'g>::claimed_rows(&self, &tine_names::identity::PageEntry, bool) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
 pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::files_at_or_under<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, &str) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
@@ -781,6 +1079,7 @@ pub fn tine_names::Inventory<'g>::opened_entry(&self, &tine_names::target::Targe
 pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target
 pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target
 pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
+pub fn tine_names::Inventory<'g>::sort_rows(&mut [tine_names::target::Row])
 pub fn tine_names::Inventory<'g>::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 pub fn tine_names::Inventory<'g>::with_indexed(&'g tine_names::Claims, &'g dyn tine_names::target::IndexedEntries) -> Self
 impl<'g> core::clone::Clone for tine_names::Inventory<'g>
@@ -1215,8 +1514,12 @@ pub fn tine_names::identity::Invalid::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::StructuralPartialEq for tine_names::identity::Invalid
 pub struct tine_names::Inventory<'g>
 impl<'g> tine_names::Inventory<'g>
+pub fn tine_names::Inventory<'g>::all_row_for_key<'a>(&self, &str, core::option::Option<tine_names::identity::Day>, core::option::Option<&'a str>, impl core::ops::function::FnOnce() -> core::option::Option<&'a str>, impl core::ops::function::Fn(tine_names::identity::Day) -> core::option::Option<(alloc::string::String, bool)>) -> core::option::Option<tine_names::target::Row>
+pub fn tine_names::Inventory<'g>::all_rows<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, impl core::ops::function::Fn(&str) -> core::option::Option<&'a str>, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, bool)>) -> alloc::vec::Vec<tine_names::target::Row>
+pub fn tine_names::Inventory<'g>::claimed_rows(&self, &tine_names::identity::PageEntry, bool) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
 pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
+pub fn tine_names::Inventory<'g>::files_at_or_under<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, &str) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
@@ -1225,6 +1528,7 @@ pub fn tine_names::Inventory<'g>::opened_entry(&self, &tine_names::target::Targe
 pub fn tine_names::Inventory<'g>::published(&self, tine_names::target::PublishedTitle<'_>) -> tine_names::target::Target
 pub fn tine_names::Inventory<'g>::resolve(&self, &tine_names::identity::Address<'_>) -> tine_names::target::Target
 pub fn tine_names::Inventory<'g>::row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
+pub fn tine_names::Inventory<'g>::sort_rows(&mut [tine_names::target::Row])
 pub fn tine_names::Inventory<'g>::vacant_journal_proposal(&self, tine_names::identity::Day) -> core::option::Option<tine_names::target::Proposal>
 pub fn tine_names::Inventory<'g>::with_indexed(&'g tine_names::Claims, &'g dyn tine_names::target::IndexedEntries) -> Self
 impl<'g> core::clone::Clone for tine_names::Inventory<'g>

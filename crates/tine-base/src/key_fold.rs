@@ -95,6 +95,17 @@ pub fn fold_case(text: &str) -> String {
     }
 }
 
+/// Full Unicode case-fold followed by NFC, preserving whitespace and slashes:
+/// lowercase, then uppercase and lowercase again (so `ß` and `SS` meet), then
+/// NFC. Coarser than any filesystem's case or normalization equivalence, never
+/// finer. Linear in the input bytes; ASCII uses lowercase directly.
+pub fn fold_case_full(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    fold_case(&fold_case(text).to_uppercase())
+}
+
 /// Folded page key without heap allocation for ASCII inputs up to 128 bytes.
 /// Constructed only through [`page_key`]'s single fold body.
 pub struct FoldedKey(FoldedKeyInner);
@@ -200,5 +211,26 @@ mod tests {
         let long = "A".repeat(200);
         assert_eq!(FoldedKey::new(&long).as_str(), page_key(&long).as_str());
         assert_eq!(FoldedKey::new(&long).into_page_key(), page_key(&long));
+    }
+
+    #[test]
+    fn fold_case_full_folds_sharp_s_and_nfc_without_trimming() {
+        for name in fold_inputs::fold_inputs() {
+            let expected: String = name
+                .to_lowercase()
+                .nfc()
+                .collect::<String>()
+                .to_uppercase()
+                .to_lowercase()
+                .nfc()
+                .collect();
+            assert_eq!(fold_case_full(&name), expected, "{name:?}");
+        }
+        assert_eq!(fold_case_full("straße.md"), fold_case_full("STRASSE.md"));
+        assert_eq!(
+            fold_case_full("caf\u{00E9}.md"),
+            fold_case_full("cafe\u{0301}.md")
+        );
+        assert_ne!(fold_case_full(" a.md"), fold_case_full("a.md"));
     }
 }

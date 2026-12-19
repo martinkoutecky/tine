@@ -4,13 +4,13 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { LONG_PRESS_DELAY } from "./longPress";
-import { ContextMenu } from "./ContextMenu";
+import { LONG_PRESS_DELAY } from "../actions/longPress";
+import { ContextMenu } from "../components/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
 import { clearTransientLayersForTest } from "../transientLayers";
-import { initHoverPreviewSettings, previewsEnabled } from "../hoverPreviewSettings";
+import { initHoverPreviewSettings, previewsEnabled } from "../prefs/hoverPreviewSettings";
 import type { GraphMeta } from "../types";
 
 // GH #824 / D-20261110-TT: Logseq's `:ui/enable-tooltip?` (served as

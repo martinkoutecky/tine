@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
-import { CaptureCtx, Editor, type CaptureApi } from "./BlockView";
+import { CaptureCtx, type CaptureApi } from "./BlockView";
+import { Editor } from "../editor/ClassicBlockEditor";
 import { backend } from "../backend";
 import { blockProperty, isDirty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { commandDefaults, installKeybindings } from "../keybindings";
-import { setSpellcheckEnabled, spellcheckEnabled } from "../spellcheckSettings";
+import { setSpellcheckEnabled, spellcheckEnabled } from "../prefs/spellcheckSettings";
 import { blockRegions } from "./parse";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { cellOwner } from "../actions";

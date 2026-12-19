@@ -1,7 +1,8 @@
 //! One comparison of allocation's intended description with the output reader.
 use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
-use tine_core::{lsdoc::ast::Block, refs};
+use tine_core::lsdoc::ast::Block;
+use tine_names::refs;
 use tine_store::io_error::RealizationError;
 use tine_text::DocBlock;
 
@@ -74,8 +75,8 @@ impl Intended {
         if read.title.as_ref().is_some_and(|name| {
             !refs::same_page(name, target)
                 && !format.days.is_some_and(|days| {
-                    days.parse_stem(name)
-                        .is_some_and(|day| days.parse_stem(target) == Some(day))
+                    days.parse_written(name)
+                        .is_some_and(|day| days.parse_written(target) == Some(day))
                 })
         }) {
             return Err(RealizationError::SurvivorIdentity.at(MergePart::Output));

@@ -158,29 +158,13 @@ field store::WatchBatch.reconcile_started
 # private transaction module).
 fn store::Store::read_is_current
 
-## Identity (ceiling: 14)
+## Identity (ceiling: 9)
 # CM step 2 (CM-DAYFILE, D-20261111-CMR14): a date-named pages file is its day,
 # so the feed before the first view must list days the journals directory
 # listing cannot see. `journal_id` answers one given day and a parameter cannot
 # make it enumerate days without probing every date; `journal_days` lists the
 # keys of the same in-memory day index `journal_id` reads (O(D), no I/O).
 fn store::Store::journal_days
-# GS-FIX2: is_graph_text/is_asset_sidecar classify file types, not spelling
-# candidates. Expose the existing Unicode case-only predicate so the pull
-# planner and host/transaction publication share one candidate policy;
-# this read-only path comparison proves no alias and adds no writer.
-fn file_kind::case_only
-# D-20261031-GCL: case_only compares two file IDs in the same parent; it
-# cannot provide the canonical name keys needed to inspect a whole remote
-# tree before any entry exists on disk. Expose the existing GS1 fold so clone
-# checks each directory once without duplicating its Unicode identity rule.
-fn file_kind::fold_entry_name
-fn file_kind::is_graph_text
-fn file_kind::is_asset_sidecar
-# `graph_text_file_stem` gives the graph-text file stem that the journal filename migration
-# (tine-ops) and the conflict listings (graph-features) each cut themselves; `is_graph_text` answers whether, not
-# the stem, and a parameter of it cannot return a string.
-fn file_kind::graph_text_file_stem
 # og 21a: a live-conflict review finds its Concord-ledger base by the draft's revision.
 fn store::FileRev::from_bytes
 fn store::Store::as_page
@@ -454,7 +438,7 @@ fn store::Store::record_draft_namespace_adoption
 # append stream that exists before and without any Store.
 fn store::Store::diagnostics
 
-## Listing (ceiling: 18)
+## Listing (ceiling: 17)
 enum store::Area
 field store::FileEntry.area
 field store::FileEntry.id
@@ -475,11 +459,6 @@ fn store::Store::journal_feed_file
 # `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
 # the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
 fn parsed_text::area_listing
-# `file_kind::journal_files_sharing_days` gives the journal files of a listing that share a day,
-# counted before by the duplicate-day listing, the filename migration and the daily template each with its own
-# rule; it groups a listing the caller already holds (`scan_area` or `area_listing`), so neither listing call can
-# answer it with a parameter.
-fn file_kind::journal_files_sharing_days
 struct store::FileEntry
 struct store::FileMeta
 struct store::Listing
@@ -591,7 +570,7 @@ fn store::WholeGraph::page_modified
 # cannot carry it; `config` is the view's own, read in O(1).
 fn store::WholeGraph::config
 struct store::Inventory
-type store::InventoryEntry
+fn store::query_rename_macros
 struct store::WholeGraph
 
 ## WholeGraph: References (ceiling: 4)
@@ -745,7 +724,7 @@ fn feature_refusal::unsaved_in_app
 fn feature_refusal::unsaved_page
 fn feature_refusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 19)
+## Re-exports (ceiling: 18)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -756,7 +735,6 @@ use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
 use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
-use crate::file_kind::{is_asset_sidecar,is_graph_text}
 use crate::model::{not_utf8,PARSE_INPUT_MAX_BYTES}
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
 use crate::transaction::{host_op::{EffectasHostEffect,ExpectedasHostExpected,HostOp,Input,SavedasHostSaved},CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
@@ -768,10 +746,10 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
-use store::inventory::{Inventory,InventoryEntry,InventoryScope}
+use store::inventory::{Inventory,InventoryScope}
 # The plan view lives beside its producer in store/plan_view.rs; the same item, re-exported by store.
 use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its

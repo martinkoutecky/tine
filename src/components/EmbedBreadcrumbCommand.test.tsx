@@ -3,11 +3,11 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { commandDefaults, installKeybindings, paletteCommands } from "../keybindings";
 import { initParser } from "../render/parse";
-import { STYLE_KNOBS_KEY, initStyleKnobs, styleKnobValues } from "../styleKnobs";
+import { STYLE_KNOBS_KEY, initStyleKnobs, styleKnobValues } from "../prefs/styleKnobs";
 import { useEditorKind } from "../tests/editorKind";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "../ui";
 import { EmbedMacro } from "../render/EmbedMacro";
-import { StyleKnobsSettings } from "./StyleKnobsSettings";
+import { StyleKnobsSettings } from "../prefs/view/StyleKnobsSettings";
 
 const COMMAND = "ui/toggle-embed-breadcrumbs";
 let dispose: (() => void) | undefined;

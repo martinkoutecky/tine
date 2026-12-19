@@ -4,12 +4,13 @@ use super::*;
 use serde_json::Value;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_core::cm_check;
+use tine_names::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
+use tine_store::query_rename_macros;
 use tine_store::WriteEngine;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
-const MATRIX: &str = include_str!("../../tine-core/src/cm_check/witness-fixtures-r6.json");
+const MATRIX: &str = include_str!("../../tine-names/src/cm_check/witness-fixtures-r6.json");
 const NAMES: FileNameFormat = FileNameFormat::Legacy;
 
 /// Markdown link escapes do not decode in the page-title identity. This is
@@ -26,9 +27,9 @@ fn escaping_a_title_link_changes_its_page_name() {
         for eol in ["\n", "\r\n"] {
             let name = r"b \[\[Y\]\]";
             let text = format!("{header}{name}{eol}");
-            let title = tine_core::model::page_title_from_header(&text, format).unwrap();
+            let title = tine_names::page_title::page_title_from_header(&text, format).unwrap();
             assert_eq!(title, name);
-            assert!(!tine_core::refs::same_page(&title, "b [[Y]]"));
+            assert!(!tine_names::refs::same_page(&title, "b [[Y]]"));
         }
     }
 }
@@ -99,10 +100,15 @@ fn compare_after(root: &Path, row: &Value, survivor: Option<&str>) -> Result<(),
     }
     // Identity mapping exposes the fixture's semantic observation, allowing
     // precisely K's header permutation for a survivor, with exact multiplicities.
-    let identity = cm_check::Rename::none(None, NAMES);
+    let identity = cm_check::Rename::none(None, NAMES, query_rename_macros());
     for f in after {
         let path = f["path"].as_str().unwrap();
-        let expected = cm_check::observe(f["text"].as_str().unwrap(), format(path), NAMES);
+        let expected = cm_check::observe(
+            f["text"].as_str().unwrap(),
+            format(path),
+            NAMES,
+            query_rename_macros(),
+        );
         let want = cm_check::expected(
             &identity,
             format(path),
@@ -111,7 +117,7 @@ fn compare_after(root: &Path, row: &Value, survivor: Option<&str>) -> Result<(),
                 skip: false,
             },
         );
-        let got = cm_check::observe(&actual[path], format(path), NAMES);
+        let got = cm_check::observe(&actual[path], format(path), NAMES, query_rename_macros());
         if !cm_check::matches(&want, &got, survivor == Some(path)) {
             return Err(format!("{path}: expected {want:#?}, observed {got:#?}"));
         }
@@ -381,6 +387,7 @@ fn wrong_output(row: &Value) {
         row[3].as_str().unwrap(),
         Some(&days),
         NAMES,
+        query_rename_macros(),
     );
     if after.len() != 1 {
         assert_eq!(row[0], "child_title_conflict");
@@ -390,9 +397,9 @@ fn wrong_output(row: &Value) {
         let unchanged = snapshot(&root);
         let old = before[1]["text"].as_str().unwrap();
         let new = after[1]["text"].as_str().unwrap();
-        let title = tine_core::model::page_title_from_header(old, Format::Md).unwrap();
-        let range = tine_core::model::own_title_span(old, Format::Md, &title).unwrap();
-        let replacement = tine_core::model::page_title_from_header(new, Format::Md).unwrap();
+        let title = tine_names::page_title::page_title_from_header(old, Format::Md).unwrap();
+        let range = tine_names::page_title::own_title_span(old, Format::Md, &title).unwrap();
+        let replacement = tine_names::page_title::page_title_from_header(new, Format::Md).unwrap();
         let mut trace = tine_text::text_trace::TextTrace::default();
         trace.add_input(old, &[(range, replacement)], &[]).unwrap();
         trace.ordered_output();
@@ -437,6 +444,7 @@ fn wrong_output(row: &Value) {
             f["text"].as_str().unwrap(),
             format(f["path"].as_str().unwrap()),
             NAMES,
+            query_rename_macros(),
         )
     };
     let (source, target) = (read(source), read(target));
@@ -479,7 +487,11 @@ fn wrong_output(row: &Value) {
     assert_eq!(report.outcome, RenameOutcome::Merged);
     let text = fs::read_to_string(root.join(path)).unwrap();
     assert!(
-        cm_check::matches(&want, &cm_check::observe(&text, format(path), NAMES), true),
+        cm_check::matches(
+            &want,
+            &cm_check::observe(&text, format(path), NAMES, query_rename_macros()),
+            true
+        ),
         "{}: confirmation wrote wrong content",
         row[0]
     );

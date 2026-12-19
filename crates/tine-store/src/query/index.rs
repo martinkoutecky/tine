@@ -24,16 +24,17 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use tine_base::property_key::fold_property_key;
 use tine_base::{format::Format, persistent::Map as SharedMap};
-use tine_config::Config;
-use tine_core::query::atom::{AtomFormat, ParseConfig};
-use tine_core::query::registry::{
+use tine_config::{Config, ParseConfig};
+use tine_names::PageEntry;
+use tine_query::atom::AtomFormat;
+use tine_query::registry::{
     build_registry, is_internal_key, patch_registry, OwnerRow, OwnerType, PageMeta, Registry,
     DECLARED_TYPE_KEY,
 };
-use tine_names::PageEntry;
 use tine_text::doc::{DocBlock, Document};
-use tine_text::property_keys::fold_property_key;
+use tine_text::property_refs::property_members as members;
 
 #[path = "index_checkpoint.rs"]
 pub(crate) mod checkpoint;
@@ -130,7 +131,7 @@ impl PageFacts {
                     projection
                         .refs_norm()
                         .iter()
-                        .flat_map(|name| tine_core::refs::namespace_refs(name))
+                        .flat_map(|name| tine_names::refs::namespace_refs(name))
                         .map(str::to_owned),
                 );
                 blocks(&block.children, note, refs);
@@ -154,7 +155,7 @@ impl PageFacts {
                     .projection()
                     .refs_norm()
                     .iter()
-                    .flat_map(|name| tine_core::refs::namespace_refs(name))
+                    .flat_map(|name| tine_names::refs::namespace_refs(name))
                     .map(str::to_owned),
             );
         }
@@ -186,7 +187,7 @@ impl PageFacts {
     /// Whether any block of this page (or the page itself, which is in every
     /// block's path-refs closure) can reference one of `names` (normalized).
     pub(crate) fn may_reference(&self, entry: &PageEntry, names: &[String]) -> bool {
-        let own = tine_core::refs::normalize(&entry.name);
+        let own = tine_names::refs::normalize(&entry.name);
         names
             .iter()
             .any(|name| *name == own || self.refs.binary_search(name).is_ok())
@@ -592,7 +593,7 @@ impl QueryIndex {
         let mut targets = HashSet::new();
         for (entry, doc) in pages {
             for tag in self.facts(entry, doc).tags() {
-                targets.insert(tine_core::refs::normalize(tag));
+                targets.insert(tine_names::refs::normalize(tag));
             }
         }
         targets
@@ -617,7 +618,7 @@ impl QueryIndex {
             owner_rows(entry, doc, &self.facts(entry, doc), &|_, _| true, &mut rows);
         }
         let page_of = |page_id: &str| metas.get(page_id).cloned();
-        match build_registry(rows.into_iter(), &page_of, &self.parse_config) {
+        match build_registry(rows.into_iter(), &page_of, &self.parse_config, members) {
             Ok(registry) => registry.with_generation(self.generation),
             // Every row's page came from the same page slice, so this cannot
             // happen; an empty registry types every key as text rather than
@@ -684,7 +685,8 @@ impl QueryIndex {
                 );
             }
             let page_of = |page_id: &str| metas.get(page_id).cloned();
-            let row = build_registry(rows.into_iter(), &page_of, &self.parse_config)
+            let cfg = &self.parse_config;
+            let row = build_registry(rows.into_iter(), &page_of, cfg, members)
                 .ok()
                 .and_then(|registry| registry.row(&key).cloned());
             patches.push((key, row));

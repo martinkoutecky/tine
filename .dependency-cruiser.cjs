@@ -15,7 +15,6 @@ const featureEntries = {
   },
   plugins: {
     grammar: ["packageIdentity\\.ts", "grammar\\.mjs"],
-    "style-shim": ["(?:customCss|lsShimInstall|themeGallery)\\.ts", "lsShim\\.ts"],
   },
 };
 
@@ -34,25 +33,46 @@ module.exports = {
       to: { path: "^src/document/", pathNot: "^src/document/index\\.ts$" },
     },
     {
-      name: "prefs-index-only",
-      comment: "src/prefs is entered through src/prefs/index.ts only (tests and mocks excepted)",
+      name: "prefs-entry-only",
+      comment: "src/prefs is entered through index, state, themes, settingsForm, cssEditor, smoothScroll or WindowOverlays views only (tests, test setup and mocks excepted)",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/prefs/", pathNot: "^src/prefs/index\\.ts$" },
+      from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/", pathNot: "^src/prefs/(?:(?:index|state|themes|settingsForm|cssEditor|smoothScroll)\\.ts|view/(?:Settings|CssEditor)\\.tsx)$" },
+    },
+    {
+      name: "prefs-settings-overlays-only",
+      comment: "Settings (lazy chunk) and CssEditor (app overlay) are mounted only by WindowOverlays",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/view/(?:Settings|CssEditor)\\.tsx$" },
+    },
+    {
+      name: "prefs-css-editor-only",
+      comment: "src/prefs/cssEditor.ts imports graph/ui and stays out of prefs/themes so Quick Capture does not load graph state",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|keybindings)\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/cssEditor\\.ts$" },
+    },
+    {
+      name: "prefs-smooth-scroll-only",
+      comment: "src/prefs/smoothScroll.ts pulls lenis and stays out of prefs/state so Quick Capture does not load it",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/App\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/prefs/smoothScroll\\.ts$" },
     },
     {
       name: "navigation-index-only",
-      comment: "src/navigation is entered through src/navigation/index.ts only (tests and mocks excepted)",
+      comment: "src/navigation is entered through src/navigation/index.ts or src/navigation/views.ts only (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/navigation/", pathNot: "^src/navigation/index\\.ts$" },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|views)\\.ts$" },
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, focusedSurface or focusFullscreen (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusedSurface, focusFullscreen or blockLinkCopy (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|focusedSurface|focusFullscreen)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy)\\.ts$" },
     },
     {
       name: "document-below-actions",
@@ -69,6 +89,13 @@ module.exports = {
       to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|MobileKeyboardToolbar|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
     },
     {
+      name: "editor-classic-only",
+      comment: "ClassicBlockEditor stays out of src/editor/index.ts so Quick Capture and Settings do not load sheet/navigation through src/editor/index.ts; only BlockView and sheet editors mount Editor",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/render/BlockView\\.tsx$", "^src/sheet/Sheet(?:Board|Grid|Table)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/editor/ClassicBlockEditor\\.tsx$" },
+    },
+    {
       name: "editor-formula-overlays-only",
       comment: "FormulaEditor stays out of src/editor/index.ts so Quick Capture does not load sheet/navigation; only WindowOverlays mounts it",
       severity: "error",
@@ -77,10 +104,10 @@ module.exports = {
     },
     {
       name: "query-entry-only",
-      comment: "src/query exposes its model, UI, render and settings entry points (tests, test setup and mocks excepted)",
+      comment: "src/query exposes its model, result-identity, UI, render and settings entry points (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/query/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/query/", pathNot: "^src/query/((index|ui)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
+      to: { path: "^src/query/", pathNot: "^src/query/((index|ui|queryResultIdentity)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
       name: "sheet-index-only",
@@ -137,7 +164,7 @@ module.exports = {
       {
         name: `${folder}-settings-views-only`,
         severity: "error",
-        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/prefs/view/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
         to: { path: `^src/${folder}/settingsViews\\.ts$` },
       },
       // Lower-level callers keep their existing dependency without loading feature views.
@@ -164,40 +191,16 @@ module.exports = {
     },
     {
       name: "render-index-only",
-      comment: "The block outline renderer and guarded render views enter through src/render/{index,settingsViews,sidebarViews,overlayViews}.ts",
+      comment: "The block outline renderer enters through src/render/index.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:ContextMenu|AudioOverlay|RenameAliasDialog|RenameHelperDialog|GraphNamePrompt|CssEditor|blockGestures|blockSwipeWiring|AboutTab|ContentWidthFields|DiagnosticsTab|GitAutocommitSetting|HomePageSetting|JournalFilenamePanel|JournalTemplateField|SidebarFavorites|SidebarTabs|graphRowMenu|ErrorToastHistory|GraphVerification|AnnotationBody|outlineWindowModel|MeasuredContentWindow|readingViewportAnchor|JournalFeedDays|pageLoadRecovery|ConflictBar|ConflictOverview|ConflictResolution|DiffRows|DiskOrMineChoice|ExternalChangeBar|JournalConflictFileRow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
-    },
-    {
-      name: "render-overlay-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/overlayViews\\.ts$" },
+      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
     },
     {
       name: "render-popover-fit-only",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "^src/query/(?:QueryBuilderView|querySheetParts)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/render/popoverFit\\.ts$" },
-    },
-    {
-      name: "render-settings-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/settingsViews\\.ts$" },
-    },
-    {
-      name: "render-sidebar-views-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Sidebar|AllGraphs)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/sidebarViews\\.ts$" },
-    },
-    {
-      name: "render-clone-dialog-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Welcome|Sidebar)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/CloneGraphDialog\\.tsx$" },
     },
     {
       name: "render-export-index-only",
@@ -215,10 +218,17 @@ module.exports = {
     },
     {
       name: "prefs-leaf",
-      comment: "src/prefs imports only src/toasts.ts and src/i18n/ (its tests excepted)",
+      comment: "src/prefs/{index,settingsFile}.ts stay a strict leaf (only toasts and i18n) so backend/publishedBackend can import them without cycles",
       severity: "error",
-      from: { path: "^src/prefs/", pathNot: "\\.test\\." },
-      to: { pathNot: ["^src/prefs/", "^src/toasts\\.ts$", "^src/i18n/"] },
+      from: { path: "^src/prefs/(?:index|settingsFile)\\.ts$" },
+      to: { pathNot: ["^src/prefs/(?:index|settingsFile)\\.(?:ts|json)$", "^src/toasts\\.ts$", "^src/i18n/"] },
+    },
+    {
+      name: "prefs-controllers-clean",
+      comment: "Non-view modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
+      severity: "error",
+      from: { path: "^src/prefs/", pathNot: ["^src/prefs/view/", "\\.test\\."] },
+      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/(?:shortcutKey|keybindings|editorController)\\.ts$" },
     },
   ],
   options: {

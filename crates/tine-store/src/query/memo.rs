@@ -29,12 +29,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, RwLock};
 
 use tine_config::date::JournalDate;
+use tine_config::ParseConfig;
 use tine_core::model::{BoundedRefGroups, RefGroup};
-use tine_core::query::atom::ParseConfig;
-use tine_core::query::statistics::StatisticsResourceLimit;
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryResult, QueryRows};
 use tine_names::PageEntry;
+use tine_query::statistics::StatisticsResourceLimit;
 use tine_text::doc::Document;
 
 use super::exec::Plan;
@@ -441,7 +441,7 @@ mod tests {
             false,
             true,
             false,
-            || Arc::new(tine_core::query::registry::Registry::empty(&config)),
+            || Arc::new(tine_query::registry::Registry::empty(&config)),
             || unreachable!(),
         ));
         let answer = memo.answer("regex".into(), JournalDate::today(), &config, || {
@@ -483,7 +483,7 @@ mod tests {
             false,
             true,
             false,
-            || Arc::new(tine_core::query::registry::Registry::empty(&config)),
+            || Arc::new(tine_query::registry::Registry::empty(&config)),
             || Arc::new(targets),
         ));
         let answer = memo.answer("tags".into(), JournalDate::today(), &config, || {
@@ -531,7 +531,7 @@ mod tests {
                 false,
                 true,
                 false,
-                || Arc::new(tine_core::query::registry::Registry::empty(&config)),
+                || Arc::new(tine_query::registry::Registry::empty(&config)),
                 || unreachable!(),
             ))
         };

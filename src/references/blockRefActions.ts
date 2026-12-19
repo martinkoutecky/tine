@@ -27,13 +27,13 @@ import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { type ClipboardPayloadSlot } from "../clipboard";
 import { isPasteableUrl, wrapLink, type Edit } from "../text";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../render/parse";
-import { isAnnotationBlock } from "../editor/annotation";
-import { embedHostSource } from "../components/macroFold";
+import { isAnnotationBlock } from "../render/annotation";
+import { embedHostSource } from "../actions/views";
 
 // ---------------------------------------------------------------------------
 // Keyboard block commands (R2 B1). Each acts on the block selection when there

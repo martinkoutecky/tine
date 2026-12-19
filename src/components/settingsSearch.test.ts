@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import { advancedMatch, matchedDescription, rankedSettingMatches, settingMatches, settingHighlight } from "./settingsSearch";
-import { settingEntries } from "./settingsRegistry";
+import { advancedMatch, matchedDescription, rankedSettingMatches, settingMatches, settingHighlight } from "../prefs/view/settingsSearch";
+import { settingEntries } from "../prefs/view/settingsRegistry";
 import { msg, render, setActiveLocale, type Msg } from "../i18n";
 import { expectOrderedIn } from "../testOrder.test.support";
 

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
 import {
   changeWideContentWidth,
   resetStandardContentWidth,
   standardContentWidth,
   wideContentWidth,
-} from "../contentWidth";
+} from "../prefs/contentWidth";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

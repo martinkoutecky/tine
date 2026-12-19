@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 import { initParser } from "../render/parse";
-import { queryListOptions } from "./queryListOptions";
+import { queryListOptions } from "../render/queryListOptions";
 
 beforeAll(initParser);
 it("reads direct EDN display options through discard-aware UTF-8 spans", () => {

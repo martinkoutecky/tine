@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { DatePicker } from "./DatePicker";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { Welcome } from "./Welcome";
 import { installKeybindings } from "../keybindings";
 import { setKeybindingsSuspended } from "../actions";

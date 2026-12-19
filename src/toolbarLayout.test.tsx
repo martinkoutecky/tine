@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show } from "solid-js";
 import { backend } from "./backend";
-import { toolbarActions, saveToolbarChoice } from "./toolbarChoice";
-import { createToolbarLayout } from "./toolbarLayout";
+import { toolbarActions, saveToolbarChoice } from "./prefs/toolbarChoice";
+import { createToolbarLayout } from "./prefs/toolbarLayout";
 import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 
 let dispose = () => {};

@@ -772,11 +772,11 @@ impl Lower<'_> {
                 match (name.as_str(), args.len()) {
                     ("prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: false,
-                        key: tine_text::property_keys::fold_property_key(&key),
+                        key: tine_base::property_key::fold_property_key(&key),
                     }),
                     ("page_prop", 1) => self.string_arg(args[0]).map(|key| Target::Prop {
                         through_page: scope == Scope::Block,
-                        key: tine_text::property_keys::fold_property_key(&key),
+                        key: tine_base::property_key::fold_property_key(&key),
                     }),
                     _ => {
                         self.reject_ident(
@@ -877,7 +877,7 @@ impl Lower<'_> {
     /// A date literal; an out-of-range relative offset is a diagnostic, never
     /// a garbage day (the [`DateToken`](crate::DateToken) grammar).
     fn date(&mut self, text: &str) -> Option<Value> {
-        if crate::DateToken::parse(text) == Some(crate::DateToken::OutOfRange) {
+        if crate::RelativeDate::parse(text) == Some(crate::RelativeDate::OutOfRange) {
             self.reject(
                 DiagnosticKind::Syntax,
                 format!(
@@ -1193,7 +1193,7 @@ impl Lower<'_> {
                         Filter::attr(
                             Attr::Key,
                             CmpOp::Eq,
-                            Value::text(tine_text::property_keys::fold_property_key(&key)),
+                            Value::text(tine_base::property_key::fold_property_key(&key)),
                         ),
                         atom,
                     ]),

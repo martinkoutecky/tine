@@ -2414,6 +2414,28 @@ function __tine_raw_paste_ids_json(nodes, is_org) {
 }
 
 /**
+ * Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+ * @param {string} text
+ * @param {boolean} is_org
+ * @param {boolean} plain
+ * @returns {string}
+ */
+function __tine_raw_paste_outline_json(text, is_org, plain) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_outline_json(ptr0, len0, is_org, plain);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  * @param {string} path
  * @returns {string}
@@ -2671,18 +2693,24 @@ function __tine_raw_render_block_html(raw, is_org) {
 }
 
 /**
- * Native date-token grammar (`tine_query::resolve_date_token`): the
- * `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
+ * Native date-token grammar (`tine_config::date::JournalFormat::resolve_token`):
+ * the `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
  * @param {string} tok
  * @param {number} year
  * @param {number} month
  * @param {number} day
+ * @param {string | null} [file]
+ * @param {string | null} [title]
  * @returns {number | undefined}
  */
-function __tine_raw_resolve_date_token(tok, year, month, day) {
+function __tine_raw_resolve_date_token(tok, year, month, day, file, title) {
     const ptr0 = passStringToWasm0(tok, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.resolve_date_token(ptr0, len0, year, month, day);
+    var ptr1 = isLikeNone(file) ? 0 : passStringToWasm0(file, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(title) ? 0 : passStringToWasm0(title, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.resolve_date_token(ptr0, len0, year, month, day, ptr1, len1, ptr2, len2);
     return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
 }
 
@@ -3485,6 +3513,7 @@ export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
 export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids_json);
+export const paste_outline_json = __tineGuard("paste_outline_json", __tine_raw_paste_outline_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);

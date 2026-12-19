@@ -1,7 +1,7 @@
 use tine_base::edn::{self, Edn};
 use tine_config::date::JournalDate;
-use tine_core::query::registry::Registry;
 use tine_query::ir::ExecutionContext;
+use tine_query::registry::Registry;
 use tine_query::{parse_query_input, resolve_for_execution, QueryInput};
 
 #[test]
@@ -39,8 +39,10 @@ fn audit_l7s1_03_decoded_strings_keep_authored_source_and_filter_meaning() {
                 parse_query_input(&source, QueryInput::MacroQuery, today, Registry::none()).0;
             let expected =
                 parse_query_input(&expected, QueryInput::MacroQuery, today, Registry::none()).0;
-            let resolved = resolve_for_execution(&query, &ExecutionContext::default(), today);
-            let expected = resolve_for_execution(&expected, &ExecutionContext::default(), today);
+            let fmt = tine_config::date::JournalFormat::default();
+            let resolved = resolve_for_execution(&query, &ExecutionContext::default(), today, &fmt);
+            let expected =
+                resolve_for_execution(&expected, &ExecutionContext::default(), today, &fmt);
             assert!(
                 resolved.is_executable(),
                 "{source}: {:?}",
@@ -81,7 +83,14 @@ fn audit_l7s1_01_character_literal_delimiters_do_not_end_collections() {
         );
         let vector = format!("[{literal} \"keep\"]");
         assert_eq!(
-            tine_query::query_edn::read(&vector).unwrap().span.end,
+            tine_base::edn::read(
+                &vector,
+                tine_base::edn::QUERY_BYTES,
+                tine_base::edn::Mode::SpanCodec
+            )
+            .unwrap()
+            .span
+            .end,
             vector.len(),
             "{literal}"
         );

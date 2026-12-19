@@ -1,6 +1,7 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. focusedSurface and focusFullscreen have separate
- * entry points to avoid startup cycles. src/document never imports src/actions
+ * over that selection. focusedSurface, focusFullscreen and blockLinkCopy have
+ * separate entry points to avoid startup cycles with navigation and backend.
+ * src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -81,3 +82,13 @@ export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
 export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
+export { focusPageTrailing } from "./pageTrailing";
+export { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget, type RowReorderOptions } from "./rowReorder";
+export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from "./blockGestures";
+export { followBlockSwipe, swipeRefNames, wireBlockSwipe, type BlockRowSwipeDeps } from "./blockSwipeWiring";
+export { LONG_PRESS_DELAY, LONG_PRESS_MOVE_TOLERANCE, createLongPress, dispatchLongPressContextMenu, isLongPressContextMenu, type LongPressHandlers } from "./longPress";
+export { RowPosition, bindRowHost, bindRowPosition, rowHostOf, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
+export { applySheetViewSlashAction } from "./sheetViewSlash";
+export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
+export { focusableElements, trapTab } from "./focusableElements";
+export { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";

@@ -33,7 +33,10 @@ impl PageHost {
                 bytes,
                 &path,
                 map,
-                view.config().file_name_format.into(),
+                tine_names::refs::RenameFormat::with_names(
+                    view.config().file_name_format,
+                    tine_store::query_rename_macros(),
+                ),
             )
             .expect("valid general-writer rename fixture")
         };
@@ -63,11 +66,14 @@ impl PageHost {
                         .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                         .collect()
                 };
-                let certificate = tine_core::refs::rename_proposal(
+                let certificate = tine_names::refs::rename_proposal(
                     std::str::from_utf8(&old).unwrap(),
                     id.as_str().ends_with(".org"),
                     &keyed(&map.0),
-                    view.config().file_name_format,
+                    tine_names::refs::RenameFormat::with_names(
+                        view.config().file_name_format,
+                        tine_store::query_rename_macros(),
+                    ),
                 )
                 .unwrap()
                 .trace;

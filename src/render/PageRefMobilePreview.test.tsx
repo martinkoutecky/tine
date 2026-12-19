@@ -3,14 +3,14 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { LONG_PRESS_DELAY } from "./longPress";
+import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { contextMenu, closeContextMenu, openPageContextMenu } from "../ui";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { current } from "../navigation";
 import { pageByName } from "../document";
 import { readFileSync } from "node:fs";
 import { backend } from "../backend";
-import { initHoverPreviewSettings } from "../hoverPreviewSettings";
+import { initHoverPreviewSettings } from "../prefs/hoverPreviewSettings";
 
 vi.mock("../inputCapability", async (original) => ({
   ...await original<typeof import("../inputCapability")>(), touchPrimary: () => true,

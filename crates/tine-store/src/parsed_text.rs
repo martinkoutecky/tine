@@ -76,7 +76,7 @@ pub fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
             .ok_or_else(invalid)?;
     let area = if journal { Area::Journals } else { Area::Pages };
     let file = store.file_id(area, tail).map_err(|_| invalid())?;
-    crate::is_graph_text(&file)
+    tine_names::file_kind::is_graph_text(&file)
         .then_some(file)
         .ok_or_else(invalid)
 }

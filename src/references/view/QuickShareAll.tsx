@@ -12,7 +12,7 @@ import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
 import { registerModalLayer } from "../../transientLayers";
-import { trapTab } from "../../components/focusableElements";
+import { trapTab } from "../../actions";
 import { pushToast } from "../../toasts";
 import { dbg } from "../../debug";
 import { FolderExportMembership } from "./FolderExportMembership";

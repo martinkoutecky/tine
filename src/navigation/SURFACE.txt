@@ -6,6 +6,7 @@ PaneRouter
 PaneSnapshot
 ParsedWindow  # why: reopen saved workspace windows; batch-navigation
 PersistedSession  # why: store workspace snapshots; batch-navigation
+PinnedPathRefusal  # why: classify path-pinned route load refusals; batch/step-wrender-components-owners
 Tab
 Where
 WindowGeometry  # why: restore window bounds; batch-navigation
@@ -19,8 +20,10 @@ appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation
 blockLink  # why: copy authored block links; batch-navigation
 buildPersistedSession  # why: capture the active workspace; batch-navigation
+captureReadingViewport  # why: hold reading position during page and code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 closePane
 createAndroidRootCloseCoordinator  # why: coordinate durable Android exit; batch-navigation
+createPinnedPathRecovery  # why: retry refused path-pinned routes when publication or exact-path probe recovers; batch/step-wrender-components-owners
 createSafeCloseCoordinator  # why: prepare app closure; batch-crate-wnavigation-7b
 createWindowLayout
 current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
@@ -72,6 +75,8 @@ parsePersistedSession  # why: validate parked workspaces; batch-navigation
 parseTineLink  # why: resolve external addresses; batch-navigation
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
+readingScrollerSelector  # why: find reading panes for code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
+refusedPageOpen  # why: compare resolved page read against exact path-pinned route selection; batch/step-wrender-components-owners
 removePageTargetAcrossPanes
 requestAppQuit  # why: dispatch the quit command; batch-crate-wnavigation-7b
 resetPaneLayoutToSingle

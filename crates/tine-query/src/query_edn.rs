@@ -13,16 +13,13 @@
 
 use serde::Serialize;
 use tine_base::edn::{self, js_whitespace, Edn, Form, Kind, Mode};
+use tine_config::date::JournalFormat;
 
-/// The query date-token grammar, which the EDN reader asks about a token its
-/// number reader refuses in the query-syntax and macro modes.
-fn date_token(token: &str) -> bool {
-    crate::date_token::DateToken::parse(token).is_some()
-}
-
-/// Exactly one form, allowing trivia and discards before and after it.
-pub fn read(source: &str) -> Option<Form> {
-    edn::read(source, edn::QUERY_BYTES, Mode::SpanCodec)
+/// The query date-token grammar under `format`, which the EDN reader asks about
+/// a token its number reader refuses in the query-syntax and macro modes.
+fn date_token(token: &str, format: &JournalFormat) -> bool {
+    crate::date_token::is_date_token(token, format)
+        || crate::date_token::is_timestamp_token(token, format)
 }
 
 fn map(source: &str) -> Option<Form> {
@@ -150,7 +147,7 @@ pub(crate) struct Advanced {
 /// Effective vector and positional inputs from one bounded EDN read.
 /// The map is Logseq syntax. The bare vector plus options is Tine syntax.
 pub(crate) fn advanced(source: &str) -> Option<Advanced> {
-    advanced_forms(edn::forms(source, Mode::Query, date_token)?)
+    advanced_forms(edn::forms(source, Mode::Query, &|_| false)?)
 }
 
 fn advanced_forms(mut options: Vec<Form>) -> Option<Advanced> {
@@ -216,7 +213,7 @@ fn keeps_children(options: &[Form]) -> bool {
 /// absent key and a duplicated key (unreadable as a map) keep it on. O(source bytes).
 pub(crate) fn removes_block_children(source: &str) -> bool {
     source.is_empty()
-        || edn::forms(source, Mode::Query, date_token)
+        || edn::forms(source, Mode::Query, &|_| false)
             .is_none_or(|forms| !keeps_children(option_pairs(&forms)))
 }
 
@@ -231,8 +228,8 @@ pub(crate) fn display_keeps_children(source: &str) -> bool {
 /// A mention inside a string, a comment, a `#_` discard or the query vector is
 /// not a declaration (I-12: the EDN owner decides, not a substring). Unreadable
 /// EDN declares nothing. O(source bytes).
-pub(crate) fn declares_result_transform(source: &str) -> bool {
-    let Some(forms) = edn::forms(source, Mode::QuerySyntax, date_token) else {
+pub(crate) fn declares_result_transform(source: &str, format: &JournalFormat) -> bool {
+    let Some(forms) = edn::forms(source, Mode::QuerySyntax, &|tok| date_token(tok, format)) else {
         return false;
     };
     option_pairs(&forms)
@@ -242,8 +239,8 @@ pub(crate) fn declares_result_transform(source: &str) -> bool {
 
 /// An EDN query stream's final map, only when another form precedes it.
 /// Logseq page references in the query form remain opaque authored atoms.
-pub fn split_trailing_map(source: &str) -> (String, String) {
-    let Some(forms) = edn::forms(source, Mode::Macro, date_token) else {
+pub fn split_trailing_map(source: &str, format: &JournalFormat) -> (String, String) {
+    let Some(forms) = edn::forms(source, Mode::Macro, &|tok| date_token(tok, format)) else {
         return (source.trim().into(), String::new());
     };
     let (body, options) = macro_spans(source, &forms);
@@ -269,8 +266,11 @@ fn macro_spans<'a>(source: &'a str, forms: &[Form]) -> (&'a str, &'a str) {
 }
 
 /// Read the macro once for both its wrapper options and its declaration.
-pub(crate) fn read_query_macro(source: &str) -> (&str, &str, Option<Advanced>) {
-    let Some(mut forms) = edn::query_macro_forms(source, date_token) else {
+pub(crate) fn read_query_macro<'a>(
+    source: &'a str,
+    format: &JournalFormat,
+) -> (&'a str, &'a str, Option<Advanced>) {
+    let Some(mut forms) = edn::query_macro_forms(source, &|tok| date_token(tok, format)) else {
         return (source.trim(), "", None);
     };
     let (body, options) = macro_spans(source, &forms);

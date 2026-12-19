@@ -29,7 +29,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::device_io::{copy_tree as copy_dir_all, publish_directory_entry};
+use tine_files::no_replace::{copy_tree as copy_dir_all, publish_directory_entry};
 
 /// Identifiers Tine shipped under before, NEWEST FIRST. We migrate from the most
 /// recent one that still holds our data, so a user who upgraded through the whole

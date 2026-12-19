@@ -1,10 +1,14 @@
-use tine_base::edn::Kind;
+use tine_base::edn::{self, Kind, Mode, QUERY_BYTES};
 use tine_query::query_edn;
+
+fn read_edn(source: &str) -> Option<edn::Form> {
+    edn::read(source, QUERY_BYTES, Mode::SpanCodec)
+}
 
 #[test]
 fn spans_and_discards_do_not_shift_map_pairs() {
     let source = r##"{:x #_ :title [:title "keep"] #_ [:title "discard"] :title #_ "old" "café"}"##;
-    let form = query_edn::read(source).unwrap();
+    let form = read_edn(source).unwrap();
     assert_eq!(form.kind, Kind::Map);
     assert_eq!(form.children.len(), 4);
     assert_eq!(&source[form.children[2].span.clone()], ":title");
@@ -70,7 +74,7 @@ fn title_edits_refuse_to_cut_metadata_or_trivia() {
     ] {
         for (open, key) in [("{", ":title"), ("#:ns{:title \"nested\" ", ":_/title")] {
             let source = format!("{open}{key} {value} :_/collapsed? true}}");
-            let options = query_edn::read(&source);
+            let options = read_edn(&source);
             assert!(options.is_some(), "{source}");
             for title in ["New", ""] {
                 assert_eq!(query_edn::edit_title(&source, title), None, "{source}");
@@ -94,7 +98,7 @@ fn title_edits_refuse_to_cut_metadata_or_trivia() {
 #[test]
 fn plain_title_edits_preserve_options_through_print_and_reopen() {
     use tine_config::date::JournalDate;
-    use tine_core::query::registry::Registry;
+    use tine_query::registry::Registry;
     use tine_query::{
         ir::Source,
         parse_query_input,
@@ -123,7 +127,15 @@ fn plain_title_edits_preserve_options_through_print_and_reopen() {
             panic!("expected an OG macro")
         };
         *og_options = query_edn::edit_title(options, title).unwrap();
-        let saved = query_print(&query, &view, PrintDialect::Og, true).unwrap();
+        let saved = query_print(
+            &query,
+            &view,
+            PrintDialect::Og,
+            true,
+            &tine_config::date::JournalFormat::default(),
+            tine_text::bound::parse_inline_bounded,
+        )
+        .unwrap();
         assert_eq!(saved, format!("(task TODO) {changed}"));
         let (reopened, _) = parse(&saved);
         let decoded = query_edn::options(reopened.source.og_options()).unwrap();
@@ -156,7 +168,7 @@ fn malformed_ambiguous_or_deep_options_refuse() {
     assert!(query_edn::edit_title(&deep, "new").is_none());
     let huge = format!("{{:x \"{}\"}}", "a".repeat(1024 * 1024));
     assert!(query_edn::edit_title(&huge, "new").is_none());
-    assert_eq!(query_edn::read("#{1 2 3}").unwrap().children.len(), 3);
+    assert_eq!(read_edn("#{1 2 3}").unwrap().children.len(), 3);
 }
 
 #[test]
@@ -165,7 +177,12 @@ fn native_macro_printer_refuses_unreadable_options() {
     use tine_query::{macro_text::macro_safe, FormFamily};
     // TQL's lexical boundary locates the malformed trailing map; the same
     // shared reader then refuses it at native macro serialization.
-    let error = macro_safe("@block {:title \"\\q\"}", FormFamily::Tql).unwrap_err();
+    let error = macro_safe(
+        "@block {:title \"\\q\"}",
+        FormFamily::Tql,
+        &tine_config::date::JournalFormat::default(),
+    )
+    .unwrap_err();
     assert_eq!(error.kind, DiagnosticKind::Syntax);
     assert!(error.message.contains("unreadable EDN"));
 }

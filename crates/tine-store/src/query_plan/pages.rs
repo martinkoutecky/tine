@@ -320,7 +320,7 @@ pub(super) fn execute_pages(
             .find(|branch| branch.target == QueryTarget::Blocks)
             .map(|branch| &branch.predicate)?;
         graph.with_pages(|pages| {
-            let config = tine_core::query::atom::ParseConfig::from_config(graph.config());
+            let config = tine_config::ParseConfig::from_config(graph.config());
             for (entry, doc) in pages {
                 if cancelled() {
                     break;

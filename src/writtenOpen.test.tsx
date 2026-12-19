@@ -32,7 +32,7 @@ import { mockPageHost } from "./mockPageHost";
 import { applyNameDelta, installNameIndex, resolveName } from "./nameIndex";
 import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
-import { ContextMenu } from "./render/ContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { writtenProposal } from "./routeTypes";
@@ -448,7 +448,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect((await api.getPageByPath(path))?.blocks[0].raw).toBe("Occupied");
 
     await disk.current().write(path, null);
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     row.click();
     await settle();
@@ -666,7 +666,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect(root.querySelector(".page-load-error")).not.toBeNull();
     expect(root.textContent).not.toContain("Owner body");
     expect(api.pageSubmit).not.toHaveBeenCalled();
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     row.click();
     await settle();
@@ -683,7 +683,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     ["Journal Alias", journal, false], ["Al", "pages/Owner.md", true],
   ] as const)("reuses the pending request %s (%s, pinned %s) for the same gesture", async (text, path, pinned) => {
     const { row } = await mountRequest(text);
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     if (pinned) current().togglePin(current().activeId());
     background(row);
@@ -710,7 +710,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
 
   it("retries the active failed request on another plain click without adding history", async () => {
     const { row, disk, api, root } = await mountRequest("Al");
-    const { setNavReuseTabs } = await import("./navSettings");
+    const { setNavReuseTabs } = await import("./prefs/navSettings");
     setNavReuseTabs(true);
     background(row);
     await settle();
@@ -835,7 +835,7 @@ it.each(["selected", "file", "guide", "tag", "written"])("keeps the click proven
 
 it("reuses a pending written reference after a plain click", async () => {
   const { root } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const link = await writtenLink("Al");
   background(link);
@@ -849,7 +849,7 @@ it("reuses a pending written reference after a plain click", async () => {
 
 it("plain open with reuse off uses the display destination once", async () => {
   const { api, root } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   const ref = await writtenLink("Al");
   background(ref);
   await settle();
@@ -1497,7 +1497,7 @@ describe.each(["textarea", "cm6"] as const)("continued edits in %s", engine => {
 
 it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind => {
   const { api, row } = await fixture("Al");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
   let release!: () => void, finish!: () => void;
@@ -1534,7 +1534,7 @@ it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind =
 
 it.each(["link", "Favorite"])("a stale pathless tab cannot redirect a written %s to a replacement", async surface => {
   const { api, root, row, disk } = await fixture("Bar");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const router = current();
   router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);
@@ -1557,7 +1557,7 @@ it.each(["link", "Favorite"])("a stale pathless tab cannot redirect a written %s
 
 it("a matching physical tab still wins over a stale name tab", async () => {
   const { root, row, disk } = await fixture("Bar");
-  const { setNavReuseTabs } = await import("./navSettings");
+  const { setNavReuseTabs } = await import("./prefs/navSettings");
   setNavReuseTabs(true);
   const router = current();
   router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);
@@ -1575,10 +1575,11 @@ it("a matching physical tab still wins over a stale name tab", async () => {
 it("All Pages opens pages/Collision.md and the colliding journal to their own files", async () => {
   const { root } = await fixture("Foo", {
     extra: [
+      ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM-dd Café"}\n'],
       ["journals/2026_11_09.md", "- November ninth\n"],
       ["journals/2026_11_09.org", "* November ninth duplicate\n"],
-      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
-      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+      ["pages/Collision.md", "title:: 2026-11-09 CAFÉ\n\n- Ordinary collision\n"],
+      ["pages/2026-11-09 Café%2FChild.md", "- Journal-title child\n"],
     ],
   });
   const listHost = document.createElement("div");
@@ -1607,19 +1608,32 @@ it("All Pages opens pages/Collision.md and the colliding journal to their own fi
 it("pathless page target for colliding title opens pages/Collision.md", async () => {
   const { root, api } = await fixture("Foo", {
     extra: [
+      ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM-dd Café"}\n'],
       ["journals/2026_11_09.md", "- November ninth\n"],
       ["journals/2026_11_09.org", "* November ninth duplicate\n"],
-      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Ordinary collision\n"],
-      ["pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"],
+      ["pages/Collision.md", "title:: 2026-11-09 CAFÉ\n\n- Ordinary collision\n"],
+      ["pages/2026-11-09 Café%2FChild.md", "- Journal-title child\n"],
     ],
   });
-  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  current().openPageTarget(fromRow({ name: "2026-11-09 CAFÉ", pageKind: "page" }));
   await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
-  expect(current().route()).toMatchObject({ kind: "page", name: "Nov 9th, 2026/", pageKind: "page" });
-  expect(pageByName("Nov 9th, 2026/")?.id).toBe("pages/Collision.md");
+  expect(current().route()).toMatchObject({ kind: "page", name: "2026-11-09 CAFÉ", pageKind: "page" });
+  expect(pageByName("2026-11-09 CAFÉ")?.id).toBe("pages/Collision.md");
   expect(root.textContent).not.toContain("November ninth");
   await edit(root, "Ordinary collision", "pages/Collision.md", api);
   expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");
+});
+
+it("trailing-slash date page claims the day as a journal alternate in both window and Rust", async () => {
+  const { root } = await fixture("Foo", {
+    extra: [
+      ["journals/2026_11_09.md", "- November ninth\n"],
+      ["pages/Collision.md", "title:: Nov 9th, 2026/\n\n- Alternate day body\n"],
+    ],
+  });
+  current().openPageTarget(fromRow({ name: "Nov 9th, 2026/", pageKind: "page" }));
+  await vi.waitFor(() => expect(root.textContent).toContain("November ninth"));
+  expect(root.textContent).not.toContain("Alternate day body");
 });
 
 it("namespace macro for colliding journal title lists its Child descendant", async () => {

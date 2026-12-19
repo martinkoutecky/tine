@@ -14,11 +14,13 @@ test-faults = ["tine-base/test-faults"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
+indexmap = "2"
 libc = "0.2"
 serde_json = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cap-std = "4.0.2"
+same-file = "1.0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem"] }

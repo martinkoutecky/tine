@@ -3,7 +3,7 @@
 // Assertions are on the public clipboard text (what a plain-text paste receives).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ContextMenu } from "./render/ContextMenu";
+import { ContextMenu } from "./components/ContextMenu";
 import { backend } from "./backend";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
@@ -14,7 +14,7 @@ import { openContextMenu, closeContextMenu, closeExportModal } from "./ui";
 import { setGraphMeta } from "./graphSession";
 import { clearTransientLayersForTest } from "./transientLayers";
 import { installKeybindings } from "./keybindings";
-import { setCopyStripCollapsed } from "./copySettings";
+import { setCopyStripCollapsed } from "./prefs/copySettings";
 import type { BlockDto } from "./types";
 import { bindTestHost } from "./document/host/wiring.test.support";
 

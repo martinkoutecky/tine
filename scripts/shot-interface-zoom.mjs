@@ -12,8 +12,8 @@ const out = "target/artifacts/fix-beta-zoom-826";
 const label = process.env.ZOOM_PROOF_LABEL ?? "after";
 const baseline = process.env.ZOOM_PROOF_BASE;
 const baselinePlugin = screenshotBaseline(baseline, [
-  ["src/zoom.ts"], ["src/editor/MobileKeyboardToolbar.tsx"], ["src/components/RenderedSelectionToolbar.tsx"],
-  ["src/render/block/selectionToolbarPlacement.ts", "src/components/block/selectionToolbarPlacement.ts"],
+  ["src/zoom.ts"], ["src/editor/MobileKeyboardToolbar.tsx"], ["src/actions/RenderedSelectionToolbar.tsx", "src/components/RenderedSelectionToolbar.tsx"],
+  ["src/actions/selectionToolbarPlacement.ts", "src/components/block/selectionToolbarPlacement.ts"],
   ["src/styles/app.css"], ["src/styles/query.css"], ["src/styles/topbar.css"], ["src/styles/touchGestures.css"], ["src/styles/help.css"],
 ]);
 mkdirSync(out, { recursive: true });
@@ -50,7 +50,7 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.evaluate(async () => {
-    (await import("/src/navSettings.ts")).setMobileNavigationAtBottom(true);
+    (await import("/src/prefs/state.ts")).setMobileNavigationAtBottom(true);
     (await import("/src/navigation/router.ts")).openPage("Tine");
   });
   await page.locator(".page-title").filter({ hasText: "Tine" }).waitFor();

@@ -25,7 +25,6 @@ edn-oracle = ["tine-core/test-faults"]
 
 [dependencies]
 unicode-normalization = "0.1"
-tine-search = { path = "../tine-search" }
 # The core's own modules (dates, EDN, render facets, reference evidence, ...),
 # which this crate once compiled in by path.
 tine-config = { path = "../tine-config" }
