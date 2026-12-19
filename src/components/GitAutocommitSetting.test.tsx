@@ -209,7 +209,7 @@ it("names the Tine line, alone or with the Syncthing line, in the same status li
   }));
   let view = mount();
   await vi.waitFor(() => expect(view.root.textContent).toContain("Tine added logseq/.tine-* to /graph/.gitignore"));
-  expect(view.root.textContent).toContain("takes copies of those files out of git (not off the disk)");
+  expect(view.root.textContent).toContain("takes copies of logseq/.tine-* files out of git (not off the disk)");
   expect(Array.from(view.root.querySelectorAll("[role=status]"), el => el.textContent).join("")).not.toContain(".syncthing.*");
   view.dispose(); document.body.innerHTML = "";
 
