@@ -91,7 +91,7 @@ fn save_preparation_parses_old_document_once() {
         "the prepare_page_content section marker is missing from model.rs"
     );
     assert!(!preparation.contains("doc::parse"), "I-25/I-12: parse old source once through parsed_text and pass the Document to every validator; exemplar model/layout_retention.rs");
-    let layout = include_str!("../src/model/layout_retention.rs");
+    let layout = include_str!("../../tine-text/src/layout_retention.rs");
     assert!(
         !layout.contains("doc::parse(source)"),
         "I-25: layout retention must borrow the caller's parsed old Document"

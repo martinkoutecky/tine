@@ -25,9 +25,9 @@ fn save_publication_reuses_only_verified_prepared_bytes() {
     );
     assert!(!publish.contains("parse(") && !publish.contains("parse_page(") && !publish.contains("parse_page_content("),
         "I-15: do not reparse a verified prepared page during publication; exemplar model/transaction_publish.rs verified saved branch");
-    let layout = include_str!("../src/model/layout_retention.rs");
-    assert!(layout.contains("let (reparsed, _) = super::parse_page("),
-        "I-4: retained layout must reparse the splice before publication; exemplar model/layout_retention.rs");
+    let layout = include_str!("../../tine-text/src/layout_retention.rs");
+    assert!(layout.contains("let (reparsed, _) = parse_page("),
+        "I-4: retained layout must reparse the splice before publication; exemplar tine-text/src/layout_retention.rs");
 }
 
 #[test]

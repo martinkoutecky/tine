@@ -7,7 +7,9 @@
 //! with the editor, plus exceptions for ordinary blocks and page pre-blocks.
 //! Query filter availability remains a separate question.
 
-use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
+use tine_text::property_keys::{
+    fold_property_key, is_render_hidden_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS,
+};
 
 /// Whether a block property key is hidden from the rendered chips: a built-in
 /// internal key, a `tine.*` view setting, a known `logseq.table.*` setting (OG
@@ -21,19 +23,7 @@ pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
 /// Render visibility for a property key the caller has already folded.
 pub fn is_render_hidden_property_identity(key: &str, user_hidden: &[String]) -> bool {
     key.starts_with("tine.")
-        || matches!(
-            key,
-            "logseq.color"
-                | "logseq.query/nlp-date"
-                | "logseq.table.version"
-                | "logseq.table.compact"
-                | "logseq.table.headers"
-                | "logseq.table.hover"
-                | "logseq.table.borders"
-                | "logseq.table.stripes"
-                | "logseq.table.max-width"
-        )
-        || HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key)
+        || is_render_hidden_built_in_property_key(key)
         || user_hidden
             .iter()
             .any(|hidden| fold_property_key(hidden) == key)
