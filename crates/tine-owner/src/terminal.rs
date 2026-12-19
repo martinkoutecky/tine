@@ -1,4 +1,4 @@
-//! The command line's read commands (`tine page show`, `tine query`, …):
+//! The command line's read and write commands (`tine page show`, `tine query`, …):
 //! reach the graph's owner, send one request, print the answer. The answer
 //! is the typed `ok` payload (schema `tine.cli/1`); `--json` prints it
 //! as is, the default renders it as a compact outline (spec A3). One schema,
@@ -7,26 +7,188 @@
 //! refusal reasons). `docs/contracts/cli-output.md` is the contract and
 //! `output_tests` pins it to this code.
 
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use tine_owner::client::{self, Failure};
-use tine_owner::verbs::PREVIEW_NODES;
-use tine_owner::wire::ErrorBody;
+use crate::client::{self, Failure};
+use crate::serve::ServeFailure;
+use crate::verbs::{Verb, PREVIEW_NODES};
+use crate::wire::{CurrentPage, ErrorBody, NoCurrentPage, ReplyKind, SCHEMA};
 
 /// How long a read keeps asking through a handover or a restart.
 const RETRY_FOR: Duration = Duration::from_secs(30);
+/// The exit code of a usage error found before any request (no graph).
+const EXIT_USAGE: i32 = 2;
+
+/// English shell catalog lookup supplied by the app binary.
+pub type ShellText = fn(&'static str) -> &'static str;
+
+/// Which graph a command reads, and how it prints.
+pub struct Target {
+    pub graph: Option<PathBuf>,
+    pub json: bool,
+    pub shell_text: ShellText,
+}
+
+/// Run one wire verb; the process exit code (PROTOCOL §2.3). Reads retry
+/// `busy` and lost connections; writes retry only `busy` and report a lost
+/// connection as `uncertain`, never resending an admitted write.
+pub fn run_verb(target: Target, verb: Verb, mut args: Value) -> i32 {
+    let write = verb.is_write();
+    // Carry the client's environment to an already-running owner. Keep explicit
+    // values intact so the owner reports a refusal through its normal path.
+    if write && args.get("author").is_some_and(Value::is_null) {
+        args["author"] =
+            serde_json::json!(crate::write::author_name(None).expect("default author"));
+    }
+    let Some(root) = graph_root(target.graph) else {
+        return EXIT_USAGE;
+    };
+    let deadline = Instant::now() + RETRY_FOR;
+    loop {
+        // A focused-page query has no reason to load a closed graph or start
+        // a headless owner. Ordinary graph commands retain automatic startup.
+        let connection = if verb == Verb::PageCurrent {
+            match client::connect_existing(&root) {
+                Ok(None) => {
+                    let page = CurrentPage::NoCurrentPage {
+                        reason: NoCurrentPage::NoOwnerEndpoint,
+                    };
+                    print(&page.payload(), target.json, target.shell_text);
+                    return 3;
+                }
+                other => other.map(Option::unwrap),
+            }
+        } else {
+            client::connect(&root)
+        };
+        let result = connection
+            .map_err(Failure::Reach)
+            .and_then(|mut conn| conn.call(verb.name(), args.clone()));
+        let retry = match &result {
+            Err(Failure::Owner(body)) => body.code == "busy",
+            Err(Failure::Lost(_)) => !write,
+            _ => false,
+        };
+        if retry && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(200));
+            continue;
+        }
+        return match result {
+            Ok(ok) => {
+                print(&ok, target.json, target.shell_text);
+                let absent = !write && ok["kind"] == ReplyKind::NoCurrentPage.as_str();
+                if absent {
+                    3
+                } else {
+                    0
+                }
+            }
+            Err(failure) => report_failure(
+                failure,
+                target.json,
+                if write { "uncertain" } else { "owner-start" },
+            ),
+        };
+    }
+}
+
+/// Print a failed call the one way and return its exit code.
+/// `lost_as` names a lost connection: `owner-start` for a read (it was
+/// asked again until the deadline), `uncertain` for a request that may have
+/// been admitted.
+fn report_failure(failure: Failure, json: bool, lost_as: &str) -> i32 {
+    let body = match failure {
+        Failure::Owner(body) => body,
+        Failure::Reach(error) => ErrorBody {
+            code: error.code().into(),
+            message: error.to_string(),
+            detail: None,
+        },
+        Failure::Lost(message) => ErrorBody {
+            code: lost_as.into(),
+            message: format!("the owner stopped answering ({message})"),
+            detail: None,
+        },
+    };
+    eprintln!(
+        "{}",
+        if json {
+            error_json(&body)
+        } else {
+            error_text(&body)
+        }
+    );
+    exit_code(&body.code)
+}
+
+/// `tine serve GRAPH` runs the owner; `--stop` asks it to finish and exit.
+pub fn serve(
+    graph: &Path,
+    stop: bool,
+    run_serve: impl FnOnce(&Path) -> Result<(), ServeFailure>,
+) -> i32 {
+    if !stop {
+        return serve_exit(run_serve(graph));
+    }
+    let Some(root) = graph_root(Some(graph.to_owned())) else {
+        return EXIT_USAGE;
+    };
+    match client::connect_existing(&root) {
+        Ok(None) => {
+            println!("No command-line owner is running for {}", root.display());
+            0
+        }
+        Ok(Some(mut conn)) => match conn.call(Verb::OwnerYield.name(), Value::Null) {
+            Ok(_) => {
+                println!("The command-line owner of {} has stopped", root.display());
+                0
+            }
+            Err(failure) => report_failure(failure, false, "uncertain"),
+        },
+        Err(error) => report_failure(Failure::Reach(error), false, "owner-start"),
+    }
+}
+
+/// `--graph`, else `$TINE_GRAPH`, else the graph around the working
+/// directory (`graph_around`). Prints the usage error on stderr when absent.
+fn graph_root(explicit: Option<PathBuf>) -> Option<PathBuf> {
+    let chosen = explicit
+        .or_else(|| {
+            std::env::var_os("TINE_GRAPH")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        })
+        .or_else(|| graph_around(&std::env::current_dir().ok()?));
+    let Some(dir) = chosen else {
+        eprintln!("tine: no graph: pass --graph, set TINE_GRAPH, or run inside a graph folder");
+        return None;
+    };
+    tine_store::Store::canonical_root(&dir)
+        .map_err(|e| eprintln!("tine: {e}"))
+        .ok()
+}
+
+fn print(ok: &Value, json: bool, shell_text: ShellText) {
+    let mut out = String::new();
+    if json {
+        let _ = writeln!(out, "{}", serde_json::to_string(ok).unwrap_or_default());
+    } else {
+        render(ok, &mut out, shell_text);
+    }
+    let _ = std::io::stdout().lock().write_all(out.as_bytes());
+}
 
 /// The one exit mapping (PROTOCOL §2.3): every code a command line can
 /// report, from an owner's reply or from reaching/becoming an owner, and the
 /// process exit code it maps to. `0` is success; `2` also covers a usage
 /// error before any request; an unlisted code (a newer owner's) exits
-/// [`EXIT_UNLISTED`], as `internal` does. The contract's table is pinned to
-/// this one.
-pub(super) const EXIT_CODES: &[(&str, i32)] = &[
+/// 1, as `internal` does. The contract's table is pinned to this one.
+pub const EXIT_CODES: &[(&str, i32)] = &[
     ("not-found", 3),
     ("ambiguous", 3),
     ("busy", 4),
@@ -50,171 +212,16 @@ pub(super) const EXIT_CODES: &[(&str, i32)] = &[
     ("internal", 1),
 ];
 
-/// The exit code of a code the table does not list.
-pub(super) const EXIT_UNLISTED: i32 = 1;
-/// The exit code of a usage error found before any request (no graph).
-const EXIT_USAGE: i32 = 2;
-
-/// Stable exit code per error code (PROTOCOL §2.3).
-pub(super) fn exit_code(code: &str) -> i32 {
+/// Stable exit code per error code (PROTOCOL §2.3); unlisted codes exit 1.
+pub fn exit_code(code: &str) -> i32 {
     EXIT_CODES
         .iter()
         .find(|(known, _)| *known == code)
-        .map_or(EXIT_UNLISTED, |(_, exit)| *exit)
-}
-
-/// Which graph a command reads, and how it prints.
-pub(crate) struct Target {
-    pub(crate) graph: Option<PathBuf>,
-    pub(crate) json: bool,
-}
-
-/// Run one read verb; the process exit code (PROTOCOL §2.3).
-pub(crate) fn read_verb(target: Target, verb: &str, args: Value) -> i32 {
-    let root = match graph_root(target.graph) {
-        Ok(root) => root,
-        Err(message) => {
-            eprintln!("tine: {message}");
-            return EXIT_USAGE;
-        }
-    };
-    let deadline = Instant::now() + RETRY_FOR;
-    loop {
-        // A focused-page query has no reason to load a closed graph or start
-        // a headless owner. Ordinary graph reads retain automatic startup.
-        let connection = if verb == "page.current" {
-            match client::connect_existing(&root) {
-                Ok(None) => {
-                    let page = super::window::CurrentPage::NoCurrentPage {
-                        reason: super::window::NoCurrentPage::NoOwnerEndpoint,
-                    };
-                    print(&page.payload(), target.json);
-                    return 3;
-                }
-                Ok(Some(conn)) => Ok(conn),
-                Err(error) => Err(error),
-            }
-        } else {
-            client::connect(&root)
-        };
-        let result = connection
-            .map_err(Failure::Reach)
-            .and_then(|mut conn| conn.call(verb, args.clone()));
-        let retry = match &result {
-            // Reads can be asked again. page.current may already have created
-            // its stable graph identity; the guarded create reuses that winner.
-            Err(Failure::Owner(body)) => body.code == "busy",
-            Err(Failure::Lost(_)) => true,
-            _ => false,
-        };
-        if retry && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(200));
-            continue;
-        }
-        return match result {
-            Ok(ok) => {
-                print(&ok, target.json);
-                if ok["kind"] == "no-current-page" {
-                    3
-                } else {
-                    0
-                }
-            }
-            Err(failure) => report_failure(failure, target.json, "owner-start"),
-        };
-    }
-}
-
-/// Run one write verb. Only `busy` (the owner yielding, never admitted) and
-/// an owner that cannot be reached yet are asked again; a connection lost
-/// after the request was sent is `uncertain` (PROTOCOL §2.3), never resent.
-pub(crate) fn write_verb(target: Target, verb: &str, mut args: Value) -> i32 {
-    // Carry the client's environment to an already-running owner. Keep explicit
-    // values intact so the owner reports a refusal through its normal path.
-    if args.get("author").is_some_and(Value::is_null) {
-        args["author"] =
-            serde_json::json!(tine_owner::write::author_name(None).expect("default author"));
-    }
-    let root = match graph_root(target.graph) {
-        Ok(root) => root,
-        Err(message) => {
-            eprintln!("tine: {message}");
-            return EXIT_USAGE;
-        }
-    };
-    let deadline = Instant::now() + RETRY_FOR;
-    loop {
-        let result = client::connect(&root)
-            .map_err(Failure::Reach)
-            .and_then(|mut conn| conn.call(verb, args.clone()));
-        let retry = matches!(&result, Err(Failure::Owner(body)) if body.code == "busy");
-        if retry && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(200));
-            continue;
-        }
-        return match result {
-            Ok(ok) => {
-                print(&ok, target.json);
-                0
-            }
-            Err(failure) => report_failure(failure, target.json, "uncertain"),
-        };
-    }
-}
-
-/// Print a failed call the one way and return its exit code.
-/// `lost_as` names a lost connection: `owner-start` for a read (it was
-/// asked again until the deadline), `uncertain` for a request that may have
-/// been admitted.
-fn report_failure(failure: Failure, json: bool, lost_as: &str) -> i32 {
-    let body = match failure {
-        Failure::Owner(body) => body,
-        Failure::Reach(error) => ErrorBody {
-            code: error.code().into(),
-            message: error.to_string(),
-            detail: None,
-        },
-        Failure::Lost(message) => ErrorBody {
-            code: lost_as.into(),
-            message: format!("the owner stopped answering ({message})"),
-            detail: None,
-        },
-    };
-    report(&body, json);
-    exit_code(&body.code)
-}
-
-/// `tine serve GRAPH` runs the owner; `--stop` asks it to finish and exit.
-pub(crate) fn serve(graph: &Path, stop: bool) -> i32 {
-    if !stop {
-        return serve_exit(super::serve::serve_graph(graph));
-    }
-    let root = match graph_root(Some(graph.to_owned())) {
-        Ok(root) => root,
-        Err(message) => {
-            eprintln!("tine: {message}");
-            return EXIT_USAGE;
-        }
-    };
-    match client::connect_existing(&root) {
-        Ok(None) => {
-            println!("No command-line owner is running for {}", root.display());
-            0
-        }
-        Ok(Some(mut conn)) => match conn.call("owner.yield", Value::Null) {
-            Ok(_) => {
-                println!("The command-line owner of {} has stopped", root.display());
-                0
-            }
-            Err(failure) => report_failure(failure, false, "uncertain"),
-        },
-        Err(error) => report_failure(Failure::Reach(error), false, "owner-start"),
-    }
+        .map_or(1, |(_, exit)| *exit)
 }
 
 /// The exit code of a finished `tine serve` (0 when it stopped cleanly).
-pub(super) fn serve_exit(result: Result<(), super::serve::ServeFailure>) -> i32 {
-    use super::serve::ServeFailure;
+pub fn serve_exit(result: Result<(), ServeFailure>) -> i32 {
     match result {
         Ok(()) => 0,
         Err(failure) => {
@@ -227,29 +234,12 @@ pub(super) fn serve_exit(result: Result<(), super::serve::ServeFailure>) -> i32 
     }
 }
 
-/// `--graph`, else `$TINE_GRAPH`, else the graph around the working
-/// directory (`graph_around`).
-fn graph_root(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
-    let chosen = explicit
-        .or_else(|| {
-            std::env::var_os("TINE_GRAPH")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-        })
-        .or_else(|| {
-            let cwd = std::env::current_dir().ok()?;
-            graph_around(&cwd)
-        })
-        .ok_or("no graph: pass --graph, set TINE_GRAPH, or run inside a graph folder")?;
-    crate::state::canonical_graph_root(&chosen.display().to_string())
-}
-
 /// The nearest ancestor of `dir` (itself included) holding `logseq/config.edn`,
 /// the file Logseq writes into every graph. A bare `logseq/` folder is not
 /// enough (GH #908): run from `~` with the graph at `~/logseq`, that rule
 /// took `~` for the graph, so `logseq/logseq/bak` escaped the backup
 /// exclusions and journals lost their journal identity.
-pub(crate) fn graph_around(dir: &Path) -> Option<PathBuf> {
+pub fn graph_around(dir: &Path) -> Option<PathBuf> {
     dir.ancestors()
         .find(|dir| dir.join("logseq").join("config.edn").is_file())
         .map(Path::to_path_buf)
@@ -260,8 +250,7 @@ pub(crate) fn graph_around(dir: &Path) -> Option<PathBuf> {
 /// the code (`tine: refused:<reason>: <message>`). What the JSON error
 /// carries in `detail` that a human needs follows as indented lines:
 /// ambiguity candidates and query diagnostics.
-pub(super) fn error_text(body: &ErrorBody) -> String {
-    use std::fmt::Write;
+pub fn error_text(body: &ErrorBody) -> String {
     let detail = body.detail.as_ref();
     let reason = (body.code == "refused")
         .then(|| detail.and_then(|d| d.get("reason")).and_then(Value::as_str))
@@ -289,51 +278,9 @@ pub(super) fn error_text(body: &ErrorBody) -> String {
 
 /// The `--json` error: one line, the envelope
 /// `{"schema":"tine.cli/1","error":{code,message,detail?}}`.
-pub(super) fn error_json(body: &ErrorBody) -> String {
-    serde_json::to_string(&serde_json::json!({ "schema": tine_owner::wire::SCHEMA, "error": body }))
+pub fn error_json(body: &ErrorBody) -> String {
+    serde_json::to_string(&serde_json::json!({ "schema": SCHEMA, "error": body }))
         .unwrap_or_default()
-}
-
-/// The error on stderr: [`error_text`], or with `--json` [`error_json`].
-fn report(body: &ErrorBody, json: bool) {
-    if json {
-        eprintln!("{}", error_json(body));
-    } else {
-        eprintln!("{}", error_text(body));
-    }
-}
-
-fn print(ok: &Value, json: bool) {
-    let mut out = String::new();
-    if json {
-        out = serde_json::to_string(ok).unwrap_or_default();
-        out.push('\n');
-    } else {
-        render(ok, &mut out);
-    }
-    let _ = std::io::stdout().lock().write_all(out.as_bytes());
-}
-
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value.get(key).and_then(Value::as_str).unwrap_or("")
-}
-
-fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-}
-
-/// The count under `key`, 0 when absent.
-fn count(value: &Value, key: &str) -> u64 {
-    value.get(key).and_then(Value::as_u64).unwrap_or(0)
-}
-
-/// `1 node` / `3 nodes`.
-fn nodes(n: u64) -> String {
-    format!("{n} node{}", if n == 1 { "" } else { "s" })
 }
 
 /// The compact outline (spec A3): each block line starts with its address
@@ -342,19 +289,18 @@ fn nodes(n: u64) -> String {
 /// under it. Everything the payload discloses is said here too (`cli-output.md`
 /// "Disclosure fields"): the human text never reads more complete than the
 /// JSON.
-pub(super) fn render(ok: &Value, out: &mut String) {
-    use std::fmt::Write;
-    match text(ok, "kind") {
-        "current-page" => {
+pub fn render(ok: &Value, out: &mut String, shell_text: ShellText) {
+    match ReplyKind::parse(text(ok, "kind")) {
+        Some(ReplyKind::CurrentPage) => {
             let _ = writeln!(out, "{}\n{}", text(ok, "name"), text(ok, "url"));
             if let Some(url) = ok["block_url"].as_str() {
                 let _ = writeln!(out, "{url}");
             }
         }
-        "no-current-page" => {
+        Some(ReplyKind::NoCurrentPage) => {
             let _ = writeln!(out, "No current page: {}", text(ok, "reason"));
         }
-        "page" | "journal" => {
+        Some(ReplyKind::Page | ReplyKind::Journal) => {
             let page = &ok["page"];
             let _ = writeln!(out, "# {}", text(page, "name"));
             let _ = writeln!(out, "id {} rev {}", text(ok, "id"), text(ok, "rev"));
@@ -368,20 +314,20 @@ pub(super) fn render(ok: &Value, out: &mut String) {
             }
             outline(list(page, "blocks"), "", 0, out);
         }
-        "block" => {
+        Some(ReplyKind::Block) => {
             let group = &ok["block"]["group"];
             let _ = writeln!(out, "# {}", text(group, "page"));
             outline(list(group, "blocks"), "", 0, out);
             let omitted = count(&ok["block"], "truncated");
             if omitted > 0 {
+                let s = if omitted == 1 { "" } else { "s" };
                 let _ = writeln!(
                     out,
-                    "... {} omitted (the preview is bounded at {PREVIEW_NODES} nodes and a byte cap)",
-                    nodes(omitted)
+                    "... {omitted} node{s} omitted (the preview is bounded at {PREVIEW_NODES} nodes and a byte cap)"
                 );
             }
         }
-        "written" => {
+        Some(ReplyKind::Written) => {
             let _ = writeln!(out, "written {} rev {}", text(ok, "name"), text(ok, "rev"));
             for handle in list(ok, "blocks") {
                 let _ = writeln!(out, "{}", handle.as_str().unwrap_or(""));
@@ -392,11 +338,11 @@ pub(super) fn render(ok: &Value, out: &mut String) {
             }
             git_line(ok, out);
         }
-        "ref" | "embed" => {
+        Some(ReplyKind::Ref | ReplyKind::Embed) => {
             let _ = writeln!(out, "{}", text(ok, "text"));
             git_line(ok, out);
         }
-        "page-deleted" => {
+        Some(ReplyKind::PageDeleted) => {
             let _ = writeln!(
                 out,
                 "deleted page {} (breaks {} references)",
@@ -405,7 +351,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
             );
             git_line(ok, out);
         }
-        "page-renamed" => {
+        Some(ReplyKind::PageRenamed) => {
             let _ = writeln!(
                 out,
                 "{} {} -> {}",
@@ -441,7 +387,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 );
             }
         }
-        "run-commits" => {
+        Some(ReplyKind::RunCommits) => {
             for commit in list(ok, "commits") {
                 let who = if commit["agent"].as_bool() == Some(true) {
                     "agent"
@@ -456,10 +402,10 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 );
             }
         }
-        "run" => {
+        Some(ReplyKind::Run) => {
             let _ = writeln!(out, "{}", text(ok, "run"));
         }
-        "run-end" => match ok["squashed"].as_str() {
+        Some(ReplyKind::RunEnd) => match ok["squashed"].as_str() {
             Some(commit) => {
                 let _ = writeln!(
                     out,
@@ -477,7 +423,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 );
             }
         },
-        "run-revert" => {
+        Some(ReplyKind::RunRevert) => {
             for page in list(ok, "pages") {
                 if let Some(error) = page["error"].as_str() {
                     let _ = writeln!(
@@ -513,11 +459,11 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 let _ = writeln!(
                     out,
                     "undo this revert: {} run revert {again}",
-                    tine_owner::command_name()
+                    crate::command_name()
                 );
             }
         }
-        "deleted" => {
+        Some(ReplyKind::Deleted) => {
             let broken = count(ok, "broken_refs");
             let _ = writeln!(
                 out,
@@ -527,11 +473,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
             );
             let _ = writeln!(out, "{} rev {}", text(ok, "name"), text(ok, "rev"));
             git_line(ok, out);
-            let _ = writeln!(
-                out,
-                "{}",
-                crate::i18n_shell::shell_text("en", "shell-cli-delete-removed")
-            );
+            let _ = writeln!(out, "{}", shell_text("shell-cli-delete-removed"));
             let removed = text(ok, "removed_text");
             out.push_str(removed);
             if !removed.ends_with('\n') {
@@ -542,12 +484,12 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 let _ = writeln!(
                     out,
                     "{} {omitted}",
-                    crate::i18n_shell::shell_text("en", "shell-cli-delete-truncated")
+                    shell_text("shell-cli-delete-truncated")
                 );
             }
         }
-        "refs" => groups(list(ok, "groups"), out),
-        "search" => {
+        Some(ReplyKind::Refs) => groups(list(ok, "groups"), out),
+        Some(ReplyKind::Search) => {
             for diagnostic in list(ok, "diagnostics") {
                 let _ = writeln!(
                     out,
@@ -582,7 +524,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 let _ = writeln!(out, "(more block results; raise --blocks)");
             }
         }
-        "query" => {
+        Some(ReplyKind::Query) => {
             og_hint(&ok["og_hint"], out);
             if ok["report"]["supported"].as_bool() == Some(false) {
                 let _ = writeln!(
@@ -616,12 +558,12 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 );
             }
         }
-        "pages" => {
+        Some(ReplyKind::Pages) => {
             for page in list(ok, "pages") {
                 let _ = writeln!(out, "{}", text(page, "name"));
             }
         }
-        "status" => {
+        Some(ReplyKind::Status) => {
             let _ = writeln!(
                 out,
                 "{} owns {} (pid {}, {}, Tine {})",
@@ -632,7 +574,7 @@ pub(super) fn render(ok: &Value, out: &mut String) {
                 text(ok, "version")
             );
         }
-        _ => {
+        Some(ReplyKind::Yield) | None => {
             let _ = writeln!(
                 out,
                 "{}",
@@ -642,9 +584,25 @@ pub(super) fn render(ok: &Value, out: &mut String) {
     }
 }
 
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+}
+
+/// The count under `key`, 0 when absent.
+fn count(value: &Value, key: &str) -> u64 {
+    value.get(key).and_then(Value::as_u64).unwrap_or(0)
+}
+
 /// A run write's commit, or why it has none (CLI slice 3).
 fn git_line(ok: &Value, out: &mut String) {
-    use std::fmt::Write;
     let git = &ok["git"];
     if !git.is_object() {
         return;
@@ -687,7 +645,6 @@ fn short(commit: &str) -> &str {
 /// D-18's on-query cue (`query.og_hint`): which bare heads add no condition,
 /// whether nothing is left, and the explicit forms to write instead.
 fn og_hint(hint: &Value, out: &mut String) {
-    use std::fmt::Write;
     if !hint.is_object() {
         return;
     }
@@ -730,7 +687,6 @@ fn og_hint(hint: &Value, out: &mut String) {
 }
 
 fn groups(groups: &[Value], out: &mut String) {
-    use std::fmt::Write;
     for group in groups {
         let _ = writeln!(out, "## {}", text(group, "page"));
         outline(list(group, "blocks"), "", 0, out);
@@ -825,7 +781,6 @@ fn author_value(line: &str) -> Option<&str> {
 }
 
 fn outline(blocks: &[Value], prefix: &str, depth: usize, out: &mut String) {
-    use std::fmt::Write;
     for (index, block) in blocks.iter().enumerate() {
         // A page read carries each block's handle (`pos~fp`); other
         // outlines (previews, result groups) print positions only.

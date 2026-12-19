@@ -1,6 +1,6 @@
 use super::*;
-use crate::owner::terminal::write_verb;
 use serde_json::{json, Value};
+use tine_owner::verbs::Verb;
 
 #[derive(Debug, Subcommand)]
 pub(super) enum PropAction {
@@ -78,11 +78,14 @@ impl PropAction {
             Value::Null
         };
         let key = operands.pop().unwrap();
-        let args = write.args(json!({"handle":operands.pop(),"page":target.page,"journal":target.journal,"key":key,"value":value}));
-        write_verb(
-            write.read.target(),
-            if page { "page.prop" } else { "block.prop" },
-            args,
+        let verb = if page {
+            Verb::PageProp
+        } else {
+            Verb::BlockProp
+        };
+        write.run_verb(
+            verb,
+            json!({"handle":operands.pop(),"page":target.page,"journal":target.journal,"key":key,"value":value}),
         )
     }
 }

@@ -14,12 +14,15 @@ use tine_store::WriteEngine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
+use tine_base::property_key::normalized_property_key_eq;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Target};
 use tine_pagehost::{ApplyRefusal, HostReadError};
 use tine_store::{
     feature_refusal, EditKind, HostExpected, Input, Refusal, SaveBase, StoreError, WholeGraph, Why,
 };
+use tine_text::authored::IdOperand;
+use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
@@ -30,7 +33,7 @@ use crate::handles::{
 };
 use crate::op_counts::{count, Op};
 use crate::verbs::{internal, parse, whole_graph, Binding, Diag, Log};
-use crate::wire::{ok, ErrorBody};
+use crate::wire::{ok, ErrorBody, ReplyKind};
 
 /// What the window answered to a flush request.
 #[derive(Debug, PartialEq, Eq)]
@@ -77,7 +80,7 @@ pub const REPLY_HANDLES: usize = 200;
 /// The name a CLI write stamps on blocks or commits: explicit name, then
 /// TINE_AUTHOR, then `agent`. Explicit blanks refuse; blank environment values
 /// count as unset. O(name bytes), with no graph reads, writes, stats or IPC.
-pub fn author_name(explicit: Option<&str>) -> Result<String, String> {
+pub(crate) fn author_name(explicit: Option<&str>) -> Result<String, String> {
     if let Some(name) = explicit {
         let name = name.trim();
         if name.is_empty() {
@@ -723,7 +726,7 @@ fn written(
         .map(|handle| format!("{name}/{handle}"))
         .collect();
     ok(
-        "written",
+        ReplyKind::Written,
         json!({
             "page": page.as_str(),
             "name": name,
@@ -851,22 +854,8 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                     "block.edit refuses a block its parser could not read".into(),
                 ));
             }
-            if let Some(id) = current.id {
-                let submitted = tine_text::block_regions::parse(&new_text, org);
-                if let Some(other) = submitted.properties.iter().find(|p| {
-                    p.primary
-                        && p.key.eq_ignore_ascii_case("id")
-                        && !p.value.trim().eq_ignore_ascii_case(id.value.trim())
-                }) {
-                    return Err(refused(
-                        "identity-change",
-                        Some(page),
-                        format!(
-                            "block.edit refuses to replace existing id {} with supplied id {}",
-                            id.value, other.value
-                        ),
-                    ));
-                }
+            if let Some(msg) = bad_edit_id(&current, &new_text, org) {
+                return Err(refused("identity-change", Some(page), msg));
             }
             // Every accepted property and the LOGBOOK are outside the replaced
             // text; a key the text names replaces its retained row in the join.
@@ -1088,13 +1077,28 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             Ok(Planned { doc: next, changed })
         },
     )?;
-    reply["kind"] = json!("deleted");
+    reply["kind"] = json!(ReplyKind::Deleted.as_str());
     reply["deleted"] = json!(deleted.0);
     reply["broken_refs"] = json!(deleted.1);
     reply["removed_text"] = json!(removed.0);
     reply["removed_text_omitted_bytes"] = json!(removed.1);
     reply["format"] = json!(format);
     Ok(reply)
+}
+
+/// Raw CLI reads may be sent back verbatim. A copied buffer from another block
+/// must not silently replace this block's identity.
+fn bad_edit_id(cur: &BlockRegions, new_text: &str, org: bool) -> Option<String> {
+    let id = cur.id.as_ref()?;
+    let want = IdOperand::handle(&id.value);
+    let submitted = block_regions::parse(new_text, org);
+    let other = submitted.properties.iter().find(|p| {
+        p.primary && normalized_property_key_eq(&p.key, "id") && !want.matches_authored(&p.value)
+    })?;
+    Some(format!(
+        "block.edit refuses to replace existing id {} with supplied id {}",
+        id.value, other.value
+    ))
 }
 
 #[cfg(test)]

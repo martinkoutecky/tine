@@ -1,6 +1,6 @@
 //! `tine serve <graph>` (CLI PROTOCOL §3–4): the graph's headless owner
 //! while no app has it open. It takes the owner lock, opens the Store and
-//! starts the page host exactly as the app does (same app-data home, launch
+//! starts the page host through the app's binding (same app-data home, launch
 //! checkpoint, watch mode and draft namespace), and answers the command line
 //! until an app asks it to yield, `tine serve --stop`, or 30 idle minutes.
 
@@ -10,18 +10,28 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tine_store::{OpenOptions, Store};
+use tine_store::Store;
 
-use crate::state::{GraphSlot, PageHostSlot};
-use tine_owner::endpoint::{After, Gate, Handler, Stop, YieldHandle, YieldRequest};
-use tine_owner::lease::{self, Claim};
-use tine_owner::wire::{ok, Drafts, ErrorBody, Request};
-use tine_owner::OwnerError;
+use crate::endpoint::{After, Gate, Handler, Stop, YieldHandle, YieldRequest};
+use crate::lease::{self, Claim};
+use crate::verbs::{Binding, Verb};
+use crate::wire::{ok, status_payload, Drafts, ErrorBody, ReplyKind, Request};
+use crate::OwnerError;
 
 /// An owner with no request for this long exits (§4).
 const IDLE_EXIT: Duration = Duration::from_secs(30 * 60);
 /// The start log's bound while serve runs (§3.4).
 const START_LOG_CAP: u64 = 1 << 20;
+
+/// What `tine serve` asks of the app's graph binding beyond [`Binding`].
+pub trait ServeBinding: Binding + Send + Sync + 'static {
+    /// Start launch background work (warm-up and launch backup) once the endpoint answers.
+    fn start_background(self: &Arc<Self>, app_data: &Path) -> Option<std::thread::JoinHandle<()>>;
+    /// Cancel background work before stopping the host and Store.
+    fn cancel_background(&self);
+    /// One pass of stopping the page host: `None` once stopped, else the pause before retrying.
+    fn stop_host_pass(&self, backoff: &mut Duration) -> Option<Duration>;
+}
 
 /// Keep this run's start log (the detached serve's stderr, opened for
 /// append by `client::spawn_serve`) under `START_LOG_CAP` by emptying it when
@@ -46,7 +56,7 @@ fn bound_start_log() {
 }
 
 /// Empty `log` if it is a regular file longer than `cap`.
-pub(super) fn bound_log(log: &std::fs::File, cap: u64) {
+pub fn bound_log(log: &std::fs::File, cap: u64) {
     if log
         .metadata()
         .is_ok_and(|meta| meta.is_file() && meta.len() > cap)
@@ -54,30 +64,17 @@ pub(super) fn bound_log(log: &std::fs::File, cap: u64) {
         #[cfg(unix)]
         let _ = log.set_len(0);
         #[cfg(windows)]
-        let _ = tine_owner::windows::truncate_start_log(log);
+        let _ = crate::windows::truncate_start_log(log);
     }
 }
 
-/// Run the owner of `graph` until it yields or idles out.
 /// Why `tine serve` stopped with an error: a failed owner claim keeps its
 /// typed code (it exits like the other owner-discovery failures, PROTOCOL
 /// §2.3, §3.5); anything else is internal.
 #[derive(Debug)]
-pub(crate) enum ServeFailure {
+pub enum ServeFailure {
     Claim(OwnerError),
     Other(String),
-}
-
-impl From<String> for ServeFailure {
-    fn from(message: String) -> Self {
-        Self::Other(message)
-    }
-}
-
-impl From<&str> for ServeFailure {
-    fn from(message: &str) -> Self {
-        Self::Other(message.to_owned())
-    }
 }
 
 impl std::fmt::Display for ServeFailure {
@@ -89,10 +86,13 @@ impl std::fmt::Display for ServeFailure {
     }
 }
 
-pub(crate) fn serve_graph(graph: &Path) -> Result<(), ServeFailure> {
-    // Before anything reads settings, as the app's startup does (§3.5).
-    crate::data_home::ensure_usable(crate::app_identity::APP_IDENTIFIER);
-    let root = crate::state::canonical_graph_root(&graph.display().to_string())?;
+/// Run the owner of `graph` until it yields or idles out.
+pub fn serve_graph<B: ServeBinding>(
+    graph: &Path,
+    open: impl FnOnce(&Path, tine_pagehost::DraftOwnership) -> Result<(Arc<B>, PathBuf, Drafts), String>,
+) -> Result<(), ServeFailure> {
+    let root =
+        Store::canonical_root(graph).map_err(|error| ServeFailure::Other(error.to_string()))?;
     let claimed = match lease::claim(&root, "serve") {
         Claim::Taken(claimed) => claimed,
         // Lost the race: the client's retry reaches the winner (§3.4).
@@ -102,46 +102,30 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), ServeFailure> {
         }
         Claim::Failed(error) => return Err(ServeFailure::Claim(error)),
     };
-    let app_data = crate::app_identity::current_app_data_dir()
-        .ok_or("no app data directory for crash drafts")?;
-    let (store, _, _) = Store::open(
-        &root,
-        OpenOptions {
-            approved_external_assets: crate::settings::approved_external_assets_in(
-                &app_data, &root,
-            ),
-            watch: crate::watcher::watch_mode_in(&app_data),
-            launch_checkpoint: Some(crate::graph::launch_checkpoint_path(&app_data, &root)),
-        },
-    )
-    .map_err(|error| crate::graph::open_error_text(error, true))?;
-    let slot = Arc::new(GraphSlot::new(store, root.clone()));
-    let graph_id = crate::settings::host_graph_id(&root);
-    // No window: no page mail to deliver.
-    let drafts = lease::draft_ownership(Some(&claimed));
-    let host = crate::graph::launch_host(&slot.store, &app_data, &root, drafts, |_mail| {})?;
-    *slot.host.write().unwrap() = PageHostSlot::Running(host);
+    let drafts_owned = lease::draft_ownership(Some(&claimed));
+    let (slot, app_data, drafts) = open(&root, drafts_owned).map_err(ServeFailure::Other)?;
     let gate = Gate::new();
     let (stops, stopped) = mpsc::channel();
     let owner = Arc::new(ServeOwner {
         slot: slot.clone(),
         gate: gate.clone(),
         root: root.clone(),
-        drafts: Drafts {
-            app_data: app_data.display().to_string(),
-            graph_id,
-        },
+        drafts,
         stops,
     });
-    let lease =
-        super::endpoint_logged(claimed.serve(lease::hello(&root, "serve"), gate.clone(), owner));
+    let lease = claimed.serve(lease::hello(&root, "serve"), gate.clone(), owner);
+    if let Some(error) = lease.endpoint_error() {
+        slot.log()("owner-endpoint-unavailable", &error.to_string());
+    }
     if !lease.has_endpoint() {
-        stop_host(&slot, &gate);
-        slot.store.close();
+        stop_host(&*slot, &gate);
+        slot.store().close();
         if let Some(error) = lease.endpoint_error() {
             return Err(ServeFailure::Claim(error.clone()));
         }
-        return Err("cannot open the command endpoint".into());
+        return Err(ServeFailure::Other(
+            "cannot open the command endpoint".into(),
+        ));
     }
     eprintln!("tine serve: owning {}", root.display());
     serve_until_stop(&slot, &gate, lease, stopped, IDLE_EXIT, &app_data);
@@ -149,38 +133,20 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), ServeFailure> {
     Ok(())
 }
 
-/// Settle the binding's launch warm once the graph has loaded, as the app's
-/// warm does (`graph::warm_cache_async`); there is no window to tell. The
-/// launch backup waits on it. A panicking read still settles it.
-fn settle_warm(slot: &Arc<GraphSlot>) {
-    struct Settle(Arc<GraphSlot>, u64);
-    impl Drop for Settle {
-        fn drop(&mut self) {
-            self.0.finish_startup_warm(self.1);
-        }
-    }
-    let settle = Settle(slot.clone(), slot.begin_startup_warm());
-    std::thread::spawn(move || {
-        let _ = settle.0.store.whole_graph();
-        drop(settle);
-    });
-}
-
 /// Answer until a stop. The launch backup the app takes (journal
 /// D-20261019-QC item 3) starts once the endpoint answers, after the same
 /// warm and quiet; the stop cancels it, and once the lease is released (the
 /// app that asked for the graph does not wait) the worker is joined, so the
 /// process never exits in the middle of a publication.
-pub(super) fn serve_until_stop(
-    slot: &Arc<GraphSlot>,
+pub fn serve_until_stop<B: ServeBinding>(
+    slot: &Arc<B>,
     gate: &Gate,
     lease: lease::Lease,
     stopped: mpsc::Receiver<Stop>,
     idle: Duration,
     app_data: &Path,
 ) {
-    settle_warm(slot);
-    let backup = crate::backup::launch_backup_headless(slot.clone(), app_data.to_owned());
+    let backup = slot.start_background(app_data);
     let yielder = loop {
         match stopped.recv_timeout(Duration::from_secs(5)) {
             Ok(stop) => break stop.yielder,
@@ -200,13 +166,18 @@ pub(super) fn serve_until_stop(
             }
         }
     };
-    stop_sequence(slot, gate, lease, yielder);
+    stop_sequence(&**slot, gate, lease, yielder);
     if let Some(backup) = backup {
         let _ = backup.join();
     }
 }
 
-fn stop_sequence(slot: &GraphSlot, gate: &Gate, lease: lease::Lease, yielder: Option<YieldHandle>) {
+fn stop_sequence<B: ServeBinding>(
+    slot: &B,
+    gate: &Gate,
+    lease: lease::Lease,
+    yielder: Option<YieldHandle>,
+) {
     gate.set_progress("finishing requests");
     gate.settle(usize::from(yielder.is_some()));
     // Admitted requests have settled: stop the launch backup (and any
@@ -215,35 +186,31 @@ fn stop_sequence(slot: &GraphSlot, gate: &Gate, lease: lease::Lease, yielder: Op
     stop_host(slot, gate);
     lease.seal(yielder.as_ref().map(|yielder| yielder.id));
     if let Some(yielder) = yielder {
-        #[cfg(test)]
-        gate.lifecycle_boundary(tine_owner::endpoint::LifecycleBoundary::ReplyReady);
+        #[cfg(any(test, feature = "test-hooks"))]
+        gate.lifecycle_boundary(crate::endpoint::LifecycleBoundary::ReplyReady);
         let _ = yielder
             .verdict
-            .send(Ok(ok("yield", json!({ "yielded": true }))));
+            .send(Ok(ok(ReplyKind::Yield, json!({ "yielded": true }))));
         // The worker's bounded write, explicit shutdown, registry removal
         // and admission release precede this acknowledgement.
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         gate.yielder_close_wait(&yielder.closed);
         let _ = yielder.closed.recv();
     }
-    #[cfg(test)]
-    gate.lifecycle_boundary(tine_owner::endpoint::LifecycleBoundary::BeforeLeaseRelease);
-    slot.store.close();
+    #[cfg(any(test, feature = "test-hooks"))]
+    gate.lifecycle_boundary(crate::endpoint::LifecycleBoundary::BeforeLeaseRelease);
+    slot.store().close();
     drop(lease);
 }
 
 /// Stop the host as retirement does, retrying while a draft cannot be
 /// written; the stop's progress is what `owner.status` reports. No bound:
 /// a stuck stop keeps this process the owner (§4.5).
-fn stop_host(slot: &GraphSlot, gate: &Gate) {
+fn stop_host<B: ServeBinding>(slot: &B, gate: &Gate) {
     gate.set_progress("stopping");
     let mut backoff = Duration::from_secs(1);
     loop {
-        let pause = {
-            let mut host = slot.host.write().unwrap_or_else(|e| e.into_inner());
-            crate::host_retirement::stop_pass(&mut host, &mut backoff)
-        };
-        let Some(pause) = pause else {
+        let Some(pause) = slot.stop_host_pass(&mut backoff) else {
             return;
         };
         if pause >= Duration::from_secs(1) {
@@ -254,12 +221,12 @@ fn stop_host(slot: &GraphSlot, gate: &Gate) {
     }
 }
 
-pub(super) struct ServeOwner {
-    pub(super) slot: Arc<GraphSlot>,
-    pub(super) gate: Arc<Gate>,
-    pub(super) root: PathBuf,
-    pub(super) drafts: Drafts,
-    pub(super) stops: mpsc::Sender<Stop>,
+pub struct ServeOwner<B> {
+    pub slot: Arc<B>,
+    pub gate: Arc<Gate>,
+    pub root: PathBuf,
+    pub drafts: Drafts,
+    pub stops: mpsc::Sender<Stop>,
 }
 
 #[derive(serde::Deserialize)]
@@ -268,19 +235,19 @@ struct YieldArgs {
     drafts: Option<Drafts>,
 }
 
-impl Handler for ServeOwner {
+impl<B: ServeBinding> Handler for ServeOwner<B> {
     fn answer_request(
         &self,
         request: &Request,
         yielder: &mut YieldRequest,
     ) -> (Result<Value, ErrorBody>, After) {
-        if request.verb != "owner.yield" {
+        if request.verb != Verb::OwnerYield.name() {
             return (
-                tine_owner::verbs::answer_owner_verb(&*self.slot, request),
+                crate::verbs::answer_owner_verb(&*self.slot, request),
                 After::Continue,
             );
         }
-        let YieldArgs { drafts } = match tine_owner::wire::read_object(request.args.clone()) {
+        let YieldArgs { drafts } = match crate::wire::read_object(request.args.clone()) {
             Ok(args) => args,
             Err(e) => return (Err(ErrorBody::new("bad-args", e, false)), After::Continue),
         };
@@ -299,21 +266,12 @@ impl Handler for ServeOwner {
         // answers busy and ends its own admission, so the stop it would
         // wait for can settle (review CODE-2 #1).
         if !self.gate.claim_stop() {
-            return (Err(tine_owner::endpoint::busy()), After::Continue);
+            return (Err(crate::endpoint::busy()), After::Continue);
         }
         (yielder.stop(&self.stops), After::Close)
     }
 
     fn status(&self, gate: &Gate) -> Value {
-        ok(
-            "status",
-            json!({
-                "owner": "serve",
-                "graph": self.root.display().to_string(),
-                "pid": std::process::id(),
-                "version": env!("CARGO_PKG_VERSION"),
-                "state": gate.state(),
-            }),
-        )
+        status_payload("serve", &self.root, gate.state())
     }
 }

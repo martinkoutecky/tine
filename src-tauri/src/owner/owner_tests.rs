@@ -883,8 +883,14 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "seen_tests",
             include_str!("../../../crates/tine-owner/src/seen_tests.rs"),
         ),
-        ("serve", include_str!("serve.rs")),
-        ("terminal", include_str!("terminal.rs")),
+        (
+            "serve",
+            include_str!("../../../crates/tine-owner/src/serve.rs"),
+        ),
+        (
+            "terminal",
+            include_str!("../../../crates/tine-owner/src/terminal.rs"),
+        ),
         (
             "tine_owner::verbs",
             include_str!("../../../crates/tine-owner/src/verbs.rs"),
@@ -914,7 +920,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 8), ("../crates/tine-owner/src", 41)] {
+    for (dir, count) in [("src/owner", 6), ("../crates/tine-owner/src", 43)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {
@@ -1229,16 +1235,16 @@ fn the_start_log_is_emptied_past_its_cap() {
         .append(true)
         .open(&path)
         .unwrap();
-    super::serve::bound_log(&log, 4096);
+    tine_owner::serve::bound_log(&log, 4096);
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 2048);
-    super::serve::bound_log(&log, 1024);
+    tine_owner::serve::bound_log(&log, 1024);
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
 }
 
 #[test]
 fn a_second_yield_is_refused_so_the_first_settles() {
     // Review CODE-2 #1: two concurrent yields never wait on each other.
-    use super::serve::ServeOwner;
+    use tine_owner::serve::ServeOwner;
     let graph = Graph::new();
     let slot = Arc::new(graph.slot());
     let (stops, stopped) = std::sync::mpsc::channel();
@@ -1537,6 +1543,121 @@ fn block_edit_refuses_a_different_identity_without_writing() {
             .value,
         OTHER
     );
+    // OWN-id-write: blanking an existing authored ID, adding blank primary id rows
+    // alongside an existing ID (before or after), or adding a second foreign ID is
+    // refused; a file already holding a blank row before an ID refuses replacement
+    // and still accepts a plain edit preserving the ID.
+    for org in [false, true] {
+        let rel = if org {
+            "pages/blank.org"
+        } else {
+            "pages/blank.md"
+        };
+        let with_other = if org {
+            format!("* one\n:PROPERTIES:\n:id: {OTHER}\n:END:\n")
+        } else {
+            format!("- one\n  id:: {OTHER}\n")
+        };
+        let blank_graph = Graph::seeded(Default::default(), &[(rel, with_other.as_str())]);
+        let blank_slot = blank_graph.slot();
+        let assigned_read = verb(&blank_slot, "page.show", json!({"name": "blank"})).unwrap();
+        let handle = format!("blank/{}", block_handle(&assigned_read, 0));
+        let bad_edits = if org {
+            vec![
+                "wiped\n:PROPERTIES:\n:id:\n:END:".to_string(),
+                format!("same-plus-blank\n:PROPERTIES:\n:id: {OTHER}\n:id:\n:END:"),
+                format!("blank-plus-same\n:PROPERTIES:\n:id:\n:id: {OTHER}\n:END:"),
+                format!("two\n:PROPERTIES:\n:id: {OTHER}\n:id: {UUID}\n:END:"),
+            ]
+        } else {
+            vec![
+                "wiped\nid:: ".to_string(),
+                format!("same-plus-blank\nid:: {OTHER}\nid:: "),
+                format!("blank-plus-same\nid:: \nid:: {OTHER}"),
+                format!("two\nid:: {OTHER}\nid:: {UUID}"),
+            ]
+        };
+        for text in bad_edits {
+            let err = verb(
+                &blank_slot,
+                "block.edit",
+                json!({"handle": handle, "text": text}),
+            )
+            .unwrap_err();
+            assert_eq!(err.detail.unwrap()["reason"], "identity-change");
+        }
+        // A follow-up edit trying to replace OTHER after blank_plus_same is still refused.
+        let followup = if org {
+            format!("again\n:PROPERTIES:\n:id: {UUID}\n:END:")
+        } else {
+            format!("again\nid:: {UUID}")
+        };
+        let followup_err = verb(
+            &blank_slot,
+            "block.edit",
+            json!({"handle": handle, "text": followup}),
+        )
+        .unwrap_err();
+        assert_eq!(followup_err.detail.unwrap()["reason"], "identity-change");
+
+        // A file already holding a blank row after id:: UUID refuses adding a second blank row.
+        let post_blank = if org {
+            format!("* one\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:\n")
+        } else {
+            format!("- one\n  id:: {UUID}\n  id:: \n")
+        };
+        let post_graph = Graph::seeded(Default::default(), &[(rel, post_blank.as_str())]);
+        let post_slot = post_graph.slot();
+        let post_read = verb(&post_slot, "page.show", json!({"name": "blank"})).unwrap();
+        let post_handle = format!("blank/{}", block_handle(&post_read, 0));
+        let added = if org {
+            format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:id:\n:END:")
+        } else {
+            format!("edited\nid:: {UUID}\nid:: \nid:: ")
+        };
+        let added_err = verb(
+            &post_slot,
+            "block.edit",
+            json!({"handle": post_handle, "text": added}),
+        )
+        .unwrap_err();
+        assert_eq!(added_err.detail.unwrap()["reason"], "identity-change");
+
+        // A file already holding a blank row before id:: UUID still protects UUID.
+        let pre_blank = if org {
+            format!("* one\n:PROPERTIES:\n:id:\n:id: {UUID}\n:END:\n")
+        } else {
+            format!("- one\n  id:: \n  id:: {UUID}\n")
+        };
+        let pre_graph = Graph::seeded(Default::default(), &[(rel, pre_blank.as_str())]);
+        let pre_slot = pre_graph.slot();
+        let pre_read = verb(&pre_slot, "page.show", json!({"name": "blank"})).unwrap();
+        let pre_handle = format!("blank/{}", block_handle(&pre_read, 0));
+        let replace_text = if org {
+            format!("edited\n:PROPERTIES:\n:id: {OTHER}\n:END:")
+        } else {
+            format!("edited\nid:: {OTHER}")
+        };
+        let pre_err = verb(
+            &pre_slot,
+            "block.edit",
+            json!({"handle": pre_handle, "text": replace_text}),
+        )
+        .unwrap_err();
+        assert_eq!(pre_err.detail.unwrap()["reason"], "identity-change");
+        // A plain edit of that block (its id rows stay hidden) is accepted, as on develop.
+        verb(
+            &pre_slot,
+            "block.edit",
+            json!({"handle": pre_handle, "text": "plain"}),
+        )
+        .unwrap();
+        let pre_doc = pre_graph.store.page(&PageId::from(rel)).unwrap().doc;
+        assert_eq!(
+            tine_text::block_regions::block_ids(&pre_doc.blocks[0].raw, org),
+            vec![UUID.to_string()]
+        );
+    }
 }
 
 #[test]
@@ -2373,7 +2494,10 @@ fn move_carries_the_subtree_and_refuses_a_cycle() {
 
 #[test]
 fn cli_delete_requires_confirmation_and_returns_removed_text() {
-    use super::terminal::{error_json, error_text, exit_code, render};
+    use tine_owner::terminal::{error_json, error_text, exit_code};
+    let render = |ok: &Value, out: &mut String| {
+        tine_owner::terminal::render(ok, out, super::english_shell_text);
+    };
     for org in [false, true] {
         let graph = Graph::new();
         let (rel, removed, survivor) = if org {
@@ -2565,7 +2689,7 @@ fn cli_delete_bounds_removed_text_at_a_utf8_boundary() {
         removed.len() - text.len()
     );
     let mut output = String::new();
-    super::terminal::render(&deleted, &mut output);
+    tine_owner::terminal::render(&deleted, &mut output, super::english_shell_text);
     assert!(
         output.contains("truncated at 65536 UTF-8 bytes"),
         "{output}"

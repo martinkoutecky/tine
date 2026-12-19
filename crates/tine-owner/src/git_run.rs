@@ -35,7 +35,7 @@ use crate::git_autocommit::{failed, GitEnvironment, Unusable};
 use crate::git_identity::user_identity;
 use crate::git_open::{discover, graph_prefix};
 use crate::verbs::Binding;
-use crate::wire::{ok, ErrorBody};
+use crate::wire::{ok, ErrorBody, ReplyKind};
 
 pub(crate) mod index_lock_identity;
 use index_lock_identity::IndexLockIdentity;
@@ -1037,7 +1037,7 @@ pub(crate) fn run_begin(slot: &impl Binding) -> Result<Value, ErrorBody> {
     let repo = open_repo(slot)?;
     let id = RunId::mint(chrono::Utc::now().timestamp());
     Ok(ok(
-        "run",
+        ReplyKind::Run,
         json!({
             "run": id.as_str(),
             "branch": repo.branch.trim_start_matches("refs/heads/"),
@@ -1092,7 +1092,7 @@ pub(crate) fn run_show(slot: &impl Binding, args: &Value) -> Result<Value, Error
         })
         .collect();
     Ok(ok(
-        "run-commits",
+        ReplyKind::RunCommits,
         json!({ "run": id.as_str(), "commits": commits }),
     ))
 }
@@ -1115,7 +1115,7 @@ pub(crate) fn run_end(slot: &impl Binding, args: &Value) -> Result<Value, ErrorB
     let repo = open_repo(slot)?;
     let reply = |squashed: Option<Oid>, kept: usize, why: Option<&str>| {
         ok(
-            "run-end",
+            ReplyKind::RunEnd,
             json!({
                 "run": id.as_str(),
                 "squashed": squashed.map(|o| o.to_string()),
@@ -1397,7 +1397,7 @@ pub(crate) fn run_revert(slot: &impl Binding, args: &Value) -> Result<Value, Err
     let mut pages = Vec::new();
     pass(true, &mut pages);
     Ok(ok(
-        "run-revert",
+        ReplyKind::RunRevert,
         json!({ "run": id.as_str(), "revert_run": ctx.id.as_str(), "pages": pages }),
     ))
 }

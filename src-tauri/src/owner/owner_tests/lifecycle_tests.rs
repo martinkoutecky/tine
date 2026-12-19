@@ -68,7 +68,7 @@ impl Serving {
         let slot = Arc::new(graph.slot());
         let gate = Gate::new();
         let (stops, stopped) = mpsc::channel();
-        let owner = Arc::new(super::super::serve::ServeOwner {
+        let owner = Arc::new(tine_owner::serve::ServeOwner {
             slot: slot.clone(),
             gate: gate.clone(),
             root: graph.root.clone(),
@@ -94,7 +94,7 @@ impl Serving {
     pub(super) fn run(self) -> mpsc::Receiver<()> {
         let (done, finished) = mpsc::channel();
         std::thread::spawn(move || {
-            super::super::serve::serve_until_stop(
+            tine_owner::serve::serve_until_stop(
                 &self.slot,
                 &self.gate,
                 self.lease,
