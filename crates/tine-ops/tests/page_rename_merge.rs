@@ -10,10 +10,10 @@ use tine_store::Store;
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     run(&host)
 }
 
@@ -50,7 +50,7 @@ fn trashed(root: &Path, bytes: &str) -> bool {
             })
         })
     }
-    walk(&root.join("logseq/.tine-trash"), bytes)
+    walk(&root.join("logseq/.recycle"), bytes)
 }
 
 /// Master `rename_collision_merges_content_and_rewrites_graph_refs`, in meaning.

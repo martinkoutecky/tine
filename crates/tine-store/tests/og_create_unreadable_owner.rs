@@ -6,14 +6,14 @@
 //! unknown; a second file for that name would give one name two owners once
 //! the bad file is repaired.
 
-use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::PathBuf;
+use tine_store::transaction::WriteEngine;
 
-use crate::{OpenOptions, SaveBase, Store, WatchMode};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_store::{OpenOptions, SaveBase, Store, WatchMode};
 
 fn graph(files: &[(&str, &[u8])]) -> (PathBuf, std::sync::Arc<Store>) {
     let root = crate::test_support::fresh_dir("tine-og-create-unreadable-");
@@ -62,7 +62,7 @@ fn create_by_name(
     name: &str,
 ) -> (
     PageId,
-    Result<crate::FileRev, crate::test_host_writer::SaveRefused>,
+    Result<tine_store::FileRev, crate::test_host_writer::SaveRefused>,
 ) {
     let id = store
         .whole_graph()
@@ -73,7 +73,7 @@ fn create_by_name(
         .path()
         .clone();
     let outcome = crate::test_host_writer::HostWriter::start(store).save(
-        crate::EditKind::CreatePage,
+        tine_store::EditKind::CreatePage,
         &id,
         SaveBase::CreateNew,
         &doc(name),
@@ -101,8 +101,8 @@ fn create_refuses_a_name_an_unreadable_file_could_own_and_names_the_file() {
     );
     let (id, outcome) = create_by_name(&store, "Target");
     match &outcome {
-        Err(crate::test_host_writer::SaveRefused::Planned(crate::Why::Refused(
-            crate::Refusal::UnreadableOwner { file },
+        Err(crate::test_host_writer::SaveRefused::Planned(tine_store::Why::Refused(
+            tine_store::Refusal::UnreadableOwner { file },
         ))) => assert_eq!(
             file.as_str(),
             "pages/Other.md",
@@ -139,7 +139,7 @@ fn a_repaired_file_no_longer_blocks_its_name() {
         b"title:: Target\ntags:: cafe\n\n- body\n",
     )
     .unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     // Now readable: Target exists and resolves to Other.md.
     assert!(store
         .whole_graph()
@@ -180,15 +180,16 @@ fn a_parser_rejected_file_with_a_readable_title_blocks_only_that_title() {
 fn create_unique_of_a_page_is_refused_too() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let (root, store) = graph(&[("pages/Other.md", UNREADABLE_TARGET)]);
-    let mut tx = store.page_plan(Some(crate::EditKind::CreatePage));
-    tx.create_unique(
-        crate::Area::Pages,
+    let mut tx = store.page_plan(Some(tine_store::EditKind::CreatePage));
+    tine_store::test_host_probes::plan_create_unique(
+        &mut tx,
+        tine_store::Area::Pages,
         "Target",
         ".md",
-        crate::Content::Bytes(b"- new\n".to_vec()),
+        tine_store::Content::Bytes(b"- new\n".to_vec()),
     );
     match tx.plan() {
-        Err(crate::Why::Refused(crate::Refusal::UnreadableOwner { file })) => {
+        Err(tine_store::Why::Refused(tine_store::Refusal::UnreadableOwner { file })) => {
             assert_eq!(file.as_str(), "pages/Other.md")
         }
         other => panic!("expected the unreadable-owner refusal, got {other:?}"),
@@ -211,7 +212,7 @@ fn a_fifo_in_pages_blocks_no_creation() {
         .status()
         .unwrap();
     assert!(status.success());
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let (_, outcome) = create_by_name(&store, "Target");
     assert!(outcome.is_ok(), "{outcome:?}");
     let _ = fs::remove_dir_all(root);

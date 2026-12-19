@@ -16,7 +16,8 @@ use std::time::Duration;
 use tine_names::PageId;
 use tine_pagehost::conflicts;
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
-use tine_store::{FaultPoint, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{FaultPoint, Store};
 
 const CONFIG: &str = "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n";
 const WINNER: &str = "pages/Foo.md";
@@ -199,7 +200,7 @@ fn sync_review_changes_and_scalar_properties_preserve_both_sources() {
             assert!(merged.contains("- theirs"), "{merged}");
             assert_eq!(merged.contains("- mine"), mutation == "both", "{merged}");
             assert!(!root.join(COPY).exists());
-            let recovery = trashed(&root.join("logseq/.tine-trash"));
+            let recovery = trashed(&root.join("logseq/.recycle"));
             assert!(
                 recovery.contains(&theirs.to_owned()),
                 "copy remains recoverable"
@@ -388,7 +389,7 @@ fn a_fold_with_a_host_writes_the_folded_graph() {
         expected.insert(winner.to_owned(), fold.folded().as_bytes().to_vec());
         assert_eq!(tree(&hosted), expected, "{fold:?}: the folded graph");
         assert!(
-            trashed(&hosted.join("logseq/.tine-trash")).contains(&fold.other_text().to_owned()),
+            trashed(&hosted.join("logseq/.recycle")).contains(&fold.other_text().to_owned()),
             "{fold:?}: the folded file's bytes are not recoverable in trash"
         );
         let _ = fs::remove_dir_all(hosted);
@@ -453,7 +454,7 @@ fn assert_unsaved_duplicate_day(
         &store,
         app_data.path(),
         "fold-unsaved",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |mail| tx.send(mail).unwrap(),
     )
@@ -526,7 +527,7 @@ fn assert_unsaved_duplicate_day(
         .bytes
         .unwrap()
         .starts_with(b"Unsaved input"));
-    assert!(trashed(&root.join("logseq/.tine-trash")).is_empty());
+    assert!(trashed(&root.join("logseq/.recycle")).is_empty());
     drop(host);
     store.close();
     let reloaded = open(root);
@@ -649,7 +650,7 @@ fn crash_duplicate_day_fold_worker() {
     ) else {
         return;
     };
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     let store = open(Path::new(&root));
     let review = Fold::DuplicateDay.review(&store);
     abort_before(Phase::TrashMove, 0);
@@ -700,7 +701,7 @@ fn a_duplicate_day_fold_killed_before_the_strays_deletion_completes_at_relaunch(
     }
     assert_eq!(fs::read_to_string(root.join(KEEPER)).unwrap(), folded);
     assert!(
-        trashed(&root.join("logseq/.tine-trash")).contains(&STRAY_TEXT.to_owned()),
+        trashed(&root.join("logseq/.recycle")).contains(&STRAY_TEXT.to_owned()),
         "the stray's bytes are recoverable in trash"
     );
     drop(host);
@@ -788,7 +789,7 @@ fn a_marker_resolution_with_a_host_writes_the_resolved_page() {
     expected.insert(MARKED.to_owned(), b"- before\n- mine\n- theirs\n".to_vec());
     assert_eq!(tree(&hosted), expected, "the resolved graph");
     assert_eq!(
-        trashed(&hosted.join("logseq/.tine-trash/conflicts")),
+        trashed(&hosted.join("logseq/.recycle")),
         vec![MARKED_TEXT.to_owned()],
         "the marker bytes are not recoverable in conflict trash"
     );
@@ -815,7 +816,7 @@ fn resolution_survives_relaunch(root: &Path, app_data: &Path) {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(
-        trashed(&root.join("logseq/.tine-trash/conflicts")),
+        trashed(&root.join("logseq/.recycle")),
         vec![MARKED_TEXT.to_owned()],
         "the marker bytes are not recoverable in conflict trash"
     );
@@ -829,7 +830,7 @@ fn resolution_survives_relaunch(root: &Path, app_data: &Path) {
 #[test]
 fn a_resolution_whose_write_fails_keeps_both_the_markers_and_the_resolved_input() {
     let _integration_guard = crate::integration_lock();
-    use tine_store::host_faults::{fail, Phase};
+    use tine_pagehost::host_faults::{fail, Phase};
     let root = graph("markers-failed");
     fs::write(root.join(MARKED), MARKED_TEXT).unwrap();
     let app_data = tempfile::tempdir().unwrap();
@@ -840,7 +841,7 @@ fn a_resolution_whose_write_fails_keeps_both_the_markers_and_the_resolved_input(
     assert!(resolve_markers(&store, &host, &review).is_err());
     assert_eq!(fs::read_to_string(root.join(MARKED)).unwrap(), MARKED_TEXT);
     assert_eq!(
-        trashed(&root.join("logseq/.tine-trash/conflicts")),
+        trashed(&root.join("logseq/.recycle")),
         vec![MARKED_TEXT.to_owned()],
     );
     drop(host);
@@ -859,7 +860,7 @@ fn crash_marker_resolution_worker() {
     ) else {
         return;
     };
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     let store = open(Path::new(&root));
     let review = marker_review(&store);
     match boundary.as_str() {
@@ -908,7 +909,7 @@ fn a_crash_during_resolution_never_loses_a_side() {
             "{boundary}"
         );
         assert_eq!(
-            trashed(&root.join("logseq/.tine-trash/conflicts")),
+            trashed(&root.join("logseq/.recycle")),
             vec![MARKED_TEXT.to_owned()],
             "{boundary}: the pre-resolution bytes are recoverable"
         );
@@ -956,7 +957,7 @@ fn a_marker_page_changed_after_the_plan_is_never_overwritten() {
         b"- resolved by hand\n"
     );
     assert_eq!(
-        trashed(&root.join("logseq/.tine-trash/conflicts")),
+        trashed(&root.join("logseq/.recycle")),
         vec![MARKED_TEXT.to_owned()]
     );
     let _ = fs::remove_dir_all(root);

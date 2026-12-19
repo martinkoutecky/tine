@@ -10,7 +10,8 @@ use std::time::{Duration, SystemTime};
 
 use tine_base::cost_counters::{self, Counts};
 use tine_names::PageId;
-use tine_store::{EditKind, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{EditKind, Store};
 
 /// The counters are process-global: one case at a time.
 static CASE_LOCK: Mutex<()> = Mutex::new(());
@@ -145,7 +146,7 @@ fn edit(blocks: usize, edits: usize, graph: Graph) -> (Counts, u64, u64) {
         &store,
         &dir.path().join("app"),
         "cost",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |m| {
             let _ = sink.send(serde_json::to_value(m).unwrap());

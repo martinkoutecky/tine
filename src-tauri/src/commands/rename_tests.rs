@@ -12,7 +12,7 @@ fn rename_page_refuses_the_windows_unsaved_key() {
     let state = crate::commands::device_read_tests::test_bound_state(graph.path());
     let slot = crate::state::slot_for_window(&state, "main").unwrap();
     let data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&slot.store, data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&slot.store, data.path()).unwrap();
     *slot.host.write().unwrap() = crate::state::PageHostSlot::Running(host);
     let app = mock_builder()
         .manage(state)
@@ -83,7 +83,7 @@ fn names_rewrite_replies_keep_their_serde_shapes() {
             .0,
     );
     let data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
     assert_eq!(
         to_value(window_offer(&store, "Old", "Target", None).unwrap()).unwrap(),
         json!({"kind": "merge", "into": "pages/Target.md", "name": "Target",
@@ -232,7 +232,7 @@ fn ordinary_merge_limitations_name_the_failing_input_at_the_window_boundary() {
                 .0,
         );
         let data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
         for named in [false, true] {
             let error = if named {
                 pages::rename_page_as(
@@ -284,7 +284,7 @@ fn ordinary_merge_limitations_name_the_failing_input_at_the_window_boundary() {
                 .unwrap()
                 .0,
         );
-        let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
         pages::merge_pages(&store, &host, &src, &dst)
             .expect("the suggested edit permits the merge with P2 and P3 enforced");
         assert!(!root.path().join(&src).exists());
@@ -321,7 +321,7 @@ fn indented_sources_merge_through_both_command_entries_with_checks_enforced() {
                         .0,
                 );
                 let data = tempfile::tempdir().unwrap();
-                let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+                let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
                 let answer = if named {
                     window_answer(pages::rename_page_as(
                         &store,
@@ -412,11 +412,11 @@ fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
         store.whole_graph().unwrap();
         let data = tempfile::tempdir().unwrap();
         let (send, receive) = std::sync::mpsc::channel();
-        let host = tine_store::PageHost::start(
+        let host = tine_pagehost::PageHost::start(
             &store,
             data.path(),
             "pending-refusal",
-            tine_store::DraftOwnership::Owned,
+            tine_pagehost::DraftOwnership::Owned,
             |_, _| {},
             move |mail| {
                 let _ = send.send(serde_json::to_value(mail).unwrap());
@@ -538,7 +538,7 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
     );
     store.whole_graph().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
     assert!(host.quiescent_for_tests());
     tine_base::cost_counters::reset();
     let started = std::time::Instant::now();
@@ -616,7 +616,7 @@ fn real_merge_refusals_name_the_source_or_survivor_and_preserve_both_files() {
                 .0,
         );
         let data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
         let error = tine_ops::pages::merge_pages(&store, &host, &src, &dst).unwrap_err();
         let wire = serde_json::to_value(RewriteError::of(error)).unwrap();
         assert_eq!(wire["refused"]["kind"], kind);
@@ -643,7 +643,7 @@ fn stopping_between_the_save_and_repeat_keeps_only_the_ordinary_save() {
                 .0,
         );
         let host =
-            tine_store::PageHost::start_for_tests(&store, std::path::Path::new(&data)).unwrap();
+            tine_pagehost::PageHost::start_for_tests(&store, std::path::Path::new(&data)).unwrap();
         assert!(tine_ops::pages::save_page_unchanged(&store, &host, "pages/missing.md").is_err());
         assert_eq!(
             std::fs::read_to_string(std::path::Path::new(&root).join("pages/r.md")).unwrap(),
@@ -686,7 +686,7 @@ fn stopping_between_the_save_and_repeat_keeps_only_the_ordinary_save() {
             .unwrap()
             .0,
     );
-    let _host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+    let _host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
     assert_eq!(
         std::fs::read_to_string(root.path().join("pages/r.md")).unwrap(),
         "tags:: [[Old]]\n"
@@ -795,7 +795,7 @@ fn explicit_unchanged_save_then_rename_or_merge_has_exact_ordinary_save_then_ren
                 std::sync::Arc::new(tine_store::Store::open(dir, Default::default()).unwrap().0);
             store.whole_graph().unwrap();
             let data = tempfile::tempdir().unwrap();
-            let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+            let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
             let choice = if merge {
                 pages::RenameChoice::MergeInto("pages/New.md")
             } else {
@@ -859,7 +859,7 @@ fn a_failed_config_write_after_the_files_moved_reaches_the_window_as_the_rename(
     std::fs::create_dir_all(dir.join("pages")).unwrap();
     // The page operation's trash chain exists and stays writable; only
     // `logseq/` itself refuses the config transaction's new file.
-    std::fs::create_dir_all(dir.join("logseq/.tine-trash/pages")).unwrap();
+    std::fs::create_dir_all(dir.join("logseq/.recycle")).unwrap();
     let config = "{:file/name-format :triple-lowbar\n :default-home {:page \"Start\"}}\n";
     std::fs::write(dir.join("logseq/config.edn"), config).unwrap();
     std::fs::write(dir.join("pages/Start.md"), "- home body\n").unwrap();
@@ -867,7 +867,7 @@ fn a_failed_config_write_after_the_files_moved_reaches_the_window_as_the_rename(
     let store = std::sync::Arc::new(tine_store::Store::open(dir, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let logseq = dir.join("logseq");
     std::fs::set_permissions(&logseq, std::fs::Permissions::from_mode(0o555)).unwrap();
     let writable = std::fs::write(logseq.join("probe"), "x").is_ok();
@@ -935,7 +935,7 @@ fn a_rename_refused_for_an_unreadable_config_reaches_the_window_as_its_wire_fami
     let store = std::sync::Arc::new(tine_store::Store::open(dir, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let refused = window_answer(tine_ops::pages::rename_page_as(
         &store,
         &host,

@@ -227,8 +227,8 @@ fn single_rename_refuses_unwritable_and_unsaved_referrers_untouched() {
         ("pages/old.md", "- old\n"),
         ("pages/r.md", "- see [[old]]\n"),
     ]);
-    tine_store::host_faults::fail(
-        tine_store::host_faults::Phase::PageTemp,
+    tine_pagehost::host_faults::fail(
+        tine_pagehost::host_faults::Phase::PageTemp,
         io::ErrorKind::Other,
         1000,
     );
@@ -255,8 +255,8 @@ fn single_rename_refusal_names_a_fresh_key_referrer_by_its_spelling() {
     if root.join("pages/A.md").exists() {
         return;
     }
-    tine_store::host_faults::fail(
-        tine_store::host_faults::Phase::PageTemp,
+    tine_pagehost::host_faults::fail(
+        tine_pagehost::host_faults::Phase::PageTemp,
         io::ErrorKind::Other,
         1000,
     );
@@ -430,7 +430,7 @@ fn absent_destination_at_preflight_still_refuses_an_arrival_at_admission() {
         };
         let op = tx.plan().unwrap();
         disk::write(root.join("pages/New.md"), "- external arrival\n").unwrap();
-        assert_eq!(host.apply(op), Err(tine_store::ApplyRefusal::Changed));
+        assert_eq!(host.apply(op), Err(tine_pagehost::ApplyRefusal::Changed));
         assert_eq!(text_at(&root, "pages/New.md"), "- external arrival\n");
         assert_eq!(text_at(&root, "pages/Old.md"), "- source\n");
     });
@@ -1244,7 +1244,7 @@ fn a_hosted_rename_planned_before_a_config_change_replans() {
     ]);
     let app = dir.path().join("app");
     disk::create_dir_all(&app).unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, &app).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, &app).unwrap();
     let delivered = AtomicBool::new(false);
     rename_page_after_inventory(
         &store,
@@ -1280,7 +1280,7 @@ fn assert_unsaved(
     let error = rename().unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
     assert_eq!(
-        tine_store::host_write::rewrite_refusal(&error),
+        tine_pagehost::host_write::rewrite_refusal(&error),
         Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": page}))
     );
     assert_eq!(error.to_string(), format!("“{page}” has changes Tine could not save. Save or discard them, then try the rename again."));
@@ -1838,8 +1838,8 @@ fn held_referrer_input_refuses_rename_in_one_attempt_without_writes() {
         ("pages/Start.md", "- Start here\n"),
         ("pages/R.md", "- see [[Start]]\n"),
     ]);
-    tine_store::host_faults::fail(
-        tine_store::host_faults::Phase::PageTemp,
+    tine_pagehost::host_faults::fail(
+        tine_pagehost::host_faults::Phase::PageTemp,
         io::ErrorKind::Other,
         1000,
     );
@@ -1872,7 +1872,7 @@ fn post_step_settings_failure_reports_incomplete_rename_without_replaying_pages(
         ("pages/Start.md", "- Start here\n"),
         ("pages/R.md", "- see [[Start]]\n"),
     ]);
-    disk::create_dir_all(root.join("logseq/.tine-trash/pages")).unwrap();
+    disk::create_dir_all(root.join("logseq/.recycle")).unwrap();
     let logseq = root.join("logseq");
     disk::set_permissions(&logseq, disk::Permissions::from_mode(0o555)).unwrap();
     let writable = disk::write(logseq.join("probe"), "x").is_ok();

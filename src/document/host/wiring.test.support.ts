@@ -25,7 +25,7 @@ export interface TestHost {
   /** Deliver one page mail to the window, as the native host's event would:
    * under the bound session unless `session` names another (a later rebind's,
    * or a stale one the client must drop). */
-  deliver(mail: Omit<PageMail, "session" | "notice"> & { session?: number; notice?: Partial<MailNotice> }): void;
+  deliver(mail: Omit<PageMail, "session" | "notice" | "path"> & { path?: string; session?: number; notice?: Partial<MailNotice> }): void;
   /** A notice-only mail for `key` (e.g. the host's save failure after three
    * attempts): as the native host sends it, with the page state and its text
    * unchanged (`binding.rs` "a notice that changed without a page change"). */
@@ -67,7 +67,7 @@ export async function bindTestHost(): Promise<TestHost> {
   const bound = session;
   const deliver: TestHost["deliver"] = (mail) => {
     if (!listener) throw new Error("bindTestHost: the page-mail listener was registered before this helper bound");
-    listener({ ...mail, session: mail.session ?? bound, notice: { ...NOTICE, ...mail.notice } });
+    listener({ ...mail, path: mail.path ?? mail.key, session: mail.session ?? bound, notice: { ...NOTICE, ...mail.notice } });
   };
   return {
     session: bound,

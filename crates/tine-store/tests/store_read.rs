@@ -1,11 +1,11 @@
-use crate::transaction::WriteEngine;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_base::format::Format;
+use tine_store::transaction::WriteEngine;
 
-use crate::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
 use tine_core::model::PageDto;
 use tine_names::{PageId, PageKind};
+use tine_store::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
 
 struct Fixture(std::path::PathBuf);
 
@@ -254,7 +254,7 @@ fn a_repaired_hidden_value_restores_the_graph_text() {
         &f.0,
         OpenOptions {
             approved_external_assets: None,
-            watch: crate::WatchMode::Poll,
+            watch: tine_store::WatchMode::Poll,
             launch_checkpoint: None,
         },
     )
@@ -285,10 +285,10 @@ fn a_repaired_hidden_value_restores_the_graph_text() {
 /// problem is still reported. One test per path: desktop open, browser open,
 /// live reload.
 fn oversized_config() -> Vec<u8> {
-    vec![b' '; crate::model::PARSE_INPUT_MAX_BYTES as usize + 1]
+    vec![b' '; tine_store::PARSE_INPUT_MAX_BYTES as usize + 1]
 }
 
-fn assert_closed(config: &crate::ConfigState) {
+fn assert_closed(config: &tine_store::ConfigState) {
     assert!(config.config.hidden_parse_failed_closed);
     assert!(config.problem.is_some(), "the config problem is reported");
 }
@@ -296,7 +296,7 @@ fn assert_closed(config: &crate::ConfigState) {
 fn polled_store(f: &Fixture) -> Store {
     let options = OpenOptions {
         approved_external_assets: None,
-        watch: crate::WatchMode::Poll,
+        watch: tine_store::WatchMode::Poll,
         launch_checkpoint: None,
     };
     Store::open(&f.0, options).unwrap().0
@@ -320,7 +320,7 @@ fn an_oversized_config_hides_pages_on_desktop_open() {
 #[test]
 fn an_oversized_config_hides_pages_on_browser_open() {
     let pages = |config: Vec<u8>| {
-        let (browser, _) = crate::WholeGraph::from_files(
+        let (browser, _) = tine_store::WholeGraph::from_files(
             vec![
                 ("logseq/config.edn".to_owned(), config),
                 ("pages/Note.md".to_owned(), b"- before\n".to_vec()),
@@ -392,7 +392,7 @@ fn page_reads_and_publishes_external_edit() {
         .map(|(page, _)| page)
         .collect::<Vec<_>>();
     f.put("pages/Note.md", b"- after edit\n");
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let second = store.page(&id).unwrap();
     assert_eq!(second.doc.blocks[0].raw, "after edit");
     assert_ne!(first.rev, second.rev);
@@ -401,7 +401,7 @@ fn page_reads_and_publishes_external_edit() {
             .whole_graph()
             .unwrap()
             .search(
-                &crate::SearchRequest {
+                &tine_store::SearchRequest {
                     transliteration: false,
                     text: "after edit".into(),
                     within: None,
@@ -412,7 +412,7 @@ fn page_reads_and_publishes_external_edit() {
                     page_view: None,
                     block_view: None,
                 },
-                &crate::Cancel(Arc::new(false.into()))
+                &tine_store::Cancel(Arc::new(false.into()))
             )
             .unwrap()
             .hits
@@ -443,9 +443,9 @@ fn many_unmatched_openers_on_separate_lines_round_trip() {
     let store = std::sync::Arc::new(store);
     let saved = crate::test_host_writer::HostWriter::start(&store)
         .save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
-            crate::SaveBase::Existing(read.rev.clone()),
+            tine_store::SaveBase::Existing(read.rev.clone()),
             &read.doc,
         )
         .unwrap();
@@ -479,7 +479,7 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
         Some(&id)
     );
     assert!(view
-        .inventory(crate::InventoryScope::All)
+        .inventory(tine_store::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Arrived"));
@@ -490,7 +490,7 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
         .collect::<Vec<_>>()
         .iter()
         .any(|entry| entry.name == "Arrived"));
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.create(
         &store.file_id(Area::Pages, "arrived.org").unwrap(),
         Content::Bytes(b"* duplicate\n".to_vec()),
@@ -521,7 +521,7 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
         Some(&id)
     );
     assert!(view
-        .inventory(crate::InventoryScope::All)
+        .inventory(tine_store::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));
@@ -681,7 +681,7 @@ fn unreadable_files_reports_skipped_non_utf8_page() {
         .iter()
         .all(|page| page.id != "pages/Bad.md"));
     f.put("pages/Bad.md", b"- now readable\n");
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     assert!(store
         .whole_graph()
         .unwrap()

@@ -1,8 +1,8 @@
-use crate::transaction::WriteEngine;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_store::transaction::WriteEngine;
 
-use crate::{Area, LoadError, OpenOptions, Refusal, Store, Why};
+use tine_store::{Area, LoadError, OpenOptions, Refusal, Store, Why};
 
 struct Fixture(PathBuf);
 
@@ -59,11 +59,11 @@ fn checked_open_matches_legacy_layout_and_consent() {
     std::fs::write(&file_path, "file").unwrap();
     assert!(matches!(
         Store::inspect(&file_path),
-        Err(crate::OpenError::NotAFolder(_))
+        Err(tine_store::OpenError::NotAFolder(_))
     ));
     assert!(matches!(
         Store::open(&file_path, OpenOptions::default()),
-        Err(crate::OpenError::NotAFolder(_))
+        Err(tine_store::OpenError::NotAFolder(_))
     ));
 
     #[cfg(unix)]
@@ -191,8 +191,8 @@ fn close_releases_load_waiter_and_refuses_commit() {
     store.close();
     assert!(matches!(waiting.join().unwrap(), Err(LoadError::Closed)));
     let id = store.file_id(Area::Pages, "AfterClose.md").unwrap();
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
-    tx.create(&id, crate::Content::Bytes(b"- forbidden\n".to_vec()));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
+    tx.create(&id, tine_store::Content::Bytes(b"- forbidden\n".to_vec()));
     assert!(matches!(tx.plan(), Err(Why::Refused(Refusal::Closed))));
     assert!(!fixture.root().join("pages/AfterClose.md").exists());
 }
@@ -206,7 +206,7 @@ fn whole_graph_taken_before_close_keeps_answering() {
     let view = store.whole_graph().unwrap();
     store.close();
     assert!(view
-        .inventory(crate::InventoryScope::All)
+        .inventory(tine_store::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "A"));
@@ -219,12 +219,12 @@ fn same_root_scan_keeps_old_commands_open() {
     let fixture = Fixture::new("scan-load");
     std::fs::write(fixture.root().join("pages/A.md"), "- before\n").unwrap();
     let (store, _, _) = Store::open(fixture.root(), OpenOptions::default()).unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     assert!(store.whole_graph().is_ok());
     let id = store.file_id(Area::Pages, "AfterCancel.md").unwrap();
     let store = Arc::new(store);
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
-    tx.create(&id, crate::Content::Bytes(b"- after\n".to_vec()));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
+    tx.create(&id, tine_store::Content::Bytes(b"- after\n".to_vec()));
     crate::test_host_writer::HostWriter::start(&store)
         .apply(tx.plan().unwrap())
         .unwrap();
@@ -243,8 +243,8 @@ fn journal_identity_stays_available_after_close_without_disk() {
     let (store, _, _) = Store::open(fixture.root(), OpenOptions::default()).unwrap();
     let added = store.file_id(Area::Journals, "2026_09_26.md").unwrap();
     let store = Arc::new(store);
-    let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
-    tx.create(&added, crate::Content::Bytes(b"- two\n".to_vec()));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
+    tx.create(&added, tine_store::Content::Bytes(b"- two\n".to_vec()));
     crate::test_host_writer::HostWriter::start(&store)
         .apply(tx.plan().unwrap())
         .unwrap();

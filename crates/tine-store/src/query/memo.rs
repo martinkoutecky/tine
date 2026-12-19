@@ -327,7 +327,7 @@ impl QueryMemo {
             .map(|entry| entry.answer.clone())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn len(&self) -> usize {
         self.inner
             .read()

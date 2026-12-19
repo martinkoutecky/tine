@@ -149,7 +149,7 @@ impl Drop for QueryRun<'_> {
 pub(crate) enum PageHostSlot {
     #[default]
     Off,
-    Running(tine_store::PageHost),
+    Running(tine_pagehost::PageHost),
     /// An open adopted this binding's Store and host
     /// (`HostRetirement::adopt`): a worker that captured the slot before
     /// gets the stale-binding outcome, never the no-host arm on the adopted
@@ -163,7 +163,7 @@ impl PageHostSlot {
     /// one refuses with [`NO_PAGE_HOST`] and writes nothing (in-scope
     /// scenario: the host failed to start, or to relaunch after a restore,
     /// on a disk error).
-    pub(crate) fn running(&self) -> Result<&tine_store::PageHost, &'static str> {
+    pub(crate) fn running(&self) -> Result<&tine_pagehost::PageHost, &'static str> {
         match self {
             Self::Running(host) => Ok(host),
             Self::Off | Self::Revoked => Err(NO_PAGE_HOST),
@@ -1007,7 +1007,8 @@ mod tests {
         assert!(matches!(
             {
                 let app = tempfile::tempdir().unwrap();
-                let host = tine_store::PageHost::start_for_tests(&old.store, app.path()).unwrap();
+                let host =
+                    tine_pagehost::PageHost::start_for_tests(&old.store, app.path()).unwrap();
                 host.apply(tx.plan().unwrap())
             },
             Ok(())

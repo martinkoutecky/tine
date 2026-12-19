@@ -12,7 +12,7 @@ doctest = false
 ts = ["dep:ts-rs", "tine-core/ts", "tine-query/ts"]
 # Test helpers over tine-store's test-faults surface; never enabled by a
 # production build.
-test-faults = ["tine-base/test-faults", "tine-interface/test-faults", "tine-store/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-interface/test-faults", "tine-store/test-faults", "tine-pagehost/test-faults"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }
@@ -29,9 +29,9 @@ tine-config = { path = "../tine-config" }
 tine-guide = { path = "../tine-guide" }
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
-tine-pagehost = { path = "../tine-pagehost" }
 tine-render = { path = "../tine-render", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
+tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"] }
 tine-ops = { path = "../tine-ops", features = ["test-faults"] }
 tine-outline = { path = "../tine-outline" }
 tine-text = { path = "../tine-text" }

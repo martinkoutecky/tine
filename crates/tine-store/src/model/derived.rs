@@ -60,14 +60,14 @@ struct InstalledCache {
     discovery: DiscoveryErrors,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     pub(crate) static BUILD_LOCK_PROBES: std::cell::Cell<[u64; 4]> = const { std::cell::Cell::new([0; 4]) };
     pub(crate) static BUILD_LOCK_TIME: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
     pub(crate) static BUILD_FOLD_INDEX_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 fn install_probe_counts() -> [u64; 4] {
     let (_, stat, canonical) = super::write_target::TARGET_PROBES.with(|counts| counts.get());
     let lists = super::entry_identity::LISTINGS.with(|n| n.get());
@@ -651,7 +651,7 @@ impl Graph {
             return Certified(entries);
         }
         entries.retain(|entry| self.disk_sourced_in(memo, &entry.path));
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.certify_pause);
         let (format, config) = (self.current_journal_format(), self.current_config());
         for (key, bytes) in self.held.published() {
@@ -976,7 +976,7 @@ impl Graph {
             // The first hold or release can land before snapshot publication.
             // It should look up just the changed folds under the cache guard.
             let _folds = index.folded_paths();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             BUILD_FOLD_INDEX_BYTES.with(|bytes| {
                 let buckets = (_folds.capacity() + 1).next_power_of_two();
                 bytes.set(
@@ -991,10 +991,10 @@ impl Graph {
             });
         }
 
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.install_lock_pause);
         let mut guard = self.derived.cache.write().unwrap();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         let (before_probes, locked_at) = (install_probe_counts(), std::time::Instant::now());
         if guard.pages.is_some() && !replace {
             return Err(Declined::CacheBuilt);
@@ -1036,7 +1036,7 @@ impl Graph {
             // The cache and its listing are visible at the new generation together.
             self.cache_gen.fetch_add(1, Ordering::Release);
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         {
             let after_probes = install_probe_counts();
             BUILD_LOCK_PROBES.with(|counts| {

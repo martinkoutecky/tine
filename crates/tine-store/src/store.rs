@@ -42,7 +42,9 @@ use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
 use tine_base::{clock::Instant, io_error::IoError, persistent::Map as SharedMap};
 
-use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
+use crate::model::{
+    classify_legacy_trash_entry, trash_dir_kind, trash_root, trash_roots, TrashEntryKind,
+};
 
 use serde::{Deserialize, Serialize};
 use tine_config::date::{JournalDate, JournalFormat};
@@ -58,10 +60,10 @@ use tine_names::{Address, Claims, Day, DayIndex, FileId, PageEntry, PageId, Page
 
 use crate::model::{persistent::EntryList, CheckedOpenError, Graph, ReadSnapshot};
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) type TestPause = Arc<(Mutex<(bool, bool)>, Condvar)>;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn pause_at_hook(hook: &Mutex<Option<TestPause>>) {
     let pause = hook.lock().unwrap().clone();
     if let Some(pause) = pause {
@@ -93,17 +95,15 @@ const PREVIEW_MAX_BYTES: usize = RESULT_BRIDGE_MAX_BYTES - 4 * 1024;
 /// Opening lists page and journal files and starts background parsing; see
 /// [`Self::open`]. `Store` is `Send + Sync`; callers can share it through `Arc`.
 pub struct Store {
-    #[cfg(test)]
-    pub(crate) host_publication_pause: Mutex<Option<TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) marker_copy_pause: Mutex<Option<TestPause>>,
     /// Tests: a held page's read waits this long for its owner instead of
     /// `OPERATION_WAIT` (A-H1).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) held_read_wait: Mutex<Option<std::time::Duration>>,
     pub(crate) graph: Arc<Graph>,
-    writer: Arc<Mutex<()>>,
-    load: Arc<LoadState>,
+    pub(crate) writer: Arc<Mutex<()>>,
+    pub(crate) load: Arc<LoadState>,
     config_state: Arc<RwLock<ConfigState>>,
     journal_ids: Arc<Mutex<DayIndex>>,
     pub(crate) changes: Arc<ChangeFeed>,
@@ -364,8 +364,8 @@ pub(crate) struct ChangeFeed {
     /// The launch checkpoint publisher, when this store keeps one.
     pub(crate) checkpoint: std::sync::OnceLock<Arc<checkpoint::Signal>>,
     /// Publications waiting for the first complete view (`first_view.rs`).
-    deferred: Mutex<first_view::Deferred>,
-    #[cfg(test)]
+    pub(crate) deferred: Mutex<first_view::Deferred>,
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) publish_hooks: snapshot::PublishHooks,
 }
 
@@ -444,22 +444,21 @@ mod name_search;
 mod page_lookup;
 #[cfg(test)]
 mod page_open_tests;
-mod page_read;
+pub(crate) mod page_read;
 mod page_refusal;
 pub use page_refusal::PageRefusal;
 mod plan_view;
 pub use plan_view::PlanView;
 #[cfg(test)]
 mod panic_isolation_tests;
-pub(crate) use page_read::DayProposal;
 pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
-mod snapshot;
+pub(crate) mod snapshot;
 use snapshot::PublishedObservations;
 mod apply;
 pub(crate) use apply::Landing;
-mod writing;
-pub(crate) use writing::{NoSection, Writing};
+pub(crate) mod writing;
+pub(crate) use writing::Writing;
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.
@@ -516,7 +515,7 @@ impl ChangeFeed {
             watch_status: Mutex::new((None, None)),
             checkpoint: std::sync::OnceLock::new(),
             deferred: Default::default(),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             publish_hooks: Default::default(),
         }
     }
@@ -796,7 +795,7 @@ impl ConfigState {
                 .and_then(|part| part.to_str())
                 .unwrap_or("dir")
                 .to_owned(),
-            asset_trash_location: graph.root.join("logseq/.tine-trash/assets"),
+            asset_trash_location: trash_root(&graph.root),
         }
     }
 }
@@ -961,8 +960,6 @@ impl Store {
             watch,
             faults: Mutex::new(std::collections::HashSet::new()),
             marker_copy_pause: Mutex::new(None),
-            #[cfg(test)]
-            host_publication_pause: Mutex::new(None),
             held_read_wait: Mutex::new(None),
         }
     }
@@ -1315,11 +1312,9 @@ impl Store {
                 watch,
                 #[cfg(any(test, feature = "test-faults"))]
                 faults: Mutex::new(std::collections::HashSet::new()),
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 marker_copy_pause: Mutex::new(None),
-                #[cfg(test)]
-                host_publication_pause: Mutex::new(None),
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 held_read_wait: Mutex::new(None),
             },
             meta,
@@ -1343,17 +1338,10 @@ impl Store {
     /// A planner's view, the graph revision and config it read, is still
     /// current (none is): nothing published and no config delivered since.
     pub(crate) fn view_current(&self, view: &Option<(GraphRev, Arc<tine_config::Config>)>) -> bool {
-        view.as_ref()
-            .is_none_or(|(rev, config)| self.matches_view(self.changes.rev(), *rev, config))
-    }
-
-    pub(crate) fn matches_view(
-        &self,
-        observed: GraphRev,
-        expected: GraphRev,
-        config: &Arc<tine_config::Config>,
-    ) -> bool {
-        observed == expected && Arc::ptr_eq(config, &self.config().config)
+        view.as_ref().is_none_or(|(rev, config)| {
+            self.host_seam()
+                .matches_view(self.changes.rev(), *rev, config)
+        })
     }
 
     /// Test oracle: whether graph-wide answers are ready, without waiting
@@ -1422,6 +1410,15 @@ impl Store {
             panic!("test writer panicked while holding the writer lock");
         }));
         debug_assert!(self.writer.is_poisoned());
+    }
+
+    #[cfg(any(test, feature = "test-faults"))]
+    pub(crate) fn published_answers_fire(&self, text: &str, query: &str) -> (bool, bool) {
+        let published = self.changes.snapshot.read().unwrap().clone().unwrap();
+        (
+            published.answers.2.fires_text(text),
+            published.answers.2.fires_query(query),
+        )
     }
 
     /// Start the sole app-wide change stream without replay. A second
@@ -1564,43 +1561,54 @@ impl Store {
         if self.is_closed() {
             return Err(StoreError::Closed);
         }
-        let trash = trash_root(&self.graph.root);
         let mut counts = [(0, 0); 5];
-        let entries = match fs::read_dir(trash) {
-            Ok(entries) => Some(entries),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(StoreError::from_io(error)),
+        let format = self.graph.current_journal_format();
+        let entry_len = |entry: &fs::DirEntry, ft: fs::FileType| -> Result<u64, StoreError> {
+            Ok(if ft.is_file() {
+                entry.metadata().map_err(StoreError::from_io)?.len()
+            } else {
+                0
+            })
         };
-        for entry in entries.into_iter().flatten() {
-            let entry = entry.map_err(StoreError::from_io)?;
-            let kind = entry.file_type().map_err(StoreError::from_io)?;
-            if kind.is_dir() {
-                if let Some(typed) = trash_dir_kind(&entry.path()) {
-                    for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
-                        let child = child.map_err(StoreError::from_io)?;
-                        let bytes =
-                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?;
-                        add_trash_count(&mut counts, TrashKind::from(typed), bytes);
-                    }
-                } else {
+        for (trash, flat_recycle) in trash_roots(&self.graph.root) {
+            let entries = match fs::read_dir(trash) {
+                Ok(entries) => Some(entries),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => return Err(StoreError::from_io(error)),
+            };
+            for entry in entries.into_iter().flatten() {
+                let entry = entry.map_err(StoreError::from_io)?;
+                let kind = entry.file_type().map_err(StoreError::from_io)?;
+                if !kind.is_dir() {
+                    let k = classify_legacy_trash_entry(&entry.path(), kind, &format, flat_recycle);
+                    add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
+                    continue;
+                }
+                // `.recycle` is flat: a folder in it is no bucket (check-pagehost2-trash F1).
+                let typed = (!flat_recycle)
+                    .then(|| trash_dir_kind(&entry.path()))
+                    .flatten();
+                let Some(typed) = typed else {
                     let bytes = trash_entry_bytes(&entry.path()).map_err(StoreError::from_io)?;
                     add_trash_count(&mut counts, TrashKind::Legacy, bytes);
-                }
-            } else {
-                let bytes = if kind.is_file() {
-                    entry.metadata().map_err(StoreError::from_io)?.len()
-                } else {
-                    0
+                    continue;
                 };
-                add_trash_count(
-                    &mut counts,
-                    TrashKind::from(classify_legacy_trash_entry(
-                        &entry.path(),
-                        kind,
-                        &self.graph.current_journal_format(),
-                    )),
-                    bytes,
-                );
+                for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
+                    let child = child.map_err(StoreError::from_io)?;
+                    let ft = child.file_type().map_err(StoreError::from_io)?;
+                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && !ft.is_dir() {
+                        (
+                            classify_legacy_trash_entry(&child.path(), ft, &format, false),
+                            entry_len(&child, ft)?,
+                        )
+                    } else {
+                        (
+                            typed,
+                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
+                        )
+                    };
+                    add_trash_count(&mut counts, TrashKind::from(bucket), bytes);
+                }
             }
         }
         let asset_recovery = self
@@ -1635,54 +1643,52 @@ impl Store {
         if self.is_closed() {
             return Err((StoreError::Closed, 0, 0));
         }
-        let trash = trash_root(&self.graph.root);
-        let trash = self
-            .graph
-            .ensure_write_target(&trash)
-            .map_err(|error| (StoreError::from_io(error), 0, 0))?;
         let mut removed = (0, 0);
-        let entries = match fs::read_dir(&trash) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(removed),
-            Err(error) => return Err((StoreError::from_io(error), 0, 0)),
-        };
-        for entry in entries {
-            let entry =
-                entry.map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-            let file_type = entry
-                .file_type()
-                .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-            let path = trash.below(entry.file_name());
-            if file_type.is_dir() {
-                if trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
-                    continue;
-                }
-                let assets = fs::read_dir(&path)
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                for asset in assets {
-                    let asset = asset
-                        .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                    let asset = path.below(asset.file_name());
-                    remove_trash_entry_counted(&asset, &mut removed.1, &mut |path| {
-                        crate::model::remove_graph_file(path)
-                    })
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
+        let format = self.graph.current_journal_format();
+        let fail = |r: (u64, u64)| move |e| (StoreError::from_io(e), r.0, r.1);
+        for (trash_dir, flat_recycle) in trash_roots(&self.graph.root) {
+            let trash = self
+                .graph
+                .ensure_write_target(&trash_dir)
+                .map_err(fail(removed))?;
+            let entries = match fs::read_dir(&trash) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(fail(removed)(error)),
+            };
+            for entry in entries {
+                let entry = entry.map_err(fail(removed))?;
+                let ft = entry.file_type().map_err(fail(removed))?;
+                let path = trash.below(entry.file_name());
+                if ft.is_dir() {
+                    // `.recycle` is flat: a folder in it is never purged (check F1).
+                    if flat_recycle || trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
+                        continue;
+                    }
+                    for asset in fs::read_dir(&path).map_err(fail(removed))? {
+                        let asset = asset.map_err(fail(removed))?;
+                        let asset_ft = asset.file_type().map_err(fail(removed))?;
+                        let asset = path.below(asset.file_name());
+                        if !asset_ft.is_dir()
+                            && classify_legacy_trash_entry(&asset, asset_ft, &format, false)
+                                != TrashEntryKind::Asset
+                        {
+                            continue;
+                        }
+                        remove_trash_entry_counted(&asset, &mut removed.1, &mut |p| {
+                            crate::model::remove_graph_file(p)
+                        })
+                        .map_err(fail(removed))?;
+                        removed.0 += 1;
+                    }
+                } else if classify_legacy_trash_entry(&path, ft, &format, flat_recycle)
+                    == TrashEntryKind::Asset
+                {
+                    let bytes = entry.metadata().map_err(fail(removed))?.len();
+                    crate::model::remove_graph_file(&path).map_err(fail(removed))?;
                     removed.0 += 1;
+                    removed.1 += bytes;
                 }
-            } else if classify_legacy_trash_entry(
-                &path,
-                file_type,
-                &self.graph.current_journal_format(),
-            ) == TrashEntryKind::Asset
-            {
-                let bytes = entry
-                    .metadata()
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?
-                    .len();
-                crate::model::remove_graph_file(&path)
-                    .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                removed.0 += 1;
-                removed.1 += bytes;
             }
         }
         Ok(removed)
@@ -1693,7 +1699,9 @@ impl Store {
     /// Does not require the file to exist or wait for the initial load. Cost is
     /// proportional to the path length; no content read or graph parse.
     pub fn file_id(&self, area: Area, rel: &str) -> Result<FileId, StoreError> {
-        if area == Area::Meta && rel.starts_with(".tine-") {
+        if area == Area::Meta
+            && (rel.starts_with(".tine-") || rel == ".recycle" || rel.starts_with(".recycle/"))
+        {
             return Err(StoreError::InvalidTarget(rel.into()));
         }
         let config = self.graph.current_config();
@@ -1702,7 +1710,7 @@ impl Store {
             Area::Journals => config.journals_dir.as_str(),
             Area::Assets => "assets",
             Area::Meta => "logseq",
-            Area::Trash => "logseq/.tine-trash",
+            Area::Trash => crate::model::TRASH_REL,
             Area::Graph => return self.graph_text_file_id(rel),
         };
         let id = FileId::from(format!("{directory}/{rel}"));
@@ -1820,13 +1828,9 @@ impl Store {
                 }
                 live
             }
-            Area::Meta | Area::Trash => self.graph.root.join("logseq"),
+            Area::Meta => self.graph.root.join("logseq"),
+            Area::Trash => trash_root(&self.graph.root),
             Area::Graph => self.graph.root.clone(),
-        };
-        let root = if area == Area::Trash {
-            root.join(".tine-trash")
-        } else {
-            root
         };
         let start = if let Some(rel) = under {
             let dir = self.file_id(area, rel)?;
@@ -2785,7 +2789,7 @@ impl WholeGraph {
     /// sidecar reference merely from its PDF base name. Parsed pages only:
     /// orphan safety uses [`Store::referenced_assets`] (set-aside files too),
     /// answered by the view's asset index; this full scan is its test oracle.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_assets(&self) -> Arc<HashSet<String>> {
         let mut names = HashSet::new();
         {
@@ -3567,6 +3571,8 @@ mod rev5_tests {
 
     #[test]
     fn failed_load_transaction_write_is_in_first_recovered_view() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{Depth, EditKind, LoadError, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-failed-tx-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- before\n").unwrap();
@@ -3576,19 +3582,19 @@ mod rev5_tests {
         let read = store.page(&id).unwrap();
         let mut doc = read.doc;
         doc.blocks[0].raw = "committed while failed".into();
-        *store.load.status.lock().unwrap() = LoadStatus::Failed("injected".into());
+        probes::set_load_failed(&store, "injected", false);
         let store = Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
             )
             .unwrap();
         assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(Depth::Stamps).unwrap();
         let recovered = store.whole_graph().unwrap();
         assert!(recovered.rev() > prior);
         assert!(recovered.corpus(None, false).pages.iter().any(|page| {
@@ -3616,6 +3622,8 @@ mod rev5_tests {
 
     #[test]
     fn failed_initial_load_defers_page_and_save_publication_until_recovery() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{Depth, EditKind, LoadError, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-failed-load-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- before\n").unwrap();
@@ -3626,8 +3634,7 @@ mod rev5_tests {
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let changes = store.subscribe();
         assert!(matches!(store.is_graph_ready(), Ok(false)));
-        *store.load.status.lock().unwrap() = LoadStatus::Failed("injected failure".into());
-        store.load.ready.notify_all();
+        probes::set_load_failed(&store, "injected failure", true);
         assert!(
             matches!(store.is_graph_ready(), Err(LoadError::Failed { reason }) if reason == "injected failure")
         );
@@ -3646,7 +3653,7 @@ mod rev5_tests {
         doc.blocks[0].raw = "changed here".into();
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -3655,7 +3662,7 @@ mod rev5_tests {
         assert!(changes.try_recv().unwrap().is_none());
         assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
 
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(Depth::Stamps).unwrap();
         assert!(matches!(store.is_graph_ready(), Ok(true)));
         let view = store.whole_graph().unwrap();
         assert!(view.corpus(None, false).pages.iter().any(|page| {
@@ -3713,6 +3720,8 @@ mod rev5_tests {
 
     #[test]
     fn recovery_publishes_save_attempted_after_reconcile() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{Depth, EditKind, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-recovery-save-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- before\n").unwrap();
@@ -3723,24 +3732,18 @@ mod rev5_tests {
         let read = store.page(&id).unwrap();
         let mut doc = read.doc;
         doc.blocks[0].raw = "saved during recovery".into();
-        *store.load.status.lock().unwrap() = LoadStatus::Failed("injected failure".into());
+        probes::set_load_failed(&store, "injected failure", false);
         let pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store
-            .watch
-            .core_for_load()
-            .recovery_reconcile_pause
-            .lock()
-            .unwrap() = Some(Arc::clone(&pause));
+        probes::set_recovery_reconcile_pause(&store, Some(Arc::clone(&pause)));
         let recovery_store = Arc::clone(&store);
-        let recovery =
-            std::thread::spawn(move || recovery_store.refresh(crate::Depth::Stamps).unwrap());
+        let recovery = std::thread::spawn(move || recovery_store.refresh(Depth::Stamps).unwrap());
         wait_hook(&pause);
         let save_store = host_writer.clone();
         let (attempting, attempted) = mpsc::channel();
         let save = std::thread::spawn(move || {
             attempting.send(()).unwrap();
             save_store.save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -3826,6 +3829,8 @@ mod rev5_tests {
 
     #[test]
     fn own_save_during_initial_parse_does_not_restart() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{EditKind, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-load-delta-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- old A\n").unwrap();
@@ -3836,7 +3841,7 @@ mod rev5_tests {
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&pause));
+        probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&pause)));
         fs::remove_file(hold_load).unwrap();
         wait_hook(&pause);
         let id = PageId::from("pages/A.md");
@@ -3846,7 +3851,7 @@ mod rev5_tests {
         fs::write(root.join("pages/B.md"), "- external B\n").unwrap();
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -3864,7 +3869,7 @@ mod rev5_tests {
             .pages
             .iter()
             .any(|page| page.name == "B" && page.document.roots[0].raw().contains("external B")));
-        assert_eq!(store.graph.warm_passes.load(Ordering::Relaxed), 1);
+        assert_eq!(probes::warm_passes(&store), 1);
         store.close();
         drop(store);
         fs::remove_dir_all(root).unwrap();
@@ -3873,6 +3878,8 @@ mod rev5_tests {
     #[test]
     fn create_during_cold_load_is_in_first_complete_view() {
         use tine_core::model::{BlockDto, PageDto};
+        use tine_store::test_host_probes as probes;
+        use tine_store::{Cancel, EditKind, InventoryScope, SaveBase, SearchRequest, Store};
 
         let root = crate::test_support::fresh_dir("tine-cold-create-");
         fs::create_dir_all(root.join("pages")).unwrap();
@@ -3882,18 +3889,18 @@ mod rev5_tests {
         let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let warm_pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&warm_pause));
+        probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&warm_pause)));
         let installed_pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store.graph.warm_after_install_pause.lock().unwrap() = Some(Arc::clone(&installed_pause));
+        probes::set_warm_after_install_pause(&store, Some(Arc::clone(&installed_pause)));
         let save_pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store.graph.cold_cache_reconcile_pause.lock().unwrap() = Some(Arc::clone(&save_pause));
+        probes::set_cold_cache_reconcile_pause(&store, Some(Arc::clone(&save_pause)));
         fs::remove_file(hold_load).unwrap();
         wait_hook(&warm_pause);
 
         let saving = host_writer.clone();
         let save = std::thread::spawn(move || {
             saving.save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &PageId::from("pages/Meta.md"),
                 SaveBase::CreateNew,
                 &PageDto {
@@ -3926,7 +3933,7 @@ mod rev5_tests {
             .any(|page| page.name == "Meta"));
         assert!((view.resolve(&tine_names::persisted_page("Meta"))).is_existing());
         assert!(view
-            .inventory(crate::InventoryScope::All)
+            .inventory(InventoryScope::All)
             .0
             .iter()
             .any(|entry| entry.name == "Meta"));
@@ -3943,7 +3950,7 @@ mod rev5_tests {
                     page_view: None,
                     block_view: None,
                 },
-                &Cancel(Arc::new(AtomicBool::new(false))),
+                &Cancel::default(),
             )
             .unwrap()
             .hits
@@ -3957,6 +3964,10 @@ mod rev5_tests {
 
     #[test]
     fn own_page_writes_stay_in_view_with_notify_and_poll() {
+        use tine_store::{
+            Area, Content, EditKind, FileRev, OpenOptions, RestoreFile, SaveBase, Store, WatchMode,
+            WriteEngine as _,
+        };
         for mode in [WatchMode::Notify, WatchMode::Poll] {
             let root = crate::test_support::fresh_dir(&format!("tine-own-view-{mode:?}-"));
             fs::create_dir_all(root.join("pages")).unwrap();
@@ -3976,11 +3987,8 @@ mod rev5_tests {
             let a = PageId::from("pages/A.md");
             let store = Arc::new(store);
             let host_writer = crate::test_host_writer::HostWriter::start(&store);
-            let mut create = store.page_plan(Some(crate::EditKind::ReplacePage));
-            create.create(
-                &a.file(),
-                crate::Content::Bytes(b"- initial word\n".to_vec()),
-            );
+            let mut create = store.page_plan(Some(EditKind::ReplacePage));
+            create.create(&a.file(), Content::Bytes(b"- initial word\n".to_vec()));
             host_writer.apply(create.plan().unwrap()).unwrap();
             assert!((store
                 .whole_graph()
@@ -3993,7 +4001,7 @@ mod rev5_tests {
             doc.blocks[0].raw = "saved word".into();
             host_writer
                 .save(
-                    crate::EditKind::ReplacePage,
+                    EditKind::ReplacePage,
                     &a,
                     SaveBase::Existing(read.rev),
                     &doc,
@@ -4010,10 +4018,10 @@ mod rev5_tests {
                 }));
 
             let b = PageId::from("pages/B.md");
-            let mut moving = store.page_plan(Some(crate::EditKind::ReplacePage));
+            let mut moving = store.page_plan(Some(EditKind::ReplacePage));
             moving.move_file(
                 &a.file(),
-                FileRev::from_file(&root.join("pages/A.md")).unwrap(),
+                tine_store::test_host_probes::file_rev_from_file(&root.join("pages/A.md")).unwrap(),
                 &b.file(),
                 None,
             );
@@ -4028,8 +4036,8 @@ mod rev5_tests {
             fs::write(&source, "- restored word\n").unwrap();
             store
                 .restore(
-                    crate::EditKind::ReplacePage,
-                    vec![crate::RestoreFile {
+                    EditKind::ReplacePage,
+                    vec![RestoreFile {
                         area: Area::Pages,
                         rel: "C.md".into(),
                         bytes: fs::read(&source).unwrap(),
@@ -4120,8 +4128,33 @@ mod rev5_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    fn pause_own_publication_ext(
+        store: &tine_store::Store,
+        path: &Path,
+        written: &str,
+    ) -> TestPause {
+        let arm = || {
+            let pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
+            tine_store::test_host_probes::set_note_own_pause(store, Some(Arc::clone(&pause)));
+            pause
+        };
+        let mut pause = arm();
+        loop {
+            wait_hook(&pause);
+            if String::from_utf8_lossy(&fs::read(path).unwrap()).contains(written) {
+                return pause;
+            }
+            let next = arm();
+            release_hook(&pause);
+            pause = next;
+        }
+    }
+
     #[test]
     fn external_write_between_own_save_and_stamp_is_observed() {
+        use tine_store::{
+            Depth, EditKind, OpenOptions, SaveBase, Store, WatchMode, WriteEngine as _,
+        };
         let root = crate::test_support::fresh_dir("tine-save-stamp-race-");
         fs::create_dir_all(root.join("pages")).unwrap();
         let path = root.join("pages/A.md");
@@ -4144,21 +4177,21 @@ mod rev5_tests {
         let mut doc = read.doc;
         doc.blocks[0].raw = "own save".into();
         let save_store = host_writer.clone();
-        let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+        let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         tx.save_page(
-            &[crate::EditKind::ReplacePage],
+            &[EditKind::ReplacePage],
             &id,
             SaveBase::Existing(read.rev),
             &doc,
         );
         let op = tx.plan().unwrap();
         let save = std::thread::spawn(move || save_store.apply(op));
-        let pause = pause_own_publication(&store, &path, "own save");
-        *store.watch.core_for_load().note_own_pause.lock().unwrap() = None;
+        let pause = pause_own_publication_ext(&store, &path, "own save");
+        tine_store::test_host_probes::set_note_own_pause(&store, None);
         fs::write(&path, "- external winner\n").unwrap();
         release_hook(&pause);
         assert!(matches!(save.join().unwrap(), Ok(_)));
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(Depth::Stamps).unwrap();
         assert!(host_writer.quiesce_for_tests(Duration::from_secs(20)));
         assert!(store
             .whole_graph()
@@ -4176,6 +4209,9 @@ mod rev5_tests {
 
     #[test]
     fn revert_and_delete_after_own_publication_are_external() {
+        use tine_store::{
+            ChangeKind, EditKind, OpenOptions, Origin, SaveBase, Store, WatchMode, WriteEngine as _,
+        };
         let root = crate::test_support::fresh_dir("tine-own-race-");
         fs::create_dir_all(root.join("pages")).unwrap();
         let path = root.join("pages/A.md");
@@ -4199,17 +4235,17 @@ mod rev5_tests {
         let mut doc = read.doc;
         doc.blocks[0].raw = "own save".into();
         let saving = host_writer.clone();
-        let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+        let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         tx.save_page(
-            &[crate::EditKind::ReplacePage],
+            &[EditKind::ReplacePage],
             &id,
             SaveBase::Existing(read.rev),
             &doc,
         );
         let op = tx.plan().unwrap();
         let save = std::thread::spawn(move || saving.apply(op));
-        let pause = pause_own_publication(&store, &path, "own save");
-        *store.watch.core_for_load().note_own_pause.lock().unwrap() = None;
+        let pause = pause_own_publication_ext(&store, &path, "own save");
+        tine_store::test_host_probes::set_note_own_pause(&store, None);
         fs::write(&path, "- before\n").unwrap();
         release_hook(&pause);
         assert!(matches!(save.join().unwrap(), Ok(_)));
@@ -4234,17 +4270,17 @@ mod rev5_tests {
         let mut doc = read.doc;
         doc.blocks[0].raw = "second own save".into();
         let saving = host_writer.clone();
-        let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+        let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         tx.save_page(
-            &[crate::EditKind::ReplacePage],
+            &[EditKind::ReplacePage],
             &PageId::from("pages/A.md"),
             SaveBase::Existing(read.rev),
             &doc,
         );
         let op = tx.plan().unwrap();
         let save = std::thread::spawn(move || saving.apply(op));
-        let pause = pause_own_publication(&store, &path, "second own save");
-        *store.watch.core_for_load().note_own_pause.lock().unwrap() = None;
+        let pause = pause_own_publication_ext(&store, &path, "second own save");
+        tine_store::test_host_probes::set_note_own_pause(&store, None);
         fs::remove_file(&path).unwrap();
         release_hook(&pause);
         assert!(matches!(save.join().unwrap(), Ok(_)));
@@ -4272,6 +4308,7 @@ mod rev5_tests {
 
     #[test]
     fn notify_rewatches_recreated_managed_directory() {
+        use tine_store::{ChangeKind, EditKind, OpenOptions, Origin, SaveBase, Store, WatchMode};
         let root = crate::test_support::fresh_dir("tine-rewatch-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::create_dir_all(root.join("journals")).unwrap();
@@ -4321,7 +4358,7 @@ mod rev5_tests {
         doc.blocks[0].raw = "saved after rewatch".into();
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &b,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -4343,6 +4380,9 @@ mod rev5_tests {
 
     #[test]
     fn failed_save_external_delete_is_external_and_own_trash_stays_own() {
+        use tine_store::{
+            ChangeKind, Depth, EditKind, Origin, SaveBase, Store, TrashIf, WriteEngine as _,
+        };
         let root = crate::test_support::fresh_dir("tine-delete-origin-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- old A\n").unwrap();
@@ -4358,9 +4398,9 @@ mod rev5_tests {
         let read_b = store.page(&b).unwrap();
         let mut doc = read_a.doc;
         doc.blocks[0].raw = "new A".into();
-        let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
+        let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         tx.save_page(
-            &[crate::EditKind::ReplacePage],
+            &[EditKind::ReplacePage],
             &a,
             SaveBase::Existing(read_a.rev),
             &doc,
@@ -4370,10 +4410,10 @@ mod rev5_tests {
         fs::remove_file(root.join("pages/A.md")).unwrap();
         assert!(matches!(
             host_writer.apply(op),
-            Err(crate::ApplyRefusal::Changed)
+            Err(tine_pagehost::ApplyRefusal::Changed)
         ));
         assert!(host_writer.quiesce_for_tests(Duration::from_secs(20)));
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(Depth::Stamps).unwrap();
         // A hold's retired rows publish a change that names no file.
         let named = || loop {
             let change = changes.try_recv().unwrap().expect("a published change");
@@ -4387,8 +4427,8 @@ mod rev5_tests {
             .files
             .iter()
             .any(|(id, kind, _)| { id == &a.file() && *kind == ChangeKind::Removed }));
-        let mut tx = store.page_plan(Some(crate::EditKind::ReplacePage));
-        tx.trash(&b.file(), read_b.rev, crate::TrashIf::Any);
+        let mut tx = store.page_plan(Some(EditKind::ReplacePage));
+        tx.trash(&b.file(), read_b.rev, TrashIf::Any);
         host_writer.apply(tx.plan().unwrap()).unwrap();
         let trashed = named();
         assert_eq!(trashed.origin, Origin::Own);
@@ -4649,6 +4689,8 @@ mod rev5_tests {
 
     #[test]
     fn oversized_page_refuses_save_and_every_host_plan_writes_nothing() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{EditKind, Refusal, SaveBase, Store, TrashIf, Why, WriteEngine as _};
         let root = crate::test_support::fresh_dir("tine-opaque-page-");
         fs::create_dir_all(root.join("pages")).unwrap();
         let a_path = root.join("pages/A.md");
@@ -4659,32 +4701,32 @@ mod rev5_tests {
         store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let a = PageId::from("pages/A.md");
-        let a_rev = FileRev::from_file(&a_path).unwrap();
+        let a_rev = probes::file_rev_from_file(&a_path).unwrap();
         let doc = store.page(&PageId::from("pages/Small.md")).unwrap().doc;
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &a,
                 SaveBase::Existing(a_rev.clone()),
                 &doc
             ),
-            Err(crate::test_host_writer::SaveRefused::Planned(
-                crate::Why::Refused(crate::Refusal::InvalidTarget(_))
-            ))
+            Err(crate::test_host_writer::SaveRefused::Planned(Why::Refused(
+                Refusal::InvalidTarget(_)
+            )))
         ));
         // A host operation carries staged bytes, and these bytes cannot be staged.
         let moved = FileId::from("pages/Moved.md".to_string());
-        let mut plan = store.page_plan(Some(crate::EditKind::ReplacePage));
+        let mut plan = store.page_plan(Some(EditKind::ReplacePage));
         plan.move_file(&a.file(), a_rev.clone(), &moved, None);
         assert!(matches!(
             plan.plan().unwrap_err(),
-            crate::Why::Refused(crate::Refusal::InvalidTarget(_))
+            Why::Refused(Refusal::InvalidTarget(_))
         ));
-        let mut plan = store.page_plan(Some(crate::EditKind::ReplacePage));
-        plan.trash(&a.file(), a_rev, crate::TrashIf::Any);
+        let mut plan = store.page_plan(Some(EditKind::ReplacePage));
+        plan.trash(&a.file(), a_rev, TrashIf::Any);
         assert!(matches!(
             plan.plan().unwrap_err(),
-            crate::Why::Refused(crate::Refusal::InvalidTarget(_))
+            Why::Refused(Refusal::InvalidTarget(_))
         ));
         assert_eq!(
             fs::metadata(&a_path).unwrap().len(),
@@ -4792,6 +4834,8 @@ mod rev5_tests {
 
     #[test]
     fn whole_graph_reader_completes_during_writer_and_snapshot_publication() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{EditKind, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-d3-noblock-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/Source.md"), "- [[Target]] before\n").unwrap();
@@ -4804,17 +4848,16 @@ mod rev5_tests {
             let mut doc = read.doc;
             doc.blocks[0].raw.push_str(" edited");
             let pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-            let hook = if during_cache_write {
-                &store.graph.cache_publish_pause
+            if during_cache_write {
+                probes::set_cache_publish_pause(&store, Some(Arc::clone(&pause)));
             } else {
-                &store.changes.publish_hooks.pause
-            };
-            *hook.lock().unwrap() = Some(Arc::clone(&pause));
+                probes::set_publish_pause(&store, Some(Arc::clone(&pause)));
+            }
             let writer_store = host_writer.clone();
             let writer_id = id.clone();
             let writer = std::thread::spawn(move || {
                 writer_store.save(
-                    crate::EditKind::ReplacePage,
+                    EditKind::ReplacePage,
                     &writer_id,
                     SaveBase::Existing(read.rev),
                     &doc,
@@ -4834,7 +4877,11 @@ mod rev5_tests {
             });
             let result = receive.recv_timeout(Duration::from_secs(2));
             release_hook(&pause);
-            *hook.lock().unwrap() = None;
+            if during_cache_write {
+                probes::set_cache_publish_pause(&store, None);
+            } else {
+                probes::set_publish_pause(&store, None);
+            }
             assert!(matches!(writer.join().unwrap(), Ok(_)));
             reader.join().unwrap();
             let (count, resolved) = result.expect("reader blocked behind writer publication");
@@ -4847,6 +4894,8 @@ mod rev5_tests {
 
     #[test]
     fn reader_registration_during_publication_neither_waits_nor_goes_stale() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{EditKind, QuerySubscription, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-d3-unlinked-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/Source.md"), "- before\n").unwrap();
@@ -4860,11 +4909,11 @@ mod rev5_tests {
         // Not a mention of Target: only the late registration can fire its key.
         doc.blocks[0].raw.push_str(" edited");
         let pause: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        *store.changes.publish_hooks.pause.lock().unwrap() = Some(Arc::clone(&pause));
+        probes::set_publish_pause(&store, Some(Arc::clone(&pause)));
         let writer_store = host_writer.clone();
         let writer = std::thread::spawn(move || {
             writer_store.save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -4872,7 +4921,7 @@ mod rev5_tests {
         });
         wait_hook(&pause);
         assert!(
-            store.writer.try_lock().is_err(),
+            !probes::writer_try_lock_ok(&store),
             "publication holds the writer"
         );
         let (send, receive) = mpsc::channel();
@@ -4887,7 +4936,7 @@ mod rev5_tests {
             register_store
                 .register_query_subscription(
                     "late-query".into(),
-                    Some(change_summary::QuerySubscription::Query {
+                    Some(QuerySubscription::Query {
                         query,
                         context: Default::default(),
                     }),
@@ -4898,19 +4947,22 @@ mod rev5_tests {
         });
         let registered = receive.recv_timeout(Duration::from_secs(2));
         release_hook(&pause);
-        *store.changes.publish_hooks.pause.lock().unwrap() = None;
+        probes::set_publish_pause(&store, None);
         assert!(matches!(writer.join().unwrap(), Ok(_)));
         register.join().unwrap();
         registered.expect("registration waited behind the writer");
-        let published = store.changes.snapshot.read().unwrap().clone().unwrap();
-        assert!(published.answers.2.fires_text("target"));
-        assert!(published.answers.2.fires_query("late-query"));
+        let (fires_text, fires_query) =
+            probes::published_answers_fire(&store, "target", "late-query");
+        assert!(fires_text);
+        assert!(fires_query);
         store.close();
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn whole_graph_carries_only_unaffected_backlink_memos() {
+        use tine_store::test_host_probes as probes;
+        use tine_store::{EditKind, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-d3-memos-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/A.md"), "- [[Alpha]] original\n").unwrap();
@@ -4927,18 +4979,18 @@ mod rev5_tests {
         doc.blocks[0].raw = "[[Alpha]] edited".into();
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
             )
             .unwrap();
         let fresh = store.whole_graph().unwrap();
-        let before = crate::query::result_dto_constructions();
+        let before = probes::result_dto_constructions();
         assert_eq!(fresh.backlinks("Beta").unwrap().len(), 1);
-        assert_eq!(crate::query::result_dto_constructions(), before);
+        assert_eq!(probes::result_dto_constructions(), before);
         let alpha = fresh.backlinks("Alpha").unwrap();
-        assert!(crate::query::result_dto_constructions() > before);
+        assert!(probes::result_dto_constructions() > before);
         assert_eq!(alpha[0].blocks[0].raw, "[[Alpha]] edited");
         assert_eq!(
             old.backlinks("Alpha").unwrap()[0].blocks[0].raw,
@@ -4952,6 +5004,7 @@ mod rev5_tests {
     fn whole_graph_concurrent_reader_writer_watcher_loop() {
         use std::sync::atomic::AtomicUsize;
         use tine_base::clock::Instant;
+        use tine_store::{Depth, EditKind, InventoryScope, QueryDialect, SaveBase, Store};
         let root = crate::test_support::fresh_dir("tine-d3-loop-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/Writer.md"), "- [[Target]] initial\n").unwrap();
@@ -4974,7 +5027,7 @@ mod rev5_tests {
                     let _ = view.backlinks("Target").unwrap();
                     let _ = view.query("[[Target]]", QueryDialect::Simple).unwrap();
                     let _ = view.resolve(&tine_names::persisted_page("External"));
-                    let _ = view.inventory(crate::InventoryScope::All);
+                    let _ = view.inventory(InventoryScope::All);
                     assert_eq!(view.rev(), rev);
                     assert_eq!(view.corpus(None, false).pages.len(), page_count);
                     reads.fetch_add(1, Ordering::Relaxed);
@@ -4993,7 +5046,7 @@ mod rev5_tests {
                 doc.blocks[0].raw = format!("[[Target]] edit {n}");
                 writer_store
                     .save(
-                        crate::EditKind::ReplacePage,
+                        EditKind::ReplacePage,
                         &id,
                         SaveBase::Existing(read.rev),
                         &doc,
@@ -5009,7 +5062,7 @@ mod rev5_tests {
             let mut n = 0;
             while !watch_stop.load(Ordering::Acquire) {
                 fs::write(&external, format!("- outside {n}\n")).unwrap();
-                watch_store.refresh(crate::Depth::Stamps).unwrap();
+                watch_store.refresh(Depth::Stamps).unwrap();
                 n += 1;
             }
         }));
@@ -5026,11 +5079,11 @@ mod rev5_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    fn view_answers(view: &WholeGraph) -> Vec<(&'static str, String)> {
-        let cancel = Cancel(Arc::new(AtomicBool::new(false)));
+    fn view_answers(view: &tine_store::WholeGraph) -> Vec<(&'static str, String)> {
+        let cancel = tine_store::Cancel::default();
         let query_rows = |dialect| match view.query("[[Target]]", dialect).unwrap() {
-            QueryResult::Simple(rows) => format!("{rows:?}"),
-            QueryResult::Advanced(rows) => format!("{rows:?}"),
+            tine_store::QueryResult::Simple(rows) => format!("{rows:?}"),
+            tine_store::QueryResult::Advanced(rows) => format!("{rows:?}"),
         };
         let resolved = |name| {
             let target = view.resolve(&tine_names::persisted_page(name));
@@ -5044,7 +5097,10 @@ mod rev5_tests {
                 "none".to_owned()
             }
         };
-        let mut assets: Vec<_> = view.referenced_assets().iter().cloned().collect();
+        let mut assets: Vec<_> = tine_store::test_host_probes::view_referenced_assets(&view)
+            .iter()
+            .cloned()
+            .collect();
         assets.sort();
         vec![
             ("rev", format!("{:?}", view.rev())),
@@ -5065,7 +5121,7 @@ mod rev5_tests {
                 "inventory",
                 format!(
                     "{:?}",
-                    view.inventory(crate::InventoryScope::All)
+                    view.inventory(tine_store::InventoryScope::All)
                         .0
                         .iter()
                         .map(|entry| &entry.name)
@@ -5078,14 +5134,17 @@ mod rev5_tests {
             ),
             ("resolve", resolved("New Alias")),
             ("resolve_absent", resolved("A/B")),
-            ("query_simple", query_rows(QueryDialect::Simple)),
-            ("query_advanced", query_rows(QueryDialect::Advanced)),
+            ("query_simple", query_rows(tine_store::QueryDialect::Simple)),
+            (
+                "query_advanced",
+                query_rows(tine_store::QueryDialect::Advanced),
+            ),
             (
                 "search",
                 format!(
                     "{:?}",
                     view.search(
-                        &SearchRequest {
+                        &tine_store::SearchRequest {
                             transliteration: false,
                             text: "Target".into(),
                             within: None,
@@ -5162,7 +5221,10 @@ mod rev5_tests {
             ),
             (
                 "property_facets",
-                format!("{:?}", view.property_facets(FacetPolicy::CompletionKeys)),
+                format!(
+                    "{:?}",
+                    view.property_facets(tine_store::FacetPolicy::CompletionKeys)
+                ),
             ),
             ("templates", format!("{:?}", view.templates())),
             (
@@ -5178,6 +5240,9 @@ mod rev5_tests {
 
     #[test]
     fn whole_graph_view_is_stable_across_external_publication() {
+        use tine_store::{
+            Content, Depth, EditKind, InventoryScope, SaveBase, Store, TxOutcome, WriteEngine as _,
+        };
         let root = crate::test_support::fresh_dir("tine-d3-stability-");
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::write(root.join("pages/Source.md"), "- [[Target]] before\n").unwrap();
@@ -5188,7 +5253,7 @@ mod rev5_tests {
         let original_answers = view_answers(&old);
         let old_corpus = old.corpus(None, false).pages.len();
         let old_backlinks = old.backlinks("Target").unwrap().len();
-        let old_inventory = old.inventory(crate::InventoryScope::All).0.len();
+        let old_inventory = old.inventory(InventoryScope::All).0.len();
         assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
 
         let source = PageId::from("pages/Source.md");
@@ -5197,7 +5262,7 @@ mod rev5_tests {
         doc.blocks[0].raw = "[[Target]] after save".into();
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &source,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -5207,18 +5272,11 @@ mod rev5_tests {
         let fresh_after_save = store.whole_graph().unwrap();
         assert_ne!(view_answers(&fresh_after_save), original_answers);
 
-        let tx = store
-            .transaction(Some(crate::EditKind::ReplacePage))
-            .create(
-                &FileId::from("logseq/config.edn".to_owned()),
-                crate::transaction::Content::Bytes(
-                    b"{:file/name-format :triple-lowbar}\n".to_vec(),
-                ),
-            );
-        assert!(matches!(
-            tx.commit(),
-            crate::transaction::TxOutcome::Committed { .. }
-        ));
+        let tx = store.transaction(Some(EditKind::ReplacePage)).create(
+            &FileId::from("logseq/config.edn".to_owned()),
+            Content::Bytes(b"{:file/name-format :triple-lowbar}\n".to_vec()),
+        );
+        assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
         assert_eq!(view_answers(&old), original_answers);
 
         let alias_page = PageDto {
@@ -5238,7 +5296,7 @@ mod rev5_tests {
         };
         host_writer
             .save(
-                crate::EditKind::ReplacePage,
+                EditKind::ReplacePage,
                 &PageId::from("pages/AliasOwner.md"),
                 SaveBase::CreateNew,
                 &alias_page,
@@ -5247,15 +5305,12 @@ mod rev5_tests {
         assert_eq!(view_answers(&old), original_answers);
 
         fs::write(root.join("pages/Added.md"), "- [[Target]] after\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(Depth::Stamps).unwrap();
         let fresh = store.whole_graph().unwrap();
         assert!(fresh.rev() != old.rev());
         assert_eq!(old.corpus(None, false).pages.len(), old_corpus);
         assert_eq!(old.backlinks("Target").unwrap().len(), old_backlinks);
-        assert_eq!(
-            old.inventory(crate::InventoryScope::All).0.len(),
-            old_inventory
-        );
+        assert_eq!(old.inventory(InventoryScope::All).0.len(), old_inventory);
         assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
         assert!((fresh.resolve(&tine_names::persisted_page("Added"))).is_existing());
         assert!((fresh.resolve(&tine_names::persisted_page("New Alias"))).is_alias());

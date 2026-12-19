@@ -227,17 +227,17 @@ file = "crates/tine-files/src/root_binding.rs"
 fn = "identity"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l9_replaced_root_refuses_creating_save_and_keeps_input"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l9_replaced_root_refuses_creating_save_and_keeps_input"
 oracle = false
 note = "Read-only stat identity on Linux/macOS/iOS, vanish-only metadata on Android, and a short identity open/query on Windows. No held directory descriptor. The census counts Windows OpenOptions without write/create; no mutation or persisted identity."
 mutations = "OpenOptions::new=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::page_sync"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production.rs#ProductionIo::graph_sync"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production.rs#ProductionIo::graph_sync"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host PageSync delegates directory sync to graph_sync, which checks containment and root identity once at the actual sync boundary; the redundant page-path check is removed. Weak durability and final check-to-OS-call identity remain assumptions."
 mutations = ".graph_sync=1"
@@ -734,177 +734,177 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "FileSystem::MoveFileExW=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::custody"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = false
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::create_dir_all_with_sync=1, durability::sync_private_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::custody_markers"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::sync_private_directory=1, remove_present=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::custody_retire"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::sync_private_directory=1, remove_present=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::custody_write"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = ".publish=1, durability::sync_private_directory=1, temp=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::draft_rename"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = ".publish=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::draft_sync"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::sync_private_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::draft_temp"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "temp=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::draft_unlink"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "remove_present=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::graph_directory"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_target"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_target"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = false
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = "DirectoryCreation::new=1, durability::sync_directory_entry=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::page_publish"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_target"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_target"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = ".publish_if=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::page_temp"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_target"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_target"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = ".graph_directory=1, temp=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::quarantine"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = true
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::create_dir_all_with_sync=1, durability::sync_private_directory=2, no_replace::move_file_noreplace=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::trash_move"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_target"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_target"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
-mutations = ".graph_directory=1, model::move_file_noreplace=1"
+mutations = ".graph_directory=1, no_replace::move_file_noreplace=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::sync_graph_directory"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_path"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_path"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = false
 note = "The graph directory sync of graph_launch, graph_sync and source_witnessed (one helper, so tests can plant a per-directory fault); each caller checks the path first. Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = "durability::sync_directory_witness=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "witness_file"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_path"
-test = "crates/tine-store/src/page_host/production_custody_witness_tests.rs#the_witness_fails_when_the_path_names_another_file_afterwards"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_path"
+test = "crates/tine-pagehost/src/page_host/production_custody_witness_tests.rs#the_witness_fails_when_the_path_names_another_file_afterwards"
 oracle = false
 note = "The source witness's file steps (read, fsync, reread on one handle); writes no bytes. Windows opens the handle for write only because its flush needs it. Its one caller, witness_start, checks the path first."
 mutations = ".write=1, OpenOptions::new=1, atomic_file::sync_file_handle=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "ProductionIo::trash_sync"
 domain = "graph"
-guard = "crates/tine-store/src/page_host/production_guard.rs#ProductionIo::check_path"
-test = "crates/tine-store/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
+guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_path"
+test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = true
 note = "Host graph path rechecked at I/O; directory creation is unbounded (A-ROOT-BOUND). Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = "durability::sync_directory_witness=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production_drafts.rs"
 fn = "list"
 domain = "app"
 guard = ""
-test = "crates/tine-store/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
+test = "crates/tine-pagehost/src/page_host/native_conformance_tests.rs#native_committed_scenarios_in_four_profiles"
 oracle = false
 note = "Draft/custody/quarantine namespace in app data; existing phase conformance covers this HostIo method or its helper. Not a graph path."
 mutations = "durability::create_dir_all_with_sync=1, durability::sync_private_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "remove_present"
 domain = "primitive"
 guard = ""
@@ -914,7 +914,7 @@ note = "Shared graph/app-data host helper; containment comes from graph caller c
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "crates/tine-store/src/page_host/production.rs"
+file = "crates/tine-pagehost/src/page_host/production.rs"
 fn = "temp"
 domain = "primitive"
 guard = ""
@@ -1088,7 +1088,7 @@ file = "crates/tine-store/src/store/apply.rs"
 fn = "Writing::land_held"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/page_host/binding_tests.rs#a_journal_file_delivered_on_a_held_path_during_load_names_its_day"
+test = "crates/tine-pagehost/src/page_host/binding_tests.rs#a_journal_file_delivered_on_a_held_path_during_load_names_its_day"
 oracle = false
 note = "Indexes a holder's final observation and publishes the change feed under the store writer."
 mutations = ".publish=1"
@@ -1235,7 +1235,7 @@ mutations = ".create_folder_of=1, .publish=1, move_file_noreplace=2, sync_move_d
 
 [[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
-fn = "PagePlan::complete_case_moves"
+fn = "Writing::complete_case_moves"
 domain = "graph"
 guard = "crates/tine-store/src/model/write_target.rs#Store::own_target"
 test = "crates/tine-store/src/transaction/move_file.rs#a_launch_finishes_a_case_move_left_at_its_temporary_entry"

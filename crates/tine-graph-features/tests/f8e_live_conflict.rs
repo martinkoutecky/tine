@@ -14,7 +14,8 @@ use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict, ABSENT};
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
-use tine_store::{ApplyRefusal, EditKind, FileRev, SaveBase, Store, Why};
+use tine_pagehost::ApplyRefusal;
+use tine_store::{EditKind, FileRev, SaveBase, Store, Why};
 
 const PAGE: &str = "pages/Desk.md";
 const BASE: &str = "- the shared intro line\n- the plan for today\n";

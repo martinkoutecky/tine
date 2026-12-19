@@ -111,7 +111,7 @@ fn a_rename_carries_export_definitions_and_ordinary_queries() {
         ),
     ]);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     pages::rename_or_merge_page(&store, &host, "Project", "Project archive", None, None, &[])
         .unwrap();
     drop(host);

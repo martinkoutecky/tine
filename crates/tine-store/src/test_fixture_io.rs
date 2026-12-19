@@ -3,7 +3,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_names::PageKind;
-use tine_store::{PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::Store;
 
 pub(crate) fn atomic_write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);

@@ -12,13 +12,13 @@ fn assumption_anchors_guards_tests_and_model_hash_exist() {
     // executable transcription and its replay fixtures (not just hash = hash).
     let hash = format!("{:x}", Sha256::digest(model.as_bytes()));
     let transcription =
-        fs::read_to_string(root.join("crates/tine-store/src/page_state/mod.rs")).unwrap();
+        fs::read_to_string(root.join("crates/tine-pagehost/src/page_state/mod.rs")).unwrap();
     assert!(
         transcription.contains(&format!("const MODEL_SHA: &str = \"{hash}\";")),
         "G8: model drift; regenerate and review the transcription/replay evidence"
     );
     let fixture: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(root.join("crates/tine-store/tests/fixtures/s2/scenarios.json"))
+        &fs::read_to_string(root.join("crates/tine-pagehost/tests/fixtures/s2/scenarios.json"))
             .unwrap(),
     )
     .unwrap();
@@ -28,7 +28,7 @@ fn assumption_anchors_guards_tests_and_model_hash_exist() {
     // transcription or Lean proof. Check the actual ITF endpoint fixture.
     let model = fs::read_to_string(root.join("docs/storage-model/quint/storage-s36.qnt")).unwrap();
     let supplement: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(root.join("crates/tine-store/tests/fixtures/s2/s36-policy.json"))
+        &fs::read_to_string(root.join("crates/tine-pagehost/tests/fixtures/s2/s36-policy.json"))
             .unwrap(),
     )
     .unwrap();

@@ -35,24 +35,43 @@ fn proposal(store: &Store, text: &str) -> tine_core::refs::RenameProposal {
 /// Move `pages/Old.md` to `pages/New.md`, carrying a proposal prepared from
 /// `prepared_from` (or none), and return the published bytes.
 fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
-    let (dir, store) = graph(on_disk);
+    use tine_store::transaction::WriteEngine as _;
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    fs::write(dir.path().join("pages/Old.md"), on_disk).unwrap();
+    let store = std::sync::Arc::new(
+        tine_store::Store::open(dir.path(), Default::default())
+            .unwrap()
+            .0,
+    );
     let writer = crate::test_host_writer::HostWriter::start(&store);
-    let from = store.file_id(Area::Pages, "Old.md").unwrap();
-    let to = store.file_id(Area::Pages, "New.md").unwrap();
+    let from = store.file_id(tine_store::Area::Pages, "Old.md").unwrap();
+    let to = store.file_id(tine_store::Area::Pages, "New.md").unwrap();
     let rev = store.read(&from, None).unwrap().1;
-    let mut tx = store.page_plan(Some(EditKind::RenamePage));
+    let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
+    let renames = tine_store::RenameMap(vec![("Old".into(), "New".into())]);
     match prepared_from {
         Some(text) => {
-            let renames = map();
-            let prepared = MoveRewrite::Prepared {
+            let keyed = std::collections::HashMap::from([(
+                tine_names::page_key("Old").into_string(),
+                "New".into(),
+            )]);
+            let p = tine_core::refs::rename_proposal(
+                text,
+                false,
+                &keyed,
+                store.config().file_name_format,
+            )
+            .unwrap();
+            let prepared = tine_store::MoveRewrite::Prepared {
                 renames: std::sync::Arc::new(renames),
                 old: text.to_owned(),
-                proposal: proposal(&store, text),
+                proposal: p,
                 format: store.config().file_name_format,
             };
             tx.move_file(&from, rev, &to, prepared)
         }
-        None => tx.move_file(&from, rev, &to, Some(&map())),
+        None => tx.move_file(&from, rev, &to, Some(&renames)),
     };
     writer.apply(tx.plan().unwrap()).unwrap();
     assert!(!dir.path().join("pages/Old.md").exists());

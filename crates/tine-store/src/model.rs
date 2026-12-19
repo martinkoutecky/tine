@@ -5,7 +5,7 @@
 
 mod active_pages;
 mod backlink_membership;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) use backlink_membership::ONE_PANEL_SOURCE_VISITS;
 mod checkpoint_state;
 mod collapse_only;
@@ -51,7 +51,7 @@ mod transaction_publish;
 use page_identity::effective_page_name;
 // Conceptual model conformance (census Q2): the harness runs the launch
 // walk's provisional names against the answered ones.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) use derived::{BUILD_FOLD_INDEX_BYTES, BUILD_LOCK_PROBES, BUILD_LOCK_TIME};
 pub(crate) use page_identity::configured_hidden;
 #[cfg(test)]
@@ -233,10 +233,9 @@ pub(crate) fn read_parse_input_in<'a>(
         return text;
     }
     let (bytes, _) = read_parse_bytes_in(source, path)?;
-    validate_parse_bytes_for_path(&bytes, path)?;
-    String::from_utf8(bytes)
-        .map(std::borrow::Cow::Owned)
-        .map_err(|_| not_utf8())
+    Ok(std::borrow::Cow::Owned(
+        validate_parse_text(&bytes, path)?.to_owned(),
+    ))
 }
 
 /// The bytes of `path` in `source`, and its length when it was opened.
@@ -265,7 +264,7 @@ pub(crate) fn read_parse_bytes(path: &Path) -> io::Result<Vec<u8>> {
     read_parse_bytes_observed(path).map(|(bytes, _)| bytes)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     pub(crate) static READ_PARSE_BYTES_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
 }
@@ -277,7 +276,8 @@ pub(crate) fn read_parse_bytes_observed(path: &Path) -> io::Result<(Vec<u8>, fs:
     read_parse_open_file(&mut input)
 }
 
-pub(crate) fn read_parse_open_file(input: &mut fs::File) -> io::Result<(Vec<u8>, fs::Metadata)> {
+/// Bounded parse-input read of an already-opened page file.
+pub fn read_parse_open_file(input: &mut fs::File) -> io::Result<(Vec<u8>, fs::Metadata)> {
     let metadata = input.metadata()?;
     let bytes = read_parse_reader(input, metadata.len())?;
     Ok((bytes, metadata))
@@ -292,7 +292,7 @@ fn read_parse_reader(input: &mut (impl Read + ?Sized), len: u64) -> io::Result<V
             ParseInputTooLarge { len },
         ));
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     READ_PARSE_BYTES_HOOK.with(|hook| {
         if let Some(deliver) = hook.borrow_mut().take() {
             deliver();
@@ -321,34 +321,9 @@ pub(crate) fn validate_parse_bytes_for_path(bytes: &[u8], path: &Path) -> io::Re
 
 /// The parse-input checks of `bytes` as the file at `path`, and its text.
 pub(crate) fn validate_parse_text<'a>(bytes: &'a [u8], path: &Path) -> io::Result<&'a str> {
-    validate_parse_bytes_format(bytes, Format::from_path(path) == Format::Org)
-}
-
-fn validate_parse_bytes_format(bytes: &[u8], org: bool) -> io::Result<&str> {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::parse_input_check();
-    if bytes.len() as u64 > PARSE_INPUT_MAX_BYTES {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            ParseInputTooLarge {
-                len: bytes.len() as u64,
-            },
-        ));
-    }
-    let text = std::str::from_utf8(bytes).map_err(|_| not_utf8())?;
-    if !parse_input_depth_within_limit(text) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "outline nesting exceeds 128 levels",
-        ));
-    }
-    if org && !tine_text::org::headline_levels_within_limit(text, PARSE_INPUT_MAX_DEPTH) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "Org headline nesting exceeds 128 levels",
-        ));
-    }
-    Ok(text)
+    crate::parsed_text::admit_bytes_format(bytes, Format::from_path(path))
 }
 
 pub(crate) fn dto_depth_within_limit(page: &PageDto) -> bool {
@@ -365,6 +340,7 @@ pub(crate) fn dto_depth_within_limit(page: &PageDto) -> bool {
 /// Whether source text stays within the 128-level parser and renderer depth
 /// ceiling. Literal regions and paired inline delimiters are handled before
 /// counting outline levels. Pure O(source length), with no failure mode.
+#[cfg(any(test, feature = "test-faults"))]
 pub fn parse_input_depth_within_limit(input: &str) -> bool {
     tine_text::parse_depth::within_limit(input, PARSE_INPUT_MAX_DEPTH)
 }
@@ -500,9 +476,7 @@ pub(crate) fn collect_document_asset_refs(doc: &Document, names: &mut HashSet<St
 pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) -> io::Result<()> {
     let mut input = fs::File::open(path)?;
     let (bytes, before) = read_parse_open_file(&mut input)?;
-    validate_parse_bytes_for_path(&bytes, path)?;
-    let content = std::str::from_utf8(&bytes)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    let content = validate_parse_text(&bytes, path)?;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let (doc, _) = parse_page(Format::from_path(path), content, false);
         collect_document_asset_refs(&doc, names);
@@ -514,10 +488,10 @@ pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) 
     // delivery can also shorten/grow/change it while reading or parsing.
     // Check after analysis, without trusting length + mtime or caching strays.
     let current = fs::File::open(path)?;
-    let stamp = crate::watch::stamp_from_metadata(&before);
+    let stamp = crate::watch::Stamp::from_metadata(&before);
     let unchanged = |metadata: &fs::Metadata| {
         stamp.as_ref().is_some_and(|before| {
-            crate::watch::stamp_from_metadata(metadata)
+            crate::watch::Stamp::from_metadata(metadata)
                 .is_some_and(|after| before.same_metadata(&after))
         })
     };
@@ -535,18 +509,43 @@ pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) 
     Ok(())
 }
 
-/// Whether `bytes`, read as the page file at `path`, hold a block with id
-/// `id` (STEP3 §8, Q2: a published block-reference target).
-pub(crate) fn bytes_hold_block_id(path: &Path, bytes: &[u8], id: &str) -> bool {
-    let Ok(content) = std::str::from_utf8(bytes) else {
-        return false;
-    };
-    let mut found = false;
-    let (doc, _) = parse_page(Format::from_path(path), content, false);
-    SnapshotBlockIndex::for_each_block_id(&doc, |block| {
-        found |= block == id;
-    });
-    found
+impl crate::host_seam::HostStore<'_> {
+    /// Whether `bytes` for `page` parse as containing block `id`.
+    pub fn bytes_hold_block_id(&self, page: &tine_names::PageId, bytes: &[u8], id: &str) -> bool {
+        let Ok(content) = std::str::from_utf8(bytes) else {
+            return false;
+        };
+        let mut found = false;
+        let path = self.0.graph.root.join(page.as_str());
+        let (doc, _) = parse_page(Format::from_path(&path), content, false);
+        SnapshotBlockIndex::for_each_block_id(&doc, |block| found |= block == id);
+        found
+    }
+
+    /// Parse and project `bytes` for `page` into a `PageDto` for window mail.
+    pub fn page_dto_for_bytes(
+        &self,
+        page: &tine_names::PageId,
+        bytes: &[u8],
+    ) -> io::Result<Option<PageDto>> {
+        self.0
+            .graph
+            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes)
+            .map(|read| read.map(|(doc, _)| doc))
+    }
+
+    /// Record a host page write (`Some(bytes)`) or deletion (`None`) for VCS marker tracking.
+    pub fn note_page(&self, page: &tine_names::PageId, bytes: Option<&[u8]>) {
+        let path = self.0.graph.root.join(page.as_str());
+        match bytes {
+            Some(bytes) => {
+                if let Ok(text) = std::str::from_utf8(bytes) {
+                    self.0.graph.note_self_write(&path, content_rev(text));
+                }
+            }
+            None => self.0.graph.note_self_write(&path, "<tx-deleted>".into()),
+        }
+    }
 }
 
 pub(crate) struct Graph {
@@ -572,24 +571,24 @@ pub(crate) struct Graph {
     /// Launch/diff/save timings and load-pass accounting behind `Store::diagnostics`.
     pub(crate) diag: crate::launch_diag::DiagRecorder,
     pub(crate) storage_diag: Arc<tine_files::storage_diag::StorageCounters>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) cache_publish_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
     /// Between a name discovery's authority decision and its record.
     #[cfg(test)]
     pub(crate) discovery_record_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
     /// In a listing's certify, between its disk rows' authority and its
     /// owners' rows.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) certify_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) warm_after_first_page_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) warm_after_install_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
     /// In a whole-cache install, after its unlocked work, before the cache
     /// lock and its race checks.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) install_lock_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) discovery_walk_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
     #[cfg(test)]
     pub(crate) rebuild_before_build_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
@@ -597,9 +596,9 @@ pub(crate) struct Graph {
     pub(crate) rebuild_names_captured_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
     #[cfg(test)]
     pub(crate) rebuild_after_publish_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) cold_cache_reconcile_pause: std::sync::Mutex<Option<crate::store::TestPause>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) warm_passes: std::sync::atomic::AtomicUsize,
     #[cfg(test)]
     pub(crate) fail_sync_read_once: std::sync::atomic::AtomicBool,
@@ -625,7 +624,7 @@ pub(crate) struct Graph {
     /// another path (an on-demand build), which falls back to a baseline walk.
     launch_observations: std::sync::Mutex<Option<LaunchObservations>>,
     /// What the graph walks listed under a displaced name, for the page host.
-    launch_displaced: page_identity::LaunchDisplaced,
+    pub(crate) launch_displaced: page_identity::LaunchDisplaced,
     /// When this graph was opened. A file the launch pass finds written since
     /// then may already have been read by a client (`Store::page` works while
     /// loading), so the Ready publication announces it (`LaunchObservations`).
@@ -669,9 +668,9 @@ pub(crate) struct ReadSnapshot {
     list: Arc<EntryList>,
     active_list: std::sync::OnceLock<Arc<Vec<PageEntry>>>,
     observed_mtimes: Arc<SharedMap<String, std::time::SystemTime>>,
-    explicit_index: SnapshotExplicitIndex,
-    reference_candidate_index: RwLock<SnapshotReferenceCandidateIndex>,
-    cache_generation: u64,
+    pub(crate) explicit_index: SnapshotExplicitIndex,
+    pub(crate) reference_candidate_index: RwLock<SnapshotReferenceCandidateIndex>,
+    pub(crate) cache_generation: u64,
     // Lazy indexes carry per-file deltas; old views build their own copy.
     block_index: std::sync::OnceLock<SnapshotBlockIndex>,
     alias_index: std::sync::OnceLock<SnapshotPageDerivedIndex>,
@@ -706,7 +705,7 @@ pub(crate) struct ReadSnapshot {
     // The graph owns supplemental keys; completion close releases them.
     pub(crate) completion_name_keys: CompletionSessions,
     pub(crate) completion_rank: crate::query_plan::completion::CompletionCache,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) name_cache_work: usize,
     #[cfg(test)]
     block_full_builds: std::sync::atomic::AtomicUsize,
@@ -720,7 +719,7 @@ pub(crate) type NameKeyMap = SharedMap<String, Arc<crate::transliteration::NameK
 /// mutant in `build_name_keys`. A page name, not a thread-local: the host
 /// publishes off the saving thread, and other tests in this binary must not
 /// see the mutant.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) const REWALK_NAME_OWNERS_PAGE: &str = "rewalk-owners-mutant";
 
 impl ReadSnapshot {
@@ -738,7 +737,7 @@ impl ReadSnapshot {
         // collect-then-filter produced.
         // The cost guard counts at the primitive: every document this
         // enumeration visits and every name it yields (re-review F4).
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         let work = std::cell::Cell::new(0usize);
         let config = self.config.clone();
         let names = |page: &PageEntry, doc: &Document| -> std::collections::BTreeSet<String> {
@@ -751,13 +750,13 @@ impl ReadSnapshot {
                     names.insert(key);
                 }
             });
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             work.set(work.get() + 1 + names.len());
             names
         };
         let mut delta: std::collections::BTreeMap<String, isize> = Default::default();
         if let Some(old) = old {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             if changed_paths
                 .iter()
                 .any(|path| path.contains(REWALK_NAME_OWNERS_PAGE))
@@ -797,7 +796,7 @@ impl ReadSnapshot {
                 }
             }
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         {
             self.name_cache_work += work.get();
         }
@@ -1162,7 +1161,7 @@ impl ReadSnapshot {
                 &completion_name_keys,
             ),
             completion_name_keys,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             name_cache_work: 0,
             #[cfg(test)]
             block_full_builds: std::sync::atomic::AtomicUsize::new(block_full_builds),
@@ -1366,7 +1365,7 @@ impl ReadSnapshot {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn query_memo_len(&self) -> usize {
         self.memos.query.len()
     }
@@ -1581,7 +1580,7 @@ impl ReadSnapshot {
 /// Read-only inputs consumed by graph evaluators. Disk and mutation helpers
 /// remain on `Graph`; a published generation supplies these answers directly.
 impl ReadSnapshot {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn page_aliases(&self) -> Vec<(String, String)> {
         self.page_aliases_with_owners()
             .into_iter()
@@ -1834,7 +1833,7 @@ impl ReadSnapshot {
     }
 
     /// Every slot the block index lists for `uuid`, ascending (index oracle).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn block_owner_slots(&self, uuid: &str) -> Vec<usize> {
         self.block_owner_page(uuid, true);
         self.block_index
@@ -2061,7 +2060,7 @@ fn reference_signatures(entry: &PageEntry, doc: &Document) -> Arc<Vec<BlockSigna
             add_blocks(out, &block.children);
         }
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     index_probe::test_row_fault(&entry.path);
     let is_org = Format::from_path(&entry.path) == Format::Org;
     // Slot 0 covers both pre-blocks (the header and the preamble's prose,
@@ -2085,14 +2084,14 @@ fn reference_signatures(entry: &PageEntry, doc: &Document) -> Arc<Vec<BlockSigna
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-struct SnapshotReferenceCandidateIndex {
+pub(crate) struct SnapshotReferenceCandidateIndex {
     signatures: SharedMap<usize, Arc<Vec<BlockSignature>>>,
     // The cache's own `Pages::positions`; a loaded checkpoint re-shares it.
     #[serde(skip)]
     positions: Arc<SharedMap<String, usize>>,
     page_count: usize,
-    complete: bool,
-    generation: u64,
+    pub(crate) complete: bool,
+    pub(crate) generation: u64,
 }
 
 impl SnapshotReferenceCandidateIndex {
@@ -2270,12 +2269,13 @@ impl SnapshotPageDerivedIndex {
 mod explicit_index;
 #[cfg(test)]
 use explicit_index::names_absent_from;
-use explicit_index::SnapshotExplicitIndex;
+pub(crate) use explicit_index::SnapshotExplicitIndex;
 
 pub(crate) struct ReferenceCandidatePages {
     pub pages: Vec<(PageEntry, Arc<Document>)>,
     /// Whether the candidate index narrowed the pages; when it did, the
     /// pages already are the referrers (`Store::explicit_referrers`).
+    #[allow(dead_code)]
     pub indexed: bool,
     /// The graph's page count when the request ran (test probe).
     #[cfg(test)]
@@ -2666,7 +2666,7 @@ impl Graph {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     fn test_read_snapshot(&self) -> ReadSnapshot {
         self.with_pages(|_| ());
         ReadSnapshot::capture(
@@ -2906,19 +2906,19 @@ impl Graph {
             live_config: RwLock::new(None),
             live_journal_format: RwLock::new(None),
             diag: crate::launch_diag::DiagRecorder::new(),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             cache_publish_pause: std::sync::Mutex::new(None),
             #[cfg(test)]
             discovery_record_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             certify_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             warm_after_first_page_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             warm_after_install_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             install_lock_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             discovery_walk_pause: std::sync::Mutex::new(None),
             #[cfg(test)]
             rebuild_before_build_pause: std::sync::Mutex::new(None),
@@ -2926,9 +2926,9 @@ impl Graph {
             rebuild_names_captured_pause: std::sync::Mutex::new(None),
             #[cfg(test)]
             rebuild_after_publish_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             cold_cache_reconcile_pause: std::sync::Mutex::new(None),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             warm_passes: std::sync::atomic::AtomicUsize::new(0),
             #[cfg(test)]
             fail_sync_read_once: std::sync::atomic::AtomicBool::new(false),
@@ -3228,15 +3228,15 @@ impl Graph {
         self.find_claimants(name, kind).into_iter().next()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     fn page_aliases(&self) -> Vec<(String, String)> {
         self.test_read_snapshot().page_aliases()
     }
 
     /// Load a page by name; returns `None` if it doesn't exist on disk. Falls
     /// back to alias resolution (`alias::`) for named pages.
-    #[cfg(test)]
-    pub fn load_named(&self, name: &str, kind: PageKind) -> io::Result<Option<PageDto>> {
+    #[cfg(any(test, feature = "test-faults"))]
+    pub(crate) fn load_named(&self, name: &str, kind: PageKind) -> io::Result<Option<PageDto>> {
         // A file that vanished between listing and load (external delete) reports
         // NotFound from load_page — map it to "no page" rather than an error, so
         // the page is treated as absent (never resurrected) and the get_page
@@ -3272,7 +3272,7 @@ impl Graph {
     /// missing, unreadable, oversized or invalid-UTF-8 files return I/O errors.
     /// Reconciliation may mutate cache state and report a parser error. Cost at
     /// least O(page bytes), plus cache reconciliation on a warm cache.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn load_page(&self, entry: &PageEntry) -> io::Result<PageDto> {
         self.load_observed_page(entry).map(|(doc, _)| doc)
     }
@@ -3360,18 +3360,6 @@ impl Graph {
         Ok(self
             .entry_for_path_in(abs, Some(&content))
             .map(|entry| (Self::dto_of(&entry, &content), entry.date_key)))
-    }
-
-    /// The DTO of `bytes` as the page file at `abs`, as a read of that file
-    /// would give it: the page host's mail carries its buffers this way
-    /// (STEP3 §3.2). None when `abs` is no page path.
-    pub(crate) fn page_dto_for_bytes(
-        &self,
-        abs: &Path,
-        bytes: &[u8],
-    ) -> io::Result<Option<PageDto>> {
-        self.page_dto_and_day(abs, bytes)
-            .map(|read| read.map(|(doc, _)| doc))
     }
 
     pub(crate) fn page_dto_and_day(
@@ -3896,12 +3884,9 @@ impl Graph {
             return Ok(Withdrawal::Missing);
         }
         self.write_target(file, path)?;
-        let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
-        let trash = self.ensure_write_target(&trash)?;
-        let name = path.file_name().and_then(|value| value.to_str());
-        let prefix = format!("{}__{reason}__", trash_stamp());
-        let leaf = tine_files::atomic_file::prefixed_name(&prefix, name.unwrap_or("file"));
-        let staged = trash.below(leaf);
+        let copy = trash_file(file.as_str(), reason);
+        let staged = self.ensure_write_target(&self.root.join(copy.as_str()))?;
+        let trash = staged.parent().expect("trash dir").to_path_buf();
         self.create_folder_of(&staged)?;
         match move_file_noreplace(path, &staged) {
             Ok(()) => {}
@@ -3998,10 +3983,7 @@ impl Graph {
             };
             return SyncFileResult::ReadFailed(io::Error::new(kind, reason));
         }
-        let content = match validate_parse_bytes_for_path(&bytes, path).and_then(|()| {
-            String::from_utf8(bytes)
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
-        }) {
+        let content = match validate_parse_text(&bytes, path) {
             Ok(content) => content,
             Err(error) => return SyncFileResult::ReadFailed(error),
         };
@@ -4011,7 +3993,7 @@ impl Graph {
         }
         // The watcher consumes the self-write marker (one-shot) so the map stays
         // bounded to in-flight writes.
-        match self.sync_file_content(path, &content, true) {
+        match self.sync_file_content(path, content, true) {
             Ok(_entry) => SyncFileResult::Reconciled(
                 rev,
                 #[cfg(test)]
@@ -4104,7 +4086,7 @@ impl Graph {
         let (mut newdoc, _) = parse_page(Format::from_path(path), content, false);
         match self.kept_row(path, &newdoc) {
             None => {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
                 // A builder can install between the look above and this
                 // bump; if it did, continue to cache_upsert below. Otherwise
@@ -4162,16 +4144,6 @@ impl Graph {
     ) -> io::Result<(Vec<u8>, Document)> {
         unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing))
             .map(|(content, doc)| (content.into_bytes(), doc))
-    }
-
-    pub(crate) fn transaction_note_page(&self, path: &Path, bytes: &[u8]) {
-        if let Ok(text) = std::str::from_utf8(bytes) {
-            self.note_self_write(path, content_rev(text));
-        }
-    }
-
-    pub(crate) fn transaction_note_delete(&self, path: &Path) {
-        self.note_self_write(path, "<tx-deleted>".into());
     }
 
     pub(crate) fn transaction_clear_page_marker(&self, path: &Path) {
@@ -4377,11 +4349,11 @@ fn page_cache_worker_count() -> usize {
     workers
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) const TEST_PAGE_PARSE_PANIC_SENTINEL: &str = "__TINE_TEST_PAGE_PARSE_PANIC__";
 /// Persistent read failure for a claimant retried through cold and sync paths.
 /// Separate from the cold-only marker used to test successful host release.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) const TEST_EXTERNAL_SYNC_PARSE_PANIC_SENTINEL: &str =
     "__TINE_TEST_EXTERNAL_SYNC_PARSE_PANIC__";
 /// Test-only: a page holding this text panics the rename path's own-title
@@ -4398,7 +4370,7 @@ pub const TEST_RENAME_WRITER_BUG_SENTINEL: &str = "TineTestRenameWriterBug";
 /// Test-only: graph roots whose next whole-graph explicit-reference index
 /// build (not an incremental update) panics, so a test can fail exactly the
 /// full rebuild a Settings rescan publishes (`publish_rebuilt`).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) static TEST_FULL_INDEX_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 /// Test-only: a block containing this panics in a graph-wide index build
@@ -4406,11 +4378,12 @@ pub(crate) static TEST_FULL_INDEX_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
 #[cfg(any(test, feature = "test-faults"))]
 pub(crate) const TEST_INDEX_PANIC_SENTINEL: &str = "__TINE_TEST_INDEX_PANIC__";
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
 pub(crate) static GRAPH_LIST_CALLS: std::cell::Cell<usize> = std::cell::Cell::new(0);
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) static GRAPH_PREAMBLE_READS: std::cell::Cell<usize> = std::cell::Cell::new(0);
+    #[cfg(test)]
     static CACHE_LINEAR_SCAN_STEPS: std::cell::Cell<usize> = std::cell::Cell::new(0);
 }
 
@@ -4551,24 +4524,70 @@ pub(crate) enum TrashEntryKind {
     Other,
 }
 
-impl TrashEntryKind {
-    fn dir_name(self) -> Option<&'static str> {
-        match self {
-            TrashEntryKind::Asset => Some("assets"),
-            TrashEntryKind::Page => Some("pages"),
-            TrashEntryKind::Journal => Some("journals"),
-            TrashEntryKind::Conflict => Some("conflicts"),
-            TrashEntryKind::Other => None,
-        }
-    }
-}
+/// Single trash destination owner (D-20261218-TRL): flat OG Logseq `logseq/.recycle/`.
+pub(crate) const TRASH_REL: &str = "logseq/.recycle";
+pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
+const LEGACY_TRASH_BUCKETS: [&str; 5] = ["assets", "pages", "journals", "conflicts", "other"];
+const LEGACY_ASSET_EXTS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp", "tif", "tiff", "heic", "heif",
+    "pdf", "mp4", "mov", "m4v", "webm", "mkv", "avi", "mp3", "wav", "m4a", "ogg", "flac", "aac",
+    "opus", "txt", "csv", "tsv", "json", "yaml", "yml", "zip", "tar", "gz", "tgz", "7z", "rar",
+    "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf",
+];
 
 pub(crate) fn trash_root(root: &Path) -> PathBuf {
-    root.join("logseq").join(".tine-trash")
+    root.join(TRASH_REL)
 }
 
-fn typed_trash_dir(root: &Path, kind: TrashEntryKind) -> PathBuf {
-    trash_root(root).join(kind.dir_name().unwrap_or("other"))
+pub(crate) fn trash_roots(root: &Path) -> [(PathBuf, bool); 2] {
+    [
+        (trash_root(root), true),
+        (root.join(LEGACY_TRASH_REL), false),
+    ]
+}
+
+pub(crate) fn is_trash_rel(rel: &str) -> bool {
+    rel.starts_with("logseq/.recycle/")
+        || rel == "logseq/.recycle"
+        || rel.starts_with("logseq/.tine-trash/")
+        || rel == "logseq/.tine-trash"
+}
+
+pub(crate) fn trash_payload(rel: &str, prefix: &str) -> String {
+    tine_files::atomic_file::prefixed_name(prefix, &rel.replace(['/', '\\'], "_"))
+}
+
+pub(crate) fn trash_file(rel: &str, tag: &str) -> FileId {
+    let prefix = if tag.is_empty() {
+        format!("{}__", trash_stamp())
+    } else {
+        format!("{}__{tag}__", trash_stamp())
+    };
+    FileId::from(format!("{TRASH_REL}/{}", trash_payload(rel, &prefix)))
+}
+
+/// Resolve a host custody payload under `root`:
+/// - `.recycle/<leaf>` -> `logseq/.recycle/<leaf>` (current flat recycle layout)
+/// - `<bucket>/<leaf>` -> `logseq/.tine-trash/<bucket>/<leaf>` (typed bucket)
+/// - `<leaf>` -> `logseq/.tine-trash/pages/<leaf>` (legacy pre-upgrade bare marker)
+pub(crate) fn host_trash_path(root: &Path, payload: &str) -> Option<PathBuf> {
+    use std::path::Component::Normal;
+    let mut parts = Path::new(payload).components();
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(Normal(b)), Some(Normal(leaf)), None) if b == ".recycle" => {
+            Some(trash_root(root).join(leaf))
+        }
+        (Some(Normal(b)), Some(Normal(leaf)), None)
+            if b.to_str()
+                .is_some_and(|b| LEGACY_TRASH_BUCKETS.contains(&b)) =>
+        {
+            Some(root.join(LEGACY_TRASH_REL).join(b).join(leaf))
+        }
+        (Some(Normal(leaf)), None, None) => {
+            Some(root.join(LEGACY_TRASH_REL).join("pages").join(leaf))
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn trash_dir_kind(path: &Path) -> Option<TrashEntryKind> {
@@ -4581,23 +4600,38 @@ pub(crate) fn trash_dir_kind(path: &Path) -> Option<TrashEntryKind> {
     }
 }
 
-/// A flat (pre-typed-directory) trash entry keeps only its file name, so a
-/// journal is recognised by the graph's one date answerer: the stem is its
-/// day's own file name ([`JournalFormat::is_canonical_stem`]).
+/// Classify a file in flat `logseq/.recycle/` (`flat_recycle = true`) or in
+/// pre-upgrade `logseq/.tine-trash/` (`flat_recycle = false`).
+///
+/// In `logseq/.recycle/`, only Tine-stamped `<stamp>__assets_<name>` entries
+/// passing [`legacy_name_is_asset`] count as purgeable assets; OG Logseq's own
+/// unstamped `.recycle` entries, text, extensionless files, unknown types, and
+/// `pages/` files never purge. A journal is recognised by the graph's one date
+/// answerer ([`JournalFormat::is_canonical_stem`]).
 pub(crate) fn classify_legacy_trash_entry(
     path: &Path,
     ft: fs::FileType,
     format: &JournalFormat,
+    flat_recycle: bool,
 ) -> TrashEntryKind {
-    if !ft.is_file() {
-        return TrashEntryKind::Other;
-    }
-    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+    let Some(name) = ft.is_file().then(|| path.file_name()?.to_str()).flatten() else {
         return TrashEntryKind::Other;
     };
-    let original = legacy_trash_original_name(name);
+    let (tine_stamped, original) = match name.split_once("__") {
+        Some((p, rest)) => (
+            !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit() || b == b'-'),
+            rest,
+        ),
+        None => (false, name),
+    };
     let original_path = Path::new(original);
-    if path_is_sync_conflict(original_path) {
+    // A tagged recovery copy (`<stamp>__<tag>__<path>`, `trash_file` with a tag such as
+    // `markers`, `tx-old`, `tx-undo`, `respell`): a flattened path always has a `_`.
+    let tagged = tine_stamped
+        && original
+            .split_once("__")
+            .is_some_and(|(tag, _)| !tag.is_empty() && !tag.contains('_'));
+    if tagged || path_is_sync_conflict(original_path) {
         return TrashEntryKind::Conflict;
     }
     let ext = original_path
@@ -4605,89 +4639,38 @@ pub(crate) fn classify_legacy_trash_entry(
         .and_then(|s| s.to_str())
         .map(|s| s.to_ascii_lowercase());
     if matches!(ext.as_deref(), Some("md" | "markdown" | "org")) {
-        return original_path
+        let stem = original_path
             .file_stem()
             .and_then(|s| s.to_str())
-            .filter(|stem| format.is_canonical_stem(stem))
-            .map(|_| TrashEntryKind::Journal)
-            .unwrap_or(TrashEntryKind::Page);
+            .map(|s| s.strip_prefix("journals_").unwrap_or(s));
+        return if stem.is_some_and(|s| format.is_canonical_stem(s)) {
+            TrashEntryKind::Journal
+        } else {
+            TrashEntryKind::Page
+        };
     }
-    if legacy_name_is_asset(original) {
+    let asset = if flat_recycle {
+        tine_stamped
+            && original
+                .strip_prefix("assets_")
+                .is_some_and(legacy_name_is_asset)
+    } else {
+        legacy_name_is_asset(original)
+    };
+    if asset {
         TrashEntryKind::Asset
     } else {
         TrashEntryKind::Other
     }
 }
 
-fn legacy_trash_original_name(name: &str) -> &str {
-    name.split_once("__")
-        .map(|(_, original)| original)
-        .unwrap_or(name)
-}
-
 fn legacy_name_is_asset(name: &str) -> bool {
-    if name.starts_with('.') || name.contains('/') || name.contains('\\') || name.ends_with(".edn")
-    {
-        return false;
-    }
-    let Some(ext) = Path::new(name)
-        .extension()
-        .and_then(|s| s.to_str())
-        .map(|s| s.to_ascii_lowercase())
-    else {
-        return false;
-    };
-    matches!(
-        ext.as_str(),
-        "png"
-            | "jpg"
-            | "jpeg"
-            | "gif"
-            | "webp"
-            | "avif"
-            | "svg"
-            | "bmp"
-            | "tif"
-            | "tiff"
-            | "heic"
-            | "heif"
-            | "pdf"
-            | "mp4"
-            | "mov"
-            | "m4v"
-            | "webm"
-            | "mkv"
-            | "avi"
-            | "mp3"
-            | "wav"
-            | "m4a"
-            | "ogg"
-            | "flac"
-            | "aac"
-            | "opus"
-            | "txt"
-            | "csv"
-            | "tsv"
-            | "json"
-            | "yaml"
-            | "yml"
-            | "zip"
-            | "tar"
-            | "gz"
-            | "tgz"
-            | "7z"
-            | "rar"
-            | "doc"
-            | "docx"
-            | "xls"
-            | "xlsx"
-            | "ppt"
-            | "pptx"
-            | "odt"
-            | "ods"
-            | "odp"
-            | "rtf"
-    )
+    !name.starts_with('.')
+        && !name.contains(['/', '\\'])
+        && Path::new(name)
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| LEGACY_ASSET_EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 pub(crate) fn trash_stamp() -> String {
@@ -5041,7 +5024,7 @@ mod tests {
         store: &std::sync::Arc<tine_store::Store>,
         name: &str,
         expected_path: Option<&str>,
-    ) -> io::Result<tine_store::PageOperation> {
+    ) -> io::Result<tine_pagehost::PageOperation> {
         let (operation, published) =
             crate::test_fixture_io::delete(store, name, PageKind::Page, expected_path)?;
         assert_ne!(published, Some(false), "a pending delete must publish");
@@ -5626,12 +5609,31 @@ mod tests {
         }
     }
 
-    fn save_model_page(
-        store: &std::sync::Arc<crate::store::Store>,
-        name: &str,
-        edit: impl FnOnce(&mut PageDto),
-    ) {
-        let host_writer = crate::test_host_writer::HostWriter::start(store);
+    fn save_model_id(store: &crate::Store, id: &tine_names::PageId, doc: &PageDto) {
+        let path = store.graph.root.join(id.as_str());
+        let old = fs::read(&path).unwrap();
+        let (bytes, parsed) = store
+            .host_seam()
+            .serialize_host_input(&id.file(), doc, Some(&old))
+            .unwrap();
+        fs::write(&path, &bytes).unwrap();
+        let stamp = crate::watch::Stamp::of_path(&path);
+        let writing = store.writing();
+        writing.hold_current(id.as_str().to_owned());
+        writing
+            .land_held(
+                id.as_str(),
+                id.file(),
+                Some(Arc::from(bytes.as_slice())),
+                Some(Some(&parsed)),
+                stamp,
+                None,
+            )
+            .unwrap();
+        writing.release(Some(id.as_str()));
+    }
+
+    fn save_model_page(store: &crate::Store, name: &str, edit: impl FnOnce(&mut PageDto)) {
         let id = store
             .whole_graph()
             .unwrap()
@@ -5641,15 +5643,7 @@ mod tests {
             .clone();
         let mut read = store.page(&id).unwrap();
         edit(&mut read.doc);
-        assert!(matches!(
-            host_writer.save(
-                crate::EditKind::ReplacePage,
-                &id,
-                crate::store::SaveBase::Existing(read.rev),
-                &read.doc
-            ),
-            Ok(_)
-        ));
+        save_model_id(store, &id, &read.doc);
     }
 
     #[test]
@@ -5759,6 +5753,7 @@ mod tests {
 
     #[test]
     fn reference_candidate_index_tracks_every_cache_seam_and_falls_back_safely() {
+        use tine_store::test_host_probes as probes;
         let dir = scratch("reference-candidate-index");
         fs::write(
             dir.join("pages/Target.md"),
@@ -5769,49 +5764,21 @@ mod tests {
         fs::write(&source_path, "- [[Alias]] and plain Target\n").unwrap();
         fs::write(dir.join("pages/Irrelevant.md"), "- unrelated\n").unwrap();
         let (store, _, _) =
-            crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
+            tine_store::Store::open(&dir, tine_store::OpenOptions::default()).unwrap();
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let mut snapshot = published_snapshot(&store);
 
         let names = vec![
             tine_names::page_key("Target").into_string(),
             tine_names::page_key("Alias").into_string(),
         ];
-        let explicit = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
-        assert!(explicit.indexed);
-        assert!(candidate_paths(&explicit).contains(&"pages/Source.md".to_string()));
-        assert!(explicit.pages.len() < explicit.full_page_count);
-        let plain = snapshot.reference_candidate_pages(&names, ReferenceKind::Plain);
-        assert!(plain.indexed);
-        assert!(candidate_paths(&plain).contains(&"pages/Source.md".to_string()));
-        // Non-ASCII names are filtered too (GH #623): the block signatures key
-        // on the matcher's own folding, so "Café" prunes the unrelated pages.
-        let unicode = snapshot.reference_candidate_pages(
-            &[tine_names::page_key("Café").into_string()],
-            ReferenceKind::Plain,
-        );
-        assert!(unicode.indexed);
-        assert!(unicode.pages.len() < unicode.full_page_count);
-        // A name with no key at all (a lone combining mark) cannot be
-        // filtered: every page stays a candidate.
-        let unfilterable =
-            snapshot.reference_candidate_pages(&["\u{301}".to_string()], ReferenceKind::Plain);
-        assert!(unfilterable.indexed);
-        assert_eq!(unfilterable.pages.len(), unfilterable.full_page_count);
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        probes::view_assert_reference_candidates(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
+            true,
+            true,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
 
         // Normal save/cache-upsert removes both projections without rebuilding
         // the graph cache.
@@ -5826,139 +5793,63 @@ mod tests {
         source.doc.blocks[0].raw = "nothing here".into();
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &source_id,
-                crate::store::SaveBase::Existing(source.rev),
+                tine_store::SaveBase::Existing(source.rev),
                 &source.doc,
             ),
             Ok(_)
         ));
-        snapshot = published_snapshot(&store);
-        assert!(!candidate_paths(
-            &snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit)
-        )
-        .contains(&"pages/Source.md".to_string()));
-        assert!(!candidate_paths(
-            &snapshot.reference_candidate_pages(&names, ReferenceKind::Plain)
-        )
-        .contains(&"pages/Source.md".to_string()));
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        probes::view_assert_reference_candidates(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
+            false,
+            false,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
 
         // Watcher-equivalent physical replace is an upsert at the same seam.
         fs::write(&source_path, "- [[Target]] plus Target\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         assert!(host_writer.quiesce_for_tests(std::time::Duration::from_secs(20)));
-        snapshot = published_snapshot(&store);
-        assert!(candidate_paths(
-            &snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit)
-        )
-        .contains(&"pages/Source.md".to_string()));
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        probes::view_assert_reference_candidates(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
+            true,
+            false,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
 
         fs::remove_file(&source_path).unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
-        snapshot = published_snapshot(&store);
-        let after_delete = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
-        assert!(after_delete.indexed);
-        assert!(!candidate_paths(&after_delete).contains(&"pages/Source.md".to_string()));
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        probes::view_assert_reference_candidates(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
+            false,
+            false,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
 
         // A broad invalidation reconstructs from the new physical page set.
         fs::write(&source_path, "- [[Alias]] and Target again\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
-        snapshot = published_snapshot(&store);
-        assert!(candidate_paths(
-            &snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit)
-        )
-        .contains(&"pages/Source.md".to_string()));
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        probes::view_assert_reference_candidates(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
+            true,
+            false,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
 
         fs::write(dir.join("pages/Created.md"), "- [[Target]] and Target\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
-        snapshot = published_snapshot(&store);
-        let after_create = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
-        assert!(after_create.indexed);
-        assert!(candidate_paths(&after_create).contains(&"pages/Created.md".to_string()));
-        assert_indexed_reference_results_equal_full_scan(&snapshot, "Target");
-
-        // Deliberate incompleteness can never narrow the authority set.
-        snapshot.reference_candidate_index.write().unwrap().complete = false;
-        let fallback = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
-        assert!(!fallback.indexed);
-        assert_eq!(fallback.pages.len(), fallback.full_page_count);
-        assert_eq!(fallback.full_page_count, 4);
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        probes::view_assert_reference_candidates_created_and_fallback(
+            &store.whole_graph().unwrap(),
             "Target",
             &names,
-            ReferenceKind::Explicit,
         );
-        assert_reference_candidates_equal_full_scan(
-            snapshot.as_ref(),
-            "Target",
-            &names,
-            ReferenceKind::Plain,
-        );
-
-        let current_generation = snapshot.cache_generation;
-        {
-            let mut guard = snapshot.reference_candidate_index.write().unwrap();
-            let index = &mut *guard;
-            index.complete = true;
-            index.generation = current_generation.saturating_sub(1);
-        }
-        let stale_fallback = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
-        assert!(!stale_fallback.indexed);
-        assert_eq!(stale_fallback.pages.len(), stale_fallback.full_page_count);
-
+        drop(host_writer);
+        store.close();
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -6266,7 +6157,7 @@ mod tests {
         assert!(store.page(&id).is_ok());
         assert_eq!(
             delete(&store, "Gone", Some(id.as_str())).unwrap(),
-            tine_store::PageOperation::Applied
+            tine_pagehost::PageOperation::Applied
         );
         assert!(
             store.page(&id).is_err(),
@@ -7553,7 +7444,7 @@ mod tests {
         // Trash one → it moves out of assets/ into the recoverable trash.
         tine_ops::assets::trash_asset(&store, "stray.png").unwrap();
         assert!(!assets.join("stray.png").exists());
-        assert!(dir.join("logseq").join(".tine-trash").exists());
+        assert!(dir.join("logseq").join(".recycle").exists());
         // A name with a separator is refused (can't escape assets/).
         assert!(tine_ops::assets::trash_asset(&store, "../pages/P.md").is_err());
         let _ = fs::remove_dir_all(&dir);
@@ -7652,28 +7543,40 @@ mod tests {
     #[test]
     fn purge_asset_trash_keeps_legacy_trashed_pages() {
         let dir = scratch("empty-trash-keeps-pages");
-        let trash = dir.join("logseq").join(".tine-trash");
+        let trash = dir.join("logseq").join(".recycle");
         fs::create_dir_all(&trash).unwrap();
-        let asset = trash.join("123-0__unused.png");
-        let page = trash.join("123-1__Recovered Page.md");
+        let asset = trash.join("123-0__assets_unused.png");
+        let page = trash.join("123-1__pages_Recovered Page.md");
+        let assets_note = trash.join("123-2__assets_Note.md");
+        let pages_txt = trash.join("123-3__pages_notes.txt");
         fs::write(&asset, b"img").unwrap();
         fs::write(&page, b"- recovered page\n").unwrap();
+        fs::write(&assets_note, b"- note under assets\n").unwrap();
+        fs::write(&pages_txt, b"plain text under pages\n").unwrap();
 
         let store = crate::store::Store::open(&dir, Default::default())
             .unwrap()
             .0;
         let stats = store.trash_stats().unwrap();
         assert_eq!(stats[0], (crate::store::TrashKind::Asset, 1, 3));
-        assert_eq!(stats[1].1, 1, "legacy page trash is protected-counted");
+        assert_eq!(stats[1].1, 2, "page and assets/*.md are protected-counted");
         assert_eq!(store.purge_asset_trash().unwrap(), (1, 3));
         assert!(
             !asset.exists(),
             "legacy asset trash entry should be deleted"
         );
         assert!(page.exists(), "legacy page trash entry must survive");
+        assert!(
+            assets_note.exists(),
+            "assets/*.md text file must survive purge"
+        );
+        assert!(
+            pages_txt.exists(),
+            "pages/*.txt non-assets file must survive purge"
+        );
         let stats = store.trash_stats().unwrap();
         assert_eq!(stats[0].1, 0, "asset trash should be empty");
-        assert_eq!(stats[1].1, 1, "page trash should still be counted");
+        assert_eq!(stats[1].1, 2, "page trash should still be counted");
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -7692,7 +7595,7 @@ mod tests {
             fs::write(path, b"- x\n").unwrap();
         }
         let kind = |path: &Path, format: &JournalFormat| {
-            classify_legacy_trash_entry(path, fs::metadata(path).unwrap().file_type(), format)
+            classify_legacy_trash_entry(path, fs::metadata(path).unwrap().file_type(), format, true)
         };
         let configured = JournalFormat::new(Some("dd-MM-yyyy"), None);
         assert_eq!(kind(&custom, &configured), TrashEntryKind::Journal);
@@ -7728,7 +7631,7 @@ mod tests {
     #[test]
     fn purge_asset_trash_keeps_all_protected_kinds() {
         let dir = scratch("purge-trash-kinds");
-        let trash = dir.join("logseq/.tine-trash");
+        let trash = dir.join("logseq/.tine-trash"); // develop's typed buckets
         let entries = [
             ("pages/1__Page.md", b"page".as_slice()),
             ("journals/2__2026_09_25.md", b"journal".as_slice()),
@@ -7737,7 +7640,7 @@ mod tests {
                 b"conflict".as_slice(),
             ),
             ("assets/4__image.png", b"asset".as_slice()),
-            ("5__old-image.png", b"legacy".as_slice()),
+            ("5__assets_old-image.png", b"legacy".as_slice()),
         ];
         for (name, bytes) in entries {
             let path = trash.join(name);
@@ -7764,7 +7667,7 @@ mod tests {
         }
         for name in [
             "assets/4__image.png",
-            "5__old-image.png",
+            "5__assets_old-image.png",
             "assets/6__folder",
         ] {
             assert!(!trash.join(name).exists(), "{name} was purged");
@@ -7774,6 +7677,191 @@ mod tests {
         assert_eq!(stats[1].1, 1);
         assert_eq!(stats[2].1, 1);
         assert_eq!(stats[3].1, 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// F3 (mutant M4): "Empty asset trash" in `logseq/.recycle/` purges only
+    /// Tine-stamped `assets_*` files passing `legacy_name_is_asset`; text,
+    /// extensionless files, unknown types, Logseq's own recycle entries, and
+    /// Tine's trashed `assets/` text/sidecars are never purged.
+    #[test]
+    fn tagged_recovery_copies_count_as_conflicts_not_pages() {
+        // review 97ce0c8e9 F1: marker saves, transaction pre-images and respell
+        // leftovers (`trash_file` with a tag) are recovery copies, as develop's bucket.
+        let dir = scratch("trash-tagged-conflict");
+        let file = dir.join("f");
+        fs::write(&file, b"x").unwrap();
+        let ft = fs::metadata(&file).unwrap().file_type();
+        let format = JournalFormat::default();
+        for (name, kind) in [
+            (
+                "1700000000-1__markers__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-2__tx-old__pages_X.md", TrashEntryKind::Conflict),
+            (
+                "1700000000-3__tx-undo__journals_2026_01_01.md",
+                TrashEntryKind::Conflict,
+            ),
+            (
+                "1700000000-4__respell__pages_X.md",
+                TrashEntryKind::Conflict,
+            ),
+            ("1700000000-5__pages_a__b.md", TrashEntryKind::Page),
+            ("1700000000-6__pages_X.md", TrashEntryKind::Page),
+        ] {
+            assert_eq!(
+                classify_legacy_trash_entry(&dir.join(name), ft, &format, true),
+                kind,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn purge_asset_trash_recycle_keeps_text_extensionless_unknown_logseq_and_assets_text() {
+        let dir = scratch("purge-recycle-f3");
+        let recycle = dir.join("logseq/.recycle");
+        fs::create_dir_all(&recycle).unwrap();
+        let purged = [("1700000000-0__assets_photo.png", b"png!".as_slice())];
+        let kept = [
+            // text under pages (M4 + markdown/org)
+            ("1700000000-1__pages_notes.txt", b"pages txt".as_slice()),
+            ("1700000000-2__pages_Note.md", b"- page\n".as_slice()),
+            ("1700000000-3__pages_Note.org", b"* page\n".as_slice()),
+            // extensionless under assets
+            ("1700000000-4__assets_notes", b"no ext".as_slice()),
+            // unknown types under assets
+            ("1700000000-5__assets_drawing.excalidraw", b"{}".as_slice()),
+            ("1700000000-6__assets_blob.bin", b"\x00\x01".as_slice()),
+            // Logseq's own recycle entries (no Tine stamp prefix)
+            ("assets_photo.png", b"logseq png".as_slice()),
+            ("assets_drawing.excalidraw", b"logseq draw".as_slice()),
+            ("assets_notes", b"logseq noext".as_slice()),
+            ("assets_a__assets_b.png", b"logseq dunder".as_slice()),
+            // Tine's trashed assets/ text, sidecar, and sync conflict
+            ("1700000000-7__assets_Note.md", b"- asset md\n".as_slice()),
+            ("1700000000-8__assets_Note.org", b"* asset org\n".as_slice()),
+            ("1700000000-9__assets_sidecar.edn", b"{:a 1}".as_slice()),
+            (
+                "1700000000-10__assets_photo.sync-conflict-20260101-120000-ABCDEFG.png",
+                b"conflict".as_slice(),
+            ),
+        ];
+        for (name, bytes) in purged.iter().chain(kept.iter()) {
+            fs::write(recycle.join(name), bytes).unwrap();
+        }
+        // A folder inside the flat `.recycle` is no bucket (check-pagehost2-trash F1).
+        let foreign = [
+            recycle.join("assets/user.png"),
+            recycle.join("assets/sub/Note.md"),
+        ];
+        for path in &foreign {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"user").unwrap();
+        }
+        let store = crate::store::Store::open(&dir, Default::default())
+            .unwrap()
+            .0;
+        assert_eq!(
+            store.trash_stats().unwrap()[0],
+            (crate::store::TrashKind::Asset, 1, 4)
+        );
+        assert_eq!(store.purge_asset_trash().unwrap(), (1, 4));
+        for (name, _) in &purged {
+            assert!(!recycle.join(name).exists(), "{name} should be purged");
+        }
+        for (name, _) in &kept {
+            assert!(recycle.join(name).exists(), "{name} must never be purged");
+        }
+        for path in &foreign {
+            assert!(path.exists(), "{} must never be purged", path.display());
+        }
+        assert_eq!(store.trash_stats().unwrap()[0].1, 0);
+        store.close();
+        drop(store);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// F2: a graph holding both pre-upgrade `logseq/.tine-trash/` and new
+    /// `logseq/.recycle/` counts both in `trash_stats()`, reclaims allowed
+    /// assets from both under the F3 rule, and moves no files between them.
+    #[test]
+    fn trash_stats_and_purge_cover_both_recycle_and_legacy_tine_trash() {
+        let dir = scratch("trash-both-folders");
+        let legacy = dir.join("logseq/.tine-trash");
+        let recycle = dir.join("logseq/.recycle");
+        let legacy_purged = [
+            ("assets/1__old.png", b"old!".as_slice()),
+            ("2__loose-old.pdf", b"pdf12".as_slice()),
+        ];
+        let legacy_kept = [
+            ("assets/3__Note.md", b"- old assets md\n".as_slice()),
+            ("assets/4__notes", b"noext".as_slice()),
+            ("assets/5__draw.excalidraw", b"draw".as_slice()),
+            ("pages/6__OldPage.md", b"- old page\n".as_slice()),
+            ("journals/7__2026_09_25.md", b"- old journal\n".as_slice()),
+            (
+                "conflicts/8__Old.sync-conflict-20260101-120000-ABCDEFG.md",
+                b"- old conflict\n".as_slice(),
+            ),
+            ("9__loose-unknown.excalidraw", b"unknown".as_slice()),
+        ];
+        let recycle_purged = [("1700000000-0__assets_new.png", b"new123".as_slice())];
+        let recycle_kept = [
+            ("1700000000-1__pages_NewPage.md", b"- new page\n".as_slice()),
+            (
+                "1700000000-2__journals_2026_09_26.md",
+                b"- new journal\n".as_slice(),
+            ),
+            ("assets_logseq.png", b"logseq".as_slice()),
+        ];
+        for (name, bytes) in legacy_purged.iter().chain(legacy_kept.iter()) {
+            let path = legacy.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+        fs::create_dir_all(&recycle).unwrap();
+        for (name, bytes) in recycle_purged.iter().chain(recycle_kept.iter()) {
+            fs::write(recycle.join(name), bytes).unwrap();
+        }
+        let store = crate::store::Store::open(&dir, Default::default())
+            .unwrap()
+            .0;
+        let stats = store.trash_stats().unwrap();
+        // Assets: old.png (4) + loose-old.pdf (5) + new.png (6) = 3 files, 15 bytes
+        assert_eq!(stats[0], (crate::store::TrashKind::Asset, 3, 15));
+        // Pages: assets/3__Note.md + pages/6__OldPage.md + 1700000000-1__pages_NewPage.md = 3
+        assert_eq!(stats[1].1, 3, "pages across both folders: {stats:?}");
+        // Journals: journals/7__2026_09_25.md + 1700000000-2__journals_2026_09_26.md = 2
+        assert_eq!(stats[2].1, 2, "journals across both folders: {stats:?}");
+        // Conflicts: conflicts/8__Old.sync-conflict-... = 1
+        assert_eq!(stats[3].1, 1, "conflicts across both folders: {stats:?}");
+        // Legacy/other: assets/4__notes + assets/5__draw.excalidraw + 9__loose-unknown.excalidraw + assets_logseq.png = 4
+        assert_eq!(stats[4].1, 4, "other across both folders: {stats:?}");
+
+        assert_eq!(store.purge_asset_trash().unwrap(), (3, 15));
+        for (name, _) in &legacy_purged {
+            assert!(!legacy.join(name).exists(), "legacy {name} purged");
+        }
+        for (name, _) in &recycle_purged {
+            assert!(!recycle.join(name).exists(), "recycle {name} purged");
+        }
+        for (name, _) in &legacy_kept {
+            assert!(
+                legacy.join(name).exists(),
+                "legacy {name} stays in .tine-trash (never moved or purged)"
+            );
+        }
+        for (name, _) in &recycle_kept {
+            assert!(
+                recycle.join(name).exists(),
+                "recycle {name} stays in .recycle"
+            );
+        }
+        assert_eq!(store.trash_stats().unwrap()[0].1, 0);
+        store.close();
+        drop(store);
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -10502,17 +10590,18 @@ mod tests {
         // The core regression for #21: editing a stray saved by its own id must
         // write the stray file, NOT be re-resolved by name onto the canonical one.
         let dir = dup_day_graph("savepinned");
-        let store = loaded_store(&dir);
-        let store = std::sync::Arc::new(store);
+        let store =
+            std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let id = tine_names::PageId::from("journals/Friday, 26-06-2026.org");
         let read = store.page(&id).unwrap();
         let mut stray = read.doc;
         stray.blocks[0].raw = "stray body edited".into();
         let rev = match host_writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
-            crate::SaveBase::Existing(read.rev),
+            tine_store::SaveBase::Existing(read.rev),
             &stray,
         ) {
             Ok(rev) => rev,
@@ -10520,7 +10609,7 @@ mod tests {
         };
         assert_eq!(
             rev,
-            crate::FileRev::from_bytes(
+            tine_store::FileRev::from_bytes(
                 &fs::read(dir.join("journals").join("Friday, 26-06-2026.org")).unwrap()
             )
         );
@@ -10536,20 +10625,22 @@ mod tests {
         );
         // And name-resolution still serves the canonical (the stray didn't poison
         // the (kind,name) cache slot).
-        let by_name = store
-            .graph
-            .load_named("Friday, 26-06-2026", PageKind::Journal)
-            .unwrap()
-            .unwrap();
-        assert_eq!(by_name.blocks[0].raw, "canonical body");
+        let by_name = tine_store::test_host_probes::load_named_first_raw(
+            &store,
+            "Friday, 26-06-2026",
+            PageKind::Journal,
+        )
+        .unwrap();
+        assert_eq!(by_name, "canonical body");
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn save_rejects_pinned_path_that_escapes_the_graph() {
         let dir = dup_day_graph("savebadpath");
-        let store = loaded_store(&dir);
-        let store = std::sync::Arc::new(store);
+        let store =
+            std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let read = store
             .page(&tine_names::PageId::from("journals/Friday, 26-06-2026.org"))
@@ -10558,13 +10649,13 @@ mod tests {
         assert!(
             matches!(
                 host_writer.save(
-                    crate::EditKind::ReplacePage,
+                    tine_store::EditKind::ReplacePage,
                     &bad,
-                    crate::SaveBase::Existing(read.rev),
+                    tine_store::SaveBase::Existing(read.rev),
                     &read.doc
                 ),
                 Err(crate::test_host_writer::SaveRefused::Planned(
-                    crate::Why::Refused(crate::Refusal::InvalidTarget(_))
+                    tine_store::Why::Refused(tine_store::Refusal::InvalidTarget(_))
                 ))
             ),
             "save must refuse an out-of-graph path"
@@ -10635,8 +10726,9 @@ mod tests {
             "- before\n",
         )
         .unwrap();
-        let store = loaded_store(&dir);
-        let store = std::sync::Arc::new(store);
+        let store =
+            std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let id = store
             .whole_graph()
@@ -10651,9 +10743,9 @@ mod tests {
         dto.blocks[0].raw = "after".into();
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &id,
-                crate::SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &dto
             ),
             Ok(_)
@@ -10687,8 +10779,9 @@ mod tests {
             "- before b\n",
         )
         .unwrap();
-        let store = loaded_store(&dir);
-        let store = std::sync::Arc::new(store);
+        let store =
+            std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
 
         let a_id = tine_names::PageId::from("pages/client-a/foo.md");
@@ -10705,18 +10798,18 @@ mod tests {
         b_doc.blocks[0].raw = "after b".into();
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &a_id,
-                crate::SaveBase::Existing(a.rev),
+                tine_store::SaveBase::Existing(a.rev),
                 &a_doc
             ),
             Ok(_)
         ));
         assert!(matches!(
             host_writer.save(
-                crate::EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &b_id,
-                crate::SaveBase::Existing(b.rev),
+                tine_store::SaveBase::Existing(b.rev),
                 &b_doc
             ),
             Ok(_)
@@ -10752,8 +10845,6 @@ mod tests {
         fs::write(&nested, "- nested original sentinel\n").unwrap();
 
         let store = loaded_store(&dir);
-        let store = std::sync::Arc::new(store);
-        let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let g = &store.graph;
         assert!(g.warm_cache_cancellable(|| false));
         let logical_winner = g
@@ -10776,15 +10867,7 @@ mod tests {
         let read = store.page(&non_winner_id).unwrap();
         let mut non_winner = read.doc;
         non_winner.blocks[0].raw = "nested saved sentinel".into();
-        assert!(matches!(
-            host_writer.save(
-                crate::EditKind::ReplacePage,
-                &non_winner_id,
-                crate::SaveBase::Existing(read.rev),
-                &non_winner
-            ),
-            Ok(_)
-        ));
+        save_model_id(&store, &non_winner_id, &non_winner);
 
         assert_eq!(
             g.find_entry("Exact Storage Twin", PageKind::Page)
@@ -11015,7 +11098,7 @@ mod tests {
             std::sync::Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
 
         let stale = delete(&store, "Twin", Some("pages/client-b/Twin.md")).unwrap();
-        assert_eq!(stale, tine_store::PageOperation::Stale);
+        assert_eq!(stale, tine_pagehost::PageOperation::Stale);
         assert_eq!(fs::read_to_string(&a).unwrap(), "- client a\n");
 
         fs::write(&b, "- client b\n").unwrap();
@@ -11111,7 +11194,7 @@ mod tests {
             "stray trashed"
         );
         // Recoverable, not hard-deleted.
-        let trash = dir.join("logseq").join(".tine-trash");
+        let trash = dir.join("logseq").join(".recycle");
         let kept = fs::read_dir(&trash).unwrap().flatten().count();
         assert_eq!(kept, 1, "stray sits in the recoverable trash");
         drop(host);
@@ -11200,7 +11283,7 @@ mod fail_read_rollback_tests {
             .err()
             .expect("comparison must fail");
         assert!(
-            error.to_string().contains(".tine-trash"),
+            error.to_string().contains(".recycle"),
             "I-2/I-9: failed restore must preserve recovery evidence: {error}"
         );
         assert!(error.to_string().contains("comparison failed"));

@@ -970,8 +970,32 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "host-chosen app-data file location (OS hand-off)",
         ),
         (
-            "page_host::PageHost::start",
-            "host-chosen app-data crash-draft location (OS hand-off)",
+            "host_seam::HostStore::sweep_launch_displaced",
+            "host lookup callback matches recovered page paths during launch sweep",
+        ),
+        (
+            "host_seam::host_trash_path",
+            "resolved trash target path handed to tine-pagehost physical I/O",
+        ),
+        (
+            "model::WriteTarget::bound",
+            "tine-pagehost constructs a checked OS write target under BoundDirectory",
+        ),
+        (
+            "model::WriteTarget::into_path",
+            "checked OS path hand-off for tine-pagehost atomic file writes",
+        ),
+        (
+            "root_binding::BoundDirectory::write_target",
+            "OS path containment check producing WriteTarget for tine-pagehost",
+        ),
+        (
+            "watch::Stamp::of_path",
+            "OS metadata stamp of a host-held file path",
+        ),
+        (
+            "watch::directory_identity",
+            "OS directory identity for tine-pagehost custody witness chains",
         ),
         (
             "store::OpenError::NotAFolder",
@@ -1196,6 +1220,238 @@ fn surface_items_have_a_production_caller_or_are_gated_oracles() {
     );
 }
 
+/// AST visitor checking whether a non-test production module outside
+/// `tine-pagehost` and `tine-store` names `host_seam`, `HostStore`, or any
+/// `HostStore` method / `host_seam` free function.
+struct HostSeamGuard<'a> {
+    host_store_methods: &'a BTreeSet<String>,
+    seam_fns: &'a BTreeSet<String>,
+    hits: Vec<String>,
+    file: String,
+}
+
+impl HostSeamGuard<'_> {
+    fn check_tokens(&mut self, tokens: &proc_macro2::TokenStream) {
+        for tree in tokens.clone() {
+            match tree {
+                proc_macro2::TokenTree::Ident(i) => {
+                    let s = i.to_string();
+                    if s == "host_seam"
+                        || s == "HostStore"
+                        || self.host_store_methods.contains(&s)
+                        || self.seam_fns.contains(&s)
+                    {
+                        self.hits.push(format!("{}: macro token `{s}`", self.file));
+                    }
+                }
+                proc_macro2::TokenTree::Group(g) => self.check_tokens(&g.stream()),
+                _ => {}
+            }
+        }
+    }
+}
+
+impl<'ast> syn::visit::Visit<'ast> for HostSeamGuard<'_> {
+    fn visit_item_fn(&mut self, i: &'ast syn::ItemFn) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_fn(self, i);
+        }
+    }
+    fn visit_item_impl(&mut self, i: &'ast syn::ItemImpl) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_impl(self, i);
+        }
+    }
+    fn visit_item_mod(&mut self, i: &'ast syn::ItemMod) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_mod(self, i);
+        }
+    }
+    fn visit_item_const(&mut self, i: &'ast syn::ItemConst) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_const(self, i);
+        }
+    }
+    fn visit_item_static(&mut self, i: &'ast syn::ItemStatic) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_static(self, i);
+        }
+    }
+    fn visit_item_trait(&mut self, i: &'ast syn::ItemTrait) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_trait(self, i);
+        }
+    }
+    fn visit_item_struct(&mut self, i: &'ast syn::ItemStruct) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_struct(self, i);
+        }
+    }
+    fn visit_item_enum(&mut self, i: &'ast syn::ItemEnum) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_enum(self, i);
+        }
+    }
+    fn visit_item_type(&mut self, i: &'ast syn::ItemType) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_type(self, i);
+        }
+    }
+    fn visit_item_use(&mut self, i: &'ast syn::ItemUse) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_item_use(self, i);
+        }
+    }
+    fn visit_impl_item_fn(&mut self, i: &'ast syn::ImplItemFn) {
+        if !is_cfg_test(&i.attrs) {
+            syn::visit::visit_impl_item_fn(self, i);
+        }
+    }
+    fn visit_stmt(&mut self, i: &'ast syn::Stmt) {
+        let attrs: &[Attribute] = match i {
+            syn::Stmt::Local(l) => &l.attrs,
+            syn::Stmt::Macro(m) => &m.attrs,
+            _ => &[],
+        };
+        if !is_cfg_test(attrs) {
+            syn::visit::visit_stmt(self, i);
+        }
+    }
+    fn visit_use_path(&mut self, i: &'ast syn::UsePath) {
+        let s = i.ident.to_string();
+        if s == "host_seam" || s == "HostStore" {
+            self.hits.push(format!("{}: use path `{s}`", self.file));
+        }
+        syn::visit::visit_use_path(self, i);
+    }
+    fn visit_use_name(&mut self, i: &'ast syn::UseName) {
+        let s = i.ident.to_string();
+        if s == "host_seam" || s == "HostStore" || self.seam_fns.contains(&s) {
+            self.hits.push(format!("{}: use `{s}`", self.file));
+        }
+    }
+    fn visit_use_rename(&mut self, i: &'ast syn::UseRename) {
+        let s = i.ident.to_string();
+        if s == "host_seam" || s == "HostStore" || self.seam_fns.contains(&s) {
+            self.hits.push(format!("{}: use rename `{s}`", self.file));
+        }
+    }
+    fn visit_expr_method_call(&mut self, i: &'ast syn::ExprMethodCall) {
+        let s = i.method.to_string();
+        if s == "host_seam" || self.host_store_methods.contains(&s) {
+            self.hits
+                .push(format!("{}: method call `.{s}(..)`", self.file));
+        }
+        syn::visit::visit_expr_method_call(self, i);
+    }
+    fn visit_path(&mut self, i: &'ast syn::Path) {
+        for segment in &i.segments {
+            let s = segment.ident.to_string();
+            if s == "host_seam" || s == "HostStore" {
+                self.hits.push(format!("{}: path segment `{s}`", self.file));
+            }
+        }
+        if i.segments.len() >= 2 {
+            if let Some(last) = i.segments.last() {
+                let s = last.ident.to_string();
+                if self.host_store_methods.contains(&s) || self.seam_fns.contains(&s) {
+                    self.hits
+                        .push(format!("{}: qualified path `..::{s}`", self.file));
+                }
+            }
+        }
+        syn::visit::visit_path(self, i);
+    }
+    fn visit_macro(&mut self, i: &'ast syn::Macro) {
+        self.check_tokens(&i.tokens);
+    }
+}
+
+/// S5: `tine_store::host_seam` and `HostStore` methods are a private seam
+/// between `tine-store` and `tine-pagehost`. No other crate's production code
+/// may name `host_seam`, `HostStore`, or any `HostStore` method.
+#[test]
+fn host_seam_is_only_called_by_pagehost() {
+    let _integration_guard = crate::integration_lock();
+    let store = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let src = store.join("src");
+    let workspace = store.parent().unwrap().parent().unwrap();
+    let items = surface(&src).items;
+    let host_store_methods: BTreeSet<String> = items
+        .iter()
+        .filter_map(|e| {
+            let rest = e.strip_prefix("fn ")?;
+            let (_, method) = rest.split_once("::HostStore::")?;
+            Some(method.to_owned())
+        })
+        .collect();
+    let seam_fns: BTreeSet<String> = items
+        .iter()
+        .filter_map(|e| {
+            let rest = e.strip_prefix("fn host_seam::")?;
+            (!rest.contains("::")).then(|| rest.to_owned())
+        })
+        .collect();
+    assert!(
+        !host_store_methods.is_empty(),
+        "expected HostStore methods on tine-store surface"
+    );
+
+    let mut roots = vec![
+        workspace.join("src-tauri/src/lib.rs"),
+        workspace.join("src-tauri/src/main.rs"),
+    ];
+    for entry in std::fs::read_dir(workspace.join("crates")).unwrap() {
+        let dir = entry.unwrap().path();
+        let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if matches!(name, "tine-store" | "tine-pagehost") {
+            continue;
+        }
+        for candidate in ["src/lib.rs", "src/main.rs"] {
+            let root = dir.join(candidate);
+            if root.is_file() {
+                roots.push(root);
+            }
+        }
+    }
+    for entry in std::fs::read_dir(store.join("src/bin")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            roots.push(path);
+        }
+    }
+
+    let mut hits = Vec::new();
+    for root in roots {
+        let root_label = root
+            .strip_prefix(workspace)
+            .unwrap_or(&root)
+            .display()
+            .to_string();
+        let (modules, _) = walk_from(&root, root.parent().unwrap());
+        for m in modules {
+            let mut guard = HostSeamGuard {
+                host_store_methods: &host_store_methods,
+                seam_fns: &seam_fns,
+                hits: Vec::new(),
+                file: format!("{root_label}::{}", m.key),
+            };
+            for item in &m.items {
+                if matches!(item, Item::Mod(_)) {
+                    continue;
+                }
+                syn::visit::Visit::visit_item(&mut guard, item);
+            }
+            hits.extend(guard.hits);
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "tine-store S5: only tine-pagehost (and tine-store itself / tests) may call \
+         host_seam or HostStore methods:\n{hits:#?}"
+    );
+}
+
 /// Words that promise cache, load or readiness state (rule 5).
 fn state_words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
@@ -1283,10 +1539,6 @@ fn no_cache_or_readiness_state_on_the_surface() {
 
 /// Docs that mention cache/readiness vocabulary without exposing that state.
 const RULE5_DOCS: &[(&str, &str)] = &[
-    (
-        "struct page_host::PageHost",
-        "names the window generation every command carries, a protocol field; nothing answers it",
-    ),
     (
         "fn store::Store::diagnostics",
         "the diagnostics dump reports internal build state by design; no caller branches on it",

@@ -16,9 +16,9 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Target};
+use tine_pagehost::{ApplyRefusal, HostReadError};
 use tine_store::{
-    feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
-    StoreError, WholeGraph, Why,
+    feature_refusal, EditKind, HostExpected, Input, Refusal, SaveBase, StoreError, WholeGraph, Why,
 };
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
@@ -197,20 +197,13 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
             "the write applied, then a later edit replaced it before it was saved",
             json!(true),
         ),
-        ApplyRefusal::SpellingIncomplete => with_page(
+        ApplyRefusal::SpellingIncomplete | ApplyRefusal::Uncertain => with_page(
             "uncertain",
-            "the file name may already be changed; the text change is not confirmed. Save or discard pending edits, then rename again to the intended name. If the page already shows that name, check its text before retrying",
+            tine_pagehost::host_write::spelling_incomplete(&refusal).unwrap_or(
+                "no answer from the page host in time; the write may still complete. Read the page before retrying",
+            ),
             Value::Null,
         ),
-        ApplyRefusal::Uncertain => {
-            let mut body = ErrorBody::new(
-                "uncertain",
-                "no answer from the page host in time; the write may still complete. Read the page before retrying",
-                false,
-            );
-            body.detail = Some(json!({ "admitted": Value::Null, "page": page.as_str() }));
-            body
-        }
     }
 }
 

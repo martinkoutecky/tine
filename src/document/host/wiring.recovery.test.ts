@@ -18,7 +18,7 @@ it.each([false,true])("recovery refreshes a view-only loaded page from host cust
     setTimeout(()=>delivery.deliver({session,key:page.path!,
       answer:{id,version:2,took:false,outcome:{kind:"applied"}},
       page:mailPage(2,dto("recovered input"),{conflict})}),0);
-    return {key:page.path!,baselineEntry:false};
+    return {key:page.path!,path:page.path!,baselineEntry:false};
   });
   await bindHost({refreshLoaded:true});
   expect(node(pageByName("P")!.roots[0])?.raw).toBe("recovered input");

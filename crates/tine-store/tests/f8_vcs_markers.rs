@@ -9,14 +9,14 @@
 //! `tine-graph-features/tests/host_op_conflicts.rs`.
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
-use crate::transaction::WriteEngine;
-use crate::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_store::transaction::WriteEngine;
+use tine_store::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 
 const MARKED: &str =
     "<<<<<<< HEAD\n- mine\n||||||| base\n- old\n=======\n- theirs\n>>>>>>> feature\n";
@@ -52,7 +52,7 @@ fn page(raw: &str) -> PageDto {
 }
 
 fn staged_copies(root: &Path) -> Vec<Vec<u8>> {
-    let Ok(entries) = fs::read_dir(root.join("logseq/.tine-trash/conflicts")) else {
+    let Ok(entries) = fs::read_dir(root.join("logseq/.recycle")) else {
         return Vec::new();
     };
     entries
@@ -188,7 +188,7 @@ fn a_stale_resolution_writes_and_stages_nothing() {
     assert!(matches!(outcome, Err(Why::Conflict { .. })), "{outcome:?}");
     assert_eq!(fs::read_to_string(&file).unwrap(), newer);
     assert!(
-        !root.join("logseq/.tine-trash").exists(),
+        !root.join("logseq/.recycle").exists(),
         "a refused resolve must not materialize a trash directory"
     );
     let _ = fs::remove_dir_all(&root);

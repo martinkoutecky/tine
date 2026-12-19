@@ -1,13 +1,13 @@
 //! GX4 S1 soundness oracle: compare real immutable host answers, then require
 //! an invalidation key for every changed answer. The oracle does no writes
 //! outside its temporary graph; ordinary edits use the guarded transaction.
-use crate::transaction::WriteEngine;
-use crate::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use tine_core::model::{BlockDto, PageDto, RefGroup};
 use tine_names::{page_key, PageId};
+use tine_store::transaction::WriteEngine;
+use tine_store::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
 
@@ -23,7 +23,7 @@ fn mount_fileless_query(store: &Store, id: &str, source: &str) -> tine_query::ir
     store
         .register_query_subscription(
             id.into(),
-            Some(crate::QuerySubscription::Query {
+            Some(tine_store::QuerySubscription::Query {
                 query: query.clone(),
                 context: Default::default(),
             }),
@@ -94,7 +94,7 @@ fn review_blank_namespace_child_starts_supplying_parent() {
     let (dir, store) = fixture(3);
     let path = "pages/Brand%2FChild.md";
     fs::write(dir.path().join(path), "").unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     crate::test_host_writer::HostWriter::for_store(&store).settle();
     let query = mount_fileless_query(&store, "brand-parent", "@page and name = 'Brand'");
     let before = fileless_query_names(&store, &query, "mounted");
@@ -137,7 +137,7 @@ fn fileless_pages_vanishing_rerun_the_queries_that_listed_them() {
     let brand = mount_fileless_query(&store, "brand-parent", "@page and name = 'Brand'");
     let path = "pages/Brand%2FChild.md";
     fs::write(dir.path().join(path), "- child body\n").unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     crate::test_host_writer::HostWriter::for_store(&store).settle();
     edit(&store, "pages/A.md", |doc| {
         doc.blocks[0].raw = "see [[Newref]]".into()
@@ -187,7 +187,7 @@ fn an_edit_that_changes_no_page_existence_drops_no_fileless_listing() {
     let (_dir, store) = fixture(3);
     let query = mount_fileless_query(&store, "newref-page", "@page and name = 'Newref'");
     assert!(fileless_query_names(&store, &query, "mounted").is_empty());
-    let retained = store.whole_graph().unwrap().graph.query_memo_len();
+    let retained = tine_store::test_host_probes::view_query_memo_len(&store.whole_graph().unwrap());
     assert!(retained > 0, "the mounted answer is memoized");
     // An ordinary block edit, a reference to a page that has a file, and a
     // reference-only page the query cannot list: none can change its answer.
@@ -201,7 +201,7 @@ fn an_edit_that_changes_no_page_existence_drops_no_fileless_listing() {
             "{raw}: {wire}"
         );
         assert_eq!(
-            store.whole_graph().unwrap().graph.query_memo_len(),
+            tine_store::test_host_probes::view_query_memo_len(&store.whole_graph().unwrap()),
             retained,
             "{raw}: the carried answer survives"
         );
@@ -223,7 +223,7 @@ fn fileless_change_producer_probes_only_changed_names() {
             )
             .unwrap();
         }
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         crate::test_host_writer::HostWriter::for_store(&store).settle();
         let brand = mount_fileless_query(&store, "brand-parent", "@page and name = 'Brand'");
         let newref = mount_fileless_query(&store, "newref-page", "@page and name = 'Newref'");
@@ -235,7 +235,7 @@ fn fileless_change_producer_probes_only_changed_names() {
             fs::write(dir.path().join(path), raw).unwrap();
             let sub = store.subscribe();
             let before = tine_base::cost_counters::lifecycle_work();
-            store.refresh(crate::Depth::Stamps).unwrap();
+            store.refresh(tine_store::Depth::Stamps).unwrap();
             let probes = tine_base::cost_counters::lifecycle_work() - before;
             crate::test_host_writer::HostWriter::for_store(&store).settle();
             let mut changes = Vec::new();
@@ -295,7 +295,7 @@ fn fileless_listing_memos_refresh_for_a_full_edit_batch() {
     for path in &paths {
         fs::write(dir.path().join(path), "- plain text\n").unwrap();
     }
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     crate::test_host_writer::HostWriter::for_store(&store).settle();
     let query = mount_fileless_query(&store, "newref-page", "@page and name = 'Newref'");
     assert!(fileless_query_names(&store, &query, "mounted").is_empty());
@@ -303,7 +303,7 @@ fn fileless_listing_memos_refresh_for_a_full_edit_batch() {
     for path in &paths {
         fs::write(dir.path().join(path), "- see [[Newref]]\n").unwrap();
     }
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     crate::test_host_writer::HostWriter::for_store(&store).settle();
     let wire = serde_json::to_value(sub.try_recv().unwrap().expect("one batch")).unwrap();
     assert!(sub.try_recv().unwrap().is_none());
@@ -421,7 +421,7 @@ pub(super) fn fixture(blocks: usize) -> (tempfile::TempDir, std::sync::Arc<Store
         store
             .register_query_subscription(
                 id.into(),
-                Some(crate::QuerySubscription::Query {
+                Some(tine_store::QuerySubscription::Query {
                     query,
                     context: Default::default(),
                 }),
@@ -432,14 +432,17 @@ pub(super) fn fixture(blocks: usize) -> (tempfile::TempDir, std::sync::Arc<Store
     store
         .register_query_subscription(
             "registry".into(),
-            Some(crate::QuerySubscription::Registry),
+            Some(tine_store::QuerySubscription::Registry),
             None,
         )
         .unwrap();
     (dir, store)
 }
 
-pub(super) fn apply_published(store: &std::sync::Arc<Store>, tx: crate::PagePlan<'_>) -> Value {
+pub(super) fn apply_published(
+    store: &std::sync::Arc<Store>,
+    tx: tine_store::PagePlan<'_>,
+) -> Value {
     let subscription = store.subscribe();
     let op = tx.plan().expect("planned");
     crate::test_host_writer::HostWriter::for_store(store)
@@ -449,7 +452,7 @@ pub(super) fn apply_published(store: &std::sync::Arc<Store>, tx: crate::PagePlan
     // publish too and name no file.
     let mut own = Vec::new();
     while let Some(change) = subscription.try_recv().unwrap() {
-        if change.origin == crate::Origin::Own {
+        if change.origin == tine_store::Origin::Own {
             own.push(serde_json::to_value(change).unwrap());
         } else {
             assert!(
@@ -509,7 +512,7 @@ fn search_subscription_skips_unrelated_writes_and_tracks_both_families() {
         let registration = store
             .register_query_subscription(
                 id.into(),
-                Some(crate::QuerySubscription::Search {
+                Some(tine_store::QuerySubscription::Search {
                     source: source.into(),
                     page_match_scope: scope,
                     transliteration: true,
@@ -563,7 +566,7 @@ fn search_subscription_tracks_virtual_names_from_properties_including_new_pinyin
         store
             .register_query_subscription(
                 source.into(),
-                Some(crate::QuerySubscription::Search {
+                Some(tine_store::QuerySubscription::Search {
                     source: source.into(),
                     page_match_scope: FriendlyPageMatchScope::Names,
                     transliteration: true,
@@ -634,7 +637,7 @@ pub(super) fn answers_with(
     let view = store.whole_graph().unwrap();
     let mut out = Answers::default();
     out.days = json!(view
-        .inventory(crate::InventoryScope::ReferencedJournals)
+        .inventory(tine_store::InventoryScope::ReferencedJournals)
         .0
         .iter()
         .filter_map(|entry| entry.day.map(|day| day.ordinal()))
@@ -992,7 +995,7 @@ fn change_summary_random_reader_oracle() {
                         format!("tags:: Target\n\n- External Target {seed}\n"),
                     )
                     .unwrap();
-                    store.refresh(crate::Depth::Stamps).unwrap();
+                    store.refresh(tine_store::Depth::Stamps).unwrap();
                     // A prior save may still own the page while it retires;
                     // refresh forwards that page's observation to its host.
                     crate::test_host_writer::HostWriter::for_store(&store).settle();
@@ -1035,7 +1038,7 @@ fn change_summary_random_reader_oracle() {
                         tx.trash(
                             &from.file(),
                             store.page(&from).unwrap().rev,
-                            crate::TrashIf::Any,
+                            tine_store::TrashIf::Any,
                         );
                     }
                     apply_published(&store, tx)
@@ -1206,7 +1209,7 @@ fn change_summary_instant_clock_query_fires_after_its_displayed_row_expires() {
     store
         .register_query_subscription(
             "instant".into(),
-            Some(crate::QuerySubscription::Query {
+            Some(tine_store::QuerySubscription::Query {
                 query: parsed.query.clone(),
                 context: Default::default(),
             }),
@@ -1248,7 +1251,7 @@ fn change_summary_instant_clock_query_fires_after_its_displayed_row_expires() {
 fn change_summary_registered_query_kinds_and_precise_global_inputs() {
     let _guard = crate::test_transactions::integration_lock();
     let (_dir, store) = fixture(1);
-    let source = crate::QuerySubscription::Source {
+    let source = tine_store::QuerySubscription::Source {
         source: "@page and name = 'A'".into(),
         dialect: tine_core::query::wire_parse::QueryTextDialect::MacroTql,
     };
@@ -1260,7 +1263,11 @@ fn change_summary_registered_query_kinds_and_precise_global_inputs() {
         "narrow"
     );
     store
-        .register_query_subscription("unknown".into(), Some(crate::QuerySubscription::Full), None)
+        .register_query_subscription(
+            "unknown".into(),
+            Some(tine_store::QuerySubscription::Full),
+            None,
+        )
         .unwrap();
     let wire = edit(&store, "pages/B.md", |doc| {
         doc.blocks[0].raw = format!("Unrelated plain body\nid:: {PERSISTED}")
@@ -1301,7 +1308,7 @@ fn change_summary_registered_query_kinds_and_precise_global_inputs() {
             store
                 .register_query_subscription(
                     id.into(),
-                    Some(crate::QuerySubscription::Query {
+                    Some(tine_store::QuerySubscription::Query {
                         query,
                         context: Default::default(),
                     }),
@@ -1313,7 +1320,7 @@ fn change_summary_registered_query_kinds_and_precise_global_inputs() {
     store
         .register_query_subscription(
             "registry".into(),
-            Some(crate::QuerySubscription::Registry),
+            Some(tine_store::QuerySubscription::Registry),
             None,
         )
         .unwrap();
@@ -1441,7 +1448,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "binding".into(),
-            Some(crate::QuerySubscription::Unlinked {
+            Some(tine_store::QuerySubscription::Unlinked {
                 name: "Target".into(),
             }),
             &revoked,
@@ -1450,7 +1457,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "query-binding".into(),
-            Some(crate::QuerySubscription::Full),
+            Some(tine_store::QuerySubscription::Full),
             &revoked,
         )
         .unwrap();
@@ -1463,7 +1470,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "late".into(),
-            Some(crate::QuerySubscription::Unlinked {
+            Some(tine_store::QuerySubscription::Unlinked {
                 name: "Target".into(),
             }),
             &revoked,
@@ -1472,7 +1479,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "query-late".into(),
-            Some(crate::QuerySubscription::Full),
+            Some(tine_store::QuerySubscription::Full),
             &revoked,
         )
         .unwrap();
@@ -1485,7 +1492,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "dropped".into(),
-            Some(crate::QuerySubscription::Unlinked {
+            Some(tine_store::QuerySubscription::Unlinked {
                 name: "Target".into(),
             }),
             &dropped,
@@ -1494,7 +1501,7 @@ fn change_summary_registered_mentions_and_incoming_targets() {
     store
         .register_reader_while_live(
             "query-dropped".into(),
-            Some(crate::QuerySubscription::Full),
+            Some(tine_store::QuerySubscription::Full),
             &dropped,
         )
         .unwrap();
@@ -1566,25 +1573,25 @@ fn change_summary_bulk_rebuild_and_config_fallbacks() {
     }
     // The bound itself: one publication naming more pages than it.
     crate::test_host_writer::HostWriter::for_store(&store).settle();
-    store.watch.stop_background_for_test();
+    store.stop_watcher_for_tests();
     let sub = store.subscribe();
     for count in [32, 33] {
         for path in paths.iter().take(count) {
             fs::write(dir.path().join(path), format!("- outside {count}\n")).unwrap();
         }
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         let wire = serde_json::to_value(sub.try_recv().unwrap().unwrap()).unwrap();
         assert_eq!(wire["summary"]["full"], count > 32);
         assert_eq!(wire["inventoryChanged"], false);
     }
-    store.refresh(crate::Depth::Rebuild).unwrap();
+    store.refresh(tine_store::Depth::Rebuild).unwrap();
     let rebuilt = serde_json::to_value(sub.try_recv().unwrap().unwrap()).unwrap();
     assert_eq!(rebuilt["summary"]["full"], true);
     fs::create_dir_all(dir.path().join("logseq")).unwrap();
     // A setting no index reads (outside `Config::build_key`) rebuilds
     // nothing, so it invalidates no answer; a build-relevant one is `full`.
     fs::write(dir.path().join("logseq/config.edn"), "{:start-of-week 0}\n").unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let settings = serde_json::to_value(sub.try_recv().unwrap().unwrap()).unwrap();
     assert_eq!(settings["summary"]["full"], false);
     fs::write(
@@ -1592,7 +1599,7 @@ fn change_summary_bulk_rebuild_and_config_fallbacks() {
         "{:start-of-week 0 :property-pages/excludelist #{:unused}}\n",
     )
     .unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     let config = serde_json::to_value(sub.try_recv().unwrap().unwrap()).unwrap();
     assert_eq!(config["summary"]["full"], true);
     assert!(
@@ -1649,7 +1656,7 @@ fn an_alias_edit_refreshes_a_reference_query_it_does_not_touch() {
     store
         .register_query_subscription(
             "extra".into(),
-            Some(crate::QuerySubscription::Query {
+            Some(tine_store::QuerySubscription::Query {
                 query: parsed.query.clone(),
                 context: Default::default(),
             }),

@@ -32,7 +32,7 @@ use std::ffi::{OsStr, OsString};
 
 /// What a path names among the registered keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Identity {
+pub enum Identity {
     /// The registered key whose spelling's leaf is this path's, in the
     /// same canonical directory.
     Key(String),
@@ -40,7 +40,9 @@ pub(crate) enum Identity {
     /// `alias` is the one Q4's own test accepts as the same entry: the
     /// same file, not listed separately.
     Unknown {
+        /// Colliding registered keys.
         candidates: Vec<String>,
+        /// Same-entry alias candidate, when proved.
         alias: Option<String>,
     },
     /// No registered key collides: a page of its own.
@@ -57,12 +59,10 @@ pub(crate) fn fold_leaf(leaf: &OsStr) -> String {
     tine_names::fold_file_name(&leaf.to_string_lossy())
 }
 
-/// The page host's spelling table (STEP3 §2, B1): each registered key's
-/// current graph-relative spelling, the key moved to each spelling, and
-/// the keys by folded leaf. The host's I/O adapter is its only writer
-/// (registration and the alias spelling move); the held map reads it.
+/// The page host's spelling table: each registered key's current graph-relative
+/// spelling and keys by folded leaf.
 #[derive(Default)]
-pub(crate) struct Spellings(RwLock<Table>);
+pub struct Spellings(RwLock<Table>);
 
 #[derive(Default)]
 struct Table {
@@ -82,7 +82,7 @@ fn leaf_of(spelling: &str) -> &OsStr {
 
 impl Spellings {
     /// The key's current spelling; a key is its own until `spell` moves it.
-    pub(crate) fn spelling(&self, key: &str) -> String {
+    pub fn spelling(&self, key: &str) -> String {
         let table = self.0.read().unwrap();
         table
             .spelled
@@ -91,9 +91,8 @@ impl Spellings {
             .unwrap_or_else(|| key.into())
     }
 
-    /// Register `key` at `spelling`, or move it there (the alias spelling
-    /// move, Q4).
-    pub(crate) fn spell(&self, key: &str, spelling: &str) {
+    /// Register `key` at `spelling`, or move it there.
+    pub fn spell(&self, key: &str, spelling: &str) {
         let mut table = self.0.write().unwrap();
         let old = table.spelled.remove(key).unwrap_or_else(|| key.into());
         // The reverse entry goes only if it is this key's: a later spelling
@@ -120,17 +119,13 @@ impl Spellings {
     }
 
     /// The key moved to `spelling`, if any.
-    pub(crate) fn respelled(&self, spelling: &str) -> Option<String> {
+    pub fn respelled(&self, spelling: &str) -> Option<String> {
         self.0.read().unwrap().respelled.get(spelling).cloned()
     }
 
     /// The registered keys whose spelling's leaf folds to `fold`, with
     /// their spellings, for which `keep` holds.
-    pub(crate) fn candidates(
-        &self,
-        fold: &str,
-        keep: impl Fn(&str) -> bool,
-    ) -> Vec<(String, String)> {
+    pub fn candidates(&self, fold: &str, keep: impl Fn(&str) -> bool) -> Vec<(String, String)> {
         let table = self.0.read().unwrap();
         let Some(keys) = table.by_leaf.get(fold) else {
             return Vec::new();
@@ -200,7 +195,7 @@ impl Memo {
         self.listings
             .entry(dir.to_path_buf())
             .or_insert_with(|| {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 LISTINGS.with(|n| n.set(n.get() + 1));
                 fs::read_dir(dir)
                     .and_then(|entries| {
@@ -216,7 +211,7 @@ impl Memo {
 
 // Directory listings identification took on this thread (REVIEW-3a4 #6's
 // counting test).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     pub(crate) static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     pub(crate) static SAME_FILE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -277,7 +272,7 @@ impl Graph {
             let listed = memo
                 .listing(&dir)
                 .is_some_and(|names| names.contains(leaf) && names.contains(&name));
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             SAME_FILE_CALLS.with(|n| n.set(n.get() + 1));
             match same_file::is_same_file(&query, dir.join(&name)) {
                 // Two entries the directory lists, of different files.

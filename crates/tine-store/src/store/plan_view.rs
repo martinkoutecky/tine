@@ -7,7 +7,7 @@
 /// nothing on some network mounts); a file that changes after the walk and is
 /// not yet published is not seen.
 #[derive(Clone)]
-pub struct PlanView(super::WholeGraph);
+pub struct PlanView(pub(crate) super::WholeGraph);
 
 impl std::ops::Deref for PlanView {
     type Target = super::WholeGraph;

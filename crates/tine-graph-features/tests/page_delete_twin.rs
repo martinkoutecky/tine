@@ -8,7 +8,8 @@ use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::concord_queue::ConflictSource;
 use tine_pagehost::conflicts;
-use tine_store::{FileRev, PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::{FileRev, Store};
 
 const WINNER: &str = "pages/XX1.md";
 const SUBFOLDER: &str = "pages/笔记集/XX1.md";
@@ -157,7 +158,7 @@ fn a_file_delete_at_a_stale_revision_or_outside_the_pages_refuses_and_writes_not
         fs::read_to_string(root.path().join(WINNER)).unwrap(),
         WINNER_BYTES
     );
-    assert!(!root.path().join("logseq/.tine-trash").exists());
+    assert!(!root.path().join("logseq/.recycle").exists());
 }
 
 /// A twin outside the configured pages and journals folders (the graph root, another folder) is a page file too:

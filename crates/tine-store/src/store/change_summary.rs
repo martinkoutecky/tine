@@ -324,11 +324,11 @@ pub(super) struct ChangeSummary {
 }
 
 impl ChangeSummary {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(super) fn fires_query(&self, key: &str) -> bool {
         self.query_to.contains(key)
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(super) fn fires_text(&self, key: &str) -> bool {
         self.text_to.contains(key)
     }

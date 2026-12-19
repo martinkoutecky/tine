@@ -6,12 +6,9 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[lib]
-doctest = false
-
 [features]
-test-faults = []
-ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts"]
+test-faults = ["tine-base/test-faults", "tine-store/test-faults"]
+ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts", "tine-store/ts"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
@@ -21,13 +18,25 @@ tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
 tine-store = { path = "../tine-store" }
 tine-text = { path = "../tine-text" }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }
 sha2 = "0.10"
+uuid = { workspace = true }
 
 [dev-dependencies]
+libc = "0.2"
+proc-macro2 = "1"
+quote = "1"
+same-file = "1.0.6"
+syn = { version = "2", features = ["full", "visit"] }
+tempfile = "3"
 tine-pagehost = { path = ".", features = ["test-faults"] }
+tine-query = { path = "../tine-query" }
+tine-store = { path = "../tine-store", features = ["test-faults"] }
+unicode-casefold = "0.2"
+unicode-normalization = "0.1"
 
 [[test]]
 name = "integration"

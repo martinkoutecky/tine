@@ -150,10 +150,7 @@ fn deleted_area_cleanup_waits_for_pair_commit_and_keeps_shared_stamps() {
         !area_path(&success_root, &deleted).exists(),
         "successful pair must move the PNG"
     );
-    let asset_trash = success_root
-        .join("logseq")
-        .join(".tine-trash")
-        .join("assets");
+    let asset_trash = success_root.join("logseq").join(".recycle");
     assert!(
         fs::read_dir(asset_trash)
             .unwrap()

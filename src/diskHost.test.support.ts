@@ -81,7 +81,7 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
       const at = key;
       later(() => host.deliver({ key: at, page: view(at, state, dto),
         answer: { id, version: state.version, took: false, outcome: { kind: "applied" } } }));
-      return { key, baselineEntry: true };
+      return { key, path: key, baselineEntry: true };
     }),
     submit: vi.spyOn(b, "pageSubmit").mockImplementation(async (_session, id, key, dto, at, resolve, kinds) => {
       const state = held.get(key);

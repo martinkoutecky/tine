@@ -22,13 +22,21 @@
 //! - The same stage in a later publication's patch, which names its pages:
 //!   only the panicking page is lost, a journal day's file included, and it
 //!   stays retired until its bytes change.
-use super::*;
-use crate::transaction::WriteEngine;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-use crate::model::{TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL};
-use crate::{Refusal, Why};
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+use tine_names::{FileId, PageId, PageKind};
+use tine_store::test_host_probes as probes;
+use tine_store::test_host_probes::{
+    TestPause, TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL,
+    TEST_TITLE_READ_PANIC_SENTINEL,
+};
+use tine_store::transaction::WriteEngine;
+use tine_store::{
+    ChangeKind, CheckpointWrite, Depth, EditKind, FileRev, LoadError, OpenOptions, PageRead,
+    QueryDialect, QueryResult, Refusal, RenameMap, SaveBase, Store, StoreError, WatchMode, Why,
+};
 use tine_text::doc::TEST_PROJECTION_PANIC_SENTINEL;
 
 pub(super) fn graph_with_bad_page(tag: &str, bad: &str, fillers: usize) -> PathBuf {
@@ -57,11 +65,11 @@ pub(super) fn graph_with_bad_page(tag: &str, bad: &str, fillers: usize) -> PathB
 pub(super) fn edit_good(
     store: &Arc<Store>,
     good: &PageRead,
-) -> Result<crate::FileRev, crate::test_host_writer::SaveRefused> {
+) -> Result<FileRev, crate::test_host_writer::SaveRefused> {
     let mut doc = good.doc.clone();
     doc.blocks[0].raw = "links to [[Target]], edited after the load".into();
     crate::test_host_writer::HostWriter::start(store).save(
-        crate::EditKind::SaveBlock,
+        EditKind::SaveBlock,
         &good.id,
         SaveBase::Existing(good.rev.clone()),
         &doc,
@@ -189,7 +197,7 @@ fn unreadable_property_page(loading: bool) -> (tempfile::TempDir, Arc<Store>, St
     let store = Arc::new(Store::open(root.path(), Default::default()).unwrap().0);
     if !loading {
         assert!(matches!(settled(&store), Ok(true)));
-        store.watch.stop_background_for_test();
+        store.stop_watcher_for_tests();
         assert_eq!(
             store.whole_graph().unwrap().unreadable_files()[0]
                 .0
@@ -226,7 +234,7 @@ fn an_unreadable_page_refuses_cold_and_warm_reads() {
     for (cold, loading) in [(true, false), (false, false), (true, true)] {
         let (root, store, bad) = unreadable_property_page(loading);
         if cold {
-            store.graph.invalidate_cache();
+            probes::invalidate_cache(&store);
         }
         tine_base::cost_counters::reset();
         let opened = store.page(&id);
@@ -269,15 +277,10 @@ fn an_unreadable_pages_edit_cannot_be_saved_cold_or_warm() {
         doc.blocks[0].raw = "an edit that must not replace unreadable bytes".into();
         let (_, rev) = store.read(&id.file(), None).unwrap();
         if cold {
-            store.graph.invalidate_cache();
+            probes::invalidate_cache(&store);
         }
-        let mut tx = store.page_plan(Some(crate::EditKind::SaveBlock));
-        tx.save_page(
-            &[crate::EditKind::SaveBlock],
-            &id,
-            SaveBase::Existing(rev),
-            &doc,
-        );
+        let mut tx = store.page_plan(Some(EditKind::SaveBlock));
+        tx.save_page(&[EditKind::SaveBlock], &id, SaveBase::Existing(rev), &doc);
         match tx.plan() {
             Err(Why::Refused(Refusal::ReadOnly(_))) => {}
             Err(other) => panic!("cold={cold}: expected parse refusal, got {other:?}"),
@@ -289,9 +292,7 @@ fn an_unreadable_pages_edit_cannot_be_saved_cold_or_warm() {
             }
         }
         let submitted =
-            store
-                .page_plan(None)
-                .serialize_host_input(&id.file(), &doc, Some(bad.as_bytes()));
+            probes::serialize_host_input_for_test(&store, &id.file(), &doc, Some(bad.as_bytes()));
         assert!(matches!(submitted, Err(Why::Refused(Refusal::ReadOnly(_)))));
         assert_eq!(
             fs::read(root.path().join(id.as_str())).unwrap(),
@@ -308,14 +309,14 @@ pub(super) struct NoRowExplains(PathBuf);
 impl NoRowExplains {
     pub(super) fn arm(root: &Path) -> Self {
         let canonical = fs::canonicalize(root).unwrap();
-        (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).push(canonical.clone());
+        probes::push_full_index_panic_root(canonical.clone());
         Self(canonical)
     }
 }
 
 impl Drop for NoRowExplains {
     fn drop(&mut self) {
-        (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != self.0);
+        probes::remove_full_index_panic_root(&self.0);
     }
 }
 
@@ -447,7 +448,7 @@ fn an_own_save_that_panics_a_projection_is_written_and_keeps_the_writer() {
     let mut doc = filler.doc.clone();
     doc.blocks[0].raw = format!("{TEST_PROJECTION_PANIC_SENTINEL} [[Target]]");
     let saved = crate::test_host_writer::HostWriter::start(&store).save(
-        crate::EditKind::SaveBlock,
+        EditKind::SaveBlock,
         &filler.id,
         SaveBase::Existing(filler.rev.clone()),
         &doc,
@@ -476,28 +477,24 @@ fn an_own_save_that_panics_a_projection_is_written_and_keeps_the_writer() {
 /// close of the store panicked too.
 #[test]
 fn a_title_read_panic_refuses_one_rename_and_keeps_the_writer() {
-    use crate::model::TEST_TITLE_READ_PANIC_SENTINEL;
     let bad = format!("title:: Bad\n\n- {TEST_TITLE_READ_PANIC_SENTINEL}\n");
     let root = graph_with_bad_page("title-read", &bad, 2);
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)));
     let before = fs::read(root.join("pages/Bad.md")).unwrap();
-    let map = crate::RenameMap(vec![("Bad".into(), "Renamed".into())]);
+    let map = RenameMap(vec![("Bad".into(), "Renamed".into())]);
     let committed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut tx = store.page_plan(Some(crate::EditKind::RenamePage));
+        let mut tx = store.page_plan(Some(EditKind::RenamePage));
         tx.move_file(
             &FileId::from("pages/Bad.md".to_string()),
-            crate::FileRev::from_file(&root.join("pages/Bad.md")).unwrap(),
+            probes::file_rev_from_file(&root.join("pages/Bad.md")).unwrap(),
             &FileId::from("pages/Renamed.md".to_string()),
             Some(&map),
         );
         tx.plan()
     }));
     assert!(
-        matches!(
-            committed,
-            Ok(Err(crate::Why::Refused(crate::Refusal::ReadOnly(_))))
-        ),
+        matches!(committed, Ok(Err(Why::Refused(Refusal::ReadOnly(_))))),
         "the move is refused, not unwound"
     );
     assert_eq!(fs::read(root.join("pages/Bad.md")).unwrap(), before);
@@ -549,7 +546,7 @@ fn a_checkpoint_launch_contains_a_bad_page_created_while_closed() {
         assert!(
             matches!(
                 store.write_checkpoint_now(),
-                Some(crate::CheckpointWrite::Written { .. })
+                Some(CheckpointWrite::Written { .. })
             ),
             "{tag}: checkpoint written"
         );
@@ -593,7 +590,7 @@ fn a_checkpoint_launch_whose_diff_panics_with_no_page_to_blame_fails_and_recover
     store.whole_graph_reconciled().unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(crate::CheckpointWrite::Written { .. })
+        Some(CheckpointWrite::Written { .. })
     ));
     store.close();
     drop(store);
@@ -601,7 +598,7 @@ fn a_checkpoint_launch_whose_diff_panics_with_no_page_to_blame_fails_and_recover
     fs::write(&hold_diff, "").unwrap();
     let store = Arc::new(Store::open(&root, options()).unwrap().0);
     let deadline = Instant::now() + Duration::from_secs(60);
-    while !store.load.serving.load(Ordering::Acquire) {
+    while !probes::load_serving(&store) {
         assert!(Instant::now() < deadline, "the checkpoint was not served");
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -612,14 +609,11 @@ fn a_checkpoint_launch_whose_diff_panics_with_no_page_to_blame_fails_and_recover
     )
     .unwrap();
     let canonical = fs::canonicalize(&root).unwrap();
-    crate::model::TEST_FULL_INDEX_PANIC_ROOTS
-        .lock()
-        .unwrap()
-        .push(canonical.clone());
+    probes::push_full_index_panic_root(canonical.clone());
     fs::remove_file(&hold_diff).unwrap();
     let outcome = settled(&store);
-    let poisoned = store.writer.is_poisoned();
-    (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
+    let poisoned = probes::writer_is_poisoned(&store);
+    probes::remove_full_index_panic_root(&canonical);
     assert!(!poisoned, "the failed launch keeps the writer");
     assert!(
         matches!(outcome, Err(LoadError::Failed { .. })),
@@ -645,10 +639,7 @@ fn a_rescan_whose_index_build_panics_fails_the_graph_and_keeps_the_writer() {
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)));
     let canonical = fs::canonicalize(&root).unwrap();
-    crate::model::TEST_FULL_INDEX_PANIC_ROOTS
-        .lock()
-        .unwrap()
-        .push(canonical.clone());
+    probes::push_full_index_panic_root(canonical.clone());
     let rescanned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         store.refresh(Depth::Rebuild)
     }));
@@ -670,7 +661,7 @@ fn a_rescan_whose_index_build_panics_fails_the_graph_and_keeps_the_writer() {
         .unwrap()
         .contains("edited after the load"));
     // The fault cleared, a retry recovers the graph.
-    (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
+    probes::remove_full_index_panic_root(&canonical);
     assert!(matches!(store.refresh(Depth::Stamps), Ok(_)));
     assert!(matches!(settled(&store), Ok(true)));
     assert_rest_of_graph_answers(&store, "rescan-index", 3);
@@ -697,8 +688,8 @@ fn failed_at_the_index_stage(tag: &str) -> (PathBuf, Arc<Store>, NoRowExplains) 
     let no_row = NoRowExplains::arm(&root);
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Err(LoadError::Failed { .. })));
-    assert!(store.graph.cache_built(), "the parse finished");
-    store.watch.stop_background_for_test();
+    assert!(probes::cache_built(&store), "the parse finished");
+    store.stop_watcher_for_tests();
     (root, store, no_row)
 }
 
@@ -750,15 +741,12 @@ fn recovered_ready_diagnostics_include_timings() {
 fn a_raced_delivery_while_the_load_failed_reaches_the_index_after_recovery() {
     for second_failure in [false, true] {
         let (root, store, no_row) = failed_at_the_index_stage("raced-reconcile");
-        let path = store.graph.root.join("pages/Good.md");
-        let published = FileRev::from_file(&path).unwrap();
+        let path = probes::root(&store).join("pages/Good.md");
+        let published = probes::file_rev_from_file(&path).unwrap();
         deliver_with_old_mtime(&path, "- delivered\n");
         let id = FileId::from("pages/Good.md".to_owned());
-        let raced = store
-            .watch
-            .note_own_observed(&[(id, Some(published))], &HashMap::new());
+        let raced = probes::note_own_and_reconcile_raced(&store, &[(id, Some(published))]);
         assert!(raced.contains(&path));
-        store.watch.reconcile_raced(&raced);
         if second_failure {
             assert!(
                 store.refresh(Depth::Stamps).is_err(),
@@ -775,12 +763,12 @@ fn a_raced_delivery_while_the_load_failed_reaches_the_index_after_recovery() {
 #[test]
 fn a_raced_publication_while_the_load_failed_reaches_the_index_after_recovery() {
     let (root, store, no_row) = failed_at_the_index_stage("raced-publication");
-    let path = store.graph.root.join("pages/Good.md");
-    let published = FileRev::from_file(&path).unwrap();
+    let path = probes::root(&store).join("pages/Good.md");
+    let published = probes::file_rev_from_file(&path).unwrap();
     deliver_with_old_mtime(&path, "- delivered\n");
     let id = FileId::from("pages/Good.md".to_owned());
     let files = vec![(id, ChangeKind::Modified, Some(published))];
-    let (_, change) = store.publish_own(files, Default::default());
+    let (_, change) = probes::publish_own(&store, files, false);
     assert!(change.is_none(), "nothing publishes before recovery");
     assert_eq!(recovered_good(&root, &store, no_row), "delivered");
     drop(store);
@@ -795,9 +783,9 @@ fn a_raced_deferred_publication_outlives_the_failed_load() {
     let no_row = NoRowExplains::arm(&root);
     fs::write(root.join(".tine-test-pause-load"), "").unwrap();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
-    store.watch.stop_background_for_test();
+    store.stop_watcher_for_tests();
     let installed: TestPause = Arc::new((Mutex::new((false, false)), Condvar::new()));
-    *store.graph.warm_after_install_pause.lock().unwrap() = Some(Arc::clone(&installed));
+    probes::set_warm_after_install_pause(&store, Some(Arc::clone(&installed)));
     fs::remove_file(root.join(".tine-test-pause-load")).unwrap();
     {
         let (state, ready) = &*installed;
@@ -806,16 +794,13 @@ fn a_raced_deferred_publication_outlives_the_failed_load() {
             state = ready.wait(state).unwrap();
         }
     }
-    let path = store.graph.root.join("pages/Good.md");
-    let published = FileRev::from_file(&path).unwrap();
+    let path = probes::root(&store).join("pages/Good.md");
+    let published = probes::file_rev_from_file(&path).unwrap();
     deliver_with_old_mtime(&path, "- delivered\n");
     let id = FileId::from("pages/Good.md".to_owned());
     let files = vec![(id, ChangeKind::Modified, Some(published))];
-    {
-        let _writer = store.writer.lock().unwrap();
-        store.publish_own(files, Default::default());
-    }
-    assert!(store.changes.has_deferred_changes());
+    probes::publish_own(&store, files, true);
+    assert!(probes::has_deferred_changes(&store));
     {
         let (state, ready) = &*installed;
         state.lock().unwrap().1 = true;
@@ -842,7 +827,7 @@ fn a_raced_delivery_on_a_contained_page_stays_about_that_page() {
         {
             let tag = format!("raced-contained-{failed}-{unreadable}");
             let (root, store) = ready_graph_without_watcher(&tag);
-            let path = store.graph.root.join("pages/Filler 00.md");
+            let path = probes::root(&store).join("pages/Filler 00.md");
             fs::write(&path, &contained).unwrap();
             store.refresh(Depth::Bytes).unwrap();
             assert_eq!(store.whole_graph().unwrap().unreadable_files().len(), 1);
@@ -854,7 +839,7 @@ fn a_raced_delivery_on_a_contained_page_stays_about_that_page() {
                     "{:property-pages/excludelist #{:unused}}\n",
                 )
                 .unwrap();
-                (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).push(canonical.clone());
+                probes::push_full_index_panic_root(canonical.clone());
                 let refreshed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     store.refresh(Depth::Bytes)
                 }));
@@ -864,13 +849,10 @@ fn a_raced_delivery_on_a_contained_page_stays_about_that_page() {
             let published = FileRev::from_bytes(b"- what the owner published\n");
             deliver_with_old_mtime(&path, bytes);
             let id = FileId::from("pages/Filler 00.md".to_owned());
-            let raced = store
-                .watch
-                .note_own_observed(&[(id, Some(published))], &HashMap::new());
+            let raced = probes::note_own_and_reconcile_raced(&store, &[(id, Some(published))]);
             assert!(raced.contains(&path), "{tag}");
-            store.watch.reconcile_raced(&raced);
-            (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
-            assert!(!store.writer.is_poisoned(), "{tag}");
+            probes::remove_full_index_panic_root(&canonical);
+            assert!(!probes::writer_is_poisoned(&store), "{tag}");
             store.refresh(Depth::Stamps).unwrap();
             let view = store.whole_graph().unwrap();
             assert_eq!(view.unreadable_files().len(), unreadable, "{tag}");
@@ -894,12 +876,12 @@ fn a_save_while_a_rescan_failed_reaches_every_index_after_recovery() {
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)));
     let canonical = fs::canonicalize(&root).unwrap();
-    (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).push(canonical.clone());
+    probes::push_full_index_panic_root(canonical.clone());
     let rescanned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         store.refresh(Depth::Rebuild)
     }));
     assert!(matches!(rescanned, Ok(Err(LoadError::Failed { .. }))));
-    (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
+    probes::remove_full_index_panic_root(&canonical);
 
     let writer = crate::test_host_writer::HostWriter::for_store(&store);
     let good = store.page(&PageId::from("pages/Good.md")).unwrap();
@@ -907,7 +889,7 @@ fn a_save_while_a_rescan_failed_reaches_every_index_after_recovery() {
     doc.blocks[0].raw = "now links to [[Elsewhere]]".into();
     writer
         .save(
-            crate::EditKind::SaveBlock,
+            EditKind::SaveBlock,
             &good.id,
             SaveBase::Existing(good.rev.clone()),
             &doc,
@@ -948,8 +930,7 @@ fn a_failed_patch_restores_its_pending_rows_for_recovery() {
     store.whole_graph().unwrap();
     store.stop_watcher_for_tests();
     let canonical = fs::canonicalize(&root).unwrap();
-    let roots = &super::snapshot::TEST_PATCH_PANIC_ROOTS;
-    roots.lock().unwrap().push(canonical.clone());
+    probes::push_patch_panic_root(canonical.clone());
     for name in ["Good", "Bad"] {
         let path = root.join(format!("pages/{name}.md"));
         fs::write(&path, "- links to [[Recovered]]\n").unwrap();
@@ -960,9 +941,9 @@ fn a_failed_patch_restores_its_pending_rows_for_recovery() {
             .set_modified(old)
             .unwrap();
     }
-    let before = store.changes.rev();
+    let before = probes::current_rev(&store);
     let failed = store.refresh(Depth::Stamps).unwrap();
-    roots.lock().unwrap().retain(|r| *r != canonical);
+    probes::remove_patch_panic_root(&canonical);
     assert_eq!(failed, before, "a failed capture publishes no revision");
     assert!(matches!(
         store.is_graph_ready(),
@@ -998,17 +979,10 @@ fn a_failed_patch_restores_its_pending_rows_for_recovery() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The page cache's document for `rel`, for identity comparison: the same
+/// The page cache's document pointer for `rel`, for identity comparison: the same
 /// `Arc` afterwards means that page was neither re-read nor re-parsed.
-pub(super) fn cached_doc(store: &Store, rel: &str) -> Arc<tine_text::doc::Document> {
-    let pages = store
-        .graph
-        .peek_pages()
-        .expect("the page cache stays built");
-    let (_, doc) = (pages.iter())
-        .find(|(entry, _)| entry.rel_path_str() == rel)
-        .unwrap_or_else(|| panic!("{rel} stays cached"));
-    Arc::clone(doc)
+pub(super) fn cached_doc(store: &Store, rel: &str) -> usize {
+    probes::peek_doc_ptr(store, rel).unwrap_or_else(|| panic!("{rel} stays cached"))
 }
 
 /// Assert the one-bad-file outcome after `Filler 00` went bad: it alone is
@@ -1018,7 +992,7 @@ fn assert_only_filler_00_lost(
     store: &Arc<Store>,
     root: &Path,
     tag: &str,
-    others: &[(&str, Arc<tine_text::doc::Document>)],
+    others: &[(&str, usize)],
 ) {
     let view = store.whole_graph().unwrap();
     assert_eq!(
@@ -1030,16 +1004,16 @@ fn assert_only_filler_00_lost(
         "{tag}: only the bad page is unreadable"
     );
     for (rel, before) in others {
-        assert!(
-            Arc::ptr_eq(before, &cached_doc(store, rel)),
+        assert_eq!(
+            *before,
+            cached_doc(store, rel),
             "{tag}: {rel} must not be re-read"
         );
     }
     assert_rest_of_graph_answers(store, tag, 2);
     let needle = "filler 1 mentions";
-    let hits = store.graph.run_graph_search(needle, 0, 8, false).hits;
     assert!(
-        !hits.is_empty(),
+        probes::run_graph_search_nonempty(store, needle),
         "{tag}: search answers for the other pages"
     );
     // An index-stage panic leaves the page's parse good: it still opens, and
@@ -1066,11 +1040,11 @@ pub(super) fn ready_graph_without_watcher(tag: &str) -> (PathBuf, Arc<Store>) {
     let root = graph_with_bad_page(tag, "- fine for now\n", 2);
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)), "{tag}");
-    store.watch.stop_background_for_test();
+    store.stop_watcher_for_tests();
     (root, store)
 }
 
-pub(super) fn others_cached(store: &Store) -> Vec<(&'static str, Arc<tine_text::doc::Document>)> {
+pub(super) fn others_cached(store: &Store) -> Vec<(&'static str, usize)> {
     ["pages/Good.md", "pages/Target.md", "pages/Filler 01.md"]
         .map(|rel| (rel, cached_doc(store, rel)))
         .to_vec()
@@ -1109,7 +1083,7 @@ fn an_own_save_that_panics_a_projection_keeps_every_other_page_cached() {
     let mut doc = filler.doc.clone();
     doc.blocks[0].raw = TEST_PROJECTION_PANIC_SENTINEL.into();
     let saved = crate::test_host_writer::HostWriter::start(&store).save(
-        crate::EditKind::SaveBlock,
+        EditKind::SaveBlock,
         &filler.id,
         SaveBase::Existing(filler.rev.clone()),
         &doc,
@@ -1224,7 +1198,7 @@ fn the_watcher_survives_an_external_edit_that_panics_an_index_stage() {
     )
     .unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);
-    while !cached_doc(&store, "pages/Target.md").roots[0]
+    while !probes::peek_doc_roots(&store, "pages/Target.md").unwrap()[0]
         .raw()
         .contains("edited outside")
     {
@@ -1280,13 +1254,7 @@ fn a_repaired_page_returns_after_an_index_stage_panic() {
 
 /// A held page's owner publishes `bytes`, as a window save does.
 pub(super) fn publish_held(store: &Store, key: &str, bytes: String) {
-    let _writer = store.writer.lock().unwrap();
-    let bytes = Some(Arc::from(bytes.as_bytes()));
-    assert!(store.graph.publish_owned(key, bytes, None).is_ok());
-    let file = FileId::from(key.to_string());
-    store
-        .changes
-        .publish(Origin::Own, vec![(file, ChangeKind::Modified, None)], false);
+    probes::publish_held(store, key, bytes.as_bytes());
 }
 
 /// The window's saves publish a held page's row, which is its owner's: an
@@ -1307,7 +1275,7 @@ fn a_held_page_that_panics_an_index_stage_costs_that_page_only() {
         "the held page is reported"
     );
     for (rel, before) in &others {
-        assert!(Arc::ptr_eq(before, &cached_doc(&store, rel)), "{rel}");
+        assert_eq!(*before, cached_doc(&store, rel), "{rel}");
     }
     assert_rest_of_graph_answers(&store, "held-index", 2);
     publish("- back, mentions [[Target]]\n".to_string());
@@ -1334,14 +1302,11 @@ fn a_panic_no_page_explains_fails_the_graph_and_keeps_the_writer() {
         "{:property-pages/excludelist #{:unused}}\n",
     )
     .unwrap();
-    crate::model::TEST_FULL_INDEX_PANIC_ROOTS
-        .lock()
-        .unwrap()
-        .push(canonical.clone());
+    probes::push_full_index_panic_root(canonical.clone());
     let refreshed =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.refresh(Depth::Bytes)));
     let cleared = |store: &Store| {
-        (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
+        probes::remove_full_index_panic_root(&canonical);
         assert!(store.refresh(Depth::Stamps).is_ok());
     };
     assert!(refreshed.is_ok(), "the refresh must not unwind");
@@ -1369,7 +1334,7 @@ fn ready_graph_with_journal(tag: &str) -> (PathBuf, Arc<Store>) {
     fs::write(root.join(JOURNAL), "- journal fine\n").unwrap();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)), "{tag}");
-    store.watch.stop_background_for_test();
+    store.stop_watcher_for_tests();
     (root, store)
 }
 
@@ -1377,7 +1342,7 @@ fn assert_only_the_journal_lost(
     store: &Arc<Store>,
     root: &Path,
     tag: &str,
-    others: &[(&str, Arc<tine_text::doc::Document>)],
+    others: &[(&str, usize)],
 ) {
     let view = store.whole_graph().unwrap_or_else(|error| {
         panic!("{tag}: one bad journal must not fail the graph: {error:?}")
@@ -1390,8 +1355,9 @@ fn assert_only_the_journal_lost(
         "{tag}: only the bad journal is unreadable"
     );
     for (rel, before) in others {
-        assert!(
-            Arc::ptr_eq(before, &cached_doc(store, rel)),
+        assert_eq!(
+            *before,
+            cached_doc(store, rel),
             "{tag}: {rel} must not be re-read"
         );
     }
@@ -1433,7 +1399,7 @@ fn an_own_save_that_panics_an_index_stage_costs_that_journal_only() {
     let mut doc = journal.doc.clone();
     doc.blocks[0].raw = TEST_INDEX_PANIC_SENTINEL.into();
     let saved = crate::test_host_writer::HostWriter::start(&store).save(
-        crate::EditKind::SaveBlock,
+        EditKind::SaveBlock,
         &journal.id,
         SaveBase::Existing(journal.rev.clone()),
         &doc,
@@ -1528,7 +1494,7 @@ fn a_held_journal_that_panics_an_index_stage_costs_that_journal_only() {
         .expect("one bad held journal must not fail the graph");
     assert_eq!(view.unreadable_files().len(), 1);
     for (rel, before) in &others {
-        assert!(Arc::ptr_eq(before, &cached_doc(&store, rel)), "{rel}");
+        assert_eq!(*before, cached_doc(&store, rel), "{rel}");
     }
     assert_rest_of_graph_answers(&store, "journal-held", 3);
     publish_held(&store, JOURNAL, "- back, mentions [[Target]]\n".to_string());
@@ -1567,9 +1533,9 @@ fn reading_a_contained_page_again_publishes_nothing() {
         let id = PageId::from(rel);
         let bad = root.join(rel);
         fs::write(&bad, format!("- {TEST_INDEX_PANIC_SENTINEL}\n")).unwrap();
-        let before = store.changes.rev();
+        let before = probes::current_rev(&store);
         assert!(store.page(&id).is_ok(), "{tag}");
-        let contained = store.changes.rev();
+        let contained = probes::current_rev(&store);
         assert_ne!(before, contained, "{tag}: the containment itself is told");
         for _ in 0..5 {
             let read = store.page(&id).unwrap();
@@ -1587,20 +1553,24 @@ fn reading_a_contained_page_again_publishes_nothing() {
         }
         assert_eq!(
             contained,
-            store.changes.rev(),
+            probes::current_rev(&store),
             "{tag}: reads publish nothing"
         );
         store.refresh(Depth::Bytes).unwrap();
-        assert_eq!(contained, store.changes.rev(), "{tag}: nor does a rescan");
+        assert_eq!(
+            contained,
+            probes::current_rev(&store),
+            "{tag}: nor does a rescan"
+        );
         let view = store.whole_graph().unwrap();
         assert_eq!(view.unreadable_files().len(), 1, "{tag}: it stays listed");
         // Other bad bytes are a new containment, told once more.
         fs::write(&bad, format!("- {TEST_INDEX_PANIC_SENTINEL} again\n")).unwrap();
         store.page(&id).unwrap();
-        let again = store.changes.rev();
+        let again = probes::current_rev(&store);
         assert_ne!(contained, again, "{tag}");
         store.page(&id).unwrap();
-        assert_eq!(again, store.changes.rev(), "{tag}");
+        assert_eq!(again, probes::current_rev(&store), "{tag}");
         // Repaired bytes come back without a restart.
         fs::write(&bad, "- repaired, mentions [[Target]]\n").unwrap();
         store.page(&id).unwrap();
@@ -1626,7 +1596,7 @@ fn a_contained_page_keeps_its_save_guard() {
     let mut doc = read.doc.clone();
     doc.blocks[0].raw = "my stale edit".into();
     let stale = crate::test_host_writer::HostWriter::start(&store).save(
-        crate::EditKind::SaveBlock,
+        EditKind::SaveBlock,
         &id,
         SaveBase::Existing(read.rev.clone()),
         &doc,

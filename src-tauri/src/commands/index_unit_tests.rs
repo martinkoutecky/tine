@@ -21,7 +21,8 @@ mod harness {
     use tine_config::date::JournalDate;
     use tine_config::FileNameFormat;
     use tine_ops::templates::view_templates;
-    use tine_store::{CheckpointWrite, LoadError, OpenOptions, PageHost, Store, WatchMode};
+    use tine_pagehost::PageHost;
+    use tine_store::{CheckpointWrite, LoadError, OpenOptions, Store, WatchMode};
 
     const DEFAULT_WAIT_SECS: u64 = 30;
     const REPO_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");

@@ -212,7 +212,7 @@ mod inventory_adapter_tests {
             .expect("a Markdown page");
         let store = std::sync::Arc::new(store);
         let app = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
         let mut after_save = Vec::new();
         for i in 0..20 {
             let read = store.page(&target).unwrap();
@@ -297,7 +297,7 @@ mod inventory_adapter_tests {
         };
         let store = std::sync::Arc::new(store);
         let app = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
         let sub = store.subscribe();
         let original = store.page(&target).unwrap().doc.blocks[0].raw.clone();
         let (mut saves, mut changed, mut refetches, mut deltas) = (0, 0, 0, 0);

@@ -9,36 +9,21 @@ use super::*;
 /// The transitions are verbs of a write section on its own store's graph,
 /// so a section never moves another store's ownership.
 impl crate::store::Writing<'_> {
-    pub(crate) fn attach_spellings(&self, spellings: Arc<Spellings>) {
-        self.graph().attach_spellings(spellings);
-    }
-
-    pub(crate) fn hold_current(&self, key: String) {
+    /// Mark `key` as held by the host with its current bytes.
+    pub fn hold_current(&self, key: String) {
         self.graph().hold_current(key);
     }
 
-    pub(crate) fn hold_observed(&self, key: String, observed: Option<Arc<[u8]>>) {
+    /// Mark `key` as held by the host with an observed byte snapshot.
+    pub fn hold_observed(&self, key: String, observed: Option<Arc<[u8]>>) {
         self.graph().hold_observed(key, observed);
-    }
-
-    pub(crate) fn respelled(&self, key: &str, from: &Path) {
-        self.graph().respelled(key, from);
-    }
-
-    /// [`Graph::release`]; the watcher's [`Self::release_hold`] rereads.
-    pub(crate) fn released(&self, key: &str) -> Vec<PathBuf> {
-        self.graph().release(key)
-    }
-
-    pub(crate) fn released_all(&self) -> Vec<PathBuf> {
-        self.graph().release_all()
     }
 }
 
 impl Graph {
     /// The running host's spelling table becomes the held keys' (one table,
     /// owned by the host, B1). The caller holds the writer.
-    pub(in crate::model) fn attach_spellings(&self, spellings: Arc<Spellings>) {
+    pub(crate) fn attach_spellings(&self, spellings: Arc<Spellings>) {
         let _cache = self.derived.cache.write().unwrap();
         *self.held.spellings.write().unwrap() = spellings;
         self.held.bump();
@@ -268,7 +253,7 @@ impl Graph {
     /// reconcile rereads, its page file and the entries withheld as
     /// colliding with it, when it was held. Its rows stay the owner's until
     /// then. The caller holds the writer.
-    pub(in crate::model) fn release(&self, key: &str) -> Vec<PathBuf> {
+    pub(crate) fn release(&self, key: &str) -> Vec<PathBuf> {
         let path = self.root.join(self.held.spellings().spelling(key));
         let mut reread = Vec::new();
         self.transition(|| {
@@ -285,7 +270,7 @@ impl Graph {
     /// Return every held key to the watcher and detach the host's spelling
     /// table (a transition): the paths the watcher rereads. The caller
     /// holds the writer.
-    pub(in crate::model) fn release_all(&self) -> Vec<PathBuf> {
+    pub(crate) fn release_all(&self) -> Vec<PathBuf> {
         let mut reread = Vec::new();
         self.transition(|| {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
@@ -313,7 +298,7 @@ impl Graph {
     /// The alias spelling move gave held `key` a new spelling (Q4), a
     /// transition: the rows at `from` go and the owner's bytes are
     /// installed at the new spelling. The caller holds the writer.
-    pub(in crate::model) fn respelled(&self, key: &str, from: &Path) {
+    pub(crate) fn respelled(&self, key: &str, from: &Path) {
         let to = self.root.join(self.held.spellings().spelling(key));
         self.transition(|| {
             self.held
@@ -354,7 +339,7 @@ impl Graph {
             });
         }
         let mut guard = self.derived.cache.write().unwrap();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.cache_publish_pause);
         {
             let mut keys = self.held.keys.write().unwrap();

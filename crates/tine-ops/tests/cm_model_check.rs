@@ -43,7 +43,8 @@ fn tag_rename_preserves_the_surrounding_parse() {
                     &[(&source_path, &source), (&referrer, &body)],
                 );
                 let app_data = tempfile::tempdir().unwrap();
-                let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+                let host =
+                    tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
                 match rename_page_as(
                     &store,
                     &host,
@@ -107,7 +108,8 @@ fn macro_tags_decide_nesting_before_selecting_links() {
                         let (root, store) = fixture("check-macro-tag-nesting", &files);
                         let app_data = tempfile::tempdir().unwrap();
                         let host =
-                            tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+                            tine_pagehost::PageHost::start_for_tests(&store, app_data.path())
+                                .unwrap();
                         let choice = if merge {
                             RenameChoice::MergeInto(&target_path)
                         } else {
@@ -210,7 +212,7 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                     let (root, store) = fixture("check-inner-spelling", &files);
                     let app_data = tempfile::tempdir().unwrap();
                     let host =
-                        tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+                        tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
                     let case = format!("org={org}, to={to}, merge={merge}, input={before:?}");
                     let choice = if merge {
                         RenameChoice::MergeInto(&target_path)
@@ -354,7 +356,7 @@ fn macro_property_and_query_readings_keep_their_own_context() {
 
 fn nested_rename(store: &Arc<Store>, old: &str, new: &str) -> tine_ops::pages::RenameReport {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     rename_page_as(store, &host, old, new, None, RenameChoice::Rename, &[], &[])
         .unwrap_or_else(|e| panic!("{old:?} -> {new:?}: {e}"))
 }
@@ -402,7 +404,7 @@ fn nested_names_are_left_and_reported_by_the_transaction() {
                 ],
             );
             let app_data = tempfile::tempdir().unwrap();
-            let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+            let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
             let report = match rename_page_as(
                 &store,
                 &host,
@@ -501,7 +503,7 @@ fn escaped_names_can_be_renamed_again_by_the_transaction() {
             ],
         );
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         match rename_page_as(
             &store,
             &host,
@@ -614,7 +616,7 @@ fn nested_sites_in_a_merge_referrer_and_source_are_left_and_reported() {
             ],
         );
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         let report = rename_page_as(
             &store,
             &host,
@@ -1020,7 +1022,7 @@ fn label_spellings(prefix: &str, suffix: &str, org: bool) {
             &[("pages/Old.md", "- source\n"), (path, &before)],
         );
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         match rename_page_as(
             &store,
             &host,
@@ -1131,7 +1133,7 @@ fn unspellable_labels_are_left_and_reported_by_the_transaction() {
             &[("pages/Old.md", "- source\n"), (path, before)],
         );
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         let report = rename_page_as(
             &store,
             &host,
@@ -1248,7 +1250,7 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             &[("pages/Old.md", "- source\n"), (path, before)],
         );
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         let report = rename_page_as(
             &store,
             &host,
@@ -1324,7 +1326,7 @@ fn an_unspellable_macro_link_is_reported_as_a_macro_argument() {
         &[("pages/Old.md", "- source\n"), ("pages/r.org", before)],
     );
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let report = rename_page_as(
         &store,
         &host,
@@ -1377,7 +1379,7 @@ fn macro_file_labels_share_the_name_run_and_keep_the_macro_guard() {
                 &[("pages/Old.md", "- source\n"), (path, before)],
             );
             let app_data = tempfile::tempdir().unwrap();
-            let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+            let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
             let report = rename_page_as(
                 &store,
                 &host,
@@ -1669,7 +1671,7 @@ fn a_survivor_alias_member_outside_the_union_is_refused() {
     );
     let before = snapshot(&root);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let error =
         tine_ops::pages::merge_pages(&store, &host, "pages/A.md", "pages/B.md").unwrap_err();
     assert_eq!(CheckRefused::of(&error), Some(&p2("pages/B.md")), "{error}");
@@ -1690,7 +1692,7 @@ fn a_plain_merge_survivor_is_checked() {
     );
     let before = snapshot(&root);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let error =
         tine_ops::pages::merge_pages(&store, &host, "pages/A.md", "pages/B.md").unwrap_err();
     assert_eq!(CheckRefused::of(&error), Some(&p2("pages/B.md")), "{error}");

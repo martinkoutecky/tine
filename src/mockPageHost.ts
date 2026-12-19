@@ -37,7 +37,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     new Promise<boolean>(resolve => queueMicrotask(() => {
       if (s.retired) return resolve(false);
       const answer = id === null ? null : { id, version: page.version, took, outcome: { kind: "applied" as const } };
-      for (const listener of listeners) listener({ session: s.session, key, page, answer, notice });
+      for (const listener of listeners) listener({ session: s.session, key, path: key, page, answer, notice });
       resolve(true);
     }));
   const view = async (s: MockGraphSession, key: string): Promise<NonNullable<PageMail["page"]>> => {
@@ -73,7 +73,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         }
         if (!await send(s, path, await view(s, path), id)) return NOT_ADMITTED;
         if (page.proposalDay !== undefined) dayProposals.set(path, page.proposalDay);
-        return { key: path, baselineEntry: true };
+        return { key: path, path, baselineEntry: true };
       });
     },
     async pageSubmit(_session, id, key, dto) {

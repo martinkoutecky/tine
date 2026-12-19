@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use tine_names::PageId;
 use tine_ops::guide;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 

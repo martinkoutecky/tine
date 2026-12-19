@@ -5,7 +5,8 @@ use std::fs;
 use std::sync::Arc;
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
-use tine_store::{PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::Store;
 
 fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {
     let root = tempfile::tempdir().unwrap();
@@ -66,7 +67,7 @@ fn delete_after_external_removal_accepts_the_displayed_path_without_writes() {
             PageOperation::Applied
         );
         assert!(!root.path().join(path).exists());
-        assert!(!root.path().join("logseq/.tine-trash").exists());
+        assert!(!root.path().join("logseq/.recycle").exists());
         assert_eq!(
             fs::read(root.path().join("pages/Kept.md")).unwrap(),
             b"- kept\n"
@@ -155,13 +156,13 @@ fn confirming_no_file_keeps_a_new_claimant_and_its_text() {
             "{kind:?} {name} lost text on {result:?}"
         );
         assert_eq!(result, PageOperation::Stale);
-        assert!(!root.path().join("logseq/.tine-trash").exists());
+        assert!(!root.path().join("logseq/.recycle").exists());
         assert_eq!(
             delete(&store, name, kind, Some(path)).unwrap(),
             PageOperation::Applied
         );
         assert!(!root.path().join(path).exists());
-        assert!(root.path().join("logseq/.tine-trash").exists());
+        assert!(root.path().join("logseq/.recycle").exists());
     }
 }
 

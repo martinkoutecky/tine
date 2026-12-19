@@ -51,7 +51,6 @@ impl PagePlan<'_> {
         let prepared = self.prepare_steps(&writing).map_err(|(_, why)| why)?;
         let mut op = HostOp {
             separate_case_entries: false,
-            inputs: None,
             unsent: Default::default(),
             pages: Vec::new(),
             kinds: self.kinds.clone(),
@@ -145,24 +144,5 @@ impl PagePlan<'_> {
             }
         }
         Ok(op)
-    }
-
-    /// Live preflight slot checks, returning a move's local absence proof.
-    /// Moves exempt their source; CreateNew checks its DTO name for unreadable owners.
-    pub(crate) fn admission_slot(
-        &self,
-        file: &FileId,
-        name: Option<&str>,
-        source: Option<&FileId>,
-    ) -> Result<bool, Why> {
-        if let Some(source) = source {
-            let absent = self.available_move_destination(source, file)?;
-            self.twin(file, Some(source), absent)?;
-            Ok(absent)
-        } else if let Some(name) = name {
-            self.page_create_checks(file, name).map(|()| false)
-        } else {
-            self.raw_create_slot(file).map(|()| false)
-        }
     }
 }

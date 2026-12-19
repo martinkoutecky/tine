@@ -910,7 +910,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
     assert!(matches!(
         {
             let app = tempfile::tempdir().unwrap();
-            let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+            let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
             host.apply(tx.plan().unwrap())
         },
         Ok(())
@@ -942,7 +942,7 @@ fn delete_page_moves_to_trash_recoverable() {
     assert_eq!(
         crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
             .expect("delete"),
-        (tine_store::PageOperation::Applied, Some(true))
+        (tine_pagehost::PageOperation::Applied, Some(true))
     );
 
     // Gone from pages/, no longer resolvable...
@@ -959,7 +959,7 @@ fn delete_page_moves_to_trash_recoverable() {
         .unwrap()
         .is_empty());
     // ...but recoverable from the local trash (content intact).
-    let trash = root.join("logseq").join(".tine-trash").join("pages");
+    let trash = root.join("logseq").join(".recycle");
     let trashed: Vec<_> = std::fs::read_dir(&trash).unwrap().flatten().collect();
     assert_eq!(trashed.len(), 1, "deleted file should be in the trash");
     let body = std::fs::read_to_string(trashed[0].path()).unwrap();
@@ -971,7 +971,7 @@ fn delete_page_moves_to_trash_recoverable() {
 fn delete_page_errors_when_trash_path_is_file_and_keeps_page_cached() {
     let root = mk("deltrash-blocked");
     std::fs::create_dir_all(root.join("logseq")).unwrap();
-    std::fs::write(root.join("logseq").join(".tine-trash"), "not a dir").unwrap();
+    std::fs::write(root.join("logseq").join(".recycle"), "not a dir").unwrap();
     std::fs::write(root.join("pages").join("Doomed.md"), "- keep me\n").unwrap();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let cancel = tine_store::Cancel(Arc::new(std::sync::atomic::AtomicBool::new(false)));
@@ -990,7 +990,7 @@ fn delete_page_errors_when_trash_path_is_file_and_keeps_page_cached() {
     let (deleted, published) =
         crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
             .unwrap();
-    assert_eq!(deleted, tine_store::PageOperation::Pending);
+    assert_eq!(deleted, tine_pagehost::PageOperation::Pending);
     assert_ne!(published, Some(true), "a blocked trash must not publish");
     assert!(
         root.join("pages").join("Doomed.md").is_file(),
@@ -1013,7 +1013,7 @@ fn delete_page_errors_when_trash_path_is_file_and_keeps_page_cached() {
 fn trash_journal_file_errors_when_trash_path_is_file_and_keeps_source() {
     let root = mk("journaltrash-blocked");
     std::fs::create_dir_all(root.join("logseq")).unwrap();
-    std::fs::write(root.join("logseq").join(".tine-trash"), "not a dir").unwrap();
+    std::fs::write(root.join("logseq").join(".recycle"), "not a dir").unwrap();
     let journal = root.join("journals").join("2026_06_20.md");
     std::fs::write(&journal, "- journal body\n").unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
@@ -1023,7 +1023,7 @@ fn trash_journal_file_errors_when_trash_path_is_file_and_keeps_source() {
     assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock, "{err}");
     assert_eq!(
         err.to_string(),
-        "“journals/2026_06_20.md” could not be written; moving the journal to trash at logseq/.tine-trash/pages finishes once it can be."
+        "“journals/2026_06_20.md” could not be written; moving the journal to trash at logseq/.recycle finishes once it can be."
     );
     assert!(journal.is_file(), "source journal survives");
     assert_eq!(
@@ -1039,14 +1039,14 @@ fn trash_asset_errors_when_trash_path_is_file_and_keeps_source() {
     let root = mk("assettrash-blocked");
     std::fs::create_dir_all(root.join("logseq")).unwrap();
     std::fs::create_dir_all(root.join("assets")).unwrap();
-    std::fs::write(root.join("logseq").join(".tine-trash"), "not a dir").unwrap();
+    std::fs::write(root.join("logseq").join(".recycle"), "not a dir").unwrap();
     let asset = root.join("assets").join("clip.png");
     std::fs::write(&asset, b"asset bytes").unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
 
     let err = assets::trash_asset(&store, "clip.png").expect_err("trash path is blocked");
     assert!(
-        err.to_string().contains(".tine-trash"),
+        err.to_string().contains(".recycle"),
         "error should name the trash path: {err}"
     );
     assert!(asset.is_file(), "source asset survives");

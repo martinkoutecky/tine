@@ -6,10 +6,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
 use tine_names::{Day, FileId, PageId};
-use tine_store::host_write::{self, Attempt};
+use tine_pagehost::host_write::{self, Attempt};
+use tine_pagehost::PageHost;
 use tine_store::io_error::{store_error, tx_error, why_error, ConfigUnreadable};
 use tine_store::WriteEngine;
-use tine_store::{Area, FileEntry, Input, PageHost, Store, StoreError, WholeGraph, Why};
+use tine_store::{Area, FileEntry, Input, Store, StoreError, WholeGraph, Why};
 
 fn format(store: &Store) -> JournalFormat {
     let config = store.config();
@@ -385,7 +386,7 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
         host,
         Input::Flush,
         std::slice::from_ref(&page),
-        "moving the journal to trash at logseq/.tine-trash/pages",
+        "moving the journal to trash at logseq/.recycle",
         Attempt::JOURNAL_TRASH,
         plan,
     )

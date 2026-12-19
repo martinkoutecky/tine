@@ -12,8 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 use tine_names::PageId;
-use tine_store::host_faults::{abort_before, Phase};
-use tine_store::{OpenOptions, PageHost, Store};
+use tine_pagehost::host_faults::{abort_before, Phase};
+use tine_pagehost::PageHost;
+use tine_store::{OpenOptions, Store};
 
 /// The host phases a killed merge stops before, by boundary.
 const KILLS: [Phase; 2] = [Phase::PageRename, Phase::TrashMove];
@@ -137,7 +138,7 @@ fn run_race(kill: Option<usize>) {
         source_live || survivor_has_payload
     };
     let trashed = || {
-        fs::read_dir(root.join("logseq/.tine-trash/pages"))
+        fs::read_dir(root.join("logseq/.recycle"))
             .into_iter()
             .flatten()
             .any(|entry| fs::read(entry.unwrap().path()).unwrap() == b"- keep\n")

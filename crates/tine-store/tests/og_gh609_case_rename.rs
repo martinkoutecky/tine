@@ -7,10 +7,10 @@ use tine_store::Store;
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     run(&host)
 }
 
@@ -126,7 +126,7 @@ fn case_move_io_failure_keeps_the_source_and_completes_forward() {
     if folds_case(probe.path()) {
         return; // The internal transaction rollback cases run in tine-store unit tests.
     }
-    use tine_store::host_faults::{fail, Phase};
+    use tine_pagehost::host_faults::{fail, Phase};
     // A full disk or an app-data disk error: the operation's draft fails.
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("pages")).unwrap();
@@ -158,7 +158,7 @@ fn case_move_io_failure_keeps_the_source_and_completes_forward() {
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     fail(Phase::PageTemp, std::io::ErrorKind::Other, 5);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     assert!(rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]).is_err());
     assert_eq!(pages(dir.path()), ["old.md"], "s3.2: src waits for dst");
     assert_eq!(
@@ -224,7 +224,7 @@ fn case_rename_crash_worker() {
             .unwrap()
             .0,
     );
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     match std::env::var("TINE_QD1_CRASH_POINT").unwrap().as_str() {
         "before" => store.inject_fault(tine_store::FaultPoint::AbortBeforeMoveRename),
         "publish" => store.inject_fault(tine_store::FaultPoint::AbortAfterMoveRename),
@@ -238,7 +238,7 @@ fn case_rename_crash_worker() {
     }
     let app_data = std::env::var("TINE_QD1_APP_DATA").unwrap();
     let host =
-        tine_store::PageHost::start_for_tests(&store, std::path::Path::new(&app_data)).unwrap();
+        tine_pagehost::PageHost::start_for_tests(&store, std::path::Path::new(&app_data)).unwrap();
     let result = rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]);
     if std::env::var("TINE_QD1_CRASH_POINT").unwrap() == "after" {
         result.unwrap();
@@ -314,7 +314,7 @@ fn case_rename_kill_reopen_preserves_bytes_and_relaunch_completes() {
             assert_eq!(pages(dir.path()), ["old.md"], "{point}");
         }
         let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         until("the relaunch completes the rename", || {
             pages(dir.path()) == ["Old.md"]
         });
@@ -357,7 +357,7 @@ fn transaction_case_rename_kills() {
             );
         }
         let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         if drafted {
             until("recorded content completes on relaunch", || {
                 fs::read_to_string(dir.path().join("pages/Old.md")).unwrap()
@@ -483,7 +483,7 @@ fn ordinary_retry_recovers_every_entry_first_crash_boundary() {
             kill_case_rename(dir.path(), app_data.path(), point);
         }
         let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         if matches!(point, "host-dst" | "host-sync" | "after") {
             until("recorded entry-first content finishes", || {
                 fs::read_to_string(dir.path().join("pages/Old.md")).unwrap() == new
@@ -593,7 +593,7 @@ fn successful_case_rename_retains_only_the_existing_old_byte_copy() {
             rename_or_merge_page(&store, host, "old", "Old", None, None, &[])
         })
         .unwrap();
-        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.tine-trash/pages"))
+        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.recycle"))
             .unwrap()
             .map(|entry| fs::read(entry.unwrap().path()).unwrap())
             .collect();

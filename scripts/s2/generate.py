@@ -210,7 +210,7 @@ def main():
     root = Path(__file__).resolve().parents[2]
     work = root / "target/s3"
     work.mkdir(parents=True, exist_ok=True)
-    fixture = root/"crates/tine-store/tests/fixtures/s2"; fixture.mkdir(parents=True, exist_ok=True)
+    fixture = root/"crates/tine-pagehost/tests/fixtures/s2"; fixture.mkdir(parents=True, exist_ok=True)
     model = (args.model_dir/"storage-s35.qnt").read_text()
     assert hashlib.sha256(model.encode()).hexdigest() == SHA
     source = args.scenario_source.read_text()

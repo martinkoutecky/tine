@@ -12,7 +12,7 @@ use tine_core::model::{AssetInfo, TrashStats};
 use tine_store::WriteEngine;
 use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
 
-use tine_store::host_write::Attempt;
+use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::{load_error, store_error, tx_error, AssetReferenced};
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];
@@ -30,7 +30,7 @@ pub const MAX_RECORDING_BYTES: u64 = 32 * MIB as u64;
 /// Cost O(error text); the original I/O failure remains visible.
 pub fn error_for_user(store: &Store, error: io::Error) -> String {
     error.to_string().replace(
-        "logseq/.tine-trash/assets",
+        "logseq/.recycle",
         &store.config().asset_trash_location.display().to_string(),
     )
 }

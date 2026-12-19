@@ -425,7 +425,7 @@ struct Undo {
     moved: bool,
 }
 
-/// Read-only builder for page changes admitted by [`crate::PageHost`].
+/// Read-only builder for page changes admitted by `tine_pagehost::PageHost`.
 /// Its only public consuming operation is [`Self::plan`]. "Commit" in its
 /// step docs means where the step runs: [`OneChange::commit`] for a non-page
 /// file, the page host for a page, which does not undo across pages.
@@ -513,7 +513,7 @@ impl WriteEngine for Store {
     }
 
     fn stage_marker_copy(&self, file: &FileId, old: &[u8]) -> Result<FileId, crate::Why> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.marker_copy_pause);
         self.page_plan(None).stage_marker_file(file, old)
     }
@@ -608,19 +608,6 @@ impl OneChange<'_> {
         plan.spelling_entries.borrow_mut().clear();
         result
     }
-}
-
-/// Probe the alternate-extension collision paths owned by `tine-names` on disk.
-/// Shared by the transaction's create checks and the page host's save (STEP3 §3.2).
-pub(crate) fn probe_collision_paths(root: &Path, id: &PageId) -> io::Result<Option<PageId>> {
-    for alt in tine_names::collision_paths(id) {
-        match fs::symlink_metadata(root.join(alt.as_str())) {
-            Ok(_) => return Ok(Some(alt)),
-            Err(error) if tine_files::atomic_file::names_nothing(&error) => continue,
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(None)
 }
 
 enum ClaimStage {
@@ -1063,16 +1050,19 @@ impl<'a> PagePlan<'a> {
             return Ok(());
         };
         let _ = self.path(file)?;
-        let alt = probe_collision_paths(&self.store.graph.root, &page_id).map_err(|error| {
-            if error.kind() == io::ErrorKind::InvalidData {
-                content_refusal(error)
-            } else {
-                Why::Failed(error.into())
-            }
-        })?;
-        if let Some(existing) = alt {
-            if source.is_none_or(|source| source.as_str() != existing.as_str()) {
-                return Err(Why::Refused(Refusal::Twin { existing }));
+        for existing in tine_names::collision_paths(&page_id) {
+            match fs::symlink_metadata(self.store.graph.root.join(existing.as_str())) {
+                Ok(_) => {
+                    if source.is_none_or(|source| source.as_str() != existing.as_str()) {
+                        return Err(Why::Refused(Refusal::Twin { existing }));
+                    }
+                    break;
+                }
+                Err(error) if tine_files::atomic_file::names_nothing(&error) => continue,
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                    return Err(content_refusal(error));
+                }
+                Err(error) => return Err(Why::Failed(error.into())),
             }
         }
         Ok(())
@@ -1190,44 +1180,12 @@ impl<'a> PagePlan<'a> {
         names
     }
 
-    fn trash_id(&self, file: &FileId) -> FileId {
-        let rel = file.as_str();
-        let config = self.store.graph.current_config();
-        let path = Path::new(rel);
-        let in_pages = tine_config::layout::contains(&config.pages_dir, rel);
-        let in_journals = tine_config::layout::contains(&config.journals_dir, rel);
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let kind = if (in_pages || in_journals) && tine_core::model::is_sync_conflict(stem) {
-            "conflicts"
-        } else if in_pages {
-            "pages"
-        } else if in_journals {
-            "journals"
-        } else if rel.starts_with("assets/") {
-            "assets"
-        } else {
-            "other"
-        };
-        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
-        FileId::from(format!(
-            "logseq/.tine-trash/{kind}/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__", trash_stamp()), name)
-        ))
-    }
-
     /// Stage the pre-resolution bytes of a marker-bearing page in conflict
     /// trash (no-replace, fsync'd) before a `SaveBase::ResolvingMarkers`
     /// replaces them. A crash after this point leaves the old file plus its
     /// copy, or the resolved file plus the copy: never a lost side.
     pub(crate) fn stage_marker_file(&self, file: &FileId, old: &[u8]) -> Result<FileId, Why> {
-        let name = Path::new(file.as_str())
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("file");
-        let id = FileId::from(format!(
-            "logseq/.tine-trash/conflicts/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__markers__", trash_stamp()), name)
-        ));
+        let id = crate::model::trash_file(file.as_str(), "markers");
         self.write_trash_copy(&id, old)?;
         #[cfg(feature = "test-faults")]
         if fault(self.store, FaultPoint::AbortAfterMarkerStage) {
@@ -1449,7 +1407,7 @@ impl<'a> PagePlan<'a> {
             Step::Trash { .. } => {
                 let old = plan.old.as_deref().expect("trash baseline");
                 self.verify(&plan.src, Some(old), index)?;
-                let trash_id = self.trash_id(&plan.src);
+                let trash_id = crate::model::trash_file(plan.src.as_str(), "");
                 let trash = self.path(&trash_id)?;
                 self.store
                     .create_folder_of(&trash)
@@ -1646,14 +1604,7 @@ impl<'a> PagePlan<'a> {
     /// Write a file's pre-transaction bytes to a fresh `tx-old` conflict-trash
     /// copy and return its id.
     fn write_old_copy(&self, id: &FileId, bytes: &[u8]) -> io::Result<FileId> {
-        let name = Path::new(id.as_str())
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("file");
-        let copy = FileId::from(format!(
-            "logseq/.tine-trash/conflicts/{}",
-            tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
-        ));
+        let copy = crate::model::trash_file(id.as_str(), "tx-old");
         let recovery = self.store.graph.root.join(copy.as_str());
         let recovery = self.store.own_target(&recovery)?;
         self.store.create_folder_of(&recovery)?;
@@ -2118,6 +2069,7 @@ mod day_index_tests {
             Source::Observation.publish(&store, name, next.map(str::as_bytes), 1);
             assert_eq!(GRAPH_PREAMBLE_READS.get(), 0);
             assert!(store
+                .host_seam()
                 .admit_journal_proposal(day(), &PageId::from(PROPOSAL))
                 .unwrap()
                 .is_some());
@@ -2189,13 +2141,24 @@ mod day_index_tests {
     fn day_listing_miss_does_not_admit_a_second_file() {
         let (dir, store) = paused();
         let id = PageId::from(PROPOSAL);
-        let proposal = store.admit_journal_proposal(day(), &id).unwrap().unwrap();
+        let proposal = store
+            .host_seam()
+            .admit_journal_proposal(day(), &id)
+            .unwrap()
+            .unwrap();
         write(&dir.path().join(DATE), b"- outside\n");
         check(&store, None);
-        assert!(store.admit_journal_proposal(day(), &id).unwrap().is_none());
+        assert!(store
+            .host_seam()
+            .admit_journal_proposal(day(), &id)
+            .unwrap()
+            .is_none());
         assert_eq!(
-            store.check_journal_create(&proposal, &id).unwrap(),
-            Some(PageId::from(DATE))
+            store
+                .host_seam()
+                .check_creating_owner(&id, None, Some(&proposal), None, None)
+                .unwrap(),
+            Some(DATE.to_owned())
         );
         assert!(store.first_view_pending());
         assert_eq!(
@@ -2211,7 +2174,7 @@ mod day_index_tests {
             let (dir, store) = paused();
             let name = "pages/Held.md";
             Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
-            store.writing().release_hold(name);
+            store.writing().release(Some(name));
             check(&store, Some(name));
             // Neither the folder nor the stem identifies this removed winner.
             source.publish(&store, name, None, 1);

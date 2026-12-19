@@ -760,7 +760,7 @@ impl Signal {
     }
 
     /// Whether a publication is waiting to be written.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn dirty(&self) -> bool {
         self.state.lock().unwrap().dirty_since.is_some()
     }

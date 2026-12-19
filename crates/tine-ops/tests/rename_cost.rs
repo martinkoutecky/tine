@@ -15,10 +15,10 @@ use tine_store::Store;
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     let result = run(&host);
     // The measurement boundary (contract §5.4, REVIEW-3b-P2b-2 N3).
     assert!(
@@ -186,7 +186,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
     // The paired operation draft adds 5 bytes to each (escape, tag, pair
     // count, two indexes): 300/4,137 before. The 60-block source case grows
     // with its payload in the source base, the receiver draft and the page.
-    for (source_blocks, blocks, bytes) in [(1, 1, 305), (1, 60, 4142), (60, 1, 1900)] {
+    for (source_blocks, blocks, bytes) in [(1, 1, 320), (1, 60, 4157), (60, 1, 1915)] {
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("pages")).unwrap();
         fs::write(
@@ -228,7 +228,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
         // directory's), which the counter missed before GH4 (2026-10-21).
         assert_eq!(
             cost.fsyncs,
-            if markers { 20 } else { 17 },
+            if markers { 18 } else { 15 },
             "file, directory and draft syncs of one rename: {cost:?}"
         );
         assert_eq!(
@@ -237,7 +237,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
         );
         // The documented unit-cost values are pinned to this actual write path.
         let contract = include_str!("../../../docs/storage-contract.md");
-        assert!(contract.contains("305/4,142 bytes"));
+        assert!(contract.contains("320/4,157 bytes"));
         store.close();
     }
 }
@@ -280,7 +280,7 @@ fn rename_through_cleanup(
     fs::write(root.join("pages/Target.md"), "- the target\n").unwrap();
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
     let started = std::time::Instant::now();
     while !host.quiescent_for_tests() {
         assert!(
@@ -524,7 +524,8 @@ fn namespace_rename_unit_cost_on_one_and_sixty_blocks() {
         fs::write(root.join("pages/Ref.md"), body("links [[Ns/a]]")).unwrap();
         let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
         store.whole_graph().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+        let host =
+            tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
         let started = std::time::Instant::now();
         while !host.quiescent_for_tests() {
             assert!(started.elapsed().as_secs() < 30);
@@ -572,7 +573,8 @@ fn namespace_rename_cost_scale_probe() {
         fs::write(root.join("pages/Ref.md"), "- links [[Ns/c000]]\n").unwrap();
         let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
         store.whole_graph().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+        let host =
+            tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
         while !host.quiescent_for_tests() {
             std::thread::yield_now();
         }
@@ -595,4 +597,4 @@ fn namespace_rename_cost_scale_probe() {
 /// Windows writes no custody marker (D-20261021-GQ3).
 const MARKERS_OFF: bool = cfg!(windows);
 /// The source page's custody marker, which names the page in its trash.
-const MARKER_BYTES: u64 = 101;
+const MARKER_BYTES: u64 = 116;

@@ -125,10 +125,10 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     fs::write(root.join("assets").join(&name), b"png").unwrap();
     assets::trash_asset(&store, &name).expect("trash a 254-byte asset");
     assert!(!root.join("assets").join(&name).exists());
-    let trashed = names(&root.join("logseq/.tine-trash"));
+    let trashed = names(&root.join("logseq/.recycle"));
     assert_eq!(trashed.len(), 1, "{trashed:?}");
     assert!(trashed[0].len() <= NAME_MAX && trashed[0].ends_with(".png"));
-    assert!(trashed[0].contains("__ccc"), "{trashed:?}");
+    assert!(trashed[0].contains("__assets_ccc"), "{trashed:?}");
 
     let title = "漢".repeat(84);
     let rel = format!("pages/{title}.md");
@@ -137,7 +137,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     // then page_owed and page_wait until it is published (Q-P2b-5).
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
         .as_u64()
         .unwrap();
@@ -145,7 +145,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     assert_eq!(
         pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, Some(&rel))
             .expect("delete an 84-char page"),
-        tine_store::PageOperation::Applied
+        tine_pagehost::PageOperation::Applied
     );
     let needs: Vec<_> = host
         .owed(session, Some(std::slice::from_ref(&page)))
@@ -156,13 +156,18 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
     let bound = std::time::Duration::from_secs(20);
     assert_eq!(
         host.wait_published(session, &needs, bound).0,
-        tine_store::PageOperation::Applied
+        tine_pagehost::PageOperation::Applied
     );
     drop(host);
     assert!(!root.join(&rel).exists());
-    let pages_trash = names(&root.join("logseq/.tine-trash/pages"));
+    let all_trash = names(&root.join("logseq/.recycle"));
+    assert_eq!(all_trash.len(), 2, "{all_trash:?}");
+    let pages_trash: Vec<_> = all_trash
+        .into_iter()
+        .filter(|n| n.ends_with(".md"))
+        .collect();
     assert_eq!(pages_trash.len(), 1, "{pages_trash:?}");
-    let copy = root.join("logseq/.tine-trash/pages").join(&pages_trash[0]);
+    let copy = root.join("logseq/.recycle").join(&pages_trash[0]);
     assert_eq!(fs::read_to_string(copy).unwrap(), "- long page\n");
     assert!(pages_trash[0].ends_with(".md") && pages_trash[0].len() <= NAME_MAX);
     let _ = fs::remove_dir_all(&root);
@@ -192,13 +197,13 @@ fn y2_marker_resolution_of_a_long_page_stages_its_recovery_copy() {
         .stage_marker_copy(&id.file(), MARKED.as_bytes())
         .unwrap();
     let app = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
     host.apply(tx.plan().unwrap()).unwrap();
     assert_eq!(fs::read_to_string(root.join(&rel)).unwrap(), "- mine\n");
-    let copies = names(&root.join("logseq/.tine-trash/conflicts"));
+    let copies = names(&root.join("logseq/.recycle"));
     assert_eq!(copies.len(), 1, "{copies:?}");
     assert!(copies[0].contains("__markers__") && copies[0].ends_with(".md"));
-    let copy = root.join("logseq/.tine-trash/conflicts").join(&copies[0]);
+    let copy = root.join("logseq/.recycle").join(&copies[0]);
     assert_eq!(fs::read_to_string(copy).unwrap(), MARKED);
     let _ = fs::remove_dir_all(&root);
 }

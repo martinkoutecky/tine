@@ -36,7 +36,7 @@ fn renamed_as(
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let report =
         pages::rename_or_merge_page(&store, &host, old, new, None, merge_into, &[]).unwrap();
     (root, report)

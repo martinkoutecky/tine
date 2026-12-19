@@ -40,7 +40,7 @@ The protocol, and who owns each piece:
   or explicitly document why not.
   *(Superseded in part by the page host: `src/persistence.ts`, `src/store.ts`
   and `Graph::save_page` → `commit_write` no longer exist. The native page host
-  (`crates/tine-store/src/page_host/`) is the only writer of page edits and owns
+  (`crates/tine-pagehost/src/page_host/`) is the only writer of page edits and owns
   the base revisions, conflicts and drafts; the frontend reaches it only through
   `src/document/host/wiring.ts`. Writes use `PreparedWrite`
   (`crates/tine-files/src/atomic_file.rs`), self-writes are still recorded by

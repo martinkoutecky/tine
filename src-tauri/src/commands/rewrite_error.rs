@@ -35,7 +35,7 @@ impl RewriteError {
         } else if let Some(blocked) = pages::RewriteBlocked::of(&error) {
             Some(serde_json::json!(blocked))
         } else {
-            tine_store::host_write::rewrite_refusal(&error)
+            tine_pagehost::host_write::rewrite_refusal(&error)
         };
         match refused {
             Some(refused) => Self::Refused { refused },

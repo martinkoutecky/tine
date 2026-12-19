@@ -905,7 +905,7 @@ mod tests {
         store.whole_graph().unwrap();
         let store = std::sync::Arc::new(store);
         let app = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
         let subscription = store.subscribe();
         let id = tine_names::PageId::from("pages/A.md");
         let mut read = store.page(&id).unwrap();

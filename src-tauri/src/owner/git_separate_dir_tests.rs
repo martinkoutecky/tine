@@ -24,7 +24,8 @@ use tine_owner::git_ignore_setup::prepare_git_ignore;
 use tine_owner::git_status::git_status;
 use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use tine_owner::git_worker_sync::NoCredentials;
-use tine_store::{Depth, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{Depth, Store};
 
 #[derive(Clone, Copy, Debug)]
 enum Layout {
@@ -309,7 +310,7 @@ fn configure_libgit2_for_tests() {
     tine_owner::git_open::configure_libgit2();
 }
 
-const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
+const BOTH: [&str; 3] = [".syncthing.*", "logseq/.tine-*", "logseq/.recycle"];
 
 fn separate_git_dir_commits_and_syncs(layout: Layout) {
     let g = Graph::new(layout);
@@ -347,7 +348,7 @@ fn separate_git_dir_commits_and_syncs(layout: Layout) {
     );
     assert_eq!(
         fs::read_to_string(g.root.join(".gitignore")).unwrap(),
-        ".syncthing.*\nlogseq/.tine-*\n"
+        ".syncthing.*\nlogseq/.tine-*\nlogseq/.recycle\n"
     );
     assert!(g
         .repo

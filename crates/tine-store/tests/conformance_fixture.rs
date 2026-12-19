@@ -121,9 +121,7 @@ pub(crate) fn conserved(
 /// Transaction/host recovery namespaces, not the entire trash tree. These
 /// schedules contain page moves/merges, asset trash, and undo conflict copies.
 pub(crate) fn transaction_recovery(root: &Path) -> Vec<PathBuf> {
-    ["pages", "assets", "conflicts"]
-        .map(|kind| root.join("logseq/.tine-trash").join(kind))
-        .to_vec()
+    vec![root.join("logseq/.recycle")]
 }
 
 /// Reuses F2/F5's complete snapshot image, forcing lazy indexes before each

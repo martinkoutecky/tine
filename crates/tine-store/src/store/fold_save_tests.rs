@@ -2,8 +2,13 @@
 //! rebuilt for it — the alias list is inherited, unaffected answers survive,
 //! and the launch checkpoint is not rewritten; the fold still survives a
 //! warm relaunch through the launch diff.
-use super::*;
-use std::time::Duration;
+use std::fs::{self, File};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+use tine_names::PageId;
+use tine_store::test_host_probes as probes;
+use tine_store::{CheckpointWrite, EditKind, OpenOptions, SaveBase, Store, WatchMode, WholeGraph};
 
 fn graph() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
@@ -48,17 +53,12 @@ fn save_first_block(store: &std::sync::Arc<Store>, rel: &str, edit: impl FnOnce(
     let mut doc = read.doc;
     doc.blocks[0].raw = edit(&doc.blocks[0].raw);
     host_writer
-        .save(
-            crate::EditKind::SaveBlock,
-            &id,
-            SaveBase::Existing(read.rev),
-            &doc,
-        )
+        .save(EditKind::SaveBlock, &id, SaveBase::Existing(read.rev), &doc)
         .unwrap();
 }
 
 fn dirty(store: &Store) -> bool {
-    store.changes.checkpoint.get().unwrap().dirty()
+    probes::checkpoint_dirty(store)
 }
 
 fn backlink_raws(view: &WholeGraph, name: &str) -> Vec<String> {
@@ -80,10 +80,10 @@ fn a_fold_rebuilds_nothing_and_survives_a_warm_relaunch() {
     // A session's derived state: backlinks answers and the alias list.
     let unaffected = view.backlinks("U").unwrap();
     assert_eq!(backlink_raws(&view, "T").len(), 2);
-    assert!(!view.graph.page_aliases().is_empty());
+    assert!(probes::view_page_aliases_nonempty(&view));
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(checkpoint::CheckpointWrite::Written { .. })
+        Some(CheckpointWrite::Written { .. })
     ));
     assert!(!dirty(&store));
 
@@ -98,7 +98,7 @@ fn a_fold_rebuilds_nothing_and_survives_a_warm_relaunch() {
     );
     let folded = store.whole_graph().unwrap();
     assert!(
-        folded.graph.alias_list_built(),
+        probes::view_alias_list_built(&folded),
         "GH #623 item 3 / I-25: a fold inherits the alias list instead of walking every page \
          at the next read; exemplar ReadSnapshot::alias_relation_after"
     );

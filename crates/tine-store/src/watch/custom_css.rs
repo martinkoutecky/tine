@@ -31,7 +31,7 @@ impl Core {
         // bytes, so a poll cycle or full diff never re-hashes a multi-megabyte
         // theme (base64 fonts) or an oversized file under the writer lock.
         let observed = tine_base::clock::system_now();
-        let metadata = stamp_metadata(&path);
+        let metadata = Stamp::of_path(&path);
         match (previous.as_ref(), metadata.as_ref()) {
             (None, None) => return,
             (Some(before), Some(now))

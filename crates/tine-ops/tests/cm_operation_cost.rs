@@ -39,7 +39,7 @@ impl Bill {
 /// host's cleanup.
 fn measure(
     files: &[(String, String)],
-    op: impl FnOnce(&Store, &tine_store::PageHost) -> std::io::Result<()>,
+    op: impl FnOnce(&Store, &tine_pagehost::PageHost) -> std::io::Result<()>,
     check: impl FnOnce(&Path),
 ) -> Bill {
     measure_in(files, Trash::Fresh, op, check)
@@ -81,7 +81,7 @@ fn open_dir_for_times(dir: &Path) -> fs::File {
 fn measure_in(
     files: &[(String, String)],
     trash: Trash,
-    op: impl FnOnce(&Store, &tine_store::PageHost) -> std::io::Result<()>,
+    op: impl FnOnce(&Store, &tine_pagehost::PageHost) -> std::io::Result<()>,
     check: impl FnOnce(&Path),
 ) -> Bill {
     let _case = CASE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -103,7 +103,7 @@ fn measure_in(
             .unwrap();
     }
     if trash == Trash::Settled {
-        let folder = root.join("logseq/.tine-trash/pages");
+        let folder = root.join("logseq/.recycle");
         fs::create_dir_all(&folder).unwrap();
         // Innermost first: setting a directory's time does not touch its
         // parent's, but creating an entry does.
@@ -113,7 +113,7 @@ fn measure_in(
     }
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, &temp.path().join("app")).unwrap();
     let started = std::time::Instant::now();
     while !host.quiescent_for_tests() {
         assert!(started.elapsed().as_secs() < 30, "the host never settled");

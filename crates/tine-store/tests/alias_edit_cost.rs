@@ -3,13 +3,13 @@
 //! page, never rebuilt by walking the graph. Counts the pages the alias
 //! relation examines to serve the first alias-reading query after one edit,
 //! on a small and on a 10k-page graph; the bound is the same for both.
-use crate::transaction::WriteEngine;
-use crate::{Area, EditKind, SaveBase, Store, TrashIf};
 use std::fs;
 use std::time::Instant;
 use tine_base::cost_counters;
 use tine_names::PageId;
 use tine_names::PageKind;
+use tine_store::transaction::WriteEngine;
+use tine_store::{Area, EditKind, SaveBase, Store, TrashIf};
 
 /// Every 20th page declares an alias, so the relation is neither empty nor
 /// a rounding error of the graph.

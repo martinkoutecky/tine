@@ -248,6 +248,10 @@ fn feature_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
+            // `page_host/` is the page-host runtime moved from `tine-store`, not feature code.
+            if path.file_name().is_some_and(|name| name == "page_host") {
+                continue;
+            }
             feature_files(&path, out);
         } else if path.extension().is_some_and(|ext| ext == "rs")
             && !path.file_name().unwrap().to_string_lossy().contains("test")

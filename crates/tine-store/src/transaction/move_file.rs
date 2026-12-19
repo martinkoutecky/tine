@@ -2,24 +2,125 @@
 use super::*;
 use crate::store::faults::{fault, FaultPoint};
 
-impl PagePlan<'_> {
-    /// The spelling preflight holds the write set's path locks and writer.
-    pub(crate) fn verify_spelling_input(
-        &self,
-        file: &FileId,
-        bytes: Option<&[u8]>,
-    ) -> Result<(), Why> {
-        self.verify(file, bytes, 0)
+impl crate::host_seam::Writing<'_> {
+    /// Finish case moves a stopped process left at their temporary entry (GS1).
+    pub fn complete_case_moves(&self) {
+        let tx = self.store.page_plan(None);
+        let root = self.store.graph.root.clone();
+        let base = root.join(CASE_MOVE_DIR);
+        if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
+            return;
+        }
+        let mut pending = vec![base.clone()];
+        let mut found = Vec::new();
+        while let Some(dir) = pending.pop() {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    match entry.file_type() {
+                        Ok(kind) if kind.is_dir() => pending.push(entry.path()),
+                        Ok(kind) if kind.is_file() => found.push(entry.path()),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        found.sort();
+        for temp in found {
+            let rel = tine_files::GraphPath::relative(&base, &temp).unwrap();
+            let Some(rel_str) = rel.to_str() else {
+                continue;
+            };
+            let dst = root.join(rel.as_path());
+            let id = FileId::from(rel_str.into_owned());
+            match tx.complete_case_move(self, &temp, &dst, &id) {
+                Ok(true) => {
+                    self.store
+                        .graph
+                        .storage_diag
+                        .case_moves_completed
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Ok(false) => {
+                    self.store
+                        .graph
+                        .storage_diag
+                        .case_moves_kept_in_trash
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Err(_) => {}
+            }
+        }
+        let mut dirs = vec![base];
+        let mut all = Vec::new();
+        while let Some(dir) = dirs.pop() {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                dirs.extend(
+                    entries
+                        .flatten()
+                        .filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir()))
+                        .map(|e| e.path()),
+                );
+            }
+            all.push(dir);
+        }
+        for dir in all.into_iter().rev() {
+            if let Ok(dir) = self.store.own_target(&dir) {
+                let _ = crate::model::remove_graph_dir(&dir);
+            }
+        }
     }
 
-    /// The host driver holds the page's path lock and store writer. Keep the
-    /// same old-byte recovery copy as a rewritten transaction rename.
-    pub(crate) fn retain_spelling_bytes(&self, from: &FileId, bytes: &[u8]) -> Result<(), Why> {
-        self.verify(from, Some(bytes), 0)?;
-        self.write_trash_copy(&self.trash_id(from), bytes)?;
+    /// Verify expected spelling-move inputs and retain old-byte recovery copies.
+    pub fn retain_spelling_inputs(
+        &self,
+        expected: &[(PageId, Option<&[u8]>)],
+        copies: &[(PageId, Arc<[u8]>)],
+    ) -> Result<(), Why> {
+        let tx = self.store.page_plan(None);
+        for (page, bytes) in expected {
+            let file = page.file();
+            tx.verify(&file, *bytes, 0)
+                .map_err(|_| Why::Conflict { file, disk: None })?;
+        }
+        for (src, bytes) in copies {
+            let from = src.file();
+            tx.verify(&from, Some(bytes), 0)?;
+            tx.write_trash_copy(&crate::model::trash_file(from.as_str(), ""), bytes)?;
+        }
         Ok(())
     }
 
+    /// Execute a byte-preserving case-only spelling move under the write section,
+    /// invoking `on_moved` once the directory entry has moved before updating ownership.
+    pub fn respell_page(
+        &self,
+        key: &str,
+        src: &PageId,
+        dst: &PageId,
+        bytes: &[u8],
+        on_moved: impl FnOnce(),
+    ) -> Result<GraphRev, Why> {
+        let tx = self.store.page_plan(None);
+        let (moved, mut result) = tx.respell_entry(&src.file(), &dst.file(), bytes);
+        if moved {
+            on_moved();
+            self.graph()
+                .respelled(key, &self.store.graph.root.join(src.as_str()));
+            if self
+                .graph()
+                .disk_sourced(&self.store.graph.root.join(dst.as_str()))
+            {
+                let published = tx.publish_respelled_entry(self, &src.file(), &dst.file(), bytes);
+                if result.is_ok() {
+                    result = published;
+                }
+            }
+        }
+        result.map(|()| self.rev())
+    }
+}
+
+impl PagePlan<'_> {
     /// Host driver's byte-preserving spelling move. The caller holds the
     /// store writer and the source key's path lock, and has refused unsaved
     /// input. Reuse the transaction's target checks and durable move recipe;
@@ -352,81 +453,6 @@ impl PagePlan<'_> {
         }
     }
 
-    /// Finish case moves a stopped process left at their temporary entry
-    /// (GS1). The caller holds the store writer, before any host page is
-    /// registered. Each regular file `logseq/.tine-respell/<rel>` moves to
-    /// `<rel>` when no entry of that folder spells `<rel>`'s name (exactly or
-    /// folded), and is published at once; otherwise it moves into page trash
-    /// as `<stamp>__respell__<name>`, never over the listed file. Failures
-    /// leave the entry for the next launch; none stops the launch.
-    pub(crate) fn complete_case_moves(&self, writing: &crate::store::Writing<'_>) {
-        let root = self.store.graph.root.clone();
-        let base = root.join(CASE_MOVE_DIR);
-        if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
-            return;
-        }
-        let mut pending = vec![base.clone()];
-        let mut found = Vec::new();
-        while let Some(dir) = pending.pop() {
-            let Ok(entries) = fs::read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                match entry.file_type() {
-                    Ok(kind) if kind.is_dir() => pending.push(entry.path()),
-                    Ok(kind) if kind.is_file() => found.push(entry.path()),
-                    _ => {}
-                }
-            }
-        }
-        found.sort();
-        for temp in found {
-            let rel = tine_files::GraphPath::relative(&base, &temp).unwrap();
-            let Some(rel_str) = rel.to_str() else {
-                continue;
-            };
-            let dst = root.join(rel.as_path());
-            let id = FileId::from(rel_str.into_owned());
-            match self.complete_case_move(writing, &temp, &dst, &id) {
-                Ok(true) => {
-                    self.store
-                        .graph
-                        .storage_diag
-                        .case_moves_completed
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                Ok(false) => {
-                    self.store
-                        .graph
-                        .storage_diag
-                        .case_moves_kept_in_trash
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                Err(_) => {}
-            }
-        }
-        // Empty folders are left from finished moves; a non-empty one keeps
-        // an entry for the next launch and refuses removal.
-        let mut dirs = vec![base];
-        let mut all = Vec::new();
-        while let Some(dir) = dirs.pop() {
-            if let Ok(entries) = fs::read_dir(&dir) {
-                dirs.extend(
-                    entries
-                        .flatten()
-                        .filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir()))
-                        .map(|e| e.path()),
-                );
-            }
-            all.push(dir);
-        }
-        for dir in all.into_iter().rev() {
-            if let Ok(dir) = self.store.own_target(&dir) {
-                let _ = crate::model::remove_graph_dir(&dir);
-            }
-        }
-    }
-
     /// One temporary entry: `Ok(true)` moved to `dst` and published,
     /// `Ok(false)` kept in trash because `dst`'s spelling is taken.
     fn complete_case_move(
@@ -474,13 +500,11 @@ impl PagePlan<'_> {
             landing.publish(true);
             return Ok(true);
         }
-        let name = leaf.to_string_lossy();
-        let trash = crate::model::trash_root(&self.store.graph.root)
-            .join("pages")
-            .join(tine_files::atomic_file::prefixed_name(
-                &format!("{}__respell__", crate::model::trash_stamp()),
-                &name,
-            ));
+        let trash = self
+            .store
+            .graph
+            .root
+            .join(crate::model::trash_file(id.as_str(), "respell").as_str());
         let trash = self.store.own_target(&trash)?;
         self.store.create_folder_of(&trash)?;
         // Recheck before moving in case a folder became a link during creation.
@@ -540,7 +564,7 @@ impl PagePlan<'_> {
 
         // Preserve the original bytes for the same recovery affordance
         // as the old destination-first move.
-        let trash_id = self.trash_id(&plan.src);
+        let trash_id = crate::model::trash_file(plan.src.as_str(), "");
         let trash = self.write_trash_copy(&trash_id, old)?;
         undo.trash = Some(trash_id);
         if fault(self.store, FaultPoint::MoveAfterTrashCopyIo) {
@@ -742,20 +766,24 @@ mod spelling_tests {
         store.close();
     }
 
-    fn launched(files: &[(&str, &str)]) -> (tempfile::TempDir, std::sync::Arc<Store>) {
+    fn launched(files: &[(&str, &str)]) -> (tempfile::TempDir, std::sync::Arc<tine_store::Store>) {
         let dir = tempfile::tempdir().unwrap();
         for (path, text) in files {
             let path = dir.path().join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
-        let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
+        let store = std::sync::Arc::new(
+            tine_store::Store::open(dir.path(), Default::default())
+                .unwrap()
+                .0,
+        );
         // Establish the pre-recovery snapshot before launch moves the entry.
         // Recovery must publish into that view; racing initial loading made
         // snapshot_knows depend on whether the first snapshot existed yet.
         store.whole_graph().unwrap();
         let app_data = tempfile::tempdir().unwrap();
-        let host = crate::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         drop(host);
         (dir, store)
     }
@@ -792,18 +820,18 @@ mod spelling_tests {
             ..Default::default()
         };
         let store = Store::open(&root, options).unwrap().0;
-        store.page_plan(None).complete_case_moves(&store.writing());
+        store.writing().complete_case_moves();
         assert!(
             fs::read_dir(&ext).unwrap().next().is_none(),
             "nothing is written in the approved folder"
         );
-        let trashed = listed(&root.join("logseq/.tine-trash/pages"));
+        let trashed = listed(&root.join("logseq/.recycle"));
         assert!(
-            trashed.len() == 1 && trashed[0].ends_with("__respell__Old.md"),
+            trashed.len() == 1 && trashed[0].ends_with("__respell__assets_Old.md"),
             "{trashed:?}"
         );
         assert_eq!(
-            fs::read(root.join("logseq/.tine-trash/pages").join(&trashed[0])).unwrap(),
+            fs::read(root.join("logseq/.recycle").join(&trashed[0])).unwrap(),
             b"- body\n"
         );
         store.close();
@@ -826,9 +854,13 @@ mod spelling_tests {
         // The move published before the first complete view is deferred into
         // it (first_view.rs); wait for that view, as a reader would.
         store.whole_graph().unwrap();
-        assert!(store.snapshot_knows(&store.graph.root.join("pages/Old.md")));
+        assert!(tine_store::test_host_probes::snapshot_knows(
+            &store,
+            &tine_store::test_host_probes::root(&store).join("pages/Old.md")
+        ));
         assert_eq!(
-            store.graph.storage_diag.snapshot()["caseMovesFinishedAtLaunch"]["completed"],
+            tine_store::test_host_probes::storage_diag_snapshot(&store)
+                ["caseMovesFinishedAtLaunch"]["completed"],
             1
         );
         store.close();
@@ -849,7 +881,7 @@ mod spelling_tests {
             let writer = store.writing();
             store.graph.hold_unhosted(spelling);
             assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
-            store.page_plan(None).complete_case_moves(&writer);
+            writer.complete_case_moves();
         }
         let view = store.whole_graph().unwrap();
         assert_eq!(
@@ -870,11 +902,12 @@ mod spelling_tests {
         let nested = "journals/a/b.md";
         fs::write(&staged, b"- recovered\n").unwrap();
         fs::write(root.join(nested), b"- nested\n").unwrap();
-        let store = std::sync::Arc::new(Store::open(root, Default::default()).unwrap().0);
+        let store =
+            std::sync::Arc::new(tine_store::Store::open(root, Default::default()).unwrap().0);
         store.whole_graph().unwrap();
         let subscription = store.subscribe();
         let app_data = tempfile::tempdir().unwrap();
-        let host = crate::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
 
         assert_eq!(
             fs::read(root.join(r"journals/a\b.md")).unwrap(),
@@ -883,7 +916,7 @@ mod spelling_tests {
         assert!(!staged.exists());
         assert_eq!(fs::read(root.join(nested)).unwrap(), b"- nested\n");
         fs::write(root.join(r"journals/a\b.md"), b"- external\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         while let Some(change) = subscription.try_recv().unwrap() {
             assert!(
                 change.files.iter().all(|(id, _, _)| id.as_str() != nested),
@@ -893,20 +926,21 @@ mod spelling_tests {
         }
 
         let page = PageId::from(nested);
-        let mut save = store.page_plan(Some(crate::EditKind::ReplacePage));
+        use tine_store::transaction::WriteEngine as _;
+        let mut save = store.page_plan(Some(tine_store::EditKind::ReplacePage));
         save.replace_page_bytes(
             &page,
-            FileRev::from_bytes(b"- nested\n"),
+            tine_store::FileRev::from_bytes(b"- nested\n"),
             b"- edited\n".to_vec(),
         );
         host.apply(save.plan().unwrap()).unwrap();
         assert_eq!(fs::read(root.join(nested)).unwrap(), b"- edited\n");
 
         let moved = "journals/moved.md";
-        let mut movement = store.page_plan(Some(crate::EditKind::RenamePage));
+        let mut movement = store.page_plan(Some(tine_store::EditKind::RenamePage));
         movement.move_file(
             &page.file(),
-            FileRev::from_bytes(b"- edited\n"),
+            tine_store::FileRev::from_bytes(b"- edited\n"),
             &FileId::from(moved.to_owned()),
             None,
         );
@@ -935,10 +969,10 @@ mod spelling_tests {
                 fs::read(dir.path().join("pages").join(taken)).unwrap(),
                 b"- other\n"
             );
-            let trash = dir.path().join("logseq/.tine-trash/pages");
+            let trash = dir.path().join("logseq/.recycle");
             let kept = listed(&trash);
             assert_eq!(kept.len(), 1, "{kept:?}");
-            assert!(kept[0].ends_with("__respell__Old.md"), "{kept:?}");
+            assert!(kept[0].ends_with("__respell__pages_Old.md"), "{kept:?}");
             assert_eq!(fs::read(trash.join(&kept[0])).unwrap(), b"- body\n");
             assert!(!dir.path().join("logseq/.tine-respell").exists());
             store.close();
@@ -951,16 +985,22 @@ mod spelling_tests {
         fs::create_dir(dir.path().join("pages")).unwrap();
         fs::write(dir.path().join("pages/old.md"), "- original\n").unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        let from = FileId::from("pages/old.md".to_owned());
-        let tx = store.page_plan(None);
-        assert!(tx.retain_spelling_bytes(&from, b"- stale\n").is_err());
-        assert!(!dir.path().join("logseq/.tine-trash").exists());
-        tx.retain_spelling_bytes(&from, b"- original\n").unwrap();
+        let from = PageId::from("pages/old.md");
+        {
+            let writing = store.writing();
+            assert!(writing
+                .retain_spelling_inputs(&[], &[(from.clone(), Arc::from(&b"- stale\n"[..]))])
+                .is_err());
+            assert!(!dir.path().join("logseq/.recycle").exists());
+            writing
+                .retain_spelling_inputs(&[], &[(from, Arc::from(&b"- original\n"[..]))])
+                .unwrap();
+        }
         assert_eq!(
             fs::read(dir.path().join("pages/old.md")).unwrap(),
             b"- original\n"
         );
-        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.tine-trash/pages"))
+        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.recycle"))
             .unwrap()
             .map(|e| fs::read(e.unwrap().path()).unwrap())
             .collect();

@@ -223,8 +223,8 @@ fn open_slot(dir: &Path, app_data: PathBuf) -> (Arc<GraphSlot>, tine_store::Subs
 
 /// A running page host for `slot`'s store under `<dir>/host-app`: the
 /// resolve writes the winner through it (host-only-writer DESIGN §3.6).
-fn running_host(slot: &GraphSlot, dir: &Path) -> tine_store::PageHost {
-    tine_store::PageHost::start_for_tests(&slot.store, &dir.join("host-app")).unwrap()
+fn running_host(slot: &GraphSlot, dir: &Path) -> tine_pagehost::PageHost {
+    tine_pagehost::PageHost::start_for_tests(&slot.store, &dir.join("host-app")).unwrap()
 }
 
 /// Deliver every published change the way the dispatch thread does, then
@@ -242,7 +242,7 @@ fn pump(slot: &GraphSlot, subscription: &tine_store::Subscription) -> bool {
 /// An own (Tine) save setting the identified block of page `rel` to `text`.
 fn save(slot: &GraphSlot, rel: &str, text: &str) {
     let app = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&slot.store, app.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&slot.store, app.path()).unwrap();
     let id = PageId::from(rel);
     let read = slot.store.page(&id).unwrap();
     let mut doc = read.doc;
@@ -1005,7 +1005,8 @@ fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
         assert!(matches!(
             {
                 let app = tempfile::tempdir().unwrap();
-                let host = tine_store::PageHost::start_for_tests(&slot.store, app.path()).unwrap();
+                let host =
+                    tine_pagehost::PageHost::start_for_tests(&slot.store, app.path()).unwrap();
                 host.apply(tx.plan().unwrap())
             },
             Ok(())

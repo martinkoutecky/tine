@@ -12,7 +12,8 @@ use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
     GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
 };
-use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Why};
+use tine_pagehost::PageHost;
+use tine_store::{Area, Content, Input, OpenError, Store, TxOutcome, Why};
 
 use tine_store::io_error::{load_error, store_error, tx_error, why_error};
 
@@ -115,7 +116,7 @@ fn create_if_absent(
         }
         Err(why) => Err(why_error(why)),
     };
-    tine_store::host_write::operation(
+    tine_pagehost::host_write::operation(
         host,
         Input::Flush,
         std::slice::from_ref(&page),

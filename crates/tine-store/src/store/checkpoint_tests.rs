@@ -1376,7 +1376,7 @@ fn unseen_rewrite(root: &Path, cp: &Path, rel: &str, bytes: &str, racy: bool) {
     rewrite_body(cp, root, |body| {
         let at = body.stamps.iter().position(|(p, _)| *p == path).unwrap();
         let old_rev = body.stamps[at].1.rev().cloned();
-        body.stamps[at].1 = crate::watch::stamp_metadata(&path)
+        body.stamps[at].1 = crate::watch::Stamp::of_path(&path)
             .unwrap()
             .with_rev(old_rev);
         body.racy.retain(|p| *p != path);
@@ -2292,34 +2292,50 @@ fn a_warm_launch_resolves_every_runtime_block_id_of_the_loaded_pages() {
     .unwrap();
     set_mtime(&root.path().join("pages/C.org"), old());
     let cp = root.path().join("launch.bin");
-    let store = open_cp(root.path(), &cp);
-    let store = std::sync::Arc::new(store);
-    let host_writer = crate::test_host_writer::HostWriter::start(&store);
-    store.whole_graph_reconciled().unwrap();
-    let id = PageId::from("pages/A.md".to_owned());
-    let mut read = store.page(&id).unwrap();
-    let mut typed = read.doc.blocks[0].clone();
-    typed.id = "11111111-2222-4333-8444-555555555555".into();
-    typed.raw = "typed above".into();
-    let mut child = typed.clone();
-    child.id = "22222222-2222-4333-8444-555555555555".into();
-    child.raw = "nested typed child\nid:: nested-persisted-id".into();
-    typed.children.push(child);
-    read.doc.blocks.insert(0, typed);
-    host_writer
-        .save(
-            crate::EditKind::ReplacePage,
-            &id,
-            SaveBase::Existing(read.rev),
-            &read.doc,
-        )
-        .unwrap();
-    warm(&store);
-    assert!(matches!(
-        store.write_checkpoint_now(),
-        Some(CheckpointWrite::Written { .. })
-    ));
-    store.close();
+    {
+        let store = std::sync::Arc::new(
+            tine_store::Store::open(
+                root.path(),
+                tine_store::OpenOptions {
+                    watch: tine_store::WatchMode::Poll,
+                    launch_checkpoint: Some(cp.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0,
+        );
+        let host_writer = crate::test_host_writer::HostWriter::start(&store);
+        store.whole_graph_reconciled().unwrap();
+        let id = PageId::from("pages/A.md".to_owned());
+        let mut read = store.page(&id).unwrap();
+        let mut typed = read.doc.blocks[0].clone();
+        typed.id = "11111111-2222-4333-8444-555555555555".into();
+        typed.raw = "typed above".into();
+        let mut child = typed.clone();
+        child.id = "22222222-2222-4333-8444-555555555555".into();
+        child.raw = "nested typed child\nid:: nested-persisted-id".into();
+        typed.children.push(child);
+        read.doc.blocks.insert(0, typed);
+        host_writer
+            .save(
+                tine_store::EditKind::ReplacePage,
+                &id,
+                tine_store::SaveBase::Existing(read.rev),
+                &read.doc,
+            )
+            .unwrap();
+        let view = store.whole_graph_reconciled().unwrap();
+        let _ = view.blocks(&["nested-persisted-id".into()], true).unwrap();
+        let _ = view.backlinks("T").unwrap();
+        drop(view);
+        assert!(matches!(
+            store.write_checkpoint_now(),
+            Some(tine_store::CheckpointWrite::Written { .. })
+        ));
+        drop(host_writer);
+        store.close();
+    }
 
     let store = open_cp(root.path(), &cp);
     let view = store.whole_graph_reconciled().unwrap();

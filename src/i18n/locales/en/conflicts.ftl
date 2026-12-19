@@ -151,8 +151,8 @@ conflict-bar-unsaved-notice =
        *[other] <strong>“{ $name }” changed on disk</strong>. Your unsaved changes weren't written.
     }
 conflict-overview-orphan-source = sync copy · { $tag } · its page no longer exists
-conflict-overview-discard-confirmation = Discard the conflict copy “{ $name }”?{ "\u000A\u000A" }It moves to logseq/.tine-trash (recoverable). The current “{ $page }” is left as-is.
-conflict-resolution-trash-confirmation = Move the journal file “{ $name }” to the trash?{ "\u000A\u000A" }It's a duplicate of another file for the same day. It moves to logseq/.tine-trash (recoverable).
+conflict-overview-discard-confirmation = Discard the conflict copy “{ $name }”?{ "\u000A\u000A" }It moves to logseq/.recycle (recoverable). The current “{ $page }” is left as-is.
+conflict-resolution-trash-confirmation = Move the journal file “{ $name }” to the trash?{ "\u000A\u000A" }It's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).
 conflict-resolution-count =
     { $count ->
         [one] { NUMBER($count, useGrouping: 0) } conflict

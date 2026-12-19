@@ -29,8 +29,9 @@ use std::time::{Duration, Instant};
 
 use tine_names::PageId;
 use tine_ops::pages::{rename_page_as, RenameChoice};
-use tine_store::host_faults::{abort_before, Phase};
-use tine_store::{EditKind, PageHost, Store};
+use tine_pagehost::host_faults::{abort_before, Phase};
+use tine_pagehost::PageHost;
+use tine_store::{EditKind, Store};
 
 const WORKER: &str = "cm_helper_native_crash::crash_worker";
 /// Every phase a page save, a merge's deletion or a drafted move reaches.

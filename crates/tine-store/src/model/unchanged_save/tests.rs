@@ -48,15 +48,15 @@ fn real(rel: &str, text: &str) -> Option<String> {
     let dir = crate::test_support::fresh_dir("tine-unchanged-save-");
     fs::create_dir_all(dir.join("pages")).unwrap();
     fs::write(dir.join(rel), text).unwrap();
-    let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
+    let store = Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
     let id = PageId::from(rel);
     // A page the store does not load is not saved either.
     let out = store.page(&id).ok().and_then(|read| {
         HostWriter::start(&store)
             .save(
-                EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &id,
-                SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &read.doc,
             )
             .ok()
@@ -152,7 +152,7 @@ fn real_refusal(rel: &str, old: &[u8]) -> Option<Refused> {
     let id = PageId::from(good.as_str());
     let doc = store.page(&id).unwrap().doc;
     let out = store
-        .page_plan(None)
+        .host_seam()
         .serialize_host_input(&id.file(), &doc, Some(old));
     store.close();
     let _ = fs::remove_dir_all(&dir);
@@ -267,7 +267,7 @@ fn preamble_drop_refusal_keeps_develop_untrimmed_any_format_set() {
         let dir = crate::test_support::fresh_dir("tine-refusal-3h-");
         fs::create_dir_all(dir.join("pages")).unwrap();
         fs::write(dir.join(rel), disk).unwrap();
-        let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
+        let store = Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let id = PageId::from(rel);
         let read = store.page(&id).unwrap();
         let mut dto = read.doc.clone();
@@ -286,9 +286,9 @@ fn preamble_drop_refusal_keeps_develop_untrimmed_any_format_set() {
         ];
         let res = HostWriter::start(&store)
             .save(
-                EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &id,
-                SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &dto,
             )
             .map(|_| ())
@@ -334,7 +334,7 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     let save_new = |rel: &str, blocks: Vec<tine_core::model::BlockDto>| -> String {
         let dir = crate::test_support::fresh_dir("tine-d1-promote-");
         fs::create_dir_all(dir.join("pages")).unwrap();
-        let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
+        let store = Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let id = PageId::from(rel);
         let dto = tine_core::model::PageDto {
             name: "d1".into(),
@@ -348,7 +348,12 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
             guide: false,
         };
         HostWriter::start(&store)
-            .save(EditKind::ReplacePage, &id, SaveBase::CreateNew, &dto)
+            .save(
+                tine_store::EditKind::ReplacePage,
+                &id,
+                tine_store::SaveBase::CreateNew,
+                &dto,
+            )
             .unwrap();
         let on_disk = fs::read_to_string(dir.join(rel)).unwrap();
         store.close();

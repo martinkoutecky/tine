@@ -350,7 +350,7 @@ fn links_near_seeds_survive_a_rename_inside_a_definition() {
     write(dir.path(), "pages/sites.md", definition);
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     tine_ops::pages::rename_page_expected(&store, &host, "hub", "Central", None).unwrap();
     let text = std::fs::read_to_string(dir.path().join("pages/sites.md")).unwrap();
     assert!(
