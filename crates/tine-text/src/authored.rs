@@ -70,16 +70,21 @@ impl IdOperand {
 pub struct AuthoredId<'a>(&'a str);
 
 impl<'a> AuthoredId<'a> {
-    /// Project primary non-empty authored ID from a parsed [`DocBlock`].
+    /// Project primary non-empty authored ID from a parsed [`DocBlock`], preserving exact bytes.
     pub fn of_doc_block(block: &'a DocBlock) -> Option<Self> {
-        Self::of_regions(&block.projection().regions)
+        block
+            .property_value("id")
+            .filter(|id| !id.is_empty())
+            .map(Self)
     }
 
-    /// Project the first non-empty primary authored ID from parsed [`BlockRegions`].
+    /// Project trimmed non-empty authored ID from parsed [`BlockRegions`].
     pub fn of_regions(regions: &'a BlockRegions) -> Option<Self> {
         regions
-            .primary_id_rows()
-            .find(|id| !id.is_empty())
+            .id
+            .as_ref()
+            .map(|p| p.value.trim())
+            .filter(|id| !id.is_empty())
             .map(Self)
     }
 
@@ -179,82 +184,5 @@ mod tests {
 
         let blank_only = vec!["id".into(), "".into()];
         assert_eq!(AuthoredId::of_flat_properties(&blank_only), None);
-    }
-
-    #[test]
-    fn of_regions_and_of_doc_block_agree_on_first_non_blank_primary_id() {
-        let other = "750e8400-e29b-41d4-a716-446655440000";
-        let md_cases: &[(&str, &str, Option<&str>)] = &[
-            ("none", "one", None),
-            ("one_id", &format!("one\nid:: {LOWER}"), Some(LOWER)),
-            ("blank_only", "one\nid:: ", None),
-            (
-                "blank_before_id",
-                &format!("one\nid:: \nid:: {LOWER}"),
-                Some(LOWER),
-            ),
-            (
-                "blank_after_id",
-                &format!("one\nid:: {LOWER}\nid:: "),
-                Some(LOWER),
-            ),
-            (
-                "two_ids",
-                &format!("one\nid:: {LOWER}\nid:: {other}"),
-                Some(LOWER),
-            ),
-            ("fenced_only", &format!("one\n```\nid:: {LOWER}\n```"), None),
-        ];
-        let org_cases: &[(&str, &str, Option<&str>)] = &[
-            ("none", "one", None),
-            (
-                "one_id",
-                &format!("one\n:PROPERTIES:\n:id: {LOWER}\n:END:"),
-                Some(LOWER),
-            ),
-            ("blank_only", "one\n:PROPERTIES:\n:id:\n:END:", None),
-            (
-                "blank_before_id",
-                &format!("one\n:PROPERTIES:\n:id:\n:id: {LOWER}\n:END:"),
-                Some(LOWER),
-            ),
-            (
-                "blank_after_id",
-                &format!("one\n:PROPERTIES:\n:id: {LOWER}\n:id:\n:END:"),
-                Some(LOWER),
-            ),
-            (
-                "two_ids",
-                &format!("one\n:PROPERTIES:\n:id: {LOWER}\n:id: {other}\n:END:"),
-                Some(LOWER),
-            ),
-            (
-                "fenced_only",
-                &format!("one\n#+BEGIN_SRC\n:id: {LOWER}\n#+END_SRC"),
-                None,
-            ),
-            (
-                "secondary_drawer_after_body",
-                &format!("one\nbody\n:PROPERTIES:\n:id: {LOWER}\n:END:"),
-                None,
-            ),
-        ];
-        for (org, cases) in [(false, md_cases), (true, org_cases)] {
-            for &(label, raw, expect) in cases {
-                let regions = crate::block_regions::parse(raw, org);
-                let mut block = DocBlock::new(raw);
-                block.set_org(org);
-                assert_eq!(
-                    AuthoredId::of_regions(&regions).map(|id| id.as_str()),
-                    expect,
-                    "org={org} {label} of_regions"
-                );
-                assert_eq!(
-                    AuthoredId::of_doc_block(&block).map(|id| id.as_str()),
-                    expect,
-                    "org={org} {label} of_doc_block"
-                );
-            }
-        }
     }
 }

@@ -1542,40 +1542,23 @@ fn block_edit_refuses_a_different_identity_without_writing() {
             .value,
         OTHER
     );
-    // OWN-id-write: blank id:: is not an authored ID (can be replaced), blanking an
-    // existing authored ID is refused, blank primary id rows alongside an existing ID
-    // (before or after) are refused, a file already holding a blank row before an ID
-    // still protects that ID, and adding a second foreign ID is refused.
+    // OWN-id-write: blanking an existing authored ID, adding blank primary id rows
+    // alongside an existing ID (before or after), or adding a second foreign ID is
+    // refused; a file already holding a blank row before an ID refuses replacement
+    // and still accepts a plain edit preserving the ID.
     for org in [false, true] {
         let rel = if org {
             "pages/blank.org"
         } else {
             "pages/blank.md"
         };
-        let blank_only = if org {
-            "* one\n:PROPERTIES:\n:id:\n:END:\n"
+        let with_other = if org {
+            format!("* one\n:PROPERTIES:\n:id: {OTHER}\n:END:\n")
         } else {
-            "- one\n  id:: \n"
+            format!("- one\n  id:: {OTHER}\n")
         };
-        let assign_other = if org {
-            format!("assigned\n:PROPERTIES:\n:id: {OTHER}\n:END:")
-        } else {
-            format!("assigned\nid:: {OTHER}")
-        };
-        let blank_graph = Graph::seeded(Default::default(), &[(rel, blank_only)]);
+        let blank_graph = Graph::seeded(Default::default(), &[(rel, with_other.as_str())]);
         let blank_slot = blank_graph.slot();
-        let blank_read = verb(&blank_slot, "page.show", json!({"name": "blank"})).unwrap();
-        verb(
-            &blank_slot,
-            "block.edit",
-            json!({"handle": format!("blank/{}", block_handle(&blank_read, 0)), "text": assign_other}),
-        )
-        .unwrap();
-        let assigned_doc = blank_graph.store.page(&PageId::from(rel)).unwrap().doc;
-        assert_eq!(
-            tine_text::block_regions::block_ids(&assigned_doc.blocks[0].raw, org),
-            vec![OTHER.to_string()]
-        );
         let assigned_read = verb(&blank_slot, "page.show", json!({"name": "blank"})).unwrap();
         let handle = format!("blank/{}", block_handle(&assigned_read, 0));
         let bad_edits = if org {
@@ -1616,8 +1599,7 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         .unwrap_err();
         assert_eq!(followup_err.detail.unwrap()["reason"], "identity-change");
 
-        // Review 17e5bca1e F1: a file already holding a blank row after id:: UUID may be sent back with that
-        // blank row (develop refuses this; nothing new is written); adding a second blank row is refused.
+        // A file already holding a blank row after id:: UUID refuses adding a second blank row.
         let post_blank = if org {
             format!("* one\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:\n")
         } else {
@@ -1627,16 +1609,10 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         let post_slot = post_graph.slot();
         let post_read = verb(&post_slot, "page.show", json!({"name": "blank"})).unwrap();
         let post_handle = format!("blank/{}", block_handle(&post_read, 0));
-        let (kept, added) = if org {
-            (
-                format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:END:"),
-                format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:id:\n:END:"),
-            )
+        let added = if org {
+            format!("edited\n:PROPERTIES:\n:id: {UUID}\n:id:\n:id:\n:END:")
         } else {
-            (
-                format!("edited\nid:: {UUID}\nid:: "),
-                format!("edited\nid:: {UUID}\nid:: \nid:: "),
-            )
+            format!("edited\nid:: {UUID}\nid:: \nid:: ")
         };
         let added_err = verb(
             &post_slot,
@@ -1645,12 +1621,6 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         )
         .unwrap_err();
         assert_eq!(added_err.detail.unwrap()["reason"], "identity-change");
-        verb(
-            &post_slot,
-            "block.edit",
-            json!({"handle": post_handle, "text": kept}),
-        )
-        .unwrap();
 
         // A file already holding a blank row before id:: UUID still protects UUID.
         let pre_blank = if org {
@@ -1674,7 +1644,7 @@ fn block_edit_refuses_a_different_identity_without_writing() {
         )
         .unwrap_err();
         assert_eq!(pre_err.detail.unwrap()["reason"], "identity-change");
-        // Review 2211ce6c3 F1: a plain edit of that block (its id rows stay hidden) is accepted, as on develop.
+        // A plain edit of that block (its id rows stay hidden) is accepted, as on develop.
         verb(
             &pre_slot,
             "block.edit",

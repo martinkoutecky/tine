@@ -752,22 +752,17 @@ impl BlockRegions {
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
 
-    /// Trimmed values of every primary `id` row in source order, including blank rows.
-    pub fn primary_id_rows(&self) -> impl Iterator<Item = &str> + '_ {
-        self.id_rows(true)
-    }
-
-    pub(crate) fn id_rows(&self, primary_only: bool) -> impl Iterator<Item = &str> + '_ {
+    pub(crate) fn id_values(&self, primary_only: bool) -> impl Iterator<Item = String> + '_ {
         self.properties
             .iter()
             .filter(move |p| (!primary_only || p.primary) && p.key.eq_ignore_ascii_case("id"))
-            .map(|p| p.value.trim())
+            .map(|p| p.value.trim().to_lowercase())
     }
 
     // Keep track of an empty first row so a later ID cannot become the move key.
     pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
         let mut seen = std::collections::HashSet::new();
-        let mut rows = self.primary_id_rows().map(str::to_lowercase).peekable();
+        let mut rows = self.id_values(true).peekable();
         let first_has_id = rows.peek().is_some_and(|id| !id.is_empty());
         let ids = rows
             .filter(|id| !id.is_empty() && seen.insert(id.clone()))

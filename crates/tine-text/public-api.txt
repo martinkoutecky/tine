@@ -161,7 +161,6 @@ impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::apply(&self, &str, bool, tine_text::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::literal_at(&self, usize) -> bool
-pub fn tine_text::block_regions::BlockRegions::primary_id_rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str> + '_
 pub fn tine_text::block_regions::BlockRegions::property(&self, &str) -> core::option::Option<&tine_text::block_regions::Property>
 pub fn tine_text::block_regions::BlockRegions::reattach_org_properties(&self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_text::block_regions::BlockRegions
