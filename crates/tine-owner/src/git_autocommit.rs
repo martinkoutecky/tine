@@ -355,7 +355,7 @@ pub fn tine_own(path: &[u8]) -> bool {
 /// An untracked file in Logseq's trash (`logseq/.recycle/`, where Tine trashes):
 /// never added, so trash stays out of commits even without the `.gitignore`
 /// line; files a repository already tracks there stay tracked.
-pub fn new_trash(path: &[u8], status: Status) -> bool {
+pub(crate) fn new_trash(path: &[u8], status: Status) -> bool {
     status.contains(Status::WT_NEW) && path.starts_with(b"logseq/.recycle/")
 }
 
