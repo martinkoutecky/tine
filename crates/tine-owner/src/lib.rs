@@ -40,10 +40,14 @@ pub mod git_stale_lock;
 pub mod git_status;
 pub mod git_sync;
 pub mod git_worker_sync;
-test_mod! { git_identity, git_open, git_run, git_sync_cycle, handles, op_counts, pages }
+test_mod! { git_identity, git_open, git_run, git_sync_cycle, handles, op_counts }
 pub mod lease;
 pub mod lock;
 pub mod namespace;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod pages;
+#[cfg(not(any(test, feature = "test-hooks")))]
+mod pages;
 mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;

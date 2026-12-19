@@ -328,9 +328,9 @@ impl WriteArgs {
         self.authors.args(fields)
     }
 
-    fn run(self, verb: tine_owner::verbs::Verb, fields: serde_json::Value) -> i32 {
+    fn run_verb(self, verb: tine_owner::verbs::Verb, fields: serde_json::Value) -> i32 {
         let args = self.args(fields);
-        self.read.run(verb, args)
+        self.read.run_verb(verb, args)
     }
 }
 
@@ -419,7 +419,7 @@ impl ReadArgs {
         }
     }
 
-    fn run(self, verb: tine_owner::verbs::Verb, args: serde_json::Value) -> i32 {
+    fn run_verb(self, verb: tine_owner::verbs::Verb, args: serde_json::Value) -> i32 {
         tine_owner::terminal::run_verb(self.target(), verb, args)
     }
 }
@@ -810,12 +810,14 @@ fn owner_command(command: Command) -> i32 {
     use serde_json::json;
     use tine_owner::verbs::Verb;
     match command {
-        Command::Status(r) => r.run(Verb::OwnerStatus, json!(null)),
+        Command::Status(r) => r.run_verb(Verb::OwnerStatus, json!(null)),
         Command::Page { action } => match action {
-            PageAction::Current { read: r } => r.run(Verb::PageCurrent, json!(null)),
-            PageAction::Show { name, read: r } => r.run(Verb::PageShow, json!({"name": name})),
-            PageAction::Create { name, write: w } => w.run(Verb::PageCreate, json!({"name": name})),
-            PageAction::Rename { old, new, write: w } => w.read.run(
+            PageAction::Current { read: r } => r.run_verb(Verb::PageCurrent, json!(null)),
+            PageAction::Show { name, read: r } => r.run_verb(Verb::PageShow, json!({"name": name})),
+            PageAction::Create { name, write: w } => {
+                w.run_verb(Verb::PageCreate, json!({"name": name}))
+            }
+            PageAction::Rename { old, new, write: w } => w.read.run_verb(
                 Verb::PageRename,
                 json!({"old": old, "new": new, "rev": w.rev, "run": w.run}),
             ),
@@ -823,33 +825,33 @@ fn owner_command(command: Command) -> i32 {
                 name,
                 yes,
                 write: w,
-            } => w.run(Verb::PageDelete, json!({"name": name, "yes": yes})),
+            } => w.run_verb(Verb::PageDelete, json!({"name": name, "yes": yes})),
         },
         Command::Block {
             action: BlockAction::Show { uuid, read: r },
-        } => r.run(Verb::BlockShow, json!({"uuid": uuid})),
-        Command::Ref { handle, write: w } => w.run(Verb::Ref, json!({"handle": handle})),
-        Command::Embed { handle, write: w } => w.run(Verb::Embed, json!({"handle": handle})),
-        Command::Journal { date, read: r } => r.run(Verb::Journal, json!({"date": date})),
+        } => r.run_verb(Verb::BlockShow, json!({"uuid": uuid})),
+        Command::Ref { handle, write: w } => w.run_verb(Verb::Ref, json!({"handle": handle})),
+        Command::Embed { handle, write: w } => w.run_verb(Verb::Embed, json!({"handle": handle})),
+        Command::Journal { date, read: r } => r.run_verb(Verb::Journal, json!({"date": date})),
         Command::Refs {
             target,
             block,
             read: r,
-        } => r.run(Verb::Refs, json!({"target": target, "block": block})),
+        } => r.run_verb(Verb::Refs, json!({"target": target, "block": block})),
         Command::Search {
             text,
             pages,
             blocks,
             read: r,
-        } => r.run(
+        } => r.run_verb(
             Verb::Search,
             json!({"text": text, "pages": pages, "blocks": blocks}),
         ),
         Command::Query { text, tql, read: r } => {
-            r.run(Verb::Query, json!({"text": text, "tql": tql}))
+            r.run_verb(Verb::Query, json!({"text": text, "tql": tql}))
         }
         Command::Pages { namespace, read: r } => {
-            r.run(Verb::Pages, json!({"namespace": namespace}))
+            r.run_verb(Verb::Pages, json!({"namespace": namespace}))
         }
         Command::Edit {
             handle,
@@ -863,7 +865,7 @@ fn owner_command(command: Command) -> i32 {
             if edit_author_is_a_flag(std::env::args_os()) {
                 args["author_property"] = json!(w.authors.author);
             }
-            w.read.run(Verb::BlockEdit, args)
+            w.read.run_verb(Verb::BlockEdit, args)
         }
         Command::Add {
             content,
@@ -873,7 +875,7 @@ fn owner_command(command: Command) -> i32 {
             let Ok(content) = read_stdin(content, "content", false) else {
                 return 2;
             };
-            w.run(
+            w.run_verb(
                 Verb::BlockAdd,
                 json!({
                     "content": content, "under": place.under, "after": place.after,
@@ -885,7 +887,7 @@ fn owner_command(command: Command) -> i32 {
             handle,
             yes,
             write: w,
-        } => w.run(Verb::BlockDelete, json!({"handle": handle, "yes": yes})),
+        } => w.run_verb(Verb::BlockDelete, json!({"handle": handle, "yes": yes})),
         Command::Move {
             handle,
             place,
@@ -897,25 +899,25 @@ fn owner_command(command: Command) -> i32 {
                 (_, _, Some(to)) => ("before", to),
                 _ => return 2,
             };
-            w.run(
+            w.run_verb(
                 Verb::BlockMove,
                 json!({"handle": handle, "to": to, "at": at}),
             )
         }
         Command::Prop { action } => action.dispatch_property(),
         Command::Run { action } => match action {
-            RunAction::Begin { read: r } => r.run(Verb::RunBegin, json!({})),
-            RunAction::Show { run, read: r } => r.run(Verb::RunShow, json!({"run": run})),
+            RunAction::Begin { read: r } => r.run_verb(Verb::RunBegin, json!({})),
+            RunAction::Show { run, read: r } => r.run_verb(Verb::RunShow, json!({"run": run})),
             RunAction::End {
                 run,
                 message,
                 read: r,
-            } => r.run(Verb::RunEnd, json!({"run": run, "message": message})),
+            } => r.run_verb(Verb::RunEnd, json!({"run": run, "message": message})),
             RunAction::Revert {
                 run,
                 authors,
                 read: r,
-            } => r.run(Verb::RunRevert, authors.args(json!({"run": run}))),
+            } => r.run_verb(Verb::RunRevert, authors.args(json!({"run": run}))),
         },
         _ => 2,
     }

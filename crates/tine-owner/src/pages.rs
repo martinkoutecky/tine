@@ -360,7 +360,11 @@ pub(crate) fn block_reference(
             })
         },
     )?;
-    let kind = if embed { ReplyKind::Embed } else { ReplyKind::Ref };
+    let kind = if embed {
+        ReplyKind::Embed
+    } else {
+        ReplyKind::Ref
+    };
     reply["kind"] = json!(kind.as_str());
     reply["uuid"] = json!(uuid);
     reply["text"] = json!(if embed {

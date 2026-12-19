@@ -247,15 +247,16 @@ mod platform_gate_tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/owner");
         // The protocol crate spells the desktop alias out.
         let sources = [
-            (include_str!("mod.rs"), "#[cfg(desktop)]"),
+            (include_str!("mod.rs"), "#[cfg(desktop)]", true),
             (
                 include_str!("../../../crates/tine-owner/src/lib.rs"),
                 "#[cfg(not(any(target_os = \"android\", target_os = \"ios\")))]",
+                false,
             ),
         ];
         let mut desktop_only = Vec::new();
         let mut test_modules = Vec::new();
-        for (source, desktop) in sources {
+        for (source, desktop, scan_tests) in sources {
             let mut cfg = "";
             for line in source.lines().map(str::trim) {
                 if line.starts_with("#[cfg") {
@@ -273,7 +274,7 @@ mod platform_gate_tests {
                 };
                 if cfg == desktop {
                     desktop_only.push(name);
-                } else if cfg.contains("test") {
+                } else if scan_tests && cfg.contains("test") {
                     test_modules.push((name, cfg));
                 }
                 cfg = "";

@@ -285,6 +285,38 @@ mod tests {
             assert!(!code.contains("cfg(mobile)"), "{file} has a platform arm");
         }
         let crate_modules = include_str!("../../crates/tine-owner/src/lib.rs");
+        // `test_mod!` only toggles visibility (`pub mod` vs `mod`) on
+        // `test`/`test-hooks`; verify it carries no platform gate and is
+        // invoked unconditionally.
+        let test_mod_list: Vec<&str> =
+            if let Some(def_at) = crate_modules.find("macro_rules! test_mod") {
+                let def = &crate_modules[def_at..];
+                let def = &def[..def.find("\n}").expect("closing brace for test_mod!")];
+                assert!(!def.contains("target_os"), "test_mod! has a platform arm");
+                assert!(!def.contains("desktop"), "test_mod! has a platform arm");
+                assert!(!def.contains("mobile"), "test_mod! has a platform arm");
+                assert!(
+                    def.contains("#[cfg(not(any(test, feature = \"test-hooks\")))] mod $m;"),
+                    "test_mod! must compile private modules unconditionally"
+                );
+                let call_at = crate_modules
+                    .find("test_mod! {")
+                    .expect("test_mod! invocation");
+                let prev = crate_modules[..call_at].lines().next_back().unwrap_or("");
+                assert!(
+                    !prev.trim_start().starts_with("#["),
+                    "test_mod! is gated `{prev}`"
+                );
+                let rest = &crate_modules[call_at + "test_mod! {".len()..];
+                let inside = &rest[..rest.find('}').expect("closing brace for test_mod! call")];
+                inside
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|m| !m.is_empty())
+                    .collect()
+            } else {
+                Vec::new()
+            };
         for module in [
             "git_autocommit",
             "git_identity",
@@ -300,6 +332,9 @@ mod tests {
             "git_worker_sync",
             "seen",
         ] {
+            if test_mod_list.contains(&module) {
+                continue;
+            }
             let line = format!("pub mod {module};");
             let at = crate_modules
                 .find(&line)

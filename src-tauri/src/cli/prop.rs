@@ -83,7 +83,7 @@ impl PropAction {
         } else {
             Verb::BlockProp
         };
-        write.run(
+        write.run_verb(
             verb,
             json!({"handle":operands.pop(),"page":target.page,"journal":target.journal,"key":key,"value":value}),
         )
