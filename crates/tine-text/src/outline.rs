@@ -169,12 +169,9 @@ fn marker_len(rest: &str, org: bool, opening: bool) -> Option<(usize, usize)> {
         _ => return None,
     };
     let tail = &rest[tok..];
-    let ok = if opening {
-        tail.chars().next().is_some_and(char::is_whitespace)
-    } else {
-        tail.is_empty() || lead_ws(tail) > 0
-    };
-    ok.then_some((tok + usize::from(!opening) * lead_ws(tail), stars * tok))
+    let ws = tail.len() - tail.trim_start_matches(char::is_whitespace).len();
+    let ok = ws > 0 || (!opening && tail.is_empty());
+    ok.then_some((tok + usize::from(!opening) * ws, stars * tok))
 }
 
 fn node(raw: impl Into<String>) -> PasteNode {
@@ -309,13 +306,13 @@ pub fn paste_outline(text: &str, format: Format, plain: bool) -> Option<Vec<Past
             let mut org_flat = Vec::with_capacity(heads.len());
             for (i, h) in heads.iter().enumerate() {
                 let end = heads.get(i + 1).map_or(lf.len(), |n| n.line.start);
-                let raw = lf.get(h.structural_prefix.end..end).unwrap_or("");
-                let body = if i + 1 == heads.len() {
-                    raw.trim_end_matches('\n')
-                } else {
-                    raw.strip_suffix('\n').unwrap_or(raw)
-                };
-                org_flat.push((h.level, node(body)));
+                let mut raw = lf.get(h.structural_prefix.end..end).unwrap_or("");
+                while let Some((head, _)) =
+                    raw.rsplit_once('\n').filter(|(_, t)| t.trim().is_empty())
+                {
+                    raw = head;
+                }
+                org_flat.push((h.level, node(raw)));
             }
             out.extend(build_tree(org_flat, |p, c| p.children.push(c)));
             return Some(out);
@@ -354,5 +351,56 @@ mod paste_tests {
             assert_eq!(out[0].raw, want, "{src:?}");
             assert_eq!(out[1].raw, "next", "{src:?}");
         }
+    }
+
+    #[test]
+    fn org_paste_strips_trailing_blank_lines_between_headlines() {
+        for (src, want) in [
+            ("* a\n\n* b", vec!["a", "b"]),
+            ("* a\nbody\n\n* b", vec!["a\nbody", "b"]),
+            ("* a\n\n\n* b\n\n", vec!["a", "b"]),
+            ("* a\n  \n* b", vec!["a", "b"]),
+            ("* a\n\nbody\n\n* b", vec!["a\n\nbody", "b"]),
+        ] {
+            for plain in [false, true] {
+                let out = paste_outline(src, Format::Org, plain).unwrap();
+                let got: Vec<&str> = out.iter().map(|n| n.raw.as_str()).collect();
+                assert_eq!(got, want, "{src:?} plain={plain}");
+            }
+        }
+        let with_drawer = paste_outline(
+            "* Parent\n:PROPERTIES:\n:id: x\n:END:\n\n** Child",
+            Format::Org,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            with_drawer,
+            vec![PasteNode {
+                raw: "Parent\n:PROPERTIES:\n:id: x\n:END:".into(),
+                children: vec![node("Child")],
+            }]
+        );
+    }
+
+    #[test]
+    fn unicode_whitespace_after_list_marker_strips_marker_consistently() {
+        for plain in [false, true] {
+            let nested = paste_outline("-\u{a0}a\n  -\u{a0}b", Format::Markdown, plain).unwrap();
+            assert_eq!(
+                nested,
+                vec![PasteNode {
+                    raw: "a".into(),
+                    children: vec![node("b")],
+                }],
+                "plain={plain}"
+            );
+            let wide = paste_outline("-\u{3000}a\n-\u{3000}b", Format::Markdown, plain).unwrap();
+            assert_eq!(wide, vec![node("a"), node("b")], "plain={plain}");
+        }
+        let numbered = paste_outline("1.\u{a0}a\n2.\u{a0}b", Format::Markdown, false).unwrap();
+        assert_eq!(numbered, vec![node("a"), node("b")]);
+        let org_list = paste_outline("-\u{a0}a\n-\u{a0}b", Format::Org, false).unwrap();
+        assert_eq!(org_list, vec![node("a"), node("b")]);
     }
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
 use tine_text::block_text::text_format;
-use tine_text::page_header::title_property_in;
+use tine_text::page_header::{page_header_text, title_property_in};
 
 /// First nonempty `title::` in the preamble; Org also accepts `#+title:` and
 /// `:title:`. The preamble is exactly the page model's `pre_block`: the text
@@ -43,10 +43,13 @@ pub enum PreambleRead {
 /// Settled only while every line before the first block is blank, a property
 /// line or an Org directive/drawer line: those cannot open a literal region
 /// (fence, `#+BEGIN_…`) that a later line closes and that would hide the
-/// block line (an unclosed fence in a prefix does not hide it). Any other
-/// preamble line answers [`PreambleRead::Whole`]. Cost O(last line) per
-/// line; one lsdoc outline parse of the prefix at a line starting with `-`,
-/// `#` or `*`. Pure, infallible.
+/// block line (an unclosed fence in a prefix does not hide it). When a
+/// Markdown page starts with a properties-only first bullet (`- key:: val`),
+/// streaming reads only that first block's leading property lines and settles
+/// at the first non-property line or second block, never the whole file. Any
+/// other preamble line answers [`PreambleRead::Whole`]. Cost O(last line) per
+/// inert line; bounded by the preamble or first block's leading property lines,
+/// never page size. Pure, infallible.
 pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     let body = prefix.strip_suffix('\n').unwrap_or(prefix);
     let body = body.strip_suffix('\r').unwrap_or(body);
@@ -58,21 +61,24 @@ pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     if inert {
         return PreambleRead::More;
     }
+    if format == Format::Md && prefix.trim_start().starts_with('-') {
+        let read = tine_text::doc::read_native_page(prefix, false, false);
+        let doc = &read.document;
+        if doc.pre_block.is_none() && !read.headers.is_empty() {
+            if read.headers.len() > 1 {
+                return PreambleRead::Settled(page_title_from_header(prefix, format));
+            }
+            let raw = doc.roots.first().map(|b| b.raw());
+            return page_header_text(None, raw)
+                .map_or(PreambleRead::Settled(None), |_| PreambleRead::More);
+        }
+    }
     if trimmed.starts_with(['-', '#', '*']) {
         let end = preamble_end(prefix, format);
         if end < prefix.len() {
-            if !prefix[..end].trim().is_empty() {
-                return PreambleRead::Settled(page_title_from_header(&prefix[..end], format));
-            }
-            if format == Format::Md {
-                if let Some(rest) = trimmed.strip_prefix('-') {
-                    let rest = rest.trim_start();
-                    if rest.is_empty() || lsdoc::markdown_property_line(rest).is_some() {
-                        return PreambleRead::Whole;
-                    }
-                }
-            }
-            return PreambleRead::Settled(None);
+            let pre = &prefix[..end];
+            let title = (!pre.trim().is_empty()).then(|| page_title_from_header(pre, format));
+            return PreambleRead::Settled(title.flatten());
         }
     }
     PreambleRead::Whole

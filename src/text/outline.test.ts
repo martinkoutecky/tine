@@ -146,6 +146,26 @@ describe("Org outline paste", () => {
     ]);
     expect(parseOutline("** Child", "md")).toEqual([{ raw: "** Child", children: [] }]);
   });
+  it("strips trailing blank lines between pasted Org headlines", () => {
+    expect(parseOutline("* a\n\n* b", "org")).toEqual([
+      { raw: "a", children: [] },
+      { raw: "b", children: [] },
+    ]);
+    expect(pastedPlainBlocks("* a\nbody\n\n* b", "org")).toEqual([
+      { raw: "a\nbody", children: [] },
+      { raw: "b", children: [] },
+    ]);
+  });
+});
+
+it("strips list markers followed by non-breaking or full-width spaces", () => {
+  expect(pastedPlainBlocks("-\u00a0a\n  -\u00a0b", "md")).toEqual([
+    { raw: "a", children: [{ raw: "b", children: [] }] },
+  ]);
+  expect(parseOutline("1.\u00a0a\n2.\u00a0b", "md")).toEqual([
+    { raw: "a", children: [] },
+    { raw: "b", children: [] },
+  ]);
 });
 
 describe("the outline reader's marker roles and literal query", () => {
