@@ -862,10 +862,10 @@ pub fn icon_asset(value: &str, page: &str, file: bool) -> Option<String> {
         return None;
     };
     let rel = names.join("/");
-    // One image answer (the shared media table), as the window's icon test reads it
-    // (review db40c6974 F3: an `.ico` icon the window took as an image drew nothing).
-    tine_base::media_mime::from_path(&rel)
-        .starts_with("image/")
+    let ext = rel.rsplit('.').next()?;
+    ["png", "jpg", "jpeg"]
+        .iter()
+        .any(|e| ext.eq_ignore_ascii_case(e))
         .then_some(rel)
 }
 
