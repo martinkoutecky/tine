@@ -234,18 +234,14 @@ fn layout_pieces(
     let mut pieces = Vec::new();
     let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
     for property in regions.page_properties() {
-        let key = if is_org {
-            property.key.to_ascii_lowercase()
-        } else {
-            property.key.clone()
-        };
+        let key = crate::page_header::projected_page_property_key(&property.key, is_org);
         let (key_at, value_at) = if is_org {
             (line_start + 1, line_start + key.len() + 3)
         } else {
             (line_start, line_start + key.len() + 3)
         };
         line_start = value_at + property.value.len() + 1;
-        if raw.get(key_at..key_at + key.len()) != Some(key.as_str())
+        if raw.get(key_at..key_at + key.len()) != Some(key.as_ref())
             || raw.get(value_at..value_at + property.value.len()) != Some(property.value.as_str())
         {
             return None;

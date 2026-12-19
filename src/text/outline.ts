@@ -1,5 +1,5 @@
-import { blockRegions, outlineMaxDepth as kernelOutlineMaxDepth } from "../render/parse";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
+import { outlineMaxDepth as kernelOutlineMaxDepth } from "../render/parse";
+import { literalSource } from "./inlineLiteral";
 import type { Format } from "../render/ast";
 
 // Parse pasted text into an outline tree (paste-as-blocks). Handles both a
@@ -70,28 +70,6 @@ function reader(common: string, openOnly: string, listOnly: string) {
 const READERS = { md: reader("[-+*]", "|#+", ""), org: reader("\\*+", "", "|[-+]") };
 // Both global expressions are shared: each scan sets lastIndex before its first exec.
 const PARAGRAPH_BREAK = /(?:\r?\n){2,}/g;
-
-/** The reader's one literal query: the literal source (lsdoc's sorted, merged ranges) holding UTF-16 offset `at`
- *  of `text`, as a half-open span, or undefined. Spans are converted only as far as the queries reach; a smaller
- *  offset than the last starts a new pass over the converted ones. `trimEnds` ends each span at its last non-blank
- *  character. Null when there is no literal; the parser is asked first either way, so a cold parser refuses. */
-function literalSource(text: string, format: Format, trimEnds: boolean) {
-  const ranges = blockRegions(text, format).literals;
-  if (!ranges.length) return null;
-  const at = utf8ToUtf16Cursor(text);
-  const spans: [number, number][] = [];
-  let i = 0, last = 0;
-  return (offset: number): [number, number] | undefined => {
-    if (offset < last) i = 0;
-    for (last = offset; i < ranges.length; i++) {
-      if (i === spans.length) {
-        const start = at(ranges[i][0]), end = at(ranges[i][1]);
-        spans.push([start, trimEnds ? start + text.slice(start, end).trimEnd().length : end]);
-      }
-      if (spans[i][1] > offset) return spans[i][0] <= offset ? spans[i] : undefined;
-    }
-  };
-}
 
 function tableDelimiter(line: string): boolean {
   const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|");

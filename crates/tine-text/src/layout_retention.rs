@@ -25,10 +25,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use tine_text::doc::{self, DocBlock, Document, SerializeOpts};
-use tine_text::BlockId;
-
-use super::line_endings;
+use crate::doc::{self, parse_page, record_serialization, DocBlock, Document, SerializeOpts};
+use crate::{line_endings, BlockId};
 
 /// Serialize a Markdown `doc` reusing `source`'s physical lines for every block
 /// whose raw text is unchanged (re-indented as a unit only when its new position
@@ -49,7 +47,7 @@ use super::line_endings;
 /// serialization when the first check fails) and an LCS over the changed middle
 /// of the pre-order block sequence, O(a·b) with a `u32` table, skipped above
 /// 4,000,000 cells (about 16 MB).
-pub(super) fn serialize(
+pub fn serialize(
     doc: &Document,
     source: &str,
     old: &Document,
@@ -60,7 +58,7 @@ pub(super) fn serialize(
     }
     let (lines, ends) = line_endings::split(source);
     let olds = map_old_blocks(old, &lines)?;
-    super::unchanged_save::counted_serialization();
+    record_serialization();
     let mut news = Vec::new();
     flatten(&doc.roots, &mut news);
     let Matches { keep, hint, known } = match_blocks(&olds, &news);
@@ -101,14 +99,14 @@ pub(super) fn serialize(
     }
     // Safety net: the reused lines must re-parse to exactly the DTO, or a
     // neighbour's layout changed its meaning.
-    let (reparsed, _) = super::parse_page(tine_base::format::Format::Md, &result, false);
+    let (reparsed, _) = parse_page(tine_base::format::Format::Md, &result, false);
     if reparsed.pre_block == doc.pre_block && reparsed.roots == doc.roots {
         return Some((result, reparsed));
     }
     // A DTO that cannot round-trip at all (e.g. blocks after an unterminated
     // fence) keeps this layout only when it means what a full rebuild means.
-    super::unchanged_save::counted_serialization();
-    let (rebuilt, _) = super::parse_page(
+    record_serialization();
+    let (rebuilt, _) = parse_page(
         tine_base::format::Format::Md,
         &doc::serialize_with(doc, opts),
         false,
@@ -130,12 +128,7 @@ pub(super) fn serialize(
 /// pre-block; within a pair, lines pair by [`pair_lines`]. The trailing newline
 /// run aligns from the end. Pure. Cost: O(lines) for a uniform or LF-only
 /// source; otherwise O(lines) plus capped LCS over the changed middles.
-pub(super) fn restore_org(
-    serialized: String,
-    doc: &Document,
-    source: &str,
-    old: &Document,
-) -> String {
+pub fn restore_org(serialized: String, doc: &Document, source: &str, old: &Document) -> String {
     if !source.contains('\r') {
         return serialized;
     }
@@ -243,7 +236,7 @@ const LAYOUT_WS: [char; 3] = [' ', '\t', '\x0c'];
 fn is_unbulleted_heading_line(line: &str) -> bool {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::parse();
-    tine_text::doc::is_unbulleted_heading_line(line)
+    doc::is_unbulleted_heading_line(line)
 }
 
 /// An old block's pre-order position and its physical lines.
@@ -699,12 +692,13 @@ impl Emitter<'_> {
             return;
         }
         let untouched = self.untouched_lines(raw, prefix, hint);
-        let emitted = tine_text::doc::block_lines(raw, prefix)
-            .enumerate()
-            .map(|(j, parts)| match untouched.get(&j) {
-                Some(&i) => (self.lines[i].to_string(), Some(i)),
-                None => (parts.concat(), origin(j)),
-            });
+        let emitted =
+            doc::block_lines(raw, prefix)
+                .enumerate()
+                .map(|(j, parts)| match untouched.get(&j) {
+                    Some(&i) => (self.lines[i].to_string(), Some(i)),
+                    None => (parts.concat(), origin(j)),
+                });
         self.out.extend(emitted);
     }
 
@@ -757,10 +751,11 @@ impl Emitter<'_> {
 #[cfg(test)]
 mod org_terminator_tests {
     use super::restore_org;
-    use tine_text::org::{parse_org, serialize_org_detect};
+    use crate::doc::Document;
+    use crate::org::{parse_org, serialize_org_detect};
 
     /// Save `edit` of `source`'s model the way the store does.
-    fn save(source: &str, edit: impl FnOnce(&mut tine_text::doc::Document)) -> String {
+    fn save(source: &str, edit: impl FnOnce(&mut Document)) -> String {
         let old = parse_org(source);
         let mut doc = old.clone();
         edit(&mut doc);
@@ -772,7 +767,7 @@ mod org_terminator_tests {
     #[test]
     fn a_uniform_ending_save_does_no_matching() {
         let matches = || super::BLOCK_MATCHES.with(std::cell::Cell::get);
-        let reversed = |d: &mut tine_text::doc::Document| d.roots.reverse();
+        let reversed = |d: &mut Document| d.roots.reverse();
         let lines: Vec<String> = (0..2_000).map(|i| format!("* b{i}")).collect();
         let before = matches();
         let saved = save(&(lines.join("\r\n") + "\r\n"), reversed);
@@ -797,7 +792,7 @@ mod org_terminator_tests {
             save("* a\r* b", |d| d.roots[0].set_raw("a!".to_string())),
             "* a!\r* b"
         );
-        let added = |d: &mut tine_text::doc::Document| {
+        let added = |d: &mut Document| {
             let mut n = d.roots[0].clone();
             n.set_raw("n".to_string());
             d.roots.insert(1, n);

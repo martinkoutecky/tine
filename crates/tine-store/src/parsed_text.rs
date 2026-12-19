@@ -21,7 +21,7 @@ pub(crate) fn admit_bytes_format(bytes: &[u8], format: Format) -> io::Result<&st
         ));
     }
     let text = std::str::from_utf8(bytes).map_err(|_| crate::not_utf8())?;
-    if !crate::model::parse_depth::parse_input_depth_within_limit(text)
+    if !tine_text::parse_depth::within_limit(text, crate::model::PARSE_INPUT_MAX_DEPTH)
         || (format == Format::Org && !tine_text::org::headline_levels_within_limit(text, 128))
     {
         return Err(io::Error::new(

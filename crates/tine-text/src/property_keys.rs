@@ -8,29 +8,33 @@ use tine_config::ParseConfig;
 /// Logseq's hidden built-ins, including the registered SRS keys
 /// (graph-parser/property.cljs and extensions/srs.cljs at 6e7afa8eb).
 /// Each entry is in folded form, which also admits the legacy underscore names.
+/// Unparsed literal-value keys come first (`..HIDDEN_UNPARSED_END`), followed
+/// by typed and SRS-extended keys.
 pub const HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str] = &[
+    // unparsed (OG `gp-property/unparsed-built-in-properties`)
     "id",
     "custom-id",
     "background-color",
-    "heading",
-    "collapsed",
-    "created-at",
-    "updated-at",
-    "last-modified-at",
-    "query-table",
     "query-properties",
     "query-sort-by",
-    "query-sort-desc",
     "ls-type",
     "hl-type",
-    "hl-page",
-    "hl-stamp",
     "hl-color",
     "logseq.macro-name",
     "logseq.macro-arguments",
     "logseq.order-list-type",
     "logseq.tldraw.page",
     "logseq.tldraw.shape",
+    // typed (`built-in-property-types`) and SRS-extended
+    "heading",
+    "collapsed",
+    "created-at",
+    "updated-at",
+    "last-modified-at",
+    "query-table",
+    "query-sort-desc",
+    "hl-page",
+    "hl-stamp",
     "todo",
     "doing",
     "now",
@@ -44,6 +48,8 @@ pub const HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str] = &[
     "card-last-score",
 ];
 
+const HIDDEN_UNPARSED_END: usize = 13;
+
 const ALIAS: &str = "alias";
 const ALIASES: &str = "aliases";
 
@@ -51,17 +57,18 @@ const ALIASES: &str = "aliases";
 /// presentation order (graph-parser/property.cljs at 6e7afa8eb).
 pub const LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str] = &[ALIAS, ALIASES, "tags"];
 
+/// Non-linkable editable built-ins, partitioned so `..EDITABLE_UNPARSED_END`
+/// holds the unparsed keys and `RENDER_HIDDEN_EDITABLE_RANGE` holds the block
+/// render-hidden view, table and nlp-date keys.
 const OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS: &[&str] = &[
+    // unparsed, render-visible
     "title",
     "icon",
     "template",
-    "template-including-parent",
-    "public",
     "filters",
-    "exclude-from-graph-view",
-    "logseq.query/nlp-date",
     "macro",
     "filetags",
+    // unparsed, block render-hidden (view + table)
     "logseq.color",
     "logseq.table.version",
     "logseq.table.compact",
@@ -70,7 +77,23 @@ const OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS: &[&str] = &[
     "logseq.table.borders",
     "logseq.table.stripes",
     "logseq.table.max-width",
+    // typed, block render-hidden
+    "logseq.query/nlp-date",
+    // typed, render-visible
+    "template-including-parent",
+    "public",
+    "exclude-from-graph-view",
 ];
+
+const EDITABLE_UNPARSED_END: usize = 14;
+const RENDER_HIDDEN_EDITABLE_RANGE: std::ops::Range<usize> = 6..15;
+
+/// Whether a folded key is a built-in hidden from rendered block chips
+/// (OG hidden built-ins plus view/table and `logseq.query/nlp-date` settings).
+pub fn is_render_hidden_built_in_property_key(key: &str) -> bool {
+    HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key)
+        || OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS[RENDER_HIDDEN_EDITABLE_RANGE].contains(&key)
+}
 
 /// Whether a raw key is a linkable built-in, ignoring case and edge padding.
 pub fn is_og_linkable_property_key(key: &str) -> bool {
@@ -201,42 +224,6 @@ fn fold_key_byte(byte: u8) -> u8 {
     }
 }
 
-/// OG `gp-property/unparsed-built-in-properties` (`property.cljs:110-121`):
-/// `(hidden-built-in ∪ editable-built-in) − built-in-extended(∅) −
-/// editable-linkable − keys(built-in-property-types)`. The literal-value
-/// subset is listed in folded spelling.
-const UNPARSED_BUILT_IN_PROPERTIES: &[&str] = &[
-    // from hidden-built-in-properties (`property.cljs:68-79`)
-    "id",
-    "custom-id",
-    "background-color",
-    "query-properties",
-    "query-sort-by",
-    "ls-type",
-    "hl-type",
-    "hl-color",
-    "logseq.macro-name",
-    "logseq.macro-arguments",
-    "logseq.order-list-type",
-    "logseq.tldraw.page",
-    "logseq.tldraw.shape",
-    // from editable-built-in-properties (`property.cljs:58-66`)
-    "title",
-    "icon",
-    "template",
-    "filters",
-    "macro",
-    "filetags",
-    "logseq.color",
-    "logseq.table.version",
-    "logseq.table.compact",
-    "logseq.table.headers",
-    "logseq.table.hover",
-    "logseq.table.borders",
-    "logseq.table.stripes",
-    "logseq.table.max-width",
-];
-
 fn contains_config_key(list: &[String], key: &str) -> bool {
     list.iter()
         .any(|candidate| fold_property_key(candidate.trim_start_matches(':')) == key)
@@ -249,9 +236,11 @@ pub fn separated_by_commas(key: &str, config: &ParseConfig) -> bool {
 }
 
 /// Step 1's key test: OG `parse-property`'s first `cond` branch
-/// (`text.cljs:169-176`).
+/// (`text.cljs:169-176`), reading the unparsed partitions of
+/// [`HIDDEN_BUILT_IN_PROPERTY_KEYS`] and `OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS`.
 pub fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
-    UNPARSED_BUILT_IN_PROPERTIES.contains(&key)
+    HIDDEN_BUILT_IN_PROPERTY_KEYS[..HIDDEN_UNPARSED_END].contains(&key)
+        || OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS[..EDITABLE_UNPARSED_END].contains(&key)
         || contains_config_key(&config.ignored_page_references_keywords, key)
 }
 
@@ -385,5 +374,85 @@ mod tests {
                 "{a:?} vs {b:?}"
             );
         }
+    }
+
+    #[test]
+    fn builtin_partitions_match_og_property_sets() {
+        let cfg = ParseConfig::default();
+        let srs: HashSet<&str> = [
+            "card-last-interval",
+            "card-repeats",
+            "card-last-reviewed",
+            "card-next-schedule",
+            "card-ease-factor",
+            "card-last-score",
+        ]
+        .into_iter()
+        .collect();
+        let typed: HashSet<&str> = [
+            "template-including-parent",
+            "public",
+            "exclude-from-graph-view",
+            "logseq.query/nlp-date",
+            "heading",
+            "collapsed",
+            "created-at",
+            "updated-at",
+            "last-modified-at",
+            "query-table",
+            "query-sort-desc",
+            "hl-page",
+            "hl-stamp",
+            "todo",
+            "doing",
+            "now",
+            "later",
+            "done",
+        ]
+        .into_iter()
+        .collect();
+        let all: HashSet<&str> = HIDDEN_BUILT_IN_PROPERTY_KEYS
+            .iter()
+            .chain(OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS)
+            .chain(LINKABLE_BUILT_IN_PROPERTY_KEYS)
+            .copied()
+            .collect();
+        let want_unparsed: HashSet<&str> = all
+            .iter()
+            .copied()
+            .filter(|k| {
+                !srs.contains(k)
+                    && !LINKABLE_BUILT_IN_PROPERTY_KEYS.contains(k)
+                    && !typed.contains(k)
+            })
+            .collect();
+        let got_unparsed: HashSet<&str> = all
+            .iter()
+            .copied()
+            .filter(|k| reference_parsing_suppressed(k, &cfg))
+            .collect();
+        assert_eq!(got_unparsed, want_unparsed);
+        assert_eq!(got_unparsed.len(), 27);
+        let want_render_hidden: HashSet<&str> = HIDDEN_BUILT_IN_PROPERTY_KEYS
+            .iter()
+            .copied()
+            .chain([
+                "logseq.color",
+                "logseq.query/nlp-date",
+                "logseq.table.version",
+                "logseq.table.compact",
+                "logseq.table.headers",
+                "logseq.table.hover",
+                "logseq.table.borders",
+                "logseq.table.stripes",
+                "logseq.table.max-width",
+            ])
+            .collect();
+        let got_render_hidden: HashSet<&str> = all
+            .iter()
+            .copied()
+            .filter(|k| is_render_hidden_built_in_property_key(k))
+            .collect();
+        assert_eq!(got_render_hidden, want_render_hidden);
     }
 }

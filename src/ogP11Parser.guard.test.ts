@@ -178,10 +178,13 @@ function outlineLiteralScanners(source: string): string[] {
 }
 
 describe("OG-P11B one parser door", () => {
-  it("I-12: outline literals belong to render/parse.ts blockRegions, never a fence/src recognizer", () => {
+  it("I-12: outline literals belong to render/parse.ts blockRegions via inlineLiteral, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
-    expect(source).toMatch(/blockRegions\((\w+), format\)\.literals/);
+    const literal = readFileSync("src/text/inlineLiteral.ts", "utf8");
+    expect(source).toContain('from "./inlineLiteral"');
+    expect(literal).toMatch(/blockRegions\((\w+), format\)\.literals/);
     expect(outlineLiteralScanners(source)).toEqual([]);
+    expect(outlineLiteralScanners(literal)).toEqual([]);
   });
   it("detects planted fence and src recognition in outline paste", () => {
     for (const source of [

@@ -175,7 +175,7 @@ describe("the outline reader's marker roles and literal query", () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(new URL("./outline.ts", import.meta.url), "utf8");
     expect(source.match(/new RegExp\(|\[-\+\*\]|\\\\\*\+|#\+/g)?.length).toBe(5);
-    expect(source).not.toMatch(/BLOCKS_MD|BLOCKS_ORG|matchAll|\.literals\.map|TextEncoder/);
-    expect(source.match(/blockRegions\(/g)?.length).toBe(1);
+    expect(source).not.toMatch(/BLOCKS_MD|BLOCKS_ORG|matchAll|\.literals\.map|TextEncoder|blockRegions\(/);
+    expect(source).toContain('from "./inlineLiteral"');
   });
 });

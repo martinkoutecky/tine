@@ -6,23 +6,18 @@
 
 use super::*;
 use tine_text::page_header::{header_root, promotable_first_root};
+use tine_text::{layout_retention, line_endings};
 
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-thread_local! {
-    /// Whole-document serializations on this thread, for cost tests.
-    static SERIALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 /// Count one whole-document serialization (a layout-retaining render or a
 /// whole-page serializer run).
-pub(super) fn counted_serialization() {
-    #[cfg(feature = "test-faults")]
-    tine_base::cost_counters::save_serialization();
+fn counted_serialization() {
     #[cfg(test)]
-    SERIALIZATIONS.with(|count| count.set(count.get() + 1));
+    tine_text::doc::counted_serialization();
+    #[cfg(all(not(test), feature = "test-faults"))]
+    tine_base::cost_counters::save_serialization();
 }
 
 /// How a page save's content firewalls refuse ([`guarded_save`]).
