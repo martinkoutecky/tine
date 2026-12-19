@@ -215,7 +215,7 @@ fn tql(view: &crate::WholeGraph, source: &str) -> String {
         source,
         QueryInput::Tql,
         tine_config::date::JournalDate::today(),
-        tine_core::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     );
     let answer = view
         .query_ir(

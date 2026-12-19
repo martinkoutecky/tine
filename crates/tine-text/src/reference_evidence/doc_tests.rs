@@ -1,7 +1,7 @@
 use super::key_ref_tests;
-use crate::property_keys::fold_property_key;
 use crate::reference_evidence::project;
 use crate::{block_regions, render};
+use tine_base::property_key::fold_property_key;
 
 /// REG-MD-DIRECTIVE-RENAME-WS: over the generated property and directive
 /// cases, every key evidence range holds exactly the bytes the key's name

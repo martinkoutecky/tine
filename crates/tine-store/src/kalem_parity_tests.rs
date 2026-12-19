@@ -3,7 +3,8 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
-use tine_core::query::{registry::Registry, QueryRows};
+use tine_core::query::QueryRows;
+use tine_query::registry::Registry;
 use tine_query::{ir::ExecutionContext, parse_query_input, QueryInput};
 
 use crate::{IrAnswer, IrRequest, Store};

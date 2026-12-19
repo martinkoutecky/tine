@@ -43,7 +43,7 @@ zstd = { version = "0.13", default-features = false }
 regex = "1"
 
 # regex without its default `perf` engines in the browser build, as tine-core
-# and tine-search build it.
+# and tine-query build it.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 

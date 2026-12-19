@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn group_keys_and_membership_order_remain_distinct() {
     let view = ViewSettings {
-        group_by: Some(tine_query::ir::Field::new("tags")),
-        aggregates: vec![(tine_query::ir::Field::new("cost"), AggFn::Sum)],
+        group_by: Some(crate::ir::Field::new("tags")),
+        aggregates: vec![(crate::ir::Field::new("cost"), AggFn::Sum)],
         ..ViewSettings::default()
     };
     let mut fold = StatisticsFold::new(&view, 4096).unwrap().unwrap();
@@ -44,22 +44,22 @@ fn group_keys_and_membership_order_remain_distinct() {
 
 #[test]
 fn advanced_transforms_do_not_request_statistics_or_implicit_board_groups() {
-    let (mut query, _) = tine_query::parse_query_text(
+    let (mut query, _) = crate::parse_query_text(
         "(task TODO)",
-        tine_query::QueryDialect::Og,
+        crate::QueryDialect::Og,
         tine_config::date::JournalDate::today(),
     );
-    query.source = tine_query::ir::Source::Advanced {
+    query.source = crate::ir::Source::Advanced {
         original: "[:find ?b]".into(),
         og_options: String::new(),
     };
     let view = ViewSettings {
-        view: Some(tine_query::ir::ViewKind::Board),
+        view: Some(crate::ir::ViewKind::Board),
         sample: Some(2),
-        aggregates: vec![(tine_query::ir::Field::new("cost"), AggFn::Sum)],
+        aggregates: vec![(crate::ir::Field::new("cost"), AggFn::Sum)],
         ..ViewSettings::default()
     };
-    let execution = tine_query::view::statistics_execution_view(&query, &view);
+    let execution = crate::view::statistics_execution_view(&query, &view);
     assert!(StatisticsFold::new(&execution, 0).unwrap().is_none());
     assert_eq!(execution.sample, view.sample);
     assert_eq!(view.group_by, None, "execution never authors the default");
@@ -68,14 +68,16 @@ fn advanced_transforms_do_not_request_statistics_or_implicit_board_groups() {
 
 #[test]
 fn shared_arithmetic_fixtures_match_the_javascript_oracle() {
-    let cases: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/query-statistics/semantics.json")).unwrap();
+    let cases: serde_json::Value = serde_json::from_str(include_str!(
+        "../../tine-core/src/query/fixtures/query-statistics/semantics.json"
+    ))
+    .unwrap();
     for case in cases.as_array().unwrap() {
         let view = ViewSettings {
             aggregates: vec![
-                (tine_query::ir::Field::new(""), AggFn::Count),
-                (tine_query::ir::Field::new("cost"), AggFn::Sum),
-                (tine_query::ir::Field::new("cost"), AggFn::Avg),
+                (crate::ir::Field::new(""), AggFn::Count),
+                (crate::ir::Field::new("cost"), AggFn::Sum),
+                (crate::ir::Field::new("cost"), AggFn::Avg),
             ],
             ..ViewSettings::default()
         };

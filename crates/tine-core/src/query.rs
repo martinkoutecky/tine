@@ -1,15 +1,6 @@
-//! Query data that reads the graph model, beside the language in `tine_query`
-//! (parse, IR, print, macro text, the advanced-query EDN reader, limits):
-//!
-//! - [`wire_parse`] — the IPC parse helper;
-//! - [`atom`], [`registry`] — typed property atoms and the observed/declared
-//!   property registry built from caller-supplied rows;
-//! - [`statistics`], [`path_refs`] — pure aggregate and reference helpers;
-//! - the result shapes ([`QueryResult`], [`AdvancedResult`], query export).
-//!
-//! Everything here is pure: no graph walk, no store, no SQL. Costs are
-//! O(rows supplied) for the registry and statistics folds. Execution lives in
-//! `tine-store`.
+//! Query execution result wire shapes ([`QueryResult`], [`AdvancedResult`],
+//! query export) beside the query language, registry, statistics and path-ref
+//! closure in `tine_query`. Execution lives in `tine-store`.
 #![deny(missing_docs)]
 
 use crate::model::RefGroup;
@@ -17,44 +8,8 @@ use serde::{Deserialize, Serialize};
 use tine_query::ir::{Diagnostic, QueryReport, QueryStatistics};
 use tine_query::QueryDialect;
 
-#[allow(missing_docs)]
-pub mod atom;
-#[cfg(test)]
-mod conformance;
 #[cfg(test)]
 mod ir_wire_tests;
-#[cfg(test)]
-mod language_tests;
-#[allow(missing_docs)]
-pub mod path_refs;
-#[allow(missing_docs)]
-pub mod registry;
-#[allow(missing_docs)]
-pub mod statistics;
-#[allow(missing_docs)]
-pub mod wire_parse;
-
-/// Properties that are internal/metadata and are not offered as query
-/// filters or registry keys (mirrors the frontend's hidden-property set).
-const INTERNAL_PROPS: &[&str] = &[
-    "id",
-    "collapsed",
-    "hl-page",
-    "hl-color",
-    "hl-type",
-    "ls-type",
-    "background-color",
-    "logseq.order-list-type",
-    "template",
-    "template-including-parent",
-];
-
-/// The built-in half of the registry's internal-key exclusion (master §6.2
-/// K15): the registry excludes this set, the configured hidden properties and
-/// every `tine.*` key. O(1).
-pub fn internal_property_keys() -> &'static [&'static str] {
-    INTERNAL_PROPS
-}
 
 /// Result of an advanced (datalog) query run over Tine's recognized clause
 /// subset, so the UI shows "ran X; ignored Y" rather than a blunt "unsupported".

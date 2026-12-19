@@ -20,14 +20,20 @@ use tine_query::{parse_query_text, QueryDialect};
 /// same value.
 #[test]
 fn the_frozen_atom_fixture_vectors_hold() {
-    use crate::query::atom::{property_atoms, AtomFormat, AtomOrigin};
+    use tine_query::atom::{property_atoms, AtomFormat, AtomOrigin};
 
-    let config = crate::query::atom::ParseConfig::default();
+    let config = tine_config::ParseConfig::default();
     let texts = |key: &str, value: &str| -> Vec<String> {
-        property_atoms(key, value, AtomFormat::Markdown, &config)
-            .into_iter()
-            .map(|atom| atom.text)
-            .collect()
+        property_atoms(
+            key,
+            value,
+            AtomFormat::Markdown,
+            &config,
+            tine_text::property_refs::property_members,
+        )
+        .into_iter()
+        .map(|atom| atom.text)
+        .collect()
     };
 
     assert_eq!(texts("k", "foo"), vec!["foo"]);
@@ -48,9 +54,15 @@ fn the_frozen_atom_fixture_vectors_hold() {
     assert_eq!(texts("title", "A, B"), vec!["A, B"]);
 
     // Step 1: reference parsing suppressed; D2 keeps the value whole.
-    let mut ignored = crate::query::atom::ParseConfig::default();
+    let mut ignored = tine_config::ParseConfig::default();
     ignored.ignored_page_references_keywords = vec!["url".into()];
-    let atoms = property_atoms("url", "http://a.b/x, [[y]]", AtomFormat::Markdown, &ignored);
+    let atoms = property_atoms(
+        "url",
+        "http://a.b/x, [[y]]",
+        AtomFormat::Markdown,
+        &ignored,
+        tine_text::property_refs::property_members,
+    );
     assert_eq!(
         atoms.iter().map(|a| a.text.clone()).collect::<Vec<_>>(),
         vec!["http://a.b/x, [[y]]"]
@@ -61,16 +73,21 @@ fn the_frozen_atom_fixture_vectors_hold() {
     // `k:: a, c` -- one owner, four source rows, first occurrence wins.
     let flattened: Vec<String> = ["a", "a", "b", "a, c"]
         .iter()
-        .flat_map(|value| property_atoms("k", value, AtomFormat::Markdown, &config))
-        .fold(
-            Vec::new(),
-            |mut out: Vec<crate::query::atom::Atom>, atom| {
-                if !out.iter().any(|existing| existing.key == atom.key) {
-                    out.push(atom);
-                }
-                out
-            },
-        )
+        .flat_map(|value| {
+            property_atoms(
+                "k",
+                value,
+                AtomFormat::Markdown,
+                &config,
+                tine_text::property_refs::property_members,
+            )
+        })
+        .fold(Vec::new(), |mut out: Vec<tine_query::atom::Atom>, atom| {
+            if !out.iter().any(|existing| existing.key == atom.key) {
+                out.push(atom);
+            }
+            out
+        })
         .into_iter()
         .map(|atom| atom.text)
         .collect();
@@ -85,12 +102,12 @@ fn the_frozen_atom_fixture_vectors_hold() {
 // recovers them, and that a refusal writes nothing.
 // ---------------------------------------------------------------------------
 
-use crate::query::registry::Registry;
 use tine_config::date::JournalFormat;
 use tine_query::ir::{
     Attr, CmpOp, DiagnosticKind, Filter, Quant, Query, Rel, Source, ViewSettings,
 };
 use tine_query::print::PrintDialect;
+use tine_query::registry::Registry;
 use tine_query::{query_macro_extent, FormFamily};
 
 fn query_print(
@@ -105,6 +122,7 @@ fn query_print(
         dialect,
         preserve_form,
         &JournalFormat::default(),
+        tine_text::bound::parse_inline_bounded,
     )
 }
 
@@ -113,7 +131,12 @@ fn macro_safe(argument: &str, family: FormFamily) -> Result<(), tine_query::ir::
 }
 
 fn recognizable_macro(name: &str, argument: &str) -> Result<(), tine_query::ir::Diagnostic> {
-    tine_query::macro_text::recognizable_macro(name, argument, &JournalFormat::default())
+    tine_query::macro_text::recognizable_macro(
+        name,
+        argument,
+        &JournalFormat::default(),
+        tine_text::bound::parse_inline_bounded,
+    )
 }
 
 /// The TQL pane parse, through the language's public entry (TQL reads no day).
@@ -839,7 +862,7 @@ fn advanced_query(source: &str) -> tine_query::ir::Query {
         source,
         QueryInput::Advanced,
         JournalDate::today(),
-        crate::query::registry::Registry::none(),
+        tine_query::registry::Registry::none(),
     )
     .0
 }
