@@ -19,7 +19,7 @@ import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames } from "../pageIndex";
-import { SidebarTitle } from "../components/SidebarTitle";
+import { SidebarTitle } from "../render/SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "../components/CloneGraphDialog";
 import { SidebarFavorites } from "../components/SidebarFavorites";

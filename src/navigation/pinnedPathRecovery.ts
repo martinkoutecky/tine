@@ -1,11 +1,9 @@
-import { createEffect, createMemo, createSignal, untrack, type Accessor, type JSX } from "solid-js";
-import { Rich } from "../i18n/Rich";
-import { t, msg } from "../i18n";
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../backend";
 import { adoptsPathRead } from "../names";
-import type { Route } from "../navigation/leaf";
+import type { Route } from "./routeTypes";
 import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 
@@ -24,18 +22,6 @@ export function refusedPageOpen(stage: "route" | "probe", r: Extract<Route, { ki
   }
   void recordDiagnostic("page_open_refused", { pageOpen: { stage, readSource, pathMismatch, nameMismatch, kindMismatch } });
   return true;
-}
-
-/** The refusal a routed page shows in place of its content when it could not be opened. */
-export function PageLoadError(props: { error: string }): JSX.Element {
-  return (
-    <div class="page">
-      <div class="page-load-error">
-        <Rich message={msg("page-open-failed", { error: props.error })} />
-        <div class="page-load-error-hint">{t("page-ui-tine-did-not-modify-the-file-try-reopening-or")}</div>
-      </div>
-    </div>
-  );
 }
 
 /** Why a path-pinned route was refused: its exact file was absent, could not be read, or another page answered. */

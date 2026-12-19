@@ -5,7 +5,7 @@ import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, re
 import { insertEditorOutline, node, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../references";
-import { copyBlockLink } from "../components/blockLinkCopy";
+import { copyBlockLink } from "../actions/blockLinkCopy";
 import { shortcutKey } from "../shortcutKey";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { graphOwner, readOwned } from "../owned";

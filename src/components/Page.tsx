@@ -1,4 +1,4 @@
-import { admitWrittenRoute, captureReadingViewport, adoptPageRead, followChangedIdentity, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext } from "../navigation";
+import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext } from "../navigation";
 import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
@@ -7,7 +7,7 @@ import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { PageConflictPanel } from "./ConflictResolution";
-import { PageLoadError, createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError } from "../navigation/views";
 import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";

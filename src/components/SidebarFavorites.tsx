@@ -18,7 +18,7 @@ import {
   renameFavoriteGroup, setFavoriteRowCollapsed,
 } from "../favorites";
 import { type FavRow, isWithin, itemKind, resolveDrop, visibleRows } from "../favoritesLayout";
-import { SidebarTitle } from "./SidebarTitle";
+import { SidebarTitle } from "../render/SidebarTitle";
 import { pageIcon } from "../pageIconBatch";
 import type { PageKind } from "../types";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "../actions";

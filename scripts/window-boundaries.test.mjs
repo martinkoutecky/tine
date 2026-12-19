@@ -100,20 +100,22 @@ test("src/navigation is entered through its doors only, and its leaf stays clean
     "src/ui.ts": "export const ui = 1;\n",
     "src/navigation/index.ts": 'export { open } from "./open";\n',
     "src/navigation/leaf.ts": 'export { route } from "./routeTypes";\n',
-    "src/navigation/views.ts": 'export { view } from "./inside";\n',
+    "src/navigation/views.ts": 'export { Dialog } from "./Dialog";\nexport { view } from "./inside";\n',
+    "src/navigation/Dialog.tsx": "export const Dialog = () => null;\n",
     "src/navigation/routeTypes.ts": 'import { w } from "../windowRealm";\nexport const route = w;\n',
     "src/navigation/open.ts": "export const open = 1;\n",
     "src/navigation/inside.ts": 'import { open } from "./open";\nexport const view = open;\n',
     "src/navigation/navigation.test.ts": 'import { open } from "./open";\nexport const t = open;\n',
-    "src/site.ts": 'import { open } from "./navigation";\nimport { route } from "./navigation/leaf";\nimport { view } from "./navigation/views";\nexport const z = [open, route, view];\n',
+    "src/site.ts": 'import { open } from "./navigation";\nimport { route } from "./navigation/leaf";\nimport { Dialog, view } from "./navigation/views";\nexport const z = [open, route, Dialog, view];\n',
     "src/deep.test.ts": 'export { open } from "./navigation/open";\n',
   };
   assert.deepEqual(violations(navigation), []);
   assert.deepEqual(violations({
     ...navigation,
     "src/navigation/routeTypes.ts": 'import { ui } from "../ui";\nexport const route = ui;\n',
-    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport type O = typeof open;\n',
+    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport { Dialog } from "./navigation/Dialog";\nexport type O = typeof open;\n',
   }), [
+    "navigation-index-only: src/deep.ts -> src/navigation/Dialog.tsx",
     "navigation-index-only: src/deep.ts -> src/navigation/inside.ts",
     "navigation-index-only: src/deep.ts -> src/navigation/open.ts",
     "navigation-leaf-clean: src/navigation/routeTypes.ts -> src/ui.ts",
@@ -124,10 +126,11 @@ test("src/actions is entered through its index only, and src/document never impo
   const actions = {
     ...documentFolder,
     "src/actions/index.ts": 'export { select } from "./selection";\n',
+    "src/actions/blockLinkCopy.ts": "export const copyBlockLink = 1;\n",
     "src/actions/selection.ts": 'import { a } from "../document";\nexport const select = a;\n',
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
-    "src/keys.ts": 'import { select } from "./actions";\nexport const k = select;\n',
+    "src/keys.ts": 'import { select } from "./actions";\nimport { copyBlockLink } from "./actions/blockLinkCopy";\nexport const k = [select, copyBlockLink];\n',
     "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
   };
   assert.deepEqual(violations(actions), []);
@@ -231,10 +234,11 @@ test("src/editor's engine is entered through its index only, by every import for
   ]);
 });
 
-test("src/query allows its model, UI, render and settings entries, by every import form", () => {
+test("src/query allows its model, result-identity, UI, render and settings entries, by every import form", () => {
   const query = {
     "src/query/index.ts": 'export { ir } from "./queryIr";\n',
     "src/query/queryIr.ts": "export const ir = 1;\nexport type Ir = number;\n",
+    "src/query/queryResultIdentity.ts": "export const resolveResultRow = () => null;\n",
     "src/query/edn.ts": "export const edn = 2;\n",
     "src/query/ui.ts": 'export { QueryView } from "./QueryView";\n',
     "src/query/QueryView.tsx": "export const QueryView = () => null;\n",
@@ -242,7 +246,7 @@ test("src/query allows its model, UI, render and settings entries, by every impo
     "src/query/QueryMacro.tsx": "export const QueryMacro = () => null;\n",
     "src/query/QueryExportLimitSetting.tsx": "export const QueryExportLimitSetting = () => null;\n",
     "src/query/inside.ts": 'import { edn } from "./edn";\nexport const y = edn;\n',
-    "src/site.ts": 'import { ir } from "./query";\nexport const z = ir;\n',
+    "src/site.ts": 'import { ir } from "./query";\nimport { resolveResultRow } from "./query/queryResultIdentity";\nexport const z = [ir, resolveResultRow];\n',
     "src/view.ts": 'export { QueryView } from "./query/ui";\n',
     "src/render.ts": 'export { BeginQuery } from "./query/BeginQuery";\nexport { QueryMacro } from "./query/QueryMacro";\n',
     "src/settings.ts": 'export { QueryExportLimitSetting } from "./query/QueryExportLimitSetting";\n',
