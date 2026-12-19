@@ -7,7 +7,7 @@ import { pageByName } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { startEditing, endEdit } from "../../src/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
-import { setNoteLayoutRtl } from "../../src/noteLayoutSetting";
+import { setNoteLayoutRtl } from "../../src/prefs/state";
 import type { BlockDto } from "../../src/types";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";

@@ -17,7 +17,7 @@ import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage }
 import { graphConfig } from "./graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { changed, pageChangeKey } from "./changeKeys";
-import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
+import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
 import { canonicalDisplay } from "./names";

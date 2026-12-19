@@ -7,22 +7,37 @@ use std::io;
 use tine_base::format::Format;
 use tine_names::FileId;
 
+/// Admit raw page bytes as parser input (size, UTF-8, 128-level Markdown/Org nesting).
+pub fn admit_bytes<'a>(bytes: &'a [u8], file: &FileId) -> io::Result<&'a str> {
+    admit_bytes_format(bytes, Format::from_path(file.as_str().as_ref()))
+}
+
+pub(crate) fn admit_bytes_format(bytes: &[u8], format: Format) -> io::Result<&str> {
+    let len = bytes.len() as u64;
+    if len > crate::PARSE_INPUT_MAX_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            crate::model::ParseInputTooLarge { len },
+        ));
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| crate::not_utf8())?;
+    if !tine_text::parse_depth::within_limit(text, crate::model::PARSE_INPUT_MAX_DEPTH)
+        || (format == Format::Org && !tine_text::org::headline_levels_within_limit(text, 128))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "outline nesting exceeds 128 levels",
+        ));
+    }
+    Ok(text)
+}
+
 /// The text of `file` and its revision, admitted as parser input (size, UTF-8, nesting).
 pub fn read(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
     let (bytes, rev) = store
         .read(file, Some(crate::PARSE_INPUT_MAX_BYTES))
         .map_err(store_error)?;
-    let text = String::from_utf8(bytes).map_err(|_| crate::not_utf8())?;
-    if !crate::parse_input_depth_within_limit(&text)
-        || (Format::from_path(file.as_str().as_ref()) == Format::Org
-            && !tine_text::org::headline_levels_within_limit(&text, 128))
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "I-22: outline nesting exceeds 128 levels",
-        ));
-    }
-    Ok((text, rev))
+    Ok((admit_bytes(&bytes, file)?.to_owned(), rev))
 }
 
 /// The pages or journals listing (callers pass `Area::Pages` or

@@ -88,7 +88,7 @@ fn f6_recovery_staging_leaves_driver_available_and_checks_the_staged_draft() {
                     }
                 );
             });
-            let copies: Vec<_> = fs::read_dir(live.root.join("logseq/.tine-trash/conflicts"))
+            let copies: Vec<_> = fs::read_dir(live.root.join("logseq/.recycle"))
                 .unwrap()
                 .flatten()
                 .collect();
@@ -119,7 +119,7 @@ fn l9_04_resolving_submit_copies_disk_before_publish_and_refuses_if_recovery_fai
         let local = "- local\n".repeat(blocks);
         let live = Live::new(&[("pages/a.md", &disk)]);
         let (key, page) = live.open("pages/a.md");
-        let trash = live.root.join("logseq/.tine-trash/conflicts");
+        let trash = live.root.join("logseq/.recycle");
         fs::create_dir_all(trash.parent().unwrap()).unwrap();
         fs::write(&trash, "unavailable recovery").unwrap();
         let token = DiskToken::File(FileRev::from_bytes(disk.as_bytes()));
@@ -166,7 +166,7 @@ fn l2_04_conflicted_delete_preserves_input_on_refusal_and_deletes_on_success() {
         live.wait(&key, "conflict", |mail| {
             mail.page.as_ref().is_some_and(|p| p.conflict)
         });
-        let trash = live.root.join("logseq/.tine-trash/conflicts");
+        let trash = live.root.join("logseq/.recycle");
         fs::create_dir_all(trash.parent().unwrap()).unwrap();
         fs::write(&trash, "unavailable trash directory").unwrap();
         assert_eq!(
@@ -204,19 +204,22 @@ fn l2_04_conflicted_delete_preserves_input_on_refusal_and_deletes_on_success() {
             })
         }
         assert!(retained(
-            &live.root.join("logseq/.tine-trash"),
+            &live.root.join("logseq/.recycle"),
             local.as_bytes()
         ));
         assert!(retained(
-            &live.root.join("logseq/.tine-trash"),
+            &live.root.join("logseq/.recycle"),
             external.as_bytes()
         ));
-        let copies: Vec<_> = fs::read_dir(&trash).unwrap().flatten().collect();
-        assert_eq!(copies.len(), 1);
-        assert_eq!(
-            fs::metadata(copies[0].path()).unwrap().len(),
-            (blocks * 14) as u64
-        );
+        let mut sizes: Vec<_> = fs::read_dir(&trash)
+            .unwrap()
+            .flatten()
+            .map(|entry| fs::metadata(entry.path()).unwrap().len())
+            .collect();
+        sizes.sort_unstable();
+        let mut expected = vec![external.len() as u64, (blocks * 14) as u64];
+        expected.sort_unstable();
+        assert_eq!(sizes, expected);
         live.host.stop();
     }
 }
@@ -235,7 +238,7 @@ fn a_conflicted_delete_of_an_externally_deleted_file_keeps_the_input_recoverable
         mail.page.as_ref().is_some_and(|p| p.conflict)
     });
     let page_id = PageId::from(key.clone());
-    let trash = live.root.join("logseq/.tine-trash/conflicts");
+    let trash = live.root.join("logseq/.recycle");
     fs::create_dir_all(trash.parent().unwrap()).unwrap();
     fs::write(&trash, "unavailable trash directory").unwrap();
     assert_eq!(

@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { setRefClickZoom } from "../copySettings";
+import { setRefClickZoom } from "../prefs/copySettings";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 
 // GH #708: with "Click a block reference to zoom in" on, clicking a reference to

@@ -50,7 +50,7 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.evaluate(async () => {
-    (await import("/src/navSettings.ts")).setMobileNavigationAtBottom(true);
+    (await import("/src/prefs/state.ts")).setMobileNavigationAtBottom(true);
     (await import("/src/navigation/router.ts")).openPage("Tine");
   });
   await page.locator(".page-title").filter({ hasText: "Tine" }).waitFor();

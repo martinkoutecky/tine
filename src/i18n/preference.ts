@@ -8,7 +8,7 @@ import { backend } from "../backend";
 import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileString } from "../prefs";
 import { ownedWhen, readOwned } from "../owned";
-import { preferenceChangedElsewhere } from "../preferenceWrites";
+import { preferenceChangedElsewhere } from "../prefs/state";
 import { pushToast } from "../toasts";
 import { loadLocale, msg, negotiateLocale, showLocale, SOURCE_LOCALE } from "./index";
 

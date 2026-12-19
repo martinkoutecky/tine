@@ -18,7 +18,7 @@ export function openAsLoaded(host: TestHost) {
     const disk: DiskToken = rev ? { kind: "file", rev } : { kind: "no-file" };
     queueMicrotask(() => host.deliver({ key, answer: { id, version: 1, took: false, outcome: { kind: "applied" } },
       page: { version: 1, conflict: false, risk: false, disk, text: { kind: "unchanged" } } }));
-    return { key, baselineEntry: true };
+    return { key, path: key, baselineEntry: true };
   });
 }
 

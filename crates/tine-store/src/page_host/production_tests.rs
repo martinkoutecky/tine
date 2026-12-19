@@ -49,7 +49,7 @@ impl Fixture {
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
         let graph = root.path().join("graph");
         let app = root.path().join("app");
-        let trash = graph.join("logseq/.tine-trash/pages");
+        let trash = graph.join("logseq/.recycle");
         fs::create_dir_all(&graph).unwrap();
         fs::create_dir_all(&app).unwrap();
         fs::create_dir_all(&trash).unwrap();
@@ -1191,7 +1191,7 @@ fn launch_syncs_every_ancestor_of_a_nested_page() {
 #[test]
 fn launch_syncs_the_existing_trash_chain() {
     let mut f = Fixture::new();
-    let chain = ["logseq", "logseq/.tine-trash", "logseq/.tine-trash/pages"];
+    let chain = ["logseq", "logseq/.recycle"];
     let synced = relaunch(&mut f);
     for dir in chain {
         assert!(synced.contains(&f.graph.join(dir)), "{dir}: {synced:?}");
@@ -1219,16 +1219,81 @@ fn a_failed_trash_chain_sync_is_redone_before_the_next_move() {
     fs::remove_dir_all(f.graph.join("logseq")).unwrap();
     tine_files::directory_durability::SYNC_ERROR
         .with(|error| error.set(Some(io::ErrorKind::Other)));
-    assert!(f.host.fs.trash_move("a.md", "p1").result.is_err());
+    assert!(f.host.fs.trash_move("a.md", ".recycle/p1").result.is_err());
     assert!(f.trash.is_dir() && f.graph.join("a.md").exists());
     tine_files::directory_durability::take_synced_directories();
-    assert!(f.host.fs.trash_move("a.md", "p1").result.is_ok());
-    let owed = ["", "logseq", "logseq/.tine-trash"].map(|dir| f.graph.join(dir));
+    assert!(f.host.fs.trash_move("a.md", ".recycle/p1").result.is_ok());
+    let owed = ["", "logseq"].map(|dir| f.graph.join(dir));
     assert_eq!(
         tine_files::directory_durability::take_synced_directories(),
         owed
     );
     assert_eq!(fs::read(f.trash.join("p1")).unwrap(), b"A");
+}
+
+/// F1 (crash-then-upgrade): a legacy bare custody marker written by an earlier
+/// Tine (`<uuid>__Foo.md`) names `logseq/.tine-trash/pages/<uuid>__Foo.md`, not
+/// `logseq/.recycle/`. Recovery must sync the real legacy chain and must NOT
+/// retire the marker while that chain sync fails.
+#[cfg(all(feature = "test-faults", unix))]
+#[test]
+fn legacy_bare_custody_marker_syncs_tine_trash_pages_chain_before_retiring() {
+    use tine_files::directory_durability::take_synced_directories;
+    let mut f = Fixture::new();
+    let legacy_pages = f.graph.join("logseq/.tine-trash/pages");
+    fs::create_dir_all(&legacy_pages).unwrap();
+    let payload = "0123456789abcdef0123456789abcdef__Foo.md";
+    fs::write(legacy_pages.join(payload), b"- deleted before upgrade\n").unwrap();
+    assert!(
+        !f.trash.join(payload).exists(),
+        "payload lives only in legacy logseq/.tine-trash/pages, not .recycle"
+    );
+    fs::create_dir_all(custody_dir(&f)).unwrap();
+    let marker = drafts::Marker {
+        page: "pages/Foo.md".into(),
+        payload: payload.into(),
+    };
+    fs::write(
+        custody_dir(&f).join("0123456789abcdef0123456789abcdef.tcm"),
+        drafts::encode_marker(&marker),
+    )
+    .unwrap();
+    // Phase 1: syncing the legacy trash dir fails -> marker must NOT retire.
+    f.host.stop();
+    let mut io = ProductionIo::attach(&f.graph, &f.app, "test-graph", &f.trash);
+    io.sync_faults
+        .insert(legacy_pages.clone(), io::ErrorKind::Other);
+    f.host.fs = io;
+    assert!(matches!(
+        f.host.launch(),
+        Disposition::Applied | Disposition::Pending
+    ));
+    f.drain();
+    assert_eq!(
+        markers(&mut f),
+        1,
+        "legacy bare marker must not retire as already durable under .recycle when legacy chain sync fails"
+    );
+    // Phase 2: heal the sync fault and relaunch -> syncs the real legacy chain, then retires.
+    take_synced_directories();
+    f.restart();
+    let synced = take_synced_directories();
+    for expected in [
+        f.graph.join("logseq/.tine-trash/pages"),
+        f.graph.join("logseq/.tine-trash"),
+        f.graph.join("logseq"),
+        f.graph.clone(),
+    ] {
+        assert!(
+            synced.contains(&expected),
+            "missing legacy trash chain sync for {expected:?} in {synced:?}"
+        );
+    }
+    assert_eq!(
+        markers(&mut f),
+        0,
+        "legacy bare marker retires once the real legacy chain is synced"
+    );
 }
 
 /// Malformed imported state: a checksummed marker that names no page, or a
@@ -1323,7 +1388,8 @@ fn collision_after_launch_rewrites_no_draft_and_leaves_no_unused_marker() {
     f.host.advance_save(); // guard
     f.host.advance_save(); // marker
     let (_, payload) = f.host.job.as_ref().unwrap().marker.clone().unwrap();
-    fs::write(f.trash.join(&payload), b"foreign").unwrap();
+    let foreign = crate::model::host_trash_path(&f.graph, &payload).unwrap();
+    fs::write(&foreign, b"foreign").unwrap();
     f.host.advance_save(); // real EEXIST
     assert!(
         f.host.worker.is_none(),
@@ -1335,7 +1401,7 @@ fn collision_after_launch_rewrites_no_draft_and_leaves_no_unused_marker() {
     f.restart(); // a crash between the collision and the retry
     assert_eq!(f.host.fs.draft_files(true), drafts);
     assert_eq!(f.save("a.md"), Outcome::Published);
-    assert_eq!(fs::read(f.trash.join(&payload)).unwrap(), b"foreign");
+    assert_eq!(fs::read(&foreign).unwrap(), b"foreign");
     assert!(trash_holds(&f, b"A"));
     assert_eq!(markers(&mut f), 0);
 }
@@ -1719,17 +1785,23 @@ fn k_page_rename_keeps_its_order_and_deletion_custody_after_restart() {
 /// trash and act on foreign entries.
 #[test]
 fn the_adapter_never_lists_the_graph_or_its_trash() {
-    let source = include_str!("production.rs");
+    let source = [
+        include_str!("production.rs"),
+        include_str!("production_drafts.rs"),
+    ];
     let listings: Vec<_> = source
-        .lines()
+        .iter()
+        .flat_map(|file| file.lines())
         .filter(|line| line.contains("read_dir("))
         .map(str::trim)
         .collect();
     assert_eq!(
         listings,
         [
-            "for entry in fs::read_dir(drafts)? {",
-            "for entry in fs::read_dir(&dir).map_err(report)? {"
+            "for entry in fs::read_dir(&dir).map_err(report)? {",
+            "for entry in fs::read_dir(dir)? {",
+            "if !is_skeleton_dir(&entry)? || fs::read_dir(entry.path())?.next().transpose()?.is_some() {",
+            "for entry in fs::read_dir(drafts)? {"
         ],
         "only app-data directories are listed (REVIEW-A3 R1)"
     );
@@ -2065,7 +2137,7 @@ fn windows_marker_publish_under_a_long_app_data_root() {
     while app.as_os_str().len() < 280 {
         app.push("a-long-app-data-directory-name");
     }
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&trash).unwrap();
     fs::create_dir_all(&app).unwrap();
     fs::write(graph.join("a.md"), b"A").unwrap();
@@ -2820,7 +2892,7 @@ fn gh685_unreadable_os_ancestor_keeps_drafts_on() {
     let os_owned = root.path().join("data");
     let app = os_owned.join("page.tine.beta");
     let graph = root.path().join("graph");
-    let trash = graph.join("logseq/.tine-trash/pages");
+    let trash = graph.join("logseq/.recycle");
     fs::create_dir_all(&app).unwrap();
     fs::create_dir_all(&trash).unwrap();
     fs::set_permissions(&os_owned, fs::Permissions::from_mode(0o311)).unwrap();
@@ -2865,14 +2937,20 @@ fn trash_ancestors_are_synced_once_per_incarnation() {
         fs::write(f.trash.join(name), name).unwrap();
     }
     let whole = chain(f);
-    assert_eq!(whole.len(), 4, "{whole:?}");
+    assert_eq!(whole.len(), 3, "{whole:?}");
     // A sync the filesystem does not offer witnesses nothing either.
     settle(f);
     take_synced_directories();
     SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::InvalidInput)));
-    assert_eq!(f.host.fs.trash_sync("a.md", "p1"), Ok(Witness::Unsupported));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p1"),
+        Ok(Witness::Unsupported)
+    );
     assert_eq!(take_synced_directories(), whole);
-    assert_eq!(f.host.fs.trash_sync("a.md", "p1"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p1"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(
         take_synced_directories(),
         whole,
@@ -2885,19 +2963,31 @@ fn trash_ancestors_are_synced_once_per_incarnation() {
         .unwrap();
     // Fresh modification times witness nothing (a same-tick change is invisible).
     take_synced_directories();
-    assert_eq!(f.host.fs.trash_sync("a.md", "p1"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p1"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), whole);
-    assert_eq!(f.host.fs.trash_sync("a.md", "p1"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p1"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), whole);
     settle(f);
     // A failed ancestor sync witnesses nothing.
     take_synced_directories();
     SYNC_ERROR.with(|error| error.set(Some(io::ErrorKind::Other)));
-    assert!(f.host.fs.trash_sync("a.md", "p1").is_err());
+    assert!(f.host.fs.trash_sync("a.md", ".recycle/p1").is_err());
     take_synced_directories();
-    assert_eq!(f.host.fs.trash_sync("a.md", "p1"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p1"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), whole);
-    assert_eq!(f.host.fs.trash_sync("b.md", "p2"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("b.md", ".recycle/p2"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), vec![f.trash.clone()]);
     // A tool that sets an ancestor's time back (`rsync -a`, `cp -a`) moves its
     // status-change time (on the kernel's coarse clock: wait out one tick so
@@ -2907,24 +2997,39 @@ fn trash_ancestors_are_synced_once_per_incarnation() {
     parent
         .set_modified(parent.metadata().unwrap().modified().unwrap())
         .unwrap();
-    assert_eq!(f.host.fs.trash_sync("b.md", "p2"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("b.md", ".recycle/p2"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), whole);
-    assert_eq!(f.host.fs.trash_sync("b.md", "p2"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("b.md", ".recycle/p2"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), vec![f.trash.clone()]);
     // Another program recreates the trash directory: a new entry to make durable.
     fs::remove_dir_all(&f.trash).unwrap();
     fs::create_dir(&f.trash).unwrap();
     fs::write(f.trash.join("p3"), "p3").unwrap();
     settle(f); // even with every time settled, the parent's time moved
-    assert_eq!(f.host.fs.trash_sync("a.md", "p3"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p3"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), chain(f));
-    assert_eq!(f.host.fs.trash_sync("a.md", "p3"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p3"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), vec![f.trash.clone()]);
     // A new incarnation trusts no earlier witness.
     relaunch(f);
     fs::write(f.trash.join("p4"), "p4").unwrap();
     take_synced_directories();
-    assert_eq!(f.host.fs.trash_sync("a.md", "p4"), Ok(Witness::Durable));
+    assert_eq!(
+        f.host.fs.trash_sync("a.md", ".recycle/p4"),
+        Ok(Witness::Durable)
+    );
     assert_eq!(take_synced_directories(), chain(f));
 }
 

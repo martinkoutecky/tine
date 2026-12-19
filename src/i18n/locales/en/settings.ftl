@@ -397,7 +397,7 @@ settings-ui-restore = Restore
 settings-ui-couldn-t-do-that = Couldn’t do that: { $value1 }
 settings-ui-move-the-journal-file-to-the-trash-it-s = Move the journal file “{ $name }” to the trash?
 
-    It's a duplicate of another file for the same day. It moves to logseq/.tine-trash (recoverable).
+    It's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).
 settings-ui-duplicate-journal-days = Duplicate journal days
 settings-ui-these-days-have-more-than-one-file-e-g = These days have more than one file (e.g. a <code>2026_06_26.org</code> and a title-named <code>Friday, 26-06-2026.org</code>) — usually left over from changing the date format. <strong>Open</strong> reaches a file directly (it's editable and saves back to itself); <strong>Merge</strong> folds a stray into the canonical day; <strong>Rename</strong> turns it into a normal page; <strong>Trash</strong> removes the redundant one (recoverable).
 settings-ui-conflicts = Conflicts
@@ -433,10 +433,10 @@ settings-asset-trash-confirmation =
     { $count ->
         [one] Permanently delete { $count } asset file ({ $size }) in the trash?
 
-            This cannot be undone. Page, journal, and conflict recovery files in logseq/.tine-trash will be kept.
+            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.
        *[other] Permanently delete { $count } asset files ({ $size }) in the trash?
 
-            This cannot be undone. Page, journal, and conflict recovery files in logseq/.tine-trash will be kept.
+            This cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.
     }
 settings-asset-trash-emptied =
     { $count ->
@@ -444,7 +444,7 @@ settings-asset-trash-emptied =
        *[other] Emptied asset trash ({ $count } files)
     }
 settings-ui-couldn-t-empty-trash = Couldn’t empty trash: { $value1 }
-settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = Permanently delete asset files in logseq/.tine-trash
+settings-ui-permanently-delete-asset-files-in-logseq-tine-trash = Permanently delete asset files in logseq/.recycle and logseq/.tine-trash
 settings-ui-empty-asset-trash = Empty asset trash ({ $count })
 # A list of recovery files retained when asset trash is emptied. Zero categories
 # are omitted; before* flags insert a separator only after a nonempty category.
@@ -485,7 +485,7 @@ settings-trash-protected-other =
            *[0] { "" }
         }{ $other } other
     }
-settings-ui-files-in-assets-that-no-block-links-to-deleting = Files in <code>assets/</code> that no block links to. Deleting a block never deletes its media (a safety net), so unused files can accumulate — review and trash them here. Trashed files move to <code>logseq/.tine-trash</code> (recoverable); click a name to open it in your default app.
+settings-ui-files-in-assets-that-no-block-links-to-deleting = Files in <code>assets/</code> that no block links to. Deleting a block never deletes its media (a safety net), so unused files can accumulate — review and trash them here. Trashed files move to <code>logseq/.recycle</code> (recoverable); click a name to open it in your default app.
 settings-ui-no-orphaned-media-every-asset-is-referenced = No orphaned media — every asset is referenced. 🎉
 settings-orphaned-assets-summary =
     { $count ->

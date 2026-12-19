@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingMatches } from "./components/settingsSearch";
-import { settingEntries } from "./components/settingsRegistry";
+import { settingMatches } from "./prefs/view/settingsSearch";
+import { settingEntries } from "./prefs/view/settingsRegistry";
 import { renderEnglish } from "./i18n";
 import {
   KNOBS,
@@ -11,7 +11,7 @@ import {
   knobOutput,
   validKnobValue,
   type StyleKnob,
-} from "./styleKnobs";
+} from "./prefs/styleKnobs";
 import { validateKnobTable } from "./styleKnobs.test.support";
 
 // Style knobs (GH #610 item 3, KNOBS-DESIGN gates K1-K5). The pure half: the
@@ -179,14 +179,14 @@ function walk(dir: string, out: string[] = []): string[] {
 describe("guards", () => {
   const files = walk("src");
 
-  it("src/styleKnobs.ts is the only writer of #tine-knobs, the knob classes and the stored key (K1, K2)", () => {
-    const offenders = files.filter((f) => f !== path.join("src", "styleKnobs.ts") &&
+  it("src/prefs/styleKnobs.ts is the only writer of #tine-knobs, the knob classes and the stored key (K1, K2)", () => {
+    const offenders = files.filter((f) => f !== path.join("src", "prefs", "styleKnobs.ts") &&
       /["'`]tine-knobs["'`]|STYLE_KNOBS_STYLE_ID|style\.knobs\.v1|STYLE_KNOBS_KEY/.test(readFileSync(f, "utf8")));
-    expect(offenders, "only src/styleKnobs.ts may name the #tine-knobs element or the style.knobs.v1 key; go through setKnob / initStyleKnobs").toEqual([]);
+    expect(offenders, "only src/prefs/styleKnobs.ts may name the #tine-knobs element or the style.knobs.v1 key; go through setKnob / initStyleKnobs").toEqual([]);
   });
 
   it("the Settings control is rendered from the table, with no per-knob code (K1)", () => {
-    const source = readFileSync("src/components/StyleKnobsSettings.tsx", "utf8");
+    const source = readFileSync("src/prefs/view/StyleKnobsSettings.tsx", "utf8");
     for (const k of KNOBS) {
       expect(source, `StyleKnobsSettings.tsx must not name the knob ${k.id}; add a row to KNOBS instead`).not.toContain(`"${k.id}"`);
     }

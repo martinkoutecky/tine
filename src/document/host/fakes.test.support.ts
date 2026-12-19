@@ -63,6 +63,7 @@ export class FakeHost implements HostPort {
   }
 
   keyOf(name: string): string { return `pages/${name}.md`; }
+  pathOf(name: string): string { return this.keyOf(name); }
 
   async windowReloaded() { return { session: this.session, nextId: this.nextId }; }
 
@@ -83,7 +84,7 @@ export class FakeHost implements HostPort {
 
   open(_session: number, id: number, page: { name: string; kind: PageKind; path: string | null }) {
     this.calls.push({ cmd: "open", id, ...page });
-    const admitted = this.admit(id, this.refuse ?? { key: this.keyOf(page.name), baselineEntry: this.baselineEntry });
+    const admitted = this.admit(id, this.refuse ?? { key: this.keyOf(page.name), path: this.pathOf(page.name), baselineEntry: this.baselineEntry });
     this.answerLater(this.calls[this.calls.length - 1], admitted);
     return admitted;
   }
@@ -220,8 +221,8 @@ export function mailPage(version: number, text: MailText, extra: Partial<MailPag
   return { version, conflict: false, risk: false, disk: null, text, ...extra };
 }
 
-export function mail(session: number, key: string, mailPageValue: MailPage | null, answer: MailAnswer | null = null): PageMail {
-  return { session, key, page: mailPageValue, answer, notice: NOTICE };
+export function mail(session: number, key: string, mailPageValue: MailPage | null, answer: MailAnswer | null = null, path = key): PageMail {
+  return { session, key, path, page: mailPageValue, answer, notice: NOTICE };
 }
 
 export function took(id: number, version: number): MailAnswer {

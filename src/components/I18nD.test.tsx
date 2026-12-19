@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { ContextMenu } from "./ContextMenu";
 import { CarryActions } from "./Page";
 import { closeSettings, openSettings, closeContextMenu, openPageContextMenu } from "../ui";
@@ -95,11 +95,11 @@ it("plural messages and native confirmations preserve English text and line brea
   expect(t("context-menu-ui-copy", { count: 3 })).toBe("Copy blocks");
   expect(t("settings-asset-trash-emptied", { count: 1 })).toBe("Emptied asset trash (1 file)");
   expect(t("settings-asset-trash-emptied", { count: 3 })).toBe("Emptied asset trash (3 files)");
-  expect(t("settings-asset-trash-confirmation", { count: 1, size: "4 KB" })).toBe("Permanently delete 1 asset file (4 KB) in the trash?\n\nThis cannot be undone. Page, journal, and conflict recovery files in logseq/.tine-trash will be kept.");
+  expect(t("settings-asset-trash-confirmation", { count: 1, size: "4 KB" })).toBe("Permanently delete 1 asset file (4 KB) in the trash?\n\nThis cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.");
   expect(t("settings-asset-trash-confirmation", { count: 3, size: "4 KB" })).toContain("3 asset files (4 KB)");
   expect(t("settings-trash-protected-summary", { pages: 1, journals: 2, conflicts: 3, other: 0, beforeJournals: 1, beforeConflicts: 1, beforeOther: 1 })).toBe("Protected recovery trash kept: 1 page, 2 journals, 3 conflicts");
   expect(t("settings-trash-protected-summary", { pages: 0, journals: 1, conflicts: 0, other: 2, beforeJournals: 0, beforeConflicts: 1, beforeOther: 1 })).toBe("Protected recovery trash kept: 1 journal, 2 other");
   expect(t("context-menu-child-view", { view: "outline", active: "yes" })).toBe("✓ Outline");
-  expect(t("settings-ui-move-the-journal-file-to-the-trash-it-s", { name: "day.org" })).toBe("Move the journal file “day.org” to the trash?\n\nIt's a duplicate of another file for the same day. It moves to logseq/.tine-trash (recoverable).");
-  expect(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: "A", unsaved: "discard" })).toBe('Delete "A"? The file moves to the graph\'s .tine-trash folder. Your unsaved changes to it are discarded too.');
+  expect(t("settings-ui-move-the-journal-file-to-the-trash-it-s", { name: "day.org" })).toBe("Move the journal file “day.org” to the trash?\n\nIt's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).");
+  expect(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: "A", unsaved: "discard" })).toBe('Delete "A"? The file moves to the graph\'s .recycle folder. Your unsaved changes to it are discarded too.');
 });

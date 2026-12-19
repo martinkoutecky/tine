@@ -17,7 +17,7 @@ import * as commentChildren from "../comments/commentChildren";
 import * as commentIndex from "../comments/commentIndex";
 import * as documentModule from "../document";
 import * as foldOption from "../document/edits/queryFoldOption";
-import { setAuthorMarksHidden } from "../authorMarksPref";
+import { setAuthorMarksHidden } from "../prefs/authorMarksPref";
 import { readFileSync } from "node:fs";
 
 let dispose: (() => void) | undefined;

@@ -1,6 +1,6 @@
 import { documentOf, isElementTag, requestFrame, windowOf } from "../windowRealm";
 import { textareaCaretLeft, textareaCaretRow } from "./caretRows";
-import { cssInterfaceZoom } from "../zoom";
+import { cssInterfaceZoom } from "../prefs/state";
 import { stickyRow } from "../stickyGeometry";
 
 /** GH #745. The one rule for where the view goes when the caret lands in a

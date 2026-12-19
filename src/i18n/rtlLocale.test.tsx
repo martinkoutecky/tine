@@ -2,7 +2,7 @@
 // pseudo locale for what no real catalog has to prove (English fallback isolation).
 import { afterEach, describe, expect, it } from "vitest";
 import { activeLocaleDirection, installPseudoRtlLocale, LOCALES, setActiveLocale, showLocale, t } from "./index";
-import { noteLayoutDirAttr, noteLayoutRtl, setNoteLayoutRtl } from "../noteLayoutSetting";
+import { noteLayoutDirAttr, noteLayoutRtl, setNoteLayoutRtl } from "../prefs/noteLayoutSetting";
 // @ts-expect-error the catalog scripts carry no declarations
 import { checkCatalog, localeMeta } from "../../scripts/lib/i18n-catalog.mjs";
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 import { installKeybindings } from "../keybindings";
 import { closeSettings, openSettings } from "../ui";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";

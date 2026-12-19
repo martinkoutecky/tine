@@ -28,12 +28,10 @@ import {
   commentFacts, marginOutline, quoteInGroup,
 } from "../comments";
 import { BlockRefCountBadge } from "./BlockRefCountBadge";
-import { authorMarksHidden } from "../authorMarksPref";
+import { authorMarksHidden, noteLayoutDirAttr } from "../prefs/state";
 import type { AuthorNeighbors } from "./authorRuns";
 import { cm6EditorEnabled } from "../editor";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { noteLayoutDirAttr } from "../noteLayoutSetting";
-
 // (The rendered-property hidden predicate is render/block.ts isRenderHiddenProp,
 // shared with body.tsx's renderProps; its list is Rust's render_facets.rs.)
 

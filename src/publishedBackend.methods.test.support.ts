@@ -117,6 +117,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "getLinkFirstMatch",
   "getWatchMode",
   "listSpellcheckDictionaries",
+  "getSpellcheckLanguages",
   "applySpellcheck",
   "setUiLocale",
   "setSystemBarAppearance",

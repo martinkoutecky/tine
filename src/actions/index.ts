@@ -91,3 +91,4 @@ export { RowPosition, bindRowHost, bindRowPosition, rowHostOf, rowPosition, rowP
 export { applySheetViewSlashAction } from "./sheetViewSlash";
 export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
 export { focusableElements, trapTab } from "./focusableElements";
+export { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";

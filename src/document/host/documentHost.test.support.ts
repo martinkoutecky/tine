@@ -30,6 +30,6 @@ export function answerOpensFromDocument(host: TestHost): void {
     const at = version;
     queueMicrotask(() => host.deliver({ key, page: mailPage(at, { ...dto, rev }),
       answer: { id, version: at, took: false, outcome: { kind: "applied" } } }));
-    return { key, baselineEntry: true };
+    return { key, path: key, baselineEntry: true };
   });
 }

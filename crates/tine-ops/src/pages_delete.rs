@@ -100,6 +100,16 @@ pub fn delete_target(
         },
     };
     let dest = graph.names().deletion(&deletion).map_err(rewrite_refusal)?;
+    if dest.claimant().is_none() {
+        if let Some(path) = expected_path {
+            if graph.page(&PageId::from(path.to_owned())).is_some() {
+                return Err(StaleSource {
+                    file: path.to_owned(),
+                }
+                .error());
+            }
+        }
+    }
     Ok(dest.claimant().cloned())
 }
 

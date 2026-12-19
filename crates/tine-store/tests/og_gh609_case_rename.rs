@@ -593,7 +593,7 @@ fn successful_case_rename_retains_only_the_existing_old_byte_copy() {
             rename_or_merge_page(&store, host, "old", "Old", None, None, &[])
         })
         .unwrap();
-        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.tine-trash/pages"))
+        let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.recycle"))
             .unwrap()
             .map(|entry| fs::read(entry.unwrap().path()).unwrap())
             .collect();

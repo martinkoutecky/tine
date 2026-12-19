@@ -20,7 +20,7 @@ import type { HidePolicy } from "../text";
 import { structuredHtmlPaste } from "./htmlPaste";
 import { editorAssets } from "./editorAssets";
 import { plainTextPaste } from "./plainTextPaste";
-import { autoEmbedVideoLinks } from "../pasteSettings";
+import { autoEmbedVideoLinks } from "../prefs/state";
 
 interface ClipboardContext {
   cell?: SheetCellCtx | null;

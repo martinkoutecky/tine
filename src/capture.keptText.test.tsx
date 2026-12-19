@@ -35,8 +35,11 @@ vi.mock("./editorController", () => ({ startEditing: () => {} }));
 vi.mock("./keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null }));
-vi.mock("./spellcheckSettings", () => ({ initSpellcheckSettings: async () => {} }));
-vi.mock("./refCompletionSettings", () => ({ initRefCompletionSettings: async () => {} }));
+vi.mock("./prefs/state", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./prefs/state")>()),
+  initSpellcheckSettings: async () => {},
+  initRefCompletionSettings: async () => {},
+}));
 vi.mock("./lsShimInstall", () => ({}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, listener: (event: { payload?: unknown }) => void) => {

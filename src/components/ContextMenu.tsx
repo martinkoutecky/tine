@@ -44,7 +44,7 @@ import {
   fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
 } from "../sheet";
 import { startEditing } from "../editorController";
-import { copyStripCollapsed } from "../copySettings";
+import { copyStripCollapsed } from "../prefs/state";
 import { copyBlockOutline, writeClipboardText } from "../clipboard";
 import { cutBlocks } from "../cut";
 import { copyBlockLink, copyTineLink } from "../actions/blockLinkCopy";

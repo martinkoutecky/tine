@@ -25,7 +25,7 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // Module-level signals whose declared type can name graph content, and why each
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
-  "src/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
+  "src/prefs/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
   "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
   "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/components/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
@@ -57,7 +57,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/ui.ts#audioPlayer": "setAudioPlayer(null) on a switch; playback only",
   "src/ui.ts#switcherPluginBlock": "OwnedPluginBlockSnapshot carries its plugin graph owner",
   "src/assetCache.ts#versions": "display cache-buster per asset path; clearAssetBlobCache drops every version at graph switch",
-  "src/mediaEditorSettings.ts#commands": "device preference",
+  "src/prefs/mediaEditorSettings.ts#commands": "device preference",
   "src/ui.ts#shortcutOverrides": "device preference",
   // Found once named types were expanded (og 15a follow-up):
   "src/document/model.ts#doc": "the document store itself; resetStore replaces it on every switch",
@@ -70,7 +70,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/plugins/manager.ts#installedPlugins": "device-level plugin catalog, not graph content",
   "src/plugins/registry.ts#communityPlugins": "remote registry catalog, not graph content",
   "src/plugins/registry.ts#communityThemes": "remote registry catalog, not graph content",
-  "src/themes/manager.ts#installedThemes": "device-level theme catalog, not graph content",
+  "src/prefs/themes/manager.ts#installedThemes": "device-level theme catalog, not graph content",
   "src/toasts.ts#toasts": "notifications; their actions open settings, retry the session save, or undo (history is cleared by resetStore)",
   "src/ui.ts#journalConflicts": "cleared by clearOnBindingInvalidated; its reconcile writes capture bindingOwner at the click",
   "src/conflictQueue.ts#conflictInventory": "cleared by clearOnBindingInvalidated; its merge/discard/resolve writes capture bindingOwner at the click",
@@ -161,7 +161,7 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/actions/selection.ts#selectionSurfaces": "one token per live rendered surface key; ownSelectionSurface's Solid cleanup deletes it on unmount, with route replacement renewing the same key; selectionSurface.test.ts pins replacement/unmount bounds; no graph payload",
   "src/document/workingSet.ts#viewportPins": "one accessor per mounted live reference row; MountedRefGroup registers on mount and its Solid cleanup removes it, so a graph switch empties it with its surfaces",
   "src/editorController.ts#editEntryGuards": "one guard per mounted native property input; FieldCell registers on mount and its Solid cleanup removes it on commit, cancel or unmount; captureResultDraft still guards the write's binding",
-  "src/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
+  "src/prefs/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
   "src/inputCapability.ts#watched": "one entry per media-query string asked (pointer: coarse, any-pointer: coarse); app-lifetime, no graph state",
   "src/assetCache.ts#cache": "MAX_CACHE_ENTRIES=128 / MAX_CACHE_BYTES=128MiB retained LRU, plus pending mounted reads",
   "src/assetCache.ts#liveEntries": "active asset leases only; last release deletes the evicted entry; clearAssetBlobCache ends graph reuse",
@@ -260,11 +260,11 @@ const LEGACY_COLLECTIONS = new Set([
   // The controller contract reserves its private token even in string inventories.
   "src/editorController.ts#pending" + "FocusSurface",
   "src/editorController.ts#historyEditorTargets",
-  "src/graphPreferences.ts#readers",
+  "src/prefs/graphPreferences.ts#readers",
   "src/guide.ts#announcementShownForRoot",
   "src/inpageFind.ts#renderedTextCache",
-  "src/mediaEditorSettings.ts#commandKeys",
-  "src/mediaEditorSettings.ts#commandReaders",
+  "src/prefs/mediaEditorSettings.ts#commandKeys",
+  "src/prefs/mediaEditorSettings.ts#commandReaders",
   "src/mock.ts#mockPluginEntries",
   "src/navigation/panes.ts#routers",
   "src/pdf/pdfNavigation.ts#intents",
@@ -284,7 +284,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/sheet/selection.ts#adapters",
   "src/slowBackend.ts#inFlight",
   "src/transientLayers.ts#layers",
-  "src/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
+  "src/prefs/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",
 ]);
 const LEGACY_COLLECTION_COUNT = 35;
 function unownedCollections(sources: Sources): string[] {
@@ -372,13 +372,13 @@ describe("graph-scoped UI state (I-20)", () => {
     expect(consumers.filter((c) => c.proven).map((c) => c.key).sort(), "the proven writers").toEqual([
       "src/comments/commentActions.ts#paletteSelection",
       "src/comments/view/CommentNamePrompt.tsx#commentNameRequest",
-      "src/components/AssetsSettings.tsx#orphanScan",
       "src/components/DatePicker.tsx#datePicker",
       "src/components/GraphNamePrompt.tsx#graphNameRequest",
       "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
       "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
       "src/editor/FormulaEditor.tsx#formulaEditor",
+      "src/prefs/view/AssetsSettings.tsx#orphanScan",
       "src/references/view/QuickShareAll.tsx#batchOwner",
     ]);
     const picker = readFileSync("src/components/DatePicker.tsx", "utf8");

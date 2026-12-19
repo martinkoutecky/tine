@@ -9,7 +9,7 @@ use tine_store::WriteEngine;
 mod fixtures;
 use fixtures::*;
 
-const BOTH: [&str; 2] = [".syncthing.*", "logseq/.tine-*"];
+const BOTH: [&str; 3] = [".syncthing.*", "logseq/.tine-*", "logseq/.recycle"];
 
 #[test]
 fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
@@ -119,11 +119,11 @@ fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
             .0;
         assert_eq!(
             prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
-            ["logseq/.tine-*"]
+            ["logseq/.tine-*", "logseq/.recycle"]
         );
         assert_eq!(
             fs::read_to_string(f.work.join(".gitignore")).unwrap(),
-            format!("{gitignore}logseq/.tine-*\n")
+            format!("{gitignore}logseq/.tine-*\nlogseq/.recycle\n")
         );
         assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
             .unwrap()
@@ -135,9 +135,15 @@ fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
 fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
     // (the parent's rule, the lines the nested graph's own .gitignore gets)
     for (rule, added) in [
-        (Some(".syncthing.*\n"), vec!["logseq/.tine-*"]),
+        (
+            Some(".syncthing.*\n"),
+            vec!["logseq/.tine-*", "logseq/.recycle"],
+        ),
         (Some(".*\n"), vec![]),
-        (Some("**/logseq/.tine-*\n"), vec![".syncthing.*"]),
+        (
+            Some("**/logseq/.tine-*\n"),
+            vec![".syncthing.*", "logseq/.recycle"],
+        ),
         // Narrower or negated rules leave the real trash visible: not present.
         (
             Some(".*\n!**/logseq/.tine-trash/\n!**/logseq/.tine-trash/**\n"),
@@ -193,7 +199,7 @@ fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
 #[test]
 fn a_negated_trash_rule_still_gets_the_tine_line() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
-    let original = ".syncthing.*\nlogseq/.tine-*\n!logseq/.tine-trash/\n!logseq/.tine-trash/**\n";
+    let original = ".syncthing.*\nlogseq/.tine-*\nlogseq/.recycle\n!logseq/.tine-trash/\n!logseq/.tine-trash/**\n";
     write(&f.work, ".gitignore", original);
     let trash = "logseq/.tine-trash/pages/x__a.md";
     assert!(
@@ -406,4 +412,34 @@ fn a_read_only_or_unowned_page_deletion_leaves_only_the_first_commit() {
             Some("- pending\n")
         );
     }
+}
+
+/// F4: an existing autocommit graph that already handled `.syncthing.*` and
+/// `logseq/.tine-*` receives only `logseq/.recycle` on upgrade, and the setup
+/// reports `["logseq/.recycle"]` so the toast and Settings status name only it.
+#[test]
+fn upgraded_autocommit_graph_gets_only_the_recycle_ignore_line() {
+    let f = fixture(&[("pages/a.md", "- a\n")]);
+    write(&f.work, ".gitignore", ".syncthing.*\nlogseq/.tine-*\n");
+    let app_data = f._dir.path().join("device");
+    (GIT.set_notice)(&app_data, &f.work, "git-syncthing-ignore-checked", true).unwrap();
+    (GIT.set_notice)(&app_data, &f.work, "git-tine-own-ignore-checked", true).unwrap();
+    let store = tine_store::Store::open(&f.work, Default::default())
+        .unwrap()
+        .0;
+    assert_eq!(
+        prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
+        vec!["logseq/.recycle"]
+    );
+    assert_eq!(
+        fs::read_to_string(f.work.join(".gitignore")).unwrap(),
+        ".syncthing.*\nlogseq/.tine-*\nlogseq/.recycle\n"
+    );
+    assert!(f
+        .repo
+        .status_should_ignore(Path::new("logseq/.recycle/123__pages_a.md"))
+        .unwrap());
+    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
+        .unwrap()
+        .is_empty());
 }
