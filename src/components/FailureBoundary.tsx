@@ -1,6 +1,6 @@
 import { msg, renderEnglish, t } from "../i18n";
 import { ErrorBoundary, Show, createEffect, createMemo, on, type JSX } from "solid-js";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { slowBackendState } from "../slowBackend";
 import { dbg, recordDiagnostic } from "../debug";
 import { pushToastUnique } from "../toasts";

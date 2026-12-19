@@ -13,7 +13,7 @@ import { EmojiText } from "../render/emoji";
 import { parseBlock, parserReady } from "../render/parse";
 import { firstBlockSourceLine } from "../render/block";
 import { inlineLabel } from "../render/inlineLabel";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../render/textDirection";
 

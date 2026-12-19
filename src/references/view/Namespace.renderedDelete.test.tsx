@@ -26,7 +26,7 @@ vi.mock("../../backend", async (orig) => ({ ...(await orig() as object), backend
 import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";
 import { doc, setDoc } from "../../document/model";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { Block } from "../../render/BlockView";
 import { refreshPageIndex } from "../../pageIndex";
 

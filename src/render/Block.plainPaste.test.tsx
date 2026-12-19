@@ -8,8 +8,8 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../editorController";
-import * as clipboard from "../clipboard";
-import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
+import * as clipboard from "../actions/clipboard";
+import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { toasts, setToasts } from "../toasts";
 import { Block } from "./BlockView";
 

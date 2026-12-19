@@ -7,7 +7,7 @@ import { resetStore } from "../../document";
 import { type Node as StoreNode } from "../../document/model";
 import { setDoc } from "../../document/model";
 import { closeExportModal, openExportModal, openExportNodesModal } from "../../ui";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { setToasts, toasts } from "../../toasts";
 import { setGraphMeta } from "../../graphSession";
 import { MACRO_EXPANSION_LIMIT_LABEL } from "../../render/expansionBudget";

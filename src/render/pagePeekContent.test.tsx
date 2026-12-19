@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { ensurePageLoaded, node, resetStore } from "../document";
 
 // GH #735: the hover popup shows the page the way the page itself renders:

@@ -1,8 +1,8 @@
 import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type Component, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBridge, type MobileEditorCommandId } from "../editorCommandBridge";
-import { runGlobalCommand } from "../keybindings";
+import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBridge, type MobileEditorCommandId } from "../actions";
+import { redo, undo } from "../document";
 import { touchPrimary } from "../inputCapability";
 import { isRecordingAudio } from "../mediaCapture";
 import { revealCaretAboveKeyboard, scrollToClearToolbar, watchCaretReveal } from "./caretReveal";
@@ -384,7 +384,8 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
 
   const run = (action: ToolbarAction) => {
     if (action.kind === "global") {
-      runGlobalCommand(action.command);
+      if (action.command === "editor/undo") undo();
+      else redo();
       return;
     }
     dispatchFocusedEditorCommand(action.command);

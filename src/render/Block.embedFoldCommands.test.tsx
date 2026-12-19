@@ -17,7 +17,7 @@ import type { BlockDto, Format, PageDto, RefGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
 import { endEdit } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
-import { installKeybindings, runGlobalCommand } from "../keybindings";
+import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { resetTabsToJournals } from "../navigation/router";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedHostSource } from "../actions/views";

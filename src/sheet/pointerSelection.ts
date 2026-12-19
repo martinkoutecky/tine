@@ -1,4 +1,4 @@
-import type { SheetCellCtx } from "./context";
+import type { SheetCellCtx } from "../actions";
 import { graphOwner } from "../owned";
 import { extendCellSelectionTo, setCellRangeSelection, setCellSel } from "./selection";
 import { isElementNode, windowOf } from "../windowRealm";

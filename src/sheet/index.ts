@@ -1,7 +1,7 @@
 export { boardGroupField, formulaReferenceNames } from "./boardColumns";
 export { childrenSheetConfig } from "./childrenSheet";
 export { SHEET_BUILTIN_FIELDS, sheetConfig } from "./config";
-export { SheetCellContext, type SheetCellCtx } from "./context";
+export { SheetCellContext } from "./context";
 export { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode } from "./conversions";
 export { exportSheets } from "./exportSheets";
 export { type FieldId, fieldIdsForBlocks, fieldLabel, isFieldId, readField, writeFieldVisibly } from "./fields";
@@ -15,7 +15,7 @@ export { appendSheetCellChild, deleteColumn, setBoardGroupBy, structuralSheetPas
 export { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";
 export { canFlatten, flatten, hierarchify } from "./restructure";
 export { sheetSurfaceKey as cellSurfaceKey } from "../actions";
-export { type CellSel, type RangeSel, type SheetSel, cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleSheetPasteEvent, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
+export { cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleSheetPasteEvent, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
 export { SheetBoard } from "./SheetBoard";
 export { SheetContainer } from "./SheetContainer";
 export { SheetGrid } from "./SheetGrid";

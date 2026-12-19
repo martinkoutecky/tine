@@ -1,12 +1,11 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { toasts, dismissToast, pushToast, toUiText } from "../toasts";
 import { t, msg, render, t as tr } from "../i18n";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText, registerTransientLayer } from "../actions";
 import { lightbox, setLightbox, lightboxGallery, lightboxIndex, setLightboxIndex } from "../ui";
 import { createImageViewerGestures, type Transform } from "../imageViewerGestures";
 import { stepIndex } from "../imageGallery";
 import { copyImageFromSrc as copyLightboxImage } from "../copyImage";
-import { registerTransientLayer } from "../transientLayers";
 import { queryAllWindows } from "../windowRealm";
 import { assetNameForBlobUrl } from "../assetCache";
 import { bindingOwner } from "../owned";

@@ -7,7 +7,7 @@ import { ResourceFailure } from "./ResourceFailure";
 import { graphNavigationActions, type GraphNavigationActions } from "./Sidebar";
 import { graphRowMenuActions } from "./graphRowMenu";
 import { canRevealInFileManager } from "../nativeChrome";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { ownedWhen, writeOwned } from "../owned";
 

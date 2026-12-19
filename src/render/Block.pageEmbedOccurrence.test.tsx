@@ -8,7 +8,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { Block } from "./BlockView";
 import { endEdit } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 
 let disposeKeys: () => void;
 beforeAll(async () => { await initParser(); disposeKeys = installKeybindings(); });

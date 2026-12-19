@@ -4,9 +4,10 @@
 // block-selection state + ops (copy/cut/delete/indent/move) already exist in the
 // store and are keyboard-wired; this only adds the pointer entry point.
 
-import { selectBlock, extendSelectionTo, scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./actions";
-import { documentOf, onEachWindow } from "./windowRealm";
-import { rowHostOf } from "./actions";
+import { selectBlock, extendSelectionTo } from "./selection";
+import { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./edgeAutoscroll";
+import { documentOf, onEachWindow } from "../windowRealm";
+import { rowHostOf } from "./embedRowHost";
 
 // Interactive chrome whose drags mean something else (bullet = reorder handle,
 // links/buttons/chips = clicks). A text-selection drag must not start on these.

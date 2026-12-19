@@ -12,7 +12,7 @@ import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
 import { endEdit } from "../editorController";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
-import { installKeybindings, runGlobalCommand } from "../keybindings";
+import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { For } from "solid-js";
 
 // GH #360 (Martin-approved embed contract):

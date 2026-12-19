@@ -12,9 +12,9 @@ import { agendaQuery, agendaTql, agendaDaysAhead, requestBlockReferences, setAge
 import type { GraphMeta, PageRead } from "../types";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { locateSectionsPages } from "../journalSections";
-import * as cut from "../cut";
+import * as cut from "../actions/cut";
 
 vi.mock("../journalSections", async (importOriginal) => ({
   ...await importOriginal<typeof import("../journalSections")>(),

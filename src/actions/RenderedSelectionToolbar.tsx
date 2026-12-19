@@ -1,7 +1,6 @@
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { touchPrimary } from "../inputCapability";
-import { blurFocusedEditor } from "../editorCommandBridge";
 import { editingId, endEdit } from "../editorController";
 import type { SelectionAction } from "../editor/selectionActions";
 import {
@@ -12,6 +11,7 @@ import {
 import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "../render";
 import { selectionActionLabel } from "../editor/SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
+import { blurFocusedEditor } from "./editorCommandBridge";
 import { trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a

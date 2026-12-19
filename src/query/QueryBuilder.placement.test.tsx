@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetQueryRegistryRevisionForTests, QueryBuilder, type BuilderSession } from "./QueryBuilderView";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
 import { taskFilter } from "./queryBuilder";
 import type { Filter } from "./queryIr";

@@ -12,7 +12,7 @@ import { createCommentIndex } from "../commentIndex";
 import { setDoc } from "../../document/model";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { changeCommentsInPopup, commentMarginHidden, persistCommentMarginHidden } from "../commentMarginPref";
-import { commandDefaults, paletteCommands, runGlobalCommand } from "../../keybindings";
+import { commandDefaults, paletteCommands, runGlobalCommand } from "../../actions/keybindings";
 import { endEdit } from "../../editorController";
 import type { BlockDto } from "../../types";
 

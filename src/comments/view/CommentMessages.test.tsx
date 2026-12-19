@@ -9,7 +9,7 @@ import type { BlockDto } from "../../types";
 import { collapseComments, createComment } from "../commentActions";
 import { startEditing, endEdit } from "../../editorController";
 import { editorIn } from "../../tests/editorDriver";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { setDoc } from "../../document/model";
 import { setCm6EditorEnabled } from "../../editor/cm6Setting";
 import { preloadCm6Editor } from "../../editor/EditorGate";

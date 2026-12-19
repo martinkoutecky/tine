@@ -5,18 +5,18 @@ import { expect, it } from "vitest";
 
 const sourceRoot = process.env.KEY_OWNERS_SOURCE_ROOT ?? "src";
 
-type ModalRegistration<T extends Parameters<typeof import("../transientLayers").registerModalLayer>[0]> = T;
+type ModalRegistration<T extends Parameters<typeof import("./transientLayers").registerModalLayer>[0]> = T;
 // @ts-expect-error Modal registration requires a root.
 export type RootlessModalRegistration = ModalRegistration<{ id: string; dismiss: () => boolean }>;
 // @ts-expect-error Ordinary registration has no modal option.
-export type OrdinaryModalFlag = Parameters<typeof import("../transientLayers").registerTransientLayer>[0]["modal"];
+export type OrdinaryModalFlag = Parameters<typeof import("./transientLayers").registerTransientLayer>[0]["modal"];
 // @ts-expect-error The dismissal stack does not expose modal ownership.
-export type StackModalFlag = NonNullable<ReturnType<typeof import("../transientLayers").topTransientLayer>>["modal"];
+export type StackModalFlag = NonNullable<ReturnType<typeof import("./transientLayers").topTransientLayer>>["modal"];
 
 const selectorCalls = new Set(["querySelector", "querySelectorAll", "closest", "matches", "queryAllWindows"]);
 const otherControlQuestions = new Set([
   // Focus navigation.
-  "actions/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "query/QueryBuilderView.tsx",
+  "actions/focusableElements.ts", "mobileDrawers.ts", "actions/transientLayers.ts", "query/QueryBuilderView.tsx",
   // Whether a press hit an interactive control.
   "comments/view/CommentEntry.tsx",
 ]);

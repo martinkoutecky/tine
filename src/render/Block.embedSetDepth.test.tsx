@@ -13,7 +13,7 @@ import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
 import { endEdit } from "../editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { installKeybindings, runGlobalCommand } from "../keybindings";
+import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 
 // GH #360 (Martin-approved embed contract):
 //   1. Embedded content is live and source-authoritative: a source fold or

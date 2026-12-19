@@ -8,7 +8,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../editorController";
-import { dispatchFocusedEditorCommand } from "../editorCommandBridge";
+import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, Format, PageDto } from "../types";
 import { Block } from "./BlockView";

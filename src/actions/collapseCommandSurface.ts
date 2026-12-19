@@ -1,6 +1,7 @@
 import { onCleanup } from "solid-js";
-import { clearOnBindingInvalidated } from "./binding";
-import { hasSelection, selectionScope, type FoldView } from "./actions";
+import { clearOnBindingInvalidated } from "../binding";
+import { hasSelection, selectionScope } from "./selection";
+import { type FoldView } from "./fold";
 
 /** Mounted secondary block occurrences expose the same fold view to global
  * one-level commands as to their bullet arrows. Registrations die with the row. */

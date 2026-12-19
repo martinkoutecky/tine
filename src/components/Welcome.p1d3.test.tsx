@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { installKeybindings } from "../keybindings";
-import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../transientLayers";
+import { installKeybindings } from "../actions/keybindings";
+import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../actions/transientLayers";
 import { WelcomeLayer } from "./Welcome";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

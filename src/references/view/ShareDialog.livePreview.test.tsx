@@ -5,7 +5,7 @@ import { invalidateBinding } from "../../binding";
 import { ShareDialog, SHARE_REVIEW_DEBOUNCE_MS } from "./ShareDialog";
 import { closeQueryExport, queryExportRequest } from "../../ui";
 import { closeQuickShare, closeShareDialog, openShareDialog, queryExportAfter, quickShareDefinition, quickShareRequest, shareTarget } from "../../shareState";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { setToasts } from "../../toasts";
 import { blockRunResult } from "../../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";

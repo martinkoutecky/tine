@@ -10,7 +10,7 @@ import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/rou
 import { type Route } from "../routeTypes";
 import { fromRow } from "../names";
 import { journalClock, journalTitle } from "../journal";
-import { runGlobalCommand } from "../keybindings";
+import { runGlobalCommand } from "../actions/keybindings";
 import { readFileSync } from "node:fs";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 

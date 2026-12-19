@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../backend";
-import { clearClipboardPayload, peekClipboardPayload } from "../clipboard";
+import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { doc } from "../document/model";
 import { loadFeed, pageByName, resetStore, undo } from "../document";
 import { extendSelectionTo, selectBlock, selectedIds } from "../actions";
@@ -15,7 +15,7 @@ import { initParser } from "./parse";
 import { closeContextMenu, contextMenu } from "../ui";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 
 beforeAll(initParser);
 afterEach(() => {

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { installKeybindings } from "../../keybindings";
-import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../../transientLayers";
+import { installKeybindings } from "../../actions/keybindings";
+import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../../actions/transientLayers";
 import { takeDrawerOpener } from "../../mobileDrawers";
 import { installMainViewportLayout, mobileDrawerMode } from "../../viewportClass";
 import { activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../../ui";

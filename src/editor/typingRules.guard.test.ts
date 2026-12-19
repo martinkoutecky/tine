@@ -13,8 +13,8 @@ it("keeps editor typing and keyboard composition rules behind their owners", () 
   const files = ts.sys.readDirectory("src", [".ts", ".tsx"], ["**/*.test.*", "tests/**", "render/wasm*/**"]);
   for (const file of files) {
     const source = ts.sys.readFile(file)!;
-    if (file !== "src/shortcutKey.ts" && /\.keyCode\s*[!=]==?\s*229\b/.test(source)) violations.push(`${file}: legacy composition key`);
-    if (file !== "src/shortcutKey.ts" && (source.match(/\.isComposing\b/g)?.length ?? 0) > (compositionInputReads.get(file) ?? 0))
+    if (file !== "src/actions/shortcutKey.ts" && /\.keyCode\s*[!=]==?\s*229\b/.test(source)) violations.push(`${file}: legacy composition key`);
+    if (file !== "src/actions/shortcutKey.ts" && (source.match(/\.isComposing\b/g)?.length ?? 0) > (compositionInputReads.get(file) ?? 0))
       violations.push(`${file}: composition flag`);
     if (dispatchAdapters.has(file) && /\b(?:editorCommandFor|ctrlArrowAlias)\(/.test(source))
       violations.push(`${file}: editor chord resolution`);

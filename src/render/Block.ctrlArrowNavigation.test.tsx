@@ -8,8 +8,8 @@ import { pageByName, readSchedule, resetStore } from "../document";
 import { selectBlock, selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { closeDatePicker, datePicker } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
-import { installKeybindings } from "../keybindings";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
+import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
 

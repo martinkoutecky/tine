@@ -8,7 +8,7 @@ import * as ui from "../ui";
 import * as ws from "../workspaces";
 import { buildPersistedSession } from "../navigation/session";
 import { mainPaneRouter } from "../navigation/router";
-import { commandDefaults, paletteCommands, runGlobalCommand } from "../keybindings";
+import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";
 import { initNavSettings, setShowWorkspaces, showWorkspaces } from "../prefs/navSettings";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });

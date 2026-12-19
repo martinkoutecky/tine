@@ -23,7 +23,7 @@ const flush = (n = 8) => { for (let i = 0; i < n; i++) frames.splice(0).forEach(
 async function setup({ top = 40, height = 30, pins = 0, zoom = 1 } = {}) {
   applyAndroidInterfaceZoom(zoom);
   const { render } = await import("solid-js/web");
-  const bridge = await import("../editorCommandBridge");
+  const bridge = await import("../actions/editorCommandBridge");
   const { MobileKeyboardToolbar, NATIVE_IME_EVENT } = await import("../editor/MobileKeyboardToolbar");
   const scroller = document.createElement("main");
   scroller.className = "main-content";

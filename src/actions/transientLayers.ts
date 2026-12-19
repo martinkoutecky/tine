@@ -5,7 +5,7 @@
  * `dismissOnOutsidePointer` below is its one producer for the whole app
  * (GH #472, master 8198daf34). */
 import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
-import { MAIN_WINDOW_ID, activeWindowId, documentOf, onEachWindow, queryAllWindows, windowById, windowIds } from "./windowRealm";
+import { MAIN_WINDOW_ID, activeWindowId, documentOf, onEachWindow, queryAllWindows, windowById, windowIds } from "../windowRealm";
 
 export type TransientDismissReason = "escape" | "back" | "explicit";
 export interface TransientLayer {

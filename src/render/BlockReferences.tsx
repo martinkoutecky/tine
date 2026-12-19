@@ -6,7 +6,6 @@ import { fromRow } from "../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "../references";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { blockExternalId } from "../document";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "../components/ResourceFailure";
@@ -14,7 +13,7 @@ import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { referenceRevision } from "../references";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../inpageFind";
-import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../actions";
+import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget, shouldOpenTextContextMenu } from "../actions";
 
 // Block-level "linked references": the blocks that reference THIS block (via
 // `((uuid))` / `[..](((uuid)))` / `{{embed ((uuid))}}`), grouped by page. Toggled

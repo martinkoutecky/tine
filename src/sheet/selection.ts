@@ -1,19 +1,16 @@
-import { shortcutKey } from "../shortcutKey";
 import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
-import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
+import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, focusedEditorCommandBridge, replaceCellSelection, resetCellSelection, selectBlock, selectCells, shortcutKey, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
 import { containingGridCell } from "./gridNeighbour";
-import type { SheetCellCtx } from "./context";
 import {
   clearSheetSelection,
   copySheetSelection,
@@ -31,46 +28,10 @@ import {
   rectForSheetSelection,
   splatStructuralSheetSelection,
   type SheetMoveDirection,
-  type SheetPoint,
   type SheetRect,
 } from "./mutations";
 import { queryAllWindows, requestFrame } from "../windowRealm";
 
-export interface CellSel extends SheetCellCtx {
-  kind: "cell";
-}
-
-export interface RangeSel {
-  kind: "range";
-  gridId: string;
-  surfaceId: string;
-  anchor: SheetPoint;
-  focus: SheetPoint;
-  anchorRowId?: string;
-  focusRowId?: string;
-  anchorColumnId?: string;
-  focusColumnId?: string;
-}
-
-export interface RowSeamSel {
-  kind: "row-seam";
-  gridId: string;
-  surfaceId: string;
-  anchor: SheetPoint;
-  col: number;
-  at: number;
-}
-
-export interface ColSeamSel {
-  kind: "col-seam";
-  gridId: string;
-  surfaceId: string;
-  anchor: SheetPoint;
-  row: number;
-  at: number;
-}
-
-export type SheetSel = CellSel | RangeSel | RowSeamSel | ColSeamSel;
 type CellSelInput = SheetCellCtx | CellSel;
 type SheetSelInput = SheetSel | CellSelInput;
 
@@ -103,7 +64,7 @@ function withRangeRows(
   return value;
 }
 
-export type { SheetPoint, SheetRect };
+export type { SheetRect };
 
 export type SheetBounds = { rows: number; cols: number } | { cols: number; columnRows: (col: number) => number };
 type BoundsSnapshot = { bounds: SheetBounds; rows: number };

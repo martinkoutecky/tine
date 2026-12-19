@@ -13,7 +13,7 @@ import { initParser } from "../render/parse";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import type { ParsedQuery } from "./queryIr";
 import type { RefGroup } from "../types";

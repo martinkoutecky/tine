@@ -4,10 +4,8 @@
 import { batch } from "solid-js";
 import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, mergeWithNext, mergeWithPrev, node, withUndoUnit, type OutlineScope } from "../document";
 import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../editorController";
-import { isPermittedTabGesture } from "../actions";
-import type { SheetCellCtx } from "./context";
+import { cellOwner, isPermittedTabGesture, type SheetCellCtx } from "../actions";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
-import { cellOwner } from "../actions";
 import { cellBlockId, selectCellAfterEdit, setCellSel } from "./selection";
 import { wrapCompactGridCell } from "./mutations";
 

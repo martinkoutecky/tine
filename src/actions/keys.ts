@@ -1,8 +1,8 @@
 /** Which command a key names: the chord a key event normalizes to and the merged binding table (defaults plus
- * config overrides) it is matched against. The window's global dispatcher (src/keybindings.ts) and the editors' key
- * handlers resolve keys through this one table, so every listed command is remappable from config.edn. The
+ * config overrides) it is matched against. The window's global dispatcher (src/actions/keybindings.ts) and the editors'
+ * key handlers resolve keys through this one table, so every listed command is remappable from config.edn. The
  * dispatcher's ladder (which handler a key goes to) is src/actions/dispatch.ts. */
-import { shortcutKey } from "../shortcutKey";
+import { shortcutKey } from "./shortcutKey";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { ShortcutBinding } from "../ipc.gen";
 import { browserPlatform } from "../browserPlatform";
@@ -225,4 +225,15 @@ export function installBindings<C extends Omit<Claim, "chords" | "rank"> & { bin
   byKey = new Map();
   for (const c of claims) for (const k of new Set(c.chords.map((ch) => ch.key))) { const l = byKey.get(k); l ? l.push(c) : byKey.set(k, [c]); }
   hasTypingHistory = claims.some((c) => HISTORY_COMMANDS.has(c.id) && c.chords.length === 1 && typingChord(c.chords[0]));
+}
+
+// When true, the global dispatcher ignores all keys — used while the Settings
+// modal is recording a new binding so chords like "mod+k" get captured instead
+// of firing their command.
+let suspended = false;
+export function setKeybindingsSuspended(b: boolean) {
+  suspended = b;
+}
+export function isKeybindingsSuspended(): boolean {
+  return suspended;
 }

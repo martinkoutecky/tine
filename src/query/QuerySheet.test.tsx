@@ -6,7 +6,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
-import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { anyTaskFilter, encodePropertyLeaf, betweenFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, propertyFilter, taskFilter } from "./queryBuilder";
 import { diagnosticFor, PropertyValueCell } from "./querySheetParts";

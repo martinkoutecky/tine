@@ -1,6 +1,5 @@
 import { msg } from "../i18n";
 import { isBlockRefSyntax } from "../blockIdentity";
-import { collapseCommandRow, queryResultFolds, queryResultLists } from "../collapseCommandSurface";
 import {
   blockHasFoldableBody,
   buildClipboardPayload,
@@ -20,15 +19,15 @@ import {
   blockWritable,
   setBlockProperty,
   node as docNode,
+  type ClipboardPayloadSlot,
 } from "../document";
-import { commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { collapseCommandRow, commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
-import { type ClipboardPayloadSlot } from "../clipboard";
 import { isPasteableUrl, wrapLink, type Edit } from "../text";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../render/parse";

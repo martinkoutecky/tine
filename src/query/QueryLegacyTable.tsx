@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { TableWrap } from "../render/TableWrap";
 import { For, Match, Switch, type JSX } from "solid-js";
 import { openPageContextMenu } from "../ui";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
+import { shouldOpenTextContextMenu } from "../actions";
 import { InlineText } from "../render";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { fromRow } from "../names";
