@@ -4559,6 +4559,15 @@ pub(crate) fn trash_payload(rel: &str, prefix: &str) -> String {
 }
 
 pub(crate) fn trash_file(rel: &str, tag: &str) -> FileId {
+    // The flat name drops the folder, so a file outside `assets/` whose flat name starts with `assets_` would
+    // read as a trashed asset and be purged; it gets a tag instead, so it is kept as a recovery copy
+    // (review 6403f86fe F1).
+    let outside_assets = !rel.starts_with("assets/") && !rel.starts_with("assets\\");
+    let tag = if tag.is_empty() && outside_assets && trash_payload(rel, "").starts_with("assets_") {
+        "file"
+    } else {
+        tag
+    };
     let prefix = if tag.is_empty() {
         format!("{}__", trash_stamp())
     } else {
@@ -7635,6 +7644,25 @@ mod tests {
         assert_eq!(empty.purge_asset_trash().unwrap(), (0, 0));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&dir2);
+    }
+
+    #[test]
+    fn purge_asset_trash_keeps_a_non_asset_whose_flat_name_starts_with_assets() {
+        // Review 6403f86fe F1: `assets_notes.txt` (graph root) and `assets/notes.txt` flatten alike.
+        let dir = scratch("empty-trash-assets-prefix");
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        let named = |rel: &str| dir.join(super::trash_file(rel, "").as_str());
+        let (root_file, asset) = (named("assets_notes.txt"), named("assets/pic.png"));
+        fs::create_dir_all(root_file.parent().unwrap()).unwrap();
+        fs::write(&root_file, b"my notes").unwrap();
+        fs::write(&asset, b"img").unwrap();
+        let store = crate::store::Store::open(&dir, Default::default())
+            .unwrap()
+            .0;
+        assert_eq!(store.purge_asset_trash().unwrap(), (1, 3));
+        assert!(root_file.exists(), "a trashed non-asset is never purged");
+        assert!(!asset.exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
