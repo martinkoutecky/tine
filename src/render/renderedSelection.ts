@@ -1,6 +1,5 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
-import { calcSource } from "../editor/calc";
-import { BUILTIN_HIDE } from "../text";
+import { calcSource, BUILTIN_HIDE } from "../text";
 import {
   clickBeyondRenderedEnd, editorProjection,
   hasForeignSourceWithin, renderedRangeEndIsOwned,

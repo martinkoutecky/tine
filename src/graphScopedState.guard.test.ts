@@ -26,11 +26,11 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
   "src/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
-  "src/render/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
-  "src/render/blockGestures.ts#dropInd": "drop indicator of the same drag",
+  "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
+  "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/components/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
-  "src/render/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
-  "src/render/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
+  "src/components/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
+  "src/components/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
   "src/components/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
   "src/components/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
   "src/document/model.ts#collapseEpochState": "a counter compared for equality by embed folds, never written back to a graph; cleared by resetStore (clearCollapseEpochs)",
@@ -317,12 +317,12 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/components/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
   "src/comments/view/CommentParts.tsx#replyFocusRequest": "focuses the mounted reply draft after editor teardown and consumes the request; no graph write. The graphScopedSignal reads null after binding invalidation, and the composer checks its own thread id, surface, request identity and connected input before focusing",
   "src/comments/view/CommentResolutionScope.tsx#replyFocusRequest": "reveals resolved cards only in the mounted page that owns the requested root; no graph write. The graphScopedSignal reads null on binding invalidation, and this component's state dies with its page",
-  "src/render/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
+  "src/components/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
   "src/render/PeekPopup.tsx#contextMenu": "reads only the page menu's opener identity to suspend hover/outside dismissal while its own menu is open; no graph write or delayed target action",
-  "src/components/rowReorder.ts#contextMenu": "compares the open menu's identity with the one its own touch hold opened (GH #921), only to close that menu when the held row starts dragging and to own the release's click; never acts on the menu's target or writes the graph",
+  "src/actions/rowReorder.ts#contextMenu": "compares the open menu's identity with the one its own touch hold opened (GH #921), only to close that menu when the held row starts dragging and to own the release's click; never acts on the menu's target or writes the graph",
   "src/render/BlockView.tsx#blockReferencesRequest": "opens this block's own references panel when the request names it; no write",
   "src/references/view/ExportModal.tsx#exportModal": "exports the ids to the clipboard; never writes the graph",
   "src/pdf/view/PdfExportDialog.tsx#pdfExportPage": "prints the named page through the OS dialog; never writes the graph",
@@ -345,7 +345,7 @@ describe("graph-scoped UI state (I-20)", () => {
     expect(session).toMatch(/function sessionSnapshotToken\(\): string \{\s*return JSON\.stringify\(buildPersistedSession\(\),/);
     expect(session).toMatch(/const initialSession = sessionSnapshotToken\(\)/);
     expect(session).toMatch(/const mayApply = \(\) => owner\(\) && sessionSnapshotToken\(\) === initialSession && intentToken\(\) === initialIntent/);
-    const block = readFileSync("src/render/BlockView.tsx", "utf8");
+    const block = readFileSync("src/editor/ClassicBlockEditor.tsx", "utf8");
     expect(block).toMatch(/editorCompletions\(\{/);
     expect(block).toMatch(/refOwner: \(\) => \{ const binding = captureBinding\(\); return \(\) => bindingCurrent\(binding\); \}/);
     // Both editors accept a block pick through one path, which rechecks the
@@ -374,12 +374,12 @@ describe("graph-scoped UI state (I-20)", () => {
       "src/comments/view/CommentNamePrompt.tsx#commentNameRequest",
       "src/components/AssetsSettings.tsx#orphanScan",
       "src/components/DatePicker.tsx#datePicker",
+      "src/components/GraphNamePrompt.tsx#graphNameRequest",
+      "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
+      "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
       "src/editor/FormulaEditor.tsx#formulaEditor",
       "src/references/view/QuickShareAll.tsx#batchOwner",
-      "src/render/GraphNamePrompt.tsx#graphNameRequest",
-      "src/render/RenameAliasDialog.tsx#aliasDialogRequest",
-      "src/render/RenameHelperDialog.tsx#renameHelperRequest",
     ]);
     const picker = readFileSync("src/components/DatePicker.tsx", "utf8");
     expect(picker.match(/if \(!bound\(\)\) return/g)?.length, `${RULE}: both DatePicker write paths check bound()`).toBe(2);

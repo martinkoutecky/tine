@@ -4,25 +4,24 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { node, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
+import { node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
 import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "../editorController";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
 import { canonicalDisplay } from "../names";
-import { formatForBlockId, timeStamp } from "../render/blockParts";
+import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
-import { pluginManager } from "../plugins";
-import { bindPluginBlockSnapshot, isPluginGraphOwnerCurrent } from "../plugins";
+import { pluginManager, bindPluginBlockSnapshot, isPluginGraphOwnerCurrent } from "../plugins";
 import { linkAutocompletePolicy } from "./linkDefault";
 import { spaceAfterRefCompletion } from "../refCompletionSettings";
 import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } from "../text";
 import { runJournalSlash } from "../journalSlash";
-import { youtubeTimestampMacroFor } from "../components/youtubeTimestampEdit";
+import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
 import type { liveWriteTarget } from "../components/queryResultIdentity";
 import type { PageEntry } from "../types";
-import { applySheetViewSlashAction } from "../render/block/sheetViewSlash";
+import { applySheetViewSlashAction } from "../actions";
 import type { editorAssets } from "./editorAssets";
 import { msg, t as translate } from "../i18n";
 import { dbg } from "../debug";
@@ -181,7 +180,7 @@ export function editorCompletions(props: CompletionAdapter) {
       return;
     }
     if (t.kind === "advanced-command") {
-      const fmt = formatForBlockId(props.id);
+      const fmt = formatForBlock(props.id);
       setAcItems(filterAdvancedBlockCommands(t.query).map((command) => {
         const insertion = advancedBlockInsertion(command, fmt);
         return { get label() { return command.label; }, insert: insertion.insert, caret: insertion.caret };
@@ -403,7 +402,7 @@ export function editorCompletions(props: CompletionAdapter) {
       }
       case "scheduled": case "deadline":
         replaceTrigger(""); openPlanning(item.action); return;
-      case "now-time": replaceTrigger(timeStamp()); return;
+      case "now-time": replaceTrigger(clock()); return;
       case "youtube-timestamp": replaceTrigger(youtubeTimestampMacroFor(props.element()) ?? ""); return;
       case "page-reference":
         replaceTrigger("[[]]", 2); props.afterEdit(() => void updateAutocomplete()); return;

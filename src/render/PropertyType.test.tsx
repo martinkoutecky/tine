@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { PropertyType } from "./PropertyType";
+import { PropertyType } from "../query/PropertyType";
 import { readPageProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";
 import type { RegistryRow } from "../query/queryIr";

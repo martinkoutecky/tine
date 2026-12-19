@@ -9,7 +9,7 @@ import { resolveResultRow } from "../components/queryResultIdentity";
 import { SheetTable } from "../sheet/SheetTable";
 import { SheetBoard } from "../sheet/SheetBoard";
 import { DatePicker } from "../components/DatePicker";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { closeDatePicker, datePicker, setContextMenu } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";

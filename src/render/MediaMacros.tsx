@@ -63,15 +63,6 @@ function loadYoutubeApi(): Promise<YoutubeApi | null> {
 }
 
 
-// The OG generator floors getCurrentTime before it formats the macro; with no
-// registered/ready player it produces NOTHING — the command is a no-op, no
-// macro is inserted (og-1.0.0 6e7afa8eb, extensions/video/youtube.cljs:113-122).
-export function youtubeTimestampMacroFor(target: Node): string | null {
-  const seconds = youtubePlayerForTarget(target)?.getCurrentTime();
-  if (typeof seconds !== "number" || !Number.isFinite(seconds)) return null;
-  return `{{youtube-timestamp ${Math.max(0, Math.floor(seconds))}}}`;
-}
-
 // A {{video}} / {{youtube}} / {{vimeo}} / {{bilibili}} macro: embeds YouTube,
 // Vimeo or Bilibili as an iframe and direct media files as a <video>. Each of the
 // provider-named macros also accepts a bare id (e.g. `{{vimeo 12345}}`), matching

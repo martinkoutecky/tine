@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 
 const typingKernels = /\b(?:autoPairInsertOnInput|backspacePairEdit|wrapSelectionEdit|SELECTION_WRAP|fullWidthRefReplace|fullWidthCloserEdit)\b/;
 const compositionInputReads = new Map([
-  ["src/render/BlockView.tsx", 1], ["src/editor/Cm6BlockEditor.tsx", 1], ["src/editor/cm6Completions.tsx", 1],
+  ["src/editor/ClassicBlockEditor.tsx", 1], ["src/editor/Cm6BlockEditor.tsx", 1], ["src/editor/cm6Completions.tsx", 1],
   ["src/editor/cm6Typing.ts", 1], ["src/editor/imeTrace.ts", 2],
 ]);
-const dispatchAdapters = new Set(["src/render/BlockView.tsx", "src/editor/Cm6BlockEditor.tsx"]);
+const dispatchAdapters = new Set(["src/editor/ClassicBlockEditor.tsx", "src/editor/Cm6BlockEditor.tsx"]);
 
 it("keeps editor typing and keyboard composition rules behind their owners", () => {
   const violations: string[] = [];

@@ -29,7 +29,7 @@ import { CalGlyph } from "./blockParts";
 import { blockDirAttr } from "./textDirection";
 import { noteLayoutDirAttr } from "../noteLayoutSetting";
 import { storedAuthorOf } from "../comments";
-import { annotationInfo } from "../editor/annotation";
+import { annotationInfo } from "./annotation";
 import { AnnotationBody } from "./AnnotationBody";
 import { visibleBody } from "./block";
 import { MeasuredContentWindow } from "./MeasuredContentWindow";

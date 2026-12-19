@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { Settings } from "./Settings";
-import { HelpPopup } from "./HelpShortcuts";
+import { HelpPopup } from "../actions/views";
 import * as ui from "../ui";
 import * as guide from "../guide";
 import { runGlobalCommand } from "../keybindings";

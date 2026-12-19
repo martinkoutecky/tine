@@ -4,9 +4,9 @@ const source = (path: string) => readFileSync(path, "utf8");
 const rule = "I-12: reuse the shared answerer; exemplars: inline.tsx::assetRelPath, tine-base/src/media_mime.rs, pageIdentityKey and blockRegions.id";
 
 it(rule + " for asset paths and MIME", () => {
-  const overlay = source("src/render/AudioOverlay.tsx");
+  const overlay = source("src/components/AudioOverlay.tsx");
   expect(overlay, rule).not.toContain("function relOf");
-  for (const path of ["src/assetCache.ts", "src/render/inline.tsx", "src/render/AudioOverlay.tsx"]) {
+  for (const path of ["src/assetCache.ts", "src/render/inline.tsx", "src/components/AudioOverlay.tsx"]) {
     const code = source(path);
     expect(code, `${rule}; ${path}`).toContain("mime_from_path");
     expect(code, `${rule}; ${path}`).not.toMatch(/["'](?:audio|video|image)\/[a-z+.-]+["']/);

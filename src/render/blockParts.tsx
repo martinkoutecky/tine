@@ -1,24 +1,21 @@
 import { t } from "../i18n";
-/** Small stateless pieces of the block view and editor, split out of Block.tsx:
+/** Small stateless pieces of the block view, split out of BlockView.tsx:
  * task-marker/checkbox toggles on one block (each one `setRaw` of that block),
- * the clock badge and calendar glyph, and pure text/DOM helpers the editor uses
- * (in-block list line detection, nearest vertical scroller, scroll-preserving textarea sizing,
- * HH:MM stamp). None of them reads or writes anything beyond its arguments and,
- * for the two toggles, the block they name. */
+ * the clock badge and calendar glyph, and in-block list line detection. None of
+ * them reads or writes anything beyond its arguments and, for the two toggles,
+ * the block they name. */
 import { For, type JSX } from "solid-js";
-import { node as docNode, pageByName, setRaw } from "../document";
-import { literalBlockOfLine } from "../editor/literalLines";
+import { formatForBlock, node as docNode, setRaw } from "../document";
+import { literalBlockOfLine } from "./literalLines";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
 import { logbookWithSecondSupport, timetrackingEnabled, workflow } from "../ui";
-
-import { journalClock } from "../journal";
 // Marker-label clicks follow OG's separate two-state toggle (TODO <-> DOING,
 // LATER <-> NOW). Keyboard marker cycling remains cycleMarkerSmart and may
 // still reach DONE / no marker; a label click never removes completion.
 export function toggleBlockMarkerLabel(id: string) {
   const raw = toggleMarkerLabel(docNode(id).raw, {
-    format: formatForBlockId(id),
+    format: formatForBlock(id),
     enabled: timetrackingEnabled(),
     withSeconds: logbookWithSecondSupport(),
   });
@@ -29,16 +26,12 @@ export function toggleBlockMarkerLabel(id: string) {
 // Toggle the task checkbox (OG check/uncheck): open → DONE (rolling a repeater
 // forward instead), DONE → the workflow's open marker. Used by the block checkbox.
 export function toggleBlockCheckbox(id: string) {
-  const raw = toggleTaskDone(docNode(id).raw, workflow(), formatForBlockId(id), {
-    format: formatForBlockId(id),
+  const raw = toggleTaskDone(docNode(id).raw, workflow(), formatForBlock(id), {
+    format: formatForBlock(id),
     enabled: timetrackingEnabled(),
     withSeconds: logbookWithSecondSupport(),
   });
   if (raw !== null) setRaw(id, raw, { timetracking: false });
-}
-
-export function formatForBlockId(id: string): "md" | "org" {
-  return pageByName(docNode(id)?.page)?.format ?? "md";
 }
 
 export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
@@ -72,38 +65,6 @@ export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
       </span>
     </span>
   );
-}
-
-/** Nearest ancestor that actually scrolls vertically — used to pin the scroll
- *  position across a textarea autosize measure (WebKitGTK reveals the caret on
- *  the transient height:auto collapse, jumping tall blocks to the bottom). */
-export function nearestScrollableY(el: HTMLElement): HTMLElement | null {
-  let n: HTMLElement | null = el.parentElement;
-  while (n) {
-    if (n.scrollHeight > n.clientHeight) {
-      const oy = getComputedStyle(n).overflowY;
-      if (oy === "auto" || oy === "scroll" || oy === "overlay") return n;
-    }
-    n = n.parentElement;
-  }
-  return null;
-}
-
-/** Fit a border-box textarea's rendered content, O(editor content), preserving the
- * nearest vertically scrollable ancestor's scrollTop across measurement and the
- * final height assignment. Detached editors are ignored; uses current CSS/width. */
-export function resizeBlockEditor(editor: HTMLTextAreaElement): void {
-  if (!editor?.isConnected) return;
-  // WebKitGTK can reveal the caret during the transient height:auto collapse.
-  const scroller = nearestScrollableY(editor);
-  const top = scroller?.scrollTop;
-  editor.style.height = "auto";
-  // scrollHeight excludes borders even though the height uses border-box.
-  const style = getComputedStyle(editor);
-  const borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
-  const scrollbar = Math.max(0, editor.offsetHeight - editor.clientHeight - borders);
-  editor.style.height = `${editor.scrollHeight + borders + scrollbar}px`;
-  if (scroller && top !== undefined && scroller.scrollTop !== top) scroller.scrollTop = top;
 }
 
 /** If the caret sits on an in-block markdown list line (`+`/`*`/ordered — NOT the
@@ -140,11 +101,6 @@ export function CalGlyph(): JSX.Element {
     </svg>
   );
 }
-
-export function timeStamp(d = journalClock.now()): string {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-// Template support: session-cached list of templates, dynamic-var substitution,
 
 /** A host whose whole body is `{{embed ((uuid))}}`: the block-embed shape whose
  *  macro host is suppressed and whose folded root ends at the host (GH #642). */

@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";

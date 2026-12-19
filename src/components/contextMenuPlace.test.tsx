@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeContextMenu, placeSubmenu } from "../render/ContextMenu";
+import { placeContextMenu, placeSubmenu } from "./ContextMenu";
 
 // Viewport-aware menu placement (the "Delete namespace" nit: a tall menu opened
 // low in the sidebar spilled off the bottom and clipped its items). Margin = 6.
