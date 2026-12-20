@@ -535,3 +535,47 @@ it("retires a pending save lookup with its binding", async () => {
   expect(backend().pageSubmit).not.toHaveBeenCalled();
   expect(writes).toEqual([]);
 });
+
+it("removing :tine/favorites-page during a pending read drops stale page favorites and preserves config.edn on star; restoring unchanged re-shows the page", async () => {
+  const edn = (names: string[], page: string | null) =>
+    `{:favorites [${names.map((n) => JSON.stringify(n)).join(" ")}]${page ? ` :tine/favorites-page ${JSON.stringify(page)}` : ""}}\n`;
+  disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]")], rev: 1 });
+  let configEdn = edn(["B"], "Favs");
+  vi.mocked(backend().setFavorites).mockImplementation(async (names: string[], page?: string | null) => {
+    config = { names: [...names], page: page ?? null };
+    configEdn = edn(names, page ?? null);
+    writes.push(`config:${names.join("|")}:${page ?? "-"}`);
+  });
+  const getPage = vi.mocked(backend().getPage);
+  const realGetPage = getPage.getMockImplementation()!;
+  let releaseRead!: () => void;
+  getPage.mockImplementationOnce((...args) => {
+    const answer = realGetPage(...args);
+    return new Promise((resolve) => { releaseRead = () => resolve(answer); });
+  });
+
+  // Pending read of Favs ([[A]]) while config.edn has :favorites ["B"].
+  seedFavorites(["B"], "Favs");
+  // Remove :tine/favorites-page externally before the read resolves.
+  configEdn = edn(["B"], null);
+  favoritesPublished(["B"], null);
+  releaseRead();
+  await settle();
+  expect(favorites().map((f) => f.name)).toEqual(["B"]);
+  // A subsequent star must update config.edn's ["B"] to ["B" "C"], not ["A" "C"].
+  toggleFavorite("C");
+  await settle();
+  expect(configEdn).toBe('{:favorites ["B" "C"]}\n');
+  expect(config).toEqual({ names: ["B", "C"], page: null });
+
+  // Remove-then-restore unchanged: cached pageText must not suppress showing Favs again.
+  seedFavorites(["B"], "Favs");
+  await settle();
+  expect(favorites().map((f) => f.name)).toEqual(["A"]);
+  favoritesPublished(["B"], null);
+  await settle();
+  expect(favorites().map((f) => f.name)).toEqual(["B"]);
+  favoritesPublished(["B"], "Favs");
+  await settle();
+  expect(favorites().map((f) => f.name)).toEqual(["A"]);
+});

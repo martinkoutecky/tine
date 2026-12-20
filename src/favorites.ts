@@ -197,6 +197,8 @@ export function favoritesPublished(names: string[], page: string | null): void {
   const next = page?.trim() || null;
   const moved = next !== arrangementPage;
   if (moved) {
+    generation += 1;
+    pageText = null;
     setArrangementPage(next);
     if (next) void readArrangement();
     else onPage = false;

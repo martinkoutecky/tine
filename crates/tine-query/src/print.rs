@@ -136,9 +136,22 @@ pub fn query_print(
     Ok(argument)
 }
 
+/// Whether `to` reads back verbatim as one bare symbol through the shared EDN
+/// macro reader (`edn::macro_form_at`) and `og`'s bare-word tokenizer.
+fn bare_edn_operand(to: &str) -> bool {
+    !needs_quote(to)
+        && !to.starts_with(['#', ':', '['])
+        && matches!(
+            tine_base::edn::macro_form_at(to, 0),
+            Ok(form)
+                if form.span == (0..to.len())
+                    && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(ref s)) if s == to)
+        )
+}
+
 /// Respell the operand of an authored page selector in its existing family.
 /// The caller supplies the graph's ordinary tag spelling for a tag operand.
-/// Copies only the candidate operand, with no parsing or I/O.
+/// Reads only the candidate operand through the EDN reader, with no I/O.
 pub fn respell_page_operand(
     family: FormFamily,
     token: &str,
@@ -152,11 +165,16 @@ pub fn respell_page_operand(
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        tag_for(to)
-    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
+        let tag = tag_for(to);
+        if tag.starts_with("#_") {
+            format!("#[[{to}]]")
+        } else {
+            tag
+        }
+    } else if token.starts_with('"') || !bare_edn_operand(to) {
         quote_str(to)
     } else {
-        word(to)
+        to.to_string()
     }
 }
 

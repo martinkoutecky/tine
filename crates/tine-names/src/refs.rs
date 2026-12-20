@@ -706,6 +706,61 @@ mod rename_site_tests {
         assert_eq!(rename(code, false, "Old", "New"), code);
     }
 
+    #[test]
+    fn query_collection_rename_preserves_meaning_for_non_symbol_names() {
+        let days = tine_config::date::JournalFormat::default();
+        let today = tine_config::date::JournalDate::today();
+        for to in [
+            "01", "1.0", "1/2", "2026Plan", "0x10", "+2", "1e2", "5M", "-1", "\\a", "A\\B", "a;b",
+            "a]b", "a^b", "_foo",
+        ] {
+            for template in [
+                "- {{query (tags [Old])}}\n",
+                "- {{query (page-tags [Old])}}\n",
+                "- {{query (tags (Old))}}\n",
+                "- {{query (tags [#Old])}}\n",
+            ] {
+                let after = rename(template, false, "Old", to);
+                assert_ne!(after, template, "{template:?} -> {to:?} left unchanged");
+                let macros = tine_query::page_names::macro_page_names(&after, &days, |_| false);
+                assert_eq!(macros.len(), 1, "{after:?}");
+                let names: Vec<&str> = macros[0].names.iter().map(|(_, n)| n.as_str()).collect();
+                assert_eq!(
+                    names,
+                    vec![to],
+                    "rewritten query {after:?} changed target from {to:?} to {names:?}"
+                );
+                let (parsed, _) = tine_query::parse_query_text(
+                    &macros[0].argument,
+                    tine_query::QueryDialect::Og,
+                    today,
+                );
+                assert!(
+                    parsed.diagnostics.is_empty(),
+                    "rewritten query {after:?} produced diagnostics: {:?}",
+                    parsed.diagnostics
+                );
+            }
+        }
+        // Namespace prefix rename into a numeric-leading name also preserves meaning.
+        let ns_after = rename("- {{query (tags [Old/sub])}}\n", false, "Old", "01");
+        let ns_macros = tine_query::page_names::macro_page_names(&ns_after, &days, |_| false);
+        assert_eq!(ns_macros.len(), 1);
+        assert_eq!(
+            ns_macros[0]
+                .names
+                .iter()
+                .map(|(_, n)| n.as_str())
+                .collect::<Vec<_>>(),
+            vec!["01/sub"]
+        );
+        // Ordinary bare symbols stay unquoted.
+        assert_eq!(
+            rename("- {{query (tags [Old])}}\n", false, "Old", "New"),
+            "- {{query (tags [New])}}\n"
+        );
+    }
+
     /// REG-QS-RENAME-CODE-IN-DEFINITION: code is literal text, so a
     /// `{{tine-query}}` in an inline code span or a fence is no query macro
     /// and a rename leaves it, in a block's text and in a property's value
