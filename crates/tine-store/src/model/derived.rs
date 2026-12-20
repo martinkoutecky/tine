@@ -340,7 +340,7 @@ impl Graph {
             parse_page_content(&entry, content)
         }))
         .ok()?;
-        self.keep_owner_ids(key, &entry, &mut doc, saved);
+        self.keep_owner_ids(key, &mut doc, saved);
         Some((entry, Arc::new(doc), disk))
     }
 

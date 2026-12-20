@@ -400,3 +400,146 @@ fn landing_rescan_descendant_shift() {
         live.host.stop();
     }
 }
+
+fn landing_failed_save_reload_rescan(rel: &str, shift: Shift) {
+    let mark = if rel.ends_with("org") { "*" } else { "-" };
+    let body = ["alpha", "beta", "gamma", "zeta"]
+        .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
+        .concat();
+    let live = Live::new(&[(rel, &body), ("pages/Target.md", "- target\n")]);
+    let (key, page) = live.open(rel);
+    let MailText::Page { dto } = page.text else {
+        panic!()
+    };
+    let mut window = *dto;
+    let before = match shift {
+        Shift::Insert => {
+            let mut new = window.blocks[0].clone();
+            new.id = "f17c0000-0000-4000-8000-000000000001".into();
+            new.raw = "TODO omega".into();
+            window.blocks.insert(1, new);
+            body.replace(
+                &format!("{mark} TODO beta"),
+                &format!("{mark} TODO omega\n{mark} TODO beta"),
+            )
+        }
+        Shift::Delete => {
+            window.blocks.remove(0);
+            ["beta", "gamma", "zeta"]
+                .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
+                .concat()
+        }
+        Shift::Reorder => {
+            let moved = window.blocks.remove(2);
+            window.blocks.insert(0, moved);
+            ["gamma", "alpha", "beta", "zeta"]
+                .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
+                .concat()
+        }
+        Shift::Split => unreachable!(),
+    };
+    let write = |dto: &PageDto, v| {
+        let id = live.id();
+        live.host
+            .submit(
+                live.host.session(),
+                id,
+                &key,
+                dto,
+                v,
+                None,
+                &[EditKind::SaveBlock],
+            )
+            .unwrap();
+        let reply = live.answer(&key, id);
+        assert!(reply.answer.unwrap().took);
+        reply.page.unwrap()
+    };
+    live.faults(Phase::PageTemp, 100);
+    let _reply = write(&window, page.version);
+    live.wait(&key, "failed save", |mail| mail.notice.save_error);
+    assert_eq!(live.disk(&key), body);
+
+    let reloaded = live.host.window_reloaded();
+    live.id.set(reloaded.next_id - 1);
+    let (_, reopened) = live.open(rel);
+    let MailText::Page { dto } = reopened.text else {
+        panic!()
+    };
+    let mut window = *dto;
+    let version = reopened.version;
+
+    live.host.driver.shared.with_state_for_tests(|state| {
+        state.progress.host.fs.faults.clear();
+    });
+    live.until_published(&[(key.clone(), version, None)]);
+    live.until_disk(&key, &before);
+    live.until_indexed(&key, &before);
+
+    let beta_query_id = || {
+        let view = live.store.whole_graph().unwrap();
+        let crate::QueryResult::Simple(groups) = view
+            .query("(task TODO)", crate::QueryDialect::Simple)
+            .unwrap()
+        else {
+            panic!()
+        };
+        groups
+            .iter()
+            .flat_map(|g| &g.blocks)
+            .find(|b| b.raw.contains("beta"))
+            .unwrap()
+            .id
+            .clone()
+    };
+
+    let pre_rescan_id = beta_query_id();
+    let pre_rescan_raw = window
+        .blocks
+        .iter()
+        .find(|b| b.id == pre_rescan_id)
+        .map(|b| b.raw.clone());
+
+    live.store.refresh(crate::Depth::Rebuild).unwrap();
+    let post_rescan_id = beta_query_id();
+    let slot = window
+        .blocks
+        .iter()
+        .position(|b| b.id == post_rescan_id)
+        .unwrap();
+    window.blocks[slot].raw = window.blocks[slot].raw.replace("TODO", "DONE");
+    let answer = write(&window, version);
+    live.until_published(&[(key.clone(), answer.version, None)]);
+    let actual = live.disk(&key);
+    live.host.stop();
+    assert_eq!(
+        actual,
+        before.replace("TODO beta", "DONE beta"),
+        "post-rescan result toggle wrote wrong block"
+    );
+    assert_eq!(
+        pre_rescan_raw.as_deref(),
+        Some("TODO beta [[Target]]"),
+        "pre-rescan result id aliased another block"
+    );
+}
+
+#[test]
+fn landing_failed_save_reload_rescan_md_insert() {
+    landing_failed_save_reload_rescan("pages/Note.md", Shift::Insert);
+}
+
+#[test]
+fn landing_failed_save_reload_rescan_org_insert() {
+    landing_failed_save_reload_rescan("pages/Note.org", Shift::Insert);
+}
+
+#[test]
+fn landing_failed_save_reload_rescan_md_delete() {
+    landing_failed_save_reload_rescan("pages/Note.md", Shift::Delete);
+}
+
+#[test]
+fn landing_failed_save_reload_rescan_md_move() {
+    landing_failed_save_reload_rescan("pages/Note.md", Shift::Reorder);
+}

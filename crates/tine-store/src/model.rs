@@ -3383,7 +3383,7 @@ impl Graph {
         }
         // Cache miss: parse the bytes we already read (propagate the original read
         // error if it failed).
-        Ok(self.dto_of(entry, &entry.path, &content))
+        Ok(self.dto_of(entry, &entry.path, &content, None))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3399,7 +3399,7 @@ impl Graph {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e),
         };
-        Ok(Some(self.dto_of(&entry, abs, &content)))
+        Ok(Some(self.dto_of(&entry, abs, &content, None)))
     }
 
     /// The DTO of `bytes` as the page file at `abs`, as a read of that file
@@ -3410,6 +3410,17 @@ impl Graph {
         abs: &Path,
         bytes: &[u8],
     ) -> io::Result<Option<PageDto>> {
+        self.page_dto_for_bytes_with_own(abs, bytes, None)
+    }
+
+    /// Like [`Self::page_dto_for_bytes`], preferring the window's own
+    /// submitted document's runtime block ids when `own` is present.
+    pub(crate) fn page_dto_for_bytes_with_own(
+        &self,
+        abs: &Path,
+        bytes: &[u8],
+        own: Option<&Document>,
+    ) -> io::Result<Option<PageDto>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -3418,12 +3429,22 @@ impl Graph {
         let Some(entry) = self.page_entry_in(abs, Some(content)) else {
             return Ok(None);
         };
-        Ok(Some(self.dto_of(&entry, abs, content)))
+        Ok(Some(self.dto_of(&entry, abs, content, own)))
     }
 
-    fn dto_of(&self, entry: &PageEntry, abs: &Path, content: &str) -> PageDto {
+    fn dto_of(
+        &self,
+        entry: &PageEntry,
+        abs: &Path,
+        content: &str,
+        own: Option<&Document>,
+    ) -> PageDto {
         let mut doc = parse_doc(abs, content);
-        self.kept_row(abs, &mut doc);
+        if own.is_some() {
+            keep_ids(&mut doc, own);
+        } else {
+            self.kept_row(abs, &mut doc);
+        }
         assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(abs, content);

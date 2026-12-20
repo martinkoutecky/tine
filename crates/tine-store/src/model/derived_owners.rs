@@ -170,24 +170,18 @@ impl Graph {
 
     fn hold_indexed(&self, key: String, current: Option<Arc<[u8]>>) {
         let path = self.root.join(self.held.spellings().spelling(&key));
-        let row = self.with_cached(&path, |row| row.cloned()).flatten();
-        let disk = self.cached_rev(&path).map(|rev| DiskObs {
-            rev,
-            anchored: self.derived.vcs_anchored.read().unwrap().contains(&path),
-        });
+        let reference = self.hold_document(&path);
         self.transition(&[path], || {
             let mut keys = self.held.keys.write().unwrap();
             if keys.contains_key(&key) {
                 return false;
             }
-            if let (Some((entry, doc)), Some(disk)) = (row, disk) {
-                self.held.references.lock().unwrap().insert(
-                    key.clone(),
-                    HeldDocument {
-                        doc,
-                        claim: Some((entry, disk)),
-                    },
-                );
+            if let Some(reference) = reference {
+                self.held
+                    .references
+                    .lock()
+                    .unwrap()
+                    .insert(key.clone(), reference);
             }
             keys.insert(key, current.map(Some)).is_none()
         });
@@ -279,16 +273,13 @@ impl Graph {
         // Bytes the installed row was already derived from change nothing
         // but the index (an owner's observation of its own save).
         let mut row = None;
-        let mut claim = self
-            .held
-            .references
-            .lock()
-            .unwrap()
-            .get_mut(key)
-            .and_then(|held| {
+        let mut claim = {
+            let mut refs = self.held.references.lock().unwrap();
+            refs.get_mut(key).and_then(|held| {
                 let (entry, disk) = held.claim.take()?;
                 Some((entry, Arc::clone(&held.doc), disk))
-            });
+            })
+        };
         if self.cache_built() && self.cached_rev(&path) != rev {
             row = bytes
                 .as_deref()
@@ -331,16 +322,19 @@ impl Graph {
                         self.settle(Some(cache), &mut Memo::default(), &path);
                     }
                 }
-            } else if let Some(saved) = doc {
-                let saved = Arc::new(saved.clone());
-                self.held.remember(key, &saved);
-                self.derived
-                    .cold_moves
-                    .lock()
-                    .unwrap()
-                    .ids
-                    .pending
-                    .insert(path.clone(), saved);
+            } else if bytes.is_some() {
+                let reference = match doc {
+                    Some(doc) => {
+                        let saved = Arc::new(doc.clone());
+                        self.held.remember(key, &saved);
+                        Some(saved)
+                    }
+                    None => self.held.document(key),
+                };
+                if let Some(reference) = reference {
+                    let mut gap = self.derived.cold_moves.lock().unwrap();
+                    gap.ids.pending.insert(path.clone(), reference);
+                }
             }
             self.move_generation(guard.is_none(), &[&path]);
             // The memos list the page's earlier name: still valid only when
@@ -356,6 +350,14 @@ impl Graph {
 }
 
 impl HeldPages {
+    pub(super) fn document(&self, key: &str) -> Option<Arc<Document>> {
+        self.references
+            .lock()
+            .unwrap()
+            .get(key)
+            .map(|h| Arc::clone(&h.doc))
+    }
+
     fn remember(&self, key: &str, doc: &Arc<Document>) {
         self.references.lock().unwrap().insert(
             key.to_owned(),

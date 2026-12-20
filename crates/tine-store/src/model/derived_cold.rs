@@ -72,26 +72,32 @@ impl Graph {
         std::mem::take(&mut *self.derived.cold_moves.lock().unwrap())
     }
 
-    pub(super) fn keep_owner_ids(
-        &self,
-        key: &str,
-        entry: &PageEntry,
-        doc: &mut Document,
-        saved: Option<&Document>,
-    ) {
+    pub(super) fn keep_owner_ids(&self, key: &str, doc: &mut Document, saved: Option<&Document>) {
         if saved.is_some() {
             keep_ids(doc, saved);
-        } else if let Some(held) = self.held.references.lock().unwrap().get(key) {
-            keep_ids(doc, Some(&held.doc));
         } else {
-            let gap = self.derived.cold_moves.lock().unwrap();
-            keep_ids(
-                doc,
-                gap.ids
-                    .reference(&entry.path, entry.rel_path_str())
-                    .map(AsRef::as_ref),
-            );
+            keep_ids(doc, self.held.document(key).as_deref());
         }
+    }
+
+    /// Take the identity reference before the hold can withhold the row.
+    /// Only an installed row can supply reusable observations.
+    pub(super) fn hold_document(&self, path: &Path) -> Option<HeldDocument> {
+        let guard = self.derived.cache.read().unwrap();
+        if let Some(pages) = guard.as_deref() {
+            let slot = self.cached_page_index_for_path(pages, path)?;
+            let (entry, doc) = pages.get(slot)?.clone();
+            let rev = self.derived.disk_revs.read().unwrap().get(path)?.clone();
+            let anchored = self.derived.vcs_anchored.read().unwrap().contains(path);
+            let disk = DiskObs { rev, anchored };
+            return Some(HeldDocument {
+                doc,
+                claim: Some((entry, disk)),
+            });
+        }
+        let gap = self.derived.cold_moves.lock().unwrap();
+        let doc = gap.ids.reference(path, &self.rel_path(path))?.clone();
+        Some(HeldDocument { doc, claim: None })
     }
 
     /// Identity reference for `path` from the installed cache or its cold gap,
@@ -132,18 +138,18 @@ impl Graph {
                 }
             }
         }
-        owners
+        // A hold without bytes has no row in either half of the build.
+        let keys = self.held.keys.read().unwrap();
+        let unpublished = keys
             .iter()
-            .filter_map(|owner| {
-                let (_, doc, _) = owner.row.as_ref()?;
-                Some((
-                    owner.key.clone(),
-                    HeldDocument {
-                        doc: Arc::clone(doc),
-                        claim: None,
-                    },
-                ))
-            })
+            .filter(|(_, indexed)| indexed.is_none())
+            .filter_map(|(key, _)| Some((key, self.held.document(key)?)));
+        let published = owners
+            .iter()
+            .filter_map(|owner| Some((&owner.key, Arc::clone(&owner.row.as_ref()?.1))));
+        unpublished
+            .chain(published)
+            .map(|(key, doc)| (key.clone(), HeldDocument { doc, claim: None }))
             .collect()
     }
 }

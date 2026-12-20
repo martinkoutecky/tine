@@ -354,6 +354,10 @@ pub(super) struct MailFacts {
     pub binding: BindingNotice,
     /// The window session current when the mail was collected.
     pub session: u64,
+    /// The window's own submitted Document when the mail carries unsaved
+    /// bytes of a retained version (e.g. Open after a reload before a failed
+    /// save retries), so the DTO keeps its submitted block ids.
+    pub submitted: Option<Document>,
 }
 
 /// The page notices the binding keeps beside the host's (A2, REVIEW-3a).
@@ -671,6 +675,10 @@ impl Book {
                 .answer
                 .as_ref()
                 .and_then(|answer| refused.get(&(page.clone(), answer.id)).copied());
+            let submitted = mail.page.as_ref().and_then(|s| {
+                let h = self.versions.get(&page)?.get(&s.version)?;
+                (!exact && h.bytes == s.buf).then(|| h.document.clone())
+            });
             delivery.mail.push((
                 page,
                 mail,
@@ -681,6 +689,7 @@ impl Book {
                     spelling: String::new(),
                     binding: BindingNotice::default(),
                     session: 0,
+                    submitted,
                 },
             ));
         }
@@ -716,6 +725,7 @@ impl Book {
                         spelling: String::new(),
                         binding: BindingNotice::default(),
                         session: 0,
+                        submitted: None,
                     },
                 ));
             }
