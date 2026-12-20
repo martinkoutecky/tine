@@ -59,7 +59,8 @@ it("remembers only the exact lowercased scheme across hosts and paths, then forg
   expect(backend().setAppString).toHaveBeenCalledWith("always_open_link_schemes", '["shortcuts"]');
   await openOutboundLink("Shortcuts://another-host/another-path");
   expect(document.querySelector('.link-scheme-prompt')).toBeNull();
-  expect(backend().openExternal).toHaveBeenLastCalledWith("Shortcuts://another-host/another-path", "shortcuts");
+  // D-20261220-QA6 IZ2: the opener receives the serialised URL, not the authored `Shortcuts:` spelling.
+  expect(backend().openExternal).toHaveBeenLastCalledWith("shortcuts://another-host/another-path", "shortcuts");
   for (const url of ["shortcuts-evil://run", "obsidian://open"]) {
     const next = await prompt(url);
     expect(next.form).not.toBeNull();

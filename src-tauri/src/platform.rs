@@ -939,25 +939,6 @@ fn gpu_env_for(packaged_by: Option<&str>) -> GpuEnv {
     }
 }
 
-/// Turn a `file:` URL into the local path it names, or `None` when it names
-/// something that is not a plain local file.
-///
-/// Delegated to the WHATWG URL parser (`tauri::Url`, the re-exported `url`
-/// crate) rather than string surgery, because the shapes users actually write
-/// are not uniform (GH #444): Logseq's `file://D:\test.txt` puts the drive in
-/// the authority position, Obsidian's `<file:///D:\test.txt>` uses backslashes
-/// after a triple slash, and either can carry percent escapes. The parser
-/// already resolves all three, and rejects a remote authority
-/// (`file://host/share`) everywhere except Windows, where it is a real UNC path.
-pub(crate) fn file_url_to_path(url: &str) -> Option<std::path::PathBuf> {
-    let parsed = tauri::Url::parse(url).ok()?;
-    if parsed.scheme() != "file" || tine_names::link::is_ambiguous_drive(parsed.as_str()) {
-        return None;
-    }
-    let path = parsed.to_file_path().ok()?;
-    (path.as_os_str().len() > 0).then_some(path)
-}
-
 const GRAPH_RELATIVE_OUTSIDE: &str = "that link points outside the graph folder";
 
 /// The lexical half of a graph-relative file link (a `/`-separated path that a
@@ -1032,67 +1013,61 @@ pub(crate) enum ExternalOpen {
     DeepLink,
 }
 
-/// `file:` (og-1.0.0 `electron/window.cljs` `open-default-app!` hands it to
-/// the OS default application with no confirmation): a `file:` URL becomes its
-/// local path here and is never refused (GH #444, where this gate rejected
-/// `file:` outright and a link silently did nothing). The caller then admits
-/// the path through `outside_file::open_local` (tine#985), an intentional
-/// difference from Logseq: a target inside the graph opens directly, one
-/// outside it opens only after the user agrees in a prompt naming the file.
+/// The parsed URL decides, in any spelling the parser reads (another case,
+/// white space before the scheme or inside it), as og-1.0.0
+/// `electron/window.cljs:128-133` tests the parsed protocol; the OS receives
+/// only its serialisation, never the authored text.
+///
+/// `file:` (`open-default-app!` hands it to the OS default application with no
+/// confirmation) becomes its local path and never reaches the URL opener
+/// (GH #444). The parser resolves the shapes users write (GH #444: Logseq's
+/// `file://D:\test.txt`, Obsidian's `<file:///D:\test.txt>`, percent escapes)
+/// and rejects a remote authority except on Windows, where it is a UNC path.
+/// The caller then admits the path through `outside_file::open_local`
+/// (tine#985), an intentional difference from Logseq: a target inside the
+/// graph opens directly, one outside it only after the user agrees in a prompt
+/// naming the file.
 ///
 /// Any other scheme (GH #503: `zotero://`, `obsidian://`, `shortcuts://` …) OG
 /// also hands to the OS silently. Tine opens it only when `confirmed_scheme`
 /// names that exact scheme, which the frontend supplies after the user
-/// confirmed a prompt naming the scheme and the full target. Refusal scenario
-/// (in scope: malformed or imported Markdown, a synced note from another
-/// device): a link in a note is untrusted content, and an unconfirmed click
-/// must not launch an arbitrary registered handler. `javascript:`/`data:`-like
-/// schemes are refused even when confirmed (I-22).
+/// confirmed a prompt naming the scheme and the URL, and only when `url` is
+/// already the serialised text that prompt showed, so what the user agreed to
+/// is what the OS gets. Refusal scenario (in scope: malformed or imported
+/// Markdown, a synced note from another device): a link in a note is untrusted
+/// content, and an unconfirmed click must not launch an arbitrary registered
+/// handler. `javascript:`/`data:`-like schemes are refused even when confirmed
+/// (I-22).
 pub(crate) fn external_open_plan(
     url: &str,
     confirmed_scheme: Option<&str>,
 ) -> Result<ExternalOpen, String> {
-    const NOT_LOCAL: &str = "that file link does not name a local file";
-    const UNSUPPORTED: &str = "unsupported url scheme";
-    if url.starts_with("file:") {
-        return file_url_to_path(url)
-            .map(ExternalOpen::LocalPath)
-            .ok_or_else(|| NOT_LOCAL.to_string());
-    }
     if url
         .get(..5)
         .is_some_and(|p| p.eq_ignore_ascii_case("tine:"))
     {
         return Ok(ExternalOpen::DeepLink);
     }
-    // What the OS receives is this parsed URL, never the authored text, and
-    // only under the scheme that was checked (og-1.0.0
-    // `electron/window.cljs:128-133` tests the parsed protocol the same way).
-    let parsed = tauri::Url::parse(url).map_err(|_| UNSUPPORTED)?;
-    let scheme = parsed.scheme();
-    let web = matches!(scheme, "http" | "https" | "mailto");
-    // Develop's spellings: the scheme opens the text with no byte skipped,
-    // and a web or mail address has its literal prefix.
-    let plain = url.as_bytes().get(scheme.len()) == Some(&b':');
-    let literal =
-        url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:");
-    match scheme {
-        _ if !(plain && (literal || !web)) => Err(UNSUPPORTED.into()),
-        // A `file` scheme off the local-path route never reaches the URL
-        // opener, even when confirmed: it would bypass the outside-file
-        // consent (tine#985).
-        "file" => Err(NOT_LOCAL.into()),
-        // Which schemes open, and under what consent, is the link owner's
-        // one policy (the refused list, the confirmation of a custom scheme).
-        _ => {
-            tine_names::link::browser_handoff(url, confirmed_scheme, false, None, true)?;
-            if web || confirmed_scheme.is_some_and(|c| c.eq_ignore_ascii_case(scheme)) {
-                Ok(ExternalOpen::Url(parsed.into()))
-            } else {
-                Err(UNSUPPORTED.into())
-            }
-        }
+    let parsed = tauri::Url::parse(url).map_err(|_| "unsupported url scheme")?;
+    if parsed.scheme() == "file" {
+        return parsed
+            .to_file_path()
+            .ok()
+            .filter(|path| {
+                !path.as_os_str().is_empty()
+                    && !tine_names::link::is_ambiguous_drive(parsed.as_str())
+            })
+            .map(ExternalOpen::LocalPath)
+            .ok_or_else(|| "that file link does not name a local file".into());
     }
+    let handed = String::from(parsed);
+    // Which schemes open, and under what consent, is the link owner's one
+    // policy (the refused list, the confirmation of a custom scheme), read on
+    // the text the OS receives. A confirmation counts only for the text the
+    // user confirmed: the serialised URL the prompt showed.
+    let confirmed = confirmed_scheme.filter(|_| handed == url);
+    tine_names::link::browser_handoff(&handed, confirmed, false, None, true)?;
+    Ok(ExternalOpen::Url(handed))
 }
 
 /// Open a web/mail URL, a local `file:` link, or a user-confirmed custom-scheme
@@ -1676,8 +1651,16 @@ mod tests {
 }
 
 #[cfg(test)]
-mod file_url_tests {
-    use super::{external_open_plan, file_url_to_path, ExternalOpen};
+pub(crate) mod file_url_tests {
+    use super::{external_open_plan, ExternalOpen};
+
+    /// The local path a `file:` link opens, if any.
+    pub(crate) fn file_url_to_path(url: &str) -> Option<std::path::PathBuf> {
+        match external_open_plan(url, None) {
+            Ok(ExternalOpen::LocalPath(path)) => Some(path),
+            _ => None,
+        }
+    }
 
     /// The three shapes GH #444 reported, plus the ordinary POSIX one. On
     /// Windows all four resolve to a real local path; elsewhere the drive-letter
@@ -1734,6 +1717,12 @@ mod file_url_tests {
             ("http://example.com/a b", "http://example.com/a%20b"),
             ("https://EXAMPLE.com", "https://example.com/"),
             ("mailto:a@example.com", "mailto:a@example.com"),
+            // D-20261220-QA6 IS3: any spelling the parser reads, as Logseq.
+            ("HTTP://EXAMPLE.COM/A", "http://example.com/A"),
+            (" https://example.com", "https://example.com/"),
+            ("ht\ttps://example.com", "https://example.com/"),
+            ("http:example.com", "http://example.com/"),
+            ("MAILTO:a@example.com", "mailto:a@example.com"),
         ] {
             assert_eq!(
                 external_open_plan(url, None),
@@ -1767,7 +1756,7 @@ mod file_url_tests {
             ("shortcuts://run-shortcut?name=abc", "shortcuts"),
             ("zotero://select/items/ABC", "zotero"),
             ("obsidian://open?vault=v&file=f", "obsidian"),
-            ("Zotero://select/items/ABC", "ZOTERO"),
+            ("zotero://select/items/ABC", "ZOTERO"),
             ("tel:+420123456", "tel"),
             // The shared list's key name is no refused scheme.
             ("refused://item", "refused"),
@@ -1782,6 +1771,15 @@ mod file_url_tests {
         }
         // A confirmation of one scheme does not open another.
         assert!(external_open_plan("zotero://x", Some("obsidian")).is_err());
+        // D-20261220-QA6 IZ2: a confirmed link opens only as the serialised
+        // text the prompt showed, never as another spelling of it.
+        for url in [
+            "Zotero://select/items/ABC",
+            " zotero://select/items/ABC",
+            "zotero://select/items/A B",
+        ] {
+            assert!(external_open_plan(url, Some("zotero")).is_err(), "{url:?}");
+        }
         for url in [
             "javascript:alert(1)",
             "JavaScript:alert(1)",
@@ -1851,7 +1849,7 @@ mod file_url_tests {
         for (authored, confirmed, want) in [
             ("https://EXAMPLE.com/a b", None, "https://example.com/a%20b"),
             (
-                "zotero://select/items/A B",
+                "zotero://select/items/A%20B",
                 Some("zotero"),
                 "zotero://select/items/A%20B",
             ),

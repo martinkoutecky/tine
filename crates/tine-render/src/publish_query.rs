@@ -468,7 +468,7 @@ fn home_query(request: &QueryExportRequest) -> String {
     let mut raw = format_query_macro(&argument, family);
     for (key, value) in &request.properties {
         if query_publication_property(key)
-            && !key.contains(['\n', '\r'])
+            && tine_text::property_keys::block_property_key_formats(key) & 1 != 0
             && !value.contains(['\n', '\r'])
         {
             raw.push_str(&format!("\n  {key}:: {}", value.trim()));
