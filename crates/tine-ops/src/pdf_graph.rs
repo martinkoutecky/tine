@@ -10,10 +10,11 @@ use std::io;
 use tine_base::format::Format;
 use tine_core::model::PageDto;
 use tine_names::{FileId, PageId, PageKind};
+use tine_pagehost::PageHost;
 use tine_store::WriteEngine;
-use tine_store::{Area, Content, FileRev, Input, PageHost, SaveBase, Store, StoreError};
+use tine_store::{Area, Content, FileRev, Input, SaveBase, Store, StoreError};
 
-use tine_store::host_write::{self, Attempt};
+use tine_pagehost::host_write::{self, Attempt};
 use tine_store::io_error::{after_partial, commit_retry, load_error, store_error};
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {

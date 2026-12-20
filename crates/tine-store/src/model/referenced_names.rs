@@ -67,7 +67,7 @@ impl ReferencedNameTable {
         }
     }
     /// Full-scan oracle through the optional per-page cache. O(P + R log R).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(super) fn build(pages: &Pages, index: &SnapshotPageDerivedIndex) -> Self {
         Self::from_rows(
             pages
@@ -84,7 +84,7 @@ impl ReferencedNameTable {
     {
         let mut keys: BTreeMap<String, (String, Vec<usize>)> = BTreeMap::new();
         for (slot, names) in rows {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             probe(1);
             for name in names {
                 let name = name.as_ref();
@@ -150,7 +150,7 @@ impl ReferencedNameTable {
             let Some((slot, names)) = before else {
                 continue;
             };
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             probe(1);
             for name in names.iter() {
                 let key = tine_names::page_key(name).into_string();
@@ -170,7 +170,7 @@ impl ReferencedNameTable {
         }
         for (_, after) in &changes {
             let Some((slot, names)) = after else { continue };
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             probe(1);
             for name in names.iter() {
                 let key = tine_names::page_key(name).into_string();
@@ -436,7 +436,7 @@ impl ReadSnapshot {
 
     /// Test oracle: this generation's table built from scratch, as
     /// (key, spelling, referrer slots) rows.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_name_rows(
         table: &ReferencedNameTable,
     ) -> Vec<(String, String, Vec<usize>)> {
@@ -452,13 +452,13 @@ impl ReadSnapshot {
             .collect()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_name_table_fresh(&self) -> ReferencedNameTable {
         ReferencedNameTable::build(&self.pages, self.referenced_name_index())
     }
 
     /// Test convenience over the typed fileless-page answer.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn reference_only_page_names(&self) -> Vec<String> {
         self.reference_only_pages()
             .into_iter()
@@ -466,6 +466,7 @@ impl ReadSnapshot {
             .collect()
     }
 
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_page_names(&self) -> Vec<String> {
         self.referenced_names
             .get_or_init(|| {
@@ -503,7 +504,7 @@ impl ReadSnapshot {
             std::collections::BTreeMap<usize, Option<String>>,
         > = Default::default();
         for (slot, entry, doc) in self.pages_named(owner) {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             probe(1);
             for name in index.get(&entry.path).into_iter().flatten() {
                 affected
@@ -602,7 +603,7 @@ impl ReadSnapshot {
             match placed {
                 Some(page) => found.push(page),
                 None => {
-                    #[cfg(test)]
+                    #[cfg(any(test, feature = "test-faults"))]
                     probe(self.pages.len());
                     return self
                         .pages
@@ -619,7 +620,7 @@ impl ReadSnapshot {
     /// Test oracle: the pre-table answer (the union over every page in slot
     /// order, `owner` pages read with the baseline), kept verbatim from the
     /// removed `referenced_page_names_for_editor`.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn referenced_page_names_for_editor_walk(
         &self,
         baseline: Option<(&str, &str, &str)>,
@@ -646,7 +647,7 @@ impl ReadSnapshot {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static PAGE_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -654,12 +655,12 @@ thread_local! {
 /// Test probe: pages whose referenced names a name-table answer visited on
 /// this thread (a build visits every page, a patch or an editor baseline only
 /// the pages it names).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn probe(count: usize) {
     PAGE_PROBES.with(|probes| probes.set(probes.get() + count));
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn take_page_probes() -> usize {
     PAGE_PROBES.with(|probes| probes.replace(0))
 }

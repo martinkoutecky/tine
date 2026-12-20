@@ -239,7 +239,7 @@ fn reference_evidence_estimated_bytes(evidence: &ReferenceBlockEvidence) -> usiz
 }
 
 fn result_dto(block: &DocBlock) -> BlockDto {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     RESULT_DTO_CONSTRUCTIONS.with(|count| count.set(count.get().saturating_add(1)));
     block_to_shallow_dto(block)
 }
@@ -256,7 +256,7 @@ fn reference_result_dto(block: &DocBlock, ancestors: &[&DocBlock]) -> BlockDto {
     dto
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static RESULT_DTO_CONSTRUCTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -266,7 +266,7 @@ thread_local! {
     pub(crate) static CRUMB_LINES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn result_dto_constructions() -> usize {
     RESULT_DTO_CONSTRUCTIONS.with(std::cell::Cell::get)
 }
@@ -1062,7 +1062,7 @@ fn block_has_reference(
     )
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 fn collect_reference_occurrences(
     graph: &ReadSnapshot,
     canonical: &str,
@@ -1242,7 +1242,7 @@ fn collect_reference_occurrences_bounded(
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn backlinks(graph: &ReadSnapshot, target: &str) -> Vec<RefGroup> {
     let (canonical, names_norm, self_page) = graph_equivalent_page_names(graph, target, true);
     collect_reference_occurrences(
@@ -1557,7 +1557,7 @@ pub(crate) fn block_referrers_bounded(
 /// Unlinked references: parser-visible plain occurrences outside explicit
 /// reference syntax. A block containing both kinds appears once in each surface,
 /// with the corresponding occurrence evidence.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn unlinked_refs(graph: &ReadSnapshot, target: &str) -> Vec<RefGroup> {
     let (canonical, names_norm, self_page) = graph_equivalent_page_names(graph, target, false);
     collect_reference_occurrences(
@@ -1938,7 +1938,7 @@ pub(crate) fn templates(graph: &ReadSnapshot) -> Vec<TemplateDto> {
     })
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Test probe: pages the autocomplete facet walk visited on this thread.
     pub(crate) static PROPERTY_FACET_PAGE_WALKS: std::cell::Cell<usize> =
@@ -2054,7 +2054,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
         };
 
         for (entry, doc) in pages {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             PROPERTY_FACET_PAGE_WALKS.with(|walks| walks.set(walks.get() + 1));
             for (key, value) in page_facets(doc).0 {
                 offer_value(entry, key, value);
@@ -2087,7 +2087,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
 
 /// Fuzzy page-name matcher for the quick switcher. Ranks prefix > substring >
 /// subsequence, then by name length.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn quick_switch(graph: &ReadSnapshot, query: &str, limit: usize) -> Vec<PageEntry> {
     let plan = crate::query_plan::QueryPlan::legacy_page_search_with_policy(
         query,
@@ -2098,7 +2098,7 @@ pub(crate) fn quick_switch(graph: &ReadSnapshot, query: &str, limit: usize) -> V
     crate::query_plan::page_hits_to_entries(execution.hits)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn quick_switch_for_editor(
     graph: &ReadSnapshot,
     query: &str,
@@ -2477,7 +2477,7 @@ pub(crate) fn authored_id_pages(
 ) -> Vec<String> {
     let mut found = Vec::new();
     for (entry, doc) in graph.block_id_candidate_pages(needle) {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         BLOCK_PAGES_WALKED.with(|count| count.set(count.get() + 1));
         let mut here = false;
         walk(&doc.roots, &mut |block| {
@@ -2506,13 +2506,13 @@ pub(crate) fn journal_day_lookups() -> usize {
     JOURNAL_DAY_LOOKUPS.with(std::cell::Cell::get)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static BLOCK_PAGES_WALKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Pages `block_pages` walked on this thread (cost audit row 9b).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn block_pages_walked() -> usize {
     BLOCK_PAGES_WALKED.with(std::cell::Cell::get)
 }
@@ -2559,18 +2559,18 @@ fn resolve_ids_in_page<'a>(
     });
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static RESOLVE_PAGES_TOUCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn resolve_pages_touched() -> usize {
     RESOLVE_PAGES_TOUCHED.with(std::cell::Cell::get)
 }
 
 fn touch_page() {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     RESOLVE_PAGES_TOUCHED.with(|count| count.set(count.get() + 1));
 }
 

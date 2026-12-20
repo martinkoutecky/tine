@@ -1,26 +1,26 @@
 //! Save matrix against values captured from v0.6.5 Graph at 9c3d7c376.
-use crate::transaction::WriteEngine;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use tine_store::transaction::WriteEngine;
 
-use crate::host_faults::{abort_before, fail, Phase};
 use crate::test_host_writer::{HostWriter, SaveRefused};
-use crate::{
-    Area, Content, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, TxOutcome,
-    Why,
-};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_pagehost::host_faults::{abort_before, fail, Phase};
+use tine_store::{
+    Area, Content, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, TxOutcome,
+    Why,
+};
 
 type Entry = (PageId, SaveBase, PageDto, Vec<EditKind>);
 
 /// The guarded multi-page plan these tests pin: one `save_page` step per entry,
 /// in input order, handed to the host.
-fn plan_all(store: &Store, entries: &[Entry]) -> Result<crate::HostOp, Why> {
+fn plan_all(store: &Store, entries: &[Entry]) -> Result<tine_store::HostOp, Why> {
     let mut tx = store.page_plan(Some(entries[0].3[0]));
     for (id, base, doc, kinds) in entries {
         tx.save_page(kinds, id, base.clone(), doc);
@@ -166,7 +166,7 @@ fn g6b_one_block_edit_preserves_fixture_layout() {
         doc.blocks[0].raw.push_str(" edited");
         writer
             .save(
-                crate::EditKind::SaveBlock,
+                tine_store::EditKind::SaveBlock,
                 &id,
                 SaveBase::Existing(read.rev),
                 &doc,
@@ -198,7 +198,7 @@ fn g6b_explicit_eof_edit_is_not_lost() {
     doc.blocks[1].raw.push('\n');
     writer
         .save(
-            crate::EditKind::SaveBlock,
+            tine_store::EditKind::SaveBlock,
             &id,
             SaveBase::Existing(read.rev),
             &doc,
@@ -265,13 +265,13 @@ fn page_save_transaction_crash_worker() {
                 id,
                 SaveBase::Existing(read.rev),
                 doc,
-                vec![crate::EditKind::ReplacePage],
+                vec![tine_store::EditKind::ReplacePage],
             )
         })
         .collect();
     // A kill between the first page's write and the second's.
     abort_before(Phase::PageRename, 1);
-    let host = crate::PageHost::start_for_tests(&store, Path::new(&app_data)).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, Path::new(&app_data)).unwrap();
     let _ = host.apply(plan_all(&store, &entries).unwrap());
     panic!("page save transaction crash fault did not abort");
 }
@@ -301,7 +301,7 @@ fn a_page_save_transaction_crash_between_steps_keeps_earlier_disk_write() {
     // from its draft at relaunch. The graph opens, and every page shows the
     // operation's bytes, A's earlier disk write among them.
     let reopened = Arc::new(Store::open(&fixture.0, Default::default()).unwrap().0);
-    let host = crate::PageHost::start_for_tests(&reopened, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&reopened, app_data.path()).unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while ["B", "C"]
         .iter()
@@ -441,7 +441,7 @@ fn own_write_before_initial_load_is_in_first_snapshot() {
     let id = PageId::from("pages/BeforeReady.md");
     writer
         .save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::CreateNew,
             &fresh("BeforeReady", PageKind::Page),
@@ -470,7 +470,7 @@ fn store_wire(
     };
     match outcome {
         Ok(rev) => Ok(rev.into()),
-        Err(SaveRefused::Host(crate::ApplyRefusal::Changed)) => Err("conflict".into()),
+        Err(SaveRefused::Host(tine_pagehost::ApplyRefusal::Changed)) => Err("conflict".into()),
         Err(SaveRefused::Host(refusal)) => Err(format!("{refusal:?}")),
         Err(SaveRefused::Planned(why)) => Err(match why {
             Why::Conflict {
@@ -606,7 +606,7 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
                 .unwrap_or(SaveBase::CreateNew)
         };
         store_wire(
-            writer.save(crate::EditKind::ReplacePage, &id, base, &doc),
+            writer.save(tine_store::EditKind::ReplacePage, &id, base, &doc),
             &id,
             &doc,
         )
@@ -757,7 +757,7 @@ fn keep_mine_rechecks_the_version_read_for_the_banner_action() {
     fixture.write("pages/Note.md", "- external two\n");
     assert!(matches!(
         writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::Existing(shown_rev),
             &doc
@@ -796,7 +796,12 @@ fn absent_resolve_names_the_file_by_name_format_and_preferred_format() {
     let mut doc = fresh("Proj/Child", PageKind::Page);
     doc.format = Format::Org;
     writer
-        .save(crate::EditKind::ReplacePage, &id, SaveBase::CreateNew, &doc)
+        .save(
+            tine_store::EditKind::ReplacePage,
+            &id,
+            SaveBase::CreateNew,
+            &doc,
+        )
         .unwrap();
     let files = fixture.files();
     assert_eq!(files.keys().collect::<Vec<_>>(), ["pages/Proj___Child.org"]);
@@ -820,7 +825,7 @@ fn create_new_onto_a_name_that_now_exists_conflicts_and_writes_nothing() {
     fixture.write("pages/New.md", "- external creation\n");
     assert!(matches!(
         writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::CreateNew,
             &fresh("New", PageKind::Page)
@@ -847,7 +852,7 @@ fn hostile_page_content_is_a_refusal_not_an_io_failure() {
     let (_, rev) = store.read(&id.file(), None).unwrap();
     assert!(matches!(
         writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::Existing(rev),
             &fresh("Deep", PageKind::Page)
@@ -872,7 +877,7 @@ fn hostile_page_content_is_a_refusal_not_an_io_failure() {
     doc.blocks = vec![nested];
     assert!(matches!(
         writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &PageId::from("pages/New.md"),
             SaveBase::CreateNew,
             &doc
@@ -893,7 +898,12 @@ fn own_journal_creation_updates_day_and_published_answers() {
     let mut doc = fresh("Sep 25th, 2026", PageKind::Journal);
     doc.format = Format::Org;
     writer
-        .save(crate::EditKind::ReplacePage, &id, SaveBase::CreateNew, &doc)
+        .save(
+            tine_store::EditKind::ReplacePage,
+            &id,
+            SaveBase::CreateNew,
+            &doc,
+        )
         .unwrap();
     assert_eq!(
         store.day_file_or_proposal(tine_names::Day::from_ordinal(20260925).unwrap()),
@@ -906,7 +916,7 @@ fn own_journal_creation_updates_day_and_published_answers() {
         Some(&id)
     );
     assert!(view
-        .inventory(crate::InventoryScope::All)
+        .inventory(tine_store::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));
@@ -947,7 +957,7 @@ fn a_loaded_stray_journal_saves_to_its_own_file() {
     doc.blocks[0].raw = "stray edit".into();
     let base = SaveBase::Existing(doc.rev.clone().unwrap().into());
     writer
-        .save(crate::EditKind::ReplacePage, &stray, base, &doc)
+        .save(tine_store::EditKind::ReplacePage, &stray, base, &doc)
         .unwrap();
     let files = fixture.files();
     assert_eq!(files["journals/2026_06_26.md"], b"- canonical\n");
@@ -970,7 +980,7 @@ fn g6b_base_indented_file_keeps_its_outline_and_bytes() {
     doc.blocks[0].children[0].raw.push_str(" edited");
     writer
         .save(
-            crate::EditKind::SaveBlock,
+            tine_store::EditKind::SaveBlock,
             &id,
             SaveBase::Existing(read.rev),
             &doc,
@@ -1011,13 +1021,13 @@ fn a_page_plan_keeps_order_and_reports_preflight_conflict_without_writes() {
             a.clone(),
             SaveBase::Existing(read_a.rev),
             doc_a,
-            vec![crate::EditKind::ReplacePage],
+            vec![tine_store::EditKind::ReplacePage],
         ),
         (
             b.clone(),
             SaveBase::Existing(read_b.rev),
             doc_b,
-            vec![crate::EditKind::ReplacePage],
+            vec![tine_store::EditKind::ReplacePage],
         ),
     ];
     fixture.write("pages/B.md", "- external B\n");
@@ -1059,7 +1069,7 @@ fn a_page_plan_naming_a_file_twice_has_its_own_family() {
         id,
         SaveBase::Existing(read.rev),
         read.doc,
-        vec![crate::EditKind::ReplacePage],
+        vec![tine_store::EditKind::ReplacePage],
     );
     assert!(matches!(
         plan_all(&store, &[entry.clone(), entry]),
@@ -1107,7 +1117,7 @@ fn an_equal_bytes_host_save_makes_the_bytes_durable_or_does_not_report_success()
         fail(phase, std::io::ErrorKind::Other, 1_000);
         let writer = HostWriter::start(&store);
         let outcome = writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::Existing(read.rev),
             &read.doc,
@@ -1138,7 +1148,7 @@ fn an_unchanged_non_page_replace_makes_the_equal_bytes_durable() {
     let tx = store.transaction(None).replace(&id, rev, b"same".to_vec());
     assert!(matches!(
         tx.commit(),
-        TxOutcome::Committed { steps, .. } if matches!(steps[0], crate::StepResult::Unchanged { .. })
+        TxOutcome::Committed { steps, .. } if matches!(steps[0], tine_store::StepResult::Unchanged { .. })
     ));
     let synced = tine_files::directory_durability::take_synced_directories();
     assert!(

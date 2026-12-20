@@ -37,15 +37,14 @@ impl Stamp {
     }
 
     /// This observation with the revision of the bytes read after it.
-    pub(crate) fn with_rev(mut self, rev: Option<FileRev>) -> Self {
+    pub fn with_rev(mut self, rev: Option<FileRev>) -> Self {
         self.rev = rev;
         self
     }
 
     /// Whether `other` observed the same metadata (time, size, identity and
-    /// change time), whatever the revisions. The watcher's own unchanged
-    /// test; a racy stamp is still reread on the next poll (§5.4).
-    pub(crate) fn same_metadata(&self, other: &Stamp) -> bool {
+    /// change time), whatever the revisions.
+    pub fn same_metadata(&self, other: &Stamp) -> bool {
         self.modified == other.modified
             && self.len == other.len
             && self.identity == other.identity
@@ -54,13 +53,13 @@ impl Stamp {
 
     /// Whether `other` observed the same file identity (Unix dev/inode,
     /// Windows creation time), whatever its times and size.
-    pub(crate) fn same_identity(&self, other: &Stamp) -> bool {
+    pub fn same_identity(&self, other: &Stamp) -> bool {
         self.identity == other.identity
     }
 
-    /// How `actual` differs from this stamp, for the diagnostics of a failed
-    /// `same_metadata` publication check (GH #811): deltas only, no values.
-    pub(crate) fn change_to(&self, actual: &Stamp) -> crate::storage_diag::StampChange {
+    /// How `actual` differs from this stamp, for diagnostics of a failed
+    /// `same_metadata` publication check: deltas only, no values.
+    pub fn change_to(&self, actual: &Stamp) -> crate::storage_diag::StampChange {
         let delta = |expected: i128, actual: i128| {
             i64::try_from(actual - expected).unwrap_or(if actual > expected {
                 i64::MAX
@@ -100,9 +99,39 @@ impl Stamp {
                 .map_or(true, |age| age < RACY_WINDOW),
         }
     }
+
+    /// Observe one file's metadata without following symlinks.
+    pub fn of_path(path: &Path) -> Option<Stamp> {
+        #[cfg(any(test, feature = "test-faults"))]
+        STAMPS_BY_PATH.with(|count| count.set(count.get() + 1));
+        #[cfg(feature = "test-faults")]
+        if tine_names::file_kind::is_graph_text_path(path) {
+            tine_base::cost_counters::stamp_by_path();
+        } else {
+            tine_base::cost_counters::asset_stamp_by_path();
+        }
+        Self::from_metadata(&fs::symlink_metadata(path).ok()?)
+    }
+
+    /// The one stamp producer per platform (delegates to `tine_files::stamp`).
+    /// `metadata` must not follow symlinks: `fs::symlink_metadata(path)` and
+    /// `DirEntry::metadata()` both qualify. On Windows the latter comes from the
+    /// directory listing (FindNextFileW), so stamping a walk's entries opens no
+    /// file (GH #623; spec §1 stamp, Q8).
+    pub fn from_metadata(metadata: &fs::Metadata) -> Option<Stamp> {
+        let (modified, len, identity, changed) =
+            tine_files::stamp::from_metadata(metadata)?.parts();
+        Some(Stamp {
+            modified,
+            len,
+            identity,
+            changed,
+            rev: None,
+        })
+    }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Test-only: how many stamps this thread took by PATH (a per-file
     /// `symlink_metadata`, which on Windows opens the file). A full diff
@@ -114,32 +143,4 @@ thread_local! {
 thread_local! {
     /// Test-only: how many whole-file hashes `stamp` took on this thread.
     pub(super) static STAMP_HASHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-pub(crate) fn stamp_metadata(path: &Path) -> Option<Stamp> {
-    #[cfg(test)]
-    STAMPS_BY_PATH.with(|count| count.set(count.get() + 1));
-    #[cfg(feature = "test-faults")]
-    if tine_names::file_kind::is_graph_text_path(path) {
-        tine_base::cost_counters::stamp_by_path();
-    } else {
-        tine_base::cost_counters::asset_stamp_by_path();
-    }
-    stamp_from_metadata(&fs::symlink_metadata(path).ok()?)
-}
-
-/// The one stamp producer per platform (delegates to `tine_files::stamp`).
-/// `metadata` must not follow symlinks: `fs::symlink_metadata(path)` and
-/// `DirEntry::metadata()` both qualify. On Windows the latter comes from the
-/// directory listing (FindNextFileW), so stamping a walk's entries opens no
-/// file (GH #623; spec §1 stamp, Q8).
-pub(crate) fn stamp_from_metadata(metadata: &fs::Metadata) -> Option<Stamp> {
-    let (modified, len, identity, changed) = tine_files::stamp::from_metadata(metadata)?.parts();
-    Some(Stamp {
-        modified,
-        len,
-        identity,
-        changed,
-        rev: None,
-    })
 }

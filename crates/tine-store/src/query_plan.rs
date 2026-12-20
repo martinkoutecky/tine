@@ -21,7 +21,7 @@ use tine_query::sort::{compare_sort_decorations, SortDecor};
 use tine_text::doc::DocBlock;
 pub(crate) mod completion;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! { pub(crate) static COMPLETION_SCORES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 #[cfg(test)]
 thread_local! {
@@ -1223,7 +1223,7 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_core::model:
     groups
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn page_hits_to_entries(hits: Vec<QueryHit>) -> Vec<PageEntry> {
     hits.into_iter()
         .filter_map(|hit| match hit {

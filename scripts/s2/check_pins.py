@@ -28,9 +28,9 @@ def digest(path: Path) -> str:
 
 def main() -> int:
     model_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/storage-model/quint"
-    rust = (ROOT / "crates/tine-store/src/page_state/mod.rs").read_text()
+    rust = (ROOT / "crates/tine-pagehost/src/page_state/mod.rs").read_text()
     rust_sha = re.search(r'const MODEL_SHA: &str = "([0-9a-f]{64})";', rust).group(1)
-    fixtures = ROOT / "crates/tine-store/tests/fixtures/s2"
+    fixtures = ROOT / "crates/tine-pagehost/tests/fixtures/s2"
     pins = {
         "canonical storage-s35.qnt": digest(model_dir / "storage-s35.qnt"),
         "page_state::MODEL_SHA": rust_sha,

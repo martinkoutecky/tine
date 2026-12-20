@@ -250,18 +250,18 @@ pub fn claim_for_app(
 /// writes and no paired destructive step, page saves unchanged. Every start
 /// (the window binding, `tine serve`) passes this answer, none recomputes it.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub fn draft_ownership(claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
+pub fn draft_ownership(claimed: Option<&Claimed>) -> tine_pagehost::DraftOwnership {
     match claimed {
-        Some(_) => tine_store::DraftOwnership::Owned,
-        None => tine_store::DraftOwnership::Unowned,
+        Some(_) => tine_pagehost::DraftOwnership::Owned,
+        None => tine_pagehost::DraftOwnership::Unowned,
     }
 }
 
 /// Mobile runs one app process per graph container and has no command-line
 /// owner, so the app is the only driver of its drafts and owns them.
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn draft_ownership(_claimed: Option<&Claimed>) -> tine_store::DraftOwnership {
-    tine_store::DraftOwnership::Owned
+pub fn draft_ownership(_claimed: Option<&Claimed>) -> tine_pagehost::DraftOwnership {
+    tine_pagehost::DraftOwnership::Owned
 }
 
 impl Claimed {

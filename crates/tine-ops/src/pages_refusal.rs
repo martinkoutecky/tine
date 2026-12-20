@@ -124,7 +124,7 @@ pub fn save_page_unchanged(store: &Store, host: &PageHost, path: &str) -> io::Re
     let page = store
         .as_page(&file)
         .ok_or_else(|| error(io::ErrorKind::InvalidInput, "invalid page path"))?;
-    tine_store::host_write::operation(
+    tine_pagehost::host_write::operation(
         host,
         Input::Flush,
         std::slice::from_ref(&page),
@@ -139,7 +139,7 @@ pub fn save_page_unchanged(store: &Store, host: &PageHost, path: &str) -> io::Re
                 tine_store::SaveBase::Existing(parsed.rev),
                 &parsed.doc,
             );
-            tine_store::host_write::plan(tx).map(Some)
+            tine_pagehost::host_write::plan(tx).map(Some)
         },
     )
 }

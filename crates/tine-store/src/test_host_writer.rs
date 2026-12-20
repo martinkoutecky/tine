@@ -4,12 +4,11 @@
 //! only, each naming its own build of tine-store as `store_crate`.
 #![allow(dead_code)]
 
-use super::store_crate::{
-    ApplyRefusal, EditKind, FileRev, PageHost, SaveBase, Store, Why, WriteEngine,
-};
+use super::store_crate::{EditKind, FileRev, SaveBase, Store, Why, WriteEngine};
 use std::sync::Arc;
 use tine_core::model::PageDto;
 use tine_names::PageId;
+use tine_pagehost::{ApplyRefusal, PageHost};
 
 /// Which owner refused the save. Nothing reached disk.
 #[derive(Debug)]

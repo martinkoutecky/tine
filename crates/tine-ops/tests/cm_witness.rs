@@ -129,7 +129,7 @@ fn admitted(row: &Value) -> Result<(), String> {
     let name = row["name"].as_str().unwrap();
     let (root, store) = setup(name, &row["before"]);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let old = row["old"].as_str().unwrap();
     let new = row["new"].as_str().unwrap();
     let survivor;
@@ -472,7 +472,7 @@ fn wrong_output(row: &Value) {
     };
     assert_eq!(into, path);
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let report = rename_page_as(
         &store,
         &host,
@@ -532,7 +532,7 @@ fn k_negative_rows_run_without_skips() {
         let (old, new) = (row[2].as_str().unwrap(), row[3].as_str().unwrap());
         let offer = rename_offer(&store, old, new, None).unwrap();
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         let into = match &offer {
             RenameOffer::Merge { into, .. } => Some(into.as_str()),
             _ => None,
@@ -712,7 +712,7 @@ fn physical_file_merge_never_rewrites_outside_references_or_settings() {
     );
     let before = fs::read(root.join("logseq/config.edn")).unwrap();
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     tine_ops::pages::merge_pages(&store, &host, "pages/A.md", "pages/B.md").unwrap();
     assert_eq!(fs::read(root.join("logseq/config.edn")).unwrap(), before);
     assert_eq!(
@@ -740,7 +740,7 @@ fn both_merge_entries_refuse_mixed_formats_without_writing() {
         );
         let before = snapshot(&root);
         let app_data = tempfile::tempdir().unwrap();
-        let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
         let error = if by_name {
             assert!(matches!(
                 rename_offer(&store, "A", "B", None).unwrap(),

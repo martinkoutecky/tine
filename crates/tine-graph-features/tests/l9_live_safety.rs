@@ -14,7 +14,8 @@ use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict};
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
-use tine_store::{DiskToken, EditKind, FileRev, PageHost, PageOperation, PageRefusal, Store};
+use tine_pagehost::{DiskToken, PageHost, PageOperation};
+use tine_store::{EditKind, FileRev, PageRefusal, Store};
 
 const PAGE: &str = "pages/Desk.md";
 const BASE: &str = "- the shared intro line\n- the plan for today\n";
@@ -83,7 +84,7 @@ pub(crate) fn save_guarded(
         store,
         app.path(),
         "l9",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |mail| {
             tx.send(mail).unwrap();

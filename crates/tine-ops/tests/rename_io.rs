@@ -24,10 +24,10 @@ enum Watcher {
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
     watcher: Watcher,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     let result = run(&host);
     if watcher != Watcher::Stopped {
         // The live-watcher boundary (contract §5.4, REVIEW-3b-P2b-2 N3).
@@ -276,11 +276,11 @@ fn a_forwarded_echo_bills_as_an_observation_read() {
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let (sender, mail) = std::sync::mpsc::channel::<serde_json::Value>();
-    let host = tine_store::PageHost::start(
+    let host = tine_pagehost::PageHost::start(
         &store,
         &temp.path().join("app"),
         "graph",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |m| {
             let _ = sender.send(serde_json::to_value(m).unwrap());

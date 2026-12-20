@@ -6,8 +6,6 @@
 use super::change_summary::{
     answers_with, apply_published, check, commit, edit, fixture, strings, Answers,
 };
-use crate::transaction::WriteEngine;
-use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
@@ -15,6 +13,8 @@ use std::sync::Arc;
 use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_query::ir::Query;
+use tine_store::transaction::WriteEngine;
+use tine_store::{Area, EditKind, SaveBase, Store};
 
 const EXTRA_TARGETS: &[&str] = &[
     "Fresh",
@@ -103,7 +103,7 @@ fn mount(store: &Store, id: &str, query: &Query) {
     store
         .register_query_subscription(
             id.into(),
-            Some(crate::QuerySubscription::Query {
+            Some(tine_store::QuerySubscription::Query {
                 query: query.clone(),
                 context: Default::default(),
             }),
@@ -144,7 +144,7 @@ fn trash(store: &Arc<Store>, path: &str) -> Value {
     tx.trash(
         &from.file(),
         store.page(&from).unwrap().rev,
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     apply_published(store, tx)
 }
@@ -168,7 +168,7 @@ fn own_publications_name_the_written_page() {
     store.whole_graph().unwrap();
     store.stop_watcher_for_tests();
 
-    let assert_keys = |label: &str, plan: crate::PagePlan<'_>, keys: &[&str]| {
+    let assert_keys = |label: &str, plan: tine_store::PagePlan<'_>, keys: &[&str]| {
         let subscription = store.subscribe();
         let operation = plan.plan().expect("planned");
         crate::test_host_writer::HostWriter::for_store(&store)
@@ -176,7 +176,7 @@ fn own_publications_name_the_written_page() {
             .expect("applied");
         let mut published = BTreeSet::new();
         while let Some(change) = subscription.try_recv().unwrap() {
-            if change.origin == crate::Origin::Own {
+            if change.origin == tine_store::Origin::Own {
                 let wire = serde_json::to_value(change).unwrap();
                 let summary = &wire["summary"];
                 assert_eq!(summary["full"], false, "{label}: {summary}");
@@ -227,7 +227,7 @@ fn own_publications_name_the_written_page() {
     trash.trash(
         &id.file(),
         store.page(&id).unwrap().rev,
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     assert_keys("trash a page", trash, &["p2"]);
 
@@ -249,7 +249,7 @@ fn outside(store: &Arc<Store>, root: &std::path::Path, path: &str, text: Option<
         Some(text) => fs::write(root.join(path), text).unwrap(),
         None => fs::remove_file(root.join(path)).unwrap(),
     }
-    store.refresh(crate::Depth::Stamps).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
     crate::test_host_writer::HostWriter::for_store(store).settle();
     let mut last = None;
     while let Some(change) = sub.try_recv().unwrap() {
@@ -639,12 +639,12 @@ fn page_lifecycle_timings_on_the_realistic_graph() {
                 ..Default::default()
             };
             view.query_ir(
-                crate::IrRequest::Run {
+                tine_store::IrRequest::Run {
                     query,
                     view: &settings,
                     context: &Default::default(),
                 },
-                &crate::Cancel::default(),
+                &tine_store::Cancel::default(),
             )
             .unwrap()
             .unwrap();
@@ -941,7 +941,7 @@ fn page_lifecycle_batch_work_is_linear_and_nothing_over_the_bound() {
             .unwrap();
         }
         let before = tine_base::cost_counters::lifecycle_work();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         let spent = tine_base::cost_counters::lifecycle_work() - before;
         crate::test_host_writer::HostWriter::for_store(store).settle();
         let mut summaries = Vec::new();

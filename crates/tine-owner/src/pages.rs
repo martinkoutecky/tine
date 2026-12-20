@@ -5,7 +5,8 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::PageDto;
 use tine_names::PageId;
-use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};
+use tine_pagehost::{ApplyRefusal, HostReadError, PageOperation};
+use tine_store::EditKind;
 use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::{named_rewrite_page, plan_view, target_error};
@@ -252,7 +253,7 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
                     page.as_ref(),
                     format!("{blocked}; nothing was renamed or merged"),
                 );
-            } else if let Some(check) = tine_store::host_write::rewrite_check(&e) {
+            } else if let Some(check) = tine_pagehost::host_write::rewrite_check(&e) {
                 // The model's check of a file the rename would write (P2, P3),
                 // before renaming: `rename-refused`, with its message. Pending
                 // edits may already have been saved by the preparation flush.

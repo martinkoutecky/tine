@@ -478,7 +478,7 @@ fn read_effective_page_name(
         }
         Err(error) => return Err(error),
     };
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     super::GRAPH_PREAMBLE_READS.with(|reads| reads.set(reads.get() + 1));
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::preamble_read();
@@ -700,7 +700,7 @@ pub(super) fn list_graph_pages_kind(
     graph: &Graph,
     kind: Option<PageKind>,
 ) -> (Vec<PageEntry>, super::derived::DiscoveryErrors) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     super::GRAPH_LIST_CALLS.with(|calls| calls.set(calls.get() + 1));
     list_pages(graph, kind)
 }
@@ -795,7 +795,7 @@ fn list_pages(
             error.into(),
         )
     }));
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     crate::store::pause_at_hook(&graph.discovery_walk_pause);
     (entries, failures)
 }
@@ -823,7 +823,7 @@ fn list_pages(
 /// page's row is its owner's. The conformance harness pins that it differs
 /// from the answer only for titled pages (`file_name_answerers`).
 pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     super::GRAPH_LIST_CALLS.with(|calls| calls.set(calls.get() + 1));
     let mut entries = Vec::new();
     let mut tracked_only = Vec::new();
@@ -911,7 +911,9 @@ pub(crate) fn effective_page_name_from_text(
 /// kind (`Store::open`'s own listing comes before any page host attaches),
 /// until the page host's launch takes them; closed after, when walks report
 /// nothing.
-pub(super) struct LaunchDisplaced(std::sync::Mutex<Option<BTreeMap<PathBuf, EntryKind>>>);
+pub(crate) struct LaunchDisplaced(
+    pub(crate) std::sync::Mutex<Option<BTreeMap<PathBuf, EntryKind>>>,
+);
 
 impl Default for LaunchDisplaced {
     fn default() -> Self {
@@ -925,14 +927,6 @@ impl Graph {
         if let Some(listed) = self.launch_displaced.0.lock().unwrap().as_mut() {
             listed.insert(entry, kind);
         }
-    }
-
-    /// The entries listed under a displaced name since open, once: the page
-    /// host's launch recovery (`keep_displaced` per entry). Empty for a
-    /// later host on the same store.
-    pub(crate) fn take_launch_displaced(&self) -> BTreeMap<PathBuf, EntryKind> {
-        let mut listed = self.launch_displaced.0.lock().unwrap();
-        listed.take().unwrap_or_default()
     }
 }
 

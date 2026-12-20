@@ -94,7 +94,7 @@ fn block_lines(out: &mut String, block: &DocBlock, depth: usize) {
 /// the query index through queries, backlinks and unlinked references for
 /// `probes` and the first pages). Forcing them is what lets a later
 /// publication inherit them by per-file deltas.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn snapshot_image(snapshot: &ReadSnapshot, probes: &[&str]) -> String {
     image(snapshot, probes, true)
 }

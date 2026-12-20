@@ -81,7 +81,7 @@ impl RenamePlan {
     pub(super) fn include_inputs(
         &mut self,
         store: &Store,
-        inputs: &tine_store::HostInputs,
+        inputs: &tine_pagehost::HostInputs,
     ) -> io::Result<()> {
         let source = self.single_target(store)?;
         for (id, bytes, clean) in inputs.pages() {
@@ -175,7 +175,7 @@ impl RenamePlan {
             }
             self.reads.insert(id.clone(), (content, rev));
         }
-        pages.extend(tine_store::host_write::pages(store, self.moves.values()));
+        pages.extend(tine_pagehost::host_write::pages(store, self.moves.values()));
         pages.extend(
             self.merge
                 .iter()

@@ -368,7 +368,7 @@ impl Graph {
             completion_rank: crate::query_plan::completion::CompletionCache::new(
                 &self.completion_name_keys,
             ),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             name_cache_work: 0,
             #[cfg(test)]
             block_full_builds: std::sync::atomic::AtomicUsize::new(0),
@@ -591,7 +591,7 @@ impl<'de> serde::Deserialize<'de> for DerivedCacheState {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 impl ReadSnapshot {
     /// Which block and derived parts this generation holds: (block index,
     /// referenced-name index, query index, derived results, query answers).

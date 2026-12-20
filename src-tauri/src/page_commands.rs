@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tine_core::model::PageDto;
 use tine_names::PageId;
-use tine_store::{
-    DiskToken, DraftStatus, EditKind, Opened, PageHost, PageMail, PageOperation, PageRefusal,
-    PublishedRevision, Reloaded,
+use tine_pagehost::{
+    DiskToken, DraftStatus, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
 };
+use tine_store::{EditKind, PageRefusal};
 
 /// A window page input. The editable DTO may omit fields that the native
 /// response always serializes, including its default format and flags.

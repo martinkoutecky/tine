@@ -733,7 +733,7 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
     let before = snapshot(&root);
     store.whole_graph().unwrap();
     let app = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
     while !host.quiescent_for_tests() {
         std::thread::yield_now();
     }

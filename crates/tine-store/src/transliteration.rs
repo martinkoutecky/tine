@@ -1,7 +1,7 @@
 //! Ephemeral, bounded page-name expansions. No dictionary enters the wasm parser.
 use pinyin::ToPinyin;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! { pub(crate) static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 
 #[derive(Debug, Clone, Copy)]
@@ -68,7 +68,7 @@ pub(crate) fn normalize_query(query: &str) -> Option<String> {
 
 impl NameKeys {
     pub(crate) fn build(name: &str) -> Self {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         BUILDS.with(|count| count.set(count.get() + 1));
         Adapter::Mandarin.keys(name)
     }

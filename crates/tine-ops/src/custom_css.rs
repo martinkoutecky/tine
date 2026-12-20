@@ -8,7 +8,7 @@ use tine_store::WriteEngine;
 use tine_names::FileId;
 use tine_store::{Area, Content, FileRev, Store, StoreError};
 
-use tine_store::host_write::Attempt;
+use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::store_error;
 
 /// What a newly created `logseq/custom.css` holds: comments only, so Logseq and

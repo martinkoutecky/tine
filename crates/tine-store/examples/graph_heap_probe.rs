@@ -91,11 +91,11 @@ fn host_probe(root: &std::path::Path, store: tine_store::Store, view: tine_store
     PEAK.store(before, SeqCst);
     let start = Instant::now();
     let store = std::sync::Arc::new(store);
-    let host = tine_store::PageHost::start(
+    let host = tine_pagehost::PageHost::start(
         &store,
         app_data.path(),
         "heap-probe",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |mail| {
             let _ = send.send(serde_json::to_vec(&mail).unwrap());

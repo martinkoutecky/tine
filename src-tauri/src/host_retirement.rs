@@ -42,8 +42,8 @@ pub(crate) fn stop_pass(host: &mut PageHostSlot, backoff: &mut Duration) -> Opti
         PageHostSlot::Running(running) => match running.orphan_stop() {
             // Ended is final: the driver is gone, and `stop_finish` ends the
             // host for good.
-            state @ (tine_store::StopState::Ready | tine_store::StopState::Ended) => {
-                if state == tine_store::StopState::Ended {
+            state @ (tine_pagehost::StopState::Ready | tine_pagehost::StopState::Ended) => {
+                if state == tine_pagehost::StopState::Ended {
                     crate::debug::diag("page-host-retired-after-driver-ended");
                 }
                 let PageHostSlot::Running(running) = std::mem::take(host) else {
@@ -57,8 +57,8 @@ pub(crate) fn stop_pass(host: &mut PageHostSlot, backoff: &mut Duration) -> Opti
                     }
                 }
             }
-            tine_store::StopState::Waiting => Some(Duration::from_millis(100)),
-            tine_store::StopState::Aborted(_) => {
+            tine_pagehost::StopState::Waiting => Some(Duration::from_millis(100)),
+            tine_pagehost::StopState::Aborted(_) => {
                 // A draft failure (or a save failure in a restore the owner
                 // began). The stuck-graph window is P2b (STEP3-DESIGN B-QA).
                 running.stop_abort();
@@ -338,7 +338,8 @@ mod tests {
     use std::sync::atomic::AtomicBool;
     use std::sync::{mpsc, Barrier, Mutex, RwLock};
     use tine_names::PageId;
-    use tine_store::{EditKind, PageHost, PageMail, Store};
+    use tine_pagehost::{PageHost, PageMail};
+    use tine_store::{EditKind, Store};
 
     #[test]
     fn l9_retiring_source_refuses_draft_recovery() {
@@ -711,7 +712,7 @@ mod tests {
         let old = f.bind(&mut registry, "graph-1");
         assert_eq!(
             running(&old, PageHost::orphan_stop),
-            tine_store::StopState::Ready
+            tine_pagehost::StopState::Ready
         );
         // Retiring, as `retire` leaves it, with no thread to finish it.
         let retirement = registry.retirement.clone();

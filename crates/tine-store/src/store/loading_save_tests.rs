@@ -4,11 +4,20 @@
 //! bytes whether the launch parse saw the file, missed it, or read an
 //! earlier version; a page hold or an edit during the parse keeps the
 //! launch's own install.
-use super::*;
 use crate::test_host_writer::HostWriter;
-use crate::transaction::WriteEngine;
-use std::time::Duration;
+use std::fs::{self, File};
+use std::path::Path;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant, SystemTime};
 use tine_core::model::{BlockDto, PageDto};
+use tine_names::{Day, FileId, PageId, PageKind};
+use tine_store::test_host_probes as probes;
+use tine_store::test_host_probes::TestPause;
+use tine_store::transaction::WriteEngine;
+use tine_store::{
+    ChangeKind, CheckpointWrite, Depth, EditKind, FileRev, InventoryScope, LoadError, OpenOptions,
+    Origin, SaveBase, Store, Subscription, TrashIf, TxOutcome, WatchMode,
+};
 
 fn old() -> SystemTime {
     SystemTime::now() - Duration::from_secs(3600)
@@ -77,16 +86,16 @@ fn failed_capture_rebuilds_days_on_creation_but_retitle_waits_for_recovery() {
         }
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         let before = store.whole_graph().unwrap().rev();
-        store.watch.stop_background_for_test();
+        store.stop_watcher_for_tests();
         let original: Vec<_> = (!create).then_some(a).into_iter().collect();
         assert_eq!(store.journal_days(), original);
         // The fault requires two rows so neither row fails its solo probe.
         fs::write(&path, "title:: 2026-12-14\n\n- changed\n").unwrap();
         fs::write(root.path().join("pages/A.md"), "- second row\n").unwrap();
-        let faults = &super::snapshot::TEST_PATCH_PANIC_ROOTS;
-        faults.lock().unwrap().push(store.graph.root.clone());
+        let store_root = probes::root(&store);
+        probes::push_patch_panic_root(store_root.clone());
         let failed = store.refresh(Depth::Bytes);
-        faults.lock().unwrap().retain(|r| r != &store.graph.root);
+        probes::remove_patch_panic_root(&store_root);
         assert_eq!(failed.unwrap(), before);
         assert!(matches!(
             store.is_graph_ready(),
@@ -160,9 +169,9 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         }
 
         let store = held_open(root.path());
-        store.watch.stop_background_for_test();
+        store.stop_watcher_for_tests();
         let hook = pause();
-        *store.graph.discovery_walk_pause.lock().unwrap() = Some(Arc::clone(&hook));
+        probes::set_discovery_walk_pause(&store, Some(Arc::clone(&hook)));
         let lookup = Arc::clone(&store);
         let lookup = std::thread::spawn(move || {
             let address = match kind {
@@ -172,10 +181,8 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
             lookup.page_named(&address)
         });
         wait_hook(&hook);
-        *store.graph.discovery_walk_pause.lock().unwrap() = None;
-        let mut config = (*store.graph.current_config()).clone();
-        config.journals_dir = "znew".into();
-        let reloaded = store.graph.reload_config(config);
+        probes::set_discovery_walk_pause(&store, None);
+        let reloaded = probes::reload_journals_dir(&store, "znew");
         release_hook(&hook);
         let read = lookup.join().unwrap().unwrap().unwrap();
         store.close();
@@ -189,19 +196,20 @@ fn ready_diagnostics_include_timings_before_deferred_publication() {
     let root = graph();
     let store = held_open(root.path());
     let hook = pause();
-    *store.changes.publish_hooks.pause.lock().unwrap() = Some(Arc::clone(&hook));
+    probes::set_publish_pause(&store, Some(Arc::clone(&hook)));
     let subscription = store.subscribe();
     go(root.path());
     wait_hook(&hook);
     // Park the worker after its Ready publication, before end_deferral can
     // finish. On the old ordering the timings were recorded only after that.
-    let deferred = store.changes.deferred.lock().unwrap();
-    release_hook(&hook);
-    let (sent, received) = std::sync::mpsc::channel();
-    let receiver = std::thread::spawn(move || sent.send(subscription.recv()).unwrap());
-    let change = received.recv_timeout(Duration::from_secs(10));
-    let launch = store.diagnostics()["launch"].clone();
-    drop(deferred);
+    let (change, launch, receiver) = probes::with_deferred_locked(&store, || {
+        release_hook(&hook);
+        let (sent, received) = std::sync::mpsc::channel();
+        let receiver = std::thread::spawn(move || sent.send(subscription.recv()).unwrap());
+        let change = received.recv_timeout(Duration::from_secs(10));
+        let launch = store.diagnostics()["launch"].clone();
+        (change, launch, receiver)
+    });
     store.close();
     receiver.join().unwrap();
     change.expect("Ready publication arrived").unwrap();
@@ -234,7 +242,7 @@ fn create(writer: &HostWriter, name: &str, text: &str) -> FileRev {
     let id = PageId::from(format!("pages/{name}.md").as_str());
     writer
         .save(
-            crate::EditKind::ReplacePage,
+            EditKind::ReplacePage,
             &id,
             SaveBase::CreateNew,
             &doc(name, text),
@@ -246,7 +254,7 @@ fn edit(writer: &HostWriter, name: &str, base: FileRev, text: &str) -> FileRev {
     let id = PageId::from(format!("pages/{name}.md").as_str());
     writer
         .save(
-            crate::EditKind::ReplacePage,
+            EditKind::ReplacePage,
             &id,
             SaveBase::Existing(base),
             &doc(name, text),
@@ -281,7 +289,7 @@ fn assert_once(store: &Store, name: &str, text: &str) {
     );
     assert!((view.resolve(&tine_names::persisted_page(name))).is_existing());
     assert_eq!(
-        view.inventory(crate::InventoryScope::All)
+        view.inventory(InventoryScope::All)
             .0
             .iter()
             .filter(|entry| entry.name == name)
@@ -299,7 +307,7 @@ fn a_page_created_while_loading_saves_without_building_the_graph() {
     let feed = store.subscribe();
     let rev = create(&writer, "New", "fresh text");
     assert!(
-        !store.graph.cache_built() && on_demand_builds(&store) == 0,
+        !probes::cache_built(&store) && on_demand_builds(&store) == 0,
         "BqbeQ: a create during loading built the whole graph cache on the saving thread \
          (9.2 s on the realistic 10k graph); its publication waits for the first view instead"
     );
@@ -312,7 +320,7 @@ fn a_page_created_while_loading_saves_without_building_the_graph() {
     assert_once(&store, "New", "fresh text");
     assert_eq!(declined_passes(&store), Vec::<String>::new());
     assert_eq!(on_demand_builds(&store), 0);
-    assert_eq!(store.graph.warm_passes.load(Ordering::Relaxed), 1);
+    assert_eq!(probes::warm_passes(&store), 1);
     // The first complete view comes first; the save's own change follows.
     let ready = feed.recv().unwrap();
     assert_eq!(ready.origin, Origin::External);
@@ -336,7 +344,7 @@ fn a_page_created_after_the_parse_listed_the_files_is_in_the_first_view() {
     let store = held_open(root.path());
     let writer = HostWriter::start(&store);
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     create(&writer, "New", "made mid-parse");
@@ -360,7 +368,7 @@ fn a_page_saved_after_the_parse_read_it_holds_the_last_save() {
     let store = held_open(root.path());
     let writer = HostWriter::start(&store);
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     // Every page, including the one the pass already read.
@@ -424,13 +432,10 @@ fn a_page_hold_during_the_parse_keeps_the_launch_install() {
     let root = graph();
     let store = held_open(root.path());
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
-    {
-        let _writer = store.writing();
-        store.graph.hold_unhosted("pages/Later.md");
-    }
+    probes::hold_unhosted_under_writer(&store, "pages/Later.md");
     release_hook(&listed);
     store.whole_graph().unwrap();
     assert_eq!(
@@ -450,19 +455,11 @@ fn race_the_launch_install(during: impl FnOnce(&Arc<Store>)) -> (tempfile::TempD
     let store = held_open(root.path());
     let listed = pause();
     let installing = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
-    *store.graph.install_lock_pause.lock().unwrap() = Some(Arc::clone(&installing));
-    store
-        .graph
-        .held
-        .spellings()
-        .spell("pages/A.md", "pages/A.md");
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
+    probes::set_install_lock_pause(&store, Some(Arc::clone(&installing)));
     go(root.path());
     wait_hook(&listed);
-    {
-        let _writer = store.writing();
-        _writer.hold_current("pages/A.md".into());
-    }
+    probes::spell_hold_current(&store, "pages/A.md");
     release_hook(&listed);
     wait_hook(&installing);
     during(&store);
@@ -474,8 +471,7 @@ fn race_the_launch_install(during: impl FnOnce(&Arc<Store>)) -> (tempfile::TempD
 fn a_hold_released_while_the_launch_pass_installs_keeps_the_install() {
     // A page host's close (card hB0p3s), landing in the install's window.
     let (_root, store) = race_the_launch_install(|store| {
-        let _writer = store.writing();
-        _writer.release_hold("pages/A.md");
+        probes::release_hold_under_writer(store, "pages/A.md");
     });
     assert_once(&store, "A", "old A");
     assert_eq!(
@@ -578,24 +574,17 @@ fn a_date_titled_pages_file_held_through_the_launch_install_reads_its_title_day(
     let store = held_open(root.path());
     let listed = pause();
     let installing = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
-    *store.graph.install_lock_pause.lock().unwrap() = Some(Arc::clone(&installing));
-    store.graph.held.spellings().spell(rel, rel);
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
+    probes::set_install_lock_pause(&store, Some(Arc::clone(&installing)));
     go(root.path());
     wait_hook(&listed);
-    {
-        let _writer = store.writing();
-        _writer.hold_current(rel.into());
-    }
+    probes::spell_hold_current(&store, rel);
     release_hook(&listed);
     wait_hook(&installing);
     release_hook(&installing);
     let held = day_answers(&store);
     assert_eq!(fs::read(&file).unwrap(), before, "held: nothing written");
-    {
-        let _writer = store.writing();
-        _writer.release_hold(rel);
-    }
+    probes::release_hold_under_writer(&store, rel);
     let deadline = Instant::now() + Duration::from_secs(20);
     while day_answers(&store) != cold && Instant::now() < deadline {
         store.refresh(Depth::Stamps).unwrap();
@@ -662,22 +651,30 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
         .unwrap();
         let store = held_open(root.path());
         let writer = HostWriter::start(&store);
-        let (send, mail) = std::sync::mpsc::channel::<crate::PageMail>();
+        let (send, mail) = std::sync::mpsc::channel::<tine_pagehost::PageMail>();
         writer.retarget(move |message| {
             let _ = send.send(message);
         });
-        let session = writer.session();
+        let session = serde_json::to_value(writer.window_reloaded()).unwrap()["session"]
+            .as_u64()
+            .unwrap();
         let id = PageId::from(id);
-        let key = writer.open(session, 1, &id, name).unwrap().key;
-        let wait = |matches: &dyn Fn(&crate::PageMail) -> bool| loop {
+        let opened_res = writer.open(session, 1, &id, name).unwrap();
+        let key = serde_json::to_value(&opened_res).unwrap()["key"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let wait = |matches: &dyn Fn(&serde_json::Value) -> bool| loop {
             let message = mail.recv_timeout(Duration::from_secs(10)).unwrap();
-            if message.key == key && matches(&message) {
-                break message;
+            let v = serde_json::to_value(&message).unwrap();
+            if v["key"].as_str() == Some(key.as_str()) && matches(&v) {
+                break v;
             }
         };
-        let opened = wait(&|mail| mail.answer.as_ref().is_some_and(|answer| answer.id == 1));
-        let opened = opened.page.unwrap();
-        assert_eq!(opened.disk, Some(crate::DiskToken::NoFile));
+        let opened = wait(&|mail| mail["answer"]["id"].as_u64() == Some(1));
+        let opened_page = &opened["page"];
+        assert_eq!(opened_page["disk"], serde_json::json!({"kind": "no-file"}));
+        let opened_version = opened_page["version"].as_u64().unwrap();
 
         let file = root.path().join(rel);
         fs::write(&file, text).unwrap();
@@ -689,27 +686,18 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
             .unwrap();
         let listed = pause();
         let installing = pause();
-        *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
-        *store.graph.install_lock_pause.lock().unwrap() = Some(Arc::clone(&installing));
-        store.graph.held.spellings().spell(rel, rel);
+        probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
+        probes::set_install_lock_pause(&store, Some(Arc::clone(&installing)));
         go(root.path());
         wait_hook(&listed);
-        {
-            let _writer = store.writing();
-            _writer.hold_current(rel.into());
-        }
+        probes::spell_hold_current(&store, rel);
         release_hook(&listed);
         wait_hook(&installing);
         release_hook(&installing);
         let mut page = doc(name, "second");
         page.kind = kind;
         let refused = writer
-            .save(
-                crate::EditKind::ReplacePage,
-                &id,
-                SaveBase::CreateNew,
-                &page,
-            )
+            .save(EditKind::ReplacePage, &id, SaveBase::CreateNew, &page)
             .expect_err("a twin of a held page was created");
         let why = format!("{refused:?}");
         assert!(why.contains("Twin") && why.contains(rel), "{rel}: {why}");
@@ -725,27 +713,34 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
                 2,
                 &key,
                 &page,
-                opened.version,
+                opened_version,
                 None,
-                &[crate::EditKind::SaveBlock],
+                &[EditKind::SaveBlock],
             )
             .unwrap();
-        let answer = wait(&|mail| mail.answer.as_ref().is_some_and(|answer| answer.id == 2));
-        let answer = answer.answer.unwrap();
-        assert!(answer.took, "{rel}: typing accepted by host");
+        let answer = wait(&|mail| mail["answer"]["id"].as_u64() == Some(2));
+        assert_eq!(
+            answer["answer"]["took"],
+            serde_json::json!(true),
+            "{rel}: typing accepted by host"
+        );
+        let answer_version = answer["answer"]["version"].as_u64().unwrap();
         writer.save_now(session, std::slice::from_ref(&key));
         let (outcome, ..) = writer.wait_published(
             session,
-            &[(key.clone(), answer.version, None)],
+            &[(key.clone(), answer_version, None)],
             Duration::from_secs(10),
         );
-        let twin = if outcome == crate::PageOperation::Refused {
-            wait(&|mail| mail.notice.save_error).notice.twin
+        let twin = if outcome == tine_pagehost::PageOperation::Refused {
+            wait(&|mail| mail["notice"]["saveError"] == serde_json::json!(true))["notice"]["twin"]
+                .as_str()
+                .map(str::to_owned)
         } else {
             None
         };
         let created = destination.exists();
-        if (outcome, twin.as_deref(), created) != (crate::PageOperation::Refused, Some(rel), false)
+        if (outcome, twin.as_deref(), created)
+            != (tine_pagehost::PageOperation::Refused, Some(rel), false)
         {
             unexpected.push((rel, outcome, twin, created));
         }
@@ -762,12 +757,12 @@ fn an_unexplained_cache_move_during_the_parse_still_rebuilds_correctly() {
     let store = held_open(root.path());
     let writer = HostWriter::start(&store);
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     create(&writer, "New", "kept");
     // A move the pass cannot account for path by path (a discarded cache).
-    store.graph.invalidate_cache();
+    probes::invalidate_cache(&store);
     release_hook(&listed);
     assert_once(&store, "New", "kept");
     assert_eq!(declined_passes(&store), vec!["install_declined".to_owned()]);
@@ -788,7 +783,7 @@ fn a_save_deferred_before_a_launch_checkpoint_loads_declines_the_checkpoint() {
     store.whole_graph_reconciled().unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(super::checkpoint::CheckpointWrite::Written { .. })
+        Some(CheckpointWrite::Written { .. })
     ));
     store.close();
     drop(store);
@@ -822,7 +817,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     store.whole_graph_reconciled().unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(super::checkpoint::CheckpointWrite::Written { .. })
+        Some(CheckpointWrite::Written { .. })
     ));
     store.close();
     drop(store);
@@ -830,16 +825,16 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     fs::write(&held, "").unwrap();
     fs::write(root.path().join(".tine-test-pause-load"), "").unwrap();
     let store = Store::open(root.path(), options()).unwrap().0;
-    assert!(store.first_view_pending(), "no view before the checkpoint");
+    assert!(
+        probes::first_view_pending(&store),
+        "no view before the checkpoint"
+    );
     go(root.path());
     // The served checkpoint answers at once, before the launch diff.
     store.whole_graph().unwrap();
-    assert!(matches!(
-        *store.load.status.lock().unwrap(),
-        LoadStatus::Loading
-    ));
+    assert!(probes::is_loading(&store));
     assert!(
-        !store.first_view_pending(),
+        !probes::first_view_pending(&store),
         "the journal-day file lookup must not run beside a served checkpoint"
     );
     let today = tine_config::date::JournalDate::today().title();
@@ -854,7 +849,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
 // Review r1 (subagent-tasks/notes/review-og-loading-own-save.md): R1 and the
 // F3 scenarios the contract names.
 
-fn feed_files(feed: &crate::Subscription) -> Vec<(Origin, Vec<(String, ChangeKind)>)> {
+fn feed_files(feed: &Subscription) -> Vec<(Origin, Vec<(String, ChangeKind)>)> {
     std::iter::from_fn(|| feed.try_recv().unwrap())
         .map(|change| {
             let files = (change.files.iter())
@@ -882,7 +877,7 @@ fn a_config_write_during_loading_keeps_own_changes_in_save_order() {
     let writer = HostWriter::start(&store);
     let feed = store.subscribe();
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     let read = store.page(&PageId::from("pages/C.md")).unwrap();
@@ -894,7 +889,7 @@ fn a_config_write_during_loading_keeps_own_changes_in_save_order() {
         config_rev,
         b"{:preferred-format :markdown :x 1}\n".to_vec(),
     );
-    assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
+    assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
     let second = edit(&writer, "C", first.clone(), "own C two");
     release_hook(&listed);
     assert_once(&store, "C", "own C two");
@@ -924,18 +919,18 @@ fn a_trash_after_the_parse_read_the_page_is_gone_from_the_first_view() {
     let writer = HostWriter::start(&store);
     let feed = store.subscribe();
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     for name in ["A", "B", "C", "D", "E"] {
         let read = store
             .page(&PageId::from(format!("pages/{name}.md").as_str()))
             .unwrap();
-        let mut tx = store.page_plan(Some(crate::EditKind::DeletePage));
+        let mut tx = store.page_plan(Some(EditKind::DeletePage));
         tx.trash(
             &FileId::from(format!("pages/{name}.md")),
             read.rev,
-            crate::TrashIf::Any,
+            TrashIf::Any,
         );
         writer.apply(tx.plan().unwrap()).unwrap();
     }
@@ -971,14 +966,14 @@ fn a_rename_after_the_parse_read_the_page_holds_the_new_name_once() {
     let store = held_open(root.path());
     let writer = HostWriter::start(&store);
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     for name in ["A", "B", "C", "D", "E"] {
         let read = store
             .page(&PageId::from(format!("pages/{name}.md").as_str()))
             .unwrap();
-        let mut tx = store.page_plan(Some(crate::EditKind::RenamePage));
+        let mut tx = store.page_plan(Some(EditKind::RenamePage));
         tx.move_file(
             &FileId::from(format!("pages/{name}.md")),
             read.rev,
@@ -1018,7 +1013,7 @@ fn an_outside_write_after_a_deferred_save_is_kept_and_announced() {
     let writer = HostWriter::start(&store);
     let feed = store.subscribe();
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     let read = store.page(&PageId::from("pages/C.md")).unwrap();
@@ -1057,19 +1052,8 @@ fn closing_with_deferred_saves_then_reopening_keeps_them() {
 /// (`hold_current`) and close (`release_hold`), each in its own writer
 /// section followed by the transition's publication.
 fn open_and_close_a(store: &Store) {
-    store
-        .graph
-        .held
-        .spellings()
-        .spell("pages/A.md", "pages/A.md");
-    for open in [true, false] {
-        let _writer = store.writing();
-        if open {
-            _writer.hold_current("pages/A.md".into());
-        } else {
-            _writer.release_hold("pages/A.md");
-        }
-    }
+    probes::spell_hold_current(store, "pages/A.md");
+    probes::release_hold_under_writer(store, "pages/A.md");
 }
 
 #[test]
@@ -1079,7 +1063,7 @@ fn a_page_opened_and_closed_while_loading_builds_no_graph_under_the_writer() {
     let feed = store.subscribe();
     open_and_close_a(&store);
     assert!(
-        !store.graph.cache_built() && on_demand_builds(&store) == 0,
+        !probes::cache_built(&store) && on_demand_builds(&store) == 0,
         "card hB0p3s: the release's reread published at once, building the whole graph \
          under the writer while the graph loaded (on a 10k graph a click at first paint \
          then Escape made Ready ~1 s later than a cold launch); it waits for the first view"
@@ -1088,11 +1072,11 @@ fn a_page_opened_and_closed_while_loading_builds_no_graph_under_the_writer() {
     assert_once(&store, "A", "old A");
     assert_eq!(declined_passes(&store), Vec::<String>::new());
     assert_eq!(on_demand_builds(&store), 0);
-    assert_eq!(store.graph.warm_passes.load(Ordering::Relaxed), 1);
+    assert_eq!(probes::warm_passes(&store), 1);
     let ready = feed.recv().unwrap();
     assert_eq!(ready.origin, Origin::External, "the first view comes first");
     assert!(
-        !store.watch.holds(&root.path().join("pages/A.md")),
+        !probes::watch_holds(&store, &root.path().join("pages/A.md")),
         "the page is back with the watcher"
     );
     store.close();
@@ -1112,7 +1096,7 @@ fn a_page_opened_and_closed_before_a_launch_checkpoint_loads_costs_no_decode() {
     store.whole_graph_reconciled().unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(super::checkpoint::CheckpointWrite::Written { .. })
+        Some(CheckpointWrite::Written { .. })
     ));
     store.close();
     drop(store);
@@ -1134,7 +1118,7 @@ fn a_page_opened_and_closed_before_a_launch_checkpoint_loads_costs_no_decode() {
     );
     assert_eq!(on_demand_builds(&store), 0);
     assert_eq!(declined_passes(&store), Vec::<String>::new());
-    assert_eq!(store.graph.warm_passes.load(Ordering::Relaxed), 1);
+    assert_eq!(probes::warm_passes(&store), 1);
     store.close();
 }
 
@@ -1147,14 +1131,11 @@ fn a_config_write_during_loading_whose_index_build_panics_keeps_the_writer() {
     let root = graph();
     let store = held_open(root.path());
     let listed = pause();
-    *store.graph.warm_after_first_page_pause.lock().unwrap() = Some(Arc::clone(&listed));
+    probes::set_warm_after_first_page_pause(&store, Some(Arc::clone(&listed)));
     go(root.path());
     wait_hook(&listed);
     let canonical = fs::canonicalize(root.path()).unwrap();
-    crate::model::TEST_FULL_INDEX_PANIC_ROOTS
-        .lock()
-        .unwrap()
-        .push(canonical.clone());
+    probes::push_full_index_panic_root(canonical.clone());
     let config = FileId::from("logseq/config.edn".to_owned());
     let (_, config_rev) = store.read(&config, None).unwrap();
     let committed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1165,8 +1146,8 @@ fn a_config_write_during_loading_whose_index_build_panics_keeps_the_writer() {
         );
         tx.commit()
     }));
-    (crate::model::TEST_FULL_INDEX_PANIC_ROOTS.lock().unwrap()).retain(|r| *r != canonical);
-    let poisoned = store.writer.is_poisoned();
+    probes::remove_full_index_panic_root(&canonical);
+    let poisoned = probes::writer_is_poisoned(&store);
     release_hook(&listed);
     if poisoned {
         std::mem::forget(store); // Dropping a poisoned store aborts the run.

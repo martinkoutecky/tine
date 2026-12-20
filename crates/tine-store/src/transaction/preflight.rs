@@ -101,8 +101,8 @@ impl<'a> PagePlan<'a> {
             // (the parse it makes is under the same isolation).
             let next = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut observed = None;
-                #[allow(unused_mut)]
                 let held = (rewrite, carried);
+                #[allow(unused_mut)]
                 let mut next =
                     this.preflight(step, section, &allocated, &mut titles, held, &mut observed)?;
                 #[cfg(any(test, feature = "test-faults"))]
@@ -580,63 +580,113 @@ impl PagePlan<'_> {
             ClaimStage::Transaction { absent: true },
         )
     }
+}
 
-    /// A creating host save has already checked the physical slot. Consult
-    /// the name claim before renaming and again for the post-rename notice.
-    pub(crate) fn creating_save_owner(
+impl crate::host_seam::HostStore<'_> {
+    /// Check whether creating `page` with `bytes` collides with an existing owner.
+    /// Returns `Ok(Some(occupant))` for a journal-proposal claimant, `Ok(None)` when free,
+    /// or `Err(Why)` (including `Refusal::Twin` / `Refusal::UnreadableOwner`) for page claims.
+    pub fn check_creating_owner(
+        &self,
+        page: &PageId,
+        bytes: Option<&[u8]>,
+        proposal: Option<&crate::host_seam::DayProposal>,
+        name: Option<Option<&str>>,
+        source: Option<&FileId>,
+    ) -> Result<Option<String>, Why> {
+        if let Some(proposal) = proposal {
+            use crate::store::page_read::{DayDepth, DayPath};
+            let fail = |e: io::Error| Why::Failed(e.into());
+            return match self.0.journal_day_path(proposal.day, DayDepth::Read) {
+                Ok(DayPath::Proposed(path)) if path == proposal.path && path == *page => Ok(None),
+                Ok(DayPath::File(path)) if path != *page => Ok(Some(path.to_string())),
+                Ok(_) => Err(fail(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    page.to_string(),
+                ))),
+                Err(crate::StoreError::Io(error)) => Err(Why::Failed(error)),
+                Err(crate::StoreError::Closed) => Err(fail(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "store closed",
+                ))),
+                Err(crate::StoreError::InvalidTarget(m) | crate::StoreError::PageSource(m)) => {
+                    Err(fail(io::Error::new(io::ErrorKind::InvalidInput, m)))
+                }
+                Err(error) => Err(fail(io::Error::other(format!("{error:?}")))),
+            };
+        }
+        let target = self.0.graph.root.join(page.as_str());
+        let text = std::str::from_utf8(bytes.unwrap_or_default()).unwrap_or("");
+        let proposed = self.0.graph.entry_for_path_in(&target, Some(text));
+        let effective = name.unwrap_or_else(|| proposed.as_ref().map(|e| e.name.as_str()));
+        self.0
+            .page_plan(None)
+            .check_page_claim(&page.file(), effective, source, ClaimStage::HostSave)
+            .map(|()| None)
+    }
+
+    /// Check admission or open preconditions for `file`.
+    /// When `for_open` is true, runs page-open creation checks and returns `Ok(false)`.
+    pub fn check_admission(
         &self,
         file: &FileId,
         name: Option<&str>,
         source: Option<&FileId>,
-    ) -> Result<(), Why> {
-        self.check_page_claim(file, name, source, ClaimStage::HostSave)
+        for_open: bool,
+    ) -> Result<bool, Why> {
+        let tx = self.0.page_plan(None);
+        if for_open {
+            if !tx.page(file) {
+                return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
+            }
+            if let Err(why) = tx.absent(file) {
+                return if matches!(why, Why::Conflict { .. }) {
+                    Ok(false)
+                } else {
+                    Err(why)
+                };
+            }
+            return match tx.page_create_checks(file, name.unwrap_or_default()) {
+                Ok(()) | Err(Why::Conflict { .. }) => Ok(false),
+                Err(why) => Err(why),
+            };
+        }
+        if let Some(source) = source {
+            let absent = tx.available_move_destination(source, file)?;
+            tx.twin(file, Some(source), absent)?;
+            Ok(absent)
+        } else if let Some(name) = name {
+            tx.page_create_checks(file, name).map(|()| false)
+        } else {
+            tx.raw_create_slot(file).map(|()| false)
+        }
     }
 
-    /// The page host's open of `file` (STEP3 §2): an eligible page target;
-    /// with no file there, the page is being created, so the create-only
-    /// checks run, as they run for a `CreateNew` save. A file that appears
-    /// meanwhile makes it an ordinary open.
-    pub(crate) fn page_open_checks(&self, file: &FileId, name: &str) -> Result<(), Why> {
-        if !self.page(file) {
-            return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
-        }
-        match self.absent(file) {
-            Ok(()) => {}
-            Err(Why::Conflict { .. }) => return Ok(()),
-            Err(why) => return Err(why),
-        }
-        match self.page_create_checks(file, name) {
-            Err(Why::Conflict { .. }) => Ok(()),
-            result => result,
-        }
-    }
-
-    /// Admission must retain input typed after a root detaches. Serialization
-    /// uses only the validated page id and the host's comparison bytes; the
-    /// later graph save still crosses every physical target/root guard. Keep
-    /// normal admission refusals (including child symlinks) while bound. Probe
-    /// the root only after a failed target lookup, adding no successful-edit I/O.
-    pub(crate) fn serialize_host_input(
+    /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
+    pub fn serialize_host_input(
         &self,
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
     ) -> Result<(Vec<u8>, Document), Why> {
-        self.page_save_target(file, doc)?;
-        let path = self.path(file).map(WriteTarget::into_path).or_else(|why| {
-            if self.store.graph.root_binding.check().is_err_and(|error| {
-                error
-                    .get_ref()
-                    .is_some_and(|inner| inner.is::<tine_files::root_binding::GraphRootMoved>())
-            }) {
-                Ok(self.store.graph.root.join(file.as_str()))
+        let tx = self.0.page_plan(None);
+        tx.page_save_target(file, doc)?;
+        let path = tx.path(file).map(WriteTarget::into_path).or_else(|why| {
+            let moved = |e: io::Error| {
+                e.get_ref()
+                    .is_some_and(|i| i.is::<tine_files::root_binding::GraphRootMoved>())
+            };
+            if self.0.graph.root_binding.check().is_err_and(moved) {
+                Ok(self.0.graph.root.join(file.as_str()))
             } else {
                 Err(why)
             }
         })?;
-        self.serialize_page_at(&path, doc, old, false)
+        tx.serialize_page_at(&path, doc, old, false)
     }
+}
 
+impl PagePlan<'_> {
     /// Serialize `doc` at `path` over `old`, the bytes it replaces (None
     /// creates), with every content firewall: `guarded_save`'s (parse
     /// validation of both sides, VCS markers unless `resolving` them, the

@@ -69,7 +69,7 @@ pub trait WorkerBinding: Send + Sync {
     fn apply_on_host(
         &self,
         op: tine_store::HostOp,
-    ) -> Result<Result<(), tine_store::ApplyRefusal>, String>;
+    ) -> Result<Result<(), tine_pagehost::ApplyRefusal>, String>;
 }
 
 #[path = "git_commit_cadence.rs"]

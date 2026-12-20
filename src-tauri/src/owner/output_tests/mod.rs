@@ -21,7 +21,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::client::dial;

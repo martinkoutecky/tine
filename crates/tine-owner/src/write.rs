@@ -17,9 +17,9 @@ use tine_base::format::Format;
 use tine_base::property_key::normalized_property_key_eq;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Target};
+use tine_pagehost::{ApplyRefusal, HostReadError};
 use tine_store::{
-    feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
-    StoreError, WholeGraph, Why,
+    feature_refusal, EditKind, HostExpected, Input, Refusal, SaveBase, StoreError, WholeGraph, Why,
 };
 use tine_text::authored::IdOperand;
 use tine_text::block_regions::{self, BlockRegions};
@@ -202,7 +202,7 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
         ),
         ApplyRefusal::SpellingIncomplete | ApplyRefusal::Uncertain => with_page(
             "uncertain",
-            tine_store::host_write::spelling_incomplete(&refusal).unwrap_or(
+            tine_pagehost::host_write::spelling_incomplete(&refusal).unwrap_or(
                 "no answer from the page host in time; the write may still complete. Read the page before retrying",
             ),
             Value::Null,

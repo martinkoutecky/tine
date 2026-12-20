@@ -9,14 +9,14 @@
 //! `tine-graph-features/tests/host_op_conflicts.rs`.
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
-use crate::transaction::WriteEngine;
-use crate::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
+use tine_store::transaction::WriteEngine;
+use tine_store::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 
 const MARKED: &str =
     "<<<<<<< HEAD\n- mine\n||||||| base\n- old\n=======\n- theirs\n>>>>>>> feature\n";

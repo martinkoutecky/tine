@@ -18,7 +18,7 @@ use crate::store::{LoadError, LoadStatus, Origin};
 /// Bound retries when files or ownership keep changing during Rescan.
 const REBUILD_ATTEMPTS: u32 = 8;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     pub(crate) static REBUILD_WRITER_TIME: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
 }
@@ -32,7 +32,7 @@ impl WatchHandle {
     /// state moved. Step 3 publishes a snapshot recomputed from that cache.
     pub(crate) fn rebuild_all(&self) -> Result<(), LoadError> {
         let _rebuild = self.rebuild.lock().unwrap();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         REBUILD_WRITER_TIME.with(|time| time.set(std::time::Duration::ZERO));
         let mut status = self.core.load.status.lock().unwrap();
         while matches!(*status, LoadStatus::Loading) {
@@ -72,7 +72,7 @@ impl WatchHandle {
         let writer = writer.ok_or_else(|| LoadError::Failed {
             reason: "graph kept changing during the rescan".into(),
         })?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         let writer_at = std::time::Instant::now();
         if cancelled() {
             return Err(LoadError::Closed);
@@ -88,7 +88,7 @@ impl WatchHandle {
             });
         #[cfg(test)]
         crate::store::pause_at_hook(&self.core.graph.rebuild_after_publish_pause);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         REBUILD_WRITER_TIME.with(|time| time.set(time.get() + writer_at.elapsed()));
         drop(writer);
         if !published {
@@ -204,7 +204,7 @@ mod tests {
             let _writer = store.writing();
             let generation = store.graph.cache_generation();
             let held = store.graph.held.epoch();
-            _writer.release_hold(page.as_str());
+            _writer.release(Some(page.as_str()));
             assert_ne!(store.graph.held.epoch(), held);
             assert_eq!(store.graph.cache_generation(), generation);
             store
@@ -249,7 +249,7 @@ mod tests {
         {
             let _writer = store.writing();
             let generation = store.graph.cache_generation();
-            _writer.release_hold(page.as_str());
+            _writer.release(Some(page.as_str()));
             assert_eq!(store.graph.cache_generation(), generation);
             store
                 .changes
@@ -298,9 +298,9 @@ mod tests {
         {
             let _writer = store.writing();
             if shutdown {
-                _writer.release_holds();
+                _writer.release(None);
             } else {
-                _writer.release_hold(page.as_str());
+                _writer.release(Some(page.as_str()));
             }
             store
                 .changes
@@ -561,28 +561,37 @@ mod tests {
         let root = temp_root("rebuild-stale-base");
         let path = root.join("pages/A.md");
         fs::write(&path, "- old one\n").unwrap();
-        let store = open(&root);
+        let store = std::sync::Arc::new(
+            tine_store::Store::open(
+                &root,
+                tine_store::OpenOptions {
+                    watch: tine_store::WatchMode::Poll,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0,
+        );
+        store.whole_graph().unwrap();
+        store.stop_watcher_for_tests();
         let id = PageId::from("pages/A.md");
         let open_editor = store.page(&id).unwrap();
 
-        {
-            let writer = store.writing();
-            rewrite_keeping_stamp(&path, "- new one\n");
-            drop(writer);
-        }
-        store.refresh(crate::Depth::Rebuild).unwrap();
+        rewrite_keeping_stamp(&path, "- new one\n");
+        store.refresh(tine_store::Depth::Rebuild).unwrap();
 
         let mut doc = open_editor.doc.clone();
         doc.blocks[0].raw = "editor text".into();
-        let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         match host_writer.save(
-            crate::EditKind::ReplacePage,
+            tine_store::EditKind::ReplacePage,
             &id,
-            SaveBase::Existing(open_editor.rev),
+            tine_store::SaveBase::Existing(open_editor.rev),
             &doc,
         ) {
-            Err(crate::test_host_writer::SaveRefused::Planned(Why::Conflict { .. })) => {}
+            Err(crate::test_host_writer::SaveRefused::Planned(tine_store::Why::Conflict {
+                ..
+            })) => {}
             other => panic!("a stale save over the rebuilt file was not refused: {other:?}"),
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), "- new one\n");

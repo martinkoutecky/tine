@@ -156,7 +156,7 @@ async function draftNamespace() {
 
 /** The store, in its own process, leaves the decided pair (see the header). */
 function prepareDecidedPair(id) {
-  const result = spawnSync("cargo", ["test", "-q", "-p", "tine-store", "--lib", "--", "--ignored", "--exact", "--nocapture", SETUP_TEST], {
+  const result = spawnSync("cargo", ["test", "-q", "-p", "tine-pagehost", "--lib", "--", "--ignored", "--exact", "--nocapture", SETUP_TEST], {
     cwd: SETUP_ROOT, encoding: "utf8", timeout: 1_800_000, maxBuffer: 64 << 20,
     env: { ...setupEnv, TINE_JOURNEY_GRAPH: run.graph, TINE_JOURNEY_APP_DATA: run.appData, TINE_JOURNEY_GRAPH_ID: id },
   });

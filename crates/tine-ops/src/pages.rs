@@ -53,9 +53,8 @@ impl RenamePlan {
         Ok((single, input))
     }
 }
-use tine_store::{
-    Area, FileRev, Input, LoadError, PageHost, RenameMap, Store, StoreError, TitleRebind,
-};
+use tine_pagehost::PageHost;
+use tine_store::{Area, FileRev, Input, LoadError, RenameMap, Store, StoreError, TitleRebind};
 
 /// A page read or OS source selection failed at the load, identity, or file step.
 #[derive(Debug)]
@@ -101,8 +100,8 @@ pub fn source_path_for_os_handoff(
         })
 }
 
+use tine_pagehost::host_write::{self, Attempt};
 use tine_store::feature_refusal::{busy, rename_refusal};
-use tine_store::host_write::{self, Attempt};
 use tine_store::io_error::{load_error, store_error, tx_error, MergeRefused};
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
@@ -537,7 +536,7 @@ fn multi_rename(
     let mut initial = Some(first);
     let mut walked: Option<tine_store::PlanView> = None;
     let mut built = None;
-    host_write::operation(
+    host_write::operation_with_inputs(
         host,
         input,
         &expected,
@@ -595,7 +594,6 @@ fn multi_rename(
                 } => {
                     let mut op = host_write::plan(tx)?;
                     op.separate_case_entries = single;
-                    op.inputs = inputs.clone();
                     op.unsent = unsaved_keys.iter().cloned().collect();
                     // A merge's survivor holds the source's blocks: a move's
                     // order, as `merge_pages` declares it.
@@ -603,7 +601,7 @@ fn multi_rename(
                         op.moves.push((dst, src));
                     }
                     built = Some((report, home));
-                    Ok(Some(op))
+                    Ok(Some((op, inputs.clone())))
                 }
             }
         },

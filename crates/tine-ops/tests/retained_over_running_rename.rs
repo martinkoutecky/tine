@@ -15,8 +15,9 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 use tine_names::PageId;
 use tine_ops::pages;
-use tine_store::host_faults::{fail, Phase};
-use tine_store::{PageHost, Store};
+use tine_pagehost::host_faults::{fail, Phase};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 fn put(root: &Path, rel: &str, body: &str) {
     let path = root.join(rel);
@@ -66,7 +67,7 @@ fn fixture(phase: Phase, times: usize) -> Fixture {
         &store,
         &dir.path().join("app"),
         "graph",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |m| {
             let _ = sender.send(serde_json::to_value(m).unwrap());
@@ -182,8 +183,8 @@ fn a_merge_over_a_conflicted_running_rename_is_told_busy_after_the_bound() {
         });
         pages::merge_pages(store, host, "pages/a.md", "pages/b.md")
             .expect("an unrelated writer stays available");
-        let outcome =
-            merged.recv_timeout(tine_store::host_faults::OPERATION_WAIT + Duration::from_secs(5));
+        let outcome = merged
+            .recv_timeout(tine_pagehost::host_faults::OPERATION_WAIT + Duration::from_secs(5));
         if outcome.is_err() {
             // Unblock a writer that still waits (the pre-M6 fence) before
             // the scope joins it.
@@ -197,7 +198,7 @@ fn a_merge_over_a_conflicted_running_rename_is_told_busy_after_the_bound() {
             Ok(Err((std::io::ErrorKind::WouldBlock, busy.to_string()))),
             "M6: the writer is refused Busy within its bound, not left waiting"
         );
-        assert!(started.elapsed() >= tine_store::host_faults::OPERATION_WAIT);
+        assert!(started.elapsed() >= tine_pagehost::host_faults::OPERATION_WAIT);
     });
     assert_eq!(
         read(root, "pages/y.md"),

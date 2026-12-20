@@ -29,7 +29,7 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         "std::thread::scope joins every child before return; at most page_cache_worker_count() children",
     ),
     (
-        "crates/tine-store/src/page_host/driver.rs",
+        "crates/tine-pagehost/src/page_host/driver.rs",
         ".spawn(move ||",
         1,
         "Driver::join and Drop set `stopping` and wake the host condition",

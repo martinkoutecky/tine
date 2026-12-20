@@ -602,7 +602,7 @@ def main():
             refresh_frozen(args.model_dir, quint, path, args.reuse)
         return
     traces = [find(args.model_dir, quint, name, spec, args.reuse) for name, spec in WITNESSES.items()]
-    path = ROOT / "crates/tine-store/tests/fixtures/s2/witnesses.json"
+    path = ROOT / "crates/tine-pagehost/tests/fixtures/s2/witnesses.json"
     choices = [{"name": c["name"], "args": c["args"]} for c in traces[0]["states"][0]["enabled"]]
     paths, actions = pack(traces)
     path.write_text(json.dumps({"model_sha256": SHA, "choices": choices,

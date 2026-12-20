@@ -1,8 +1,9 @@
 use super::*;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::Day;
+use tine_pagehost::host_write;
 use tine_store::WriteEngine;
-use tine_store::{feature_refusal, host_write, EditKind, PageRead, SaveBase, WholeGraph};
+use tine_store::{feature_refusal, EditKind, PageRead, SaveBase, WholeGraph};
 
 pub struct WrittenProposal {
     pub day: Option<Day>,

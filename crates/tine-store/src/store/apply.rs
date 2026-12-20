@@ -41,7 +41,8 @@ impl Writing<'_> {
     /// are its own save. The index says whether that is a change. Returns
     /// the revision indexed; `Err` when the store has closed. At most one page
     /// parse and one publication.
-    pub(crate) fn land_held(
+    /// Land one held-page publication inside the caller's write section.
+    pub fn land_held(
         &self,
         key: &str,
         id: FileId,

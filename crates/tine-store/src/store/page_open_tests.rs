@@ -1,11 +1,15 @@
 //! GH #623 BR3: a page open costs the parse of that page, whatever the graph
 //! is doing — loading, serving a launch checkpoint, or just after its file set
 //! changed — and an edit saved while the graph loads survives the load.
-use super::checkpoint::CheckpointWrite;
-use super::*;
-use crate::model::{GRAPH_LIST_CALLS, GRAPH_PREAMBLE_READS};
-use std::sync::mpsc;
-use std::time::Duration;
+use std::fs::{self, File};
+use std::path::Path;
+use std::sync::{mpsc, Arc};
+use std::time::{Duration, SystemTime};
+use tine_names::PageId;
+use tine_store::test_host_probes as probes;
+use tine_store::{
+    CheckpointWrite, Depth, EditKind, OpenOptions, PageRead, SaveBase, Store, WatchMode,
+};
 
 fn old() -> SystemTime {
     SystemTime::now() - Duration::from_secs(3600)
@@ -80,7 +84,7 @@ fn save_text(store: &std::sync::Arc<Store>, read: &PageRead, text: &str) {
     doc.blocks[0].raw = text.into();
     host_writer
         .save(
-            crate::EditKind::SaveBlock,
+            EditKind::SaveBlock,
             &read.id,
             SaveBase::Existing(read.rev.clone()),
             &doc,
@@ -112,17 +116,13 @@ fn a_page_open_after_the_file_set_changes_reads_no_other_file() {
     store.whole_graph().unwrap();
     // Today's journal, a created page, a sync delivery: the file set moves.
     fs::write(root.path().join("pages/Arrived.md"), "- new\n").unwrap();
-    store.refresh(crate::Depth::Stamps).unwrap();
-    GRAPH_LIST_CALLS.with(|calls| calls.set(0));
-    GRAPH_PREAMBLE_READS.with(|reads| reads.set(0));
+    store.refresh(Depth::Stamps).unwrap();
+    probes::reset_graph_list_and_preamble();
     let read = store.page(&PageId::from("pages/P7.md")).unwrap();
     assert_eq!(read.doc.blocks[0].raw, "page 7 [[P0]]");
     // Two reads are the target's own preamble (its listing entry, then the
     // cache's reconcile); before the fix this was every page in the graph.
-    let (walks, reads) = (
-        GRAPH_LIST_CALLS.with(|calls| calls.get()),
-        GRAPH_PREAMBLE_READS.with(|reads| reads.get()),
-    );
+    let (walks, reads) = (probes::graph_list_calls(), probes::graph_preamble_reads());
     assert!(
         walks == 0 && reads <= 2,
         "{walks} walks, {reads} preamble reads: GH #623 BR3 / I-12: a page open after a file-set change must not walk the graph \
@@ -244,14 +244,10 @@ fn provisional_journal_feed_opens_no_page_files_before_first_publication() {
     fs::write(&hold, "").unwrap();
     let store = open(root.path(), None);
     assert!(matches!(store.is_graph_ready(), Ok(false)));
-    GRAPH_LIST_CALLS.with(|calls| calls.set(0));
-    GRAPH_PREAMBLE_READS.with(|reads| reads.set(0));
+    probes::reset_graph_list_and_preamble();
     let day = tine_names::Day::from_ordinal(20261102).unwrap();
     let candidate = store.journal_feed_file(day);
-    let (walks, reads) = (
-        GRAPH_LIST_CALLS.with(|calls| calls.get()),
-        GRAPH_PREAMBLE_READS.with(|reads| reads.get()),
-    );
+    let (walks, reads) = (probes::graph_list_calls(), probes::graph_preamble_reads());
     fs::remove_file(&hold).unwrap();
     assert_eq!(candidate, Some(PageId::from("journals/2026_11_02.md")));
     assert!(

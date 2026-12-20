@@ -10,9 +10,9 @@
 use std::fs;
 use tine_store::Store;
 
-fn hosted<T>(store: &std::sync::Arc<Store>, run: impl FnOnce(&tine_store::PageHost) -> T) -> T {
+fn hosted<T>(store: &std::sync::Arc<Store>, run: impl FnOnce(&tine_pagehost::PageHost) -> T) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     run(&host)
 }
 

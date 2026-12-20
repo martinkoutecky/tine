@@ -910,7 +910,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
     assert!(matches!(
         {
             let app = tempfile::tempdir().unwrap();
-            let host = tine_store::PageHost::start_for_tests(&store, app.path()).unwrap();
+            let host = tine_pagehost::PageHost::start_for_tests(&store, app.path()).unwrap();
             host.apply(tx.plan().unwrap())
         },
         Ok(())
@@ -942,7 +942,7 @@ fn delete_page_moves_to_trash_recoverable() {
     assert_eq!(
         crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
             .expect("delete"),
-        (tine_store::PageOperation::Applied, Some(true))
+        (tine_pagehost::PageOperation::Applied, Some(true))
     );
 
     // Gone from pages/, no longer resolvable...
@@ -990,7 +990,7 @@ fn delete_page_errors_when_trash_path_is_file_and_keeps_page_cached() {
     let (deleted, published) =
         crate::test_fixture_io::delete(&store, "Doomed", PageKind::Page, Some("pages/Doomed.md"))
             .unwrap();
-    assert_eq!(deleted, tine_store::PageOperation::Pending);
+    assert_eq!(deleted, tine_pagehost::PageOperation::Pending);
     assert_ne!(published, Some(true), "a blocked trash must not publish");
     assert!(
         root.join("pages").join("Doomed.md").is_file(),

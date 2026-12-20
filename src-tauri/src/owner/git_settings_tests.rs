@@ -353,7 +353,7 @@ fn ignore_setup_refuses_a_root_symlink_to_an_outside_file() {
 /// under the deletion's message.
 #[test]
 fn a_stale_page_deletion_leaves_only_the_first_commit() {
-    use tine_store::PageOperation;
+    use tine_pagehost::PageOperation;
     let f = fixture(&[("pages/a.md", "- a\n")]);
     let _worker = test_hooks::configured_worker(
         &f.work,
@@ -385,7 +385,7 @@ fn a_stale_page_deletion_leaves_only_the_first_commit() {
 /// landing meanwhile is not committed under the deletion's message.
 #[test]
 fn a_read_only_or_unowned_page_deletion_leaves_only_the_first_commit() {
-    use tine_store::PageOperation;
+    use tine_pagehost::PageOperation;
     for outcome in [PageOperation::ReadOnly, PageOperation::NoOwnerLock] {
         let f = fixture(&[("pages/a.md", "- a\n")]);
         let _worker = test_hooks::configured_worker(

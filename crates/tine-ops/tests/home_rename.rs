@@ -17,10 +17,10 @@ use tine_store::{FaultPoint, Store};
 /// for it under its own app data, as the app's graph binding runs one.
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,
-    run: impl FnOnce(&tine_store::PageHost) -> T,
+    run: impl FnOnce(&tine_pagehost::PageHost) -> T,
 ) -> T {
     let app_data = tempfile::tempdir().unwrap();
-    let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
     run(&host)
 }
 
@@ -332,7 +332,7 @@ fn crash_home_rename_worker() {
     let Ok(root) = std::env::var("TINE_HOME_CRASH_ROOT") else {
         return;
     };
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     let store = open(Path::new(&root));
     match std::env::var("TINE_HOME_CRASH_POINT").unwrap().as_str() {
         "dst" => abort_before(Phase::PageRename, 0),
@@ -342,7 +342,7 @@ fn crash_home_rename_worker() {
         _ => unreachable!(),
     }
     let app_data = std::env::var("TINE_HOME_CRASH_APP_DATA").unwrap();
-    let host = tine_store::PageHost::start_for_tests(&store, Path::new(&app_data)).unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, Path::new(&app_data)).unwrap();
     let _ = pages::rename_or_merge_page(&store, &host, "Start", "Begin", None, None, &[]);
     panic!("I-2: home rename fault did not abort; exemplar pages::rename_page_expected");
 }
@@ -402,7 +402,7 @@ fn a_home_rename_killed_at_each_step_reopens_whole() {
             "I-2: home names a live page at {point}"
         );
         // Relaunch: the operation completes from its drafts.
-        let host = tine_store::PageHost::start_for_tests(&reopened, app_data.path()).unwrap();
+        let host = tine_pagehost::PageHost::start_for_tests(&reopened, app_data.path()).unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         while dir.join("pages/Start.md").exists()
             || fs::read_to_string(dir.join("pages/Ref.md")).unwrap() != "- see [[Begin]]\n"

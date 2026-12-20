@@ -16,7 +16,8 @@ use std::time::Duration;
 use tine_names::PageId;
 use tine_pagehost::conflicts;
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
-use tine_store::{FaultPoint, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{FaultPoint, Store};
 
 const CONFIG: &str = "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n";
 const WINNER: &str = "pages/Foo.md";
@@ -453,7 +454,7 @@ fn assert_unsaved_duplicate_day(
         &store,
         app_data.path(),
         "fold-unsaved",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         move |mail| tx.send(mail).unwrap(),
     )
@@ -649,7 +650,7 @@ fn crash_duplicate_day_fold_worker() {
     ) else {
         return;
     };
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     let store = open(Path::new(&root));
     let review = Fold::DuplicateDay.review(&store);
     abort_before(Phase::TrashMove, 0);
@@ -829,7 +830,7 @@ fn resolution_survives_relaunch(root: &Path, app_data: &Path) {
 #[test]
 fn a_resolution_whose_write_fails_keeps_both_the_markers_and_the_resolved_input() {
     let _integration_guard = crate::integration_lock();
-    use tine_store::host_faults::{fail, Phase};
+    use tine_pagehost::host_faults::{fail, Phase};
     let root = graph("markers-failed");
     fs::write(root.join(MARKED), MARKED_TEXT).unwrap();
     let app_data = tempfile::tempdir().unwrap();
@@ -859,7 +860,7 @@ fn crash_marker_resolution_worker() {
     ) else {
         return;
     };
-    use tine_store::host_faults::{abort_before, Phase};
+    use tine_pagehost::host_faults::{abort_before, Phase};
     let store = open(Path::new(&root));
     let review = marker_review(&store);
     match boundary.as_str() {

@@ -45,7 +45,7 @@ struct Candidate {
 }
 
 impl CompletionCache {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn retained_candidates(&self) -> usize {
         self.sessions
             .lock()

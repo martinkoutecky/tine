@@ -68,6 +68,7 @@ tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
 tine-interface = { path = "../tine-interface" }
 tine-ops = { path = "../tine-ops", features = ["test-faults"] }
+tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"] }
 tine-query = { path = "../tine-query" }
 tine-render = { path = ".", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }

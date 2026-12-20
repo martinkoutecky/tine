@@ -1,8 +1,6 @@
 //! Cost-model audit 2026-11-02 rows 1 and 2 (lane og-perf-names): a link edit
 //! changes the window's name answers only by what moved graph-wide, carried
 //! as a delta; `[[` completion answers from the resident name table.
-use crate::transaction::WriteEngine;
-use crate::{EditKind, InventoryScope, SaveBase, Store};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -11,6 +9,8 @@ use std::time::{Duration, Instant};
 use tine_names::PageId;
 use tine_names::PageKind;
 use tine_names::Row as InventoryEntry;
+use tine_store::transaction::WriteEngine;
+use tine_store::{EditKind, InventoryScope, SaveBase, Store};
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -26,7 +26,7 @@ fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
 }
 
 /// Open and make the window's first inventory read, as at every graph bind.
-fn open(root: &Path, options: crate::OpenOptions) -> Arc<Store> {
+fn open(root: &Path, options: tine_store::OpenOptions) -> Arc<Store> {
     let store = Arc::new(Store::open(root, options).unwrap().0);
     store.whole_graph().unwrap().inventory(InventoryScope::All);
     store
@@ -44,10 +44,9 @@ type Rows = Vec<(String, String, Vec<usize>)>;
 /// generation has none), and the rows of a fresh build from its pages.
 fn table_rows(store: &Store) -> (Option<Rows>, Rows) {
     let view = store.whole_graph().unwrap();
-    let rows = crate::model::ReadSnapshot::referenced_name_rows;
     (
-        view.graph.referenced_name_table_built().map(rows),
-        rows(&view.graph.referenced_name_table_fresh()),
+        tine_store::test_host_probes::view_referenced_name_rows_built(&view),
+        tine_store::test_host_probes::view_referenced_name_rows_fresh(&view),
     )
 }
 
@@ -84,17 +83,13 @@ fn assert_fresh(root: &Path, store: Arc<Store>, what: &str, restart: bool) -> Ar
     let (patched, fresh) = table_rows(&store);
     let patched = patched.unwrap_or_else(|| panic!("{what}: the table was dropped, not patched"));
     assert_eq!(patched, fresh, "patched table after {what}");
-    store
-        .whole_graph()
-        .unwrap()
-        .graph
-        .assert_day_support_fresh();
+    tine_store::test_host_probes::view_assert_day_support_fresh(&store.whole_graph().unwrap());
     let live = inventory(&store);
-    let walk: BTreeMap<String, String> = store
-        .whole_graph()
-        .unwrap()
-        .graph
-        .referenced_page_names_for_editor_walk(None)
+    let walk: BTreeMap<String, String> =
+        tine_store::test_host_probes::view_referenced_page_names_for_editor_walk(
+            &store.whole_graph().unwrap(),
+            None,
+        )
         .into_iter()
         .map(|name| (tine_names::page_key(&name).into_string(), name))
         .collect();
@@ -136,7 +131,7 @@ fn assert_fresh(root: &Path, store: Arc<Store>, what: &str, restart: bool) -> Ar
 fn settle(store: &Store, what: &str, done: impl Fn(&Store) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         if done(store) {
             return;
         }
@@ -320,16 +315,16 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
             );
             let answer = view
                 .query_ir(
-                    crate::IrRequest::Run {
+                    tine_store::IrRequest::Run {
                         query: &query,
                         view: &settings,
                         context: &Default::default(),
                     },
-                    &crate::Cancel::default(),
+                    &tine_store::Cancel::default(),
                 )
                 .unwrap()
                 .unwrap();
-            let crate::IrAnswer::Result(result) = answer else {
+            let tine_store::IrAnswer::Result(result) = answer else {
                 panic!("page result")
             };
             let tine_core::query::QueryRows::Page { pages } = result.rows else {
@@ -387,11 +382,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
     assert_patch(&store, "pages/Child.md", "[[Oct 22nd, 2026]]");
     assert_patch(&store, "pages/Notes.md", "[[Ordinary]]");
     check(&store, "X 2026_22_10", false);
-    store
-        .whole_graph()
-        .unwrap()
-        .graph
-        .assert_day_support_fresh();
+    tine_store::test_host_probes::view_assert_day_support_fresh(&store.whole_graph().unwrap());
     assert_patch(&store, "pages/Notes.md", "[[22.10.2026]]");
     assert_patch(&store, "pages/Notes.md", "[[22.10.2026]] [[23.10.2026]]");
     check(&store, "X 2026_23_10", false);
@@ -426,7 +417,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
     tx.trash(
         &journal.file(),
         store.page(&journal).unwrap().rev,
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     apply_plan(&store, tx);
     check(&store, "X 2026_22_10", false);
@@ -494,8 +485,8 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
                 vec!["Notes"]
             }
         );
-        let crate::QueryResult::Simple(groups) = view
-            .query("[[2026-10-23]]", crate::QueryDialect::Simple)
+        let tine_store::QueryResult::Simple(groups) = view
+            .query("[[2026-10-23]]", tine_store::QueryDialect::Simple)
             .unwrap()
         else {
             panic!("block query")
@@ -513,8 +504,8 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
             );
         }
         // Every spelling of the day is the same day.
-        let crate::QueryResult::Simple(literal) = view
-            .query("[[2026_10_23]]", crate::QueryDialect::Simple)
+        let tine_store::QueryResult::Simple(literal) = view
+            .query("[[2026_10_23]]", tine_store::QueryDialect::Simple)
             .unwrap()
         else {
             panic!("title reference query")
@@ -639,14 +630,12 @@ fn assert_patch_edit(
     // The new generation inherited the table by patch (no rebuild), and the
     // patch equals a fresh build.
     let view = store.whole_graph().unwrap();
-    view.graph.assert_day_support_fresh();
-    let patched = view
-        .graph
-        .referenced_name_table_built()
+    tine_store::test_host_probes::view_assert_day_support_fresh(&view);
+    let patched = tine_store::test_host_probes::view_referenced_name_rows_built(&view)
         .expect("inherited, not rebuilt");
     assert_eq!(
-        crate::model::ReadSnapshot::referenced_name_rows(patched),
-        crate::model::ReadSnapshot::referenced_name_rows(&view.graph.referenced_name_table_fresh()),
+        patched,
+        tine_store::test_host_probes::view_referenced_name_rows_fresh(&view),
         "patched table after {raw:?}"
     );
     let after = inventory(store);
@@ -784,7 +773,7 @@ fn namespace_parents_are_listed_pages() {
     );
     // The answer page queries and All Pages' counts read lists them too.
     let view = store.whole_graph().unwrap();
-    let mut names = view.graph.reference_only_page_names();
+    let mut names = tine_store::test_host_probes::view_reference_only_page_names(&view);
     names.sort_unstable();
     assert_eq!(
         names,
@@ -880,9 +869,9 @@ fn a_namespaced_edit_reads_the_parent_entry_without_walking_its_children() {
         let (_dir, store) = fixture(&files);
         let block = store.page(&PageId::from("pages/A.md")).unwrap().doc.blocks[0].clone();
         let measured = |edit: &dyn Fn(&Arc<Store>)| {
-            crate::model::namespace_parents::take_seed_visits("hehio");
+            tine_store::test_host_probes::take_seed_visits("hehio");
             edit(&store);
-            crate::model::namespace_parents::take_seed_visits("hehio")
+            tine_store::test_host_probes::take_seed_visits("hehio")
         };
         let counts = vec![
             measured(&|store| {
@@ -994,25 +983,11 @@ fn the_resident_parent_answer_equals_the_walk_over_random_graphs() {
         let (dir, store) = fixture(&borrowed);
         for step in 0..6 {
             let view = store.whole_graph().unwrap();
-            let graph = &view.graph;
-            let table = graph.referenced_name_table();
-            let mut keys: std::collections::BTreeSet<String> =
-                graph.namespace_seeds(table).into_keys().collect();
-            for parent in PARENTS {
-                for (_, key) in
-                    crate::model::namespace_parents::parent_prefixes(&format!("{parent}/a"))
-                {
-                    keys.insert(key);
-                }
-            }
-            keys.insert("missing".into());
-            for key in &keys {
-                assert_eq!(
-                    graph.resident_namespace_seed(key),
-                    Some(graph.namespace_seed(table, key)),
-                    "round {round} step {step} key {key:?}: {files:?}"
-                );
-            }
+            tine_store::test_host_probes::view_assert_resident_namespace_seeds(
+                &view,
+                &PARENTS,
+                &format!("round {round} step {step}: {files:?}"),
+            );
             drop(view);
             // An external edit to a random file: blank, text, or new references.
             let pick = next(files.len());
@@ -1030,7 +1005,7 @@ fn the_resident_parent_answer_equals_the_walk_over_random_graphs() {
             };
             files[pick].1 = content;
             fs::write(dir.path().join(&files[pick].0), &files[pick].1).unwrap();
-            store.refresh(crate::Depth::Stamps).unwrap();
+            store.refresh(tine_store::Depth::Stamps).unwrap();
             crate::test_host_writer::HostWriter::for_store(&store).settle();
         }
         store.close();
@@ -1117,7 +1092,7 @@ fn a_page_created_or_renamed_still_refetches() {
     store.close();
 }
 
-fn apply_plan(store: &Arc<Store>, tx: crate::transaction::PagePlan<'_>) {
+fn apply_plan(store: &Arc<Store>, tx: tine_store::transaction::PagePlan<'_>) {
     crate::test_host_writer::HostWriter::for_store(store)
         .apply(tx.plan().expect("planned"))
         .expect("applied");
@@ -1146,13 +1121,19 @@ fn the_table_stays_fresh_when_pages_leave_move_or_turn_unreadable() {
     // Own delete of the page whose slot spells "Shared".
     let a = PageId::from("pages/A.md");
     let mut tx = store.page_plan(Some(EditKind::DeletePage));
-    tx.trash(&a.file(), store.page(&a).unwrap().rev, crate::TrashIf::Any);
+    tx.trash(
+        &a.file(),
+        store.page(&a).unwrap().rev,
+        tine_store::TrashIf::Any,
+    );
     apply_plan(&store, tx);
     assert!(!names(&store).contains(&"Only A".to_owned()));
     let store = assert_fresh(root, store, "own delete", true);
     // Own rename: the page's names move to another slot.
     let b = PageId::from("pages/B.md");
-    let dest = store.file_id(crate::Area::Pages, "Renamed B.md").unwrap();
+    let dest = store
+        .file_id(tine_store::Area::Pages, "Renamed B.md")
+        .unwrap();
     let mut tx = store.page_plan(Some(EditKind::RenamePage));
     tx.move_file(&b.file(), store.page(&b).unwrap().rev, &dest, None);
     apply_plan(&store, tx);
@@ -1221,8 +1202,8 @@ fn the_table_after_a_checkpoint_launch_equals_the_one_before() {
             .unwrap();
     }
     let cp = dir.path().join("launch.bin");
-    let options = || crate::OpenOptions {
-        watch: crate::WatchMode::Poll,
+    let options = || tine_store::OpenOptions {
+        watch: tine_store::WatchMode::Poll,
         launch_checkpoint: Some(cp.clone()),
         ..Default::default()
     };
@@ -1233,7 +1214,7 @@ fn the_table_after_a_checkpoint_launch_equals_the_one_before() {
     let names_before = inventory(&store);
     assert!(matches!(
         store.write_checkpoint_now(),
-        Some(crate::CheckpointWrite::Written { .. })
+        Some(tine_store::CheckpointWrite::Written { .. })
     ));
     store.close();
     drop(store);
@@ -1244,11 +1225,11 @@ fn the_table_after_a_checkpoint_launch_equals_the_one_before() {
         "loaded"
     );
     assert!(
-        launched.graph.referenced_name_table_built().is_some(),
+        tine_store::test_host_probes::view_referenced_name_rows_built(&launched).is_some(),
         "availability publication holds the shared spelling table"
     );
     assert!(
-        launched.graph.alias_list_built(),
+        tine_store::test_host_probes::view_alias_list_built(&launched),
         "the launch generation holds the alias relation"
     );
     drop(launched);
@@ -1281,12 +1262,15 @@ fn every_published_generation_already_holds_the_alias_relation() {
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let held = |what: &str| {
         let view = store.whole_graph().unwrap();
-        assert!(view.graph.alias_list_built(), "{what}: no alias relation");
+        assert!(
+            tine_store::test_host_probes::view_alias_list_built(&view),
+            "{what}: no alias relation"
+        );
         view
     };
     let view = held("open");
     view.complete_page_names("Sh", 20, None, false, None);
-    assert!(view.graph.referenced_name_table_built().is_some());
+    assert!(tine_store::test_host_probes::view_referenced_name_rows_built(&view).is_some());
     drop(view);
     // The table rides on, and every later generation has the relation
     // before a delta reads it: the saves are deltas, not refetches.
@@ -1332,17 +1316,8 @@ fn bracket_completion_reads_the_resident_table_not_every_page() {
         .collect();
     let (_dir, store) = fixture(&files);
     let view = store.whole_graph().unwrap();
-    let id = view
-        .graph
-        .pages
-        .iter()
-        .find(|(entry, _)| entry.name == "Editing")
-        .unwrap()
-        .1
-        .roots[0]
-        .uuid
-        .to_string();
-    crate::model::referenced_names::take_page_probes();
+    let id = tine_store::test_host_probes::view_first_block_uuid(&view, "Editing");
+    tine_store::test_host_probes::take_page_probes();
     for (k, typed) in ["Ty", "Typ", "Type"].into_iter().enumerate() {
         let hits = view.complete_page_names(
             typed,
@@ -1368,7 +1343,7 @@ fn bracket_completion_reads_the_resident_table_not_every_page() {
                 .any(|(entry, _)| entry.name == "Baseline Only"));
         }
     }
-    let probes = crate::model::referenced_names::take_page_probes();
+    let probes = tine_store::test_host_probes::take_page_probes();
     assert!(
         probes <= 4,
         "pages visited by 4 completions: {probes} (old code: every page per call)"
@@ -1381,13 +1356,11 @@ fn bracket_completion_reads_the_resident_table_not_every_page() {
         Some(("Twin", "no-such-block", "")),
         Some(("Missing Page", id.as_str(), "[[x]]")),
     ] {
-        let mut table: Vec<String> = view
-            .graph
-            .referenced_names_for_completion(baseline)
-            .into_iter()
-            .map(|name| name.into_owned())
-            .collect();
-        let mut walk = view.graph.referenced_page_names_for_editor_walk(baseline);
+        let mut table =
+            tine_store::test_host_probes::view_referenced_names_for_completion(&view, baseline);
+        let mut walk = tine_store::test_host_probes::view_referenced_page_names_for_editor_walk(
+            &view, baseline,
+        );
         table.sort();
         walk.sort();
         assert_eq!(table, walk, "{baseline:?}");
@@ -1422,10 +1395,10 @@ fn property_completion_splits_keys_from_one_keys_values() {
             values.into_iter().map(String::from).collect::<Vec<_>>(),
         )
     });
-    let walks = || crate::query::PROPERTY_FACET_PAGE_WALKS.with(|walks| walks.replace(0));
+    let walks = tine_store::test_host_probes::take_property_facet_page_walks;
     walks();
     let facets = |policy| view.property_facets(policy);
-    let keys = facets(crate::FacetPolicy::CompletionKeys);
+    let keys = facets(tine_store::FacetPolicy::CompletionKeys);
     assert_eq!(
         keys,
         full.iter()
@@ -1435,11 +1408,14 @@ fn property_completion_splits_keys_from_one_keys_values() {
     assert_eq!(walks(), 2, "one walk over the two pages");
     for row in &full {
         assert_eq!(
-            facets(crate::FacetPolicy::CompletionValues(row.0.clone())),
+            facets(tine_store::FacetPolicy::CompletionValues(row.0.clone())),
             [row.clone()]
         );
     }
-    assert!(facets(crate::FacetPolicy::CompletionValues("no-such-key".into())).is_empty());
+    assert!(facets(tine_store::FacetPolicy::CompletionValues(
+        "no-such-key".into()
+    ))
+    .is_empty());
     store.close();
 }
 
@@ -1458,22 +1434,8 @@ fn names_table_resident_probe() {
         .unwrap()
         .0;
     let view = store.whole_graph().unwrap();
-    let table = view.graph.referenced_name_table();
-    let round = |bytes: usize| bytes.div_ceil(16) * 16;
-    let (mut keys, mut slots, mut bytes) = (0usize, 0usize, 0usize);
-    for (key, referrers) in table.iter() {
-        keys += 1;
-        let members = referrers.slots().count();
-        slots += members;
-        bytes += round(16 + 40)
-            + round(
-                16 + std::mem::size_of::<(String, crate::model::referenced_names::KeyReferrers)>(),
-            )
-            + round(key.len())
-            + round(referrers.spelling.len())
-            + members * (round(16 + 40) + round(16 + 8));
-    }
-    let pages = view.graph.pages.len();
+    let (pages, keys, slots, bytes) =
+        tine_store::test_host_probes::view_referenced_name_table_stats(&view);
     println!(
         "names table: pages={pages} keys={keys} referrer_slots={slots} bytes={bytes} bytes_per_page={:.1}",
         bytes as f64 / pages as f64
@@ -1636,7 +1598,7 @@ fn relative_and_url_names_make_no_namespace_parents() {
         ]
     );
     let view = store.whole_graph().unwrap();
-    let mut names = view.graph.reference_only_page_names();
+    let mut names = tine_store::test_host_probes::view_reference_only_page_names(&view);
     names.sort_unstable();
     assert_eq!(names, ["../x/y", "./x", "a", "a/b", "https://a.b/c"]);
     // Linked References: `[[./x]]` is no reference to the page named `.`,
@@ -1716,16 +1678,7 @@ fn bracket_completion_offers_namespace_parents() {
     // The editor baseline: `Draft` exists only because the editing block's
     // autosaved draft names `Draft/Chapter`; its baseline lacks the name,
     // so the draft supplies no parent there.
-    let id = view
-        .graph
-        .pages
-        .iter()
-        .find(|(entry, _)| entry.name == "Editing")
-        .unwrap()
-        .1
-        .roots[0]
-        .uuid
-        .to_string();
+    let id = tine_store::test_host_probes::view_first_block_uuid(&view, "Editing");
     assert_eq!(once(&rows("Draft", None), "Draft"), 1);
     assert_eq!(once(&rows("Draft", Some(("Editing", &id, ""))), "Draft"), 0);
     assert_eq!(
@@ -1941,7 +1894,7 @@ fn slash_day_parents_follow_the_displayed_title_and_month_rename() {
     tx.trash(
         &month.file(),
         store.page(&month).unwrap().rev,
-        crate::TrashIf::Any,
+        tine_store::TrashIf::Any,
     );
     apply_plan(&store, tx);
     let view = store.whole_graph().unwrap();

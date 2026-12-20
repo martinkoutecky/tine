@@ -8,10 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use tine_graph_features::search::SearchLanes;
 use tine_names::{PageId, PageKind};
-use tine_store::{
-    ApplyRefusal, Cancel, DraftOwnership, EditKind, LoadError, PageHost, PageOperation, Store,
-    WholeGraph,
-};
+use tine_pagehost::{ApplyRefusal, DraftOwnership, PageHost, PageOperation};
+use tine_store::{Cancel, EditKind, LoadError, Store, WholeGraph};
 
 const BUSY: &str = "Tine is still finishing another change to these pages. Try again in a moment.";
 const UNSAVED: &str = "Save or discard them in the app, then try again.";

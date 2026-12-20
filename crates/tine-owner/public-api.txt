@@ -142,7 +142,7 @@ pub const tine_owner::git_autocommit::SAMPLE_PATHS: [&str; 6]
 pub const tine_owner::git_autocommit::SETTINGS_KEY: &str
 pub const tine_owner::git_autocommit::UNTRACK_MESSAGE: &str
 pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::marker::Sync
-pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_store::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_store::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
+pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_store::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_pagehost::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
 pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
@@ -497,7 +497,7 @@ pub fn tine_owner::lease::Lease::gate(&self) -> &alloc::sync::Arc<tine_owner::en
 pub fn tine_owner::lease::Lease::has_endpoint(&self) -> bool
 pub fn tine_owner::lease::claim(&std::path::Path, &str) -> tine_owner::lease::Claim
 pub fn tine_owner::lease::claim_for_app(&std::path::Path, tine_owner::wire::Drafts, core::time::Duration, impl core::ops::function::FnMut(&str), impl core::ops::function::FnMut(&tine_owner::OwnerError)) -> core::result::Result<core::option::Option<tine_owner::lease::Claimed>, alloc::string::String>
-pub fn tine_owner::lease::draft_ownership(core::option::Option<&tine_owner::lease::Claimed>) -> tine_store::page_host::binding::DraftOwnership
+pub fn tine_owner::lease::draft_ownership(core::option::Option<&tine_owner::lease::Claimed>) -> tine_pagehost::page_host::binding::DraftOwnership
 pub fn tine_owner::lease::hello(&std::path::Path, &str) -> tine_owner::wire::Hello
 pub mod tine_owner::lock
 pub struct tine_owner::lock::OwnerLock
@@ -634,7 +634,7 @@ pub fn tine_owner::serve::ServeBinding::cancel_background(&self)
 pub fn tine_owner::serve::ServeBinding::start_background(&alloc::sync::Arc<Self>, &std::path::Path) -> core::option::Option<std::thread::join_handle::JoinHandle<()>>
 pub fn tine_owner::serve::ServeBinding::stop_host_pass(&self, &mut core::time::Duration) -> core::option::Option<core::time::Duration>
 pub fn tine_owner::serve::bound_log(&std::fs::File, u64)
-pub fn tine_owner::serve::serve_graph<B: tine_owner::serve::ServeBinding>(&std::path::Path, impl core::ops::function::FnOnce(&std::path::Path, tine_store::page_host::binding::DraftOwnership) -> core::result::Result<(alloc::sync::Arc<B>, std::path::PathBuf, tine_owner::wire::Drafts), alloc::string::String>) -> core::result::Result<(), tine_owner::serve::ServeFailure>
+pub fn tine_owner::serve::serve_graph<B: tine_owner::serve::ServeBinding>(&std::path::Path, impl core::ops::function::FnOnce(&std::path::Path, tine_pagehost::page_host::binding::DraftOwnership) -> core::result::Result<(alloc::sync::Arc<B>, std::path::PathBuf, tine_owner::wire::Drafts), alloc::string::String>) -> core::result::Result<(), tine_owner::serve::ServeFailure>
 pub fn tine_owner::serve::serve_until_stop<B: tine_owner::serve::ServeBinding>(&alloc::sync::Arc<B>, &tine_owner::endpoint::Gate, tine_owner::lease::Lease, std::sync::mpsc::Receiver<tine_owner::endpoint::Stop>, core::time::Duration, &std::path::Path)
 pub mod tine_owner::terminal
 pub struct tine_owner::terminal::Target
@@ -714,7 +714,7 @@ pub fn tine_owner::verbs::Binding::current_page(&self) -> core::result::Result<s
 pub fn tine_owner::verbs::Binding::export_bundle(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<u8>)>
 pub fn tine_owner::verbs::Binding::flush_window(&self, core::option::Option<&str>) -> core::option::Option<tine_owner::write::Flushed>
 pub fn tine_owner::verbs::Binding::git_environment(&self) -> &'static tine_owner::git_autocommit::GitEnvironment
-pub fn tine_owner::verbs::Binding::host_read(&self, &tine_names::identity::PageId) -> core::option::Option<core::result::Result<tine_store::page_host::binding::read::HostRead, tine_store::page_host::binding::read::HostReadError>>
+pub fn tine_owner::verbs::Binding::host_read(&self, &tine_names::identity::PageId) -> core::option::Option<core::result::Result<tine_pagehost::page_host::binding::read::HostRead, tine_pagehost::page_host::binding::read::HostReadError>>
 pub fn tine_owner::verbs::Binding::log(&self) -> tine_owner::verbs::Log
 pub fn tine_owner::verbs::Binding::query_run<T>(&self, impl core::ops::function::FnOnce(&tine_store::store::Cancel) -> T) -> T
 pub fn tine_owner::verbs::Binding::renamed(&self, &str, &str, core::option::Option<&str>, tine_names::identity::PageKind, &tine_ops::pages::rename_report::RenameReport)
@@ -724,7 +724,7 @@ pub fn tine_owner::verbs::Binding::shell_text(&self, &'static str) -> &'static s
 pub fn tine_owner::verbs::Binding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration
 pub fn tine_owner::verbs::Binding::view(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
-pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_store::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>
+pub fn tine_owner::verbs::Binding::with_host<T>(&self, impl core::ops::function::FnOnce(&tine_pagehost::page_host::binding::PageHost) -> T) -> core::result::Result<T, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::answer_owner_verb(&impl tine_owner::verbs::Binding, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::verbs::internal(tine_owner::verbs::Log, tine_owner::verbs::Diag, impl core::convert::Into<alloc::string::String>) -> tine_owner::wire::ErrorBody
 pub type tine_owner::verbs::Log = fn(&'static str, &str)
@@ -855,7 +855,7 @@ pub tine_owner::write::Planned::changed: alloc::vec::Vec<alloc::vec::Vec<usize>>
 pub tine_owner::write::Planned::doc: tine_core::model::PageDto
 pub const tine_owner::write::REPLY_HANDLES: usize
 pub const tine_owner::write::TURN_WAIT: core::time::Duration
-pub fn tine_owner::write::apply_refused(tine_store::page_host::binding::apply::ApplyRefusal, &tine_names::identity::PageId) -> tine_owner::wire::ErrorBody
+pub fn tine_owner::write::apply_refused(tine_pagehost::page_host::binding::apply::ApplyRefusal, &tine_names::identity::PageId) -> tine_owner::wire::ErrorBody
 pub fn tine_owner::write::graph_turn(&impl tine_owner::verbs::Binding) -> core::result::Result<tine_owner::write::PageTurn<'static>, tine_owner::wire::ErrorBody>
 pub fn tine_owner::write::page_properties_refusal(&impl tine_owner::verbs::Binding, &str) -> alloc::string::String
 pub fn tine_owner::write::page_turn(&impl tine_owner::verbs::Binding, &tine_names::identity::PageId) -> core::result::Result<tine_owner::write::PageTurn<'static>, tine_owner::wire::ErrorBody>

@@ -61,7 +61,7 @@ mod tests {
     use std::sync::Arc;
 
     fn save(
-        store: &Arc<crate::Store>,
+        store: &Arc<tine_store::Store>,
         path: &str,
         edit: impl FnOnce(&mut tine_core::PageDto),
     ) -> serde_json::Value {
@@ -71,9 +71,9 @@ mod tests {
         edit(&mut read.doc);
         crate::test_host_writer::HostWriter::start(store)
             .save(
-                crate::EditKind::ReplacePage,
+                tine_store::EditKind::ReplacePage,
                 &id,
-                crate::SaveBase::Existing(read.rev),
+                tine_store::SaveBase::Existing(read.rev),
                 &read.doc,
             )
             .unwrap();
@@ -85,7 +85,7 @@ mod tests {
         serde_json::to_value(change).unwrap()
     }
 
-    fn fixture(extra: usize, source_blocks: usize) -> (tempfile::TempDir, Arc<crate::Store>) {
+    fn fixture(extra: usize, source_blocks: usize) -> (tempfile::TempDir, Arc<tine_store::Store>) {
         let root = tempfile::tempdir().unwrap();
         for name in ["pages", "journals", "logseq"] {
             std::fs::create_dir(root.path().join(name)).unwrap();
@@ -122,7 +122,7 @@ mod tests {
                 .unwrap();
         }
         let store = Arc::new(
-            crate::Store::open(root.path(), Default::default())
+            tine_store::Store::open(root.path(), Default::default())
                 .unwrap()
                 .0,
         );
@@ -133,6 +133,7 @@ mod tests {
 
     #[test]
     fn publications_patch_one_stamp_and_only_affected_counts() {
+        use tine_store::test_host_probes as probes;
         let mut metric_sizes = Vec::new();
         for source_blocks in [1, 60] {
             let (root, store) = fixture(100, source_blocks);
@@ -148,13 +149,10 @@ mod tests {
             metric_sizes.push(metric_bytes);
             eprintln!("Unit cost: source_blocks={source_blocks} metric_bytes={metric_bytes} publication_bytes={} graph_file_bytes={}", serde_json::to_vec(&body).unwrap().len(), std::fs::metadata(root.path().join("pages/Source.md")).unwrap().len());
             let view = store.whole_graph().unwrap();
-            let work = view.graph.resident_backlink_memberships().unwrap();
-            assert_eq!((work.full_builds, work.source_visits), (0, 1));
-            assert_eq!(
-                work.snapshot_reads
-                    .load(std::sync::atomic::Ordering::Relaxed),
-                0
-            );
+            let (full_builds, source_visits, snapshot_reads) =
+                probes::view_backlink_membership_work(&view).unwrap();
+            assert_eq!((full_builds, source_visits), (0, 1));
+            assert_eq!(snapshot_reads, 0);
             let reference = save(&store, "pages/Source.md", |page| {
                 page.blocks[0].raw = "plain [[Other]]".to_owned()
             });
@@ -164,13 +162,10 @@ mod tests {
                 serde_json::json!([["pages/Other.md", 1], ["pages/Target.md", 0]])
             );
             let view = store.whole_graph().unwrap();
-            let work = view.graph.resident_backlink_memberships().unwrap();
-            assert_eq!((work.full_builds, work.source_visits), (0, 1));
-            assert_eq!(
-                work.snapshot_reads
-                    .load(std::sync::atomic::Ordering::Relaxed),
-                0
-            );
+            let (full_builds, source_visits, snapshot_reads) =
+                probes::view_backlink_membership_work(&view).unwrap();
+            assert_eq!((full_builds, source_visits), (0, 1));
+            assert_eq!(snapshot_reads, 0);
             assert_eq!(
                 held.page_backlink_counts()
                     .0
@@ -196,7 +191,7 @@ mod tests {
         std::fs::create_dir(root.path().join("pages")).unwrap();
         std::fs::write(root.path().join("pages/Space%2FChild.md"), "- text\n").unwrap();
         let store = Arc::new(
-            crate::Store::open(root.path(), Default::default())
+            tine_store::Store::open(root.path(), Default::default())
                 .unwrap()
                 .0,
         );
@@ -214,19 +209,20 @@ mod tests {
 
     #[test]
     fn a_panel_only_owner_leaves_the_unopened_metric_seed_lazy() {
+        use tine_store::test_host_probes as probes;
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir(root.path().join("pages")).unwrap();
         std::fs::write(root.path().join("pages/Target.md"), "- target\n").unwrap();
         std::fs::write(root.path().join("pages/Source.md"), "- [[Target]]\n").unwrap();
         let store = Arc::new(
-            crate::Store::open(root.path(), Default::default())
+            tine_store::Store::open(root.path(), Default::default())
                 .unwrap()
                 .0,
         );
         store.stop_watcher_for_tests();
         let view = store.whole_graph().unwrap();
         assert_eq!(view.backlinks("Target").unwrap()[0].blocks.len(), 1);
-        assert!(!view.graph.day_support_built());
+        assert!(!probes::view_day_support_built(&view));
         let wire = save(&store, "pages/Source.md", |page| {
             page.blocks[0].raw = "plain [[Target]]".to_owned()
         });
@@ -234,7 +230,9 @@ mod tests {
             wire["pageBacklinkCounts"].is_null(),
             "a pre-seed publication asks an in-flight old seed to retry"
         );
-        assert!(!store.whole_graph().unwrap().graph.day_support_built());
+        assert!(!probes::view_day_support_built(
+            &store.whole_graph().unwrap()
+        ));
     }
 
     #[test]
@@ -260,20 +258,18 @@ mod tests {
         assert_eq!(groups.iter().map(|g| g.blocks.len()).sum::<usize>(), 1);
     }
 
-    fn assert_membership_fresh(store: &crate::Store) {
+    fn assert_membership_fresh(store: &tine_store::Store) {
+        use tine_store::test_host_probes as probes;
         let view = store.whole_graph().unwrap();
-        assert_eq!(
-            view.graph.scan_all_backlink_memberships().scan_all_counts(),
-            view.graph.fresh_backlink_counts()
-        );
+        assert!(probes::view_scan_all_equals_fresh_backlink_counts(&view));
         let (files, references) = view.page_backlink_counts();
+        let entries = probes::view_list_entries(&view);
         for (path, count) in files {
-            let name = view
-                .list
+            let name = entries
                 .iter()
-                .find(|entry| entry.rel_path_str() == path)
+                .find(|(_, rel, _, _)| rel.as_ref().map(|r| r.as_str()) == Some(path.as_str()))
                 .unwrap()
-                .name
+                .3
                 .clone();
             assert_eq!(
                 count,
@@ -328,17 +324,17 @@ mod tests {
         assert_membership_fresh(&store);
         // File creation/removal moves a fileless count to/from its file row.
         std::fs::write(root.path().join("pages/Twin.md"), "- twin\n").unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         assert_membership_fresh(&store);
         std::fs::remove_file(root.path().join("pages/Twin.md")).unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         assert_membership_fresh(&store);
         std::fs::write(
             root.path().join("logseq/config.edn"),
             "{:journal/page-title-format \"yyyy-MM-dd\"}",
         )
         .unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         assert_membership_fresh(&store);
         save(&store, "pages/Source.md", |page| {
             page.blocks[0].raw = "no references".to_owned()
@@ -426,7 +422,7 @@ mod tests {
             ),
         );
         let store = Arc::new(
-            crate::Store::open(root.path(), Default::default())
+            tine_store::Store::open(root.path(), Default::default())
                 .unwrap()
                 .0,
         );
@@ -541,11 +537,12 @@ mod tests {
     /// opening no panel is registered for builds nothing either.
     #[test]
     fn one_membership_build_serves_the_panel_and_the_counts() {
+        use tine_store::test_host_probes as probes;
         let (_root, store) = fixture(100, 60);
         let view = store.whole_graph().unwrap();
-        let work = view.graph.resident_backlink_memberships().unwrap();
-        assert_eq!(work.full_builds, 1, "the fixture's counts read built it");
-        assert_eq!(work.source_visits, view.graph.pages.len());
+        let (full_builds, source_visits, _) = probes::view_backlink_membership_work(&view).unwrap();
+        assert_eq!(full_builds, 1, "the fixture's counts read built it");
+        assert_eq!(source_visits, probes::view_pages_len(&view));
         tine_core::reference_occurrences::reset_occurrence_constructions();
         let groups = view.backlinks("Target").unwrap();
         assert_eq!(
@@ -553,17 +550,17 @@ mod tests {
             1,
             "Source's one block; Target's own block is excluded"
         );
-        let work = view.graph.resident_backlink_memberships().unwrap();
-        assert_eq!(work.full_builds, 1, "the panel reuses the counts' build");
+        let (full_builds, _, _) = probes::view_backlink_membership_work(&view).unwrap();
+        assert_eq!(full_builds, 1, "the panel reuses the counts' build");
         assert_eq!(
             tine_core::reference_occurrences::occurrence_constructions(),
             2,
             "evidence for the listed block's two names only"
         );
         let _ = view.backlinks("never named");
-        assert_eq!(work.full_builds, 1, "nothing reached, nothing built");
+        assert_eq!(full_builds, 1, "nothing reached, nothing built");
         let _ = view.page_backlink_counts();
-        assert_eq!(work.full_builds, 1);
+        assert_eq!(full_builds, 1);
     }
 
     /// UI-CM-ALLPAGES-COUNT-ZERO-FOR-ALIAS-GROUP (batch 5 regression): every
@@ -829,31 +826,38 @@ mod tests {
     /// for an outside edit and for an in-app save alike.
     #[test]
     fn an_edit_after_the_counts_read_patches_without_a_graph_wide_name_index() {
+        use tine_store::test_host_probes as probes;
         let (root, store) = fixture(100, 1);
         let held = store.whole_graph().unwrap();
-        assert!(held.graph.day_support_built(), "the counts read built it");
+        assert!(
+            probes::view_day_support_built(&held),
+            "the counts read built it"
+        );
         std::fs::write(
             root.path().join("pages/Source.md"),
             "- [[Target]] [[Twin]]\n- outside [[Other]] [[Fresh name]]\n",
         )
         .unwrap();
-        store.refresh(crate::Depth::Stamps).unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         let outside = store.whole_graph().unwrap();
-        assert!(outside.graph.day_support_built(), "carried, not dropped");
+        assert!(
+            probes::view_day_support_built(&outside),
+            "carried, not dropped"
+        );
         save(&store, "pages/Source.md", |page| {
             page.blocks[0].raw = "plain [[Target]] [[Another name]]".to_owned()
         });
         let saved = store.whole_graph().unwrap();
-        assert!(saved.graph.day_support_built());
+        assert!(probes::view_day_support_built(&saved));
         for (label, view) in [("held", &held), ("outside", &outside), ("saved", &saved)] {
             assert!(
-                !view.graph.referenced_name_index_built(),
+                !probes::view_referenced_name_index_built(view),
                 "{label}: no graph-wide referenced-name index"
             );
         }
         // The patched counts equal a fresh store's on the same files.
         let patched = saved.page_backlink_counts();
-        let (fresh, _, _) = crate::Store::open(root.path(), Default::default()).unwrap();
+        let (fresh, _, _) = tine_store::Store::open(root.path(), Default::default()).unwrap();
         fresh.stop_watcher_for_tests();
         assert_eq!(patched, fresh.whole_graph().unwrap().page_backlink_counts());
         let references: Vec<&str> = patched.1.iter().map(|(name, _)| name.as_str()).collect();

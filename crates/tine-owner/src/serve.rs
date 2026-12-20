@@ -89,7 +89,7 @@ impl std::fmt::Display for ServeFailure {
 /// Run the owner of `graph` until it yields or idles out.
 pub fn serve_graph<B: ServeBinding>(
     graph: &Path,
-    open: impl FnOnce(&Path, tine_store::DraftOwnership) -> Result<(Arc<B>, PathBuf, Drafts), String>,
+    open: impl FnOnce(&Path, tine_pagehost::DraftOwnership) -> Result<(Arc<B>, PathBuf, Drafts), String>,
 ) -> Result<(), ServeFailure> {
     let root =
         Store::canonical_root(graph).map_err(|error| ServeFailure::Other(error.to_string()))?;

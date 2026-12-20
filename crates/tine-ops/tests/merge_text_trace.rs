@@ -337,7 +337,7 @@ fn round15k_native_delimiter_indentation_is_admitted() {
 #[test]
 fn round15k_merge_measures_real_writer_bytes_on_one_and_sixty_blocks() {
     let _guard = crate::exclusive_integration_lock();
-    let settle = |host: &tine_store::PageHost| {
+    let settle = |host: &tine_pagehost::PageHost| {
         let started = std::time::Instant::now();
         while !host.quiescent_for_tests() {
             assert!(started.elapsed().as_secs() < 30, "host did not settle");
@@ -1988,7 +1988,7 @@ fn round15k_org_drawer_remnants_and_selected_prefixes_are_admitted() {
 /// file is byte-for-byte unchanged and still opens.
 fn unchanged_after(
     files: &[(&str, String)],
-    operation: impl FnOnce(&Arc<Store>, &tine_store::PageHost) -> std::io::Result<()>,
+    operation: impl FnOnce(&Arc<Store>, &tine_pagehost::PageHost) -> std::io::Result<()>,
 ) -> std::io::Error {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("pages")).unwrap();

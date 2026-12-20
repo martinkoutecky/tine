@@ -5,9 +5,8 @@ use std::time::Duration;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::PageKind;
 use tine_ops::pages::{create_written, written_proposal, WrittenCreate};
-use tine_store::{
-    host_write::AFTER_FLUSH, Depth, DraftOwnership, EditKind, PageHost, PageRead, Store,
-};
+use tine_pagehost::{host_write::AFTER_FLUSH, DraftOwnership, PageHost};
+use tine_store::{Depth, EditKind, PageRead, Store};
 
 use crate::test_host_writer::HostWriter;
 
@@ -80,7 +79,7 @@ fn written_proposals_require_a_vacant_name_and_path() {
 
 #[test]
 fn create_returns_the_unwritten_proposal_when_its_draft_cannot_be_recorded() {
-    use tine_store::host_faults;
+    use tine_pagehost::host_faults;
 
     let _guard = crate::integration_lock();
     for (ownership, name, path, day) in [

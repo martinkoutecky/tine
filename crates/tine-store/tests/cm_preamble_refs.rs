@@ -7,8 +7,8 @@
 //! a `((uuid))` there counts as a block referrer. Page properties in the same
 //! pre-block stay page-property rows.
 
-use crate::Store;
 use tine_core::model::BlockDto;
+use tine_store::Store;
 
 /// The row flag, read off the wire shape (the window reads the same).
 fn preamble(b: &BlockDto) -> bool {
@@ -119,7 +119,7 @@ fn prose_before_the_first_block_is_a_referencing_block() {
 /// Production query execution, including memo/index carry and checkpoint reload.
 #[test]
 fn preamble_query_rows_survive_reload_and_follow_edits_and_promotion() {
-    use crate::{Depth, OpenOptions, QueryDialect, QueryResult, WatchMode};
+    use tine_store::{Depth, OpenOptions, QueryDialect, QueryResult, WatchMode};
     let _integration_guard = crate::test_transactions::integration_lock();
     for (ext, header, outline, promoted) in [
         (
@@ -235,7 +235,7 @@ fn preamble_query_rows_survive_reload_and_follow_edits_and_promotion() {
 /// by the preamble (header and preamble blocks are not body ancestors).
 #[test]
 fn preamble_tag_and_property_like_line_are_query_references() {
-    use crate::{QueryDialect, QueryResult};
+    use tine_store::{QueryDialect, QueryResult};
     let _integration_guard = crate::test_transactions::integration_lock();
     for (ext, text) in [
         (

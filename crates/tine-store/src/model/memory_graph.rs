@@ -80,7 +80,7 @@ pub(crate) fn serialized(document: &tine_text::doc::Document, path: &Path) -> St
 /// carried time.
 pub(crate) fn stamp(source: &FileSource, item: &DirItem) -> Option<crate::watch::Stamp> {
     match source {
-        FileSource::Disk => crate::watch::stamp_from_metadata(&item.disk_metadata()?),
+        FileSource::Disk => crate::watch::Stamp::from_metadata(&item.disk_metadata()?),
         FileSource::Memory(_) => Some(crate::watch::Stamp::in_memory(item.memory_modified()?)),
     }
 }

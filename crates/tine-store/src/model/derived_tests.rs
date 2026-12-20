@@ -714,9 +714,10 @@ fn a_name_walk_during_a_release_keeps_the_released_page() {
         }
         // A new file claiming the name is the page's twin.
         let twin = store.graph.root.join("pages/renamed.md");
-        let dto = (store.graph.page_dto_for_bytes(&twin, b"- twin\n"))
+        let dto = (store.graph.page_dto_and_day(&twin, b"- twin\n"))
             .unwrap()
-            .unwrap();
+            .unwrap()
+            .0;
         let mut tx = store.page_plan(Some(EditKind::SaveBlock));
         tx.save_page(
             &[EditKind::SaveBlock],

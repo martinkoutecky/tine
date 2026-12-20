@@ -24,7 +24,8 @@ use tine_owner::git_ignore_setup::prepare_git_ignore;
 use tine_owner::git_status::git_status;
 use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use tine_owner::git_worker_sync::NoCredentials;
-use tine_store::{Depth, PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::{Depth, Store};
 
 #[derive(Clone, Copy, Debug)]
 enum Layout {

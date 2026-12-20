@@ -5,8 +5,8 @@ use super::*;
 /// newly inserted postings share a path allocation; earlier batches can differ.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(from = "ExplicitIndexWire")]
-pub(super) struct SnapshotExplicitIndex {
-    pub(super) shards: Vec<Arc<ExplicitShard>>,
+pub(crate) struct SnapshotExplicitIndex {
+    pub(crate) shards: Vec<Arc<ExplicitShard>>,
 }
 
 pub(super) type ExplicitShard = SharedMap<String, Arc<SharedMap<Arc<Path>, ()>>>;
@@ -64,7 +64,7 @@ pub(super) fn names_absent_from<'a, T: Eq + std::hash::Hash>(
 impl SnapshotExplicitIndex {
     pub(super) const SHARDS: usize = 64;
 
-    pub(super) fn shard(name: &str) -> usize {
+    pub(crate) fn shard(name: &str) -> usize {
         snapshot_index_shard(name.as_bytes())
     }
 
@@ -168,7 +168,7 @@ impl SnapshotExplicitIndex {
             }
         };
         let rows: Vec<&(PageEntry, Arc<Document>)> = pages.iter().collect();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         index_probe::test_full_build_fault(rows.iter().map(|(entry, _)| entry.path.as_path()));
         let workers = page_cache_worker_count();
         if workers <= 1 || rows.len() < 64 {

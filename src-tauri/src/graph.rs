@@ -479,8 +479,8 @@ fn start_host(
     window_label: &str,
     store: &Arc<Store>,
     root_key: &Path,
-    drafts: tine_store::DraftOwnership,
-) -> Result<tine_store::PageHost, String> {
+    drafts: tine_pagehost::DraftOwnership,
+) -> Result<tine_pagehost::PageHost, String> {
     // Settings and the launch checkpoint already live under app data; with
     // none there is no place for crash drafts (E-P2b-1).
     let app_data = app
@@ -508,11 +508,11 @@ pub(crate) fn launch_host(
     store: &Arc<Store>,
     app_data: &Path,
     root_key: &Path,
-    drafts: tine_store::DraftOwnership,
-    mail: impl FnMut(tine_store::PageMail) + Send + 'static,
-) -> Result<tine_store::PageHost, String> {
+    drafts: tine_pagehost::DraftOwnership,
+    mail: impl FnMut(tine_pagehost::PageMail) + Send + 'static,
+) -> Result<tine_pagehost::PageHost, String> {
     let graph_id = crate::settings::host_graph_id(root_key);
-    tine_store::PageHost::start(
+    tine_pagehost::PageHost::start(
         store,
         app_data,
         &graph_id,
@@ -901,7 +901,7 @@ pub(crate) enum LoadGraphResult {
         binding_generation: u64,
         config_problem: Option<ConfigProblem>,
         /// Crash-recovery availability (§4, B-Q1); None with no page host.
-        draft_status: Option<tine_store::DraftStatus>,
+        draft_status: Option<tine_pagehost::DraftStatus>,
         /// The last publication whose window events were already emitted
         /// when this answer was made (`RescanCursor::emitted`); every later
         /// publication's change summary follows on the event channel. The
@@ -913,7 +913,7 @@ pub(crate) enum LoadGraphResult {
         meta: GraphMeta,
         binding_generation: u64,
         config_problem: Option<ConfigProblem>,
-        draft_status: Option<tine_store::DraftStatus>,
+        draft_status: Option<tine_pagehost::DraftStatus>,
         /// As for `Loaded`.
         published_rev: Option<GraphRev>,
     },
@@ -1146,7 +1146,7 @@ mod tests {
             meta: meta(),
             binding_generation: 19,
             config_problem: None,
-            draft_status: Some(tine_store::DraftStatus::default()),
+            draft_status: Some(tine_pagehost::DraftStatus::default()),
             published_rev: Some(GraphRev::try_from("9007199254740993".to_owned()).unwrap()),
         })
         .unwrap();

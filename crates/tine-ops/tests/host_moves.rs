@@ -16,7 +16,8 @@ use std::time::Duration;
 use tine_names::PageId;
 use tine_ops::journals;
 use tine_ops::pages;
-use tine_store::{PageHost, Store};
+use tine_pagehost::PageHost;
+use tine_store::Store;
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
@@ -141,7 +142,7 @@ fn a_non_page_rescue_is_published_by_the_host() {
         &f.store,
         &f._dir.path().join("app"),
         "test-graph",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         move |page, kinds| {
             sent.send((page.to_owned(), kinds.to_vec())).unwrap();
         },

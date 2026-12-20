@@ -19,7 +19,8 @@ use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
-use tine_store::{EditKind, PageHost, PageOperation, Store};
+use tine_pagehost::{PageHost, PageOperation};
+use tine_store::{EditKind, Store};
 
 fn volume() -> tempfile::TempDir {
     match std::env::var_os("TINE_HOST_FS_ROOT") {
@@ -203,7 +204,7 @@ fn todays_journal_saves(client: bool) {
         &store,
         app.path(),
         "gh811",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         send,
     )
@@ -365,7 +366,7 @@ fn same_size_saves_and_the_page_mtime_another_process_sees() {
         &store,
         app.path(),
         "gh811",
-        tine_store::DraftOwnership::Owned,
+        tine_pagehost::DraftOwnership::Owned,
         |_, _| {},
         send,
     )

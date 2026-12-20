@@ -78,7 +78,7 @@ impl Graph {
         // (one thread, 2 ms sleep every 24 files), which on a 13k-page graph
         // spent ~1.2 s of a 2.65 s parse asleep, on every launch.
         let gen0 = (self.cache_gen.load(Ordering::Acquire), self.held.epoch());
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         self.warm_passes.fetch_add(1, Ordering::Relaxed);
         // Phase timings for `Store::diagnostics`: local accumulators, one
         // recorder call per pass (see `launch_diag`).
@@ -225,7 +225,7 @@ impl Graph {
                 return pass.finish(&self.diag, began, diag::OUTCOME_CANCELLED, false);
             }
             take(&mut built, parse_one(first));
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             crate::store::pause_at_hook(&self.warm_after_first_page_pause);
         }
         let still_wanted = || !cancelled() && (replace || !self.cache_built());
@@ -329,7 +329,7 @@ impl Graph {
         }
         let installed = installed_any;
         pass.install_us = micros(phase.elapsed());
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.warm_after_install_pause);
         let outcome = if installed {
             diag::OUTCOME_INSTALLED
@@ -429,7 +429,7 @@ impl Graph {
             pass.stamps.remove(path);
             pass.racy.remove(path);
             let stamp = match fs::symlink_metadata(path) {
-                Ok(meta) => crate::watch::stamp_from_metadata(&meta),
+                Ok(meta) => crate::watch::Stamp::from_metadata(&meta),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(_) => return None,
             };

@@ -9,7 +9,7 @@ use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget}
 use tine_text::doc::DocBlock;
 
 const CHUNK: u32 = 128;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Sources a one-panel membership read (cost probe).
     pub(crate) static ONE_PANEL_SOURCE_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -323,11 +323,11 @@ pub(crate) struct BacklinkMembership {
     /// Final affected panel identities; the publication projects row keys.
     pub(crate) changed: Vec<(bool, String)>,
     base_generation: Option<u64>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) source_visits: usize,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) full_builds: usize,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) snapshot_reads: std::sync::atomic::AtomicUsize,
 }
 
@@ -517,7 +517,7 @@ impl BacklinkMembership {
     }
     /// Cardinalities by the existing CM-COUNT panel identity. O(panels).
     pub(crate) fn scan_all_counts(&self) -> HashMap<(bool, String), u32> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         self.snapshot_reads
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.panels
@@ -584,11 +584,11 @@ impl BacklinkMembership {
             resolver: crate::query::PanelResolver::new(graph),
             changed: Vec::new(),
             base_generation: None,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             source_visits: 0,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             full_builds: 1,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             snapshot_reads: std::sync::atomic::AtomicUsize::new(0),
         };
         for (entry, _) in graph.pages.iter() {
@@ -601,7 +601,7 @@ impl BacklinkMembership {
         for (slot, (entry, doc)) in graph.pages.slots() {
             let rows = answer.contributions(graph, entry, doc);
             answer.replace_source(slot, rows, &mut touched);
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             {
                 answer.source_visits += 1;
             }
@@ -630,11 +630,11 @@ impl BacklinkMembership {
             resolver: self.resolver.succeeding(old, graph, paths),
             changed: Vec::new(),
             base_generation: Some(old.cache_generation),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             source_visits: 0,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             full_builds: 0,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             snapshot_reads: std::sync::atomic::AtomicUsize::new(0),
         };
         let mut seeds = BTreeSet::new();
@@ -820,7 +820,7 @@ impl BacklinkMembership {
             if let Some((entry, doc)) = graph.pages.get(slot) {
                 let rows = next.contributions(graph, entry, doc);
                 next.replace_source(slot, rows, &mut touched);
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-faults"))]
                 {
                     next.source_visits += 1;
                 }
@@ -858,7 +858,7 @@ impl ReadSnapshot {
         let answer = self.backlink_membership.get()?;
         (answer.base_generation == Some(old.cache_generation)).then_some(answer.changed.as_slice())
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn fresh_backlink_counts(&self) -> HashMap<(bool, String), u32> {
         BacklinkMembership::scan_all_build(self).scan_all_counts()
     }
@@ -939,7 +939,7 @@ impl ReadSnapshot {
             let Some((entry, doc)) = self.pages.get(slot) else {
                 continue;
             };
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             ONE_PANEL_SOURCE_VISITS.with(|count| count.set(count.get() + 1));
             let reached = member_rows(self.config(), entry, doc, |key, flag, push| {
                 let set = if flag == DIRECT {

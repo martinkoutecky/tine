@@ -56,7 +56,7 @@ pub(super) fn parse_page_content(e: &PageEntry, content: &str) -> (Document, Dis
 pub(super) fn parse_page_unkeyed(e: &PageEntry, content: &str) -> (Document, DiskObs) {
     let rev = DiskObs::of(content);
     let (mut doc, _) = parse_page(Format::from_path(&e.path), content, false);
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if content.contains(TEST_PAGE_PARSE_PANIC_SENTINEL)
         || content.contains(TEST_EXTERNAL_SYNC_PARSE_PANIC_SENTINEL)
     {

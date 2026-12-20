@@ -8,13 +8,14 @@
 //! it never withholds the healthy conflicts
 //! (I-22). Only a failure of the whole store or area scan fails the inventory.
 
+use crate::host_write::Attempt;
 use std::collections::{BTreeMap, HashMap};
 use std::io;
-use tine_store::host_write::Attempt;
 use tine_store::io_error::{after_partial, commit_retry, load_error, store_error, why_error};
 
 use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
+use crate::PageHost;
 use tine_base::format::Format;
 use tine_core::model::{PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
@@ -22,7 +23,7 @@ use tine_names::file_kind::sync_conflict_base;
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
 use tine_store::parsed_text::area_listing;
 use tine_store::WriteEngine;
-use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
+use tine_store::{Area, FileRev, Input, SaveBase, Store};
 use tine_text::doc::parse_page;
 use tine_text::doc::Document;
 
@@ -781,28 +782,24 @@ fn fold_pair(
         if copy.is_none() {
             copy_rev = Some(fold.conf_rev.clone());
         }
-        let mut op = tine_store::host_write::plan(transaction(&fold, copy.is_some()))?;
+        let mut op = crate::host_write::plan(transaction(&fold, copy.is_some()))?;
         if let Some(source) = &copy {
             op.moves.push((page.clone(), source.clone()));
         }
         Ok(Some(op))
     };
-    let touched = tine_store::host_write::pages(store, [win, conf]);
-    let applied = tine_store::host_write::operation(
-        host,
-        Input::Refuse,
-        &touched,
-        "the merge",
-        EXHAUSTED,
-        plan,
-    )
-    .map_err(
-        |error| match tine_store::feature_refusal::unsaved_page(&error) {
-            Some(participant) if copy.as_ref() == Some(participant) => changed("conflict copy"),
-            Some(_) => changed("winner"),
-            None => error,
-        },
-    );
+    let touched = crate::host_write::pages(store, [win, conf]);
+    let applied =
+        crate::host_write::operation(host, Input::Refuse, &touched, "the merge", EXHAUSTED, plan)
+            .map_err(
+                |error| match tine_store::feature_refusal::unsaved_page(&error) {
+                    Some(participant) if copy.as_ref() == Some(participant) => {
+                        changed("conflict copy")
+                    }
+                    Some(_) => changed("winner"),
+                    None => error,
+                },
+            );
     // Set by a plan only for a sync copy, which is no page of the operation.
     let Some(rev) = copy_rev else {
         return applied;
@@ -1221,9 +1218,9 @@ pub fn resolve_vcs_marker_conflict(
         .map_err(why_error)?;
     let plan = || {
         let (_, rev, merged) = reviewed()?;
-        tine_store::host_write::plan(transaction(rev, &merged)).map(Some)
+        crate::host_write::plan(transaction(rev, &merged)).map(Some)
     };
-    tine_store::host_write::operation(
+    crate::host_write::operation(
         host,
         Input::Refuse,
         std::slice::from_ref(&page),

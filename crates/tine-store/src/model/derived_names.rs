@@ -139,7 +139,7 @@ impl Graph {
                 }
             }
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         if held {
             crate::store::pause_at_hook(&self.certify_pause);
         }

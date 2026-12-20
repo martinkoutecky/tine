@@ -13,7 +13,7 @@ sides and must not change after the first measurement:
   test-gated `mod x;`; items gated by a cfg naming `test` (for example
   `any(test, feature = "test-faults")`); `*_tests.rs`; anything under a
   `tests/` directory; `*.test.*`; everything under `scripts/`; and the
-  test-only host oracle `crates/tine-store/src/page_state/`;
+  test-only host oracle `crates/tine-pagehost/src/page_state/`;
 * comments: lines starting with `//`, `*`, or inside `/* ... */`.
 
 Usage: scripts/s2/net_lines.py [--base REV] [--rev REV | --worktree]
@@ -72,7 +72,7 @@ def test_path(path):
         or "/tests/" in f"/{path}"
         or name.endswith("_tests.rs")
         or ".test." in name
-        or path.startswith("crates/tine-store/src/page_state/")
+        or path.startswith("crates/tine-pagehost/src/page_state/")
     )
 
 

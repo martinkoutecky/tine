@@ -36,9 +36,8 @@ use tine_store::WriteEngine;
 
 use git2::{Delta, FileMode, ObjectType, Oid};
 use tine_names::{FileId, PageId};
-use tine_store::{
-    ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,
-};
+use tine_pagehost::ApplyRefusal;
+use tine_store::{Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why};
 
 use crate::git_autocommit::{self, GitEnvironment, Outcome, Unusable, WorkerBinding};
 use crate::git_run::{LockRefusal, Repo, RUN_LOCK};

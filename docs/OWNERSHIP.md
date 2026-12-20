@@ -14,7 +14,7 @@ Each question has one owner in the code; details are in each file's header.
 ## Acceptance
 
 - **Whether a page edit, move, rename or deletion is taken** is decided by the
-  page host, `crates/tine-store/src/page_host/`, one per graph binding, started by
+  page host, `crates/tine-pagehost/src/page_host/`, one per graph binding, started by
   `start_host` in `src-tauri/src/graph.rs`. It is the only writer of page edits
   and owns base revisions, conflicts and crash drafts.
 - **The window's side** is `src/document/host/`: `wiring.ts` is the only module
