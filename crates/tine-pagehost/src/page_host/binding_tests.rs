@@ -327,6 +327,16 @@ impl Live {
             fs::create_dir_all(graph.join(path).parent().unwrap()).unwrap();
             fs::write(graph.join(path), body).unwrap();
         }
+        Self::resume(dir, checkpoint, watch, drafts)
+    }
+
+    fn resume(
+        dir: tempfile::TempDir,
+        checkpoint: bool,
+        watch: tine_store::WatchMode,
+        drafts: DraftOwnership,
+    ) -> Self {
+        let graph = dir.path().join("graph");
         let app = dir.path().join("app");
         fs::create_dir_all(&app).unwrap();
         // The root in a non-canonical spelling (as Windows temp dirs come):
@@ -340,7 +350,9 @@ impl Live {
         };
         let store = Arc::new(Store::open(&given, options).unwrap().0);
         // A loaded index: what it holds afterwards was published to it.
-        store.view(tine_store::Purpose::Lookup).unwrap();
+        if !graph.join(".tine-test-pause-load").exists() {
+            store.view(tine_store::Purpose::Lookup).unwrap();
+        }
         let root = probes::root(&store);
         let (sender, mail) = mpsc::channel();
         let kinds = Kinds::default();
@@ -3605,3 +3617,6 @@ fn walkdir_names(dir: &std::path::Path) -> Vec<String> {
 
 #[path = "landing_develop.rs"]
 mod landing_develop;
+
+#[path = "rebuild_tests.rs"]
+mod rebuild_tests;

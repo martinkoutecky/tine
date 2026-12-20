@@ -68,6 +68,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Editing or toggling a block from a query or backlink after a graph rescan, a preferred-format setting change, or a save made while the graph finishes loading now updates the block you clicked instead of a sibling (internal REG-REBUILD-BLOCK-IDS).
+- Editing or toggling a block from a query or backlink restored after reopening Tine now updates the block you clicked instead of an earlier sibling after a block insertion (internal REG-WARM-MEMO-BLOCK-IDS).
 - After a save splits a block, Tine waits for you to leave the editor before showing the new outline. A selection or reference pick that no longer identifies a block can be made again. Reopening the page keeps the indexed block keys (internal REG-RESHAPE-KEYS).
 - Undoing a split after restoring a deleted page header keeps the restored properties (internal REG-RESHAPE-INVERSE).
 - Cold-start copied links now wait for the reconciled graph view, and CLI page creation, page-property writes, and page/journal `block add` lookups read the current on-disk plan view.

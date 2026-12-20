@@ -15,7 +15,28 @@ const KEPT_MOVES: usize = 4096;
 
 /// Per generation a recorded move left, the paths it moved.
 #[derive(Default)]
-pub(super) struct ColdMoves(BTreeMap<u64, Vec<PathBuf>>);
+pub(super) struct ColdMoves {
+    paths: BTreeMap<u64, Vec<PathBuf>>,
+    pub(super) ids: RebuildIds,
+}
+
+/// Identity evidence only. A second invalidation keeps the last installed
+/// generation, and later cold saves take priority until a build succeeds.
+#[derive(Clone, Default)]
+pub(super) struct RebuildIds {
+    pub(super) previous: Option<Arc<Pages>>,
+    pub(super) pending: SharedMap<PathBuf, Arc<Document>>,
+}
+
+impl RebuildIds {
+    fn reference(&self, path: &Path, rel: &str) -> Option<&Document> {
+        self.pending.get(path).map(AsRef::as_ref).or_else(|| {
+            let pages = self.previous.as_ref()?;
+            let slot = *pages.positions.get(rel)?;
+            Some(&*pages.get(slot)?.1)
+        })
+    }
+}
 
 impl Graph {
     /// Move `cache_gen` for `paths`, recorded when `cold` (no cache is
@@ -25,11 +46,11 @@ impl Graph {
         let mut ledger = self.derived.cold_moves.lock().unwrap();
         let before = self.cache_gen.fetch_add(1, Ordering::Release);
         if cold && !paths.is_empty() {
-            if ledger.0.len() >= KEPT_MOVES {
-                ledger.0.clear();
+            if ledger.paths.len() >= KEPT_MOVES {
+                ledger.paths.clear();
             }
             let paths = paths.iter().map(|path| path.to_path_buf()).collect();
-            ledger.0.insert(before, paths);
+            ledger.paths.insert(before, paths);
         }
         before
     }
@@ -41,13 +62,86 @@ impl Graph {
         let now = self.cache_gen.load(Ordering::Acquire);
         let mut paths = BTreeSet::new();
         for gen in from..now {
-            paths.extend(ledger.0.get(&gen)?.iter().cloned());
+            paths.extend(ledger.paths.get(&gen)?.iter().cloned());
         }
         Some((now, paths))
     }
 
     /// A cache was installed: the moves before it concern no build.
-    pub(super) fn forget_cold_moves(&self) {
-        self.derived.cold_moves.lock().unwrap().0.clear();
+    pub(super) fn forget_cold_moves(&self) -> ColdMoves {
+        std::mem::take(&mut *self.derived.cold_moves.lock().unwrap())
+    }
+
+    pub(super) fn keep_owner_ids(
+        &self,
+        key: &str,
+        entry: &PageEntry,
+        doc: &mut Document,
+        saved: Option<&Document>,
+    ) {
+        if saved.is_some() {
+            keep_ids(doc, saved);
+            return;
+        }
+        let held = self
+            .held
+            .references
+            .lock()
+            .unwrap()
+            .get(key)
+            .map(|h| Arc::clone(&h.doc));
+        if held.is_some() {
+            keep_ids(doc, held.as_deref());
+        } else {
+            let gap = self.derived.cold_moves.lock().unwrap();
+            keep_ids(doc, gap.ids.reference(&entry.path, entry.rel_path_str()));
+        }
+    }
+
+    /// The cache and its gap must be observed under the same lock. A cold
+    /// reconcile still reports None so the launch pass rechecks the path.
+    pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
+        let guard = self.derived.cache.read().unwrap();
+        if let Some(pages) = guard.pages.as_ref() {
+            let slot = self.cached_page_index_for_path(pages, path);
+            let row = slot.and_then(|i| pages.get(i));
+            return Some(keep_ids(parsed, row.map(|(_, doc)| &**doc)));
+        }
+        let gap = self.derived.cold_moves.lock().unwrap();
+        keep_ids(parsed, gap.ids.reference(path, &self.rel_path(path)));
+        None
+    }
+
+    /// Off the install lock. Rebind held evidence to the newly parsed Arcs,
+    /// so the previous generation can be dropped on a successful install.
+    pub(super) fn rebuild_ids(
+        &self,
+        disk: &mut [Row],
+        owners: &[Owned],
+    ) -> HashMap<String, HeldDocument> {
+        let mut ids = self.derived.cold_moves.lock().unwrap().ids.clone();
+        if let Some(previous) = self.peek_pages() {
+            ids.previous = Some(previous);
+        }
+        if ids.previous.is_some() || !ids.pending.is_empty() {
+            for (entry, doc, _) in disk {
+                if let Some(reference) = ids.reference(&entry.path, entry.rel_path_str()) {
+                    keep_ids(Arc::make_mut(doc), Some(reference));
+                }
+            }
+        }
+        owners
+            .iter()
+            .filter_map(|owner| {
+                let (_, doc, _) = owner.row.as_ref()?;
+                Some((
+                    owner.key.clone(),
+                    HeldDocument {
+                        doc: Arc::clone(doc),
+                        claim: None,
+                    },
+                ))
+            })
+            .collect()
     }
 }
