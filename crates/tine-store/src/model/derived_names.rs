@@ -559,7 +559,7 @@ impl Graph {
 
     /// When an ownership transition exposes a withheld listing row without
     /// moving the generation, memos at that generation must be recaptured.
-    pub(in crate::model) fn forget_name_memos(&self) {
+    pub(crate) fn forget_name_memos(&self) {
         *self.derived.page_list_cache.write().unwrap() = None;
         *self.derived.find_entry_cache.write().unwrap() = None;
     }

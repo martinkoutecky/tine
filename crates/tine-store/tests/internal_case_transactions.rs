@@ -4,6 +4,7 @@ use tine_store::{Store, Why};
 /// The retained case move on a case-folding volume: a failed step rolls back.
 #[test]
 fn transaction_case_move_failures() {
+    let _integration = crate::integration_lock();
     use tine_store::FaultPoint;
     let mut cases = vec![
         (FaultPoint::MoveAfterTrashCopyIo, false),
@@ -270,6 +271,7 @@ fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
 
 #[test]
 fn gs1_case_move_kill_worker() {
+    let _integration = crate::integration_lock();
     use tine_store::{Area, FaultPoint};
     let Ok(root) = std::env::var("TINE_GS1_KILL_ROOT") else {
         return;

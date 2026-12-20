@@ -96,6 +96,30 @@ for (const crate of crates) {
   });
 }
 
+// The test host has one home, the crate tine-testhost, built over the library builds of the store and the page
+// host. A unit test of the store sees the store's own `cfg(test)` build, a different crate instance, so a test that
+// needs a host or the write engine is a case of the integration target (tests/hosted/), never a file of src/.
+const HOST_NAMES = /\b(?:tine_testhost|test_host_writer|start_for_tests|HostWriter::)/;
+const hostNamers = (dir) => {
+  const found = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...hostNamers(path));
+    else if (entry.name.endsWith('.rs') && HOST_NAMES.test(readFileSync(path, 'utf8').replace(/\/\/[^\n]*/g, '').replace(/"(?:[^"\\]|\\.)*"/g, '""'))) found.push(path);
+  }
+  return found;
+};
+
+test('crates/tine-store: no unit test names the test host', () => {
+  assert.deepEqual(hostNamers('crates/tine-store/src'), []);
+  const planted = mkdtempSync(join(tmpdir(), 'host-'));
+  writeFileSync(join(planted, 'a.rs'), '// tine_testhost in a comment\nfn f() { let s = "HostWriter::start"; }\n');
+  writeFileSync(join(planted, 'b.rs'), 'fn g() { tine_testhost::HostWriter::start(&store); }\n');
+  const seen = hostNamers(planted);
+  rmSync(planted, { recursive: true });
+  assert.deepEqual(seen.map(path => basename(path)), ['b.rs']);
+});
+
 test('the layout check counts every inclusion and sees an unlocked case', () => {
   const crate = mkdtempSync(join(tmpdir(), 'layout-'));
   mkdirSync(join(crate, 'tests'));

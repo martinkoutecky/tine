@@ -1867,11 +1867,7 @@ impl<'a> PagePlan<'a> {
 mod day_index_tests {
     //! Day listing before the first view, including the private engine commit.
     use super::*;
-    use crate::model::GRAPH_LIST_CALLS;
-    use crate::model::{
-        entry_identity::{LISTINGS, SAME_FILE_CALLS},
-        GRAPH_PREAMBLE_READS,
-    };
+    use crate::test_host_probes as probes;
     use std::time::{Duration, SystemTime};
     use tine_files::path_identity::CANONICALIZATIONS;
     use tine_names::Day;
@@ -1901,7 +1897,7 @@ mod day_index_tests {
         write(&dir.path().join(PAUSE), b"");
         write(&dir.path().join("pages/A.md"), b"- before\n");
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        store.watch.stop_background_for_test();
+        store.stop_watcher_for_tests();
         (dir, store)
     }
 
@@ -1926,14 +1922,14 @@ mod day_index_tests {
 
     impl Source {
         fn publish(self, store: &Store, name: &str, bytes: Option<&[u8]>, walks: usize) {
-            let path = store.graph.root.join(name);
+            let path = probes::root(store).join(name);
             let id = FileId::from(name.to_owned());
             if matches!(self, Self::Engine) && !path.exists() {
                 // Separate the create guard's cold twin discovery from the publication walk.
-                let entry = store.graph.entry_for_path_in(&path, Some("")).unwrap();
-                assert!(store.graph.find_entry(&entry.name, entry.kind).is_none());
+                let (entry, kind) = probes::entry_for_path_in(store, &path, Some("")).unwrap();
+                assert!(probes::find_entry_path(store, &entry, kind).is_none());
             }
-            GRAPH_LIST_CALLS.with(|calls| calls.set(0));
+            probes::reset_graph_list_and_preamble();
             match self {
                 Self::Engine => {
                     let mut plan = store.page_plan(Some(crate::EditKind::ReplacePage));
@@ -1953,16 +1949,16 @@ mod day_index_tests {
                     assert!(matches!(result, TxOutcome::Committed { .. }), "{result:?}");
                 }
                 Self::Watcher => {
-                    let _writing = store.writing();
+                    let _writing = store.host_seam().writing(false);
                     match bytes {
                         Some(text) => write(&path, text),
                         None => fs::remove_file(&path).unwrap(),
                     }
-                    store.watch.reconcile_raced(&[path].into_iter().collect());
+                    probes::reconcile_raced(store, &[path].into_iter().collect());
                 }
                 Self::Holder | Self::Observation => {
-                    let writing = store.writing();
-                    store.graph.held.spellings().spell(name, name);
+                    let writing = store.host_seam().writing(false);
+                    probes::spell_held(store, name);
                     writing.hold_current(name.into());
                     match bytes {
                         Some(text) => write(&path, text),
@@ -1985,11 +1981,11 @@ mod day_index_tests {
                 check(store, None);
             }
             assert_eq!(
-                GRAPH_LIST_CALLS.with(|calls| calls.get()),
+                probes::graph_list_calls(),
                 walks,
                 "{self:?} {name} {bytes:?}"
             );
-            assert!(store.first_view_pending());
+            assert!(probes::first_view_pending(store));
         }
     }
 
@@ -2044,9 +2040,9 @@ mod day_index_tests {
             let (dir, store) = paused();
             Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
             check(&store, Some(name));
-            GRAPH_PREAMBLE_READS.set(0);
+            probes::reset_graph_list_and_preamble();
             Source::Observation.publish(&store, name, next.map(str::as_bytes), 1);
-            assert_eq!(GRAPH_PREAMBLE_READS.get(), 0);
+            assert_eq!(probes::graph_preamble_reads(), 0);
             assert!(store
                 .host_seam()
                 .admit_journal_proposal(day(), &PageId::from(PROPOSAL))
@@ -2063,38 +2059,42 @@ mod day_index_tests {
     fn day_listing_before_ready_unrelated_batch() {
         let (_dir, store) = paused();
         Source::Holder.publish(&store, "pages/Held.md", Some(b"- held\n"), 0);
-        let counters = [
-            &CANONICALIZATIONS,
-            &LISTINGS,
-            &SAME_FILE_CALLS,
-            &GRAPH_PREAMBLE_READS,
-            &GRAPH_LIST_CALLS,
-        ];
+        // Canonicalizations, listings, same-file checks, preamble reads and
+        // graph listings on this thread.
+        let reset = || {
+            CANONICALIZATIONS.set(0);
+            probes::take_entry_identity_counts();
+            probes::reset_graph_list_and_preamble();
+        };
+        let counts = || {
+            let (listings, same_file_calls) = probes::take_entry_identity_counts();
+            [
+                CANONICALIZATIONS.get(),
+                listings,
+                same_file_calls,
+                probes::graph_preamble_reads(),
+                probes::graph_list_calls(),
+            ]
+        };
         for count in [1, 8] {
             let paths = (0..count)
                 .map(|i| {
-                    let path = store.graph.root.join(format!("pages/other{count}-{i}.md"));
+                    let path = probes::root(&store).join(format!("pages/other{count}-{i}.md"));
                     write(&path, b"- other\n");
                     path
                 })
                 .collect();
-            let _writing = store.writing();
-            for counter in counters {
-                counter.set(0);
-            }
-            store.watch.reconcile_raced(&paths);
+            let _writing = store.host_seam().writing(false);
+            reset();
+            probes::reconcile_raced(&store, &paths);
             // One root/parent pair per pass for held identity. The rest
             // belongs to the watcher's file checks, ten per path.
-            assert_eq!(
-                counters.map(|counter| counter.get()),
-                [10 * count + 2, 0, 0, 0, 0],
-                "{count}"
-            );
+            assert_eq!(counts(), [10 * count + 2, 0, 0, 0, 0], "{count}");
         }
         // Isolate deferral from reconciliation, including a folded leaf
         // collision whose identity the watcher already settled.
         {
-            let _writing = store.writing();
+            let _writing = store.host_seam().writing(false);
             let files = ["pages/held.md", "pages/elsewhere.md"].map(|name| {
                 (
                     FileId::from(name.to_owned()),
@@ -2102,16 +2102,9 @@ mod day_index_tests {
                     None,
                 )
             });
-            for counter in counters {
-                counter.set(0);
-            }
-            store.changes.defer_publication(
-                crate::Origin::External,
-                files.into(),
-                Default::default(),
-                None,
-            );
-            assert_eq!(counters.map(|counter| counter.get()), [0; 5]);
+            reset();
+            probes::defer_publication(&store, crate::Origin::External, files.into());
+            assert_eq!(counts(), [0; 5]);
         }
         store.close();
     }
@@ -2136,7 +2129,7 @@ mod day_index_tests {
             crate::check_creating_owner(&store, &id, None, Some(&proposal), None, None).unwrap(),
             Some(DATE.to_owned())
         );
-        assert!(store.first_view_pending());
+        assert!(probes::first_view_pending(&store));
         assert_eq!(
             fs::read_dir(dir.path().join("journals")).unwrap().count(),
             0
@@ -2150,7 +2143,7 @@ mod day_index_tests {
             let (dir, store) = paused();
             let name = "pages/Held.md";
             Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
-            store.writing().release(Some(name));
+            store.host_seam().writing(false).release(Some(name));
             check(&store, Some(name));
             // Neither the folder nor the stem identifies this removed winner.
             source.publish(&store, name, None, 1);

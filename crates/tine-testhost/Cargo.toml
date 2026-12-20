@@ -1,0 +1,25 @@
+# The test host (dev-dependency only): a real page host over a real store, for tests.
+[package]
+name = "tine-testhost"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+path = "src/test_host.rs"
+doctest = false
+test = false
+
+# Everything sits behind `host`, which only dev-dependencies ask for: a plain `--workspace` build compiles an empty
+# crate and does not turn `test-faults` on in the store or the page host.
+[features]
+host = ["dep:tine-core", "dep:tine-names", "dep:tine-pagehost", "dep:tine-store", "dep:serde_json", "dep:tempfile"]
+
+[dependencies]
+tine-core = { path = "../tine-core", optional = true }
+tine-names = { path = "../tine-names", optional = true }
+tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"], optional = true }
+tine-store = { path = "../tine-store", features = ["test-faults"], optional = true }
+serde_json = { workspace = true, optional = true }
+tempfile = { version = "3", optional = true }

@@ -1,10 +1,8 @@
 //! Fixed page-search probes for GH #151. Run on private graph copies only.
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
-use tine_store as store_crate;
 use tine_store::{Cancel, SearchRequest, Store};
-#[path = "../src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 
 fn main() {
     let root = std::env::args().nth(1).expect("graph copy path");

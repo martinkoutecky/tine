@@ -51,6 +51,7 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+tine-testhost = { path = "../tine-testhost", features = ["host"] }
 tempfile = "3"
 unicode-casefold = "0.2"
 tine-graph-features = { path = "../tine-graph-features", features = ["test-faults"] }

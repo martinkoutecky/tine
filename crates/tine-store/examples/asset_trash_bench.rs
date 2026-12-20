@@ -16,9 +16,7 @@ use tine_names::PageId;
 use tine_store::WriteEngine;
 use tine_store::{Area, EditKind, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why};
 
-use tine_store as store_crate;
-#[path = "../src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 
 fn ms(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0

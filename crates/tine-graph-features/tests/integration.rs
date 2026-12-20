@@ -3,9 +3,7 @@
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;
 
-use tine_store as store_crate;
-#[path = "../../tine-store/src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 
 // Store cost probes are process-global: the cost counters and the process's
 // thread, file-descriptor and allocation totals. A case that reads them takes
@@ -216,3 +214,7 @@ mod transport_flows;
 
 #[path = "write_deciding_views.rs"]
 mod write_deciding_views;
+
+// The search test that needs a page host keeps its module path.
+#[path = "hosted/search.rs"]
+mod search;

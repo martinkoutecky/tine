@@ -834,6 +834,19 @@ pub fn spell_hold_current(store: &Store, rel: &str) {
     writer.hold_current(rel.into());
 }
 
+/// Drop the graph's generation-keyed name memos (page list, claimants): the
+/// next walk at the same generation recaptures them.
+pub fn forget_name_memos(store: &Store) {
+    store.graph.forget_name_memos();
+}
+
+/// The graph's release of a held key under the writer, without the
+/// watcher's reread of the released paths that the host's release adds.
+pub fn release_graph_hold_under_writer(store: &Store, rel: &str) {
+    let _writer = store.writing();
+    store.graph.release(rel);
+}
+
 pub fn hold_unhosted_under_writer(store: &Store, rel: &str) {
     let _writer = store.writing();
     store.graph.hold_unhosted(rel);
@@ -1557,4 +1570,239 @@ pub fn view_assert_reference_candidates_created_and_fallback(
     let stale_fallback = g.reference_candidate_pages(names, ReferenceKind::Explicit);
     assert!(!stale_fallback.indexed);
     assert_eq!(stale_fallback.pages.len(), total);
+}
+
+/// A graph built from files: its current bytes of the file `id`.
+pub fn view_memory_page_bytes(view: &WholeGraph, id: &PageId) -> Option<Vec<u8>> {
+    view.memory_page_bytes(id)
+}
+
+/// The watcher's full reconcile of the graph (no config), as its own cycle
+/// runs it; `scan_semantics` as the watcher passes it.
+pub fn reconcile_all(store: &Store, scan_semantics: bool) -> Result<(), crate::LoadError> {
+    store.watch.core_for_load().reconcile(
+        None,
+        false,
+        scan_semantics,
+        crate::launch_diag::DiffTrigger::Test,
+    )
+}
+
+/// The paths the watcher holds a read refusal for.
+pub fn read_refusal_paths(store: &Store) -> Vec<PathBuf> {
+    let core = store.watch.core_for_load();
+    let paths = core.read_refusals.lock().unwrap().keys().cloned().collect();
+    paths
+}
+
+/// The paths whose last read left the graph uncertain.
+pub fn unsettled_read_paths(store: &Store) -> Vec<PathBuf> {
+    store.graph.unsettled_read_paths()
+}
+
+/// Fail the graph's next watcher read of a page file.
+pub fn fail_next_sync_read(store: &Store) {
+    store
+        .graph
+        .fail_sync_read_once
+        .store(true, Ordering::Release);
+}
+
+/// What the store's real unchanged save writes for page text `candidate`
+/// parsed as `parsed` (`model::unchanged_save`).
+pub fn unchanged_save(
+    path: &Path,
+    owner: Option<&str>,
+    candidate: &str,
+    parsed: (tine_text::doc::Document, tine_text::doc::SerializeOpts),
+) -> io::Result<String> {
+    crate::model::unchanged_save::unchanged_save(path, owner, candidate, parsed)
+}
+
+/// Whether a store I/O error carries the store's not-UTF-8 marker or its
+/// parser-panic marker, as `(not_utf8, parser_panicked)`.
+pub fn io_error_marks(error: &io::Error) -> (bool, bool) {
+    let inner = error.get_ref();
+    (
+        inner.is_some_and(|e| e.is::<crate::model::NotUtf8>()),
+        inner.is_some_and(|e| e.is::<crate::model::ParserPanicked>()),
+    )
+}
+
+/// The view's block owner of `uuid` through its block index, active
+/// claimants only: the owning page's name.
+pub fn view_block_owner_page(view: &WholeGraph, uuid: &str) -> Option<String> {
+    view.graph
+        .block_owner_page(uuid, true)
+        .map(|(_, (entry, _))| entry.name.clone())
+}
+
+/// The view's referenced page names (spellings), built on first use.
+pub fn view_referenced_page_names(view: &WholeGraph) -> Vec<String> {
+    view.graph.referenced_page_names()
+}
+
+/// How often this view's generation built its block index and its
+/// referenced-name index from scratch: `(block, referenced_name)`.
+pub fn view_index_full_builds(view: &WholeGraph) -> (usize, usize) {
+    (
+        view.graph.block_index_full_builds(),
+        view.graph
+            .referenced_name_full_builds
+            .load(Ordering::Relaxed),
+    )
+}
+
+/// The view's carried `id::` reference counts (the map itself, for identity).
+pub fn view_block_ref_counts(view: &WholeGraph) -> Arc<tine_base::persistent::Map<String, usize>> {
+    view.graph.block_ref_counts()
+}
+
+/// One of the view's memoized bounded reference answers: `family` is
+/// `"simple_query"`, `"backlinks"`, `"unlinked"` or `"referrers"`
+/// (block referrers of a uuid), `key` its query, page name or uuid.
+pub fn view_bounded(
+    view: &WholeGraph,
+    family: &str,
+    key: &str,
+    max_rows: usize,
+    max_bytes: usize,
+) -> tine_core::model::BoundedRefGroups {
+    let graph = &view.graph;
+    match family {
+        "simple_query" => graph.run_query_bounded(key, max_rows, max_bytes),
+        "backlinks" => graph.backlinks_bounded(key, max_rows, max_bytes),
+        "unlinked" => graph.unlinked_refs_bounded(key, max_rows, max_bytes),
+        "referrers" => graph.block_referrers_bounded(key, max_rows, max_bytes),
+        other => panic!("no bounded family {other:?}"),
+    }
+}
+
+/// Run an advanced query on the view through its memo and return the
+/// memoized answer (`None` when nothing was memoized).
+pub fn view_advanced_query_memo(
+    view: &WholeGraph,
+    source: &str,
+    max_rows: usize,
+    max_bytes: usize,
+) -> Option<Arc<tine_core::query::AdvancedResult>> {
+    let _ = view
+        .graph
+        .run_advanced_query_bounded_cached(source, max_rows, max_bytes);
+    let key = format!("A\0{max_rows}\0{max_bytes}\0{source}");
+    match view.graph.memos.query.cached(&key) {
+        Some(crate::query::memo::Answer::Advanced { result, .. }) => Some(result),
+        _ => None,
+    }
+}
+
+/// Every page row of the live graph's cache: path, name and the raw text of
+/// its first root (`None` for a page without blocks).
+pub fn cached_first_roots(store: &Store) -> Vec<(PathBuf, String, Option<String>)> {
+    store.graph.with_pages(|pages| {
+        pages
+            .iter()
+            .map(|(entry, doc)| {
+                let first = doc.roots.first().map(|root| root.raw().to_owned());
+                (entry.path.clone(), entry.name.clone(), first)
+            })
+            .collect()
+    })
+}
+
+/// The graph's watcher read of the page file `path`: `Some(entry path)` when
+/// it reconciled the file (the entry it installed, if any), `None` when it
+/// excluded, failed or raced the read.
+pub fn sync_file_reconciled(store: &Store, path: &Path) -> Option<Option<PathBuf>> {
+    match store.graph.sync_file_internal(path, None) {
+        crate::model::SyncFileResult::Reconciled(_, entry) => Some(entry.map(|entry| entry.path)),
+        _ => None,
+    }
+}
+
+/// Every id a block of the view's pages answers to, in page order: each
+/// block's runtime uuid and its persisted `id::` property, with the name of
+/// the page that holds it, depth first.
+pub fn view_block_ids_with_pages(view: &WholeGraph) -> Vec<(String, String)> {
+    fn visit(blocks: &[tine_text::doc::DocBlock], page: &str, out: &mut Vec<(String, String)>) {
+        for block in blocks {
+            out.push((block.uuid.to_string(), page.to_owned()));
+            if let Some(id) = block.property("id") {
+                out.push((id, page.to_owned()));
+            }
+            visit(&block.children, page, out);
+        }
+    }
+    view.graph.with_pages(|pages| {
+        let mut held = Vec::new();
+        for (entry, doc) in pages.iter() {
+            visit(&doc.roots, &entry.name, &mut held);
+        }
+        held
+    })
+}
+
+/// The page entry the file at `path` names when read as `text`
+/// (`Graph::entry_for_path_in`, which also records the name): its name and kind.
+pub fn entry_for_path_in(
+    store: &Store,
+    path: &Path,
+    text: Option<&str>,
+) -> Option<(String, PageKind)> {
+    store
+        .graph
+        .entry_for_path_in(path, text)
+        .map(|entry| (entry.name, entry.kind))
+}
+
+/// Spell `rel` as itself in the held index. The caller holds the writer.
+pub fn spell_held(store: &Store, rel: &str) {
+    store.graph.held.spellings().spell(rel, rel);
+}
+
+/// This thread's directory listings and same-file checks of entry identity
+/// since the last call, which resets both.
+pub fn take_entry_identity_counts() -> (usize, usize) {
+    (
+        crate::model::entry_identity::LISTINGS.with(|n| n.replace(0)),
+        crate::model::entry_identity::SAME_FILE_CALLS.with(|n| n.replace(0)),
+    )
+}
+
+/// Defer a publication of `files` from `origin` before the first view, with
+/// no raced paths and no observations. The caller holds the writer.
+pub fn defer_publication(
+    store: &Store,
+    origin: crate::Origin,
+    files: Vec<(FileId, crate::ChangeKind, Option<FileRev>)>,
+) {
+    store
+        .changes
+        .defer_publication(origin, files, Default::default(), None);
+}
+
+/// Run `run` while the target probes answer `asked` as `source`, as a
+/// folding volume would. The seam is removed on unwind too.
+pub fn with_folding_alias<T>(asked: &Path, source: &Path, run: impl FnOnce() -> T) -> T {
+    crate::model::write_target::with_folding_alias(asked, source, run)
+}
+
+/// The deepest existing ancestor of `target` under `root`, and its canonical path.
+pub fn canonical_existing_ancestor(root: &Path, target: &Path) -> io::Result<(PathBuf, PathBuf)> {
+    crate::model::canonical_existing_ancestor(root, target)
+        .map(|(existing, canonical)| (existing.to_path_buf(), canonical))
+}
+
+pub fn ensure_asset_write_target(store: &Store, path: &Path) -> io::Result<WriteTarget> {
+    store.graph.ensure_asset_write_target(path)
+}
+
+/// The graph root's bound directory, as the store took it at open.
+pub fn bound_directory(store: &Store) -> crate::BoundDirectory {
+    store.graph.bound_directory()
+}
+
+/// Where the graph's assets are.
+pub fn assets_path(store: &Store) -> PathBuf {
+    store.graph.assets_path()
 }

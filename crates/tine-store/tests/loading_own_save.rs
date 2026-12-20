@@ -43,6 +43,7 @@ fn graph(root: &Path) {
 
 #[test]
 fn todays_journal_created_on_the_host_while_loading_waits_for_no_graph_build() {
+    let _integration = crate::integration_lock();
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("graph");
     graph(&root);
@@ -170,6 +171,7 @@ fn fingerprint(store: &Store) -> Vec<(String, String, String)> {
 #[test]
 #[ignore = "needs ~/research/logseq-anonymized"]
 fn own_saves_while_loading_match_a_fresh_open_on_the_anonymized_graph() {
+    let _integration = crate::integration_lock();
     let source = Path::new(&std::env::var("HOME").unwrap()).join("research/logseq-anonymized");
     assert!(source.is_dir(), "the anonymized graph is missing");
     let dir = tempfile::tempdir().unwrap();

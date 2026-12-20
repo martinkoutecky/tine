@@ -370,9 +370,9 @@ impl Graph {
             ),
             #[cfg(any(test, feature = "test-faults"))]
             name_cache_work: 0,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             block_full_builds: std::sync::atomic::AtomicUsize::new(0),
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             referenced_name_full_builds: std::sync::atomic::AtomicUsize::new(0),
         };
         read.path_membership = path_membership::PathMembership::capture(None, &read, &[]);

@@ -359,7 +359,7 @@ impl WholeGraph {
     }
 
     /// A memory graph's current bytes of the file `id` (tests).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn memory_page_bytes(&self, id: &PageId) -> Option<Vec<u8>> {
         let graph = &self.memory.as_ref().unwrap().0;
         let path = graph.root.join(id.as_str());

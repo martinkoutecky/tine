@@ -5,8 +5,7 @@
 //! not a handle), ASCII case and surrounding whitespace ignored, page order,
 //! stopping at the second page (a duplicate id is ambiguous).
 use crate::model::ReadSnapshot;
-use crate::store::{Depth, OpenOptions, SaveBase, Store};
-use tine_names::PageId;
+use crate::store::{OpenOptions, Store};
 
 /// Enough pages that a per-call whole-graph walk dwarfs the allowed work.
 const BALLAST: usize = 1_500;
@@ -150,47 +149,6 @@ fn a_runtime_id_is_not_a_handle() {
         walked <= 1,
         "only the page holding the runtime id is checked"
     );
-    store.close();
-}
-
-#[test]
-fn edits_and_external_changes_move_the_answer() {
-    use tine_store::test_host_probes as probes;
-    let root = graph("edits");
-    let store = std::sync::Arc::new(
-        tine_store::Store::open(root.path(), tine_store::OpenOptions::default())
-            .unwrap()
-            .0,
-    );
-    probes::view_authored_id_pages_check(&store.whole_graph().unwrap(), TARGET);
-    // Tine's own save copies the id onto a second page: now ambiguous.
-    {
-        let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let id = PageId::from("pages/Other.md".to_owned());
-        let mut read = store.page(&id).unwrap();
-        let mut copy = read.doc.blocks[0].clone();
-        copy.id = "runtime-copy".into();
-        copy.raw = format!("copy\nid:: {TARGET}");
-        read.doc.blocks.push(copy);
-        host_writer
-            .save(
-                tine_store::EditKind::ReplacePage,
-                &id,
-                tine_store::SaveBase::Existing(read.rev),
-                &read.doc,
-            )
-            .unwrap();
-    }
-    let (got, walked) = probes::view_authored_id_pages_check(&store.whole_graph().unwrap(), TARGET);
-    assert_eq!(got.len(), 2, "{got:?}");
-    assert_eq!(walked, 2);
-
-    // An external editor removes the original.
-    std::fs::write(root.path().join("pages/Target.md"), "- gone\n").unwrap();
-    store.refresh(tine_store::Depth::Stamps).unwrap();
-    let (got, walked) = probes::view_authored_id_pages_check(&store.whole_graph().unwrap(), TARGET);
-    assert_eq!(got, vec!["Other".to_string()]);
-    assert_eq!(walked, 1);
     store.close();
 }
 

@@ -891,7 +891,7 @@ writes; a file that raced one, or raced any publication while the graph is
 delivery can keep an old modification time and its stamp no longer moves
 (`store/load_panic_tests.rs` `a_raced_*`). The page host's `wait_published` means durable and indexed, as after
 Ready; it does not wait for the Ready view. Proof:
-`crates/tine-store/src/store/loading_save_tests.rs` (for the release and
+`crates/tine-store/tests/hosted/store/loading_save_tests.rs` (for the release and
 the race, `a_page_opened_and_closed_while_loading_builds_no_graph_under_the_writer`,
 `a_page_opened_and_closed_before_a_launch_checkpoint_loads_costs_no_decode`),
 `crates/tine-store/src/store/checkpoint_tests.rs`
@@ -963,7 +963,7 @@ listing. A save made in that window survives the load: the initial parse or
 launch diff sees its new stamp. After Ready, a page open reads only that page:
 canonicality comes from the published name index (`Store::canonical_claim`),
 never from rereading every page's preamble. Proof:
-`crates/tine-store/src/store/page_open_tests.rs`,
+`crates/tine-store/tests/hosted/store/page_open_tests.rs`,
 `crates/tine-graph-features/tests/br3_page_open_before_ready.rs`.
 
 A page create, delete or rename, the first save of a day's journal included,
@@ -1006,7 +1006,7 @@ the launch index does not vouch for files that arrived after it. Proof:
 `a_rejected_name_walk_cannot_restore_a_repaired_error`,
 `releasing_an_owner_only_claim_removes_it_from_the_rebuilt_listing`,
 `shutting_down_removes_an_owner_only_claim_from_the_rebuilt_listing`),
-`crates/tine-store/src/store/panic_isolation_tests.rs`
+`crates/tine-store/tests/hosted/store/panic_isolation_tests.rs`
 (`an_own_create_a_capture_missed_is_named_after_refresh`).
 
 While a page host holds a page (STEP3 §5, amendment A-V4), its publication
@@ -1131,7 +1131,7 @@ not mark the launch checkpoint dirty; the next launch diff rereads the folded
 file by its stamp. Unit cost: one fold writes 1 page file (68 B for a
 1-parent page, 1529 B for a 60-block page) with 2 fsyncs, no checkpoint
 rewrite and no work proportional to the graph. Proof:
-`crates/tine-store/src/store/fold_save_tests.rs`.
+`crates/tine-store/tests/hosted/store/fold_save_tests.rs`.
 
 The alias relation (the edge index that finds an alias class, the owner paths
 of an alias key and the alias list) is one in-memory value per generation,

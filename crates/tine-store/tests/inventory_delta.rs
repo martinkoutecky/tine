@@ -1421,12 +1421,13 @@ fn property_completion_splits_keys_from_one_keys_values() {
 
 /// Resident cost of the name table on a real-sized graph (og-perf-names
 /// receipt), not a gate: `TINE_NAMES_PROBE=<copy of a generated graph> cargo
-/// test -p tine-store --lib names_table_resident_probe -- --ignored --nocapture`.
+/// test -p tine-store --test integration names_table_resident_probe -- --ignored --nocapture`.
 /// Per key and per referring slot: persistent tree node and entry allocations,
 /// plus the key and spelling bytes; each heap block rounded to 16 B.
 #[test]
 #[ignore]
 fn names_table_resident_probe() {
+    let _integration = crate::integration_lock();
     let Ok(dir) = std::env::var("TINE_NAMES_PROBE") else {
         return;
     };
