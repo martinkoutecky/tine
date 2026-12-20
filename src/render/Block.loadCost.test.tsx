@@ -5,15 +5,15 @@ import { initParser } from "./parse";
 import { facetsOf, seedFacets } from "./facets";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
-import { bigPageRaws } from "../mockScrollFixtures";
+import { bigPageRaws } from "../interface/mockScrollFixtures";
 import { CommentIndexContext, createCommentIndex } from "../comments/commentIndex";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { Block, SurfaceContext } from "./BlockView";
 import { createBulletHistory } from "../seen/bulletHistory";
 
 const work = vi.hoisted(() => ({ ipc: 0 }));
-vi.mock("../backend", async importOriginal => {
-  const actual = await importOriginal<typeof import("../backend")>();
+vi.mock("../interface/backend", async importOriginal => {
+  const actual = await importOriginal<typeof import("../interface/backend")>();
   return { ...actual, backend: () => new Proxy(actual.backend(), {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);

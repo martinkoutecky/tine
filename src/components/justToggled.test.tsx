@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { Block } from "../render/BlockView";
 import { endEdit } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { AstBody } from "../render/body";
 import type { BlockDto } from "../types";
 import { JUST_TOGGLED_CLASS, JUST_TOGGLED_MS } from "../actions/justToggled";

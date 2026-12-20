@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { installMainViewportLayout } from "../navigation/leaf";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";

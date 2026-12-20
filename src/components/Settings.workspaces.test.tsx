@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { App } from "../App";
 import { Settings } from "../prefs/view/Settings";
 import * as ui from "../ui";

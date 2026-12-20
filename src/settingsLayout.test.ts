@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initSettingsLayout, setSettingsMaximized, settingsMaximized } from "./prefs/settingsLayout";
 
 afterEach(() => { vi.restoreAllMocks(); setSettingsMaximized(false); });

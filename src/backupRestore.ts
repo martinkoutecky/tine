@@ -7,7 +7,7 @@ import { msg, t } from "./i18n";
  * silently; most errors toast and resolve, so resolution does not imply success.
  * Busy and transition state are managed here. Cost includes dirty pages, live and
  * snapshot file counts and bytes, and graph reload. */
-import { backend, type BackupInfo } from "./backend";
+import { backend, type BackupInfo } from "./interface";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "./owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "./document";
 import { loadGraphPath } from "./graph";

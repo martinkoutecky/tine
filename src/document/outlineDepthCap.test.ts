@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { BlockDto, PageDto } from "../types";
 import { outlineMaxDepth, OUTLINE_MAX_SOURCE_CHARS, outlineDepth, parseOutline, type OutlineNode } from "../text/outline";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";

@@ -2,7 +2,7 @@
 // These clients never discover delimiters or edit spans in JavaScript.
 import { journalFormats } from "../journal";
 import { query_edn_json } from "./wasm/lsdoc_wasm.js";
-import { QueryPrintRefusedError } from "../backend";
+import { QueryPrintRefusedError } from "../interface";
 
 function call<T>(source: string, operation: string, value = ""): T {
   return JSON.parse(query_edn_json(source, operation, value)) as T;

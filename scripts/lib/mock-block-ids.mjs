@@ -9,7 +9,7 @@
  * or repeats a text, so a fixture that drifted from the script fails loudly. */
 export function mockBlockIds(page, paths) {
   return page.evaluate(async (paths) => {
-    const { backend } = await import("/src/backend.ts");
+    const { backend } = await import("/src/interface/index.ts");
     const result = {};
     for (const path of paths) {
       const read = await backend().getPageByPath(path);

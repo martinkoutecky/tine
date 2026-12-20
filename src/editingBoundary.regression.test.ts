@@ -6,7 +6,7 @@ import { clearSelection, deleteSelection, moveSelection, selectBlock, selectedId
 import { type FeedPage, type Node } from "./document/model";
 import { doc, setDoc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 
 beforeAll(() => initParser());
 

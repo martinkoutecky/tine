@@ -6,7 +6,7 @@ import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { ownedWhen, readOwned } from "../../owned";
 import { APP_PRODUCT_NAME } from "../../appIdentity";
 import { writeClipboardTextStrict } from "../../actions";
-import { isTauri } from "../../backend";
+import { isTauri } from "../../interface";
 import { platformKind } from "../../platform";
 import { checkForUpdateNow, openReleasesPage, isMsixPackaged, packagedBy } from "../../update";
 import { checkForUpdatesAutomatically, setCheckForUpdatesAutomatically, initUpdateSettings } from "../state";

@@ -2,7 +2,7 @@
 // stays reachable from the palette command and Settings → Help & diagnostics.
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { Settings } from "../prefs/view/Settings";
 import { HelpPopup } from "../actions/views";
 import * as ui from "../ui";

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore } from "./document";
 import { journalConflicts, journalMigrationSkipMessage, refreshJournalConflicts, refreshSyncConflicts, setJournalConflicts, setSyncConflicts, syncConflicts } from "./ui";
 import { toasts, setToasts } from "./toasts";

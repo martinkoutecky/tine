@@ -1,5 +1,5 @@
 import { msg } from "./i18n";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { open } from "./navigation";

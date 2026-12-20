@@ -27,7 +27,7 @@ const DIRECT_RESOLVE = new Set([
 ]);
 // Backends that implement `page_open` (which resolves a page with no file yet),
 // including the test-only page-host fakes that stand in for the native port.
-const DEFINITIONS = new Set(["src/backend.ts", "src/mock.ts",
+const DEFINITIONS = new Set(["src/interface/backend.ts", "src/interface/mock.ts",
   "src/components/fileHost.test.support.ts", "src/diskHost.test.support.ts"]);
 const FORBIDDEN_NAMES = new Set(["aliasMap", "setAliasMap", "resolveAlias"]);
 const DELETED_METHODS = new Set(["listPages", "pageAliases", "referencedPageNames", "pageExistsBatch", "pageIsMissing"]);
@@ -95,7 +95,7 @@ export function nameAnswererViolations(file: string, source: string): string[] {
     if (ts.isStringLiteralLike(node) && DELETED_COMMANDS.has(node.text)) {
       report(node, `deleted command "${node.text}"`);
     }
-    if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/backend.ts" &&
+    if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/interface/backend.ts" &&
         !ts.isLiteralTypeNode(node.parent) && !(file === "src/ipc.gen.ts" &&
           (generatedInventoryForward(node) || generatedPolicyMember(node)))) {
       report(node, "page_inventory invoked outside the native backend");

@@ -21,7 +21,7 @@ it("opens only the published graph before claims arrive on startup and hash chan
   pub.publishedPage = read;
   const hold = vi.fn(() => new Promise<never>(() => {}));
   pub.nameSnapshot = hold;
-  const backend = await import("./backend");
+  const backend = await import("./interface/backend");
   vi.spyOn(backend, "backend").mockReturnValue(pub);
   const marker = document.createElement("meta");
   marker.name = "tine-published";

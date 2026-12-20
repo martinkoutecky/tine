@@ -6,7 +6,7 @@ import { createPaneRouter } from "./navigation/router";
 import { open as openTarget } from "./navigation";
 
 const holder = vi.hoisted(() => ({ api: null as unknown }));
-vi.mock("./backend", () => ({ backend: () => holder.api }));
+vi.mock("./interface/backend", () => ({ backend: () => holder.api }));
 
 async function fixture(files: Record<string, string>) {
   vi.resetModules();

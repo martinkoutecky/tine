@@ -13,7 +13,7 @@ import type { PageRow } from "./queryIr";
 import { QueryPageRows, QueryStatisticsSummary, type QueryView } from "./QueryResultParts";
 import * as navigation from "../navigation";
 import * as ui from "../ui";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
 import type { PageRead } from "../types";
 import { expectOrderedIn } from "../testOrder.test.support";

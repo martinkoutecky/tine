@@ -17,7 +17,7 @@ vi.mock("../editor/cm6Setting", async original => {
 vi.mock("../uiFailure", () => ({ reportUiFailure: chunk.report }));
 
 import { Block } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";

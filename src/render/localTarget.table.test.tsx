@@ -15,7 +15,7 @@ import {
   type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin,
 } from "../names";
 import type { Inline } from "./ast";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
 import * as outbound from "./ExternalLink";
 import * as assetCache from "../assetCache";

@@ -9,7 +9,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.resetModules()
 
 it("sends independent friendly Display views through the native search command", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const page = { sort: [["name", "desc"]] as [string, "desc"][], group_by: "owner", sample: 2 };
   const block = { sort: [["priority", "asc"]] as [string, "asc"][], sample: 1 };
   await backend().runGraphSearch("alpha", 40, 100, "display", false, undefined, "both", { page, block });
@@ -24,7 +24,7 @@ it("sends independent friendly Display views through the native search command",
 // Each call carries its issue order so the lane can refuse the overtaken one.
 it("stamps lane searches with a strictly increasing issue order, across reloads", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   await backend().runGraphSearch("Keyboar", 40, 100, "query-workspace:a");
   await backend().runGraphSearch("Keyboard", 40, 100, "query-workspace:a");
   await backend().runGraphSearch("Keyboard", 40, 100, "query-workspace:b");
@@ -36,7 +36,7 @@ it("stamps lane searches with a strictly increasing issue order, across reloads"
   // A fresh WebView (module reload) starts above everything the first issued.
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5000);
   vi.resetModules();
-  const second = await import("./backend");
+  const second = await import("./interface/backend");
   await second.backend().runGraphSearch("Keyboard", 40, 100, "query-workspace:a");
   const last = invoke.mock.calls.filter(([cmd]) => cmd === "run_graph_search").at(-1)![1] as { laneSeq: number };
   expect(last.laneSeq).toBeGreaterThan(seqs[2]);
@@ -45,7 +45,7 @@ it("stamps lane searches with a strictly increasing issue order, across reloads"
 it("stamps the ((-picker block search with the same issue order", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   await backend().search("ab", 20, "block-picker");
   await backend().search("abc", 20, "block-picker");
   const seqs = invoke.mock.calls.filter(([cmd]) => cmd === "search").map(([, args]) => (args as { laneSeq: number }).laneSeq);

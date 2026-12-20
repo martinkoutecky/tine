@@ -61,7 +61,7 @@ describe("I-5 console sink scan", () => {
   });
 
   it("keeps graph save and persistence data out of network payloads", () => {
-    for (const file of [...sources("src/document"), "src/backend.ts", "src/actions/carry.ts", "src/graph.ts"]) {
+    for (const file of [...sources("src/document"), "src/interface/backend.ts", "src/actions/carry.ts", "src/graph.ts"]) {
       assertNoPrivateNetwork(file, readFileSync(file, "utf8"));
     }
   });

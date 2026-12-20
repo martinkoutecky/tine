@@ -3,7 +3,7 @@ import { reportUiFailure } from "../uiFailure";
 import { createEffect, createRoot } from "solid-js";
 import { seededMap, type Seed } from "../seededMap";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import type { GraphAnswersChange } from "../graphAnswers";
 import { graphEpoch } from "../graphSession";
 import { blockExternalId } from "../document";

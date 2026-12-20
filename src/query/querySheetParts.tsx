@@ -53,7 +53,7 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "./index";
 import { fitPopoverToViewport } from "../render/popoverFit";
@@ -62,7 +62,7 @@ import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyP
 import { PropertyType } from "./PropertyType";
 import { PlanningDatePick } from "./QueryPlanningDatePick";
 import type { QuerySheetDropTarget } from "./querySheetReorder";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 
 export { stop, Listbox, type ListboxOption };
 

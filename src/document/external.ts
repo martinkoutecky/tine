@@ -3,7 +3,7 @@ import { applyGraphAnswers, type GraphChange, type GraphChangesBulk } from "../g
 import { beginResultsChange } from "../queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
 import { releaseOutsideChange } from "../changeKeys";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { captureBinding, bindingCurrent } from "../binding";
 import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";

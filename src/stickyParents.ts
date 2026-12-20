@@ -2,7 +2,7 @@
  * preference queue (ordered writes, rollback to the confirmed value on a failed
  * save); a startup read lands only if no toggle came after it. Default ON. */
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { filePref, readFileString } from "./prefs";
 import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./prefs/state";
 import { readOwned, revisionOwner } from "./owned";

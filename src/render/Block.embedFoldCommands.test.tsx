@@ -7,7 +7,7 @@ import { fromRow } from "../names";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "./parse";
 import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";

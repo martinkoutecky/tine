@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { renameOrMergePage, renameOutcomeMessage } from "./graph";
 import { tryFreezeGraphRewrite } from "./document/graphRewriteState";
 import { bumpGraphEpoch } from "./graphSession";

@@ -1,6 +1,6 @@
 import { batch, createMemo, createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { invalidateBinding } from "./binding";
 import { answerCurrent, flushChangeKeys, releaseOutsideChange } from "./changeKeys";
 import { applyChangeSummary, setChangeSummaryBaseline } from "./changeSummary";

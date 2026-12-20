@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";

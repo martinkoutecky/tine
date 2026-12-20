@@ -13,7 +13,7 @@ import { pageIdentityKey } from "./pageIdentity";
 // (tine-agents/specs/campaigns/2026-10-native-integrations/REVIEW-codex.md,
 // findings 1-3), ported from its scratch repros.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { bindTestHost, mailPage, type TestHost } from "./document/host/wiring.test.support";
 import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
 import { resetStore, pageByName, node, appendToTodayJournal, deleteBlock, ensurePageLoaded, flushPage, resolveConflict, setRaw, moveBlocksRelative, applyLiveResolution, liveConflictDraft, isConflicted } from "./document";

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { invalidateBinding } from "./binding";
 import { acquireMediaBlobFallback } from "./mediaBlobFallback";
 

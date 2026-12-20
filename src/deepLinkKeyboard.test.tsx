@@ -3,7 +3,7 @@
 // device report 2026-10-10: the search shortcut opened with no keyboard).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("./nativeChrome", async (original) => ({ ...(await original<typeof import("./nativeChrome")>()), platformKind: "android" }));
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { openTineLink } from "./navigation/deepLinkNavigation";
 import { setSwitcherOpen } from "./ui";
 import { initParser } from "./render/parse";

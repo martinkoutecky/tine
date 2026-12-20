@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 // Device-local policy for the `[[…]]` / `#…` completion default action. This is
 // deliberately app UI state (tine-settings.json), not graph configuration.
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "./index";
 import { latestOwner, readOwned } from "../owned";
 import { writePreference, seedPreference } from "./preferenceWrites";

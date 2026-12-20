@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 
 // og H5 (og-G #60): ported from master 350efef1 Settings.publishZero.test.tsx
 // (GH #560), adapted to og's Graph-tab publication door (GraphPublish → publishLive).

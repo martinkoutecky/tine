@@ -82,7 +82,7 @@ mod tests {
                 let mut expected = fields;
                 expected["readSource"] = json!(source.unwrap_or("not-read"));
                 diagnostic_frontend_event(
-                    "page_open_refused".into(),
+                    DiagnosticFrontendKind::PageOpenRefused,
                     None,
                     None,
                     None,

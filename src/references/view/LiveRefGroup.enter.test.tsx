@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { flushAll, node, resetStore } from "../../document";
 import { ensurePageLoaded } from "../../document/workingSet";
 import { pageToDto } from "../../document/convert";

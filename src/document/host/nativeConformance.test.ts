@@ -2,7 +2,7 @@
 // real Store/PageHost/ProductionIo, then independent cold native answers.
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { bumpGraphEpoch, graphEpoch } from "../../graphSession";
 import { applyGraphAnswers } from "../../graphAnswers";
 import { sharedQueryResult } from "../../query/queryResultCache";

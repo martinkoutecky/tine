@@ -1,7 +1,7 @@
 import { localTarget, mediaSource } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as wasm from "./wasm/lsdoc_wasm";
 import { AstBody } from "./body";
 import { AudioOverlay } from "../components/AudioOverlay";

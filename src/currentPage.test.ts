@@ -11,8 +11,8 @@ const api = vi.hoisted(() => ({
   onCurrentPageRequest: vi.fn(), currentPageAnswer: vi.fn(async () => {}),
   identity: vi.fn(),
 }));
-vi.mock("./backend", async (original) => ({
-  ...await original<typeof import("./backend")>(), backend: () => ({ tineLinks: api }),
+vi.mock("./interface/backend", async (original) => ({
+  ...await original<typeof import("./interface/backend")>(), backend: () => ({ tineLinks: api }),
 }));
 vi.mock("./binding", async (original) => ({
   ...await original<typeof import("./binding")>(), captureBinding: () => ({ backendGeneration: state.generation }),

@@ -9,7 +9,7 @@ import { fromRow, namespaceAncestors, namespaceEntryRow, namespaceEntryTarget, n
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { allPageNames, comparePageListNames } from "../../pages";
 import { isNamespaceName, isNamespacePage } from "../../pageIndex";
-import { isPublishedExport } from "../../publishedBackend";
+import { isPublishedExport } from "../../interface";
 import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
 import { SidebarTitle } from "../../render/SidebarTitle";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
 import type { PaneRouter } from "../navigation/router";

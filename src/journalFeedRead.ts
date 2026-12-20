@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { readOwned, type Owner } from "./owned";
 import { localDayKey } from "./journal";
 import { reportUnreadableFiles } from "./uiFailure";

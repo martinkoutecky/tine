@@ -6,8 +6,8 @@
 // page write is the host's (the audited save path).
 
 import { createComputed, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
-import { backend } from "../../backend";
-import type { AliasOpenRefusal } from "../../backendInterface";
+import { backend } from "../../interface";
+import type { AliasOpenRefusal } from "../../interface";
 import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../../binding";
@@ -45,7 +45,7 @@ import type { HostPort } from "./protocol";
 import type { MailNotice, PageMail } from "../../ipc.gen";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
-import { resetRefreshReads } from "../../refreshReads";
+import { resetRefreshReads } from "../../interface";
 
 // ------------------------------------------------------------------ state
 

@@ -10,7 +10,7 @@
  *  rejects the whole run as `result-too-large`); what it does drop is rows a `sample` removed, and it
  *  reports the pre-sample count as `matched_total`. A family is "cut off" when that count exceeds the
  *  rows it returned, compared BEFORE the host block is taken out of the shown rows. */
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { readOwned, type Owner } from "../owned";
 import { sharedQueryResult } from "./queryResultCache";
 import { withoutHostBlock, resultTruncated, type BothFamilies } from "./queryMacroSupport";

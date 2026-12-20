@@ -7,7 +7,7 @@
 // test may rebind (a graph load) after this helper bound.
 
 import { vi, type MockInstance } from "vitest";
-import { backend, type Backend } from "../backend";
+import { backend, type Backend } from "../interface/backend";
 import type { PageDto } from "../types";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
 import type { MailPage } from "../ipc.gen";

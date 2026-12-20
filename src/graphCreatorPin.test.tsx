@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { createNewGraph, ensureJournalTemplateForDay, loadGraphPath } from "./graph";
 import { journalTitle } from "./journal";
 import { flushPage, pageByName, resetStore, setRaw } from "./document";

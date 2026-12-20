@@ -16,9 +16,9 @@ import { msg } from "./i18n";
 // registered on all three desktop platforms (spike OG-SPIKEMW C7).
 import { createEffect, createRoot } from "solid-js";
 import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/web";
-import { isTauri } from "./backend";
+import { invokeNative, invokeNativeIfReady, isTauri } from "./interface";
 import type { Commands, WindowEvents } from "./ipc.gen";
-import { isPublishedExport } from "./publishedBackend";
+import { isPublishedExport } from "./interface";
 import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";
@@ -38,18 +38,6 @@ type Realm = Window & typeof globalThis;
  * transition that saves or replaces it). */
 export type WorkspaceCloseReason = "user" | "native" | "quit" | "reload" | "graph-switch" | "restore";
 
-/** Tauri's invoke, loaded once on first use (absent outside Tauri). */
-let coreModule: Promise<typeof import("@tauri-apps/api/core")> | undefined;
-let flightInvoke: typeof import("@tauri-apps/api/core")["invoke"] | undefined;
-async function nativeInvoke<K extends "workspace_window_prepare" | "workspace_window_destroy">(
-  command: K,
-  args: Commands[K]["args"],
-): Promise<Commands[K]["result"]> {
-  const { invoke } = await (coreModule ??= import("@tauri-apps/api/core"));
-  flightInvoke = invoke;
-  return invoke<Commands[K]["result"]>(command, args);
-}
-
 type OpenStage = Commands["diagnostic_workspace_open"]["args"]["stage"];
 
 // A lost open-stage diagnostic is harmless: it only annotates the flight record,
@@ -63,9 +51,9 @@ function recordOpenStage(label: string | null, stage: OpenStage, started: number
   const sequence = Number(label?.match(/-(\d+)$/)?.[1]);
   if (!Number.isSafeInteger(sequence) || sequence < 1) return;
   try {
-    void flightInvoke?.<Commands["diagnostic_workspace_open"]["result"]>("diagnostic_workspace_open", {
+    void invokeNativeIfReady("diagnostic_workspace_open", {
       sequence, stage, openElapsedMs: Math.max(0, Math.round(performance.now() - started)),
-    } satisfies Commands["diagnostic_workspace_open"]["args"]).catch(ignoreOpenStageDiagnosticFailure);
+    })?.catch(ignoreOpenStageDiagnosticFailure);
   } catch { /* Diagnostics cannot prevent a window opening. */ }
 }
 
@@ -147,7 +135,7 @@ export function openRouteInNewWindow(route: Route): string | null {
 async function launch(entry: Entry, geometry: WindowGeometry | null, activate: boolean): Promise<void> {
   const started = performance.now();
   try {
-    const label = await nativeInvoke("workspace_window_prepare", { geometry });
+    const label = await invokeNative("workspace_window_prepare", { geometry });
     if (entry.disposed) return;
     entry.label = label;
     recordOpenStage(label, "prepare-done", started);
@@ -303,7 +291,7 @@ function destroyNative(entry: Entry): void {
   try { entry.popup?.close(); } catch { /* already closed */ }
   const label = entry.label;
   if (!label) return;
-  void nativeInvoke("workspace_window_destroy", { label })
+  void invokeNative("workspace_window_destroy", { label })
     .catch(() => console.error("workspace window native destroy failed"));
 }
 
@@ -428,7 +416,7 @@ export function installWorkspaceWindows(
         listen("workspace-window-close-requested", (event) => {
           if (!closeWorkspaceWindowByLabel(event.payload)) {
             // Not ours (already disposed): destroy the stray native window.
-            void nativeInvoke("workspace_window_destroy", { label: event.payload })
+            void invokeNative("workspace_window_destroy", { label: event.payload })
               .catch(() => console.error("workspace window native destroy failed"));
           }
         }),

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { CollapseSurfaceContext } from "../render/BlockView";
 import { clearResultFolds, copyIn, resultView, setFolds, type FoldView } from "../actions";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
 import { editingId, endEdit, startEditing } from "../editorController";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderedLane } from "./orderedWrites";
+import { orderedLane } from "./interface/orderedWrites";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

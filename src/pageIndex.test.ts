@@ -4,7 +4,7 @@ import type { PageEntry, Served } from "./types";
 import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
-vi.mock("./backend", () => ({ backend: () => backendMock }));
+vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
 function entry(name: string, target: ResolvedWire, key = name.toLowerCase().normalize("NFC")): PageInventoryEntryWire {
   return { key, name, is_journal: false, day: null, target };

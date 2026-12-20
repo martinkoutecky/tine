@@ -10,7 +10,7 @@ import { doc, pageByName } from "../document/model";
 import { startEditing } from "../editorController";
 import { Block } from "./BlockView";
 import { clearClipboardPayload } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 beforeAll(async () => {
   await initParser();

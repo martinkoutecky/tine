@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { setToasts } from "../../toasts";
 import { initThemePackages, installThemePackage, installedThemes, uninstallThemePackage } from "./manager";
 

@@ -7,7 +7,7 @@ import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { For, Show, createResource, createSignal, type JSX } from "solid-js";
 import { resolveBlockBatched, blockRefTarget } from "../resolveBatch";
 import { changed } from "../changeKeys";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { authoredBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";

@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { batch } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
 import type { PageFollower, PageLocation, RenameTarget } from "../navigation/leaf";
 import { endEdit } from "../editorController";

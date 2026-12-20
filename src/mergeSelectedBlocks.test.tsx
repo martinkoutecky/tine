@@ -4,7 +4,7 @@
 // user sees (the block tree, the toast) or what the window hands the host to
 // write (the submitted page), reached through the palette command.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";

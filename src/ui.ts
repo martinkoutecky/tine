@@ -1,7 +1,6 @@
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
 import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./ipc.gen";
-import { isTauri } from "@tauri-apps/api/core";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -11,7 +10,7 @@ import { createEffect, createRoot, createSignal } from "solid-js";
 import type { PageKind } from "./types";
 import type { OwnedPluginBlockSnapshot } from "./plugins";
 import type { OwnedOccurrence } from "./references";
-import { backend } from "./backend";
+import { backend, isTauri } from "./interface";
 import { setFocusFullscreen } from "./actions/focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";

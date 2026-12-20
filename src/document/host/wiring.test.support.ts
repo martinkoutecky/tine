@@ -8,7 +8,7 @@
 // module instance), so a file that delivers mail binds through this helper first.
 
 import { vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { PageDto } from "../../types";
 import { bindHost } from "./wiring";
 import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";

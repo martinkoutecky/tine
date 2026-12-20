@@ -8,7 +8,7 @@ import { msg } from "./i18n";
 // blocks (only the on-screen ones are in the DOM), so printing the live page would
 // drop most of a long page. The core-rendered document is complete and unstyled by
 // the app chrome, so the PDF is the page, nothing else.
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { exportSheets } from "./sheet";
 import { graphOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";

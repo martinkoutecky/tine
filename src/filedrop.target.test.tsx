@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { loadFeed, loadRoutedPage, pageByName, resetStore } from "./document";
 import { dropPointCss, installFileDrop } from "./filedrop";

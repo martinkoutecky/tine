@@ -2,7 +2,7 @@ import { maybeEditorIn, type EditorDriver } from "../../tests/editorDriver";
 import { mockCm6VisualRows } from "../../tests/editorGeometry";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { editingId, editingSurface } from "../../editorController";
 import { initParser } from "../../render/parse";
 import { pageByName, resetStore } from "../../document";

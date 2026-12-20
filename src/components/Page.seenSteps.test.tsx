@@ -3,7 +3,7 @@
 // visible "3 of 3", open a collapsed parent without an edit, and never enter edit mode.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { initParser } from "../render/parse";
 import { node, resetStore } from "../document";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { invalidateBinding } from "../../binding";
 import { ShareDialog, SHARE_REVIEW_DEBOUNCE_MS } from "./ShareDialog";
 import { closeQueryExport, queryExportRequest } from "../../ui";

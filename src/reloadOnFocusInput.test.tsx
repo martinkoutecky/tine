@@ -7,7 +7,7 @@
 // watch/rebuild.rs `rebuild_leaves_an_open_editors_base_revision_stale_not_overwritten`).
 // This file is the DOM half: jsdom.
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { installReloadOnFocus, refreshOnReturnToWindow } from "./reloadOnFocus";
 
 type Api = ReturnType<typeof backend>;

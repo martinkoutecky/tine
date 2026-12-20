@@ -1,7 +1,7 @@
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { codeWrapping, changeCodeWrapping, initCodeDisplay } from "../codeDisplay";
 import { closeSettings, openSettings } from "../ui";
 import { initParser } from "../render/parse";

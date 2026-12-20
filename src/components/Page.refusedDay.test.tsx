@@ -4,7 +4,7 @@
 // unpublished, say why, and load the requested day once the holder is free.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { ensurePageLoaded, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { doc } from "../document/model";

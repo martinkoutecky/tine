@@ -12,7 +12,7 @@ import { pushRecent } from "../ui";
 import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
 import { scheduleSessionSave as persist, sessionPersistence } from "./sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { captureBinding, stillBound } from "../binding";
 import { graphOwner, readOwned } from "../owned";
 import { renderedBlocks } from "../lazyObserve";

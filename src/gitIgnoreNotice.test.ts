@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { msg, renderEnglish } from "./i18n";
 import { setToasts, toasts } from "./toasts";
 import { maybeShowGitIgnoreNotice, resetGitIgnoreNoticeForTests } from "./gitIgnoreNotice";
-import type { GitAutocommitStatus } from "./backend";
+import type { GitAutocommitStatus } from "./interface/backend";
 import type { LastAttempt } from "./ipc.gen";
 import { gitStatus, lastGitAttempt } from "./tests/gitStatus";
 

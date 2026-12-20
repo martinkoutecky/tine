@@ -1,5 +1,5 @@
 import { afterAll, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { mountCapture } from "./tests/captureApp";
 
 const h = vi.hoisted(() => ({ preload: vi.fn(async () => {}), listeners: new Set<string>() }));

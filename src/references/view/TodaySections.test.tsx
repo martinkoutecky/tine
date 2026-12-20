@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   queryRuns: 0,
   pageReads: 0,
 }));
-vi.mock("../../backend", () => ({
+vi.mock("../../interface/backend", () => ({
   backend: () => ({
     parseQuery: async (text: string) => { await h.parseWait; return { query: text, view: {} }; },
     queryRun: async () => {

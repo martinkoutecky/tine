@@ -2,7 +2,7 @@
 // starts from one pane (or two, main focused) showing "Start", runs `open` once, and checks the opened route's
 // name and fields, where it landed (pane, tab, active or not, sidebar item) and which pane is focused afterwards.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { installPageIndex } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";

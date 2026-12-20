@@ -3,7 +3,7 @@
 // file (a twin, a failed resolution). The save-group cases (B-1, S-1, S-2,
 // R-5, group R-6) left with save groups; the ledger names their carriers.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, pageByName, resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";
 import { setToasts, toasts } from "../../toasts";

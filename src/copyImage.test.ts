@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { copyImageFromSrc } from "./copyImage";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { toasts, setToasts } from "./toasts";
 import { seedAssetBlob, clearAssetBlobCache } from "./assetCache";
 
@@ -89,11 +89,11 @@ it("uses bounded raw IPC and keeps native conversion off the UI thread", () => {
   const connect = config.app.security.csp["connect-src"].split(" ");
   expect(connect).toContain("blob:");
   expect(connect).toContain("data:");
-  const backend = readFileSync("src/backend.ts", "utf8");
+  const backend = readFileSync("src/interface/backend.ts", "utf8");
   const method = backend.slice(backend.indexOf("  async copyImageToClipboard("), backend.indexOf("  readHighlights("));
   expect(method).toContain('await this.appPlatform() === "android"');
   expect(method).toContain('bytesB64: bytesToBase64(bytes)');
-  expect(method).toContain('invoke<void>("copy_image_to_clipboard", bytes)');
+  expect(method).toContain('this.invoke("copy_image_to_clipboard", bytes)');
   const native = readFileSync("src-tauri/src/platform.rs", "utf8");
   expect(native).toContain("tauri::ipc::InvokeBody::Raw");
   expect(native).toContain("spawn_blocking(move ||");

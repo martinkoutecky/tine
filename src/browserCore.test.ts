@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
-import { loadBrowserCore } from "./browserCore";
+import { loadBrowserCore } from "./interface/browserCore";
 import { initParser } from "./render/parse";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 

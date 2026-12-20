@@ -1,13 +1,13 @@
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from "solid-js";
 import { t, msg } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingCurrent, captureBinding } from "../../binding";
 import { appendQueryBlock, blockProperty, blockWritable, setBlockProperty } from "../../document";
 import { formatQueryMacro } from "../../text";
 import { EXPORT_PROPERTY, SHARE_PROPERTY, ensureExportsPage, pageSelectorMacro, selectorPageName } from "../../exportsPage";
 import { graphOwner, readOwned } from "../../owned";
-import { readLatestOr, readOr } from "../../resourceRead";
+import { readLatestOr, readOr } from "../../interface";
 import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeShareDialog, openQueryExportThen, openQuickShare, type ShareTarget } from "../../shareState";

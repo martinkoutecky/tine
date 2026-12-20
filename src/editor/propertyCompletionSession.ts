@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { dbg } from "../debug";
 import { graphOwner, readOwned } from "../owned";
 

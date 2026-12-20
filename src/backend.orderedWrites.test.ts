@@ -12,7 +12,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); invoke.mockReset(); 
 
 async function tauriBackend() {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const b = backend();
   await b.startupGraphPath(); // the native bridge has loaded
   return b;

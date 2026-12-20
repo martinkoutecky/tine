@@ -7,7 +7,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { SurfaceContext } from "../render/BlockView";

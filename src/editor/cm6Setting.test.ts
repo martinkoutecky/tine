@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   emit: env.emit,
 }));
 vi.mock("../appIdentity", () => ({ get APP_UPDATE_CHANNEL() { return env.channel; } }));
-vi.mock("../backend", () => ({ backend: () => ({ getAppBool: env.get, setAppBool: env.set }) }));
+vi.mock("../interface/backend", () => ({ backend: () => ({ getAppBool: env.get, setAppBool: env.set }) }));
 vi.mock("../toasts", () => ({ pushToast: env.toast }));
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 

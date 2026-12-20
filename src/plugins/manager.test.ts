@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { isDirty, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";

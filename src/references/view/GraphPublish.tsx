@@ -1,7 +1,7 @@
 import { settingLabel, settingAttributes, settingDescription, settings } from "../../prefs/settingsForm";
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { filePref, readFileString } from "../../prefs";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { exportSheets } from "../../sheet";
 import { graphMeta } from "../../graphSession";
 import { switchGraph } from "../../graph";

@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { t, msg } from "../../i18n";
 import { bindingOwner, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { graphScopedSignal, refuseStaleWrite } from "../../binding";

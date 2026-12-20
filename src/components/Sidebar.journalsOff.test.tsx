@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { Sidebar } from "../navigation/Sidebar";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { GraphMeta } from "../types";
 import type { PageInventoryWire } from "../ipc.gen";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";

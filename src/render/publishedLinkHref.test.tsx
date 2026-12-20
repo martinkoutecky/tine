@@ -1,7 +1,7 @@
 import { localTarget, mediaSource } from "../names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { AudioOverlay } from "../components/AudioOverlay";
 import { ExternalLink } from "./ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
@@ -15,8 +15,8 @@ import { initParser } from "./parse";
 import { renderSanitizedHtml } from "./rawHtml";
 
 const mode = vi.hoisted(() => ({ published: true, quickShare: false }));
-vi.mock("../publishedBackend", async (original) => ({
-  ...(await original<typeof import("../publishedBackend")>()),
+vi.mock("../interface/publishedBackend", async (original) => ({
+  ...(await original<typeof import("../interface/publishedBackend")>()),
   isPublishedExport: () => mode.published,
   isQuickShareViewer: () => mode.quickShare,
 }));

@@ -2,7 +2,7 @@ import { fromRow } from "./names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { toolbarActions, saveToolbarChoice } from "./prefs/toolbarChoice";
 import { createToolbarLayout } from "./prefs/toolbarLayout";
 import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";

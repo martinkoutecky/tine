@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { applyGraphChangesBulk, ensurePageLoaded, pageByName, node } from "../document";
 import { pageIdentityKey } from "../pageIdentity";
 import type { PageRead } from "../types";

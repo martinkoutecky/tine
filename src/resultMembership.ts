@@ -5,7 +5,7 @@ import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from ".
 import { changeSummary } from "./changeSummary";
 import { node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration } from "./document";
 import { graphOwner, readOwned } from "./owned";
-import { readOr, readLatestOr } from "./resourceRead";
+import { readOr, readLatestOr } from "./interface";
 import { bindingIdentity } from "./binding";
 import type { BlockDto, RefGroup, Served } from "./types";
 import { adoptResults, captureResultsTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";

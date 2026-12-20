@@ -23,7 +23,7 @@ import type { PageKind } from "./types";
 import type { PageInventoryEntryWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
-vi.mock("./backend", () => ({ backend: () => backendMock }));
+vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
 type Page = [string, string];
 interface Case {

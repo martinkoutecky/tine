@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { testPublishedBackend } from "../../publishedBackend.methods.test.support";
 import { blockWritable, isDirty, node, resetStore } from "../../document";
 import { editingId, endEdit } from "../../editorController";

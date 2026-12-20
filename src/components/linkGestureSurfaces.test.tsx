@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

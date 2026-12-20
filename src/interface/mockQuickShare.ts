@@ -1,8 +1,8 @@
 // Quick share needs the native app (DESIGN §3.9): the browser preview and the
 // test mock refuse every action, the listing included, with the `disabled` kind;
 // a refused listing is how the interface knows links are not offered.
-import type { QuickShareError } from "./quickShare/commands";
-import type { Backend } from "./backendInterface";
+import type { QuickShareError } from "../quickShare/commands";
+import type { Backend } from "./backend";
 
 const off = async (): Promise<never> => { throw { kind: "disabled" } satisfies QuickShareError; };
 

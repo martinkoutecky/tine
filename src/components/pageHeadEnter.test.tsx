@@ -9,7 +9,7 @@ import { editorIn } from "../tests/editorDriver";
 // mobile/IME keyboard inserts itself (keyCode 229: the textarea's own input).
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { flushPage, isDirty, resetStore, setRaw } from "../document";
 import { doc } from "../document/model";

@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const env = vi.hoisted(() => ({ channel: "beta", stored: undefined as boolean | undefined,
   get: vi.fn(), set: vi.fn() }));
 vi.mock("../appIdentity", () => ({ get APP_UPDATE_CHANNEL() { return env.channel; } }));
-vi.mock("../backend", () => ({ backend: () => ({ getAppBool: env.get, setAppBool: env.set }) }));
+vi.mock("../interface/backend", () => ({ backend: () => ({ getAppBool: env.get, setAppBool: env.set }) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
 afterEach(() => { vi.resetModules(); vi.clearAllMocks(); });
 

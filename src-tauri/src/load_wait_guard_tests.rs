@@ -1,36 +1,124 @@
 //! I-13: Tauri commands that can wait for a graph load run off the UI thread.
+//! Command membership comes from `crate::command_signatures()` and
+//! `crate::KNOWN_COMMANDS` (`tine_commands!`), never from scraping
+//! `#[tauri::command]` attributes out of source text (interface I7).
 
-const COMMAND_ATTRIBUTES: [&str; 2] = ["#[tauri::command]", "#[tine_interface::command]"];
+fn non_test_rust_sources(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            non_test_rust_sources(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "rs")
+            && !path.file_name().unwrap().to_string_lossy().contains("test")
+        {
+            let source = std::fs::read_to_string(&path).unwrap();
+            out.push((path.display().to_string(), source));
+        }
+    }
+}
 
-fn commands(source: &str) -> Vec<(String, bool, String)> {
-    source
-        .replace(COMMAND_ATTRIBUTES[1], COMMAND_ATTRIBUTES[0])
-        .split(COMMAND_ATTRIBUTES[0])
-        .skip(1)
-        .filter_map(|tail| {
-            let header = tail.find("fn ")?;
-            let asynchronous = tail[..header].contains("async ");
-            let name = tail[header + 3..].split_once(['(', '<'])?.0.to_owned();
-            let open = tail[header..].find('{')? + header;
-            let mut depth = 0;
-            for (offset, byte) in tail.as_bytes()[open..].iter().enumerate() {
-                if *byte == b'{' {
-                    depth += 1;
+fn brace_body(tail: &str) -> Option<&str> {
+    let open = tail.find('{')?;
+    if tail[..open].contains(';') {
+        return None;
+    }
+    let mut depth = 0usize;
+    for (offset, byte) in tail.as_bytes()[open..].iter().enumerate() {
+        match *byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(&tail[open..open + offset + 1]);
                 }
-                if *byte == b'}' {
-                    depth -= 1;
-                    if depth == 0 {
-                        return Some((
-                            name,
-                            asynchronous,
-                            tail[open..open + offset + 1].to_owned(),
-                        ));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Extract every top-level `fn <name>` (for `name` in `known`) and every
+/// `macro_rules!` command template whose macro is invoked with a `known` name
+/// in `source`. This covers platform-gated iOS/Android command variants that do
+/// not compile on the Linux test host.
+fn source_command_bodies(
+    source: &str,
+    known: &std::collections::BTreeSet<&str>,
+) -> Vec<(String, bool, String)> {
+    let mut found = Vec::new();
+    let mut offset = 0usize;
+    for line in source.split_inclusive('\n') {
+        let rest = &source[offset..];
+        offset += line.len();
+        if line.starts_with(char::is_whitespace) {
+            continue;
+        }
+        let trimmed = line.trim_end();
+        let after_vis = trimmed
+            .strip_prefix("pub(crate) ")
+            .or_else(|| trimmed.strip_prefix("pub "))
+            .unwrap_or(trimmed);
+        let (asynchronous, after_fn) = if let Some(s) = after_vis.strip_prefix("async fn ") {
+            (true, s)
+        } else if let Some(s) = after_vis.strip_prefix("fn ") {
+            (false, s)
+        } else {
+            continue;
+        };
+        let Some((name, _)) = after_fn.split_once(|c: char| c == '(' || c == '<') else {
+            continue;
+        };
+        if !known.contains(name) {
+            continue;
+        }
+        if let Some(body) = brace_body(rest) {
+            found.push((name.to_owned(), asynchronous, body.to_owned()));
+        }
+    }
+    // Check `macro_rules! <m>` arms defining `fn $name` when `<m>!(<known>, ...)` is invoked in this file.
+    for macro_tail in source.split("macro_rules! ").skip(1) {
+        let Some(macro_name) = macro_tail
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .next()
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let Some(macro_body) = brace_body(macro_tail) else {
+            continue;
+        };
+        let call_prefix = format!("{macro_name}!(");
+        let invoked: Vec<&str> = source
+            .split(&call_prefix)
+            .skip(1)
+            .filter_map(|t| {
+                t.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .next()
+                    .filter(|name| known.contains(*name))
+            })
+            .collect();
+        if invoked.is_empty() {
+            continue;
+        }
+        for (asynchronous, needle) in [(true, "async fn $"), (false, "fn $")] {
+            for arm_tail in macro_body.split(needle).skip(1) {
+                if !asynchronous {
+                    // Skip the `fn $` substring inside `async fn $`.
+                    let before_len = macro_body.len() - arm_tail.len() - needle.len();
+                    if macro_body[..before_len].ends_with("async ") {
+                        continue;
+                    }
+                }
+                if let Some(body) = brace_body(arm_tail) {
+                    for &cmd in &invoked {
+                        found.push((cmd.to_owned(), asynchronous, body.to_owned()));
                     }
                 }
             }
-            panic!("unclosed Tauri command {name}")
-        })
-        .collect()
+        }
+    }
+    found
 }
 
 fn reaches_load_wait(body: &str) -> bool {
@@ -66,34 +154,9 @@ fn reaches_load_wait(body: &str) -> bool {
 
 #[test]
 fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
-    let source = concat!(
-        include_str!("commands.rs"),
-        include_str!("commands/file_merge.rs")
-    );
-    let listed = commands(source);
-    let other_sources = [
-        include_str!("graph.rs"),
-        include_str!("page_commands.rs"),
-        include_str!("identity_follow.rs"),
-        include_str!("rename_would_change.rs"),
-        include_str!("commands/block_reference_counts.rs"),
-        include_str!("commands/concord.rs"),
-        include_str!("commands/rename.rs"),
-        include_str!("commands/templates.rs"),
-        include_str!("backup.rs"),
-        include_str!("backup/restore.rs"),
-        include_str!("settings.rs"),
-        include_str!("watcher.rs"),
-        include_str!("plugins.rs"),
-        include_str!("lib.rs"),
-    ];
-    let all: Vec<_> = listed
-        .iter()
-        .cloned()
-        .chain(other_sources.iter().flat_map(|source| commands(source)))
-        .collect();
-    for (name, asynchronous, body) in all.iter().cloned() {
-        if reaches_load_wait(&body) {
+    let all = all_commands();
+    for (_, name, asynchronous, body) in &all {
+        if reaches_load_wait(body) {
             assert!(asynchronous, "I-13 / OG-RULES Rule 4: {name} reaches the initial graph-load wait; a synchronous Tauri command blocks the UI thread. Make it async and use the blocking pool; exemplar resolve_blocks");
             assert!(body.contains("spawn_blocking(") || body.contains("off_ui_graph_read(") || body.contains("off_ui_slot_read(") || body.contains("counts_for_slot(") || body.contains("off_ui("),
                 "I-13 / OG-RULES Rule 4: {name} must run load-waiting work on the blocking pool; exemplar resolve_blocks");
@@ -116,8 +179,10 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
         "read_journal_file",
         "read_highlights",
     ];
-    for (name, asynchronous, _) in &listed {
-        if !asynchronous {
+    for (file, name, asynchronous, _) in &all {
+        if !asynchronous
+            && (file.ends_with("src/commands.rs") || file.ends_with("src/commands/file_merge.rs"))
+        {
             assert!(AUDITED_SYNC.contains(&name.as_str()),
                 "I-13 / OG-RULES Rule 4: new synchronous Tauri command {name} needs a load-wait audit; default to async + blocking pool");
         }
@@ -141,7 +206,7 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
     ] {
         assert!(
             all.iter()
-                .any(|(found, asynchronous, _)| found == name && *asynchronous),
+                .any(|(_, found, asynchronous, _)| found == name && *asynchronous),
             "I-13 / OG-RULES Rule 4: {name} must stay an asynchronous load-waiting Tauri command"
         );
     }
@@ -149,15 +214,49 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
 
 #[test]
 fn guard_detects_a_new_synchronous_load_wait() {
-    for planted in [
-        "#[tauri::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }",
-        "#[tauri::command]\npub(crate) fn new_read() -> () { graph_view(&slot, Publication::Served); }",
-        "#[tine_interface::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }",
+    for body in [
+        "{ slot.store.whole_graph(); }",
+        "{ graph_view(&slot, Publication::Served); }",
     ] {
-        assert!(commands(planted)
-            .iter()
-            .any(|(_, asynchronous, body)| !asynchronous && reaches_load_wait(body)));
+        let sig = tine_interface::CommandSig::new::<()>("new_read").meta("x.rs", false, body);
+        assert!(!sig.is_async() && reaches_load_wait(sig.body()));
     }
+    // Platform-only variants (iOS/Android) must also be covered by all_commands().
+    let all = all_commands();
+    for (suffix, name) in [
+        ("ios_folder_picker.rs", "pick_graph_folder"),
+        ("ios_folder_picker.rs", "prepare_graph_folder"),
+        ("android_folder_picker.rs", "pick_graph_folder"),
+        ("android_system_bars.rs", "set_system_bar_appearance"),
+        ("android_media.rs", "capture_photo"),
+    ] {
+        assert!(
+            all.iter()
+                .any(|(f, n, _, _)| f.ends_with(suffix) && n == name),
+            "platform-gated command {name} in {suffix} must be scanned by all_commands()"
+        );
+    }
+    assert!(
+        all.iter()
+            .any(|(f, n, _, b)| f.ends_with("android_media.rs")
+                && n == "capture_photo"
+                && b.contains("media.call($method)")),
+        "Android macro arm in android_media.rs must be scanned"
+    );
+    assert!(
+        all.iter()
+            .any(|(f, n, _, b)| f.ends_with("android_folder_picker.rs")
+                && n == "pick_graph_folder"
+                && b.contains("picker.pick_graph_folder()")),
+        "Android variant in android_folder_picker.rs must be scanned"
+    );
+    assert!(
+        all.iter()
+            .any(|(f, n, _, b)| f.ends_with("android_system_bars.rs")
+                && n == "set_system_bar_appearance"
+                && b.contains("bars.set_appearance(")),
+        "Android variant in android_system_bars.rs must be scanned"
+    );
 }
 
 /// What starts a child process: a direct spawn, or a helper that spawns one.
@@ -179,42 +278,17 @@ fn runs_child_process(body: &str) -> bool {
     .any(|marker| body.contains(marker))
 }
 
-fn tauri_sources(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            tauri_sources(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs")
-            && !path.file_name().unwrap().to_string_lossy().contains("test")
-        {
-            let source = std::fs::read_to_string(&path).unwrap();
-            if COMMAND_ATTRIBUTES
-                .into_iter()
-                .any(|marker| source.contains(marker))
-            {
-                out.push((path.display().to_string(), source));
-            }
-        }
-    }
-}
-
 #[test]
 fn child_process_tauri_commands_leave_the_ui_thread() {
-    let mut sources = Vec::new();
-    tauri_sources(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut sources,
-    );
-    assert!(sources.len() > 5, "the command sources were found");
+    let all = all_commands();
+    assert!(all.len() > 100, "the command sources were found");
     let mut offenders = Vec::new();
     let mut checked = 0;
-    for (file, source) in &sources {
-        for (name, asynchronous, body) in commands(source) {
-            if runs_child_process(&body) {
-                checked += 1;
-                if !asynchronous || !body.contains("spawn_blocking(") {
-                    offenders.push(format!("{name} ({file})"));
-                }
+    for (file, name, asynchronous, body) in &all {
+        if runs_child_process(body) {
+            checked += 1;
+            if !asynchronous || !body.contains("spawn_blocking(") {
+                offenders.push(format!("{name} ({file})"));
             }
         }
     }
@@ -234,12 +308,12 @@ fn child_process_tauri_commands_leave_the_ui_thread() {
 
 #[test]
 fn guard_detects_a_synchronous_child_process_command() {
-    for attribute in ["#[tauri::command]", "#[tine_interface::command]"] {
-        let planted = format!("{attribute}\npub(crate) fn probe() -> () {{ std::process::Command::new(\"x\").output(); }}");
-        assert!(commands(&planted)
-            .iter()
-            .any(|(_, asynchronous, body)| !asynchronous && runs_child_process(body)));
-    }
+    let sig = tine_interface::CommandSig::new::<()>("probe").meta(
+        "x.rs",
+        false,
+        "{ std::process::Command::new(\"x\").output(); }",
+    );
+    assert!(!sig.is_async() && runs_child_process(sig.body()));
 }
 
 // --- R3 (og-flow3 finding 3): a command that takes the store writer or fsyncs
@@ -315,7 +389,7 @@ const OFF_THREAD: &[&str] = &[
 /// helper must leave the thread in its own body.
 fn off_thread_helpers() -> Vec<String> {
     let mut sources = Vec::new();
-    tauri_sources(
+    non_test_rust_sources(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
         &mut sources,
     );
@@ -373,19 +447,29 @@ fn leaves_main_thread(body: &str, helpers: &[String]) -> bool {
 }
 
 fn all_commands() -> Vec<(String, String, bool, String)> {
+    let mut out: Vec<(String, String, bool, String)> = crate::command_signatures()
+        .into_iter()
+        .map(|sig| {
+            (
+                sig.file().to_owned(),
+                sig.name().to_owned(),
+                sig.is_async(),
+                sig.body().to_owned(),
+            )
+        })
+        .collect();
+    let known: std::collections::BTreeSet<&str> = crate::KNOWN_COMMANDS.iter().copied().collect();
     let mut sources = Vec::new();
-    tauri_sources(
+    non_test_rust_sources(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
         &mut sources,
     );
-    sources
-        .iter()
-        .flat_map(|(file, source)| {
-            commands(source)
-                .into_iter()
-                .map(move |(name, asynchronous, body)| (file.clone(), name, asynchronous, body))
-        })
-        .collect()
+    for (file, source) in sources {
+        for (name, asynchronous, body) in source_command_bodies(&source, &known) {
+            out.push((file.clone(), name, asynchronous, body));
+        }
+    }
+    out
 }
 
 fn writer_offenders(

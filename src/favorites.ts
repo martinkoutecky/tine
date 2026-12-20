@@ -12,7 +12,7 @@ import { msg } from "./i18n";
 // its page links into `:favorites` (`writeFavoritesToConfig`). The page is user
 // data: Tine writes it only over the version the change was made on.
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
 import { graphConfig } from "./graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";

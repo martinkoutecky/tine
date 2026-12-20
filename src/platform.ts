@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { AppPlatform } from "./ipc.gen";
 
 let platformPromise: Promise<AppPlatform> | null = null;

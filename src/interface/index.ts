@@ -1,0 +1,18 @@
+/** Window-side IPC client, browser adapters and read helpers. SURFACE.txt lists this entry's exports. */
+export { browserPlatform } from "./browserPlatform";
+export { BrowserCoreLoadError } from "./browserCoreError";
+export { base64ToBytes } from "./wasmBytes";
+export { coalescedRead } from "./coalescedRead";
+export { PublishedQueryLimitError } from "./publishedGraphRpc";
+export { QueryPrintRefusedError } from "./queryPrintRefusal";
+export { refreshReadsIdle, resetRefreshReads } from "./refreshReads";
+export { readLatestOr, readOr } from "./resourceRead";
+export { slowBackendState } from "./slowBackend";
+export { isPublishedExport, isQuickShareViewer, loadPublishedGraph } from "./publishedBackend";
+export {
+  type AliasOpenRefusal, type Backend, type BackupInfo, type ConfirmOptions, type DiagnosticFrontendFields,
+  type DiagnosticFrontendKind, type DiagnosticReport, type DiscardReason, type GitAutocommitStatus,
+  type InstalledPluginRecord, type IpcCallArgs, type IpcPayload, type LoadGraphResult,
+  type PluginRegistryCacheLoad, type TypedCall, backend, invokeNative, invokeNativeIfReady, isTauri,
+  subscribeAndroidSafeBack,
+} from "./backend";

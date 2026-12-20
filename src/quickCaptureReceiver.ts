@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { appendToTodayJournal, captureToPage, flushPage, node, pageByName, watchCapture } from "./document";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";

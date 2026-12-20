@@ -6,7 +6,7 @@ import { msg } from "../i18n";
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
 import { fromFile as file } from "../names";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, latestOwner, readOwned } from "../owned";

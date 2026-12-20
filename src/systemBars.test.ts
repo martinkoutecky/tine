@@ -9,7 +9,7 @@ const native = vi.hoisted(() => ({
   appPlatform: vi.fn(async () => "desktop"),
 }));
 
-vi.mock("./backend", () => ({
+vi.mock("./interface/backend", () => ({
   backend: () => native,
   isTauri: () => true,
 }));

@@ -10,7 +10,7 @@ import { setNavReuseTabs } from "../prefs/navSettings";
 import { doc, setDoc } from "../document/model";
 import { flushPage, isDirty, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { current as currentRouter, makeQueryRoute, open } from ".";
 
 // The router holds singleton tab state, so reset to a single unpinned journals

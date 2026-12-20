@@ -7,7 +7,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); invoke.mockReset(); 
 it.each(["android", "desktop"])("uses the supported bounded image transport on %s", async (platform) => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(async (cmd: string) => cmd === "app_platform" ? platform : null);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const bytes = new Uint8Array([137, 80, 78, 71]);
   await backend().copyImageToClipboard(bytes);
   const payload = invoke.mock.calls.find(([cmd]) => cmd === "copy_image_to_clipboard")![1];

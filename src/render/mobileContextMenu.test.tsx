@@ -6,7 +6,7 @@ vi.mock("../inputCapability", async (importOriginal) => ({
   touchPrimary: () => true,
 }));
 
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { AstBody } from "./body";
 import { PageRef } from "./inline";

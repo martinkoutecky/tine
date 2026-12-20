@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { activeLocale, setActiveLocale } from "../i18n";
 import { startUiLanguage } from "../i18n/preference";
 import { LanguageSetting } from "../prefs/view/LanguageSetting";

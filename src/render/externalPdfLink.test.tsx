@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { graphMeta, setGraphMeta } from "../graphSession";

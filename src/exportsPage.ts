@@ -8,7 +8,7 @@
 // appended through the document layer's single capture writer; nothing here writes a file.
 import type { Format } from "./types";
 import type { Query } from "./query";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingCurrent, captureBinding } from "./binding";
 import { createPage, exportsPage } from "./document";
 import { errorFamily } from "./errorFamily";

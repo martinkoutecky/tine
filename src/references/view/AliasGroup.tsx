@@ -1,11 +1,11 @@
 import { t } from "../../i18n";
 import { For, Show, createMemo, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { pageAliasRev, pageInventoryRev } from "../../graphSession";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
 import { resolvedTarget } from "../../pageIndex";
 import { pageIdentityKey } from "../../pageIdentity";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { PageRef } from "../../render";
 import { createGraphResource } from "../../graphResource";
 import { comparePageListNames } from "../../pages";

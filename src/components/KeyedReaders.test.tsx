@@ -2,7 +2,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { applyChangeSummary } from "../changeSummary";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetStore } from "../document";

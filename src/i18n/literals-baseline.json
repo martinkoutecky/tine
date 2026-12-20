@@ -37,7 +37,7 @@
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\ttoday",
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\ttomorrow",
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\tyesterday",
-"src/mockJournalFiles.ts\tprop:title\tlistJournalConflicts\tFriday, 26-06-2026",
+"src/interface/mockJournalFiles.ts\tprop:title\tlistJournalConflicts\tFriday, 26-06-2026",
 {"site":"src/pages.ts\tui-flow\troot\tjournals/","reason":"Graph folder path, never translated."},
 {"site":"src/pages.ts\tui-flow\troot\tpages/","reason":"Graph folder path, never translated."},
 {"site":"src/sheet/restructure.ts\tui-flow\tNONE_LABEL\t(none)","reason":"Grouping sentinel written into authored blocks and read back by flatten; graph content, never translated."},

@@ -10,7 +10,7 @@ import { pageByName, resetStore, setRaw, setCollapsed, setBlockProperty, deleteB
 import { endEdit, startEditing } from "../editorController";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { BlockDto } from "../types";
 import * as runs from "./authorRuns";
 import * as commentChildren from "../comments/commentChildren";

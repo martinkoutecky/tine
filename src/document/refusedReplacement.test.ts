@@ -7,7 +7,7 @@
 // success, content landing in the second file, or a refresh silently dropped.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { appendFeed, appendToTodayJournal, ensurePageLoaded, loadFeed, pageByName, pinPageWhileDrafting, resetStore, restoreTodayJournalInFeed, setRaw } from "./index";
 import { publishOwnPage } from "./ownPublication.test.support";
 import { baseRevFor } from "./host/wiring";

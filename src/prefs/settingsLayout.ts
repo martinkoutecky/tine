@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 // Device-local Settings dialog size. The signal lives beyond the dialog mount
 // so a remembered size applies before the next open.
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { pushToast } from "../toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "../owned";

@@ -4,7 +4,7 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { doc, setDoc } from "../document/model";

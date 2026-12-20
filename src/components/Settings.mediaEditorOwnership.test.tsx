@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { MEDIA_EDITORS } from "../mediaEditors";
 import { mediaEditorCommand, setMediaEditorCommand } from "../prefs/mediaEditorSettings";
 import { closeSettings, openSettings } from "../ui";

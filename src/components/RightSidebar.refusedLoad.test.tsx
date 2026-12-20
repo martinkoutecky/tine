@@ -4,7 +4,7 @@
 // replaceable.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { ensurePageLoaded, pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";

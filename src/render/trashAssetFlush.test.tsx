@@ -19,7 +19,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { toasts, setToasts } from "../toasts";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "../components/hostConflict.test.support";

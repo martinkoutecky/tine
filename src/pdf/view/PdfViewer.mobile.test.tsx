@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Show, createSignal } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { KeyedPdfViewer } from "./PdfViewer";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
 import {

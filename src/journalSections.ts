@@ -7,7 +7,7 @@
 // when the user creates it. Located by its marker through the query engine, so
 // renaming the page keeps it working and no config key is written.
 import type { BlockDto, Format, PageDto } from "./types";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { journalSectionsPage } from "./document";

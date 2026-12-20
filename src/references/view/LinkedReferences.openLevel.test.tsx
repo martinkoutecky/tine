@@ -3,7 +3,7 @@
 // is shown; GH #941 selections carry the whole subtree at either open level.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { initParser } from "../../render/parse";
 import { buildClipboardPayload, resetStore } from "../../document";
 import { expandBlockSelection, hasSelection, selectedIds } from "../../actions";

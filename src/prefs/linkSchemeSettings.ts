@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileString } from "./index";
 import { rememberableLinkScheme } from "../names";

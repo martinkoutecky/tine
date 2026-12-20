@@ -2,7 +2,7 @@
 // read-only gating at the insertOutlineAfter choke point and the aggregate
 // footer, and one-undo atomicity for the empty-journal append path.
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { appendToTodayJournal, ensurePageLoaded, insertOutlineAfter, resetStore, undo } from "../document";
 import { pageToDto } from "../document/convert";

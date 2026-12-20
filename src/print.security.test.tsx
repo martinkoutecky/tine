@@ -1,7 +1,7 @@
 import { invalidateBinding } from "./binding";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportPagePdf, preparePrintHtml, PRINT_IFRAME_SANDBOX } from "./print";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import * as documentStore from "./document";
 import { toasts, setToasts } from "./toasts";
 

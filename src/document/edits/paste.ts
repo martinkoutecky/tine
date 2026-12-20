@@ -11,7 +11,7 @@ import { ownedWhen, readOwned } from "../../owned";
 import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { pushToast } from "../../toasts";
 import { pasteIds } from "../../render/parse";
 import type { OutlineNode } from "../../text";

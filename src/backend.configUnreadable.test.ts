@@ -28,7 +28,7 @@ async function refusedBackend() {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation((command: string) =>
     ["rename_page", "merge_pages"].includes(command) ? Promise.reject(WIRE) : Promise.resolve(null));
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   return backend();
 }
 
@@ -65,7 +65,7 @@ it("Hl2_0: Settings config reads use the same localized explanation as the write
 it("an unrelated rejection passes through unchanged", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(() => Promise.reject("conflict"));
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   await expect(backend().mergePages("a.md", "b.md", ["insert-blocks", "delete-page"])).rejects.toBe("conflict");
 });
 
@@ -74,7 +74,7 @@ it("a refusal after part of the operation was saved says both, in both languages
   const after = "config-unreadable-after: The highlights were saved\ninvalid utf-8 sequence of 1 bytes from index 35";
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(() => Promise.reject(after));
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const expected: Record<string, string> = {
     en: "The highlights were saved, but config.edn couldn't be read. The graph is read-only; repair the config to resume editing.",
     "zh-CN": "The highlights were saved，但无法读取 config.edn。图谱为只读，请修复配置以继续编辑。",

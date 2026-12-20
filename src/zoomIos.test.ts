@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // sticky "Could not apply interface zoom." error toast.
 const setZoom = vi.fn(() => Promise.reject(new Error("command set_webview_zoom not found")));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom }), Webview: class {} }));
-vi.mock("./backend", async (orig) => ({ ...(await orig<object>()), isTauri: () => true }));
+vi.mock("./interface/backend", async (orig) => ({ ...(await orig<object>()), isTauri: () => true }));
 vi.mock("./platform", () => ({ platformKind: () => Promise.resolve("ios") }));
 
 localStorage.setItem("logseq-claude.zoom", "1.25"); // read once at module load

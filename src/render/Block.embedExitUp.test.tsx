@@ -2,7 +2,7 @@ import { maybeEditorIn, focusedEditor } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../editorController";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { installKeybindings } from "../actions/keybindings";

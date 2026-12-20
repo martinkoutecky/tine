@@ -1,6 +1,6 @@
 import { flushChangeKeys } from "./changeKeys";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { applyChangeSummary } from "./changeSummary";
 import { bumpGraphEpoch } from "./graphSession";
 import { resolveBlockBatched } from "./resolveBatch";

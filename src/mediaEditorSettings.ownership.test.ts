@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { MEDIA_EDITORS } from "./mediaEditors";
 import { detectMediaEditorCommand, initMediaEditorSettings, mediaEditorCommand, resolveMediaEditorCommand, setMediaEditorCommand } from "./prefs/mediaEditorSettings";
 

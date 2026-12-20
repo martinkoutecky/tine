@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { loadSingle, resetStore } from "./workingSet";
 import { flushPage, isConflicted, markDirty } from "./host/wiring";
 import { bindTestHost } from "./host/wiring.test.support";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { toasts, setToasts } from "../toasts";
 import { closeSettings, openSettings } from "../ui";
 import { Settings } from "../prefs/view/Settings";

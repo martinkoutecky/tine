@@ -6,7 +6,7 @@
 // page host (step 3b): a page's text is sent with `pageSubmit`, a delete is `pageDelete`.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { deletePage, flushPage, isConflicted, isDirty, pageByName, resetStore, setRaw } from ".";
 import { loadSingle } from "./workingSet";
 import { bindTestHost, type TestHost } from "./host/wiring.test.support";

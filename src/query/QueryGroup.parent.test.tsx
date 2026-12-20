@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";

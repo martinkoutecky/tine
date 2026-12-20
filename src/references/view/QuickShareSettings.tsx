@@ -1,7 +1,7 @@
 import { settingLabel, settingAttributes, settings } from "../../prefs/settingsForm";
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { msg, t } from "../../i18n";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "../../owned";
 import { pushToast } from "../../toasts";
 import {

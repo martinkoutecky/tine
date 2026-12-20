@@ -1,6 +1,6 @@
 import { createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { node, seenPageSnapshot } from "../document";
 import { touchPrimary } from "../inputCapability";
 import { bindingIdentity } from "../binding";

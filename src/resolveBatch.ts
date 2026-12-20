@@ -1,5 +1,5 @@
 import { reportUiFailure } from "./uiFailure";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
 import { graphEpoch } from "./graphSession";
 import { changeKeyHasConsumers, onChangeKeyAcquired, onChangeKeyReleased, onChangeKeysFlushed } from "./changeKeys";

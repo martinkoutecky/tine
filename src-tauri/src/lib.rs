@@ -102,7 +102,6 @@ mod workspace_windows;
 mod youtube_identity;
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::open_graph_window;
-use platform::copy_image_to_clipboard;
 use spellcheck::apply_spellcheck_all;
 use state::AppState;
 #[cfg(desktop)]
@@ -638,7 +637,7 @@ tine_interface::commands! {
         git_settings::git_sign_out => _,
         git_settings::git_app_lifecycle => _,
         data_home::take_data_home_fallback_notice => _,
-        migrate_identifier::take_identifier_migration_notice,
+        migrate_identifier::take_identifier_migration_notice => _,
         root_identity::orphan_drafts => _,
         owner_protection::owner_protection_status => _,
         owner_protection::retry_owner_protection => _,
@@ -834,10 +833,9 @@ tine_interface::commands! {
         commands::read_local_image => _,
         external_pdf::read_external_pdf,
         plugins::read_plugin_entry => _,
+        platform::copy_image_to_clipboard,
     ],
-    by_hand: [
-        copy_image_to_clipboard,
-    ],
+    by_hand: [],
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

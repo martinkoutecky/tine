@@ -10,12 +10,12 @@ import { FailureBoundary } from "../components/FailureBoundary";
  *  lands (I-20: `latestOwner`), and an identical request shares its in-flight IPC with the block's own
  *  run (`sharedQueryResult`). */
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { sharedQueryResult } from "./queryResultCache";
-import { readLatestOr } from "../resourceRead";
+import { readLatestOr } from "../interface";
 import { createAnswerDay } from "../journal";
 import { authoredPreviewExcerpt } from "../render/block";
 import { sourceFormatForPage } from "../document";

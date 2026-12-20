@@ -6,7 +6,7 @@ import { initParser, parseBlock } from "./parse";
 import { setGraphMeta } from "../graphSession";
 import type { JSX } from "solid-js";
 import type { Block, Inline } from "./ast";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearAssetBlobCache } from "../assetCache";
 import { initLocalFileSettings } from "../prefs/localFileSettings";

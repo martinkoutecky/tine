@@ -1,7 +1,7 @@
 // Clipboard OS transport and native copy/cut invalidation. The private block
 // payload slot lives in src/document/clipboardSlot.ts below actions.
 
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { clearClipboardPayload, publishClipboardPayload, rollbackClipboardPayload, type ClipboardPayloadData } from "../document/clipboardSlot";
 import { graphMeta } from "../graphSession";
 import { onEachWindow } from "../windowRealm";

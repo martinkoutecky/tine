@@ -1,7 +1,7 @@
 /** Mounted query dependencies use the existing publication/key layer. The
  * host owns classification; this module only schedules affected readers. */
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned } from "../owned";
 import { graphEpoch } from "../graphSession";

@@ -9,7 +9,7 @@ import { msg } from "./i18n";
 // recorded in the privacy-safe flight recorder (GH #343) as a fixed kind plus
 // numbers — never the message or file name.
 
-import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./backend";
+import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./interface";
 import type { DebugInfo } from "./ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { ownedWhen, writeOwned } from "./owned";

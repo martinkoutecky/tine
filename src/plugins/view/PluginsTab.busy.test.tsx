@@ -35,7 +35,7 @@ async function mount(opts: { confirm: () => Promise<boolean>; enable: () => Prom
     registryPersistenceError: () => null,
     registryState: () => "ready",
   }));
-  vi.doMock("../../backend", () => ({ backend: () => ({ confirm: opts.confirm, openExternal: vi.fn() }), isTauri: () => false }));
+  vi.doMock("../../interface/backend", () => ({ backend: () => ({ confirm: opts.confirm, openExternal: vi.fn() }), isTauri: () => false }));
   vi.doMock("../../platform", () => ({ platformKind: async () => "desktop" }));
   const { render } = await import("solid-js/web");
   const { PluginsTab } = await import("./PluginsTab");

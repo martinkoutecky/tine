@@ -3,7 +3,7 @@
 // unchanged; every other failure carries its reason, and the boolean every
 // other caller reads (`flushAll`) is the same as before.
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { PageDto } from "../../types";
 import { flushAll, flushAllUnsettled, readUnsavedReport, resetStore, setRaw } from "../index";
 import { pendingConflictCount } from "../../liveConflicts";

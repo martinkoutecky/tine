@@ -4,7 +4,7 @@ import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../../render/parse";
 import { flushAll, insertEmptyChildBlock, isDirty, pageByName, readPageProperty, resetStore } from "../../document";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { editingId } from "../../editorController";
 import { pagePropsPanel, closePageProps } from "../../ui";
 import type { BlockDto, PageRead } from "../../types";

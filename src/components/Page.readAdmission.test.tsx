@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setGraphMeta } from "../graphSession";
 import { resetStore } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";

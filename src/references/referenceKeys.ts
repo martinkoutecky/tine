@@ -1,10 +1,10 @@
 /** Shared reference dependencies. Registration precedes the initial unlinked
  * read; disposal is ordered after registration and pinned to the old binding. */
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned, type Owned, type Owner } from "../owned";
-import type { Backend } from "../backendInterface";
+import type { Backend } from "../interface";
 import { graphEpoch } from "../graphSession";
 import { changedAny, due, floor } from "../changeKeys";
 import { pageIdentityKey } from "../pageIdentity";

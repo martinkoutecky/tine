@@ -1,4 +1,4 @@
-import type { Backend } from "./backendInterface";
+import type { Backend } from "./backend";
 
 /** Process-memory capture custody for one browser backend instance. */
 export function createMockCaptureReceipts(): Backend["captureReceipt"] {

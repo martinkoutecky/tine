@@ -2,12 +2,12 @@ import { settingLabel, settingAttributes, settingDescription } from "./settingsF
 import { settings } from "./settingDefinitions";
 import { msg, t } from "../../i18n";
 import { For, Show, createSignal, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { pinyinMatchingEnabled } from "../../launcherRanking";
 import { graphMeta, setGraphMeta } from "../../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../../owned";
 import { pushToast } from "../../toasts";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { createGraphResource } from "../../graphResource";
 
 /** Settings picker for an existing ordinary page as graph home. Search is

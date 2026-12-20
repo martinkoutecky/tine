@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { LONG_PRESS_DELAY } from "../actions/longPress";

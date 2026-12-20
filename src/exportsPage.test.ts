@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { setGraphMeta } from "./graphSession";
 import { ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
 import { EXPORTS_OVERVIEW } from "./render/wasm/lsdoc_wasm_bytes";

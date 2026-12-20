@@ -9,7 +9,7 @@ import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, resetStore, setBlockProperty } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

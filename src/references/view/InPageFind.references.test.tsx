@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For, createSignal } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { BlockDto, RefGroup } from "../../types";
 import { InPageFind } from "./InPageFind";
 import { LinkedReferences, ReferenceSection } from "./LinkedReferences";

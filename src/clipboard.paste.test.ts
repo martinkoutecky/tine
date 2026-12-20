@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
 import { buildClipboardPayload, clearClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, pageByName, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo, type ClipboardPayloadData } from "./document";
 import { type ClipboardBlock } from "./document/clipboardSlot";

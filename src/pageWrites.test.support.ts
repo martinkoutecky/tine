@@ -2,7 +2,7 @@
 // host (`page_submit`, `page_move`, `page_delete`). Not a test file itself.
 
 import { expect, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 
 export function spyPageWrites() {
   const b = backend();

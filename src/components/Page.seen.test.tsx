@@ -4,7 +4,7 @@
 // on the page's own edits (F4).
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { initParser } from "../render/parse";
 import { resetStore, setRaw } from "../document";

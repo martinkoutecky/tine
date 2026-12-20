@@ -7,7 +7,7 @@
 // file, where Logseq and Tine never read it back as a property.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../editorController";
 import { setGraphMeta } from "../graphSession";
 import { seedSectionsPage } from "../journalSections";

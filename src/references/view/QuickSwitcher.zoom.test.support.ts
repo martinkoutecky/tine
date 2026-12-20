@@ -2,7 +2,7 @@ import { expect, vi } from "vitest";
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import { focusedPaneId } from "../../navigation/panes";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../../pdf/pdfOwnership";
 import { PdfViewer } from "../../pdf/view/PdfViewer";
 import { interfaceZoom } from "../../prefs/zoom";

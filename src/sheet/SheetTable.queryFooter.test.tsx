@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { Block } from "../render/BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { ContextMenu } from "../actions/ContextMenu";

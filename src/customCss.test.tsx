@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { captureBinding } from "./binding";
 import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./prefs/customCss";
 import { runGlobalCommand } from "./actions/keybindings";

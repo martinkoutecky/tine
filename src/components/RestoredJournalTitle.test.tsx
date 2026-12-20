@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { flushPage, resetStore } from "../document";
 import type { PageMail } from "../ipc.gen";
 import { bindHost } from "../document/host/wiring";
@@ -8,7 +8,7 @@ import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
-import { mockBackend } from "../mock";
+import { mockBackend } from "../interface/mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../navigation";
 import type { Route } from "../navigation/leaf";

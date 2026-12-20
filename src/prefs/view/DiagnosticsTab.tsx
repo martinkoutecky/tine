@@ -6,7 +6,7 @@ import { msg, t } from "../../i18n";
 // og ADR 0058), verify a synchronized graph's exact bytes against another
 // device, list this session's recent error messages (memory only). Nothing here is uploaded automatically.
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
-import { backend, type DiagnosticReport } from "../../backend";
+import { backend, type DiagnosticReport } from "../../interface";
 import { writeClipboardText } from "../../actions";
 import { dbg } from "../../debug";
 import { isMobilePlatform } from "../../nativeChrome";

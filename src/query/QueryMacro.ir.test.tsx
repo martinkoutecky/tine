@@ -25,7 +25,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { initParser } from "../render/parse";
-import { backend, QueryPrintRefusedError } from "../backend";
+import { backend, QueryPrintRefusedError } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

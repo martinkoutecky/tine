@@ -2,7 +2,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });

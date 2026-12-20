@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
 import { insertOutlineAfter, node, pageByName, setRaw } from "./document";
 import { selectedIds, topSelected } from "./actions";

@@ -1,7 +1,7 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { loadSingle } from "./document/workingSet";
 import { resetStore, pageByName, indentBlock } from "./document";
 import { installDiskHost } from "./diskHost.test.support";

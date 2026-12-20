@@ -1,5 +1,5 @@
 import type { Resource } from "solid-js";
-import { dbg } from "./debug";
+import { dbg } from "../debug";
 
 /**
  * Reading a Solid resource is this app's most common way to throw into render

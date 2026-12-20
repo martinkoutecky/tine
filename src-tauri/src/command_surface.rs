@@ -26,16 +26,27 @@ mod tests {
 
     #[test]
     fn ipc_types_are_current() {
+        let signatures = crate::command_signatures();
+        let mut sync_commands: Vec<&str> = signatures
+            .iter()
+            .filter(|sig| !sig.is_async())
+            .map(tine_interface::CommandSig::name)
+            .collect();
+        sync_commands.sort_unstable();
+        let mut policies = crate::COMMAND_POLICY.to_vec();
+        policies.push(("sync", &sync_commands));
         let file = tine_interface::render_ipc(
-            crate::command_signatures(),
+            signatures,
             KNOWN_COMMANDS,
-            crate::COMMAND_POLICY,
+            &policies,
             crate::event_surface::signatures(),
+            &[tine_interface::ExtraType::of::<
+                tine_ops::pages::RewriteBlocked,
+            >()],
         );
         let (_, commands) = file.split_once("export interface Commands {\n").unwrap();
-        let (typed, by_hand) = commands
-            .split_once("}\n\nexport type ByHandCommand =\n")
-            .unwrap();
+        let (typed, by_hand) = commands.split_once("}\n\ntype OneName<").unwrap();
+        let (_, by_hand) = by_hand.split_once("export type ByHandCommand =\n").unwrap();
         let (by_hand, _) = by_hand
             .split_once("\nexport abstract class NativePassThrough")
             .unwrap();
@@ -44,11 +55,11 @@ mod tests {
             .map(|line| line.trim().split_once(':').unwrap().0)
             .collect();
         let by_hand: BTreeSet<_> = by_hand.split('"').skip(1).step_by(2).collect();
-        assert!(typed.is_disjoint(&by_hand));
-        assert_eq!(
-            typed.union(&by_hand).copied().collect::<Vec<_>>(),
-            KNOWN_COMMANDS
+        assert!(
+            by_hand.is_empty(),
+            "all commands have wire signatures: {by_hand:?}"
         );
+        assert_eq!(typed.into_iter().collect::<Vec<_>>(), KNOWN_COMMANDS);
 
         if std::env::var("TINE_REGENERATE_IPC").as_deref() == Ok("1") {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/ipc.gen.ts");

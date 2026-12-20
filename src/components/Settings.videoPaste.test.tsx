@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setActiveLocale } from "../i18n";
 import { autoEmbedVideoLinks, initPasteSettings, setAutoEmbedVideoLinks } from "../prefs/pasteSettings";
 import { toasts, setToasts } from "../toasts";

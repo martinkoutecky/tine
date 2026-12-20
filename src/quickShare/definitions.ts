@@ -5,7 +5,7 @@
 // whose outcome is confirmed later (Settings → Sharing → Check) still finds its block.
 // Every write here is an ordinary block edit through the document layer (setBlockProperty, appendQueryBlock,
 // deleteBlock) and its normal guarded save; this module adds no write path.
-import { backend } from "../backend";
+import { backend } from "../interface";
 import {
   admitRead, appendQueryBlock, blockProperty, blockWritable, childIds, deleteBlock, ensurePageLoaded, flushPage, formatForPage,
   node, loadedPage, pageRoots, queryBlockRaw, reportPageLoadRefusal, setBlockProperty,

@@ -10,7 +10,7 @@ import { msg } from "../i18n";
 // toggle OFF in Settings → Editor ("Match Logseq") to restore the OG behavior.
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { loadPreference, writePreference } from "./preferenceWrites";
 

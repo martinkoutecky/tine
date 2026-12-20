@@ -11,7 +11,7 @@ import { closePageProps, openBlockProps } from "../ui";
 import { PageProps } from "./PageProps";
 import { PropertyRows } from "../render/PropertyRows";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { mainPaneRouter } from "../navigation/router";
 
 beforeAll(() => initParser());

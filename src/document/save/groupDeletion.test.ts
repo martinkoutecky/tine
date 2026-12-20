@@ -3,7 +3,7 @@
 // page's input first; the host refuses a delete over unsaved input (§12, D4),
 // so a conflicted page takes disk before its delete (Q-TS3).
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
-import { backend, type Backend } from "../../backend";
+import { backend, type Backend } from "../../interface/backend";
 import { setToasts, toasts } from "../../toasts";
 import { deletePage, isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore } from "../index";
 import { startEditing } from "../../editorController";

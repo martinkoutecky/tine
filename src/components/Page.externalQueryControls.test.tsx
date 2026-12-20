@@ -2,7 +2,7 @@
 // query controls of a block whose text changed, so they cannot write the old reading back.
 import { For } from "solid-js";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockProperty, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { installPageContent, loadSingle } from "../document/workingSet";

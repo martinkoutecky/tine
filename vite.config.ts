@@ -88,10 +88,10 @@ const MOCK_MODES = new Set(["development", "test", "mock"]);
 function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
   const src = normalizePath(fileURLToPath(new URL("./src/", import.meta.url)));
   const coreDir = `${src}render/wasm-core/`;
-  const loader = `${src}browserCore.ts`;
-  const mockEntry = `${src}mock.ts`;
-  const importer = inWorker ? `${src}publishedGraph.worker.ts` : MOCK_MODES.has(mode) ? `${src}mockGraph.ts` : null;
-  const isMock = (id: string) => id.startsWith(`${src}mock`);
+  const loader = `${src}interface/browserCore.ts`;
+  const mockEntry = `${src}interface/mock.ts`;
+  const importer = inWorker ? `${src}interface/publishedGraph.worker.ts` : MOCK_MODES.has(mode) ? `${src}interface/mockGraph.ts` : null;
+  const isMock = (id: string) => id.startsWith(`${src}interface/mock`) || id.startsWith(`${src}mock`);
   return {
     name: "browser-core-assets",
     apply: "build",
@@ -99,13 +99,13 @@ function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
       const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
       const coreChunks = chunks.filter((chunk) => chunk.moduleIds.some((id) => id.startsWith(coreDir)));
       if (!inWorker && !importer && chunks.some((chunk) => chunk.moduleIds.some(isMock))) {
-        this.error(`A ${mode} build must not contain the browser mock (src/mock*)`);
+        this.error(`A ${mode} build must not contain the browser mock (src/interface/mock*)`);
       }
       // Modules the bundle emits (rollup's graph also lists tree-shaken ones).
       const emitted = new Set(chunks.flatMap((chunk) => chunk.moduleIds));
       const importers = (this.getModuleInfo(loader)?.importers ?? []).filter((id) => emitted.has(id));
       if (importers.some((id) => id !== importer)) {
-        this.error(`src/browserCore.ts may only be imported by ${importer ? importer.slice(src.length) : "nothing"} here, not by `
+        this.error(`src/interface/browserCore.ts may only be imported by ${importer ? importer.slice(src.length) : "nothing"} here, not by `
           + importers.filter((id) => id !== importer).map((id) => id.slice(src.length)).join(", "));
       }
       const owner = chunks.find((chunk) => chunk.moduleIds.includes(loader));
@@ -120,13 +120,13 @@ function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
           !owner.dynamicImports.includes(core.fileName) ||
           chunks.some((chunk) => chunk.imports.includes(core.fileName)) ||
           chunks.some((chunk) => chunk !== owner && chunk.dynamicImports.includes(core.fileName))) {
-        this.error(`Expected one lazy browser core chunk under assets/, loaded only by src/browserCore.ts for ${importer.slice(src.length)}`);
+        this.error(`Expected one lazy browser core chunk under assets/, loaded only by src/interface/browserCore.ts for ${importer.slice(src.length)}`);
       }
       if (!inWorker) {
         // The mock itself loads lazily too: no entry and no static import reaches it.
         const mock = chunks.find((chunk) => chunk.moduleIds.includes(mockEntry));
         if (!mock || mock.isEntry || chunks.some((chunk) => chunk.imports.includes(mock.fileName))) {
-          this.error("Expected the browser mock (src/mock.ts) in a chunk reached only by a dynamic import");
+          this.error("Expected the browser mock (src/interface/mock.ts) in a chunk reached only by a dynamic import");
         }
       }
     },

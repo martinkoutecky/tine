@@ -11,8 +11,8 @@ import { createQueryFold } from "../actions/views";
 import { createRoot } from "solid-js";
 
 const calls = vi.hoisted(() => vi.fn());
-vi.mock("../backend", async (original) => {
-  const actual = await original<typeof import("../backend")>();
+vi.mock("../interface/backend", async (original) => {
+  const actual = await original<typeof import("../interface/backend")>();
   return { ...actual, backend: () => new Proxy(actual.backend(), {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);

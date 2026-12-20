@@ -2,7 +2,7 @@ import { persistedCard } from "../ui";
 import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, normalizeQueryPresentation } from "../query";
 import { parseBlockPos, type QueryRoute } from "./routeTypes";
 import { blockPositionRef } from "../document";

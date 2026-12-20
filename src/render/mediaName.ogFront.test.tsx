@@ -2,7 +2,7 @@ import { AudioOverlay } from "../components/AudioOverlay";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { audioPlayer, setAudioPlayer } from "../ui";
 
 afterEach(() => { vi.restoreAllMocks(); setAudioPlayer(null); document.body.innerHTML = ""; });

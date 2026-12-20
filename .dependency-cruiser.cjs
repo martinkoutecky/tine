@@ -126,7 +126,7 @@ module.exports = {
       name: "actions-clipboard-image-only",
       comment: "Only backend, copyImage and editorAssets enter the pure PNG/size clipboardImage leaf without pulling actions/index",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:backend|copyImage|editor/editorAssets)\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:interface/backend|copyImage|editor/editorAssets)\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/clipboardImage\\.ts$" },
     },
     {
@@ -312,6 +312,27 @@ module.exports = {
       severity: "error",
       from: { path: "^src/prefs/", pathNot: ["^src/prefs/view/", "\\.test\\."] },
       to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/editorController\\.ts$" },
+    },
+    {
+      name: "interface-index-only",
+      comment: "src/interface is entered through src/interface/index.ts only (render/parse enters the zero-import wasmBytes leaf directly to keep parse -> interface -> publishedBackend -> parse cycle-free; tests and test setup excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/interface/", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/interface/", pathNot: "^src/interface/(?:index|wasmBytes)\\.ts$" },
+    },
+    {
+      name: "interface-wasm-bytes-only",
+      comment: "Only src/render/parse.ts enters the zero-import wasmBytes leaf directly so parse stays below publishedBackend/backend",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/interface/", "^src/render/parse\\.ts$", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/interface/wasmBytes\\.ts$" },
+    },
+    {
+      name: "tauri-core-interface-only",
+      comment: "Only src/interface and src/ipc.gen.ts may import @tauri-apps/api/core (tests excepted)",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/interface/", "^src/ipc\\.gen\\.ts$", "\\.test\\.", "\\.d\\.ts$"] },
+      to: { path: "(?:^|node_modules/)@tauri-apps/api/core$" },
     },
   ],
   options: {

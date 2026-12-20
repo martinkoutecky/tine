@@ -1,6 +1,6 @@
 // Device-local paste preference, shared by both block editor engines.
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { msg, t } from "../i18n";
 import { loadPreference, writePreference } from "./preferenceWrites";

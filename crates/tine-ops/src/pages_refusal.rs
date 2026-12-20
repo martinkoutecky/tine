@@ -9,6 +9,7 @@ use tine_store::WriteEngine;
 /// The file context and legal next step survive both window and CLI boundaries;
 /// formatting costs O(message bytes) and performs no I/O.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RewriteBlocked {
     /// O3: the confirmed survivor no longer owns the requested name.

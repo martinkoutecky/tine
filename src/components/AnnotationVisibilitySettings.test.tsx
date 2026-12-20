@@ -5,7 +5,7 @@ import { authorMarksHidden, setAuthorMarksHidden } from "../prefs/authorMarksPre
 import { commentMarginHidden, forceCommentMarginShown, commentsInPopup, changeCommentsInPopup } from "../comments/commentMarginPref";
 import { setActiveLocale } from "../i18n";
 import { setToasts, toasts } from "../toasts";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 afterEach(async () => { vi.restoreAllMocks(); changeCommentsInPopup(false); setToasts([]); setAuthorMarksHidden(false); forceCommentMarginShown(); await setActiveLocale("en"); document.body.innerHTML = ""; });
 it.each(["en", "zh-CN"])("%s Settings groups two independently labelled switches", async locale => {

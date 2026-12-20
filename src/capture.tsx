@@ -26,9 +26,9 @@ import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./actions/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
-import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
+import type { QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
-import { backend } from "./backend";
+import { backend, invokeNative } from "./interface";
 import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./launcherRanking";
 import { startUiLanguage } from "./i18n/preference";
 import { reportUiFailure } from "./uiFailure";
@@ -206,8 +206,7 @@ function Capture() {
   };
   const activateNativeWindow = async () => {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<Commands["capture_frontend_ready"]["result"]>("capture_frontend_ready");
+      await invokeNative("capture_frontend_ready");
     } catch {
       // not in Tauri, hidden again, or shutting down
     }

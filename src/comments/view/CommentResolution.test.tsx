@@ -10,7 +10,7 @@ import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
 import { persistCommentMarginHidden } from "../commentMarginPref";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { BlockDto, Format } from "../../types";
 import { CommentSurface } from "./CommentSurface";
 import { quotedSourceRanges } from "../../render/quoteHighlight";

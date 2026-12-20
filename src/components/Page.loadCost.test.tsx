@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DEV, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";

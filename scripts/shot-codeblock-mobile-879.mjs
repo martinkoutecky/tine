@@ -30,7 +30,7 @@ try {
     await tab.goto(`http://localhost:${port}`);
     await tab.locator("[data-search-trigger]").waitFor();
     await tab.evaluate(async () => {
-      const backend = (await import("/src/backend.ts")).backend();
+      const backend = (await import("/src/interface/index.ts")).backend();
       const submit = backend.pageSubmit.bind(backend);
       const read = backend.getPageByPath.bind(backend);
       window.gh879Submitted = new Map();

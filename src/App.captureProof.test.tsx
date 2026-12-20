@@ -3,7 +3,7 @@
 // the acknowledgement together with what the file holds.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { journalClock, journalTitle, localDayKey } from "./journal";
 import { applyLiveResolution, liveConflictDraft, deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";

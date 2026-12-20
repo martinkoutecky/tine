@@ -1,6 +1,6 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { paletteCommands } from "../actions/keybindings";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";

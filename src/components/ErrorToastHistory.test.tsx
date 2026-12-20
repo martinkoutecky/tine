@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { readFileSync } from "node:fs";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initDebug, resetDebugForTests } from "../debug";
 import { ERROR_TOAST_HISTORY_LIMIT, recordErrorToastText, resetErrorToastHistoryForTests } from "../errorToastHistory";
 import { pushToast, setToasts } from "../toasts";

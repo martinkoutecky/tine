@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { renameOrMergePage } from "./graph";
 import { ensurePageLoaded, flushAll, pageByName, resetStore, setPageProperty, setRaw } from "./document";
 import { loadSingle } from "./document/workingSet";

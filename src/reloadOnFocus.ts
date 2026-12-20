@@ -20,12 +20,12 @@ import { msg } from "./i18n";
 // focus is a gesture users make constantly, and a rescan costs one stat per
 // graph-text file. Coalesced: a focus during a rescan of the same graph joins it.
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { noteFocusReturn, type FocusPhase } from "./focusTiming";
 import { captureBinding, bindingCurrent, type Binding } from "./binding";
 import { applyGraphChangesBulk, deliverPendingChanges } from "./document";
 import { ownedWhen, readOwnedResource, type Owned } from "./owned";
-import { isPublishedExport } from "./publishedBackend";
+import { isPublishedExport } from "./interface";
 import { pushToast } from "./toasts";
 import { graphTransitioning } from "./ui";
 import { onAppReturn } from "./windowRealm";

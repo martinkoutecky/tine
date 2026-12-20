@@ -10,7 +10,7 @@ import { msg } from "./i18n";
 // renderer string reports it (`llvmpipe`, `swrast`, …). That string is a reliable
 // proxy for "the GPU path isn't engaging, so compositing is on the CPU too".
 
-import { backend, isTauri } from "./backend";
+import { backend, isTauri } from "./interface";
 import { pushToast } from "./toasts";
 
 // Mesa/ANGLE software-rasterizer signatures. `basic render` catches Windows'

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, resetStore } from "../document";
 import { ensurePageLoaded } from "../document/workingSet";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";

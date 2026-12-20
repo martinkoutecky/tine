@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./backend", () => ({ backend: () => ({ graphBindingGeneration: () => 1 }) }));
+vi.mock("./interface/backend", () => ({ backend: () => ({ graphBindingGeneration: () => 1 }) }));
 vi.mock("./toasts", () => ({ pushToast: vi.fn() }));
 
 import { changeGraphSetting } from "./prefs/graphPreferences";

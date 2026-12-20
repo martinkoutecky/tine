@@ -8,11 +8,11 @@ it("I-12: namespace identity calls pageIdentityKey (exemplar src/pageIdentity.ts
 });
 
 it("I-12: published and mock name, block and evidence answers come from the browser core", () => {
-  const source = readFileSync("src/graphForwards.ts", "utf8");
+  const source = readFileSync("src/interface/graphForwards.ts", "utf8");
   expect(source).toContain('read("resolve_page_json",');
   expect(source).toContain('read<Reply<"resolve_blocks">>("resolve_blocks_json",');
   expect(source).toContain('read("run_graph_search_json",');
-  for (const backend of ["src/graphForwards.ts", "src/publishedBackend.ts", "src/mock.ts"]) {
+  for (const backend of ["src/interface/graphForwards.ts", "src/interface/publishedBackend.ts", "src/interface/mock.ts"]) {
     expect(readFileSync(backend, "utf8")).not.toMatch(/blockRegions\(|raw\.includes\(|searchSubstringSpans\(|pageIdentityKey\(/);
   }
 });

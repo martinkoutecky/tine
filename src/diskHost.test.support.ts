@@ -10,7 +10,7 @@
 // host's backoff does. Not a test file itself.
 
 import { vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import type { TestHost } from "./document/host/wiring.test.support";
 import type { EditKinds } from "./editKind";
 import type { PageDto } from "./types";

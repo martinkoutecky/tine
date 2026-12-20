@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { ensurePageLoaded, pageByName, resetStore } from "../../document";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";

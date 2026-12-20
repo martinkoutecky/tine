@@ -3,7 +3,7 @@
 // draw and count it. Git graphs only; no second unread store and no read per card.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import type { BlockDto } from "../types";
 import { blockRegions, initParser } from "../render/parse";

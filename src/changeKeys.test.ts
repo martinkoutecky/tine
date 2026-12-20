@@ -3,7 +3,7 @@ import { applyChangeSummary } from "./changeSummary";
 import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installOwnPublication, noteOwnPublication, setRefreshEverything } from "./changeKeys";
 import { bumpGraphEpoch } from "./graphSession";
 import { invalidateBinding } from "./binding";
-import { resetRefreshReads, trackRefreshRead } from "./refreshReads";
+import { resetRefreshReads, trackRefreshRead } from "./interface/refreshReads";
 import type { ChangeSummary } from "./changeSummary";
 
 let rev = 0;

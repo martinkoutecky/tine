@@ -3,7 +3,7 @@ import { Suspense } from "solid-js";
 import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { GraphMeta } from "../types";

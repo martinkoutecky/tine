@@ -1,5 +1,5 @@
 import type { JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pushToast } from "../toasts";
 import { msg } from "../i18n";
 import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";

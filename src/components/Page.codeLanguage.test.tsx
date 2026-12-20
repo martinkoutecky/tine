@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, flushPage } from "../document";
 import { selectBlock } from "../actions";
 import { installKeybindings } from "../actions/keybindings";

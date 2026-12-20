@@ -11,7 +11,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";

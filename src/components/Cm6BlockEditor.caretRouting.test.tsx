@@ -10,7 +10,7 @@ vi.unmock("../editor/cm6Setting");
 
 import { Block, SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "../navigation/RightSidebar";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editingId, editingOwner, endEdit, noteSurfaceFocused, startEditing } from "../editorController";

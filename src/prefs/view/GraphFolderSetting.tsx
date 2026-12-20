@@ -1,7 +1,7 @@
 import { settingLabel, settingAttributes } from "./settingsField";
 import { settings } from "./settingDefinitions";
 import { Show, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { graphMeta } from "../../graphSession";
 import { graphOwner, readOwned } from "../../owned";
 import { canRevealInFileManager } from "../../nativeChrome";

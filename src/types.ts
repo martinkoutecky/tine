@@ -1,6 +1,6 @@
 // Window models and shared wire type exports.
 
-import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, TemplateDto as NativeTemplateDto } from "./ipc.gen";
+import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, RewriteBlocked, TemplateDto as NativeTemplateDto } from "./ipc.gen";
 export type {
   BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, Format, PageKind,
   PageReadSource, ReferenceBlockEvidence, ReferenceKind, ReferenceOccurrence, Served,
@@ -29,14 +29,12 @@ export type JournalFeedPage = WindowRead<Commands["journal_feed_page"]["result"]
 /** Rewrite refusals read by the window's recovery and notice handlers. */
 export type RenameRefusal =
   | RenameBlocked
+  | RewriteBlocked
   | { kind: "pageWriteBusy"; scope?: "graph" }
   | { kind: "pageWriteUnsaved"; page: string; mention?: string }
   | { kind: "checkRefused"; guarantee: "P2" | "P3"; file: string }
   | { kind: "headerChildren" | "hiddenOccurrence" | "survivorIdentity" | "titleIdentity" | "bodyLayout" | "indentedBody" | "directiveEscape"; file: string }
-  | { kind: "aliasSpelling"; file: string; alias: string }
-  | { kind: "staleMerge" | "unindexed" | "readOnlyOrg" | "mergeConflictMarkers" | "sameFile" | "staleSource"; file: string }
-  | { kind: "duplicateFiles"; files: string[] }
-  | { kind: "differentFormats"; source: string; target: string };
+  | { kind: "aliasSpelling"; file: string; alias: string };
 
 export type AliasDialogOffer = Extract<RenameOffer, { kind: "alias" }>;
 export type DayMoveOffer = Extract<RenameOffer, { kind: "dayMove" }>;

@@ -17,7 +17,7 @@ async function open(platform: "android" | "desktop") {
   globalThis.__TINE_PLATFORM__ = platform;
   stubPointer(platform !== "desktop");
   const { render } = await import("solid-js/web");
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const { Settings } = await import("../prefs/view/Settings");
   const ui = await import("../ui");
   const nav = await import("../prefs/navSettings");

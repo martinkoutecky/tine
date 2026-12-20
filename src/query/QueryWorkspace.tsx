@@ -14,7 +14,7 @@ import {
   on,
   type JSX,
 } from "solid-js";
-import { backend, isTauri } from "../backend";
+import { backend, invokeNative, isTauri } from "../interface";
 import type { Commands } from "../ipc.gen";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { bindingIdentity, captureBinding } from "../binding";
@@ -75,7 +75,7 @@ import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
-import { readLatestOr, readOr } from "../resourceRead";
+import { readLatestOr, readOr } from "../interface";
 import { documentOf } from "../windowRealm";
 import { focusableElements } from "../actions";
 import type { QueryTextDialect } from "./index";
@@ -317,10 +317,8 @@ function defaultDependencies(): QueryWorkspaceDependencies {
     closeSearchWorkspace: async (workspace: string, bindingGeneration: number) => {
       if (!isTauri()) return;
       const owner = graphOwner();
-      const imported = await readOwned(owner, import("@tauri-apps/api/core"));
-      if (imported.kind === "stale" || !owner()) return;
-      await imported.value.invoke<Commands["close_search_workspace"]["result"]>("close_search_workspace",
-        { workspace, bindingGeneration } satisfies Commands["close_search_workspace"]["args"] & { bindingGeneration: number });
+      if (!owner()) return;
+      await readOwned(owner, invokeNative("close_search_workspace", { workspace }, bindingGeneration));
     },
     resolvePage: (name, kind) => api.resolvePage(name, kind),
     createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,

@@ -11,7 +11,7 @@ const fixture = `
 import { render } from "/node_modules/solid-js/web/dist/web.js";
 import { Sidebar } from "/src/navigation/Sidebar.tsx";
 import { seedFavorites, setFavorites, setRecentPages } from "/src/ui.ts";
-import { backend } from "/src/backend.ts";
+import { backend } from "/src/interface/index.ts";
 import { refreshPageIndex } from "/src/pageIndex.ts";
 import { initParser } from "/src/render/parse.ts";
 import "/src/styles/theme.css";

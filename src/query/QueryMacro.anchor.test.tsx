@@ -7,7 +7,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";
 import { resetStore } from "../document";

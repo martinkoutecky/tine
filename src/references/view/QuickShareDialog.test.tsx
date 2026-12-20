@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { QuickShareDialog, QUICK_SHARE_STATUS_POLL_MS } from "./QuickShareDialog";
 import { closeQuickShare, openQuickShare, quickShareRequest } from "../../shareState";
 import { clearTransientLayersForTest } from "../../actions/transientLayers";

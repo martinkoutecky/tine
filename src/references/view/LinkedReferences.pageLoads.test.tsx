@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { ensurePageLoaded, resetStore, setRaw } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetReferenceSectionState } from "../referenceSectionState";

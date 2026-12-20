@@ -10,7 +10,7 @@
  *  asked a few times. A window shows it once per graph root while that graph is
  *  open; reopening needs no memory, as the backend reports an addition only once. */
 import { msg } from "./i18n";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { pushToast } from "./toasts";

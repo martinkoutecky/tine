@@ -6,7 +6,7 @@ import { msg } from "./i18n";
  * Language/body structure remains the parser's answer, never this preference.
  */
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { filePref, readFileString } from "./prefs";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";

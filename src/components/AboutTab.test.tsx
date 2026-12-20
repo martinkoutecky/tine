@@ -17,7 +17,7 @@ const { packagedMock, packagedByMock, getVersionMock, copyVersionMock, isTauriMo
   openReleasesMock: vi.fn((_version?: string) => {}),
 }));
 
-vi.mock("../backend", () => ({
+vi.mock("../interface/backend", () => ({
   isTauri: isTauriMock,
   backend: () => ({ openExternal: openExternalMock, getAppBool: getAppBoolMock, setAppBool: setAppBoolMock }),
 }));

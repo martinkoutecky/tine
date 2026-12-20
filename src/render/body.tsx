@@ -26,7 +26,7 @@ import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
 import { createNearBlockMount } from "../actions";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "./beginQuery";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import "./codeBlock.css";
 import { QueryMacro } from "../query/QueryMacro";
 import { hasQueryMacroCandidate, queryItems } from "./queryItems";

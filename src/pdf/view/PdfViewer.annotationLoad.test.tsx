@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { activatePdfOwnership, resetPdfOwnershipForTest, retirePdfOwnership, type PdfOwnership } from "../pdfOwnership";
 import { makePdfRoute } from "../../navigation/router";
 import type { PdfRoute } from "../../navigation/routeTypes";

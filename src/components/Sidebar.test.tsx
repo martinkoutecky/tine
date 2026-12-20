@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { applySidebarSession, rightSidebar, setFavorites, setRecentPages } from "../ui";
 import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";

@@ -19,7 +19,7 @@ import { Settings } from "./prefs/view/Settings";
 import { QueryActions } from "./query/QueryActions";
 import { RightSidebar } from "./navigation/RightSidebar";
 import { WindowControls } from "./components/WindowChrome";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { saveToolbarChoice, toolbarActions } from "./prefs/toolbarChoice";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";

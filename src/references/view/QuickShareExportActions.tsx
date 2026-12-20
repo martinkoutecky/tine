@@ -1,12 +1,12 @@
 import { Show, createResource, createSignal, onCleanup, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { blockProperty } from "../../document";
 import { EXPORT_PROPERTY, SHARE_PROPERTY } from "../../exportsPage";
 import { msg, t } from "../../i18n";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned, type Owned } from "../../owned";
 import { pendingRecordId, removeShareProperty, finishSharePending, shareGistId } from "../../quickShare/definitions";
 import { QUICK_SHARE_OFF, quickShareErrorText, type QuickShareListing } from "../../quickShare/commands";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { pushToast } from "../../toasts";
 import { settingsOpen } from "../../ui";
 

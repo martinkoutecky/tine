@@ -202,7 +202,8 @@ describe("GH #161 Android SafeBack owner", () => {
     expect(activity).toContain("SafeBackBridge.clear()");
     expect(activity).not.toContain("onBackPressedDispatcher.onBackPressed");
     expect(app).not.toContain("@tauri-apps/api/app");
-    expect(app).toContain('addPluginListener("safe-back", "android-safe-back", handler)');
+    expect(app).toContain("subscribe: subscribeAndroidSafeBack,");
+    expect(readFileSync("src/interface/backend.ts", "utf8")).toContain('addPluginListener<{ canGoBack: boolean }>("safe-back", "android-safe-back", handler)');
     expect(app).not.toContain("onBackButtonPress");
     expect(app).not.toContain('addEventListener("popstate"');
     // Android root Back follows master's AndroidRootClosePhase coordinator: a

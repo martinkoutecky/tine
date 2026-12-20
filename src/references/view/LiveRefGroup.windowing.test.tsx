@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { ensurePageLoaded, node, pageByName, resetStore } from "../../document";
 import { endEdit } from "../../editorController";
 import { closeInPageFind, openInPageFind } from "../../inpageFind";

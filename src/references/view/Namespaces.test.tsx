@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { bumpGraphEpoch } from "../../graphSession";
 import { resetPageIndex } from "../../pageIndex";
 import { resetTabsToJournals, tabRoute } from "../../navigation/router";

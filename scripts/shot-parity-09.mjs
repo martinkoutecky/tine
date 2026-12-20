@@ -25,7 +25,7 @@ try {
     await page.goto(`http://localhost:${port}`);
     await page.waitForSelector(".ls-block");
     await page.evaluate(async () => {
-      const { backend } = await import("/src/backend.ts");
+      const { backend } = await import("/src/interface/index.ts");
       const { openInNewTab } = await import("/src/navigation/router.ts");
       const title = "Long page title with enough words to wrap onto several lines inside a collapsed page embed";
       const leaf = (id, raw) => ({ id, raw, collapsed: false, children: [] });

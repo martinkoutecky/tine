@@ -5,7 +5,7 @@ import { PropertyRows } from "../render/PropertyRows";
 import { RefBlocks } from "../render/RefBlocks";
 import { QueryPageResults, type QueryPageHit } from "../query/QueryPageResults";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { mainPaneRouter } from "../navigation/router";

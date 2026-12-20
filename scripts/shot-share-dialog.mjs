@@ -34,7 +34,7 @@ try {
   await page.waitForSelector(".page-title", { timeout: 120_000 });
   await sleep(500);
   await page.evaluate(async () => {
-    const { backend } = await import("/src/backend.ts");
+    const { backend } = await import("/src/interface/index.ts");
     const api = backend();
     // The browser mock cannot print or parse a query IR (it refuses by design); give it the desktop engine's answers for the selector.
     const selector = (name) => ({ anchor: "page", diagnostics: [], source: { kind: "builder" },

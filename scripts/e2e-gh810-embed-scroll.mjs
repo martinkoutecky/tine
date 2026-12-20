@@ -161,7 +161,7 @@ try {
     const groups = await browser.execute(async () => {
       const [{ createComponent }, { render }, { LiveRefGroup }, { QueryGroup }, { backend }, { scrollContainer }] = await Promise.all([
         import("/node_modules/.vite/deps/solid-js.js"), import("/node_modules/.vite/deps/solid-js_web.js"),
-        import("/src/references/view/LiveRefGroup.tsx"), import("/src/query/QueryGroup.tsx"), import("/src/backend.ts"),
+        import("/src/references/view/LiveRefGroup.tsx"), import("/src/query/QueryGroup.tsx"), import("/src/interface/index.ts"),
         import("/src/navigation/scrollContainer.ts"),
       ]);
       const getPage = backend().getPage;

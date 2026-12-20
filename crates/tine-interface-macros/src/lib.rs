@@ -24,12 +24,45 @@ fn result_value(ty: &Type) -> Option<&Type> {
     }
 }
 
+fn render_tokens(stream: TokenStream, out: &mut String) {
+    use proc_macro::{Delimiter, TokenTree};
+    for tree in stream {
+        match tree {
+            TokenTree::Group(group) => {
+                let (open, close) = match group.delimiter() {
+                    Delimiter::Parenthesis => ('(', ')'),
+                    Delimiter::Brace => ('{', '}'),
+                    Delimiter::Bracket => ('[', ']'),
+                    Delimiter::None => (' ', ' '),
+                };
+                out.push(open);
+                render_tokens(group.stream(), out);
+                out.push(close);
+            }
+            TokenTree::Punct(punct) => out.push(punct.as_char()),
+            TokenTree::Ident(tok) => {
+                if out.ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
+                    out.push(' ');
+                }
+                out.push_str(&tok.to_string());
+            }
+            TokenTree::Literal(tok) => {
+                if out.ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
+                    out.push(' ');
+                }
+                out.push_str(&tok.to_string());
+            }
+        }
+    }
+}
+
 /// Register a Tauri command and derive its wire signature in tests.
 #[proc_macro_attribute]
 pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
     parse_macro_input!(attr as Nothing);
     let function = parse_macro_input!(input as ItemFn);
     let (vis, name) = (&function.vis, &function.sig.ident);
+    let is_async = function.sig.asyncness.is_some();
     let signature = format_ident!("__sig__{name}");
     let mut args = Vec::new();
     for arg in &function.sig.inputs {
@@ -40,6 +73,10 @@ pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
                 kind.as_str(),
                 "State" | "AppHandle" | "Window" | "WebviewWindow" | "GraphContext"
             ) {
+                continue;
+            }
+            if kind == "Request" {
+                args.push(quote!(.raw_request()));
                 continue;
             }
         }
@@ -63,13 +100,18 @@ pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
             }
         }
     };
+    let block = &function.block;
+    let mut body = String::new();
+    render_tokens(quote!(#block).into(), &mut body);
     quote! {
         #[tauri::command]
         #function
         #[cfg(test)]
         #[allow(non_snake_case)]
         #vis fn #signature() -> ::tine_interface::CommandSig {
-            ::tine_interface::CommandSig::#constructor(stringify!(#name)) #(#args)*
+            ::tine_interface::CommandSig::#constructor(stringify!(#name))
+                .meta(file!(), #is_async, #body)
+                #(#args)*
         }
     }
     .into()

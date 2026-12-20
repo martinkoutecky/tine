@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createComputed, createRoot } from "solid-js";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { deletePage, pageByName, resetStore } from ".";
 import { loadSingle } from "./workingSet";
 import { paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle } from "../navigation/panes";

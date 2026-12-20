@@ -5,7 +5,7 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 it("renders graph and device save failures in Chinese and follows a live language change", async () => {
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const { setActiveLocale } = await import("../i18n");
   const { setGraphMeta } = await import("../graphSession");
   const { changeShowBrackets } = await import("../ui");

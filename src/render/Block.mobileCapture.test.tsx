@@ -24,7 +24,7 @@ import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "./parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

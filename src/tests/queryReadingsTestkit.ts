@@ -14,7 +14,7 @@
 // kind. An argument the table does not mention is a test asking for a reading it
 // never declared, and it throws rather than guessing.
 import { vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type {
   Filter,
   ParsedQuery,

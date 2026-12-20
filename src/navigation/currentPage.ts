@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { captureBinding } from "../binding";
 import { authoredBlockId } from "../document";
 import { editingId } from "../editorController";

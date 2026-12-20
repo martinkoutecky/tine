@@ -5,7 +5,7 @@ import { RefBlocks } from "./RefBlocks";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { setGraphMeta } from "../graphSession";
 import { InlineText } from "./inline";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { ExportModal } from "../references/view/ExportModal";
 import { closeExportModal, openExportModal } from "../ui";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";

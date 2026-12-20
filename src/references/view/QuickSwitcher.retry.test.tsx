@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { closeSwitcher, openSwitcher } from "../../ui";
 import { resetStore } from "../../document";
 import { setToasts, toasts } from "../../toasts";

@@ -1,7 +1,7 @@
 import { maybeEditorIn, focusedEditor } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../editorController";
 import { initParser } from "./parse";
 import { resetStore, undo } from "../document";

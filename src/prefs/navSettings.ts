@@ -3,7 +3,7 @@ import { msg, renderEnglish } from "../i18n";
 // generic app_bool backend).
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { writePreference, loadPreference, seedPreference } from "./preferenceWrites";
 

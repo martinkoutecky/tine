@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { openKnownGraph, type KnownGraphOpenDeps } from "../navigation/Sidebar";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { PageInventoryEntryWire, ResolvedWire } from "../ipc.gen";
 

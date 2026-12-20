@@ -1,6 +1,6 @@
 // Report-only synthetic retention probe; opt in explicitly, outside the gate.
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { bumpGraphEpoch } from "./graphSession";
 import { applyGraphAnswers } from "./graphAnswers";
 import { getTemplates } from "./editor/completionItems";

@@ -58,7 +58,7 @@ import { ThemeSettings } from "./ThemeSettings";
 import { ToolbarSettings } from "./ToolbarSettings";
 import { CustomCssSettings } from "./CustomCssSettings";
 import { StyleKnobsSettings } from "./StyleKnobsSettings";
-import { backend, isTauri, type BackupInfo } from "../../backend";
+import { backend, isTauri, type BackupInfo } from "../../interface";
 import { restoreBackupFromSettings } from "../../backupRestore";
 import type { JournalFile } from "../../ipc.gen";
 import { formatJournal, journalClock } from "../../journal";
@@ -72,7 +72,7 @@ import {
 } from "../../launcherRanking";
 import { JOURNAL_TITLE_FORMATS } from "../../journalTitleFormats";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../../owned";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { activeWindow, listen } from "../../windowRealm";
 import { settingsPhoneLayout } from "../../navigation/leaf";
 import { filePref, pref, setPref } from "..";

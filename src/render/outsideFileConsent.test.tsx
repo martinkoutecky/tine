@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";

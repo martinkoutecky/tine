@@ -1,7 +1,7 @@
 import { localTarget, mediaSource } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setAudioPlayer } from "../ui";
 import { JournalTemplateField } from "../prefs/view/JournalTemplateField";

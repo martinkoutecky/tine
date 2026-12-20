@@ -4,7 +4,7 @@
 // first painted frame is already in the chosen language (G3); a change in one
 // window is broadcast to the others.
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileString } from "../prefs";
 import { ownedWhen, readOwned } from "../owned";

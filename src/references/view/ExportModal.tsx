@@ -8,7 +8,7 @@ import { exportModal, closeExportModal, typographyMode, type ExportRequest } fro
 import { pushToast } from "../../toasts";
 import { graphMeta } from "../../graphSession";
 import { exportNodesFor, formatForPage } from "../../document";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { writeClipboardText, registerModalLayer } from "../../actions";
 import { resolveBlockBatched, resolvedBlockRefSync } from "../../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../../embedTarget";

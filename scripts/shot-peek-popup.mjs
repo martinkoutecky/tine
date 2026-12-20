@@ -36,7 +36,7 @@ try {
   await page.waitForSelector(".ls-block", { timeout: 20000 });
   for (const close of await page.locator('.toast-close').all()) await close.click();
   await page.evaluate(async () => {
-    const { backend } = await import("/src/backend.ts");
+    const { backend } = await import("/src/interface/index.ts");
     const b = (id, raw, extra = {}) => ({ id, raw, collapsed: false, children: [], ...extra });
     const blocks = [
       b("p0", "A long page. [[Tine]] ((58900000-0000-4000-8000-0000000000b1))"),

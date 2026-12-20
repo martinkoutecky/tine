@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { CustomCssSettings } from "../prefs/view/CustomCssSettings";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as platform from "../platform";
 import { setToasts, toasts } from "../toasts";
 import { paletteCommands } from "../actions/keybindings";

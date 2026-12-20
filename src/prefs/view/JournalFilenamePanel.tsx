@@ -2,7 +2,7 @@ import { settingLabel, settingAttributes, settingDescription } from "./settingsF
 import { settings } from "./settingDefinitions";
 import { msg, t } from "../../i18n";
 import { For, Show, createEffect, createSignal, on, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../../owned";
 import { pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";

@@ -9,7 +9,7 @@ import { FailureBoundary } from "../../components/FailureBoundary";
 import { For, Show, createEffect, createResource, createSignal, onCleanup, type JSX } from "solid-js";
 import { pushToast } from "../../toasts";
 import { platformKind } from "../../platform";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { openExternal } from "../../components/primitives";
 import { installedPlugins, pluginManager, type ManagedPlugin } from "../manager";
 import { PLUGIN_MANIFEST_MAX_BYTES, PLUGIN_WASM_MAX_BYTES } from "../manifest";
@@ -26,7 +26,7 @@ import {
   type RegistryVersion,
 } from "../registry";
 import { latestOwner, ownedWhen, readOwned } from "../../owned";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 
 /** The tab's one busy slot. `hold(key)` marks it busy and returns the release,
  * which clears the slot only while this is still the newest hold: an earlier

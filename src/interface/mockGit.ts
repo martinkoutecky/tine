@@ -1,7 +1,7 @@
 // Git (autocommit, seen, sync) needs a repository: the browser preview and the
 // test mock have none, so each status reports it unavailable and every action
 // is refused.
-import type { Backend } from "./backendInterface";
+import type { Backend } from "./backend";
 
 export const mockGitCommands = {
   async getPageLastChanged() { return []; },

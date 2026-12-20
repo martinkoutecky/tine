@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { closeSettings, graphTransitioning, openSettings, setGraphTransitioning } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { resetStore } from "../document";

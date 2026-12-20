@@ -1,5 +1,5 @@
-import type { QuickShareReason } from "./quickShare/quickShare";
-import type { BrowserGraph } from "./render/wasm-core/lsdoc_wasm";
+import type { QuickShareReason } from "../quickShare/quickShare";
+import type { BrowserGraph } from "../render/wasm-core/lsdoc_wasm";
 
 export type GraphMethod = Extract<keyof BrowserGraph, `${string}_json`>;
 export type GraphCall = {

@@ -8,12 +8,12 @@ import { t } from "../i18n";
 
 import { For, Show, createEffect, on, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { audioPlayer, setAudioPlayer } from "../ui";
-import { backend, isTauri } from "../backend";
+import { backend, isTauri } from "../interface";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
 import { registerTransientLayer } from "../actions";
 import { reportUiFailure } from "../uiFailure";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { localTarget, mediaSource } from "../names";
 import { mime_from_path } from "../render/wasm/lsdoc_wasm";
 import { queryAllWindows, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";

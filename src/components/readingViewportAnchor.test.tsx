@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { captureReadingViewport } from "../navigation/readingViewportAnchor";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 afterEach(() => { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

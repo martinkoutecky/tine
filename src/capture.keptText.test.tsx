@@ -3,7 +3,7 @@
 // saved, and the capture window keeps the text in its editor and says so, so it
 // can be submitted again once the name is free.
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { mountCapture } from "./tests/captureApp";
 
 const h = vi.hoisted(() => ({

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { deletePage, pageByName, resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
@@ -11,7 +11,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { setDoc } from "./document/model";
 import { setToasts } from "./toasts";
 import { renderEnglish } from "./i18n";
-import { mockBackend } from "./mock";
+import { mockBackend } from "./interface/mock";
 
 beforeAll(() => initParser());
 

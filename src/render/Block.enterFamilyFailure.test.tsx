@@ -52,7 +52,7 @@ vi.mock("./wasm/lsdoc_wasm.js", async (importOriginal) => {
 });
 
 import { Block } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { isDirty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";

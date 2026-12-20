@@ -1,7 +1,7 @@
 import type { PageDto, PageRead } from "../types";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { openPdf, layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdf/pdfNavigation";
 import type { PdfRoute } from "../navigation/routeTypes";

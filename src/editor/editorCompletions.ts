@@ -1,5 +1,5 @@
 import { createEffect, createSignal, on, onCleanup, untrack } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
@@ -25,7 +25,7 @@ import type { editorAssets } from "./editorAssets";
 import { msg, t as translate } from "../i18n";
 import { dbg } from "../debug";
 import { pushToast } from "../toasts";
-import { coalescedRead } from "../coalescedRead";
+import { coalescedRead } from "../interface";
 
 /** The buffer, selection and projected-region transitions belong to the editor.
  * All suggestion sessions and acceptance decisions belong to this core. */

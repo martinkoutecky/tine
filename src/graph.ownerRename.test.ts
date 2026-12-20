@@ -2,7 +2,7 @@ import { fromRow } from "./names";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followRename, renamePageOnDisk } from "./document/graphRewrite";

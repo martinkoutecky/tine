@@ -1,6 +1,6 @@
 import { For, createSignal } from "solid-js";
 import { t, msg } from "../i18n";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery } from "../rootRecoveryState";
 import type { Orphan } from "../ipc.gen";
 import { refuseStaleWrite } from "../binding";

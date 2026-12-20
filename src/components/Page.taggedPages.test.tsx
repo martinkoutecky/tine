@@ -6,7 +6,7 @@ import { TaggedPages } from "../references/view/TaggedPages";
 import { RightSidebar } from "../navigation/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";

@@ -3,7 +3,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 // 93ff682a3). The routed DTO is a `PageRead` carrying a file ID.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { endEdit } from "../editorController";
 import type { Filter, Query } from "../query/queryIr";

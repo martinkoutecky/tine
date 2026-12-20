@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (_name, callback) => { bus.listeners.add(callback); return () => bus.listeners.delete(callback); }),
   emit: vi.fn(async (_name, payload) => { for (const listener of bus.listeners) listener({ payload }); }),
 }));
-vi.mock("./backend", () => ({ backend: () => ({
+vi.mock("./interface/backend", () => ({ backend: () => ({
   getAppString: async () => "en",
   getAppBool: async () => bus.stored,
   setAppBool: async (key: string, value: boolean) => { if (key === "pinyin-page-matching") bus.stored = value; },

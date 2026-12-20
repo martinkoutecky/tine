@@ -1,7 +1,7 @@
 import { createReferenceGroupCollapse } from "../referenceGroupCollapse";
 import { t } from "../../i18n";
 import { For, Show, createResource, createSignal, createMemo, createEffect, mergeProps, on, onCleanup, onMount, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLoadError } from "../referenceLoadError";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
 import { filters as filtersForPage, fromRow } from "../../names";
@@ -18,7 +18,7 @@ import { pageIdentityKey } from "../../pageIdentity";
 import { mergeReferenceGroups } from "../referenceGroups";
 import { referenceSearchRequest, sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_EMPTY_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../../inpageFind";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../../resultMembership";
 import { activeSurface } from "../../editorController";

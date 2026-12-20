@@ -4,7 +4,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (_name, cb) => { bus.listeners.add(cb); return () => bus.listeners.delete(cb); }),
   emit: vi.fn(async (_name, payload) => { for (const cb of bus.listeners) cb({ payload }); }),
 }));
-vi.mock("./backend", () => ({ backend: () => ({
+vi.mock("./interface/backend", () => ({ backend: () => ({
   getAppString: async () => "en",
   getAppBool: async () => bus.reads ? new Promise<boolean>(resolve => bus.reads!.push(resolve)) : bus.stored,
   setAppBool: async (key: string, value: boolean) => {

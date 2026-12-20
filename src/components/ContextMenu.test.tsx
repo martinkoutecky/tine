@@ -13,7 +13,7 @@ import { doc, setDoc } from "../document/model";
 import { closeContextMenu, closeExportModal, closePageProps, exportModal, openContextMenu, openPageContextMenu, pagePropsPanel } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
 import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { setToasts, toasts } from "../toasts";
 import { current as currentRouter, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation";

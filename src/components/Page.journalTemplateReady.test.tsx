@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { advanceChangeKey } from "../changeKeys";
 import { isConflicted, loadedPage, node as docNode, resetStore, setRaw } from "../document";

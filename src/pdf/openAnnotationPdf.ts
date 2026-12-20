@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pdfFileForPage, pdfFileFromPreBlock } from "../render/annotation";
 import { msg } from "../i18n";
 import { graphOwner, readOwned } from "../owned";

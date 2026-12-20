@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { createSignal, type Accessor } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
 

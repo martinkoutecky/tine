@@ -1,7 +1,7 @@
 import { loadSingle } from "../document/workingSet";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import type { BlockDto } from "../types";
 import { EmbedMacro } from "../render/EmbedMacro";

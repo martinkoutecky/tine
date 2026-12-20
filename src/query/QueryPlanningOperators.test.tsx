@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 

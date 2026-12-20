@@ -1,5 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { AppPlatform, Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
+import type { AppPlatform, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
 import { installShareIngest } from "./shareIngest";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
@@ -69,8 +69,8 @@ import { flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName } from "./
 import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, shortcutKey, topTransientLayer } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
-import { backend, isTauri } from "./backend";
-import { isPublishedExport } from "./publishedBackend";
+import { backend, isTauri, subscribeAndroidSafeBack } from "./interface";
+import { isPublishedExport } from "./interface";
 import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishedPermalink } from "./publishedPermalink";
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
@@ -634,10 +634,7 @@ export function App(): JSX.Element {
       // SafeBackPlugin) forwards Back here.  AppPlugin's own listener is NOT
       // used: with none registered Tauri falls back to WebView.goBack()/finish,
       // which bypasses the ladder (master 61a663291 and successors).
-      subscribe: async (handler) => {
-        const { addPluginListener } = await import("@tauri-apps/api/core");
-        return addPluginListener("safe-back", "android-safe-back", handler);
-      },
+      subscribe: subscribeAndroidSafeBack,
       ...backDeps,
       // No JS listener: the native owner stays registered and blocks Back
       // (with a throttled notice) rather than letting the WebView navigate.
@@ -766,9 +763,8 @@ export function App(): JSX.Element {
     let alive = true;
     onCleanup(() => { alive = false; });
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       if (!alive) return;
-      const result = await readOwned(ownedWhen(() => alive), invoke<Commands["take_identifier_migration_notice"]["result"]>("take_identifier_migration_notice"));
+      const result = await readOwned(ownedWhen(() => alive), backend().takeIdentifierMigrationNotice());
       if (result.kind === "stale" || !result.value) return;
       pushToast(
         msg("app-tine-was-renamed-under-the-hood-so"),

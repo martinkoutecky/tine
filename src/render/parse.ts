@@ -19,7 +19,7 @@ import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "../text";
 import { ParseRetention } from "./parseRetention";
-import { base64ToBytes } from "./wasmBytes";
+import { base64ToBytes } from "../interface/wasmBytes";
 
 // `ready` is a Solid signal so components (AstBody) reactively render once the
 // parser is loaded. In the normal flow init is awaited before mount, so it's

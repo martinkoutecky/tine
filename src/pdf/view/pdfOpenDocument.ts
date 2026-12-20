@@ -1,5 +1,5 @@
 import * as pdfjs from "pdfjs-dist";
-import type { Backend } from "../../backendInterface";
+import type { Backend } from "../../interface";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, readOwned, type WriteOwner } from "../../owned";
 import { errorMessage, MAX_PDF_BYTES } from "./pdfViewerPrimitives";

@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, maybeShowGuideAnnouncement, openGuide } from "./guide";
 import { current as currentRouter } from "./navigation";
 import * as navigation from "./navigation";

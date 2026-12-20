@@ -2,7 +2,7 @@
 // dropped during a close is replaced) and the notification invariant on unpin and re-entry.
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMemo, createRoot, createSignal } from 'solid-js';
-import { backend } from '../../backend';
+import { backend } from '../../interface/backend';
 import { endEdit, startEditing } from '../../editorController';
 import { resetStore } from '..';
 import { loadRoutedPage } from '../workingSet';

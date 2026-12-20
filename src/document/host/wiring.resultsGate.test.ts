@@ -10,7 +10,7 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createMemo, createRoot, getOwner } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { endEdit, startEditing } from "../../editorController";
 import { resultsSettled } from "../../queryResultsEpoch";
 import type { PageDto } from "../../types";

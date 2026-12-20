@@ -860,10 +860,22 @@ mod tests {
         assert_eq!(selected_watch_mode(Some("poll")), WatchMode::Poll);
         let source = include_str!("watcher.rs");
         let selection = &source[source.find("fn watch_mode(").unwrap()..];
-        let end = ["#[tauri::command]", "#[tine_interface::command]"]
-            .into_iter()
-            .filter_map(|attribute| selection.find(attribute))
-            .min()
+        let open = selection.find('{').unwrap();
+        let mut depth = 0usize;
+        let end = selection.as_bytes()[open..]
+            .iter()
+            .enumerate()
+            .find_map(|(offset, byte)| {
+                if *byte == b'{' {
+                    depth += 1;
+                } else if *byte == b'}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(open + offset + 1);
+                    }
+                }
+                None
+            })
             .unwrap();
         let selection = &selection[..end];
         assert!(

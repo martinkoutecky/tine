@@ -13,7 +13,7 @@
 import { createContext, createMemo, useContext, type Accessor } from "solid-js";
 import { msg } from "../i18n";
 import { blockWritable, formatForBlock, formatForPage, setRaw, withUndoUnit, node as docNode } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import { graphConfig } from "../graphSession";
 import { startEditing } from "../editorController";

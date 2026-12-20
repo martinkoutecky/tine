@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { unwrap } from "solid-js/store";
-import { backend } from "../backend";
-import { loadBrowserCore } from "../browserCore";
+import { backend } from "../interface/backend";
+import { loadBrowserCore } from "../interface/browserCore";
 import { copyBlockOutline } from "../actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "./clipboardSlot";
 import { installDiskHost } from "../diskHost.test.support";

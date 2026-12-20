@@ -25,7 +25,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followPageIdentity, followRename } from "./document/graphRewrite";
 import { seedFavorites, favorites } from "./favorites";

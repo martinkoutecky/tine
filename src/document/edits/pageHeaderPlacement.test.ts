@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { loadBrowserCore } from "../../browserCore";
+import { loadBrowserCore } from "../../interface/browserCore";
 import { installDiskHost } from "../../diskHost.test.support";
 import { endEdit, startEditing } from "../../editorController";
 import { focusPane, focusedPaneId, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";

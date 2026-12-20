@@ -1,8 +1,8 @@
 import { For, Show, onCleanup, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { setJournalTemplate, graphConfig } from "../../graphSession";
 import { graphOwner, readOwned } from "../../owned";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { reportUiFailure } from "../../uiFailure";
 import { closeSettings } from "../../ui";
 import { fromRow } from "../../names";

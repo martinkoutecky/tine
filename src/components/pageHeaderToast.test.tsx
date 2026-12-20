@@ -8,7 +8,7 @@ import { editorIn, maybeEditorIn, type EditorDriver } from "../tests/editorDrive
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { flushPage, isDirty, resetStore } from "../document";
 import { doc } from "../document/model";

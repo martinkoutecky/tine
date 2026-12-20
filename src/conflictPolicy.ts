@@ -11,7 +11,7 @@ import { msg } from "./i18n";
 // bytes, so after "Keep mine" the next save meets the base-revision guard and
 // raises the ordinary conflict bar.
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { GraphChange } from "./graphAnswers";
 import { filePref, readFileBool } from "./prefs";
 import { graphScopedSignal } from "./binding";

@@ -1,27 +1,34 @@
-import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-/** The generated native surface plus the window's explicit additions and overrides. */
+let cached: { declared: Set<string>; methods: Set<string>; optional: Set<string> } | undefined;
+
+/** Inspect the resolved `Backend` contract through the TypeScript type checker. */
 export function backendMembers() {
-  const file = ts.createSourceFile("backendInterface.ts", readFileSync(new URL("./backendInterface.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
-  const explicit = file.statements.find((item): item is ts.InterfaceDeclaration =>
-    ts.isInterfaceDeclaration(item) && item.name.text === "WindowMethods");
-  if (!explicit) throw new Error("Missing the explicit Backend declarations");
-  const generated = ts.createSourceFile("ipc.gen.ts", readFileSync(new URL("./ipc.gen.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
-  const native = generated.statements.find((item): item is ts.ClassDeclaration =>
-    ts.isClassDeclaration(item) && item.name?.text === "NativePassThrough");
-  if (!native) throw new Error("Missing the generated native Backend");
-  const methods = new Set(native.members.filter((member) => ts.isMethodDeclaration(member)
-    && !ts.getModifiers(member)?.some(({ kind }) => kind === ts.SyntaxKind.ProtectedKeyword || kind === ts.SyntaxKind.PrivateKeyword))
-    .map((member) => member.name!.getText(generated)));
-  const declared = new Set(methods);
+  if (cached) return cached;
+  const entry = fileURLToPath(new URL("./interface/backend.ts", import.meta.url));
+  const root = path.dirname(path.dirname(path.dirname(entry)));
+  const configPath = path.join(root, "tsconfig.json");
+  const { config } = ts.readConfigFile(configPath, ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config, ts.sys, root);
+  const program = ts.createProgram([entry], { ...parsed.options, noEmit: true, skipLibCheck: true });
+  const checker = program.getTypeChecker();
+  const sourceFile = program.getSourceFile(entry);
+  if (!sourceFile) throw new Error(`Missing Backend definition at ${entry}`);
+  const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
+  const backendExport = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find((sym) => sym.name === "Backend");
+  if (!backendExport) throw new Error("Missing exported Backend type");
+  const backendType = checker.getDeclaredTypeOfSymbol(backendExport);
+  const declared = new Set<string>();
+  const methods = new Set<string>();
   const optional = new Set<string>();
-  for (const member of explicit.members) {
-    if (!member.name) continue;
-    const name = member.name.getText(file);
-    declared.add(name);
-    if (ts.isMethodSignature(member) || (ts.isPropertySignature(member) && member.type && ts.isFunctionTypeNode(member.type))) methods.add(name);
-    if (member.questionToken) optional.add(name);
+  for (const prop of backendType.getProperties()) {
+    declared.add(prop.name);
+    if ((prop.flags & ts.SymbolFlags.Optional) !== 0) optional.add(prop.name);
+    const propType = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(prop, sourceFile));
+    if (propType.getCallSignatures().length > 0) methods.add(prop.name);
   }
-  return { declared, methods, optional };
+  cached = { declared, methods, optional };
+  return cached;
 }

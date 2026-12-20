@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { initParser } from "../render/parse";
 import { loadFeed, node, loadedPage, resetStore } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { PageRead } from "../types";
 import { localDayKey } from "../journal";
 import * as documentDoor from "../document";

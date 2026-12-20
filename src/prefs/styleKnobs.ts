@@ -23,7 +23,7 @@
 import { createSignal } from "solid-js";
 import { msg, type Msg } from "../i18n";
 import { filePref, readFileString } from "./index";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { readOwned, revisionOwner } from "../owned";
 import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./preferenceWrites";
 import { ensureThemeStyle } from "./themeGallery";

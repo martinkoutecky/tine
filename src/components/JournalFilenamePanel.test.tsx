@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi, type Mock } from "vitest";
 import type { JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { backend, type Backend } from "../backend";
+import { backend, type Backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { JournalFilenamePanel } from "../prefs/view/JournalFilenamePanel";

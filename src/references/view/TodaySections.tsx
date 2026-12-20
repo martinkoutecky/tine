@@ -3,7 +3,7 @@
 // config.edn `:default-queries` followed by the built-in agenda.
 // Policy: src/journalSections.ts.
 import { For, Match, Show, Switch, createResource, createSignal, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingCurrent, captureBinding } from "../../binding";
 import { graphConfig } from "../../graphSession";
 import { changed, changedAny, pageChangeKey } from "../../changeKeys";
@@ -11,7 +11,7 @@ import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../../owned";
 import { errorFamily } from "../../errorFamily";
 import { formatQueryMacro } from "../../text";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { agendaQuery, agendaTql } from "../../ui";
 import { fromRow, guideNameFor } from "../../names";
 import { open } from "../../navigation";

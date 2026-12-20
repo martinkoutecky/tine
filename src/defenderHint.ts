@@ -11,7 +11,7 @@ import { msg, type Msg } from "./i18n";
  *  of the user's own accord. Dismissal is per graph and stored by the backend
  *  (`notices.json`, never in the graph). An unreadable answer costs no hint:
  *  recovery over refusal (a missing hint never harms the graph). */
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { ExclusionOutcome } from "./ipc.gen";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { pushToast } from "./toasts";

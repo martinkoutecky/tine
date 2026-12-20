@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import * as changeKeys from "./changeKeys";
 import { bumpGraphEpoch } from "./graphSession";
 import { resolveBlockBatched, resolutionCacheStats } from "./resolveBatch";

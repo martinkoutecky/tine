@@ -6,7 +6,7 @@ import { flushChangeKeys } from "./changeKeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./graph"; // installs the Favorites page door, as at app start
 import { invalidateBinding } from "./binding";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { graphMeta, setGraphMeta } from "./graphSession";

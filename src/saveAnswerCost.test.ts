@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { blockRefCount } from "./references/blockRefCounts";
 import { installPageIndex } from "./pageIndex";
 import { loadFeed, setRaw, resetStore, flushPage } from "./document";

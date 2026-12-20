@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { writeGraphSignal } from "./prefs/state";
 import type { GraphConfig } from "./types";

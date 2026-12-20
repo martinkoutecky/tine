@@ -1,11 +1,11 @@
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingIdentity, captureBinding } from "../../binding";
 import { createPage } from "../../document";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../../owned";
-import { coalescedRead } from "../../coalescedRead";
+import { coalescedRead } from "../../interface";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, sameRoute, whereOf,
@@ -25,7 +25,7 @@ import type { ObjectiveMatchClass } from "../../ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../launcherRanking";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { readOr } from "../../resourceRead";
+import { readOr } from "../../interface";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { queryAllWindows } from "../../windowRealm";
 import { createGraphResource } from "../../graphResource";

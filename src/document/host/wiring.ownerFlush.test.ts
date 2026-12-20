@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { captureBinding } from "../../binding";
 import { pinPageWhileDrafting } from "../workingSet";
 import { subscribeOwnerFlush } from "./wiring";

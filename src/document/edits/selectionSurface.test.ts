@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { loadFeed, resetStore, isDirty } from "..";
 import { cellSel, isSelected, ownSelectionSurface, selectBlock, selectedIds } from "../../actions";
 import { setCellSel } from "../../sheet/selection";

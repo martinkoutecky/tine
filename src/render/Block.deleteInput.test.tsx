@@ -1,6 +1,6 @@
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { deletePage } from "../document";
 import { doc } from "../document/model";
 import { loadRoutedPage } from "../document/workingSet";

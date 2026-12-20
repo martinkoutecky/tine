@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setToasts, toasts } from "../toasts";
 import { linkScheme } from "../names";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";

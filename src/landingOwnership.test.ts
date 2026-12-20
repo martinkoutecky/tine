@@ -5,7 +5,7 @@ import { changeJournalTitleFormat } from "./graph";
 import { setGraphTransitioning } from "./ui";
 import { invalidateBinding } from "./binding";
 import { capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./plugins/ownership";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { refreshOnReturnToWindow, resetFocusRescanThrottle } from "./reloadOnFocus";
 import { setToasts, toasts } from "./toasts";
 

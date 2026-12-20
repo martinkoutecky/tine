@@ -5,7 +5,7 @@ async function loadNativeChrome(active: boolean, saved: boolean) {
   globalThis.__TINE_NATIVE_FRAME__ = active;
   const getAppBool = vi.fn(async () => saved);
   const setAppBool = vi.fn(async () => {});
-  vi.doMock("./backend", () => ({ backend: () => ({ getAppBool, setAppBool }) }));
+  vi.doMock("./interface/backend", () => ({ backend: () => ({ getAppBool, setAppBool }) }));
   return { module: await import("./nativeChrome"), getAppBool, setAppBool };
 }
 
@@ -19,7 +19,7 @@ async function loadPlatform(platform: "android" | "ios" | "desktop" | undefined,
   if (platform === undefined) delete globalThis.__TINE_PLATFORM__;
   else globalThis.__TINE_PLATFORM__ = platform;
   vi.stubGlobal("navigator", { userAgent: ua, platform: /Mac/.test(ua) ? "MacIntel" : "" });
-  vi.doMock("./backend", () => ({ backend: () => ({ getAppBool: vi.fn(), setAppBool: vi.fn() }) }));
+  vi.doMock("./interface/backend", () => ({ backend: () => ({ getAppBool: vi.fn(), setAppBool: vi.fn() }) }));
   return await import("./nativeChrome");
 }
 
@@ -84,7 +84,7 @@ describe("native window frame preference", () => {
   it("does not change the switch when persisting the preference fails", async () => {
     vi.resetModules();
     globalThis.__TINE_NATIVE_FRAME__ = false;
-    vi.doMock("./backend", () => ({
+    vi.doMock("./interface/backend", () => ({
       backend: () => ({
         getAppBool: vi.fn(async () => false),
         setAppBool: vi.fn(async () => { throw new Error("disk full"); }),
@@ -102,7 +102,7 @@ describe("native window frame preference", () => {
     globalThis.__TINE_NATIVE_FRAME__ = false;
     const started: boolean[] = [];
     const finish: Array<() => void> = [];
-    vi.doMock("./backend", () => ({
+    vi.doMock("./interface/backend", () => ({
       backend: () => ({
         getAppBool: vi.fn(async () => false),
         setAppBool: vi.fn((_key: string, on: boolean) => new Promise<void>((resolve) => { started.push(on); finish.push(resolve); })),
@@ -129,7 +129,7 @@ describe("native window frame preference", () => {
     vi.resetModules();
     globalThis.__TINE_NATIVE_FRAME__ = false;
     let land!: (saved: boolean) => void;
-    vi.doMock("./backend", () => ({
+    vi.doMock("./interface/backend", () => ({
       backend: () => ({
         getAppBool: vi.fn(() => new Promise<boolean>((resolve) => { land = resolve; })),
         setAppBool: vi.fn(async () => {}),

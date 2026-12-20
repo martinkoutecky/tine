@@ -2,7 +2,7 @@
 // control; a graph leaves the remembered list only through its row actions (right-click here, All graphs).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { closeContextMenu, contextMenu } from "../ui";
 import { dismissTopTransient } from "../actions/transientLayers";
 import { GraphSwitcher } from "../navigation/Sidebar";

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { captureBinding } from "../binding";
 import { errorFamily } from "../errorFamily";
 import type { PageDto } from "../types";

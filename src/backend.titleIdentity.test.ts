@@ -9,7 +9,7 @@ it("rename and merge explain the title identity refusal through the catalog", as
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation((command: string) =>
     ["rename_page", "merge_pages"].includes(command) ? Promise.reject("Q-TITLE") : Promise.resolve(null));
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   for (const locale of ["en", "zh-CN", "fa"]) {
     await setActiveLocale(locale);
     const expected = t("page-rename-title-identity");
@@ -26,7 +26,7 @@ it.each([
 ] as const)("merge explains %s through the catalog", async (reason, key) => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation((command: string) => command === "merge_pages" ? Promise.reject(reason) : Promise.resolve(null));
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   for (const locale of ["en", "zh-CN", "fa"]) {
     await setActiveLocale(locale);
     const expected = t(key);

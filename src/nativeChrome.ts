@@ -1,5 +1,5 @@
 import type { AppPlatform } from "./ipc.gen";
-import { browserPlatform } from "./browserPlatform";
+import { browserPlatform } from "./interface";
 // Window-chrome preferences (device-local, persisted in tine-settings.json via the
 // generic app_bool backend so native startup can read them before a WebView exists).
 //
@@ -21,7 +21,7 @@ import { browserPlatform } from "./browserPlatform";
 // The capture mini-window is deliberately frameless and ignores this preference.
 
 import { createEffect, createRoot, createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { touchGestures } from "./inputCapability";
 import { advanceRevision, currentRevision, ownedWhen, readOwned, revisionOwner, serializeDurable } from "./owned";
 import { filePref } from "./prefs";

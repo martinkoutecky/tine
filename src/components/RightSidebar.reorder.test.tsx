@@ -3,7 +3,7 @@
 // reordered array persists through the existing rightSidebar owner.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { pageByName, resetStore } from "../document";
 import { doc } from "../document/model";

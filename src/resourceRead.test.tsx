@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createResource, createRoot } from "solid-js";
 import { render } from "solid-js/web";
-import { readLatestOr, readOr, resetResourceReportsForTests } from "./resourceRead";
+import { readLatestOr, readOr, resetResourceReportsForTests } from "./interface/resourceRead";
 
 const dbgLines = vi.hoisted(() => [] as string[]);
 vi.mock("./debug", () => ({ dbg: (line: string) => dbgLines.push(line) }));

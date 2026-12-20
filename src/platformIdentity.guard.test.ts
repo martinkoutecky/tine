@@ -26,11 +26,11 @@ const IDENTITY_EXPORTS = new Set([
   "isMobilePlatform", "platformKind", "touchGesturePlatform", "osDrawsWindowControls",
   "canRevealInFileManager", "isMac", "isMobile", "browserPlatform",
 ]);
-const IDENTITY_MODULES = /(^|\/)(nativeChrome|platform|browserPlatform)$/;
+const IDENTITY_MODULES = /(^|\/)(nativeChrome|platform|browserPlatform|interface)$/;
 /** Files that DEFINE or transport identity; reading it is their job. */
 const DEFINERS = new Set([
-  "src/nativeChrome.ts", "src/platform.ts", "src/browserPlatform.ts", "src/backend.ts",
-  "src/backendInterface.ts", "src/mock.ts", "src/publishedBackend.ts", "src/inputCapability.ts",
+  "src/nativeChrome.ts", "src/platform.ts", "src/interface/index.ts", "src/interface/browserPlatform.ts",
+  "src/interface/backend.ts", "src/interface/mock.ts", "src/interface/publishedBackend.ts", "src/inputCapability.ts",
 ]);
 /** ui-layout is not here on purpose: layout follows room and input. */
 const REASONS = ["window-chrome", "native-api", "memory-cap", "os-convention", "host-event"] as const;

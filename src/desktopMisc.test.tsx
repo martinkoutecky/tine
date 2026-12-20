@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import * as css from "./prefs/customCss";
 import { GraphPublish } from "./references/view/GraphPublish";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
 import { loadGlobalCss, openCssEditor, setCssEditorText, flushCssEditor, retireGraphCssEditor } from "./prefs/cssEditor";
-import * as published from "./publishedBackend";
+import * as published from "./interface/publishedBackend";
 import { setToasts, toasts } from "./toasts";
 import { expectOrderedIn } from "./testOrder.test.support";
 

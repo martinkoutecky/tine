@@ -9,7 +9,7 @@ vi.mock("./inputCapability", async (importOriginal) => ({
 }));
 
 import { App } from "./App";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { node as docNode, resetStore } from "./document";
 import { editingId, endEdit } from "./editorController";

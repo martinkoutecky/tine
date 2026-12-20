@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "./index";
 import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID, ensureLsShimStyle } from "./lsShim";
 import { galleryThemeById, galleryThemes } from "../styles/themes";

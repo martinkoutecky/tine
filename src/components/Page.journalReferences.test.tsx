@@ -5,7 +5,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feedNames } from "../document";
 import { resetTabsToJournals } from "../navigation/router";

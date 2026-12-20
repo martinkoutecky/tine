@@ -10,7 +10,7 @@ import {
 import { extendSelectionTo, selectBlock, selectedIds, setSelectionHeading } from "../../actions";
 import { loadSingle } from "../workingSet";
 import { doc } from "../model";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { BlockDto, PageDto } from "../../types";
 import { transferInProgress } from "../host/wiring";
 import { answerOpensFromDocument } from "../host/documentHost.test.support";

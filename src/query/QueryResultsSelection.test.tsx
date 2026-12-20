@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
 import { QueryResultsSelection } from "./QueryResultsSelection";
 import type { QueryHit } from "../types";

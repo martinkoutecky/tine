@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { editorCompletions, type CompletionAdapter } from "./editor/editorCompletions";
 import { QuickSwitcher } from "./references/view/QuickSwitcher";
 import { loadSingle } from "./document/workingSet";

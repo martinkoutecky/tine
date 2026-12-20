@@ -3,7 +3,7 @@
 // copyable error toast (Martin 9/29). A notice without them names no step.
 
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { startEditing } from "../../editorController";
 import { setToasts, toasts } from "../../toasts";
 import { resetStore, setRaw } from "../index";

@@ -608,24 +608,83 @@ fn timings_json() -> Value {
     )
 }
 
-const UPDATER_STAGES: [&str; 7] = [
-    "manifest_fetch",
-    "manifest_parse",
-    "target_selection",
-    "download",
-    "signature_verification",
-    "install",
-    "relaunch",
-];
-const UPDATER_CAUSES: [&str; 7] = [
-    "network",
-    "invalid_manifest",
-    "unsupported_target",
-    "invalid_signature",
-    "install_failed",
-    "relaunch_failed",
-    "unknown",
-];
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DiagnosticFrontendKind {
+    UncaughtError,
+    UnhandledRejection,
+    HeartbeatDelay,
+    UpdaterFailure,
+    UpdaterManualOnly,
+    CloseDiscardedUnsaved,
+    ErrorToast,
+    JournalFeed,
+    PageOpenRefused,
+    EditorFocusMissed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum JournalFeedReason {
+    TemplateDeferred,
+    TemplateStale,
+    TemplateError,
+    TemplateDayChanged,
+    ActiveEdit,
+    OwnerRetired,
+    WindowUnbound,
+    ReadStale,
+    DayMismatch,
+    GenerationChanged,
+    AdmissionStale,
+    AdmissionRefused,
+    FeedError,
+    RouteUnpublished,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum JournalFeedCause {
+    EmptyRejection,
+    OtherRejection,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DiscardReason {
+    Failed,
+    StillSaving,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum UpdaterFailureStage {
+    ManifestFetch,
+    ManifestParse,
+    TargetSelection,
+    Download,
+    SignatureVerification,
+    Install,
+    Relaunch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum UpdaterFailureCause {
+    Network,
+    InvalidManifest,
+    UnsupportedTarget,
+    InvalidSignature,
+    InstallFailed,
+    RelaunchFailed,
+    Unknown,
+}
 
 mod editor_focus;
 mod page_open;
@@ -635,81 +694,55 @@ mod page_open;
 #[tine_interface::command]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn diagnostic_frontend_event(
-    kind: String,
+    kind: DiagnosticFrontendKind,
     line: Option<u64>,
     column: Option<u64>,
     delay_ms: Option<u64>,
-    updater_stage: Option<String>,
-    updater_cause: Option<String>,
-    close_reason: Option<String>,
+    updater_stage: Option<UpdaterFailureStage>,
+    updater_cause: Option<UpdaterFailureCause>,
+    close_reason: Option<DiscardReason>,
     pages: Option<u64>,
-    journal_feed_reason: Option<String>,
-    journal_feed_cause: Option<String>,
+    journal_feed_reason: Option<JournalFeedReason>,
+    journal_feed_cause: Option<JournalFeedCause>,
     page_open: Option<page_open::Refusal>,
     editor_focus: Option<editor_focus::Missed>,
 ) {
-    if kind == "page_open_refused" {
-        page_open::record(page_open);
-        return;
-    }
-    if kind == "editor_focus_missed" {
-        editor_focus::record(editor_focus);
-        return;
-    }
-    if kind == "journal_feed" {
-        if let Some(fields) = journal_feed_event_fields(
-            journal_feed_reason.as_deref(),
-            journal_feed_cause.as_deref(),
-        ) {
-            record_fixed_event("journal.feed", fields);
+    match kind {
+        DiagnosticFrontendKind::PageOpenRefused => page_open::record(page_open),
+        DiagnosticFrontendKind::EditorFocusMissed => editor_focus::record(editor_focus),
+        DiagnosticFrontendKind::JournalFeed => {
+            if let Some(fields) = journal_feed_event_fields(journal_feed_reason, journal_feed_cause)
+            {
+                record_fixed_event("journal.feed", fields);
+            }
         }
-        return;
-    }
-    if let Some((event, fields)) = frontend_event_fields(
-        &kind,
-        line,
-        column,
-        delay_ms,
-        updater_stage.as_deref(),
-        updater_cause.as_deref(),
-        close_reason.as_deref(),
-        pages,
-    ) {
-        record_fixed_event(event, fields);
+        other => {
+            if let Some((event, fields)) = frontend_event_fields(
+                other,
+                line,
+                column,
+                delay_ms,
+                updater_stage,
+                updater_cause,
+                close_reason,
+                pages,
+            ) {
+                record_fixed_event(event, fields);
+            }
+        }
     }
 }
 
-/// GH #671: reject unknown tokens at the native trust boundary, even if a
-/// frontend caller supplies graph content in place of a reason.
+/// GH #671: closed vocabulary enforced at deserialization so graph content can
+/// never enter journal-feed diagnostic fields.
 fn journal_feed_event_fields(
-    reason: Option<&str>,
-    cause: Option<&str>,
+    reason: Option<JournalFeedReason>,
+    cause: Option<JournalFeedCause>,
 ) -> Option<Map<String, Value>> {
-    let reason = reason.filter(|value| {
-        matches!(
-            *value,
-            "template-deferred"
-                | "template-stale"
-                | "template-error"
-                | "template-day-changed"
-                | "active-edit"
-                | "owner-retired"
-                | "window-unbound"
-                | "read-stale"
-                | "day-mismatch"
-                | "generation-changed"
-                | "admission-stale"
-                | "admission-refused"
-                | "feed-error"
-                | "route-unpublished"
-        )
-    })?;
+    let reason = reason?;
     let mut fields = Map::new();
     fields.insert("reason".into(), json!(reason));
     if let Some(cause) = cause {
-        let cause = ["empty-rejection", "other-rejection"]
-            .into_iter()
-            .find(|allowed| *allowed == cause)?;
         fields.insert("cause".into(), json!(cause));
     }
     Some(fields)
@@ -748,44 +781,45 @@ fn journal_feed_io_reason(kind: std::io::ErrorKind) -> &'static str {
 
 #[allow(clippy::too_many_arguments)]
 fn frontend_event_fields(
-    kind: &str,
+    kind: DiagnosticFrontendKind,
     line: Option<u64>,
     column: Option<u64>,
     delay_ms: Option<u64>,
-    updater_stage: Option<&str>,
-    updater_cause: Option<&str>,
-    close_reason: Option<&str>,
+    updater_stage: Option<UpdaterFailureStage>,
+    updater_cause: Option<UpdaterFailureCause>,
+    close_reason: Option<DiscardReason>,
     pages: Option<u64>,
 ) -> Option<(&'static str, Map<String, Value>)> {
     let mut fields = Map::new();
     match kind {
-        "close_discarded_unsaved" => {
-            let reason =
-                close_reason.filter(|value| matches!(*value, "failed" | "still-saving"))?;
+        DiagnosticFrontendKind::CloseDiscardedUnsaved => {
+            let reason = close_reason?;
             fields.insert("reason".into(), json!(reason));
             fields.insert("pages".into(), json!(pages.unwrap_or(0)));
             Some(("runtime.close_discarded_unsaved", fields))
         }
-        "error_toast" => Some(("frontend.error_toast", fields)),
-        "updater_manual_only" => {
+        DiagnosticFrontendKind::ErrorToast => Some(("frontend.error_toast", fields)),
+        DiagnosticFrontendKind::UpdaterManualOnly => {
             fields.insert("reason".into(), json!("x86"));
             Some(("updater.manual_only", fields))
         }
-        "updater_failure" => {
-            let stage = updater_stage.filter(|value| UPDATER_STAGES.contains(value))?;
-            let cause = updater_cause.filter(|value| UPDATER_CAUSES.contains(value))?;
-            fields.insert("stage".into(), json!(stage));
-            fields.insert("cause".into(), json!(cause));
+        DiagnosticFrontendKind::UpdaterFailure => {
+            fields.insert("stage".into(), json!(updater_stage?));
+            fields.insert("cause".into(), json!(updater_cause?));
             Some(("updater.failure", fields))
         }
-        "uncaught_error" | "unhandled_rejection" | "heartbeat_delay" => {
+        DiagnosticFrontendKind::UncaughtError
+        | DiagnosticFrontendKind::UnhandledRejection
+        | DiagnosticFrontendKind::HeartbeatDelay => {
             fields.insert("kind".into(), json!(kind));
             fields.insert("line".into(), json!(line));
             fields.insert("column".into(), json!(column));
             fields.insert("delayMs".into(), json!(delay_ms));
             Some(("frontend.health", fields))
         }
-        _ => None,
+        DiagnosticFrontendKind::JournalFeed
+        | DiagnosticFrontendKind::PageOpenRefused
+        | DiagnosticFrontendKind::EditorFocusMissed => None,
     }
 }
 
@@ -1544,24 +1578,28 @@ mod tests {
             "feed-error",
             "route-unpublished",
         ] {
-            let fields = journal_feed_event_fields(Some(reason), None).unwrap();
+            let parsed: JournalFeedReason = serde_json::from_value(json!(reason)).unwrap();
+            let fields = journal_feed_event_fields(Some(parsed), None).unwrap();
             assert_eq!(fields.len(), 1);
             assert_eq!(fields["reason"], json!(reason));
         }
-        for reason in [
-            None,
-            Some("Daily Template"),
-            Some("/private/graph"),
-            Some("read failed: secret page"),
+        assert!(journal_feed_event_fields(None, None).is_none());
+        for refused in [
+            "Daily Template",
+            "/private/graph",
+            "read failed: secret page",
         ] {
-            assert!(journal_feed_event_fields(reason, None).is_none());
+            assert!(serde_json::from_value::<JournalFeedReason>(json!(refused)).is_err());
         }
         for cause in ["empty-rejection", "other-rejection"] {
-            let fields = journal_feed_event_fields(Some("feed-error"), Some(cause)).unwrap();
+            let parsed: JournalFeedCause = serde_json::from_value(json!(cause)).unwrap();
+            let fields =
+                journal_feed_event_fields(Some(JournalFeedReason::FeedError), Some(parsed))
+                    .unwrap();
             assert_eq!(fields["cause"], json!(cause));
             assert_eq!(fields.len(), 2);
         }
-        assert!(journal_feed_event_fields(Some("feed-error"), Some("/private/graph")).is_none());
+        assert!(serde_json::from_value::<JournalFeedCause>(json!("/private/graph")).is_err());
     }
 
     #[test]
@@ -1633,7 +1671,7 @@ mod tests {
     #[test]
     fn a_manual_only_build_is_not_an_updater_failure() {
         let (event, fields) = frontend_event_fields(
-            "updater_manual_only",
+            DiagnosticFrontendKind::UpdaterManualOnly,
             None,
             None,
             None,
@@ -1652,8 +1690,17 @@ mod tests {
     /// recorder, with no text field at all.
     #[test]
     fn an_error_toast_is_recorded_without_its_text() {
-        let (event, fields) =
-            frontend_event_fields("error_toast", None, None, None, None, None, None, None).unwrap();
+        let (event, fields) = frontend_event_fields(
+            DiagnosticFrontendKind::ErrorToast,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(event, "frontend.error_toast");
         assert!(fields.is_empty());
     }
@@ -1661,35 +1708,34 @@ mod tests {
     #[test]
     fn updater_failures_accept_only_fixed_stage_and_cause_tokens() {
         let (event, fields) = frontend_event_fields(
-            "updater_failure",
+            DiagnosticFrontendKind::UpdaterFailure,
             None,
             None,
             None,
-            Some("download"),
-            Some("network"),
+            Some(UpdaterFailureStage::Download),
+            Some(UpdaterFailureCause::Network),
             None,
             None,
         )
         .unwrap();
         assert_eq!(event, "updater.failure");
         assert_eq!(fields.get("stage"), Some(&json!("download")));
-        for (stage, cause) in [
-            (Some("download"), Some("GET https://example.test/x failed")),
-            (Some("C:\\Users\\me"), Some("network")),
-            (None, Some("network")),
-        ] {
-            assert!(frontend_event_fields(
-                "updater_failure",
-                None,
-                None,
-                None,
-                stage,
-                cause,
-                None,
-                None
-            )
-            .is_none());
-        }
+        assert!(serde_json::from_value::<UpdaterFailureCause>(json!(
+            "GET https://example.test/x failed"
+        ))
+        .is_err());
+        assert!(serde_json::from_value::<UpdaterFailureStage>(json!("C:\\Users\\me")).is_err());
+        assert!(frontend_event_fields(
+            DiagnosticFrontendKind::UpdaterFailure,
+            None,
+            None,
+            None,
+            None,
+            Some(UpdaterFailureCause::Network),
+            None,
+            None,
+        )
+        .is_none());
     }
 
     /// GH #540: a close that discarded drafts records only a fixed reason and a
@@ -1697,13 +1743,13 @@ mod tests {
     #[test]
     fn a_close_that_discards_drafts_records_only_a_fixed_reason_and_a_count() {
         let (event, fields) = frontend_event_fields(
-            "close_discarded_unsaved",
+            DiagnosticFrontendKind::CloseDiscardedUnsaved,
             None,
             None,
             None,
             None,
             None,
-            Some("failed"),
+            Some(DiscardReason::Failed),
             Some(3),
         )
         .unwrap();
@@ -1711,28 +1757,21 @@ mod tests {
         assert_eq!(fields.get("reason"), Some(&json!("failed")));
         assert_eq!(fields.get("pages"), Some(&json!(3)));
         assert_eq!(fields.len(), 2);
-        for refused in [
+        assert!(frontend_event_fields(
+            DiagnosticFrontendKind::CloseDiscardedUnsaved,
             None,
-            Some(""),
-            Some("My secret page"),
-            Some("/home/someone/graph"),
-        ] {
-            assert!(frontend_event_fields(
-                "close_discarded_unsaved",
-                None,
-                None,
-                None,
-                None,
-                None,
-                refused,
-                Some(1),
-            )
-            .is_none());
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(1),
+        )
+        .is_none());
+        for refused in ["", "My secret page", "/home/someone/graph"] {
+            assert!(serde_json::from_value::<DiscardReason>(json!(refused)).is_err());
         }
-        assert!(
-            frontend_event_fields("free text kind", None, None, None, None, None, None, None)
-                .is_none()
-        );
+        assert!(serde_json::from_value::<DiagnosticFrontendKind>(json!("free text kind")).is_err());
     }
 
     #[test]

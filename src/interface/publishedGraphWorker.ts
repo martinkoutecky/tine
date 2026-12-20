@@ -1,7 +1,7 @@
 import { BrowserCoreLoadError } from "./browserCoreError";
 import { PublishedQueryLimitError, type GraphRead, type GraphReply, type GraphRequest } from "./publishedGraphRpc";
-import { QuickShareError } from "./quickShare/quickShare";
-import { documentOf, listen, mainWindow } from "./windowRealm";
+import { QuickShareError } from "../quickShare/quickShare";
+import { documentOf, listen, mainWindow } from "../windowRealm";
 
 /** Open the document with one transferred buffer and one round trip. The worker
  * owns the graph for the life of the document and rejects all reads on failure. */

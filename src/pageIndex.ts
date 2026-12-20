@@ -2,7 +2,7 @@ import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { batch, createEffect, createMemo, createRoot, createSignal, getListener, getOwner, on, runWithOwner, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { InventoryOrder } from "./inventoryOrder";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";

@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore, undo, extendFeedForScroll } from "../document";
 import { selectBlock, selectedIds, mergeSelection, moveSelection } from "../actions";
 import { pageToDto } from "../document/convert";

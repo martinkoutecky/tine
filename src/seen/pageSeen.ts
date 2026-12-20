@@ -10,7 +10,7 @@
 // mark by comparing raw text, so nothing is re-read to stay honest.
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import { childIds, node, pageRoots, seenPageSnapshot } from "../document";
 import { pageIdentityKey } from "../pageIdentity";

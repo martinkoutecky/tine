@@ -11,7 +11,7 @@ import { msg } from "../i18n";
 
 import { createStore } from "solid-js/store";
 import { filePref, readFileString } from "./index";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { advanceRevision, currentRevision, latestOwner, readOwned, revisionOwner } from "../owned";
 import { MEDIA_EDITORS, type MediaEditor } from "../mediaEditors";
 import { writePreference, seedPreference } from "./preferenceWrites";

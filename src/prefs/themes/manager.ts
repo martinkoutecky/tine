@@ -1,7 +1,7 @@
 import { msg } from "../../i18n";
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "../index";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { parseThemeManifest, themeManifestCss, themeVersionKey, type ThemeManifest } from "./manifest";
 import { typographyCss } from "./typography";
 import { pushToast } from "../../toasts";

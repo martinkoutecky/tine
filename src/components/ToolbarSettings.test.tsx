@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ToolbarSettings } from "../prefs/view/ToolbarSettings";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { saveToolbarChoice, toolbarChoice } from "../prefs/toolbarChoice";
 
 let dispose = () => {};

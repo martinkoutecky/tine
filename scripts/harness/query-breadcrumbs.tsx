@@ -6,7 +6,7 @@ import "../../src/styles/settingsControls.css";
 import "../../src/styles/query.css";
 import "../../src/styles/query-calm.css";
 import { render } from "solid-js/web";
-import { backend } from "../../src/backend";
+import { backend } from "../../src/interface";
 import { initParser } from "../../src/render/parse";
 import { doc, setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { ensurePageLoaded, node, resetStore, setCollapsed, undo } from "../document";
 import type { PageRead } from "../types";
 import { Block } from "./BlockView";

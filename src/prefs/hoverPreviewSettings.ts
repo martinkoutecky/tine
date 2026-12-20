@@ -5,7 +5,7 @@
 // through the shared graph-setting path.
 import { createSignal } from "solid-js";
 import { msg } from "../i18n";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "./index";
 import { graphConfig } from "../graphSession";
 import { changeGraphSetting } from "./graphPreferences";

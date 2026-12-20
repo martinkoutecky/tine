@@ -5,7 +5,7 @@
 // graph cannot answer (not a git repository): no error toasts on any platform.
 import { createSignal } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { clearOnBindingInvalidated } from "../binding";
 import { msg } from "../i18n";

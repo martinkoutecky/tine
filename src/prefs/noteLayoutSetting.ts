@@ -5,7 +5,7 @@ import { msg } from "../i18n";
 // chooses, it follows the interface language's direction. A block's own text
 // direction is automatic (render/textDirection.ts).
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "./index";
 import { activeLocaleDirection } from "../i18n";
 import { loadPreference, writePreference } from "./preferenceWrites";

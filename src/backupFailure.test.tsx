@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { installBackupFailureFeedback, setGraphTransitioning } from "./ui";
 import { toasts, setToasts } from "./toasts";
 
 const h = vi.hoisted(() => ({ listener: null as null | ((event: { payload: { bindingGeneration: number; failure: string } }) => void), stop: vi.fn() }));
-vi.mock("@tauri-apps/api/core", async (original) => ({ ...await original<typeof import("@tauri-apps/api/core")>(), isTauri: () => true }));
+vi.mock("./interface", async (original) => ({ ...await original<typeof import("./interface")>(), isTauri: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async (_name: string, listener: typeof h.listener) => { h.listener = listener; return h.stop; } }));
 afterEach(() => { vi.restoreAllMocks(); setToasts([]); setGraphTransitioning(false); });
 

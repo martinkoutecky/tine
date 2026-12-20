@@ -7,7 +7,7 @@ const { loadGraphPath, writeClipboardText } = vi.hoisted(() => ({
   loadGraphPath: vi.fn<(path: string) => Promise<unknown>>(),
   writeClipboardText: vi.fn<(text: string) => Promise<void>>(async () => {}),
 }));
-vi.mock("../backend", () => ({ isTauri: () => false }));
+vi.mock("../interface/backend", () => ({ isTauri: () => false }));
 vi.mock("./WindowChrome", () => ({ WindowControls: () => null }));
 vi.mock("../nativeChrome", () => ({ osDrawsWindowControls: () => true }));
 vi.mock("../graph", () => ({ switchGraph: async () => {}, createNewGraph: async () => {}, loadGraphPath }));

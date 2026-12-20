@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { CloneGraphDialog } from "./CloneGraphDialog";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 
 const { choose, load } = vi.hoisted(() => ({ choose: vi.fn(), load: vi.fn() }));

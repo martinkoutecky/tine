@@ -3,7 +3,7 @@ import type { Msg } from "../i18n";
  * binding. A graph switch rejects queued writes with a toast; an in-flight
  * persist may finish. Failed active writes restore the last confirmed value.
  * Seeding never writes config. O(1) frontend work plus backend writes. */
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { writePreference, seedPreference } from "./preferenceWrites";
 import { pushToast } from "../toasts";

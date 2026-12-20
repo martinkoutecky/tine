@@ -19,7 +19,7 @@ try {
   await page.goto(server.resolvedUrls.local[0], { waitUntil: "commit" });
   await page.locator("[data-search-trigger]").waitFor({ timeout: 60000 });
   await page.evaluate(async () => {
-    const { backend } = await import("/src/backend.ts");
+    const { backend } = await import("/src/interface/index.ts");
     backend().gitAutocommitStatus = async () => ({ available: true, repository: true, branch: "main", policy: "commit", interval_minutes: 10,
       sync_unusable: ["no-upstream", "configure one tracked upstream before syncing"],
       last: { commit: "d31e850f01234567", committed_at: 1700000000, gitignore_added: "/example/graph/.gitignore", gitignore_lines: [".syncthing.*", "logseq/.tine-*"] } });
