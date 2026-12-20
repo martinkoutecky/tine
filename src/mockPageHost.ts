@@ -121,6 +121,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     },
     async pageSaveNow() {},
     async pageOwed() { return []; },
+    async pageUnsaved() { return []; },
     async pageDraftsRetry() {},
     /** The preview's stand-in for the desktop's file watcher, which scripts
      * drive (`scripts/repro-carry-blur.mjs`): another program writes `text`

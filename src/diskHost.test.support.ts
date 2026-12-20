@@ -163,6 +163,9 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
     owed: vi.spyOn(b, "pageOwed").mockImplementation(async (_session, paths) =>
       [...held].filter(([key, state]) => (state.conflict || state.failed) && (!paths || paths.includes(key)))
         .map(([key, state]) => ({ key, version: state.version }))),
+    unsaved: vi.spyOn(b, "pageUnsaved").mockImplementation(async () =>
+      [...held].filter(([, state]) => state.conflict || state.failed)
+        .map(([key, state]) => ({ key, path: key, recovered: false, conflict: state.conflict, failing: state.failed }))),
   };
   return spies;
 }

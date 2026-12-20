@@ -3,6 +3,7 @@
 use super::driver::{Deadline, Unanswered, Wait};
 use super::retained::OPERATION_WAIT;
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 impl PageHost {
@@ -90,7 +91,7 @@ impl PageHost {
                     op.view(),
                     op.publications.clone().map(|sink| (sink, unchanged)),
                 )
-                .map_err(|_| ApplyRefusal::SpellingIncomplete)?;
+                .map_err(|err| spelling_refusal(!moved_pages.is_empty(), err))?;
             // Only our own publication advances this view. A delivery
             // between commands still refuses at the next full view check.
             op.advance_view(rev);
@@ -111,7 +112,8 @@ impl PageHost {
         if op.pages.is_empty() {
             Ok(())
         } else {
-            self.apply(op).map_err(|_| ApplyRefusal::SpellingIncomplete)
+            self.apply(op)
+                .map_err(|err| spelling_refusal(!moved_pages.is_empty(), err))
         }
     }
 
@@ -236,6 +238,8 @@ impl PageHost {
         let store = self.store.clone();
         let lock = store.host_seam().page_lock(&dst);
         let deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
+        let started = Arc::new(AtomicBool::new(false));
+        let started_move = started.clone();
         let moved = move |state: &mut State<ProductionIo, SystemClock>| {
             // Never stall the driver on another thread's writer. The path
             // loop releases its locks on Until and tries again later.
@@ -272,6 +276,7 @@ impl PageHost {
                     tine_base::clock::Instant::now() + Duration::from_millis(10),
                 ));
             }
+            started_move.store(true, Ordering::Release);
             let result = writing.respell_page(&key, &src, &dst, &bytes, || {
                 if let Some((sink, unchanged)) = &publications {
                     let mut paths = sink.lock().unwrap_or_else(|p| p.into_inner());
@@ -294,12 +299,32 @@ impl PageHost {
             .locked_wait(Deadline::At(deadline), moved)
         {
             Ok(result) => result,
-            // An entry move may be live: an expired/ended spelling command
-            // cannot promise that nothing changed.
+            // Explicit withdrawal before the rename started is clean Busy; a dropped
+            // reply after the rename started, or a late/ended wait, is Uncertain (R5).
+            Err(Unanswered::Withdrawn) if !started.load(Ordering::Acquire) => {
+                Err(ApplyRefusal::Busy)
+            }
             Err(Unanswered::Withdrawn | Unanswered::Late | Unanswered::Ended) => {
                 Err(ApplyRefusal::Uncertain)
             }
         }
+    }
+}
+
+/// Single refusal answerer for case-only spelling operations (`docs/storage-contract.md`):
+/// before any directory entry has moved (`!moved`), clean pre-move refusals return as
+/// themselves; once any entry has moved, or on an unconfirmed move failure, return
+/// `SpellingIncomplete`.
+pub(super) fn spelling_refusal(moved: bool, err: ApplyRefusal) -> ApplyRefusal {
+    if moved {
+        return ApplyRefusal::SpellingIncomplete;
+    }
+    match err {
+        ApplyRefusal::Changed
+        | ApplyRefusal::Unsaved { .. }
+        | ApplyRefusal::Busy
+        | ApplyRefusal::Refused => err,
+        _ => ApplyRefusal::SpellingIncomplete,
     }
 }
 

@@ -7,8 +7,8 @@ import { msg } from "./i18n";
 // user was elsewhere), and then a page can sit stale indefinitely. The one
 // signal always available is the user coming back to the window. Neither step
 // below is a new freshness path:
-//  1. `replayDeferredExternalReloads()` replays reloads deferred mid-edit
-//     (deferredReload.ts) whose page is replaceable now;
+//  1. `deliverPendingChanges()` replays pending external changes
+//     whose page is replaceable now;
 //  2. `rescanGraphNow()` asks the BACKEND watcher for one full stat diff.
 //     What it finds is emitted as ordinary `graph-changed` events, so the
 //     reload disposition and the deferred replay apply as for a live event.
@@ -23,7 +23,7 @@ import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import { noteFocusReturn, type FocusPhase } from "./focusTiming";
 import { captureBinding, bindingCurrent, type Binding } from "./binding";
-import { applyGraphChangesBulk, replayDeferredExternalReloads } from "./document";
+import { applyGraphChangesBulk, deliverPendingChanges } from "./document";
 import { ownedWhen, readOwnedResource, type Owned } from "./owned";
 import { isPublishedExport } from "./publishedBackend";
 import { pushToast } from "./toasts";
@@ -137,7 +137,7 @@ export function refreshOnReturnToWindow(now = Date.now(), force = false, rebuild
   // A published export is an immutable snapshot with no watcher behind it.
   if (isPublishedExport()) return Promise.resolve();
   noteFocusReturn();
-  replayDeferredExternalReloads();
+  deliverPendingChanges();
   if (!graphReadyForRescan()) return Promise.resolve();
   const changed = retireChangedBinding();
   if (active) {
@@ -177,7 +177,7 @@ export function refreshOnReturnToWindow(now = Date.now(), force = false, rebuild
         recordPhase("focus.apply", applyAt);
         recordPhase("focus.total", startedAt);
       }
-      replayDeferredExternalReloads();
+      deliverPendingChanges();
       lastFinishedAt = Date.now();
       finishedCount++;
     } catch (error) {

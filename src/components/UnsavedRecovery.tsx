@@ -6,7 +6,7 @@ import { DialogActions } from "./DialogActions";
 // retry the ordinary save, open the page (its conflict bar resolves it), or copy
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { flushAll, unsavedDrafts } from "../document";
+import { flushAll, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
 import { mainRouter, open } from "../navigation";
 import { writeClipboardText, registerModalLayer } from "../actions";
@@ -47,44 +47,45 @@ export function UnsavedRecovery(): JSX.Element {
 }
 
 function RecoveryPanel(): JSX.Element {
-  const [pages, setPages] = createSignal(unsavedDrafts());
+  const [report, setReport] = createSignal<UnsavedReport>({ complete: true, entries: [], loadedPages: [] });
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   let root: HTMLDivElement | undefined;
-  // The page client's state is not one signal; poll while the panel is open.
-  const refresh = () => {
-    const next = unsavedDrafts();
-    if (JSON.stringify(next) !== JSON.stringify(pages())) setPages(next);
-  };
+  let alive = true, polling: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
+  const refresh = (): Promise<void> => polling ??= readUnsavedReport().then((next) => {
+    if (alive && JSON.stringify(next) !== JSON.stringify(report())) setReport(next);
+  }).finally(() => { polling = null; if (alive) timer = setTimeout(() => void refresh(), 500); });
   onMount(() => {
-    const timer = window.setInterval(refresh, 500);
+    void refresh();
     const unregister = registerModalLayer({ id: "unsaved-recovery", root: () => root ?? null,
       dismiss: () => { closeUnsavedRecovery(); return true; } });
     root?.focus();
-    onCleanup(() => { clearInterval(timer); unregister(); });
+    onCleanup(() => { alive = false; clearTimeout(timer); unregister(); });
   });
   const retry = async () => {
     if (busy()) return;
     setBusy(true);
     try {
-      const saved = await flushAll();
-      setMessage(saved ? "All pending changes saved. You can close the window now." : "Some changes still need attention. Review the pages below.");
+      setMessage((await flushAll()) ? "All pending changes saved. You can close the window now." : "Some changes still need attention. Review the pages below.");
     } catch {
       setMessage("Saving failed. Your drafts remain available below.");
     } finally {
       setBusy(false);
-      refresh();
+      await refresh();
     }
   };
+  const pages = () => report().entries;
   return <div class="modal-overlay">
     <div ref={root} tabIndex={-1} class="unsaved-recovery-panel" role="dialog" aria-modal="true" aria-label={t("unsaved-recovery-unsaved-changes")}>
       <h2>{t("unsaved-recovery-unsaved-changes")}</h2>
-      <p>{t("unsaved-recovery-summary", { count: pages().length })}</p>
+      <Show when={report().complete} fallback={<p role="alert">{t("unsaved-recovery-host-unreachable")}</p>}>
+        <p>{t("unsaved-recovery-summary", { count: pages().length })}</p>
+      </Show>
       <DialogActions
         cancel={<button class="settings-btn" type="button" onClick={closeUnsavedRecovery}>{t("unsaved-recovery-keep-working")}</button>}
         primary={<button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button>} />
       <p role="status">{message()}</p>
-      <Show when={pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
+      <Show when={report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {entry.state}</h3>
         <button class="settings-btn" type="button" onClick={() => {
@@ -96,6 +97,13 @@ function RecoveryPanel(): JSX.Element {
           {(page) => <RecoveryDraft page={page()} />}
         </Show>
       </section>}</For>
+      <Show when={!report().complete && report().loadedPages.length > 0}>
+        <h3>{t("unsaved-recovery-loaded-fallback")}</h3>
+        <For each={report().loadedPages}>{(loaded) => <section class="unsaved-recovery-entry">
+          <h4>{loaded.name}</h4>
+          <RecoveryDraft page={loaded.page} />
+        </section>}</For>
+      </Show>
     </div>
   </div>;
 }

@@ -10,6 +10,8 @@ PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file 
 PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous paste edit; batch-outline-paste
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
 ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
+UnsavedEntry  # why: one entry of the host-authoritative unsaved-changes report (GH #540); batch-unit-pagehost3
+UnsavedReport  # why: host-authoritative unsaved-changes report with IPC-failure completeness and fallback pages (GH #540); batch-unit-pagehost3
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
@@ -64,6 +66,7 @@ dayMovePlan  # why: the one day-transfer planner: which root is the retained hea
 deleteBlock
 deletePage
 deleteRoots  # why: delete the subtree roots the block selection supplies; the caller shows the returned notice; batch-crate-wactions-1
+deliverPendingChanges  # why: returning to the window replays pending external changes owned by HostClient; batch-unit-pagehost3
 demoJournalPage
 depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
@@ -143,6 +146,7 @@ nextVisible
 nextVisibleOrExtend
 node
 onBlockRawChanged  # why: outline window geometry keeps one raw-change listener per window, not one tracked computation per row (BIGLOAD-090b); batch-og-bigload-090b
+onHostPageReady  # why: a refused load retries once HostClient's pending slot says the holder is replaceable; batch-unit-pagehost3
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
 openShareReceipt  # why: reveal a completed share's block by identity (ADR 0073); batch-crate-names-R2v
 orderedListMarker
@@ -173,6 +177,7 @@ rawToWrite  # why: the text an edit would write, so a structural gesture can ask
 readPageProperties  # why: list every page property for the GH #164 properties editor; batch14q5
 readPageProperty
 readSchedule
+readUnsavedReport  # why: host-authoritative unsaved-changes query for recovery panel and close prompt (GH #540); batch-unit-pagehost3
 redo
 refuseConflictedMove  # why: carry conflict preflight before mutation; batch03
 registerPaneRouteProvider
@@ -181,7 +186,6 @@ rekeyPageIdentityByPath  # why: watcher and own save adopt a changed effective t
 removeOwnNumberedList
 renamePageOnDisk
 replaceChildOrders
-replayDeferredExternalReloads  # why: returning to the window replays reloads deferred mid-edit (family 10 focus refresh); batch22a
 reportPageLoadRefusal  # why: every refused load is reported the same way; batchJ1
 reportQueryFoldOption  # why: a query macro reports its authored :collapsed? default so the bullet and arrow share one fold; batch-og-query-fold-arrow
 resetStore
@@ -224,11 +228,8 @@ trackAssetWrite
 tryFreezeGraphRewrite  # why: graph switch freezes all input before its last flush (STEP3 6 step 1); batch-og-s3b
 undo
 undoTopTag  # why: the query crossing notice offers Undo only while its own save is still the top undo step; batch14q4a
-unsavedDrafts  # why: the unsaved-changes recovery panel and close prompt list each page whose edits are not on disk, with its draft (GH #540); batch20b
-unsavedPageCount  # why: a close that discards drafts records how many pages it dropped, as a count only; batch18a
 visibleOrder
 watchCapture  # why: a retried Quick Capture acknowledges only what a save of Tine's own is known to have written; batch-fix-capture-landed-witness
-whenPageReplaceable  # why: a refused load retries once the holder is replaceable; batchJ1
 withBlockMoving
 withUndoUnit
 writeFoldBatch  # why: shared batch file fold commit used by setCollapsedTrees, setCollapsed and fold owner; batch-unit-wactions

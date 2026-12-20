@@ -8,7 +8,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import type { GraphChange } from "../graphAnswers";
-import { applyGraphChange, ensurePageLoaded, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw, withBlockMoving } from "./index";
+import { clearHeldExternalChanges, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
+import { applyGraphChange, deliverPendingChanges, ensurePageLoaded, installExternalChangeUiHandler, installPageIdentityNavigation, loadFeed, onHostPageReady, pageByName, pinPageWhileDrafting, rekeyPageIdentityByPath, resetStore, setRaw, withBlockMoving } from "./index";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "../editorController";
@@ -39,6 +40,9 @@ beforeEach(async () => {
 afterEach(() => {
   endEdit("graph-switch");
   registerPaneRouteProvider(() => []);
+  vi.spyOn(backend(), "setAppBool").mockResolvedValue(undefined);
+  setConflictPolicyAlwaysAsk(false);
+  clearHeldExternalChanges();
   vi.restoreAllMocks();
 });
 
@@ -158,5 +162,77 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(raws("P")).toEqual(["other graph"]);
     expect(reads).toBe(0);
+  });
+
+  it.each([false, true])("external change arriving while Close is in flight delivers once Close settles (alwaysAsk=%s)", async (alwaysAsk) => {
+    vi.spyOn(backend(), "setAppBool").mockResolvedValue(undefined);
+    setConflictPolicyAlwaysAsk(alwaysAsk);
+    load("P", ["mine"]);
+    let finishClose!: () => void;
+    vi.spyOn(backend(), "pageClose").mockImplementation(() => new Promise<null>((r) => { finishClose = () => r(null); }));
+    await editing();
+    disk = page("P", ["from disk"]);
+    endEdit("blur");
+    await vi.waitFor(() => expect(finishClose).toBeDefined());
+    pushed(["from disk"]);
+    await applyGraphChange(changed("P"));
+    finishClose();
+    if (alwaysAsk) {
+      await vi.waitFor(() => expect(heldExternalChangeFor("P")).toBe(true));
+      expect(raws("P")).toEqual(["mine"]);
+    } else {
+      await vi.waitFor(() => expect(raws("P")).toEqual(["from disk"]));
+      expect(heldExternalChangeFor("P")).toBe(false);
+    }
+  });
+
+  it("fresh host mail after removal supersedes stale pending removal (Quint C7)", async () => {
+    let leftRemoved = 0;
+    installExternalChangeUiHandler(() => ({
+      pageOpen: () => true,
+      journalsOpen: false,
+      leaveRemovedPage: () => { leftRemoved++; },
+      restartJournalFeed: () => {},
+    }));
+    load("P", ["mine"]);
+    await editing();
+    const unpin = pinPageWhileDrafting(() => "P");
+    await applyGraphChange({ name: "P", kind: "page", path: "pages/P.md", created: false, removed: true });
+    pushed(["recreated"]);
+    unpin();
+    endEdit("blur");
+    await vi.waitFor(() => expect(raws("P")).toEqual(["recreated"]));
+    deliverPendingChanges();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(leftRemoved).toBe(0);
+  });
+
+  it("rekey migrates pending delivery and load waiters to the new page name", async () => {
+    installPageIdentityNavigation(() => {});
+    load("P", ["mine"]);
+    let pinnedName = "P";
+    const unpin = pinPageWhileDrafting(() => pinnedName);
+    const waiter = vi.fn();
+    onHostPageReady("P", "probe", waiter);
+    disk = page("PRenamed", ["after rekey"]);
+    await applyGraphChange({ name: "P", kind: "page", path: "pages/P.md", created: false, removed: false });
+    expect(rekeyPageIdentityByPath("pages/P.md", "PRenamed", true)).toBe(true);
+    pinnedName = "PRenamed";
+    unpin();
+    await vi.waitFor(() => expect(raws("PRenamed")).toEqual(["after rekey"]));
+    expect(waiter).toHaveBeenCalledOnce();
+  });
+
+  it("replays into the Always ask bar instead of silently overwriting when Always ask is enabled", async () => {
+    vi.spyOn(backend(), "setAppBool").mockResolvedValue(undefined);
+    setConflictPolicyAlwaysAsk(true);
+    load("P", ["mine"]);
+    const unpin = pinPageWhileDrafting(() => "P");
+    disk = page("P", ["from disk"]);
+    await applyGraphChange(changed("P"));
+    expect(heldExternalChangeFor("P")).toBe(false);
+    unpin();
+    await vi.waitFor(() => expect(heldExternalChangeFor("P")).toBe(true));
+    expect(raws("P")).toEqual(["mine"]);
   });
 });

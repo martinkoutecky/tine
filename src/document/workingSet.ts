@@ -2,7 +2,7 @@ import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../ty
 import { fromFile as file } from "../names";
 import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../navigation/leaf";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
-import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
+import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
@@ -17,7 +17,6 @@ import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorCo
 import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../render/facets";
 import { clearParseCache } from "../render/parse";
-import { deferExternalReload, replayDeferredExternalReloads } from "./deferredReload";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
 import { localDayKey } from "../journal";
@@ -550,7 +549,7 @@ export function pinPageWhileDrafting(page: () => string | null | undefined): () 
   return () => {
     draftPins.delete(page);
     releaseHolds(); // host content mailed while the draft held the page
-    replayDeferredExternalReloads(); // a watcher change declined for this draft (GH #337)
+    deliverPendingChanges(); // a watcher change declined for this draft (GH #337)
   };
 }
 const viewportPins = new Set<() => string | null | undefined>();
@@ -705,7 +704,7 @@ function upsertUnlessDirty(dto: WorkingPage, asks = true): PageLoadRefusal | nul
   // through the watcher's deferred reload once the hold releases, so a feed or
   // navigation read landing mid-hold is never silently dropped (master
   // ba80a151e). A "conflict" page's own save settles it.
-  if (disp === "skip" && (dto.rev == null || dto.rev !== baseRevFor(dto.name))) deferExternalReload(dto.name, { name: dto.name, kind: dto.kind, path: dto.id, created: false, removed: false });
+  if (disp === "skip" && (dto.rev == null || dto.rev !== baseRevFor(dto.name))) deferExternalDelivery(dto.name, { name: dto.name, kind: dto.kind, path: dto.id, created: false, removed: false });
   // "Always ask" keeps a loaded copy of the same file; the bar offers the read.
   if (disp === "reload" && !(asks && (loaded?.id ?? "") === (dto.id ?? "") && alwaysAskHolds(dto.name, { kind: "page", dto }))) upsertPage(dto);
   return null;

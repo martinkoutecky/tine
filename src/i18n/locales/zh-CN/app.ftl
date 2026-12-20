@@ -1,4 +1,5 @@
 app-quit-without-saving-body = { app-close-explanation }{ "\u000A" }{ "\u000A" }{ app-close-inventory }{ "\u000A" }{ "\u000A" }选择“返回”可检查草稿、重试保存或复制内容；或者放弃这些内容并退出。
+app-quit-host-unreachable = Tine 无法向保存主机确认所有未保存的更改。
 app-quit-without-saving-title = { $count ->
     [0] 不保存就退出吗？
    *[other] 不保存 { NUMBER($count, useGrouping: 0) } 个页面就退出吗？

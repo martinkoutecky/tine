@@ -16,7 +16,7 @@ import { setTypographyMode } from "../../ui";
 import { changeJournalTitleFormat, refreshAfterRename } from "../../graph";
 import { followRename } from "../graphRewrite";
 import { startEditing } from "../../editorController";
-import { flushPage, isConflicted, loadFeed, resetStore, setRaw, unsavedDrafts } from "../index";
+import { flushPage, isConflicted, loadFeed, readUnsavedReport, resetStore, setRaw } from "../index";
 import { bindTestHost, submittedPages, type TestHost } from "../host/wiring.test.support";
 import type { GraphMeta, PageRead } from "../../types";
 
@@ -92,6 +92,7 @@ for (const [label, repaint] of repaints) {
     const { host, submit, release } = await heldFirstSubmit();
     // The host took the input; every save attempt fails (three, then the notice).
     vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 2 }]);
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: false, conflict: false, failing: true }]);
     vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
     vi.spyOn(backend(), "pageSaveNow").mockImplementation(async () => {
       host.notice(KEY, { failures: 3, saveError: true }, { version: 2, risk: true });
@@ -102,7 +103,7 @@ for (const [label, repaint] of repaints) {
     await repaint();
     release();
     expect(await first).toBe(false);
-    expect(unsavedDrafts().map((draft) => [draft.name, draft.state])).toEqual([["Note", "Not saved"]]);
+    expect((await readUnsavedReport()).entries.map((draft) => [draft.name, draft.state])).toEqual([["Note", "Not saved"]]);
     await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
       && toast.message.includes("Couldn't save “Note”"))).toBe(true));
   });

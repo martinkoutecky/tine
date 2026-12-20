@@ -9,7 +9,7 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
 import "../App"; // The application's removal/navigation handler.
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
-import { replayDeferredExternalReloads } from "../document/deferredReload";
+import { deliverPendingChanges } from "../document";
 
 beforeAll(() => initParser());
 afterEach(() => { resetStore(); resetTabsToJournals(); vi.restoreAllMocks(); });
@@ -28,7 +28,7 @@ it("a publication deferred during a rewrite keeps a reader who moved to a same-n
     await applyGraphChangesBulk({ changes: [], answers: publication("1", ["removed"]) });
     mainPaneRouter.openPageTarget(fromRow({ name: "Removed", pageKind: "page", path: "pages/keeper.md" }));
   } finally { release?.(); }
-  replayDeferredExternalReloads();
+  deliverPendingChanges();
   await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Removed", path: "pages/keeper.md" });

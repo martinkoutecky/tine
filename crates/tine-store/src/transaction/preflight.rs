@@ -705,9 +705,8 @@ impl PagePlan<'_> {
 }
 
 /// Whether a page save of `doc` is admitted at `file` (`is_page`: the file
-/// is a page path): a Guide page is ephemeral, and content nested beyond 128
-/// levels is refused. The one answer for the desktop's page saves and a
-/// memory graph's ([`crate::WholeGraph::submit_page`]).
+/// is a page path): a Guide page is ephemeral. The one answer for the desktop's
+/// page saves and a memory graph's ([`crate::WholeGraph::submit_page`]).
 pub(crate) fn page_save_target(
     doc: &PageDto,
     is_page: impl FnOnce() -> bool,
@@ -720,11 +719,6 @@ pub(crate) fn page_save_target(
     }
     if !is_page() {
         return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
-    }
-    if !crate::model::dto_depth_within_limit(doc) {
-        return Err(Why::Refused(Refusal::InvalidTarget(
-            "page content nesting exceeds 128 levels".into(),
-        )));
     }
     Ok(())
 }

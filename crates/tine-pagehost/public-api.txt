@@ -562,6 +562,7 @@ impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::draft_status(&self) -> tine_pagehost::DraftStatus
 pub fn tine_pagehost::PageHost::drafts_retry(&self) -> core::result::Result<(), alloc::string::String>
 pub fn tine_pagehost::PageHost::start(&alloc::sync::Arc<tine_store::store::Store>, &std::path::Path, &str, tine_pagehost::DraftOwnership, impl core::ops::function::FnMut(&str, &[tine_outline::edit_kind::EditKind]) + core::marker::Send + 'static, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static) -> core::result::Result<Self, alloc::string::String>
+pub fn tine_pagehost::PageHost::unsaved(&self, u64, core::time::Duration) -> core::option::Option<alloc::vec::Vec<tine_pagehost::UnsavedPage>>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::ended(&self) -> bool
 pub fn tine_pagehost::PageHost::orphan_stop(&self) -> tine_pagehost::StopState
@@ -611,4 +612,16 @@ pub fn tine_pagehost::Reloaded::serialize<__S>(&self, __S) -> core::result::Resu
 pub struct tine_pagehost::Stopped
 impl tine_pagehost::Stopped
 pub fn tine_pagehost::Stopped::relaunch(self) -> core::result::Result<tine_pagehost::PageHost, alloc::string::String>
+pub struct tine_pagehost::UnsavedPage
+impl core::clone::Clone for tine_pagehost::UnsavedPage
+pub fn tine_pagehost::UnsavedPage::clone(&self) -> tine_pagehost::UnsavedPage
+impl core::cmp::Eq for tine_pagehost::UnsavedPage
+impl core::cmp::PartialEq for tine_pagehost::UnsavedPage
+pub fn tine_pagehost::UnsavedPage::eq(&self, &tine_pagehost::UnsavedPage) -> bool
+impl core::fmt::Debug for tine_pagehost::UnsavedPage
+pub fn tine_pagehost::UnsavedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::UnsavedPage
+impl serde_core::ser::Serialize for tine_pagehost::UnsavedPage
+pub fn tine_pagehost::UnsavedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_pagehost::admits_version(u64, u64) -> bool
 pub fn tine_pagehost::drafts_dir_empty(&std::path::Path) -> std::io::error::Result<bool>

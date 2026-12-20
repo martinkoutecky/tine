@@ -1,4 +1,5 @@
 app-quit-without-saving-body = { app-close-explanation }{ "\u000A" }{ "\u000A" }{ app-close-inventory }{ "\u000A" }{ "\u000A" }برگردید تا بررسی کنید، دوباره ذخیره کنید یا پیش‌نویس‌ها را کپی کنید. یا آن‌ها را دور بیندازید و خارج شوید.
+app-quit-host-unreachable = Tine نتوانست همهٔ تغییرات ذخیره‌نشده را از میزبان ذخیره بررسی کند.
 app-quit-without-saving-title = { $count ->
     [0] خروج بدون ذخیره؟
    *[other] خروج بدون ذخیرهٔ { NUMBER($count, useGrouping: 0) } صفحه؟

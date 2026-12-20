@@ -92,7 +92,7 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
     vi.spyOn(api as any, key).mockImplementation(fn as never);
   }
   for (const key of ["pageWindowReloaded", "pageOpen", "pageSubmit", "pageMove", "pageDiscard",
-    "pageClose", "pageDelete", "pageDeleteFile", "pageWait", "pageSaveNow", "pageOwed"] as const) {
+    "pageClose", "pageDelete", "pageDeleteFile", "pageWait", "pageSaveNow", "pageOwed", "pageUnsaved"] as const) {
     vi.spyOn(api, key).mockImplementation(host[key] as never);
   }
   vi.spyOn(api, "onPageMail").mockImplementation(async cb => { receive = cb; return () => {}; });

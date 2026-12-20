@@ -130,6 +130,7 @@ interface WindowMethods {
   pageWait(session: number, needs: readonly PublishedNeed[], boundMs: number, departure: boolean): CommandResult<"page_wait">;
   pageSaveNow(session: number, keys: readonly string[]): CommandResult<"page_save_now">;
   pageOwed(session: number, paths: readonly string[] | null): CommandResult<"page_owed">;
+  pageUnsaved(session: number): CommandResult<"page_unsaved">;
   /** Desktop semantic lease recovery; absent in browser/mobile backends. */
   ownerProtectionStatus?: NativePassThrough["ownerProtectionStatus"];
   retryOwnerProtection?: NativePassThrough["retryOwnerProtection"];

@@ -808,6 +808,7 @@ tine_interface::commands! {
         page_commands::page_wait => _,
         page_commands::page_save_now => _,
         page_commands::page_owed => _,
+        page_commands::page_unsaved => _,
         page_commands::page_drafts_retry => _,
         page_commands::bench_event,
         #[refresh_read] #[timed] commands::journals_feed::journal_feed_page,

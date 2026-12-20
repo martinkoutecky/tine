@@ -88,8 +88,8 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
 
   it("pages launch recovered from crash-recovery copies are named in a sticky notice (STEP3 §9)", async () => {
     await openGraph({ unavailable: null, unreadable: [], unsaved: [
-      { path: "pages/P.md", recovered: true, conflict: false, failing: false },
-      { path: "pages/Q.md", recovered: true, conflict: false, failing: false },
+      { key: "pages/P.md", path: "pages/P.md", recovered: true, conflict: false, failing: false },
+      { key: "pages/Q.md", path: "pages/Q.md", recovered: true, conflict: false, failing: false },
     ] });
     expect(said("Recovered unsaved edits")).toEqual([expect.objectContaining({ kind: "info", sticky: true,
       message: "Recovered unsaved edits on 2 page(s) — Tine is saving them: pages/P.md, pages/Q.md." })]);
@@ -98,9 +98,9 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
 
   it("pages a kept host still holds are named with why, as an error when one needs the user (B-QA)", async () => {
     await openGraph({ unavailable: null, unreadable: [], unsaved: [
-      { path: "pages/P.md", recovered: false, conflict: true, failing: false },
-      { path: "pages/Q.md", recovered: false, conflict: false, failing: true },
-      { path: "pages/R.md", recovered: false, conflict: false, failing: false },
+      { key: "pages/P.md", path: "pages/P.md", recovered: false, conflict: true, failing: false },
+      { key: "pages/Q.md", path: "pages/Q.md", recovered: false, conflict: false, failing: true },
+      { key: "pages/R.md", path: "pages/R.md", recovered: false, conflict: false, failing: false },
     ] });
     expect(said("not on disk")).toEqual([expect.objectContaining({ kind: "error", sticky: true,
       message: "3 page(s) still have edits that are not on disk; Tine keeps saving them: "

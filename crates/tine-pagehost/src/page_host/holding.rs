@@ -5,6 +5,12 @@
 //! bytes.
 use super::*;
 
+/// Whether a write typed on `typed` is current against `current`: the single
+/// version-admission rule shared by browser preview writes (`BrowserGraph`).
+pub fn admits_version(current: u64, typed: u64) -> bool {
+    typed == current
+}
+
 /// A key's logical state (`Host::logical`).
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Logical<'a> {
@@ -318,5 +324,18 @@ impl<'a, F: HostIo> Holding<'a, F> {
     pub(super) fn conflicted_input(&self) -> Option<(Text, u64)> {
         let page = self.page().filter(|page| page.conflict)?;
         Some((page.buf.clone(), page.version))
+    }
+}
+
+#[cfg(test)]
+mod admits_version_tests {
+    use super::admits_version;
+
+    #[test]
+    fn admits_version_matches_only_current_version() {
+        assert!(admits_version(0, 0));
+        assert!(admits_version(3, 3));
+        assert!(!admits_version(3, 2));
+        assert!(!admits_version(3, 4));
     }
 }

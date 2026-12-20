@@ -401,6 +401,9 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async pageOwed() {
       return [];
     },
+    async pageUnsaved() {
+      return [];
+    },
     onPageMail: unsubscribed,
     onGraphOpenWaiting: unsubscribed,
     onGraphOpenOwnerWaiting: unsubscribed,

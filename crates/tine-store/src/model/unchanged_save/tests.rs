@@ -410,3 +410,73 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     );
     assert_eq!(with_child, "- title:: X\n\n\t- child\n");
 }
+
+#[test]
+fn guarded_save_is_the_single_depth_gate_for_md_and_org_dtos() {
+    use crate::{PageRefusal, WholeGraph};
+    let nested = |format: Format, depth: usize| -> PageDto {
+        let mut cur = tine_core::model::BlockDto {
+            id: format!("b{}", depth - 1),
+            raw: format!("l{}", depth - 1),
+            ..Default::default()
+        };
+        for level in (0..depth - 1).rev() {
+            cur = tine_core::model::BlockDto {
+                id: format!("b{level}"),
+                raw: format!("l{level}"),
+                children: vec![cur],
+                ..Default::default()
+            };
+        }
+        PageDto {
+            name: "Deep".into(),
+            kind: PageKind::Page,
+            title: "Deep".into(),
+            pre_block: None,
+            blocks: vec![cur],
+            rev: None,
+            format,
+            read_only: false,
+            guide: false,
+        }
+    };
+    let base_files = vec![
+        ("pages/Exist.md".to_string(), b"- old\n".to_vec()),
+        ("pages/Exist.org".to_string(), b"* old\n".to_vec()),
+    ];
+    for (rel, fmt, existed) in [
+        ("pages/New.md", Format::Md, false),
+        ("pages/Exist.md", Format::Md, true),
+        ("pages/New.org", Format::Org, false),
+        ("pages/Exist.org", Format::Org, true),
+    ] {
+        let (mut ok_wg, _) =
+            WholeGraph::from_files(base_files.clone(), Default::default(), true).unwrap();
+        assert!(ok_wg
+            .submit_page(&PageId::from(rel), &nested(fmt, 128), true)
+            .is_ok());
+
+        let (mut bad_wg, _) =
+            WholeGraph::from_files(base_files.clone(), Default::default(), true).unwrap();
+        let err = bad_wg
+            .submit_page(&PageId::from(rel), &nested(fmt, 129), true)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            PageRefusal::InvalidTarget {
+                message: "page content cannot be parsed safely: outline nesting exceeds 128 levels"
+                    .into()
+            }
+        );
+        if existed {
+            let expected = if fmt == Format::Md {
+                b"- old\n".as_slice()
+            } else {
+                b"* old\n".as_slice()
+            };
+            assert_eq!(bad_wg.file_bytes(rel, None).unwrap(), expected);
+        } else {
+            assert!(bad_wg.file_bytes(rel, None).is_err());
+        }
+    }
+}

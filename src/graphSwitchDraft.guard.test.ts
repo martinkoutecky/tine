@@ -28,7 +28,7 @@ describe("graph switch keeps the old graph's late edits", () => {
     const load = graph.indexOf("await backend().loadGraph(");
     const reset = graph.indexOf("resetStore();", load);
     const between = graph.slice(load, reset);
-    const late = between.indexOf("unsavedDrafts()");
+    const late = between.indexOf("readUnsavedReport()");
     // Late input found after load_graph must keep custody: the switch stops
     // (or the input is held) before resetStore, never dropped with a notice.
     expect(late < 0 || /\breturn\b/.test(between.slice(late)), RULE).toBe(true);

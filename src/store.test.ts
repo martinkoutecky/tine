@@ -21,7 +21,7 @@ import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./render/export/exportTex
 import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./text/properties";
 import { setCopyStripCollapsed } from "./prefs/copySettings";
 import { backend } from "./backend";
-import { isConflicted, installAliasDraftRouteHandler, unsavedDrafts } from "./document";
+import { isConflicted, installAliasDraftRouteHandler, readUnsavedReport } from "./document";
 import { baseRevFor, resolveConflict, unpublishedPages } from "./document/host/wiring";
 import { STALE_VERSION } from "./document/host/protocol";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
@@ -2405,7 +2405,7 @@ describe("save engine (persistence)", () => {
     expect(disk.writes).toEqual([]);
     // The draft stays in the editor, unsaved and listed (the host page host's alias landing).
     expect(isDirty("Test")).toBe(true);
-    expect(unsavedDrafts().map((draft) => draft.name)).toContain("Test");
+    expect((await readUnsavedReport()).entries.map((draft) => draft.name)).toContain("Test");
     expect(pageByName("Test")!.id).toBeUndefined();
     expect(doc.byId[b.id].raw).toBe("typed under an alias name");
     read.mockRestore();

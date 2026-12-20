@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { initParser } from "./render/parse";
-import { loadFeed, pageByName, resetStore, setRaw, unsavedDrafts } from "./document";
+import { flushPage, loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
 import { startEditing } from "./editorController";
 import { safeClose } from "./App";
@@ -37,6 +37,8 @@ beforeEach(async () => {
   // While failing, the host never publishes; a retry that works publishes the
   // taken version and clears the page's save-error notice.
   vi.spyOn(backend(), "pageOwed").mockImplementation(async () => failing ? [{ key: PATH, version: 2 }] : []);
+  vi.spyOn(backend(), "pageUnsaved").mockImplementation(async () =>
+    failing ? [{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }] : []);
   vi.spyOn(backend(), "pageWait").mockImplementation(async () => failing ? false : []);
   vi.spyOn(backend(), "pageSaveNow").mockImplementation(async (_session, keys) => {
     if (!failing) for (const key of keys) host.notice(key, {}, { version: 2 });
@@ -64,8 +66,9 @@ describe("unsaved-changes recovery (GH #540)", () => {
     expect(await safeClose.prepare()).toBe("rejected");
     expect(confirm).toHaveBeenCalledOnce();
     expect(confirm.mock.calls[0][0]).toContain("• P — Not saved");
+    expect(confirm.mock.calls[0][1]?.title).toBe("Quit without saving 1 page?");
     expect(unsavedRecoveryOpen()).toBe(true);
-    expect(unsavedDrafts().map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
+    expect((await readUnsavedReport()).entries.map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
   });
 
   it("shows the draft as source text, copies it, and retries the ordinary save", async () => {
@@ -79,23 +82,23 @@ describe("unsaved-changes recovery (GH #540)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <UnsavedRecovery />, root);
     try {
-      expect(root.querySelector("h3")?.textContent).toBe("P — Not saved");
+      await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("P — Not saved"));
       expect(root.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
       const button = (label: string) => [...root.querySelectorAll("button")].find((b) => b.textContent === label)!;
       button("Copy draft").click();
       await flush();
       expect(write).toHaveBeenCalledWith("- typed draft\n\t- child");
       // Copying never acknowledges a save.
-      expect(unsavedDrafts().map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
+      expect((await readUnsavedReport()).entries.map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
 
       button("Retry saving").click();
       await vi.waitFor(() => expect(root.textContent).toContain("Some changes still need attention"));
-      expect(unsavedDrafts().map((d) => d.name)).toEqual(["P"]);
+      expect((await readUnsavedReport()).entries.map((d) => d.name)).toEqual(["P"]);
 
       failing = false;
       button("Retry saving").click();
       await vi.waitFor(() => expect(root.textContent).toContain("All pending changes saved"));
-      expect(unsavedDrafts()).toEqual([]);
+      expect((await readUnsavedReport()).entries).toEqual([]);
       expect(reviewToasts()).toEqual([]);
     } finally {
       dispose();
@@ -128,5 +131,68 @@ describe("unsaved-changes recovery (GH #540)", () => {
     resetStore(); // graph switch
     expect(unsavedRecoveryOpen()).toBe(false);
     expect(pageByName("P")).toBeUndefined();
+  });
+
+  it("includes host-held unopened recovered drafts via page_unsaved (c11)", async () => {
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
+      { key: "pages/Unopened.md", path: "pages/Unopened.md", recovered: true, conflict: false, failing: false },
+    ]);
+    const report = await readUnsavedReport();
+    expect(report.complete).toBe(true);
+    expect(report.entries).toEqual([
+      { name: "pages/Unopened.md", state: "Saving", path: "pages/Unopened.md", page: null },
+    ]);
+    expect(report.loadedPages).toEqual([]);
+  });
+
+  it("IPC failure marks report incomplete, omits count in quit title (R7), never reuses stale cache (M4), and keeps loaded pages copyable (M1/M3)", async () => {
+    // First a good call populates no cache.
+    expect((await readUnsavedReport()).complete).toBe(true);
+    vi.spyOn(backend(), "pageUnsaved").mockRejectedValue(new Error("ipc down"));
+    const report = await readUnsavedReport();
+    expect(report.complete).toBe(false);
+    expect(report.entries).toEqual([]);
+    expect(report.loadedPages.map((p) => p.name)).toEqual(["P"]);
+
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
+    expect(await safeClose.prepare()).toBe("rejected");
+    expect(confirm.mock.calls[0][1]?.title).toBe("Quit without saving?");
+    expect(confirm.mock.calls[0][0]).toContain("couldn't verify all unsaved changes");
+
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <UnsavedRecovery />, root);
+    try {
+      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("couldn't reach the save host"));
+      expect(root.textContent).toContain("Open pages in this window");
+      expect(root.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("captures concurrent submit hand-off by snapshotting untaken local edits before awaiting IPC (Quint M2)", async () => {
+    let finishUnsaved!: (pages: []) => void;
+    vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((r) => { finishUnsaved = r; }));
+    setRaw("p1", "in-flight handoff");
+    const pendingReport = readUnsavedReport();
+    // Submit hands off to host while page_unsaved is awaiting and host answers empty.
+    void flushPage("P");
+    await flush();
+    finishUnsaved([]);
+    const report = await pendingReport;
+    expect(report.complete).toBe(true);
+    expect(report.entries.map((e) => e.name)).toContain("P");
+  });
+
+  it("discards a slow page_unsaved reply from a retired graph binding (Quint M5)", async () => {
+    let finishUnsaved!: (pages: { key: string; path: string; recovered: boolean; conflict: boolean; failing: boolean }[]) => void;
+    vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((r) => { finishUnsaved = r; }));
+    const pendingReport = readUnsavedReport();
+    resetStore();
+    finishUnsaved([{ key: "pages/OldGraph.md", path: "pages/OldGraph.md", recovered: true, conflict: false, failing: false }]);
+    const report = await pendingReport;
+    expect(report.complete).toBe(false);
+    expect(report.entries).toEqual([]);
   });
 });

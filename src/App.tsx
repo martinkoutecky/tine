@@ -65,7 +65,7 @@ import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { restoreDrawerFocus } from "./mobileDrawers";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
+import { flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName } from "./document";
 import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, shortcutKey, topTransientLayer } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
@@ -99,6 +99,8 @@ import { initStickyParents } from "./stickyParents";
 import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWindow, newResizeObserver, registeredWindows, requestFrame, useWindowId, windowOf } from "./windowRealm";
 
 
+let lastDiscardPages = 0;
+
 /** The single persistence transaction used by both desktop close and Android
  * root Back.  Callers choose only the final platform action. */
 export const safeClose = createSafeCloseCoordinator({
@@ -119,15 +121,21 @@ export const safeClose = createSafeCloseCoordinator({
     return cssSaved && pagesSaved;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).
-  confirmDiscard: (reason) => {
-    const inventory = unsavedDrafts().map((p) => `• ${p.name} — ${p.state}`).join("\n");
+  // Single host-authoritative ask (`readUnsavedReport`): cached count feeds `recordDiscard`
+  // without a second ask; when host IPC fails (`!complete`), title omits count (R7) and body warns.
+  confirmDiscard: async (reason) => {
+    const report = await readUnsavedReport();
+    lastDiscardPages = report.complete ? report.entries.length : -1;
+    const list = report.entries.map((p) => `• ${p.name} — ${p.state}`).join("\n");
+    const inventory = report.complete ? (list || "empty")
+      : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(
-      t("app-quit-without-saving-body", { reason, inventory: inventory || "empty" }),
-      { title: t("app-quit-without-saving-title", { count: unsavedDrafts().length }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
+      t("app-quit-without-saving-body", { reason, inventory }),
+      { title: t("app-quit-without-saving-title", { count: report.complete ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
     );
   },
   onDiscardDeclined: openUnsavedRecovery,
-  recordDiscard: (reason) => recordDiagnostic("close_discarded_unsaved", { closeReason: reason, pages: unsavedPageCount() }),
+  recordDiscard: (reason) => recordDiagnostic("close_discarded_unsaved", { closeReason: reason, pages: lastDiscardPages }),
   // `flushAll` already waited for publication (above); a page it could not
   // save keeps its host draft. The close only persists the session layout.
   markPagesSeen: leaveAllSeenPages,

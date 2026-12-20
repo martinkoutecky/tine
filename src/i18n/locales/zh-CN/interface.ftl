@@ -210,6 +210,10 @@ unsaved-recovery-open-page = 打开页面
 
 unsaved-recovery-no-page-draft-is-available-in-this-window = 此窗口没有可用的页面草稿。
 
+unsaved-recovery-host-unreachable = Tine 无法联系保存主机以确认所有未保存的页面。此窗口中未发送的编辑和已打开的页面仍可在下方复制。
+
+unsaved-recovery-loaded-fallback = 此窗口中已打开的页面（保存主机不可达时可复制）
+
 row-chrome-expand-all-descendants = 展开所有后代块
 
 row-chrome-collapse-all-descendants = 折叠所有后代块

@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { applyGraphChange, beginPageHeaderEdit, blockPageReadOnly, blockWritable, deletePage, flushAll, insertOutlineChildren, isDirty, pageByName, pasteClipboardPayload, resetStore, setBlockProperty, setPageProperty, setRaw, unsavedDrafts } from "./index";
+import { applyGraphChange, beginPageHeaderEdit, blockPageReadOnly, blockWritable, deletePage, flushAll, insertOutlineChildren, isDirty, pageByName, pasteClipboardPayload, readUnsavedReport, resetStore, setBlockProperty, setPageProperty, setRaw } from "./index";
 import { pageWritable } from "./edits/properties";
 import { doc } from "./model";
 import { loadRoutedPage } from "./workingSet";
@@ -65,7 +65,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
     it(`blocks input during deletion and tracks it again after ${outcome}`, async () => {
       const submit = await typeDuringRefusedDelete(outcome);
       // Either the window still owes the text (close prompt / recovery panel) ...
-      const tracked = isDirty("Doomed") || unsavedDrafts().some((d) => d.name === "Doomed");
+      const tracked = isDirty("Doomed") || (await readUnsavedReport()).entries.some((d) => d.name === "Doomed");
       // ... or a flush sends it.
       await flushAll();
       const sent = submittedPages(submit, "Doomed").some((dto) => JSON.stringify(dto).includes("typed after delete failed"));
@@ -82,7 +82,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
     await applyGraphChange({ name: "Doomed", kind: "page", path: PATH } as never);
     await new Promise((r) => setTimeout(r, 50));
     const raws = Object.values(doc.byId).filter((n) => n.page === "Doomed").map((n) => n.raw);
-    const owed = unsavedDrafts().some((d) => d.name === "Doomed");
+    const owed = (await readUnsavedReport()).entries.some((d) => d.name === "Doomed");
     // The user's typed text must survive somewhere: on the page, or as an unsaved draft.
     const onPage = raws.some((raw) => raw.includes("typed after delete failed"));
     expect({ onPage, owed }).not.toEqual({ onPage: false, owed: false });
@@ -102,7 +102,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
   it("control: the same typing with no delete in flight is tracked", async () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
     setRaw("d1", "typed while deleting", { timetracking: false });
-    const tracked = isDirty("Doomed") || unsavedDrafts().some((d) => d.name === "Doomed");
+    const tracked = isDirty("Doomed") || (await readUnsavedReport()).entries.some((d) => d.name === "Doomed");
     await flushAll();
     const sent = submittedPages(submit, "Doomed").some((dto) => JSON.stringify(dto).includes("typed while deleting"));
     expect(tracked || sent).toBe(true);
