@@ -118,7 +118,8 @@ try {
   await clickLink("First"); await browser.$('.link-scheme-prompt').waitForDisplayed({ timeout: 10_000 });
   assert.equal(calls().length, 3);
   proof.steps.push("Forgetting in Settings persisted removal and restored the prompt");
-  assert.deepEqual(calls(), [["shortcuts://first/path"], ["Shortcuts://second/other"], ["Shortcuts://second/other"]]);
+  // The OS receives the serialised URL the prompt names (D-20261220-QA6 IZ2), not the authored `Shortcuts:` spelling.
+  assert.deepEqual(calls(), [["shortcuts://first/path"], ["shortcuts://second/other"], ["shortcuts://second/other"]]);
   assert.equal(fs.readFileSync(pageFile, "utf8"), bytes, "link consent does not change graph content");
   home.verify();
   fs.writeFileSync(path.join(fixture, "journey.json"), JSON.stringify({ ...proof, handoff: calls() }, null, 2));

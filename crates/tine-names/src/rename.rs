@@ -23,9 +23,9 @@ pub(crate) use query::test_query_macros::TestQueryMacros;
 pub use query::{QueryMacroPages, QueryMacros};
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
-    member_spelling, property_key_spelling, propose, propose_query_macro, reads_reference,
-    reference_spelling, retained_inner, tag_for, FileLabel, ProposedEdit, QueryTokenEdit, SiteKind,
-    SiteRefusal, SiteSpec, TagForm,
+    member_spelling, propose, propose_query_macro, reads_reference, reference_spelling,
+    retained_inner, tag_for, FileLabel, ProposedEdit, QueryTokenEdit, SiteKind, SiteRefusal,
+    SiteSpec, TagForm,
 };
 
 /// Single-owner rename substitution map: maps old page keys to new display
@@ -178,6 +178,31 @@ pub fn select_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D-20261220-QA6 IM4: a rename writes a property key only where Logseq's
+    /// parser reads it back as one, as adding a property row already requires.
+    #[test]
+    fn a_property_key_rename_writes_only_keys_logseq_reads_back() {
+        for (to, org, want) in [
+            ("New Name", false, Some("new-name")),
+            ("End", false, Some("end")),
+            ("End", true, None),
+            ("a(b", false, None),
+            ("x,y", true, None),
+            ("#x", false, None),
+            ("a:b", false, None),
+        ] {
+            let site = SiteSpec::new(
+                SiteKind::PropertyKey,
+                "old",
+                0..3,
+                org,
+                "explicit_property_key",
+            );
+            let got = propose(&site, to, FileNameFormat::TripleLowbar).map(|edit| edit.replacement);
+            assert_eq!(got.ok().as_deref(), want, "{to:?} org={org}");
+        }
+    }
 
     #[test]
     fn substitution_maps_exact_namespace_and_pins_days() {

@@ -419,7 +419,9 @@ fn inside_links_open_with_no_prompt_and_probe_only_inside() {
         assert_eq!(opened, [path.clone()], "P1 hands on the parsed path");
         assert!(probe.outside(&f.graph).is_empty(), "{:?}", probe.probed);
     }
-    let path = crate::platform::file_url_to_path(&url(&f.graph.join("files/x.txt"))).unwrap();
+    let path =
+        crate::platform::file_url_tests::file_url_to_path(&url(&f.graph.join("files/x.txt")))
+            .unwrap();
     assert_eq!(
         admit(
             &graph_binding(&f, &granted),
@@ -441,7 +443,7 @@ fn outside_links_ask_with_zero_probes_then_open_once_on_agree() {
     for path in [
         target.clone(),
         f.graph.join("../T/s.txt"),
-        crate::platform::file_url_to_path(&dotdot).unwrap(),
+        crate::platform::file_url_tests::file_url_to_path(&dotdot).unwrap(),
     ] {
         let mut probe = Recording::default();
         let (result, opened) = p1(
@@ -614,7 +616,7 @@ fn posix_alias_dotdot_twin_reads_the_physically_resolved_inside_file() {
     symlink(f.outside.join("s.pdf"), f.graph.join("x.pdf")).unwrap();
     let encoded = format!("{}/alias%2F..%2Fx.pdf", url(&f.graph));
     assert!(
-        crate::platform::file_url_to_path(&encoded)
+        crate::platform::file_url_tests::file_url_to_path(&encoded)
             .unwrap()
             .ends_with("alias/../x.pdf"),
         "the URL decoder keeps the encoded `..` segment"
@@ -958,9 +960,21 @@ fn no_link_develop_opens_is_refused() {
 }
 
 #[test]
-fn an_uppercase_file_scheme_never_reaches_the_url_opener() {
-    assert!(crate::platform::external_open_plan("FILE:///T/x", Some("file")).is_err());
-    assert!(crate::platform::external_open_plan("File:///T/x", None).is_err());
+fn a_file_scheme_in_any_spelling_is_the_local_path_route() {
+    // D-20261220-QA6 IS4: never the URL opener, confirmed or not; the path is
+    // then admitted like any `file:` link (inside the graph directly, outside
+    // after the prompt).
+    for (url, confirmed) in [
+        ("FILE:///T/x", Some("file")),
+        ("File:///T/x", None),
+        (" fi\tle:///T/x", None),
+    ] {
+        assert_eq!(
+            crate::platform::external_open_plan(url, confirmed),
+            Ok(crate::platform::ExternalOpen::LocalPath("/T/x".into())),
+            "{url:?}"
+        );
+    }
 }
 
 #[test]

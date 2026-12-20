@@ -48,6 +48,9 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
     ["[abc](shortcuts://run-shortcut?name=abc)", "shortcuts://run-shortcut?name=abc", "shortcuts"],
     ["[item](zotero://select/library/items/ABCD1234)", "zotero://select/library/items/ABCD1234", "zotero"],
     ["[note](obsidian://open?vault=Work&file=Plan)", "obsidian://open?vault=Work&file=Plan", "obsidian"],
+    // D-20261220-QA6 IZ2: the prompt names the URL the OS receives, not the authored spelling.
+    ["[note](Obsidian://open?vault=Work&file=Plan)", "obsidian://open?vault=Work&file=Plan", "obsidian"],
+    ["[item](zotero://select/a/../items/A)", "zotero://select/items/A", "zotero"],
   ] as const) {
     it(`asks, naming ${scheme}: and the full target, then hands ${dest} to the OS`, async () => {
       const open = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);

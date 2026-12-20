@@ -75,10 +75,11 @@ describe.each([
 
   it.each([
     ["md", "[manual](foo:../assets/manual.pdf)", "foo:../assets/manual.pdf", "click"],
-    ["md", "![photo](FOO:assets/photo.png)", "FOO:assets/photo.png", "enter"],
+    // D-20261220-QA6 IZ2: the prompt and opener receive the serialised URL, not the authored spelling.
+    ["md", "![photo](FOO:assets/photo.png)", "foo:assets/photo.png", "enter"],
     ["md", "![voice](foo:assets/voice.mp3)", "foo:assets/voice.mp3", "click"],
     ["md", "![clip](foo:assets/clip.mp4)", "foo:assets/clip.mp4", "enter"],
-    ["md", "[manual](fo\to:docs/manual.txt)", "fo\to:docs/manual.txt", "enter"],
+    ["md", "[manual](fo\to:docs/manual.txt)", "foo:docs/manual.txt", "enter"],
     ["org", "[[foo:assets/manual.pdf][manual]]", "foo://assets/manual.pdf", "click"],
     ["org", "[[foo:assets/photo.png]]", "foo:assets/photo.png", "enter"],
   ] as const)("checks schemes before local rendering for %s %s", async (format, source, dest, how) => {

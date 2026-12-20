@@ -27,7 +27,7 @@ export function fileUrlTitle(dest: string): string | undefined {
  *  mailto and `tine:` open directly, as before; a `file:` target outside the
  *  graph asks first (tine#985, `withFileConsent`). Another app's scheme
  *  (GH #503: `zotero://`, `obsidian://`, `shortcuts://` …) opens only after the
- *  user confirms a prompt naming the scheme and the full target, or remembers
+ *  user confirms a prompt naming the scheme and the URL the OS receives, or remembers
  *  that exact scheme on this device (D-20261103-S503): a link in a
  *  note is untrusted content (malformed or imported Markdown, a synced note),
  *  and the prompt is the boundary before an arbitrary registered app launches.
@@ -45,13 +45,17 @@ export async function openOutboundLink(dest: string, graphScoped = true): Promis
     if (scheme && refusedLinkScheme(scheme)) throw new Error(`${scheme}: links are never opened`);
     if (decision === "drop") throw new Error("that link does not name a valid destination");
     if (scheme && rememberableLinkScheme(scheme)) {
+      // The prompt names, and the opener receives, the serialised URL the OS gets (D-20261220-QA6 IZ2);
+      // the native opener refuses a confirmed link in any other spelling.
+      let url = dest;
+      try { url = new URL(dest).href; } catch { /* the opener refuses it */ }
       if ((await readOwned(owner, loadLinkSchemeSettings())).kind === "stale") return;
       if (!rememberedLinkSchemes().includes(scheme)) {
-        const answer = await readOwned(owner, askLinkScheme(scheme, dest, owner));
+        const answer = await readOwned(owner, askLinkScheme(scheme, url, owner));
         if (answer.kind === "stale" || answer.value === "cancel") return;
         if (answer.value === "always") setLinkSchemeRemembered(scheme, true);
       }
-      await readOwned(owner, backend().openExternal(dest, scheme));
+      await readOwned(owner, backend().openExternal(url, scheme));
       return;
     }
     await readOwned(owner, backend().openExternal(dest));

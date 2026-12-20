@@ -1662,6 +1662,15 @@ mod tests {
                 KeySpelling,
                 K::PropertyKey,
             ),
+            // D-20261220-QA6 IM4: a key Logseq's parser cannot read back.
+            (
+                "- Old:: value\n",
+                false,
+                "Old",
+                "a(b",
+                PropertyKey,
+                K::PropertyKey,
+            ),
             (
                 "- {{query (page [[Old]])}}\n",
                 false,

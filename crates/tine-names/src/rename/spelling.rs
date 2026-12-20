@@ -202,7 +202,18 @@ pub fn propose(
     }
     match site.kind {
         SiteKind::PropertyKey => {
-            let key = property_key_spelling(to).ok_or(SiteRefusal::PropertyKey)?;
+            // OG `replace-property-ref!`'s key: lower-cased, whitespace runs hyphenated. Refused,
+            // as adding a row is, when Logseq's parser cannot read it back as a key in this format.
+            let key = to
+                .to_lowercase()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join("-");
+            if tine_text::property_keys::block_property_key_formats(&key) & (1 << site.org as u8)
+                == 0
+            {
+                return Err(SiteRefusal::PropertyKey);
+            }
             Ok(ProposedEdit::at(site, key))
         }
         SiteKind::OrgFile => {
@@ -419,17 +430,6 @@ pub fn member_spelling(to: &str, org: bool) -> Option<String> {
         let wrapped = format!("[[{}]]", bracket_name(to, org)?);
         reads(&wrapped).then_some(wrapped)
     }
-}
-
-/// OG `replace-property-ref!`'s key: lower-cased, whitespace runs hyphenated.
-/// `None` when that is no property key (empty, or holding a `:`).
-pub fn property_key_spelling(to: &str) -> Option<String> {
-    let key = to
-        .to_lowercase()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join("-");
-    (!key.is_empty() && !key.contains(':')).then_some(key)
 }
 
 /// Whether the parser reads one Org headline tag; otherwise O7 leaves and reports it.
