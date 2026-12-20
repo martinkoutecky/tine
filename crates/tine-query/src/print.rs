@@ -136,17 +136,16 @@ pub fn query_print(
     Ok(argument)
 }
 
-/// Whether `to` reads back verbatim as one bare symbol through the shared EDN
-/// macro reader (`edn::macro_form_at`) and `og`'s bare-word tokenizer.
-fn bare_edn_operand(to: &str) -> bool {
-    !needs_quote(to)
-        && !to.starts_with(['#', ':', '['])
-        && matches!(
-            tine_base::edn::macro_form_at(to, 0),
-            Ok(form)
-                if form.span == (0..to.len())
-                    && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(ref s)) if s == to)
-        )
+/// Whether `candidate` reads back through the shared EDN macro reader as one
+/// whole bare symbol denoting `expected` (no trivia, metadata, or trailing bytes).
+fn reads_as_macro_symbol(candidate: &str, expected: &str) -> bool {
+    matches!(
+        tine_base::edn::macro_form_at(candidate, 0),
+        Ok(form)
+            if form.span == (0..candidate.len())
+                && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(_)))
+                && crate::og::collection_name(&form).is_some_and(|(name, _)| name == expected)
+    )
 }
 
 /// Respell the operand of an authored page selector in its existing family.
@@ -166,12 +165,12 @@ pub fn respell_page_operand(
         format!("[[{to}]]")
     } else if token.starts_with('#') {
         let tag = tag_for(to);
-        if tag.starts_with("#_") {
-            format!("#[[{to}]]")
-        } else {
+        if reads_as_macro_symbol(&tag, to) {
             tag
+        } else {
+            format!("#[[{to}]]")
         }
-    } else if token.starts_with('"') || !bare_edn_operand(to) {
+    } else if token.starts_with('"') || needs_quote(to) || !reads_as_macro_symbol(to, to) {
         quote_str(to)
     } else {
         to.to_string()

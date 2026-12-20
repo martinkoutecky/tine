@@ -333,7 +333,7 @@ fn read_string(src: &str, at: usize) -> (Option<String>, usize) {
 /// OG's `name` of one member of a collection argument, read by the shared EDN
 /// reader as `read-string` reads it after `pre-transform` (`#tag` and `[[page]]`
 /// are page refs there); `None` for a nested collection, which has no name.
-fn collection_name(form: &edn::Form) -> Option<(String, Range<usize>)> {
+pub(crate) fn collection_name(form: &edn::Form) -> Option<(String, Range<usize>)> {
     let name = match (form.kind, form.leaf.as_ref()?) {
         (Kind::String, Edn::Str(text)) => text.clone(),
         (Kind::Atom, Edn::Keyword(name)) => name.clone(),

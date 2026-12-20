@@ -372,6 +372,52 @@ pub fn propose_query_macro(
     }
 }
 
+/// Propose and validate all page-name token edits for one query macro through
+/// `queries`: transport check (`check_argument`) and read-back through the
+/// query reader (`page_names`, which uses `edn::macro_form_at` for collections)
+/// confirming every member reads back with the renamed names in place.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn propose_query_macro_with(
+    raw: &str,
+    macro_name: &str,
+    argument: &str,
+    argument_start: usize,
+    tokens: &[(Range<usize>, String)],
+    substitution: &Substitution<'_>,
+    queries: &dyn super::QueryMacros,
+    days: &tine_config::date::JournalFormat,
+) -> Result<Vec<QueryTokenEdit>, Vec<Range<usize>>> {
+    propose_query_macro(
+        raw,
+        argument,
+        argument_start,
+        tokens,
+        substitution,
+        |token, to| queries.respell_operand(macro_name, token, to),
+        |candidate| {
+            if !queries.check_argument(macro_name, candidate, days) {
+                return false;
+            }
+            let wrapped = format!("{{{{{macro_name} {candidate}}}}}");
+            let empty = tine_text::block_regions::BlockRegions::default();
+            let read_back = queries.page_names(&wrapped, &empty, false, days);
+            read_back.len() == 1
+                && read_back[0].argument == candidate
+                && read_back[0].names.len() == tokens.len()
+                && read_back[0]
+                    .names
+                    .iter()
+                    .zip(tokens.iter())
+                    .all(|((_, got), (_, orig))| {
+                        let want = substitution
+                            .map_site(orig)
+                            .unwrap_or(std::borrow::Cow::Borrowed(orig.as_str()));
+                        got.as_str() == want.as_ref()
+                    })
+        },
+    )
+}
+
 /// `#to` if `to` is a bare-tag-safe name, else `#[[to]]`.
 pub fn tag_for(to: &str) -> String {
     let bare = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');

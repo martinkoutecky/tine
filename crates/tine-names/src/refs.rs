@@ -761,6 +761,81 @@ mod rename_site_tests {
         );
     }
 
+    #[test]
+    fn query_collection_metadata_member_stays_valid_on_non_symbol_rename() {
+        let days = tine_config::date::JournalFormat::default();
+        let today = tine_config::date::JournalDate::today();
+        let format = tine_base::format::Format::Md;
+        let fnames = tine_config::FileNameFormat::TripleLowbar;
+        let qm = &crate::rename::TestQueryMacros;
+        for to in [
+            "01", "1.0", "1/2", "2026Plan", "true", "false", "nil", "0x10", "+2", "1e2", "5M", "-1",
+        ] {
+            for (template, kept) in [
+                ("- {{query (tags [^:x Old])}}\n", vec!["Old"]),
+                ("- {{query (page-tags (#^foo Old))}}\n", vec!["Old"]),
+                ("- {{query (tags [Keep ^:x Old])}}\n", vec!["Keep", "Old"]),
+            ] {
+                let after = rename(template, false, "Old", to);
+                assert_eq!(
+                    after, template,
+                    "metadata-bearing query {template:?} -> {to:?} must stay unchanged, got {after:?}"
+                );
+                let macros = tine_query::page_names::macro_page_names(&after, &days, |_| false);
+                assert_eq!(macros.len(), 1, "{after:?}");
+                let names: Vec<&str> = macros[0].names.iter().map(|(_, n)| n.as_str()).collect();
+                assert_eq!(names, kept, "{after:?}");
+                let (parsed, _) = tine_query::parse_query_text(
+                    &macros[0].argument,
+                    tine_query::QueryDialect::Og,
+                    today,
+                );
+                assert!(
+                    parsed.diagnostics.is_empty(),
+                    "kept query {after:?} produced diagnostics: {:?}",
+                    parsed.diagnostics
+                );
+                // P2 translation validation (cm_check) agrees with refs_rename.
+                let before_obs = crate::cm_check::observe(template, format, fnames, qm);
+                let after_obs = crate::cm_check::observe(&after, format, fnames, qm);
+                let check = crate::cm_check::Rename::new("Old", to, Some(&days), fnames, qm);
+                let expected = crate::cm_check::expected(
+                    &check,
+                    format,
+                    crate::cm_check::Expect::File {
+                        content: &before_obs,
+                        skip: false,
+                    },
+                );
+                assert!(
+                    crate::cm_check::matches(&expected, &after_obs, false),
+                    "cm_check disagreed for {template:?} -> {to:?}"
+                );
+            }
+            // A plain collection member in the same rename still renames cleanly.
+            let plain = "- {{query (tags [Old])}}\n";
+            let plain_after = rename(plain, false, "Old", to);
+            assert_ne!(plain_after, plain, "plain {plain:?} -> {to:?} must rename");
+            let macros = tine_query::page_names::macro_page_names(&plain_after, &days, |_| false);
+            assert_eq!(macros.len(), 1, "{plain_after:?}");
+            let names: Vec<&str> = macros[0].names.iter().map(|(_, n)| n.as_str()).collect();
+            assert_eq!(names, vec![to], "{plain_after:?}");
+            let (parsed, _) = tine_query::parse_query_text(
+                &macros[0].argument,
+                tine_query::QueryDialect::Og,
+                today,
+            );
+            assert!(
+                parsed.diagnostics.is_empty(),
+                "plain renamed query {plain_after:?} produced diagnostics: {:?}",
+                parsed.diagnostics
+            );
+        }
+        // Metadata-bearing member still renames when the destination is a valid bare symbol.
+        let sym_after = rename("- {{query (tags [^:x Old])}}\n", false, "Old", "New");
+        assert_eq!(sym_after, "- {{query (tags [^:x New])}}\n");
+    }
+
     /// REG-QS-RENAME-CODE-IN-DEFINITION: code is literal text, so a
     /// `{{tine-query}}` in an inline code span or a fence is no query macro
     /// and a rename leaves it, in a block's text and in a property's value
