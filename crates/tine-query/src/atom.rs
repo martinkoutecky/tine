@@ -39,7 +39,7 @@ use tine_config::ParseConfig;
 /// Supplies `(page_refs, comma_plain_segments)` for one trimmed property value
 /// under its folded key `key_norm`, or empty vectors when reference parsing is
 /// suppressed.
-pub type PropertyMembers = fn(&str, &str, bool, &ParseConfig) -> (Vec<String>, Vec<String>);
+pub(crate) type PropertyMembers = fn(&str, &str, bool, &ParseConfig) -> (Vec<String>, Vec<String>);
 
 /// The comparison form of an atom's text: NFC-lowercased and trimmed.
 pub fn atom_key(text: &str) -> String {
@@ -282,7 +282,7 @@ fn compact_day(text: &str) -> Option<JournalDate> {
 /// Classification of one atom, first match wins (§6.2): **checkbox** if exactly
 /// `true`/`false`; **date**; **number**; **ref** if `origin = Ref`; else
 /// **text**.
-pub fn classify_text(text: &str, origin: AtomOrigin, config: &ParseConfig) -> ObservedType {
+pub(crate) fn classify_text(text: &str, origin: AtomOrigin, config: &ParseConfig) -> ObservedType {
     let trimmed = text.trim();
     if trimmed == "true" || trimmed == "false" {
         return ObservedType::Checkbox;

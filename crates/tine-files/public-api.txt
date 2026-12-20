@@ -223,12 +223,11 @@ pub struct tine_files::file_source::MemoryTree<C>
 impl<C> tine_files::file_source::MemoryTree<C>
 pub fn tine_files::file_source::MemoryTree<C>::file(&self, &std::path::Path) -> std::io::error::Result<(&C, core::option::Option<std::time::SystemTime>)>
 pub fn tine_files::file_source::MemoryTree<C>::new(&std::path::Path, impl core::iter::traits::collect::IntoIterator<Item = tine_files::file_source::MemoryFile<C>>) -> std::io::error::Result<tine_files::file_source::MemoryTree<C>>
-pub fn tine_files::file_source::MemoryTree<C>::replace(&mut self, alloc::vec::Vec<tine_files::file_source::MemoryChange<C>>) -> std::io::error::Result<alloc::vec::Vec<tine_files::file_source::MemoryChange<C>>>
+pub fn tine_files::file_source::MemoryTree<C>::replace(&mut self, alloc::vec::Vec<(alloc::string::String, core::option::Option<(C, core::option::Option<std::time::SystemTime>)>)>) -> std::io::error::Result<alloc::vec::Vec<(alloc::string::String, core::option::Option<(C, core::option::Option<std::time::SystemTime>)>)>>
 pub struct tine_files::file_source::Opened
 pub tine_files::file_source::Opened::len: u64
 pub tine_files::file_source::Opened::reader: alloc::boxed::Box<(dyn std::io::Read + core::marker::Send)>
 pub const tine_files::file_source::MEMORY_ROOT: &str
-pub type tine_files::file_source::MemoryChange<C> = (alloc::string::String, core::option::Option<(C, core::option::Option<std::time::SystemTime>)>)
 pub type tine_files::file_source::MemoryFile<C> = (alloc::string::String, C, core::option::Option<std::time::SystemTime>)
 pub mod tine_files::no_replace
 pub fn tine_files::no_replace::copy_tree(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>

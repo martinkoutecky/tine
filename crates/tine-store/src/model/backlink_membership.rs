@@ -3,9 +3,9 @@
 //! never a second interpretation of references. Cold construction registers
 //! targets before building contributions. Successors patch changed sources.
 use super::*;
+use crate::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use std::collections::{BTreeMap, BTreeSet};
 use tine_base::property_key::fold_property_key;
-use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_text::doc::DocBlock;
 
 const CHUNK: u32 = 128;

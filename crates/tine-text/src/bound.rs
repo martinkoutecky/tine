@@ -27,7 +27,7 @@ pub fn trim_block_start(raw: &str) -> &str {
 }
 
 /// Byte offset of the suffix read by [`trim_block_start`]. O(leading whitespace).
-pub fn block_content_start(raw: &str) -> usize {
+pub(crate) fn block_content_start(raw: &str) -> usize {
     raw.len() - trim_block_start(raw).len()
 }
 
@@ -200,7 +200,7 @@ pub fn parse_inline_bounded(text: &str, format: &str) -> Option<Vec<Inline>> {
 
 /// [`lsdoc::property_references`] (mldoc's macro-disabled property-value
 /// parse) under the same bound.
-pub fn parse_property_references_bounded(text: &str, format: &str) -> Option<Vec<Inline>> {
+pub(crate) fn parse_property_references_bounded(text: &str, format: &str) -> Option<Vec<Inline>> {
     bounded_inlines(lsdoc::property_references(text, format))
 }
 
@@ -224,7 +224,7 @@ pub(crate) const SOURCE_QUOTE_DEPTH_MAX: usize = 128;
 /// re-parses the stripped body), so a tree check after the parse is too late:
 /// ~1,300 levels overflow a 2 MiB debug stack before any tree exists (I-22).
 /// Counts markers, an upper bound on levels (lsdoc may strip two per level).
-pub fn line_quote_depth(line: &str) -> usize {
+pub(crate) fn line_quote_depth(line: &str) -> usize {
     let spaces = |bytes: &[u8], mut at: usize| {
         while matches!(bytes.get(at), Some(b' ' | b'\t' | b'\x0c' | b'\x1a')) {
             at += 1;

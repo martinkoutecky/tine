@@ -242,7 +242,7 @@ fn with_explicit(filter: &Filter, attr: Attr, values: &[&str]) -> Filter {
 }
 
 /// The D-18 cue for `query`, or `None`. O(query size × rewrites).
-pub fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
+pub(crate) fn og_query_hint(query: &Query) -> Option<OgQueryHint> {
     if !matches!(query.source, Source::Og { .. }) {
         return None;
     }

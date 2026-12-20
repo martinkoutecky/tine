@@ -1,5 +1,5 @@
 use super::*;
-use tine_core::template::template_work;
+use crate::template::template_work;
 
 #[test]
 fn picker_cost_is_independent_of_non_template_pages() {

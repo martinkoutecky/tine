@@ -164,7 +164,7 @@ fn format(is_org: bool) -> &'static str {
 
 /// The name run of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
 /// Markdown `[label]([[x]])`), relative to the node. O(node bytes).
-pub fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
+pub(crate) fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
     if node.len() < 4 {
         return None;
     }

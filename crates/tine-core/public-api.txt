@@ -20,7 +20,6 @@ pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
 pub mod tine_core::html_sanitize
-pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
 pub fn tine_core::html_sanitize::sanitize(&str) -> alloc::string::String
 pub mod tine_core::model
@@ -653,100 +652,6 @@ impl serde_core::ser::Serialize for tine_core::query_plan::QueryHasMore
 pub fn tine_core::query_plan::QueryHasMore::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::query_plan::QueryHasMore
 pub fn tine_core::query_plan::QueryHasMore::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub mod tine_core::reference_occurrences
-pub enum tine_core::reference_occurrences::ReferenceTarget<'a>
-pub tine_core::reference_occurrences::ReferenceTarget::PageKey(&'a str)
-pub tine_core::reference_occurrences::ReferenceTarget::PropertyKey(&'a str)
-impl<'a> core::clone::Clone for tine_core::reference_occurrences::ReferenceTarget<'a>
-pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::clone(&self) -> tine_core::reference_occurrences::ReferenceTarget<'a>
-impl<'a> core::cmp::Eq for tine_core::reference_occurrences::ReferenceTarget<'a>
-impl<'a> core::cmp::PartialEq for tine_core::reference_occurrences::ReferenceTarget<'a>
-pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::eq(&self, &tine_core::reference_occurrences::ReferenceTarget<'a>) -> bool
-impl<'a> core::fmt::Debug for tine_core::reference_occurrences::ReferenceTarget<'a>
-pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for tine_core::reference_occurrences::ReferenceTarget<'a>
-impl<'a> core::marker::StructuralPartialEq for tine_core::reference_occurrences::ReferenceTarget<'a>
-pub struct tine_core::reference_occurrences::BlockSignature
-impl tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::covers(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
-pub fn tine_core::reference_occurrences::BlockSignature::of_text(&str) -> Self
-impl core::clone::Clone for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::clone(&self) -> tine_core::reference_occurrences::BlockSignature
-impl core::cmp::Eq for tine_core::reference_occurrences::BlockSignature
-impl core::cmp::PartialEq for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::eq(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
-impl core::default::Default for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::default() -> tine_core::reference_occurrences::BlockSignature
-impl core::fmt::Debug for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::reference_occurrences::BlockSignature
-impl core::marker::StructuralPartialEq for tine_core::reference_occurrences::BlockSignature
-impl serde_core::ser::Serialize for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::reference_occurrences::BlockSignature
-pub fn tine_core::reference_occurrences::BlockSignature::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::reference_occurrences::BoundedOccurrences
-pub tine_core::reference_occurrences::BoundedOccurrences::occurrences: alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
-pub tine_core::reference_occurrences::BoundedOccurrences::total: usize
-pub tine_core::reference_occurrences::BoundedOccurrences::truncated: bool
-impl core::clone::Clone for tine_core::reference_occurrences::BoundedOccurrences
-pub fn tine_core::reference_occurrences::BoundedOccurrences::clone(&self) -> tine_core::reference_occurrences::BoundedOccurrences
-impl core::fmt::Debug for tine_core::reference_occurrences::BoundedOccurrences
-pub fn tine_core::reference_occurrences::BoundedOccurrences::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::reference_occurrences::ReferenceFilter
-impl tine_core::reference_occurrences::ReferenceFilter
-pub fn tine_core::reference_occurrences::ReferenceFilter::admits(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
-pub fn tine_core::reference_occurrences::ReferenceFilter::new(&[alloc::string::String]) -> core::option::Option<Self>
-impl core::clone::Clone for tine_core::reference_occurrences::ReferenceFilter
-pub fn tine_core::reference_occurrences::ReferenceFilter::clone(&self) -> tine_core::reference_occurrences::ReferenceFilter
-impl core::fmt::Debug for tine_core::reference_occurrences::ReferenceFilter
-pub fn tine_core::reference_occurrences::ReferenceFilter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::reference_occurrences::ReferenceNeedles<'a>
-impl<'a> tine_core::reference_occurrences::ReferenceNeedles<'a>
-pub fn tine_core::reference_occurrences::ReferenceNeedles<'a>::names(&self) -> &'a [alloc::string::String]
-pub fn tine_core::reference_occurrences::ReferenceNeedles<'a>::new(&'a [alloc::string::String]) -> Self
-pub struct tine_core::reference_occurrences::ReferenceSourceExclusions
-impl tine_core::reference_occurrences::ReferenceSourceExclusions
-pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::excludes_name(&self, &str) -> bool
-pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::new(&str, core::option::Option<&str>) -> Self
-impl core::clone::Clone for tine_core::reference_occurrences::ReferenceSourceExclusions
-pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::clone(&self) -> tine_core::reference_occurrences::ReferenceSourceExclusions
-impl core::default::Default for tine_core::reference_occurrences::ReferenceSourceExclusions
-pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::default() -> tine_core::reference_occurrences::ReferenceSourceExclusions
-impl core::fmt::Debug for tine_core::reference_occurrences::ReferenceSourceExclusions
-pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn tine_core::reference_occurrences::has_occurrence_prepared(&str, tine_text::reference_evidence::ReferenceSource<'_>, &tine_core::reference_occurrences::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> bool
-pub fn tine_core::reference_occurrences::occurrences(&str, tine_text::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
-pub fn tine_core::reference_occurrences::occurrences_of_kind_prepared(&str, tine_text::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_occurrences::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> tine_core::reference_occurrences::BoundedOccurrences
-pub fn tine_core::reference_occurrences::visit_reference_targets(&tine_text::reference_evidence::walk::ProjectedPageRef, &tine_config::Config, impl core::ops::function::FnMut(tine_core::reference_occurrences::ReferenceTarget<'_>) -> bool) -> bool
-pub mod tine_core::template
-pub fn tine_core::template::may_define_template(&[u8]) -> bool
-pub fn tine_core::template::template_copy(&tine_text::doc::DocBlock, bool) -> tine_core::model::BlockDto
-pub fn tine_core::template::template_definitions_in_document(&tine_text::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, &tine_text::doc::DocBlock))
-pub fn tine_core::template::template_of(&tine_text::doc::DocBlock) -> core::option::Option<(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>)>
-pub fn tine_core::template::templates_in(&[tine_text::doc::DocBlock], &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
-pub fn tine_core::template::templates_in_document(&tine_text::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
-pub mod tine_core::vcs_markers
-pub enum tine_core::vcs_markers::ConflictMarkerKind
-pub tine_core::vcs_markers::ConflictMarkerKind::Base
-pub tine_core::vcs_markers::ConflictMarkerKind::Divider
-pub tine_core::vcs_markers::ConflictMarkerKind::Ours
-pub tine_core::vcs_markers::ConflictMarkerKind::Suggested
-pub tine_core::vcs_markers::ConflictMarkerKind::Theirs
-impl tine_core::vcs_markers::ConflictMarkerKind
-pub fn tine_core::vcs_markers::ConflictMarkerKind::token(self) -> &'static str
-impl core::clone::Clone for tine_core::vcs_markers::ConflictMarkerKind
-pub fn tine_core::vcs_markers::ConflictMarkerKind::clone(&self) -> tine_core::vcs_markers::ConflictMarkerKind
-impl core::cmp::Eq for tine_core::vcs_markers::ConflictMarkerKind
-impl core::cmp::PartialEq for tine_core::vcs_markers::ConflictMarkerKind
-pub fn tine_core::vcs_markers::ConflictMarkerKind::eq(&self, &tine_core::vcs_markers::ConflictMarkerKind) -> bool
-impl core::fmt::Debug for tine_core::vcs_markers::ConflictMarkerKind
-pub fn tine_core::vcs_markers::ConflictMarkerKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::vcs_markers::ConflictMarkerKind
-impl core::marker::StructuralPartialEq for tine_core::vcs_markers::ConflictMarkerKind
-pub fn tine_core::vcs_markers::has_vcs_anchor(&[u8]) -> bool
-pub fn tine_core::vcs_markers::scan_vcs_conflict_markers(&str, tine_base::format::Format) -> alloc::vec::Vec<(usize, tine_core::vcs_markers::ConflictMarkerKind)>
-pub fn tine_core::vcs_markers::vcs_conflict_markers(&str, tine_base::format::Format) -> alloc::vec::Vec<&'static str>
 pub struct tine_core::BlockDto
 pub tine_core::BlockDto::breadcrumb: alloc::vec::Vec<alloc::string::String>
 pub tine_core::BlockDto::children: alloc::vec::Vec<tine_core::model::BlockDto>

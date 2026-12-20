@@ -39,7 +39,7 @@ impl TemplateNames {
 
     fn names(doc: &Document) -> Option<Box<[String]>> {
         let mut names = Vec::new();
-        tine_core::template::template_definitions_in_document(doc, &mut |name, _| names.push(name));
+        crate::template::template_definitions_in_document(doc, &mut |name, _| names.push(name));
         (!names.is_empty()).then(|| names.into())
     }
 }

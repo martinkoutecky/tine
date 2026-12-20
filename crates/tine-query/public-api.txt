@@ -68,10 +68,8 @@ pub fn tine_query::atom::AtomDeduper::admit(&mut self, &str) -> bool
 impl core::default::Default for tine_query::atom::AtomDeduper
 pub fn tine_query::atom::AtomDeduper::default() -> tine_query::atom::AtomDeduper
 pub fn tine_query::atom::atom_key(&str) -> alloc::string::String
-pub fn tine_query::atom::classify_text(&str, tine_query::atom::AtomOrigin, &tine_config::parse_config::ParseConfig) -> tine_query::ir::ObservedType
-pub fn tine_query::atom::property_atoms(&str, &str, tine_query::atom::AtomFormat, &tine_config::parse_config::ParseConfig, tine_query::atom::PropertyMembers) -> alloc::vec::Vec<tine_query::atom::Atom>
-pub fn tine_query::atom::property_value_completions(&str, &str, tine_query::atom::AtomFormat, &tine_config::parse_config::ParseConfig, tine_query::atom::PropertyMembers) -> alloc::vec::Vec<alloc::string::String>
-pub type tine_query::atom::PropertyMembers = fn(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)
+pub fn tine_query::atom::property_atoms(&str, &str, tine_query::atom::AtomFormat, &tine_config::parse_config::ParseConfig, fn(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)) -> alloc::vec::Vec<tine_query::atom::Atom>
+pub fn tine_query::atom::property_value_completions(&str, &str, tine_query::atom::AtomFormat, &tine_config::parse_config::ParseConfig, fn(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)) -> alloc::vec::Vec<alloc::string::String>
 pub mod tine_query::ir
 pub enum tine_query::ir::AggFn
 pub tine_query::ir::AggFn::Avg
@@ -789,13 +787,12 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewSettings
 pub fn tine_query::ir::ViewSettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::ir::format_number(f64) -> alloc::string::String
 pub mod tine_query::macro_text
-pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily, &tine_config::date::JournalFormat, tine_query::macro_text::InlineParse) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::format_macro_literal(&str, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_query::macro_text::format_query_macro(&str, tine_query::FormFamily) -> alloc::string::String
 pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily, &tine_config::date::JournalFormat) -> core::result::Result<(), tine_query::ir::Diagnostic>
-pub fn tine_query::macro_text::recognizable_macro(&str, &str, &tine_config::date::JournalFormat, tine_query::macro_text::InlineParse) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::recognizable_macro(&str, &str, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily, &tine_config::date::JournalFormat) -> (alloc::string::String, alloc::string::String)
-pub type tine_query::macro_text::InlineParse = fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub mod tine_query::og
 pub const tine_query::og::DATE_WINDOW_REFUSAL: &str
 pub fn tine_query::og::page_name_arguments(&str, &tine_config::date::JournalFormat) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
@@ -823,8 +820,6 @@ pub fn tine_query::path_refs::RefExpander::expand<'a>(&self, &'a str) -> impl co
 pub fn tine_query::path_refs::closure_contains(&str, &[alloc::string::String], &tine_query::path_refs::PathRefCounts, &impl tine_query::path_refs::RefExpander, &str) -> bool
 pub fn tine_query::path_refs::closure_names(&str, &[alloc::string::String], &tine_query::path_refs::PathRefCounts, &impl tine_query::path_refs::RefExpander) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_query::path_refs::dfs_path_refs<'a, N: 'a, C, R, E, V>(&'a [N], &C, &R, &E, &mut tine_query::path_refs::PathRefCounts, bool, &mut V) where C: for<'x> core::ops::function::Fn(&'x N) -> &'x [N], R: for<'x> core::ops::function::Fn(&'x N) -> &'x [alloc::string::String], E: tine_query::path_refs::RefExpander, V: tine_query::path_refs::PathRefVisitor<'a, N>
-pub fn tine_query::path_refs::pop_refs(&[alloc::string::String], &impl tine_query::path_refs::RefExpander, &mut tine_query::path_refs::PathRefCounts)
-pub fn tine_query::path_refs::push_refs(&[alloc::string::String], &impl tine_query::path_refs::RefExpander, &mut tine_query::path_refs::PathRefCounts)
 pub type tine_query::path_refs::PathRefCounts = std::collections::hash::map::HashMap<alloc::string::String, usize>
 pub mod tine_query::print
 pub enum tine_query::print::PrintDialect
@@ -847,8 +842,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings, &tine_config::date::JournalFormat) -> bool
 pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
-pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool, &tine_config::date::JournalFormat, tine_query::macro_text::InlineParse) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
-pub fn tine_query::print::quote_str(&str) -> alloc::string::String
+pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
 pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, impl core::ops::function::FnOnce(&str) -> alloc::string::String) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String
 pub fn tine_query::print::word(&str) -> alloc::string::String
@@ -957,14 +951,12 @@ impl tine_query::IndexRead for tine_query::registry::Registry
 pub fn tine_query::registry::Registry::journal_format(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn tine_query::registry::Registry::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub const tine_query::registry::DECLARED_TYPE_KEY: &str
-pub fn tine_query::registry::build_registry(impl core::iter::traits::iterator::Iterator<Item = tine_query::registry::OwnerRow>, &dyn core::ops::function::Fn(&str) -> core::option::Option<tine_query::registry::PageMeta>, &tine_config::parse_config::ParseConfig, tine_query::atom::PropertyMembers) -> core::result::Result<tine_query::registry::Registry, tine_query::registry::RegistryError>
-pub fn tine_query::registry::flatten_property_atoms(&str, &[(u32, &str)], tine_query::atom::AtomFormat, &tine_config::parse_config::ParseConfig, tine_query::atom::PropertyMembers) -> alloc::vec::Vec<tine_query::atom::Atom>
+pub fn tine_query::registry::build_registry(impl core::iter::traits::iterator::Iterator<Item = tine_query::registry::OwnerRow>, &dyn core::ops::function::Fn(&str) -> core::option::Option<tine_query::registry::PageMeta>, &tine_config::parse_config::ParseConfig, fn(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)) -> core::result::Result<tine_query::registry::Registry, tine_query::registry::RegistryError>
 pub fn tine_query::registry::is_internal_key(&str, &tine_config::parse_config::ParseConfig) -> bool
-pub fn tine_query::registry::parse_declaration(&str) -> core::option::Option<(tine_query::ir::ObservedType, tine_query::ir::Cardinality)>
 pub fn tine_query::registry::patch_registry(&tine_query::registry::Registry, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, core::option::Option<tine_query::ir::RegistryRow>)>) -> tine_query::registry::Registry
 pub mod tine_query::search_query
 pub enum tine_query::search_query::Matcher
-pub tine_query::search_query::Matcher::Boolean(alloc::vec::Vec<tine_query::search_query::AndGroup>)
+pub tine_query::search_query::Matcher::Boolean(alloc::vec::Vec<alloc::vec::Vec<tine_query::search_query::Term>>)
 pub tine_query::search_query::Matcher::Empty
 pub tine_query::search_query::Matcher::InvalidRegex(alloc::string::String)
 pub tine_query::search_query::Matcher::Regex(regex::regex::string::Regex)
@@ -998,7 +990,6 @@ pub const tine_query::search_query::REGEX_PROGRAM_MAX_BYTES: usize
 pub fn tine_query::search_query::compile_regex(&str) -> core::result::Result<regex::regex::string::Regex, regex::error::Error>
 pub fn tine_query::search_query::regex_spans(&regex::regex::string::Regex, &str, usize) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn tine_query::search_query::substring_spans(&str, &str, usize, bool) -> alloc::vec::Vec<core::ops::range::Range<usize>>
-pub type tine_query::search_query::AndGroup = alloc::vec::Vec<tine_query::search_query::Term>
 pub mod tine_query::sort
 pub enum tine_query::sort::SortDecor
 pub tine_query::sort::SortDecor::Nil
@@ -1196,7 +1187,6 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::wire_parse::ParsedQue
 pub fn tine_query::wire_parse::ParsedQuery::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::wire_parse::anchored_view(&tine_query::wire_parse::ParsedQuery, tine_query::ir::Anchor) -> tine_query::ir::ViewSettings
 pub fn tine_query::wire_parse::bind_current_page<'a>(&'a str, &str) -> alloc::borrow::Cow<'a, str>
-pub fn tine_query::wire_parse::og_query_hint(&tine_query::ir::Query) -> core::option::Option<tine_query::wire_parse::OgQueryHint>
 pub fn tine_query::wire_parse::parse_query_pair(&str, tine_query::wire_parse::QueryTextDialect, &[(alloc::string::String, alloc::string::String)], &dyn tine_query::IndexRead) -> tine_query::wire_parse::ParsedQuery
 pub enum tine_query::FormFamily
 pub tine_query::FormFamily::Edn

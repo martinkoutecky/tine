@@ -19,6 +19,7 @@ use crate::Store;
 
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
+    pub(crate) use crate::test_host_probes;
     pub(crate) use crate::{Cancel, InventoryScope, IrAnswer, IrRequest, Store, WholeGraph};
 }
 

@@ -55,7 +55,7 @@ pub struct Term {
 }
 
 /// A conjunction of terms (all must be satisfied). Groups are OR-ed together.
-pub type AndGroup = Vec<Term>;
+pub(crate) type AndGroup = Vec<Term>;
 
 /// A parsed query, ready to test blocks/page-names against.
 #[derive(Debug, Clone)]

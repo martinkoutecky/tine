@@ -413,7 +413,7 @@ pub fn build_registry(
 /// This is the ONE flattening rule. The registry reaches it through
 /// [`flatten_owner_atoms`]. `rows` is `(source ordinal, value)` in any order —
 /// the sort by ordinal is part of the rule (E3), not the caller's business.
-pub fn flatten_property_atoms(
+pub(crate) fn flatten_property_atoms(
     key: &str,
     rows: &[(u32, &str)],
     format: AtomFormat,
@@ -556,7 +556,7 @@ impl KeyAccumulator {
 }
 
 /// `tine.type:: <type>` or `tine.type:: list of <type>` (§6.3).
-pub fn parse_declaration(value: &str) -> Option<(ObservedType, Cardinality)> {
+pub(crate) fn parse_declaration(value: &str) -> Option<(ObservedType, Cardinality)> {
     let text = value.trim().to_ascii_lowercase();
     let (cardinality, name) = match text.strip_prefix("list of ") {
         Some(rest) => (Cardinality::Many, rest.trim()),

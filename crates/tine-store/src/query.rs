@@ -6,6 +6,7 @@
 //! clauses are returned as diagnostics in `AdvancedResult`.
 
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
+use crate::reference_occurrences::{self, ReferenceSourceExclusions};
 use std::borrow::Cow;
 use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
@@ -16,7 +17,6 @@ use tine_core::model::{
 use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
-use tine_core::reference_occurrences::{self, ReferenceSourceExclusions};
 use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
@@ -1919,13 +1919,13 @@ pub(crate) fn search_cancellable_result(
 }
 
 /// Scan all graph blocks for templates and return insertion DTOs; do not insert.
-/// Each block's answer is `tine_core::template::template_of`, the one shared
+/// Each block's answer is `crate::template::template_of`, the one shared
 /// with the file-scoped daily-template lookup. O(graph blocks plus copied subtrees).
 pub(crate) fn templates(graph: &ReadSnapshot) -> Vec<TemplateDto> {
     graph.with_pages(|pages| {
         let mut out: Vec<TemplateDto> = Vec::new();
         for (entry, doc) in pages {
-            tine_core::template::templates_in_document(doc, &mut |name, blocks| {
+            crate::template::templates_in_document(doc, &mut |name, blocks| {
                 out.push(TemplateDto {
                     name,
                     blocks,
@@ -5262,13 +5262,13 @@ mod region_template_regression {
         let raw = "Task\ntemplate:: Example\nid:: real\n```\nid:: literal\ntemplate:: literal\n```";
         let b = tine_text::doc::DocBlock::new(raw);
         assert_eq!(
-            tine_core::template::template_copy(&b, true).raw,
+            crate::template::template_copy(&b, true).raw,
             "Task\n```\nid:: literal\ntemplate:: literal\n```"
         );
         let mut b = tine_text::doc::DocBlock::new(
             "Task\n:PROPERTIES:\n:template: Example\n:id: real\n:END:",
         );
         b.set_org(true);
-        assert_eq!(tine_core::template::template_copy(&b, true).raw, "Task");
+        assert_eq!(crate::template::template_copy(&b, true).raw, "Task");
     }
 }

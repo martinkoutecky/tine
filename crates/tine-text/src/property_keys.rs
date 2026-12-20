@@ -109,7 +109,7 @@ pub fn is_og_linkable_property_key(key: &str) -> bool {
 }
 
 /// Whether a parsed key is a linkable built-in, ignoring ASCII case.
-pub fn is_untrimmed_og_linkable_property_key(key: &str) -> bool {
+pub(crate) fn is_untrimmed_og_linkable_property_key(key: &str) -> bool {
     LINKABLE_BUILT_IN_PROPERTY_KEYS
         .iter()
         .any(|built_in| key.eq_ignore_ascii_case(built_in))
@@ -129,7 +129,7 @@ pub fn is_og_built_in_property_key(key: &str) -> bool {
 
 /// The same membership test for a key the caller has already folded.
 /// O(key bytes), with one shared set initialized on first use.
-pub fn is_folded_og_built_in_property_key(key: &str) -> bool {
+pub(crate) fn is_folded_og_built_in_property_key(key: &str) -> bool {
     static BUILT_IN: OnceLock<HashSet<&'static str>> = OnceLock::new();
     BUILT_IN
         .get_or_init(|| {
@@ -211,7 +211,7 @@ pub fn separated_by_commas(key: &str, config: &ParseConfig) -> bool {
 /// Step 1's key test: OG `parse-property`'s first `cond` branch
 /// (`text.cljs:169-176`), reading the unparsed partitions of
 /// [`HIDDEN_BUILT_IN_PROPERTY_KEYS`] and `OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS`.
-pub fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
+pub(crate) fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
     HIDDEN_BUILT_IN_PROPERTY_KEYS[..HIDDEN_UNPARSED_END].contains(&key)
         || OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS[..EDITABLE_UNPARSED_END].contains(&key)
         || contains_config_key(&config.ignored_page_references_keywords, key)

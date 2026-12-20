@@ -836,7 +836,7 @@ fn document_reader_facts(doc: &Document) -> (bool, bool) {
         }
     }
     let mut templates = doc.pre_block.as_deref().is_some_and(|pre| {
-        tine_core::template::may_define_template(pre.as_bytes())
+        crate::template::may_define_template(pre.as_bytes())
             && tine_text::page_properties::document_page_property_block(doc).is_some_and(|block| {
                 block
                     .property("template")

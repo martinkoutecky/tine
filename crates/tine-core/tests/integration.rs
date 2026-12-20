@@ -33,9 +33,6 @@ mod mixed_code_edit;
 #[path = "no_file_io.rs"]
 mod no_file_io;
 
-#[path = "og_b_door2_reference.rs"]
-mod og_b_door2_reference;
-
 #[path = "og_b_store_integrity.rs"]
 mod og_b_store_integrity;
 

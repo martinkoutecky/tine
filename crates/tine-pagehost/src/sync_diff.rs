@@ -239,7 +239,7 @@ fn page_diff(
 /// block is located exactly the way a base block is; it never widens which rows
 /// may carry a proposal (still `BothChanged` under a real base) and never
 /// changes a verdict.
-pub fn diff3_docs(
+pub(crate) fn diff3_docs(
     base: &tine_text::doc::Document,
     mine: &tine_text::doc::Document,
     theirs: &tine_text::doc::Document,
@@ -997,7 +997,7 @@ pub fn merge_blocks(
 /// a `"merged"` decision — which no 2-way diff can have offered — refuses. An
 /// `artifact` without a `base` can therefore never be reached, matching the
 /// diff, where a proposal needs a `BothChanged` verdict.
-pub fn merge_blocks3(
+pub(crate) fn merge_blocks3(
     base: Option<&[DocBlock]>,
     mine: &[DocBlock],
     theirs: &[DocBlock],

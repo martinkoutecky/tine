@@ -25,7 +25,7 @@ const RETRY_FOR: Duration = Duration::from_secs(30);
 const EXIT_USAGE: i32 = 2;
 
 /// English shell catalog lookup supplied by the app binary.
-pub type ShellText = fn(&'static str) -> &'static str;
+pub(crate) type ShellText = fn(&'static str) -> &'static str;
 
 /// Which graph a command reads, and how it prints.
 pub struct Target {

@@ -274,7 +274,7 @@ pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
 /// grammar would be a second answer to "is this a macro?".
 /// Bounded inline document parser supplied by the caller
 /// (`tine_text::bound::parse_inline_bounded`).
-pub type InlineParse = fn(&str, &str) -> Option<Vec<lsdoc::ast::Inline>>;
+pub(crate) type InlineParse = fn(&str, &str) -> Option<Vec<lsdoc::ast::Inline>>;
 
 pub fn recognizable_macro(
     name: &str,

@@ -15,11 +15,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tine_base::format::Format;
-use tine_core::vcs_markers::vcs_conflict_markers;
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::FileId;
 use tine_pagehost::conflicts::{conflict_inventory, ConflictQueue};
 use tine_store::Store;
+use tine_text::vcs_markers::vcs_conflict_markers;
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-perf3-{label}-"));

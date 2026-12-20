@@ -23,7 +23,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
   });
 
   it("uses the same format-aware literal door for VCS detection and resolution (I-12)", () => {
-    const scanner = read("crates/tine-core/src/vcs_markers.rs");
+    const scanner = read("crates/tine-text/src/vcs_markers.rs");
     const parser = read("crates/tine-pagehost/src/concord_queue.rs");
     expect(scanner, "I-12: literal ownership comes from block_regions::parse_document").toContain("block_regions::parse_document");
     for (const source of [scanner, parser]) expect(source).not.toContain("let mut fence");
@@ -49,7 +49,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     expect(read("crates/tine-text/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
     expect(read("src/render/block.ts")).not.toContain(".split(/[,，]/)");
     expect(read("src/interface/mock.ts")).not.toContain(".split(/[,，]/)");
-    const source = read("crates/tine-core/src/reference_occurrences/plain_match.rs");
+    const source = read("crates/tine-store/src/reference_occurrences/plain_match.rs");
     expect(source, "I-4: imitate visit_plain_matches; never end a match inside a grapheme").toContain("end == boundary");
     expect(source).toContain(".grapheme_indices(true)");
     expect(source.match(/fn visit_plain_matches\(/g)).toHaveLength(1);

@@ -65,6 +65,7 @@ use page_parse::{
     page_dto, parse_page_content, parse_page_unkeyed, prime_projections,
 };
 
+use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
@@ -79,7 +80,6 @@ use tine_core::model::{ref_groups_estimated_bytes, BoundedRefGroups, PageDto, Re
 #[cfg(test)]
 use tine_core::model::{AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
-use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
 use tine_files::{directory_durability, path_identity::canonical_existing_path};
 #[cfg(test)]
 use tine_names::file_kind::sync_conflict_base;
@@ -1957,7 +1957,7 @@ fn visit_block_property_and_evidence_names(
             reference.rule,
             "explicit_task_marker" | "explicit_priority" | "explicit_property_key"
         ) {
-            tine_core::reference_occurrences::visit_reference_targets(reference, config, |_| {
+            crate::reference_occurrences::visit_reference_targets(reference, config, |_| {
                 f(reference.name.trim());
                 true
             });
@@ -2350,7 +2350,7 @@ impl DiskObs {
     pub(crate) fn of(content: &str) -> Self {
         Self {
             rev: content_rev(content),
-            anchored: tine_core::vcs_markers::has_vcs_anchor(content.as_bytes()),
+            anchored: tine_text::vcs_markers::has_vcs_anchor(content.as_bytes()),
         }
     }
 }
@@ -4107,7 +4107,7 @@ impl Graph {
             Some(_) => {}
         }
         newdoc.roots.shrink_to_fit();
-        let anchored = tine_core::vcs_markers::has_vcs_anchor(content.as_bytes());
+        let anchored = tine_text::vcs_markers::has_vcs_anchor(content.as_bytes());
         self.cache_upsert(
             entry.clone(),
             newdoc,

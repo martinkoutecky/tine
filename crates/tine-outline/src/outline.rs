@@ -165,7 +165,7 @@ pub struct Upsert {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct PagePatch {
+pub(crate) struct PagePatch {
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     roots: Option<Vec<Key>>,
