@@ -125,8 +125,7 @@ impl Service {
                 message: "the share id does not match this device's record".into(),
             });
         }
-        let bytes = share::gunzip_bounded(&payload, share::MAX_DOCUMENT_BYTES)
-            .map_err(|_| QsError::Unavailable)?;
+        let bytes = share::gunzip_bounded(&payload).map_err(|_| QsError::Unavailable)?;
         let (title, created_at, names) = match row.viewer_generation {
             1 => legacy_summary(&bytes)?,
             share::GENERATION => {

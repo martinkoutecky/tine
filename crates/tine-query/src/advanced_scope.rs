@@ -1,7 +1,8 @@
 //! Variable scope in advanced `:where` clauses.
 //! DataScript 1.5.3 `query.cljc` `-resolve-clause`: `or-join` and
 //! `not-join` limit their branches to the join vector, so every other
-//! variable of a branch is local to it; `and`, `or` and `not` are transparent.
+//! variable of a branch is local to it; a `not` keeps only what is bound
+//! before it, as a `not-join` over those; `and` and `or` are transparent.
 //! Locals get fresh names (a space cannot occur in an EDN symbol), so after
 //! [`resolve`] equal spelling means the same variable everywhere.
 use super::*;
@@ -89,6 +90,17 @@ impl Scoper {
         Ok(out)
     }
 
+    /// A `not` over `body`: variables outside `keep` are renamed local to it.
+    fn negation(&mut self, body: &[Edn], keep: &Names, inner: &Names) -> Result<Edn, &'static str> {
+        let mut body = body.to_vec();
+        let suffix = self.suffix();
+        body.iter_mut()
+            .for_each(|clause| localize(clause, keep, &suffix));
+        let mut out = vec![Edn::Symbol("not".into())];
+        out.extend(self.list(&body, inner)?);
+        Ok(Edn::List(out))
+    }
+
     fn clause(&mut self, clause: &Edn, bound: &Names) -> Result<Edn, &'static str> {
         let Some([first, rest @ ..]) = list(clause) else {
             return Ok(clause.clone());
@@ -120,14 +132,7 @@ impl Scoper {
                 }
                 let inner = bound.intersection(&keep).cloned().collect();
                 if join == "not-join" {
-                    let mut body = branches.to_vec();
-                    let suffix = self.suffix();
-                    for clause in &mut body {
-                        localize(clause, &keep, &suffix);
-                    }
-                    let mut out = vec![Edn::Symbol("not".into())];
-                    out.extend(self.list(&body, &inner)?);
-                    return Ok(Edn::List(out));
+                    return self.negation(branches, &keep, &inner);
                 }
                 let flat = required.iter().chain(optional).cloned().collect();
                 let mut out = vec![first.clone(), Edn::Vec(flat)];
@@ -145,7 +150,10 @@ impl Scoper {
                 }
                 Ok(Edn::List(out))
             }
-            Some("and" | "not") => {
+            // DataScript's `not` sees what is bound before it; its other
+            // variables are its own, as in a `not-join` over the bound ones.
+            Some("not") => self.negation(rest, bound, bound),
+            Some("and") => {
                 let mut out = vec![first.clone()];
                 out.extend(self.list(rest, bound)?);
                 Ok(Edn::List(out))

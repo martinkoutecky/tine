@@ -30,7 +30,7 @@ pub const GENERATION: u32 = 2;
 /// Pages in one share (the snapshot may add one home page listing them).
 pub const MAX_PAGES: usize = 200;
 /// Share document JSON, the gunzipped `P`.
-pub const MAX_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const MAX_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
 /// Compressed share document `P`.
 pub const MAX_PAYLOAD_BYTES: usize = 6 * 1024 * 1024;
 /// Envelope text (`tine-share.bin`).
@@ -229,13 +229,13 @@ pub fn open(envelope: &str, key: &[u8; 32]) -> Result<Vec<u8>, OpenError> {
     Ok(plain.to_vec())
 }
 
-/// Gunzip `P` with a running cap on the expanded size.
-pub fn gunzip_bounded(payload: &[u8], max: usize) -> io::Result<Vec<u8>> {
+/// Gunzip `P` with a running cap on the expanded size ([`MAX_DOCUMENT_BYTES`]).
+pub fn gunzip_bounded(payload: &[u8]) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     GzDecoder::new(payload)
-        .take(max as u64 + 1)
+        .take(MAX_DOCUMENT_BYTES as u64 + 1)
         .read_to_end(&mut out)?;
-    if out.len() > max {
+    if out.len() > MAX_DOCUMENT_BYTES {
         return Err(refusal("share document exceeds its expanded size limit"));
     }
     Ok(out)

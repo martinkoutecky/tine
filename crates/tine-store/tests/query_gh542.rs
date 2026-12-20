@@ -1132,3 +1132,41 @@ fn gh1017_config_default_query_runs_through_the_journal_config_path() {
     assert!(result.supported, "{:?}", result.ignored);
     assert_eq!(raws, gh1017_expected());
 }
+
+#[test]
+fn advanced_scope_plain_not_follows_datascript_variable_scope() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+
+    // B1 (`query/q02-local-later`): a variable inside a plain `not` that is
+    // unbound before it stays local to `not`, even when a later clause binds
+    // the same name.
+    let (raws, result) = answer(
+        &graph,
+        r#"[:find (pull ?b [*]) :where
+            [?b :block/marker "TODO"]
+            (not [?b :block/deadline ?d])
+            [?b :block/scheduled ?d]]"#,
+    );
+    assert!(result.supported, "{:?}", result.ignored);
+    assert!(result.ignored.is_empty(), "{:?}", result.ignored);
+    assert_eq!(raws, sorted(&["TODO scheduled"]));
+
+    // B2 (`query/q03-not-first` and leading `not` with only `:in` bound): a
+    // plain `not` before any clause binds its variable is refused, matching
+    // DataScript's "Insufficient bindings" / local-variable scoping.
+    for query in [
+        r#"[:find (pull ?b [*]) :where
+            (not [?b :block/marker "DONE"])
+            [?b :block/marker "TODO"]]"#,
+        r#"{:query [:find (pull ?b [*]) :in $ ?tag :where
+            (not (page-ref ?b ?tag))
+            [?b :block/marker "TODO"]]
+            :inputs ["dec 1st, 2026"]}"#,
+    ] {
+        let (raws, result) = answer(&graph, query);
+        assert!(!result.supported, "{query}: {raws:?}");
+        assert!(raws.is_empty(), "{query}");
+        assert!(!result.ignored.is_empty(), "{query}");
+    }
+}

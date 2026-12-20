@@ -159,7 +159,7 @@ pub fn journal_feed_page(
             journals::feed_page_through(store, limit, before, through, include_references)
         }
         PageSource::View(view) => {
-            journals::feed_page_from_view(view, limit, before, through, include_references)
+            journals::feed_from_index(source, view, limit, before, through, include_references)
         }
     }?;
     if limit > 0

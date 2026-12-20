@@ -111,8 +111,7 @@ fn quick_share_carries_the_text_saved_on_disk() {
     )
     .unwrap();
     let prepared = quick_share::prepare(&store, &request("Share"), "2026-11-29T00:00:00Z").unwrap();
-    let doc =
-        quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+    let doc = quick_share::gunzip_bounded(&prepared.payload).unwrap();
     let has = |needle: &str| doc.windows(needle.len()).any(|w| w == needle.as_bytes());
     assert!(has("new body, longer"));
     assert!(!has("old body"));

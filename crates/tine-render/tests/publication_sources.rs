@@ -298,8 +298,7 @@ fn share_document(
     let prepared = quick_share::prepare(&store, request, "2026-11-04T00:00:00Z");
     store.close();
     let prepared = prepared.map_err(|error| error.to_string())?;
-    let doc =
-        quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+    let doc = quick_share::gunzip_bounded(&prepared.payload).unwrap();
     Ok(serde_json::from_slice(&doc).unwrap())
 }
 
@@ -513,8 +512,7 @@ fn generated_share_home_uses_only_selected_journals_and_their_aliases() {
     for name in ["Journal Alias", "Exports"] {
         request.name = name.into();
         let prepared = quick_share::prepare(&store, &request, "2026-11-04T00:00:00Z").unwrap();
-        let bytes = quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES)
-            .unwrap();
+        let bytes = quick_share::gunzip_bounded(&prepared.payload).unwrap();
         let document: Value = serde_json::from_slice(&bytes).unwrap();
         let published = snapshot_graph(&document["snapshot"]);
         assert_eq!(published.config().default_home.as_deref(), Some(name));

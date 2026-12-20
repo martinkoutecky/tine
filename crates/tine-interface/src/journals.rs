@@ -266,7 +266,8 @@ pub fn feed_page_through(
         None
     };
     if let (Some(graph), Some(before)) = (&graph, before_day) {
-        return indexed_feed_page(store, graph, limit, before, through_day, today);
+        let source = PageSource::Live(store);
+        return feed_from_index(source, graph, limit, Some(before), through_day, true);
     }
     // First-page and file-only requests retain listing failures and discover
     // files that no watcher publication has named yet.
@@ -347,29 +348,6 @@ fn live_reference_entries(
         let indexed = store.day_file_or_proposal(day);
         (indexed == view_day_file_or_proposal(graph, day)).then_some(indexed)
     })
-}
-
-/// Merge bounded file windows with the existing reference answer. No resident
-/// state: both answers belong to this captured view. Missing/unreadable bodies
-/// consume candidates, so the iterator continues until the page really fills.
-fn indexed_feed_page(
-    store: &Store,
-    graph: &WholeGraph,
-    limit: usize,
-    before: i64,
-    through: Option<i64>,
-    as_of: Day,
-) -> io::Result<FeedPage<PageWire>> {
-    let referenced = indexed_reference_days(graph);
-    let references = live_reference_entries(store, graph, &referenced, as_of);
-    let entries = indexed_feed_entries(graph, limit, before, as_of.ordinal(), references);
-    let mut page = collect_indexed_feed(entries, limit, through, as_of.ordinal(), |day, _| {
-        let destination =
-            select_day(PageSource::Live(store), day, DayDepth::Read).map_err(store_error)?;
-        Ok(feed_destination(destination, referenced.contains(&day)))
-    })?;
-    page.view_rev = Some(graph.rev());
-    Ok(page)
 }
 
 fn indexed_reference_days(graph: &WholeGraph) -> BTreeSet<Day> {
@@ -469,7 +447,14 @@ fn collect_indexed_feed<T>(
     collect_feed_iter(prefix.into_iter().chain(entries), limit, None, as_of, load)
 }
 
-pub(crate) fn feed_page_from_view(
+/// One page of the feed from `graph`'s day index: its file days merged with
+/// the referenced days through today (when `include_references`), each body
+/// read from `source`. The live paging read asks the store which file holds a
+/// referenced day and keeps it only where the view agrees; a captured view
+/// answers both from one publication. Missing or unreadable bodies consume
+/// candidates, so the iterator continues until the page really fills.
+pub(crate) fn feed_from_index(
+    source: PageSource<'_>,
     graph: &WholeGraph,
     limit: usize,
     before: Option<i64>,
@@ -483,11 +468,12 @@ pub(crate) fn feed_page_from_view(
     } else {
         BTreeSet::new()
     };
-    // The captured day index supplies the active ID and the indexed ID from
-    // one publication. The live cursor can see these sources at different times.
-    let references = indexed_reference_entries(&referenced, today, |day| {
-        Some(view_day_file_or_proposal(graph, day))
-    });
+    let references = match source {
+        PageSource::Live(store) => live_reference_entries(store, graph, &referenced, today),
+        PageSource::View(_) => indexed_reference_entries(&referenced, today, |day| {
+            Some(view_day_file_or_proposal(graph, day))
+        }),
+    };
     let entries = indexed_feed_entries(
         graph,
         limit,
@@ -496,13 +482,12 @@ pub(crate) fn feed_page_from_view(
         references,
     );
     let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, _| {
-        let destination =
-            select_day(PageSource::View(graph), day, DayDepth::Read).map_err(store_error)?;
+        let destination = select_day(source, day, DayDepth::Read).map_err(store_error)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
     })?;
     page.view_rev = Some(graph.rev());
     if before.is_none() {
-        page.upcoming = upcoming_days(PageSource::View(graph), &referenced, today)?;
+        page.upcoming = upcoming_days(source, &referenced, today)?;
     }
     Ok(page)
 }
