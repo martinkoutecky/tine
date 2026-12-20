@@ -121,7 +121,7 @@ pub(crate) async fn graph_link_identity(
             if let Some(slot) =
                 owner.and_then(|label| crate::state::slot_for_window(&state, &label).ok())
             {
-                return slot.store.ensure_link_identity();
+                return tine_store::link_identity::ensure_link_identity(&slot.store);
             }
             let (store, _, _) = Store::open(
                 &root,
@@ -133,15 +133,17 @@ pub(crate) async fn graph_link_identity(
                 },
             )
             .map_err(|e| e.to_string())?;
-            store.ensure_link_identity()
+            tine_store::link_identity::ensure_link_identity(&store)
         })
         .await
         .map_err(|e| e.to_string())?;
     }
     let slot = slot_for_context(&context)?;
-    tauri::async_runtime::spawn_blocking(move || slot.store.ensure_link_identity())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        tine_store::link_identity::ensure_link_identity(&slot.store)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 fn validate(request: &LinkRequest) -> Result<(), String> {
     if request

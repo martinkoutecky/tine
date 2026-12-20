@@ -127,13 +127,16 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
   // Commit and plan both run every step's preflight (`prepare_steps`) after taking the writer.
   const plan = readFileSync("crates/tine-store/src/transaction/plan.rs", "utf8");
   for (const [source, acquisition] of [
-    [transaction, "let writing = self.store.writing();"],
-    [plan, "let writing = self.store.writing_by(deadline).ok_or_else(planning_busy)?;"],
+    [transaction, "let writing = self.door().section();"],
+    [plan, "let writing = self.door().section_by(deadline).ok_or_else(planning_busy)?;"],
   ]) {
     const writer = source.indexOf(acquisition);
     expect(writer, RULE).toBeGreaterThan(-1);
     expect(writer, RULE).toBeLessThan(source.indexOf("self.prepare_steps("));
   }
+  const door = readFileSync("crates/tine-store/src/write_door.rs", "utf8");
+  expect(door, RULE).toContain("self.0.writing()");
+  expect(door, RULE).toContain("self.0.writing_by(deadline)");
   expect(preflight).toMatch(/fn prepare_steps[\s\S]*?\.preflight\(step/);
   expect(preflight).toContain("self.check_orphan_asset(section, file, plan)?");
   expect(checks).toContain("plan.latest(self.store)");

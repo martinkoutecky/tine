@@ -3,8 +3,10 @@ use std::io::{self, Seek, SeekFrom};
 use std::path::Path;
 use tine_base::format::Format;
 
-use super::io_helpers::{content_refusal, failed};
-use super::{Content, FileId, Refusal, RenameMap, Store, Why};
+use super::io_helpers::failed;
+use super::{Content, FileId, Refusal, RenameMap, Why};
+use crate::write_door::{content_refusal, validate_parse_bytes_for_path, Door};
+use crate::PARSE_INPUT_MAX_BYTES;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -171,7 +173,7 @@ pub(crate) fn rewrite_move(
     let destination_name = tine_names::decode_page_name(stem, spelling.names);
     let source = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     #[cfg(any(test, feature = "test-faults"))]
-    if source.contains(crate::model::TEST_TITLE_READ_PANIC_SENTINEL) {
+    if source.contains(crate::write_door::TEST_TITLE_READ_PANIC_SENTINEL) {
         panic!("deterministic test sentinel for a rename title-read panic");
     }
     let Some(title) = tine_names::page_title::page_title_from_header(source, format) else {
@@ -213,32 +215,30 @@ pub(super) fn validate_stream(source: &File, max_bytes: u64) -> Result<(), Why> 
     Ok(())
 }
 
-pub(super) fn validate_config_bytes(store: &Store, bytes: &[u8]) -> Result<(), Why> {
+pub(super) fn validate_config_bytes(door: Door<'_>, bytes: &[u8]) -> Result<(), Why> {
     let Ok(text) = std::str::from_utf8(bytes) else {
         // An undecodable config is recorded as ConfigState::problem. Keep the
         // existing repair path for callers replacing those raw bytes.
         return Ok(());
     };
     let config = tine_config::Config::parse(text);
-    store
-        .graph
-        .require_configured_layout(&config)
+    door.require_layout(&config)
         .map_err(|error| Why::Refused(Refusal::InvalidTarget(error.to_string())))
 }
 
-pub(super) fn validate_config_content(store: &Store, content: &Content) -> Result<(), Why> {
+pub(super) fn validate_config_content(door: Door<'_>, content: &Content) -> Result<(), Why> {
     match content {
-        Content::Bytes(bytes) => validate_config_bytes(store, bytes),
+        Content::Bytes(bytes) => validate_config_bytes(door, bytes),
         Content::Stream { source, max_bytes } => {
             use std::io::Read;
             let mut input = source.try_clone().map_err(failed)?;
             input.seek(SeekFrom::Start(0)).map_err(failed)?;
             let mut bytes = Vec::new();
             input
-                .take((*max_bytes).min(crate::model::PARSE_INPUT_MAX_BYTES) + 1)
+                .take((*max_bytes).min(PARSE_INPUT_MAX_BYTES) + 1)
                 .read_to_end(&mut bytes)
                 .map_err(failed)?;
-            validate_config_bytes(store, &bytes)
+            validate_config_bytes(door, &bytes)
         }
     }
 }
@@ -251,8 +251,7 @@ pub(super) fn validate_page_content(file: &FileId, content: &Content) -> Result<
 /// transaction and planning paths.
 /// The page input checks of [`page_content_bytes`] for bytes in memory.
 pub(super) fn page_bytes(file: &FileId, bytes: &[u8]) -> Result<(), Why> {
-    crate::model::validate_parse_bytes_for_path(bytes, Path::new(file.as_str()))
-        .map_err(content_refusal)
+    validate_parse_bytes_for_path(bytes, Path::new(file.as_str())).map_err(content_refusal)
 }
 
 pub(super) fn page_content_bytes<'a>(
@@ -261,7 +260,7 @@ pub(super) fn page_content_bytes<'a>(
 ) -> Result<std::borrow::Cow<'a, [u8]>, Why> {
     match content {
         Content::Bytes(bytes) => {
-            crate::model::validate_parse_bytes_for_path(bytes, Path::new(file.as_str()))
+            validate_parse_bytes_for_path(bytes, Path::new(file.as_str()))
                 .map_err(content_refusal)?;
             Ok(std::borrow::Cow::Borrowed(bytes))
         }
@@ -269,7 +268,7 @@ pub(super) fn page_content_bytes<'a>(
             use std::io::Read;
             let mut input = source.try_clone().map_err(failed)?;
             input.seek(SeekFrom::Start(0)).map_err(failed)?;
-            let limit = (*max_bytes).min(crate::model::PARSE_INPUT_MAX_BYTES);
+            let limit = (*max_bytes).min(PARSE_INPUT_MAX_BYTES);
             let mut bytes = Vec::new();
             input
                 .take(limit + 1)
@@ -280,7 +279,7 @@ pub(super) fn page_content_bytes<'a>(
                     "page content exceeds {limit} byte limit"
                 ))));
             }
-            crate::model::validate_parse_bytes_for_path(&bytes, Path::new(file.as_str()))
+            validate_parse_bytes_for_path(&bytes, Path::new(file.as_str()))
                 .map_err(content_refusal)?;
             Ok(std::borrow::Cow::Owned(bytes))
         }

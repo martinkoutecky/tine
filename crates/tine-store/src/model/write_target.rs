@@ -58,23 +58,6 @@ impl WriteTarget {
     }
 }
 
-impl crate::store::Store {
-    /// Check a file or a related path with [`Graph::write_target`].
-    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
-        self.graph.write_target(file, path)
-    }
-
-    /// Check internal folders and launch recovery paths against the graph root.
-    pub(crate) fn own_target(&self, path: &Path) -> io::Result<WriteTarget> {
-        self.graph.ensure_write_target(path)
-    }
-
-    /// [`Graph::create_folder_of`], for the write engine.
-    pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
-        self.graph.create_folder_of(target)
-    }
-}
-
 impl std::ops::Deref for WriteTarget {
     type Target = Path;
 
@@ -99,6 +82,17 @@ pub(crate) fn checked_write_target(
     checked(root, target, label, binding, false)
 }
 
+/// [`checked_write_target`] for a case-only move's destination: `target` may
+/// be a case alias in its own folder (`Graph::respelled_target`).
+pub(crate) fn checked_respelled_target(
+    root: &Path,
+    target: &Path,
+    label: &str,
+    binding: &tine_files::root_binding::RootBinding,
+) -> io::Result<WriteTarget> {
+    checked(root, target, label, Some(binding), true)
+}
+
 /// [`checked_write_target`] for a new graph root `root` under the chosen
 /// `parent`. On a case-folding volume (Windows, macOS) an existing folder whose
 /// stored case differs from the requested name is that same folder, and
@@ -119,7 +113,7 @@ fn checked(
     if let Some(binding) = binding {
         binding.check()?;
     }
-    match write_target_contained(root, target, folded_target) {
+    match write_target_contained(root, target, folded_target, false) {
         Ok(true) => Ok(WriteTarget {
             path: target.to_path_buf(),
             bound: root.components().count(),
@@ -149,13 +143,21 @@ const TARGET_PROBE_PAUSES: [std::time::Duration; 3] = [
 ];
 
 /// A write target's containment: `Ok(false)` when it resolves outside `root`,
-/// through an alias of a managed directory (`path_uses_managed_alias`), or
+/// through an alias of a managed directory (`publish -> assets`), or
 /// through a link that does not resolve. One that cannot be inspected (after
 /// `canonical_existing_ancestor`'s re-probes) is answered as that I/O error:
 /// unverified, which the caller fails, rather than outside, which it refuses.
 /// With `folded_target`, `target` itself may be a case alias in its own folder
 /// ([`in_own_folder`]): contained, as the same entry on a folding volume.
-fn write_target_contained(root: &Path, target: &Path, folded_target: bool) -> io::Result<bool> {
+/// With `opened`, the deepest existing entry must resolve by being opened: one
+/// that cannot be, or resolves under another name, is not answered through its
+/// folder (the layout's answer on Windows while a folder is busy).
+pub(super) fn write_target_contained(
+    root: &Path,
+    target: &Path,
+    folded_target: bool,
+    opened: bool,
+) -> io::Result<bool> {
     #[cfg(any(test, feature = "test-faults"))]
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
@@ -184,7 +186,7 @@ fn write_target_contained(root: &Path, target: &Path, folded_target: bool) -> io
         return Ok(false);
     }
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let (existing, resolved, folded) = match reprobed_existing_ancestor(root, target) {
+    let (existing, resolved, folded) = match reprobed_existing_ancestor(root, target, opened) {
         Ok(found) => found,
         Err(Unresolved::Link(_)) => return Ok(false),
         Err(Unresolved::Io(error)) => return Err(error),
@@ -216,7 +218,7 @@ pub(crate) fn canonical_existing_ancestor<'a>(
     root: &Path,
     target: &'a Path,
 ) -> io::Result<(&'a Path, PathBuf)> {
-    reprobed_existing_ancestor(root, target)
+    reprobed_existing_ancestor(root, target, false)
         .map(|(existing, resolved, _)| (existing, resolved))
         .map_err(|unresolved| match unresolved {
             Unresolved::Link(error) | Unresolved::Io(error) => error,
@@ -228,10 +230,11 @@ pub(crate) fn canonical_existing_ancestor<'a>(
 fn reprobed_existing_ancestor<'a>(
     root: &Path,
     target: &'a Path,
+    opened: bool,
 ) -> Result<(&'a Path, PathBuf, bool), Unresolved> {
     let mut pauses = TARGET_PROBE_PAUSES.iter();
     loop {
-        match existing_ancestor_once(root, target) {
+        match existing_ancestor_once(root, target, opened) {
             Err(Unresolved::Io(error)) if error.kind() != io::ErrorKind::InvalidInput => {
                 match pauses.next() {
                     Some(pause) => std::thread::sleep(*pause),
@@ -247,14 +250,15 @@ fn reprobed_existing_ancestor<'a>(
 fn existing_ancestor_once<'a>(
     root: &Path,
     target: &'a Path,
+    opened: bool,
 ) -> Result<(&'a Path, PathBuf, bool), Unresolved> {
     let (existing, metadata) = deepest_existing_entry(root, target).map_err(Unresolved::Io)?;
     let (resolved, folded) = match probe_canonical(existing) {
-        Ok(resolved) if metadata.file_type().is_symlink() => (resolved, false),
+        Ok(resolved) if opened || metadata.file_type().is_symlink() => (resolved, false),
         Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
         Err(error) if metadata.file_type().is_symlink() => return Err(Unresolved::Link(error)),
         Err(error) => match (existing.parent(), existing.file_name()) {
-            (Some(parent), Some(name)) => (
+            (Some(parent), Some(name)) if !opened => (
                 probe_canonical(parent).map_err(Unresolved::Io)?.join(name),
                 false,
             ),
@@ -448,24 +452,6 @@ pub(crate) fn with_folding_alias<T>(asked: &Path, source: &Path, run: impl FnOnc
         .with(|alias| *alias.borrow_mut() = Some((asked.to_path_buf(), source.to_path_buf())));
     let _clear = Clear;
     run()
-}
-
-/// Managed graph directories must retain their own identity, not merely land
-/// somewhere under the graph after canonicalization. An in-graph symlink such as
-/// `publish -> assets` passes a plain containment check but redirects generated
-/// output onto user assets. Compare the deepest existing ancestor with its
-/// expected canonical lexical location to reject any such alias.
-pub(super) fn path_uses_managed_alias(root: &Path, target: &Path) -> bool {
-    let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let Ok((existing, _)) = deepest_existing_entry(root, target) else {
-        return true;
-    };
-    let Ok(relative) = existing.strip_prefix(root) else {
-        return true;
-    };
-    canonical_existing_path(existing)
-        .map(|actual| actual != canonical_root.join(relative))
-        .unwrap_or(true)
 }
 
 #[cfg(test)]
@@ -755,13 +741,11 @@ mod write_target_probe_tests {
             let target = page_missing(&graph.root, missing);
             PROBE_LOG.with(|log| *log.borrow_mut() = Some(Vec::new()));
             let checked = graph.ensure_write_target(&target);
-            let alias = path_uses_managed_alias(&graph.root, &target);
             let probed = PROBE_LOG.with(|log| log.borrow_mut().take()).unwrap();
             let above: Vec<_> = (probed.iter())
                 .filter(|path| !path.starts_with(&graph.root))
                 .collect();
             assert!(checked.is_ok(), "{missing} missing: {checked:?}");
-            assert!(!alias, "{missing} missing");
             assert!(above.is_empty(), "{missing} missing: {above:?}");
         }
         clear();

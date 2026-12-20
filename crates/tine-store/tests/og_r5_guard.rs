@@ -41,8 +41,15 @@ fn move_twin_checks_use_the_published_name_answerer() {
         .split("fn disk_twin(")
         .next()
         .unwrap();
-    assert!(twin.contains("self.store.indexed_claimant(&entry.name, entry.kind, None)"),
-        "I-12/I-25: a move consults the published identity index; exemplar store/snapshot.rs indexed_claimant");
+    assert!(
+        twin.contains(".claimant(&entry.name, entry.kind, indexed)"),
+        "I-12/I-25: a move consults the published identity index through the write door; exemplar store/snapshot.rs indexed_claimant"
+    );
+    let door = include_str!("../src/write_door.rs");
+    assert!(
+        door.contains("true => self.0.indexed_claimant(name, kind, None)"),
+        "I-12/I-25: Door::claimant consults the published identity index when indexed is true; exemplar store/snapshot.rs indexed_claimant"
+    );
     let snapshot = include_str!("../src/store/snapshot.rs");
     assert!(
         snapshot.contains(".winner_in_bucket(name, kind, day)"),

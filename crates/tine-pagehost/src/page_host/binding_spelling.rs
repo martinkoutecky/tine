@@ -36,7 +36,6 @@ impl PageHost {
             }
         }
         let mut destinations = BTreeSet::new();
-        let seam = self.store.host_seam();
         // Collapse each folded move onto its single existing key. A
         // case-only namespace rename needs the same primitive per entry.
         // Duplicate pages and malformed move shapes refuse before either
@@ -58,7 +57,7 @@ impl PageHost {
             }
             // Validate the actual directory alias before changing any text.
             // A separately listed symlink/hard link is never a spelling move.
-            seam.check_admission(&dst.file(), None, Some(&src.file()), false)
+            tine_store::check_admission(&self.store, &dst.file(), None, Some(&src.file()), false)
                 .map_err(|_| ApplyRefusal::Changed)?;
             planned.insert(
                 src.clone(),
@@ -204,7 +203,7 @@ impl PageHost {
                     )
                 })
                 .collect();
-            if let Err(why) = writing.retain_spelling_inputs(&checked, &copies) {
+            if let Err(why) = tine_store::retain_spelling_inputs(&writing, &checked, &copies) {
                 return Wait::Ready(Err(match why {
                     Why::Conflict { .. } => ApplyRefusal::Changed,
                     _ => ApplyRefusal::Refused,
@@ -277,7 +276,7 @@ impl PageHost {
                 ));
             }
             started_move.store(true, Ordering::Release);
-            let result = writing.respell_page(&key, &src, &dst, &bytes, || {
+            let result = tine_store::respell_page(&writing, &key, &src, &dst, &bytes, || {
                 if let Some((sink, unchanged)) = &publications {
                     let mut paths = sink.lock().unwrap_or_else(|p| p.into_inner());
                     paths.insert(src.clone());

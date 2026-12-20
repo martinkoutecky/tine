@@ -9,6 +9,7 @@ use std::io;
 #[cfg(any(test, feature = "test-faults"))]
 use std::path::Path;
 
+#[cfg(any(test, feature = "test-faults"))]
 use crate::store::Store;
 
 #[cfg(any(test, feature = "test-faults"))]
@@ -80,37 +81,6 @@ pub enum FaultPoint {
     AbortAfterUndoWithdraw,
 }
 
-#[cfg(not(any(test, feature = "test-faults")))]
-#[allow(dead_code)] // The production fault check is a no-op.
-pub(crate) enum FaultPoint {
-    Stage2Mismatch,
-    Stage2MismatchAt(usize),
-    Stage2ExternalDelete,
-    RemoveStreamStageAfterWrite,
-    AfterTempSync,
-    Stage2ValidSidecar,
-    Stage2ConfigExternal,
-    NoReplaceCollision,
-    MidStepIo,
-    DirectorySyncIo,
-    MidStepIoAt(usize),
-    PublicationReadIo,
-    UndoLiveWrite,
-    UndoWithdrawalIo,
-    AbortAfterStep(usize),
-    AbortAfterMoveRename,
-    AbortBeforeMoveRename,
-    AbortBeforeMoveSync,
-    CaseMoveAliasRefusal,
-    CaseMoveAliasNoop,
-    CaseMoveTemporaryIo,
-    AbortBetweenCaseMoveSteps,
-    AbortAfterMoveRewrite,
-    MoveAfterTrashCopyIo,
-    AbortAfterMarkerStage,
-    AbortAfterUndoWithdraw,
-}
-
 #[cfg(any(test, feature = "test-faults"))]
 impl Store {
     /// Arm one deterministic, one-shot fault in this store instance.
@@ -131,12 +101,8 @@ pub(crate) fn fault(store: &Store, point: FaultPoint) -> bool {
     store.faults.lock().unwrap().remove(&point)
 }
 
-#[cfg(not(any(test, feature = "test-faults")))]
-pub(crate) fn fault(_store: &Store, _point: FaultPoint) -> bool {
-    false
-}
-
 #[cfg(any(test, feature = "test-faults"))]
-pub(crate) fn inject_external_delete(path: &Path) -> io::Result<()> {
+/// Run the armed external-delete test hook against `path`.
+pub fn inject_external_delete(path: &Path) -> io::Result<()> {
     fs::remove_file(path)
 }

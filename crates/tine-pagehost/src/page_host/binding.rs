@@ -1027,9 +1027,7 @@ impl PageHost {
             return Err(PageRefusal::NotAdmitted);
         };
         if !held && proposal.is_none() {
-            self.store
-                .host_seam()
-                .check_admission(&spelling.file(), Some(name), None, true)?;
+            tine_store::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
         }
         self.try_register(&key, &spelling)
             .ok_or(PageRefusal::NotAdmitted)?;
@@ -1140,10 +1138,7 @@ impl PageHost {
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
         let old = source.and_then(|text| text.as_deref());
-        let (bytes, document) = self
-            .store
-            .host_seam()
-            .serialize_host_input(&file, dto, old)?;
+        let (bytes, document) = tine_store::serialize_host_input(&self.store, &file, dto, old)?;
         let bytes: Text = Some(Arc::from(bytes));
         let handoff = Handoff {
             session,

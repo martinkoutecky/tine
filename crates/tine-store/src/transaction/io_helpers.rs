@@ -4,12 +4,16 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use super::{Refusal, Why};
-#[cfg(all(feature = "test-faults", unix))]
-use crate::store::faults::{fault, FaultPoint};
-use crate::store::{FileRev, Store};
+use super::Why;
+use crate::write_door::{read_parse_bytes_observed, TRASH_REL};
+use crate::{FileRev, Store};
 use tine_base::io_error::IoError;
 use tine_names::FileId;
+
+/// A page file's bytes behind the parse-input bound.
+pub(super) fn read_parse_bytes(path: &Path) -> io::Result<Vec<u8>> {
+    read_parse_bytes_observed(path).map(|(bytes, _)| bytes)
+}
 
 pub(super) fn failed(error: io::Error) -> Why {
     Why::Failed(error.into())
@@ -22,19 +26,6 @@ pub(super) fn publication_path_error(error: &Why) -> IoError {
 /// An undo step whose file id no longer resolves to a path. No I/O; O(1).
 pub(super) fn unresolved_undo_path(error: &impl std::fmt::Debug) -> IoError {
     io::Error::new(io::ErrorKind::InvalidInput, format!("{error:?}")).into()
-}
-
-pub(super) fn content_refusal(error: io::Error) -> Why {
-    if error
-        .get_ref()
-        .and_then(|inner| inner.downcast_ref::<crate::model::NotUtf8>())
-        .is_some()
-    {
-        return Why::Refused(Refusal::Undecodable);
-    }
-    Why::Refused(Refusal::InvalidTarget(format!(
-        "page content cannot be parsed safely: {error}"
-    )))
 }
 
 /// Reading a directory fails with EISDIR on Unix but ERROR_ACCESS_DENIED on
@@ -55,7 +46,7 @@ pub(super) fn directory_read_error(error: io::Error, path: &Path) -> io::Error {
 }
 
 pub(super) fn failed_trash_dir(error: io::Error, parent: &Path) -> Why {
-    let asset_rel = Path::new(crate::model::TRASH_REL);
+    let asset_rel = Path::new(TRASH_REL);
     let display = if error.kind() == io::ErrorKind::NotADirectory && parent.ends_with(asset_rel) {
         asset_rel
     } else {
@@ -72,7 +63,7 @@ pub(super) fn failed_trash_dir(error: io::Error, parent: &Path) -> Why {
 
 pub(super) fn sync_move_dirs(store: &Store, source: &Path, destination: &Path) -> io::Result<()> {
     #[cfg(all(feature = "test-faults", unix))]
-    if fault(store, FaultPoint::DirectorySyncIo) {
+    if fault!(store, DirectorySyncIo) {
         tine_files::directory_durability::fail_next_sync();
     }
     #[cfg(not(all(feature = "test-faults", unix)))]

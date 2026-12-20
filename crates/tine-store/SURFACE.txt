@@ -78,7 +78,7 @@ struct store::Store
 struct store::GraphAccessInspection
 struct store::OpenOptions
 # og-surface step 1: surface the old scan never saw (H1, a file outside its hand list).
-fn link_identity::Store::ensure_link_identity
+fn link_identity::ensure_link_identity
 fn link_identity::Store::read_link_identity_at
 enum link_identity::LinkProbe
 struct link_identity::LinkInspection
@@ -296,7 +296,13 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 75)
+## Transaction steps (ceiling: 150)
+# finish-17a (75 -> 150): the write engine becomes its own crate (`tine-engine`),
+# so what it asks the store must be public through `write_door` and the narrowed
+# host seam; today it reaches the same store internals without asking. After the
+# split the engine's 81 public items leave `tine-store`, returning the store
+# surface near its starting size. `tests/write_door_guard.rs` fences `write_door`
+# to the engine as its one caller. No new concept is added.
 # The three existing write verbs share one trait so the engine names no host
 # above it. The trait adds no operation.
 trait transaction::WriteEngine
@@ -305,10 +311,10 @@ trait transaction::WriteEngine
 # commit still repeats the checks under its own locks at publication time.
 fn transaction::OneChange::validate
 enum transaction::Content
-enum transaction::Refusal
+enum page_save::Refusal
 enum transaction::StepResult
 enum transaction::TxOutcome
-enum transaction::Why
+enum page_save::Why
 # og-surface: trash and orphan-asset trash are one step with a condition.
 enum transaction::TrashIf
 enum transaction::TitleRebind
@@ -390,7 +396,83 @@ field transaction::RenameCheck.page
 field transaction::RenameCheck.fixed
 field transaction::RenameCheck.observed
 field transaction::RenameCheck.source
-enum transaction::Guarantee
+enum page_save::Guarantee
+# Write door surface for the write engine (fenced by tests/write_door_guard.rs).
+const model::TRASH_REL
+enum model::Withdrawal
+enum store::DayPath
+field store::DayProposal.day
+field store::DayProposal.path
+fn host_seam::HostView::advance
+fn host_seam::HostView::unplanned
+fn launch_diag::SaveTiming::publication_waited
+fn launch_diag::SaveTiming::start
+fn launch_diag::SaveTiming::writer_acquired
+fn model::atomic_copy_file_new
+fn model::atomic_copy_new
+fn model::atomic_write
+fn model::atomic_write_new
+fn model::is_trash_rel
+fn model::move_file_noreplace
+fn model::read_parse_bytes_observed
+fn model::remove_graph_dir
+fn model::remove_graph_file
+fn model::replace_if
+fn model::trash_file
+fn model::trash_stamp
+fn model::unchanged_save
+fn model::validate_parse_bytes_for_path
+fn page_save::config_write_failure
+fn page_save::content_refusal
+fn page_save::page_save_target
+fn store::FileRev::from_file
+fn store::Landing::forget_index
+fn store::Landing::moved_paths
+fn store::Landing::observed
+fn store::Landing::publish
+fn store::Landing::stamped
+fn store::PageLocks::lock
+fn store::PageLocks::lock_by
+fn store::PlanView::planned_in
+fn store::Writing::asset_referenced_in
+fn store::Writing::landing
+fn store::Writing::pages
+fn write_door::Door::check_root
+fn write_door::Door::claimant
+fn write_door::Door::claimed_entry
+fn write_door::Door::count_case_move
+fn write_door::Door::create_folder_of
+fn write_door::Door::day_owner
+fn write_door::Door::held_claimant
+fn write_door::Door::is_closed
+fn write_door::Door::occupant_at
+fn write_door::Door::own_target
+fn write_door::Door::page_entry
+fn write_door::Door::path
+fn write_door::Door::recheck_target
+fn write_door::Door::record_save
+fn write_door::Door::require_layout
+fn write_door::Door::respelled_target
+fn write_door::Door::rev
+fn write_door::Door::section
+fn write_door::Door::section_by
+fn write_door::Door::serialize_page
+fn write_door::Door::spelled_destination
+fn write_door::Door::spelled_target
+fn write_door::Door::target
+fn write_door::Door::temp_target
+fn write_door::Door::unreadable_owner
+fn write_door::Door::view_current
+fn write_door::Door::warm_asset_refs
+fn write_door::Door::withdraw_exact
+fn write_door::Door::withdraw_matching_file
+fn write_door::Store::write_door
+fn write_door::Writing::respelled
+fn write_door::Writing::store
+struct launch_diag::SaveTiming
+struct store::Landing
+struct store::PageLocks
+struct write_door::Door
 # io_error maps a store outcome to io::Error for every crate above the store, with the refusal
 # types it attaches; no existing item answers that with a parameter.
 fn io_error::store_error
@@ -678,9 +760,9 @@ fn model::HostStore::note_page
 fn model::HostStore::page_dto_for_bytes
 fn store::HostStore::try_writing
 fn store::HostStore::writing
-fn transaction::HostStore::check_admission
-fn transaction::HostStore::check_creating_owner
-fn transaction::HostStore::serialize_host_input
+fn transaction::check_admission
+fn transaction::check_creating_owner
+fn transaction::serialize_host_input
 struct store::Writing
 struct store::NoSection
 fn store::NoSection::panic_if_poisoned
@@ -690,9 +772,9 @@ fn store::Writing::publish_retired
 fn store::Writing::rev
 fn model::Writing::hold_current
 fn model::Writing::hold_observed
-fn transaction::Writing::complete_case_moves
-fn transaction::Writing::respell_page
-fn transaction::Writing::retain_spelling_inputs
+fn transaction::complete_case_moves
+fn transaction::respell_page
+fn transaction::retain_spelling_inputs
 fn watch::Writing::attach_forward
 fn watch::Writing::confirm_held
 fn watch::Writing::release
@@ -729,7 +811,7 @@ fn feature_refusal::unsaved_in_app
 fn feature_refusal::unsaved_page
 fn feature_refusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 18)
+## Re-exports (ceiling: 28)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -742,13 +824,22 @@ use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings
 use crate::edit_kind::EditKind
 use crate::model::{not_utf8,PARSE_INPUT_MAX_BYTES}
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
-use crate::transaction::{host_op::{EffectasHostEffect,ExpectedasHostExpected,HostOp,Input,SavedasHostSaved},CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
+# finish-17a (18 -> 28): re-exports on the write door (`write_door.rs`) and free functions replacing single-implementor traits.
+use crate::transaction::{check_admission,check_creating_owner,complete_case_moves,host_op::{EffectasHostEffect,ExpectedasHostExpected,HostOp,Input,SavedasHostSaved},respell_page,retain_spelling_inputs,serialize_host_input,CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
+use transaction::crate::write_door::{Guarantee,Refusal,Why}
 # CM step 2 P2/P3 (15 -> 16): the check's carriers live beside the check in
 # transaction/model_check.rs (size ratchet seam); the same items, re-exported by transaction.
-use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
-# Refusal moved to its own module so transaction.rs shrinks while retaining
-# the same type and root re-export path; this adds no operation, only an internal re-export.
-use transaction::refusal::Refusal
+use transaction::model_check::{CheckPlan,RenameCheck}
+use transaction::move_file::{complete_case_moves,respell_page,retain_spelling_inputs}
+use transaction::preflight::{check_admission,check_creating_owner,serialize_host_input}
+use write_door::crate::launch_diag::SaveTiming
+use write_door::crate::model::unchanged_save::unchanged_save
+use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new,atomic_write,atomic_write_new,is_trash_rel,move_file_noreplace,read_parse_bytes_observed,remove_graph_dir,remove_graph_file,replace_if,trash_file,trash_stamp,validate_parse_bytes_for_path,Withdrawal,TRASH_REL,}
+use write_door::crate::model::write_target::WriteTarget
+use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,Why,}
+use write_door::crate::store::apply::Landing
+use write_door::crate::store::page_read::DayPath
+use write_door::crate::store::writing::{PageLocks,Writing}
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
 use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}

@@ -1,123 +1,108 @@
 //! Guarded atomic moves, including case-only spelling changes.
 use super::*;
-use crate::store::faults::{fault, FaultPoint};
+use crate::write_door::remove_graph_dir;
 
-impl crate::host_seam::Writing<'_> {
-    /// Finish case moves a stopped process left at their temporary entry (GS1).
-    pub fn complete_case_moves(&self) {
-        let tx = self.store.page_plan(None);
-        let root = self.store.graph.root.clone();
-        let base = root.join(CASE_MOVE_DIR);
-        if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
-            return;
-        }
-        let mut pending = vec![base.clone()];
-        let mut found = Vec::new();
-        while let Some(dir) = pending.pop() {
-            if let Ok(entries) = fs::read_dir(&dir) {
-                for entry in entries.flatten() {
-                    match entry.file_type() {
-                        Ok(kind) if kind.is_dir() => pending.push(entry.path()),
-                        Ok(kind) if kind.is_file() => found.push(entry.path()),
-                        _ => {}
-                    }
+/// Finish case moves a stopped process left at their temporary entry (GS1).
+pub fn complete_case_moves(writing: &Writing<'_>) {
+    let tx = writing.store().page_plan(None);
+    let door = writing.store().write_door();
+    let base = door.path(CASE_MOVE_DIR);
+    if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
+        return;
+    }
+    let mut pending = vec![base.clone()];
+    let mut found = Vec::new();
+    while let Some(dir) = pending.pop() {
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                match entry.file_type() {
+                    Ok(kind) if kind.is_dir() => pending.push(entry.path()),
+                    Ok(kind) if kind.is_file() => found.push(entry.path()),
+                    _ => {}
                 }
-            }
-        }
-        found.sort();
-        for temp in found {
-            let rel = tine_files::GraphPath::relative(&base, &temp).unwrap();
-            let Some(rel_str) = rel.to_str() else {
-                continue;
-            };
-            let dst = root.join(rel.as_path());
-            let id = FileId::from(rel_str.into_owned());
-            match tx.complete_case_move(self, &temp, &dst, &id) {
-                Ok(true) => {
-                    self.store
-                        .graph
-                        .storage_diag
-                        .case_moves_completed
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                Ok(false) => {
-                    self.store
-                        .graph
-                        .storage_diag
-                        .case_moves_kept_in_trash
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                Err(_) => {}
-            }
-        }
-        let mut dirs = vec![base];
-        let mut all = Vec::new();
-        while let Some(dir) = dirs.pop() {
-            if let Ok(entries) = fs::read_dir(&dir) {
-                dirs.extend(
-                    entries
-                        .flatten()
-                        .filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir()))
-                        .map(|e| e.path()),
-                );
-            }
-            all.push(dir);
-        }
-        for dir in all.into_iter().rev() {
-            if let Ok(dir) = self.store.own_target(&dir) {
-                let _ = crate::model::remove_graph_dir(&dir);
             }
         }
     }
-
-    /// Verify expected spelling-move inputs and retain old-byte recovery copies.
-    pub fn retain_spelling_inputs(
-        &self,
-        expected: &[(PageId, Option<&[u8]>)],
-        copies: &[(PageId, Arc<[u8]>)],
-    ) -> Result<(), Why> {
-        let tx = self.store.page_plan(None);
-        for (page, bytes) in expected {
-            let file = page.file();
-            tx.verify(&file, *bytes, 0)
-                .map_err(|_| Why::Conflict { file, disk: None })?;
+    found.sort();
+    for temp in found {
+        let rel = tine_files::GraphPath::relative(&base, &temp).unwrap();
+        let Some(rel_str) = rel.to_str() else {
+            continue;
+        };
+        let id = FileId::from(rel_str.into_owned());
+        let dst = door.path(id.as_str());
+        match tx.complete_case_move(writing, &temp, &dst, &id) {
+            Ok(completed) => door.count_case_move(completed),
+            Err(_) => {}
         }
-        for (src, bytes) in copies {
-            let from = src.file();
-            tx.verify(&from, Some(bytes), 0)?;
-            tx.write_trash_copy(&crate::model::trash_file(from.as_str(), ""), bytes)?;
-        }
-        Ok(())
     }
+    let mut dirs = vec![base.clone()];
+    let mut all = Vec::new();
+    while let Some(dir) = dirs.pop() {
+        if let Ok(entries) = fs::read_dir(&dir) {
+            dirs.extend(
+                entries
+                    .flatten()
+                    .filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir()))
+                    .map(|e| e.path()),
+            );
+        }
+        all.push(dir);
+    }
+    for dir in all.into_iter().rev() {
+        let rel = tine_files::GraphPath::relative(&base, &dir).unwrap();
+        let rel = rel.to_str().map(|s| match s.is_empty() {
+            true => CASE_MOVE_DIR.to_owned(),
+            false => format!("{CASE_MOVE_DIR}/{s}"),
+        });
+        if let Some(dir) = rel.as_deref().and_then(|r| door.own_target(r).ok()) {
+            let _ = remove_graph_dir(&dir);
+        }
+    }
+}
 
-    /// Execute a byte-preserving case-only spelling move under the write section,
-    /// invoking `on_moved` once the directory entry has moved before updating ownership.
-    pub fn respell_page(
-        &self,
-        key: &str,
-        src: &PageId,
-        dst: &PageId,
-        bytes: &[u8],
-        on_moved: impl FnOnce(),
-    ) -> Result<GraphRev, Why> {
-        let tx = self.store.page_plan(None);
-        let (moved, mut result) = tx.respell_entry(&src.file(), &dst.file(), bytes);
-        if moved {
-            on_moved();
-            self.graph()
-                .respelled(key, &self.store.graph.root.join(src.as_str()));
-            if self
-                .graph()
-                .disk_sourced(&self.store.graph.root.join(dst.as_str()))
-            {
-                let published = tx.publish_respelled_entry(self, &src.file(), &dst.file(), bytes);
-                if result.is_ok() {
-                    result = published;
-                }
+/// Verify expected spelling-move inputs and retain old-byte recovery copies.
+pub fn retain_spelling_inputs(
+    writing: &Writing<'_>,
+    expected: &[(PageId, Option<&[u8]>)],
+    copies: &[(PageId, Arc<[u8]>)],
+) -> Result<(), Why> {
+    let tx = writing.store().page_plan(None);
+    for (page, bytes) in expected {
+        let file = page.file();
+        tx.verify(&file, *bytes, 0)
+            .map_err(|_| Why::Conflict { file, disk: None })?;
+    }
+    for (src, bytes) in copies {
+        let from = src.file();
+        tx.verify(&from, Some(bytes), 0)?;
+        tx.write_trash_copy(&trash_file(from.as_str(), ""), bytes)?;
+    }
+    Ok(())
+}
+
+/// Execute a byte-preserving case-only spelling move under the write section,
+/// invoking `on_moved` once the directory entry has moved before updating ownership.
+pub fn respell_page(
+    writing: &Writing<'_>,
+    key: &str,
+    src: &PageId,
+    dst: &PageId,
+    bytes: &[u8],
+    on_moved: impl FnOnce(),
+) -> Result<GraphRev, Why> {
+    let tx = writing.store().page_plan(None);
+    let (moved, mut result) = tx.respell_entry(&src.file(), &dst.file(), bytes);
+    if moved {
+        on_moved();
+        if writing.respelled(key, src, dst) {
+            let published = tx.publish_respelled_entry(writing, &src.file(), &dst.file(), bytes);
+            if result.is_ok() {
+                result = published;
             }
         }
-        result.map(|()| self.rev())
     }
+    result.map(|()| writing.rev())
 }
 
 impl PagePlan<'_> {
@@ -179,7 +164,7 @@ impl PagePlan<'_> {
 
     fn spelling_moved(&self, from: &FileId, to: &FileId) -> bool {
         self.spelled_path(to).ok().is_some_and(|dst| {
-            let src = self.store.graph.root.join(from.as_str());
+            let src = self.door().path(from.as_str());
             self.spelling_entries
                 .borrow_mut()
                 .remove(dst.parent().unwrap());
@@ -194,7 +179,7 @@ impl PagePlan<'_> {
     /// entry, and must not publish a ghost source row. No writes or undo.
     pub(crate) fn publish_respelled_entry(
         &self,
-        writing: &crate::store::Writing<'_>,
+        writing: &Writing<'_>,
         from: &FileId,
         to: &FileId,
         bytes: &[u8],
@@ -234,7 +219,7 @@ impl PagePlan<'_> {
     // the requested spelling while retaining that door's target validation.
     pub(super) fn spelled_path(&self, file: &FileId) -> Result<PathBuf, Why> {
         self.path(file)?;
-        self.store.spelled_destination(file).map_err(failed)
+        self.door().spelled_destination(file).map_err(failed)
     }
 
     pub(super) fn spelling_move(plan: &Prepared) -> bool {
@@ -302,7 +287,7 @@ impl PagePlan<'_> {
             // probed here at the guard's already checked spelling; the rename
             // planner names the same occupant in its refusal. An occupant's
             // revision (through a link, as before) makes the conflict.
-            if self.store.occupant_at(to, &dst).map_err(failed)?.is_some() {
+            if self.door().occupant_at(to).map_err(failed)?.is_some() {
                 self.absent(to)?;
             }
             Ok(true)
@@ -320,37 +305,24 @@ impl PagePlan<'_> {
     /// First try the shared no-replace primitive. Only the source's own
     /// unlisted folded alias permits the atomic-write path's plain rename.
     /// Distinct entries (including hard links) remain collisions (GH #609).
-    fn publish_move(&self, undo: &mut Undo, src: &Path, dst: &Path) -> io::Result<()> {
+    fn publish_move(&self, undo: &mut Undo, src: &WriteTarget, dst: &Path) -> io::Result<()> {
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortBeforeMoveRename) {
+        if fault!(self.store, AbortBeforeMoveRename) {
             std::process::abort();
         }
         // Linux test fixtures model a folding filesystem's refusal and alias
         // resolution while still executing the real plain rename and listing.
-        let alias_refusal =
-            case_only(src, dst) && fault(self.store, FaultPoint::CaseMoveAliasRefusal);
+        let alias_refusal = case_only(src, dst) && fault!(self.store, CaseMoveAliasRefusal);
         let to = undo.dst.as_ref().expect("move destination");
         let checked_dst = if case_only(src, dst) {
             // A folding resolver returns the source's existing spelling for
-            // dst. Check the bound parent and source identity, then retain
-            // the requested leaf. Only the source's unlisted alias may differ
-            // from that leaf; ordinary target containment remains strict.
-            self.store.write_target(&undo.src, src)?;
-            let folder = self.store.write_target(to, dst.parent().unwrap())?;
-            let (existing, resolved) =
-                crate::model::canonical_existing_ancestor(folder.bound(), dst)?;
-            if existing == dst
-                && resolved != dst
-                && !self.source_spelling_alias(src, dst, &resolved)?
-            {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    "spelling destination is not the source alias",
-                ));
-            }
-            folder.below(dst.file_name().unwrap())
+            // dst: the owner contains that case alias in its own folder, and
+            // ordinary target containment remains strict. Only the source's
+            // unlisted alias passes the collision check below.
+            self.door().recheck_target(&undo.src, src)?;
+            self.door().respelled_target(to)?
         } else {
-            self.store.write_target(to, dst)?
+            self.door().spelled_target(to)?
         };
         let result = if alias_refusal {
             Err(io::Error::from(io::ErrorKind::AlreadyExists))
@@ -368,7 +340,7 @@ impl PagePlan<'_> {
             if !self.source_spelling_alias(src, dst, resolved_dst)? {
                 return Err(error);
             }
-            if !fault(self.store, FaultPoint::CaseMoveAliasNoop) {
+            if !fault!(self.store, CaseMoveAliasNoop) {
                 rename_spelling_replace(src, &checked_dst).map_err(
                     tine_files::platform_step::at("rename source over its folded alias"),
                 )?;
@@ -399,12 +371,12 @@ impl PagePlan<'_> {
             }
         }
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortBeforeMoveSync) {
+        if fault!(self.store, AbortBeforeMoveSync) {
             std::process::abort();
         }
         sync_move_dirs(self.store, src, dst)?;
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortAfterMoveRename) {
+        if fault!(self.store, AbortAfterMoveRename) {
             std::process::abort();
         }
         Ok(())
@@ -417,21 +389,32 @@ impl PagePlan<'_> {
     /// fails too, the bytes stay at the temporary entry and the next host
     /// launch finishes the move ([`Store::complete_case_moves`]). An existing
     /// temporary entry (an earlier unfinished move) refuses, moving nothing.
-    fn respell_through_temporary(&self, undo: &Undo, src: &Path, dst: &Path) -> io::Result<()> {
-        let temp = case_move_temporary(&self.store.graph.root, dst)?;
-        let temp = self.store.own_target(&temp)?;
-        self.store.create_folder_of(&temp)?;
+    fn respell_through_temporary(
+        &self,
+        undo: &Undo,
+        src: &WriteTarget,
+        dst: &Path,
+    ) -> io::Result<()> {
+        let to = undo.dst.as_ref().expect("move destination");
+        if to.as_str().starts_with("assets/") && dst != self.door().path(to.as_str()) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "case move outside the graph",
+            ));
+        }
+        let temp_rel = format!("{CASE_MOVE_DIR}/{}", to.as_str());
+        let temp = self.door().own_target(&temp_rel)?;
+        self.door().create_folder_of(&temp)?;
         // Recheck before moving in case a folder became a link during creation.
-        let temp = self.store.own_target(&temp)?;
+        let temp = self.door().own_target(&temp_rel)?;
         move_file_noreplace(src, &temp)?;
         sync_move_dirs(self.store, src, &temp)?;
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortBetweenCaseMoveSteps) {
+        if fault!(self.store, AbortBetweenCaseMoveSteps) {
             std::process::abort();
         }
-        let to = undo.dst.as_ref().expect("move destination");
-        let second = self.store.write_target(to, dst).and_then(|dst| {
-            if fault(self.store, FaultPoint::CaseMoveTemporaryIo) {
+        let second = self.door().spelled_target(to).and_then(|dst| {
+            if fault!(self.store, CaseMoveTemporaryIo) {
                 Err(io::Error::other("injected case move temporary failure"))
             } else {
                 move_file_noreplace(&temp, &dst)
@@ -441,8 +424,8 @@ impl PagePlan<'_> {
             Ok(()) => sync_move_dirs(self.store, &temp, dst),
             Err(error) => {
                 if self
-                    .store
-                    .write_target(&undo.src, src)
+                    .door()
+                    .recheck_target(&undo.src, src)
                     .and_then(|src| move_file_noreplace(&temp, &src))
                     .is_ok()
                 {
@@ -457,22 +440,24 @@ impl PagePlan<'_> {
     /// `Ok(false)` kept in trash because `dst`'s spelling is taken.
     fn complete_case_move(
         &self,
-        writing: &crate::store::Writing<'_>,
+        writing: &Writing<'_>,
         temp: &Path,
         dst: &Path,
         id: &FileId,
     ) -> io::Result<bool> {
-        self.store.own_target(temp)?;
+        let temp_rel = format!("{CASE_MOVE_DIR}/{}", id.as_str());
+        self.door().own_target(&temp_rel)?;
         let parent = dst.parent().unwrap();
         let leaf = dst.file_name().unwrap();
-        let taken = self.store.own_target(parent).is_err()
+        let parent_rel = id.as_str().rsplit_once('/').map_or("", |(p, _)| p);
+        let taken = self.door().own_target(parent_rel).is_err()
             || !fs::symlink_metadata(parent).is_ok_and(|meta| meta.is_dir())
             || fs::read_dir(parent)?.flatten().any(|entry| {
                 let name = entry.file_name();
                 name == leaf || case_only(Path::new(&name), Path::new(leaf))
             });
         if !taken {
-            let checked = self.store.own_target(dst)?;
+            let checked = self.door().own_target(id.as_str())?;
             move_file_noreplace(temp, &checked)?;
             sync_move_dirs(self.store, temp, dst)?;
             let bytes = fs::read(dst)?;
@@ -500,15 +485,11 @@ impl PagePlan<'_> {
             landing.publish(true);
             return Ok(true);
         }
-        let trash = self
-            .store
-            .graph
-            .root
-            .join(crate::model::trash_file(id.as_str(), "respell").as_str());
-        let trash = self.store.own_target(&trash)?;
-        self.store.create_folder_of(&trash)?;
+        let trash_id = trash_file(id.as_str(), "respell");
+        let trash = self.door().own_target(trash_id.as_str())?;
+        self.door().create_folder_of(&trash)?;
         // Recheck before moving in case a folder became a link during creation.
-        let trash = self.store.own_target(&trash)?;
+        let trash = self.door().own_target(trash_id.as_str())?;
         move_file_noreplace(temp, &trash)?;
         sync_move_dirs(self.store, temp, &trash)?;
         Ok(false)
@@ -523,12 +504,12 @@ impl PagePlan<'_> {
         let src = self.path(&plan.src)?;
         let dst_id = plan.dst.as_ref().expect("move destination");
         let checked = self.path(dst_id)?;
-        let dst = self.store.spelled_destination(dst_id).map_err(failed)?;
+        let dst = self.door().spelled_destination(dst_id).map_err(failed)?;
         let old = plan.old.as_deref().expect("move baseline");
         let new = plan.new.as_ref().expect("move bytes");
         self.verify(&plan.src, Some(old), index)?;
         self.verify_move_destination(&plan.src, dst_id, index)?;
-        self.store.create_folder_of(&checked).map_err(failed)?;
+        self.door().create_folder_of(&checked).map_err(failed)?;
         if new.as_slice() == old {
             // Content unchanged: a guarded no-replace rename, so no copy
             // of the source is left in the trash. Undo withdraws the
@@ -564,16 +545,16 @@ impl PagePlan<'_> {
 
         // Preserve the original bytes for the same recovery affordance
         // as the old destination-first move.
-        let trash_id = crate::model::trash_file(plan.src.as_str(), "");
+        let trash_id = trash_file(plan.src.as_str(), "");
         let trash = self.write_trash_copy(&trash_id, old)?;
         undo.trash = Some(trash_id);
-        if fault(self.store, FaultPoint::MoveAfterTrashCopyIo) {
+        if fault!(self.store, MoveAfterTrashCopyIo) {
             return Err(failed(io::Error::other(
                 "injected failure after move trash copy",
             )));
         }
         self.arm_directory_sync_fault();
-        let dst = self.store.write_target(dst_id, &dst).map_err(failed)?;
+        let dst = self.door().spelled_target(dst_id).map_err(failed)?;
         let changed = |absent| match absent {
             true => io::ErrorKind::NotFound.into(),
             false => io::Error::new(
@@ -589,7 +570,7 @@ impl PagePlan<'_> {
         }
         undo.new = Some(Expected::Bytes(new.clone()));
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortAfterMoveRewrite) {
+        if fault!(self.store, AbortAfterMoveRewrite) {
             std::process::abort();
         }
         self.fault_mid_step(index)?;
@@ -615,14 +596,6 @@ pub(super) use tine_names::file_kind::case_only_paths as case_only;
 /// Tine's per-device folder for case moves in progress (GS1): never staged by
 /// git, pulled, indexed or watched as pages (`logseq/.tine-*`).
 pub(crate) const CASE_MOVE_DIR: &str = "logseq/.tine-respell";
-
-/// A case move's temporary entry for destination `dst` inside `root`.
-pub(crate) fn case_move_temporary(root: &Path, dst: &Path) -> io::Result<PathBuf> {
-    let rel = dst
-        .strip_prefix(root)
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "case move outside the graph"))?;
-    Ok(root.join(CASE_MOVE_DIR).join(rel))
-}
 
 #[cfg(test)]
 mod spelling_tests {
@@ -660,8 +633,9 @@ mod spelling_tests {
                 store.graph.ensure_write_target(&dst).is_err(),
                 "ordinary containment must stay strict"
             );
+            let src_target = store.graph.ensure_write_target(&src).unwrap();
             store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
-            tx.publish_move(&mut undo, &src, &dst).unwrap();
+            tx.publish_move(&mut undo, &src_target, &dst).unwrap();
         });
         assert_eq!(fs::read(&dst).unwrap(), b"- body\n");
         assert!(tx.listed_path(&src).unwrap().is_none());
@@ -695,8 +669,9 @@ mod spelling_tests {
         // The store's canonical root, as production passes it: on Windows the
         // tempdir path can be an 8.3 short name (`RUNNER~1`) outside the binding.
         let src = store.graph.root.join(from.as_str());
+        let src_target = store.graph.ensure_write_target(&src).unwrap();
         let dst = store.graph.root.join(to.as_str());
-        let published = tx.publish_move(&mut undo, &src, &dst);
+        let published = tx.publish_move(&mut undo, &src_target, &dst);
         assert!(
             undo.created,
             "the provider returned success from rename_replace; publish_move: {published:?}"
@@ -757,9 +732,10 @@ mod spelling_tests {
             created: false,
             moved: false,
         };
+        let src_target = store.graph.ensure_write_target(&src).unwrap();
         let result = store
             .page_plan(None)
-            .respell_through_temporary(&undo, &src, &dst);
+            .respell_through_temporary(&undo, &src_target, &dst);
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidInput);
         assert!(fs::read_dir(elsewhere).unwrap().next().is_none());
         assert_eq!(fs::read(src).unwrap(), b"- body\n");
@@ -820,7 +796,7 @@ mod spelling_tests {
             ..Default::default()
         };
         let store = Store::open(&root, options).unwrap().0;
-        store.writing().complete_case_moves();
+        crate::complete_case_moves(&store.writing());
         assert!(
             fs::read_dir(&ext).unwrap().next().is_none(),
             "nothing is written in the approved folder"
@@ -881,7 +857,7 @@ mod spelling_tests {
             let writer = store.writing();
             store.graph.hold_unhosted(spelling);
             assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
-            writer.complete_case_moves();
+            crate::complete_case_moves(&writer);
         }
         let view = store.whole_graph().unwrap();
         assert_eq!(
@@ -988,13 +964,19 @@ mod spelling_tests {
         let from = PageId::from("pages/old.md");
         {
             let writing = store.writing();
-            assert!(writing
-                .retain_spelling_inputs(&[], &[(from.clone(), Arc::from(&b"- stale\n"[..]))])
-                .is_err());
+            assert!(crate::retain_spelling_inputs(
+                &writing,
+                &[],
+                &[(from.clone(), Arc::from(&b"- stale\n"[..]))]
+            )
+            .is_err());
             assert!(!dir.path().join("logseq/.recycle").exists());
-            writing
-                .retain_spelling_inputs(&[], &[(from, Arc::from(&b"- original\n"[..]))])
-                .unwrap();
+            crate::retain_spelling_inputs(
+                &writing,
+                &[],
+                &[(from, Arc::from(&b"- original\n"[..]))],
+            )
+            .unwrap();
         }
         assert_eq!(
             fs::read(dir.path().join("pages/old.md")).unwrap(),
@@ -1127,9 +1109,10 @@ mod spelling_tests {
                 created: false,
                 moved: false,
             };
+            let src_target = store.graph.ensure_write_target(&src).unwrap();
             crate::model::write_target::with_folding_alias(&dst, &src, || {
                 store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
-                tx.publish_move(&mut undo, &src, &dst).unwrap();
+                tx.publish_move(&mut undo, &src_target, &dst).unwrap();
             });
             assert!(tx.spelling_moved(&FileId::from(source), &FileId::from(target)));
             assert_eq!(fs::read(&dst).unwrap(), b"- body\n");

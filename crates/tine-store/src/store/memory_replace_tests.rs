@@ -5,7 +5,6 @@
 //! host gives the host's bytes.
 use super::subgraph_tests::answers;
 use crate::model::memory_graph::MEMORY_ROOT;
-use crate::transaction::WriteEngine;
 use crate::{ChangeKind, FileRev, OpenOptions, Store, WatchMode, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;
@@ -382,10 +381,8 @@ fn submit_bytes_equal_the_desktop_hosts() {
         let mut dto = memory.page(&id).unwrap();
         dto.blocks[0].raw.push_str(" edited");
         dto.blocks.remove(1);
-        let (desktop, _) = store
-            .host_seam()
-            .serialize_host_input(&id.file(), &dto, Some(old.as_bytes()))
-            .unwrap();
+        let (desktop, _) =
+            crate::serialize_host_input(&store, &id.file(), &dto, Some(old.as_bytes())).unwrap();
         let rev = memory.rev().0;
         let (browser, change) = memory.submit_page(&id, &dto, true).unwrap();
         assert_eq!(
@@ -403,10 +400,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
         assert!(memory.page(&id).unwrap().blocks[0].raw.ends_with(" edited"));
         // A creation: no old text on either side.
         let fresh = PageId::from(rel.replace("pages/", "pages/New "));
-        let (desktop, _) = store
-            .host_seam()
-            .serialize_host_input(&fresh.file(), &dto, None)
-            .unwrap();
+        let (desktop, _) = crate::serialize_host_input(&store, &fresh.file(), &dto, None).unwrap();
         assert_eq!(memory.submit_page(&fresh, &dto, true).unwrap().0, desktop);
     }
     // Refusals are the host's and write nothing: a Guide DTO, a path that

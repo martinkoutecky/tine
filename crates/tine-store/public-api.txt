@@ -43,6 +43,8 @@ impl core::fmt::Debug for tine_store::host_seam::EntryIdentity
 pub fn tine_store::host_seam::EntryIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::host_seam::EntryIdentity
 pub struct tine_store::host_seam::DayProposal
+pub tine_store::host_seam::DayProposal::day: tine_names::identity::Day
+pub tine_store::host_seam::DayProposal::path: tine_names::identity::PageId
 pub struct tine_store::host_seam::HostStore<'a>(_)
 impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::admit_journal_proposal(&self, tine_names::identity::Day, &tine_names::identity::PageId) -> core::result::Result<core::option::Option<tine_store::host_seam::DayProposal>, tine_store::store::StoreError>
@@ -59,16 +61,17 @@ impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_names::identity::PageId, &[u8], &str) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8]) -> std::io::error::Result<core::option::Option<tine_core::model::PageDto>>
-impl tine_store::host_seam::HostStore<'_>
-pub fn tine_store::host_seam::HostStore<'_>::check_admission(&self, &tine_names::identity::FileId, core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>, bool) -> core::result::Result<bool, tine_store::transaction::Why>
-pub fn tine_store::host_seam::HostStore<'_>::check_creating_owner(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::host_seam::DayProposal>, core::option::Option<core::option::Option<&str>>, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::transaction::Why>
-pub fn tine_store::host_seam::HostStore<'_>::serialize_host_input(&self, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>) -> core::result::Result<(alloc::vec::Vec<u8>, tine_text::doc::Document), tine_store::transaction::Why>
 impl<'a> tine_store::host_seam::HostStore<'a>
 pub fn tine_store::host_seam::HostStore<'a>::try_writing(&self) -> core::result::Result<tine_store::host_seam::Writing<'a>, tine_store::host_seam::NoSection<'a>>
 pub fn tine_store::host_seam::HostStore<'a>::writing(&self, bool) -> tine_store::host_seam::Writing<'a>
 pub struct tine_store::host_seam::HostView(_)
+impl tine_store::host_seam::HostView
+pub fn tine_store::host_seam::HostView::advance(&mut self, tine_store::store::GraphRev)
+pub fn tine_store::host_seam::HostView::unplanned() -> Self
 impl core::clone::Clone for tine_store::host_seam::HostView
 pub fn tine_store::host_seam::HostView::clone(&self) -> tine_store::host_seam::HostView
+impl core::fmt::Debug for tine_store::host_seam::HostView
+pub fn tine_store::host_seam::HostView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::host_seam::NoSection<'s>(_)
 impl tine_store::host_seam::NoSection<'_>
 pub fn tine_store::host_seam::NoSection<'_>::panic_if_poisoned(self)
@@ -115,15 +118,15 @@ pub type tine_store::host_seam::WriteTarget::Target = std::path::Path
 pub fn tine_store::host_seam::WriteTarget::deref(&self) -> &std::path::Path
 pub struct tine_store::host_seam::Writing<'s>
 impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::asset_referenced_in(&self, &tine_store::store::WholeGraph, &str) -> std::io::error::Result<bool>
+impl tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::attach_forward(&self, alloc::boxed::Box<(dyn core::ops::function::Fn(alloc::vec::Vec<alloc::string::String>, core::option::Option<std::sync::mpsc::Sender<std::io::error::Result<()>>>) + core::marker::Send + core::marker::Sync)>, alloc::sync::Arc<tine_store::host_seam::Spellings>)
 pub fn tine_store::host_seam::Writing<'_>::confirm_held(&self, tine_names::identity::FileId, tine_store::host_seam::Stamp)
 pub fn tine_store::host_seam::Writing<'_>::release(&self, core::option::Option<&str>)
 impl tine_store::host_seam::Writing<'_>
-pub fn tine_store::host_seam::Writing<'_>::complete_case_moves(&self)
-pub fn tine_store::host_seam::Writing<'_>::respell_page(&self, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::transaction::Why>
-pub fn tine_store::host_seam::Writing<'_>::retain_spelling_inputs(&self, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::transaction::Why>
-impl tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::contain<R>(self, impl core::ops::function::FnOnce(&Self) -> R) -> R
+pub fn tine_store::host_seam::Writing<'_>::landing(&self) -> tine_store::write_door::Landing<'_>
+pub fn tine_store::host_seam::Writing<'_>::pages(&self, &[tine_names::identity::FileId]) -> tine_store::write_door::PageLocks<'_>
 pub fn tine_store::host_seam::Writing<'_>::publish_retired(&self)
 pub fn tine_store::host_seam::Writing<'_>::rev(&self) -> tine_store::store::GraphRev
 impl tine_store::host_seam::Writing<'_>
@@ -131,6 +134,9 @@ pub fn tine_store::host_seam::Writing<'_>::hold_current(&self, alloc::string::St
 pub fn tine_store::host_seam::Writing<'_>::hold_observed(&self, alloc::string::String, core::option::Option<alloc::sync::Arc<[u8]>>)
 impl tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<&tine_text::doc::Document>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
+impl<'a> tine_store::host_seam::Writing<'a>
+pub fn tine_store::host_seam::Writing<'a>::respelled(&self, &str, &tine_names::identity::PageId, &tine_names::identity::PageId) -> bool
+pub fn tine_store::host_seam::Writing<'a>::store(&self) -> &'a tine_store::store::Store
 impl core::ops::drop::Drop for tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::drop(&mut self)
 pub const tine_store::host_seam::OBSERVED_WAIT: core::time::Duration
@@ -180,7 +186,7 @@ impl core::fmt::Display for tine_store::io_error::AssetReferenced
 pub fn tine_store::io_error::AssetReferenced::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::io_error::CheckRefused
 pub tine_store::io_error::CheckRefused::file: alloc::string::String
-pub tine_store::io_error::CheckRefused::guarantee: tine_store::Guarantee
+pub tine_store::io_error::CheckRefused::guarantee: tine_store::page_save::Guarantee
 impl tine_store::io_error::CheckRefused
 pub fn tine_store::io_error::CheckRefused::error(self) -> std::io::error::Error
 pub fn tine_store::io_error::CheckRefused::of(&std::io::error::Error) -> core::option::Option<&tine_store::io_error::CheckRefused>
@@ -221,7 +227,7 @@ pub fn tine_store::io_error::config_unreadable(tine_base::io_error::IoError) -> 
 pub fn tine_store::io_error::load_error(tine_store::store::LoadError) -> std::io::error::Error
 pub fn tine_store::io_error::store_error(tine_store::store::StoreError) -> std::io::error::Error
 pub fn tine_store::io_error::tx_error(tine_store::transaction::TxOutcome) -> std::io::error::Result<alloc::vec::Vec<tine_store::transaction::StepResult>>
-pub fn tine_store::io_error::why_error(tine_store::transaction::Why) -> std::io::error::Error
+pub fn tine_store::io_error::why_error(tine_store::page_save::Why) -> std::io::error::Error
 pub mod tine_store::link_identity
 pub enum tine_store::link_identity::LinkProbe<'a>
 pub tine_store::link_identity::LinkProbe::Block
@@ -234,10 +240,60 @@ pub tine_store::link_identity::LinkProbe::Page::name: &'a str
 pub struct tine_store::link_identity::LinkInspection
 pub tine_store::link_identity::LinkInspection::identity: core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>
 pub tine_store::link_identity::LinkInspection::target_possible: bool
+pub fn tine_store::link_identity::ensure_link_identity(&tine_store::store::Store) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub mod tine_store::model
 pub const tine_store::model::PARSE_INPUT_MAX_BYTES: u64
 pub fn tine_store::model::not_utf8() -> std::io::error::Error
 pub fn tine_store::model::read_parse_open_file(&mut std::fs::File) -> std::io::error::Result<(alloc::vec::Vec<u8>, std::fs::Metadata)>
+pub mod tine_store::page_save
+pub enum tine_store::page_save::Guarantee
+pub tine_store::page_save::Guarantee::P2
+pub tine_store::page_save::Guarantee::P3
+impl core::clone::Clone for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::clone(&self) -> tine_store::page_save::Guarantee
+impl core::cmp::Eq for tine_store::page_save::Guarantee
+impl core::cmp::PartialEq for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::eq(&self, &tine_store::page_save::Guarantee) -> bool
+impl core::fmt::Debug for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::page_save::Guarantee
+impl core::marker::StructuralPartialEq for tine_store::page_save::Guarantee
+impl serde_core::ser::Serialize for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_store::page_save::Refusal
+pub tine_store::page_save::Refusal::AssetReferenced
+pub tine_store::page_save::Refusal::Closed
+pub tine_store::page_save::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
+pub tine_store::page_save::Refusal::FileTextRealization
+pub tine_store::page_save::Refusal::FileTextRealization::file: tine_names::identity::FileId
+pub tine_store::page_save::Refusal::FileTextRealization::reason: tine_text::text_trace::TraceError
+pub tine_store::page_save::Refusal::InvalidTarget(alloc::string::String)
+pub tine_store::page_save::Refusal::ModelCheck
+pub tine_store::page_save::Refusal::ModelCheck::file: tine_names::identity::FileId
+pub tine_store::page_save::Refusal::ModelCheck::guarantee: tine_store::page_save::Guarantee
+pub tine_store::page_save::Refusal::ReadOnly(alloc::string::String)
+pub tine_store::page_save::Refusal::RepeatedFile(tine_names::identity::FileId)
+pub tine_store::page_save::Refusal::TextRealization(tine_text::text_trace::TraceError)
+pub tine_store::page_save::Refusal::Twin
+pub tine_store::page_save::Refusal::Twin::existing: tine_names::identity::PageId
+pub tine_store::page_save::Refusal::Undecodable
+pub tine_store::page_save::Refusal::UnreadableOwner
+pub tine_store::page_save::Refusal::UnreadableOwner::file: tine_names::identity::FileId
+impl core::fmt::Debug for tine_store::page_save::Refusal
+pub fn tine_store::page_save::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_store::page_save::Why
+pub tine_store::page_save::Why::Conflict
+pub tine_store::page_save::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
+pub tine_store::page_save::Why::Conflict::file: tine_names::identity::FileId
+pub tine_store::page_save::Why::Failed(tine_base::io_error::IoError)
+pub tine_store::page_save::Why::Refused(tine_store::page_save::Refusal)
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
+impl core::fmt::Debug for tine_store::page_save::Why
+pub fn tine_store::page_save::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_store::page_save::config_write_failure(&tine_store::store::ConfigState) -> core::option::Option<tine_store::page_save::Why>
+pub fn tine_store::page_save::content_refusal(std::io::error::Error) -> tine_store::page_save::Why
+pub fn tine_store::page_save::page_save_target(&tine_core::model::PageDto, impl core::ops::function::FnOnce() -> bool, &tine_names::identity::FileId) -> core::result::Result<(), tine_store::page_save::Why>
 pub mod tine_store::parsed_text
 pub fn tine_store::parsed_text::admit_bytes<'a>(&'a [u8], &tine_names::identity::FileId) -> std::io::error::Result<&'a str>
 pub fn tine_store::parsed_text::area_listing(&tine_store::store::Store, tine_store::store::Area) -> std::io::error::Result<(alloc::vec::Vec<tine_store::store::FileEntry>, alloc::vec::Vec<alloc::string::String>)>
@@ -497,8 +553,8 @@ pub fn tine_store::PageRefusal::clone(&self) -> tine_store::PageRefusal
 impl core::cmp::Eq for tine_store::PageRefusal
 impl core::cmp::PartialEq for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::eq(&self, &tine_store::PageRefusal) -> bool
-impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
-pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
 impl core::fmt::Debug for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::PageRefusal
@@ -648,6 +704,7 @@ pub tine_store::store::FileMeta::mtime: core::option::Option<std::time::SystemTi
 pub struct tine_store::store::FileRev(_)
 impl tine_store::store::FileRev
 pub fn tine_store::store::FileRev::from_bytes(&[u8]) -> Self
+pub fn tine_store::store::FileRev::from_file(&std::path::Path) -> std::io::error::Result<Self>
 impl core::clone::Clone for tine_store::store::FileRev
 pub fn tine_store::store::FileRev::clone(&self) -> tine_store::store::FileRev
 impl core::cmp::Eq for tine_store::store::FileRev
@@ -725,6 +782,7 @@ pub tine_store::store::PageRead::source: tine_store::PageReadSource
 pub struct tine_store::store::PlanView(_)
 impl tine_store::PlanView
 pub fn tine_store::PlanView::latest(&self, &tine_store::store::Store) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
+pub fn tine_store::PlanView::planned_in(&self) -> tine_store::host_seam::HostView
 impl core::clone::Clone for tine_store::PlanView
 pub fn tine_store::PlanView::clone(&self) -> tine_store::PlanView
 impl core::ops::deref::Deref for tine_store::PlanView
@@ -782,8 +840,6 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
 pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_files::storage_diag::DraftAdoptionReason)
 impl tine_store::store::Store
-pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
-impl tine_store::store::Store
 pub fn tine_store::store::Store::host_seam(&self) -> tine_store::host_seam::HostStore<'_>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::journal_destination(&self, tine_names::identity::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
@@ -805,11 +861,13 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
+impl tine_store::store::Store
+pub fn tine_store::store::Store::write_door(&self) -> tine_store::write_door::Door<'_>
 impl core::ops::drop::Drop for tine_store::store::Store
 pub fn tine_store::store::Store::drop(&mut self)
 impl tine_store::transaction::WriteEngine for tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
 pub struct tine_store::store::Subscription
 impl tine_store::store::Subscription
@@ -898,17 +956,17 @@ pub tine_store::transaction::Content::Stream::source: std::fs::File
 pub enum tine_store::transaction::Guarantee
 pub tine_store::transaction::Guarantee::P2
 pub tine_store::transaction::Guarantee::P3
-impl core::clone::Clone for tine_store::Guarantee
-pub fn tine_store::Guarantee::clone(&self) -> tine_store::Guarantee
-impl core::cmp::Eq for tine_store::Guarantee
-impl core::cmp::PartialEq for tine_store::Guarantee
-pub fn tine_store::Guarantee::eq(&self, &tine_store::Guarantee) -> bool
-impl core::fmt::Debug for tine_store::Guarantee
-pub fn tine_store::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::Guarantee
-impl core::marker::StructuralPartialEq for tine_store::Guarantee
-impl serde_core::ser::Serialize for tine_store::Guarantee
-pub fn tine_store::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::clone::Clone for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::clone(&self) -> tine_store::page_save::Guarantee
+impl core::cmp::Eq for tine_store::page_save::Guarantee
+impl core::cmp::PartialEq for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::eq(&self, &tine_store::page_save::Guarantee) -> bool
+impl core::fmt::Debug for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::page_save::Guarantee
+impl core::marker::StructuralPartialEq for tine_store::page_save::Guarantee
+impl serde_core::ser::Serialize for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_store::transaction::MoveRewrite
 pub tine_store::transaction::MoveRewrite::Prepared
 pub tine_store::transaction::MoveRewrite::Prepared::format: tine_config::FileNameFormat
@@ -931,7 +989,7 @@ pub tine_store::transaction::Refusal::FileTextRealization::reason: tine_text::te
 pub tine_store::transaction::Refusal::InvalidTarget(alloc::string::String)
 pub tine_store::transaction::Refusal::ModelCheck
 pub tine_store::transaction::Refusal::ModelCheck::file: tine_names::identity::FileId
-pub tine_store::transaction::Refusal::ModelCheck::guarantee: tine_store::Guarantee
+pub tine_store::transaction::Refusal::ModelCheck::guarantee: tine_store::page_save::Guarantee
 pub tine_store::transaction::Refusal::ReadOnly(alloc::string::String)
 pub tine_store::transaction::Refusal::RepeatedFile(tine_names::identity::FileId)
 pub tine_store::transaction::Refusal::TextRealization(tine_text::text_trace::TraceError)
@@ -940,8 +998,8 @@ pub tine_store::transaction::Refusal::Twin::existing: tine_names::identity::Page
 pub tine_store::transaction::Refusal::Undecodable
 pub tine_store::transaction::Refusal::UnreadableOwner
 pub tine_store::transaction::Refusal::UnreadableOwner::file: tine_names::identity::FileId
-impl core::fmt::Debug for tine_store::Refusal
-pub fn tine_store::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Debug for tine_store::page_save::Refusal
+pub fn tine_store::page_save::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::transaction::RewriteEffect
 pub tine_store::transaction::RewriteEffect::Changes
 pub tine_store::transaction::RewriteEffect::Unchanged
@@ -997,7 +1055,7 @@ pub tine_store::transaction::TxOutcome::NotCommitted::graph_rev: tine_store::sto
 pub tine_store::transaction::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::transaction::TxOutcome::NotCommitted::rollback: tine_store::transaction::Rollback
 pub tine_store::transaction::TxOutcome::NotCommitted::step: usize
-pub tine_store::transaction::TxOutcome::NotCommitted::why: tine_store::transaction::Why
+pub tine_store::transaction::TxOutcome::NotCommitted::why: tine_store::page_save::Why
 pub tine_store::transaction::TxOutcome::PublicationIncomplete
 pub tine_store::transaction::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::transaction::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev
@@ -1009,11 +1067,11 @@ pub tine_store::transaction::Why::Conflict
 pub tine_store::transaction::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
 pub tine_store::transaction::Why::Conflict::file: tine_names::identity::FileId
 pub tine_store::transaction::Why::Failed(tine_base::io_error::IoError)
-pub tine_store::transaction::Why::Refused(tine_store::Refusal)
-impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
-pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
-impl core::fmt::Debug for tine_store::transaction::Why
-pub fn tine_store::transaction::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub tine_store::transaction::Why::Refused(tine_store::page_save::Refusal)
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
+impl core::fmt::Debug for tine_store::page_save::Why
+pub fn tine_store::page_save::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::transaction::CheckPlan
 pub tine_store::transaction::CheckPlan::days: tine_config::date::JournalFormat
 pub tine_store::transaction::CheckPlan::destination: alloc::string::String
@@ -1022,13 +1080,13 @@ pub tine_store::transaction::CheckPlan::old: core::option::Option<alloc::string:
 pub struct tine_store::transaction::OneChange<'a>(_)
 impl tine_store::transaction::OneChange<'_>
 pub fn tine_store::transaction::OneChange<'_>::commit(self) -> tine_store::transaction::TxOutcome
-pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
+pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::page_save::Why>
 pub struct tine_store::transaction::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_store::RenameCheck)
 pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
-pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
+pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::page_save::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
 pub fn tine_store::transaction::PagePlan<'a>::create(&mut self, &tine_names::identity::FileId, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
@@ -1068,12 +1126,177 @@ pub fn tine_store::transaction::Transaction<'a>::replace(self, &tine_names::iden
 pub fn tine_store::transaction::Transaction<'a>::trash(self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> tine_store::transaction::OneChange<'a>
 pub trait tine_store::transaction::WriteEngine
 pub fn tine_store::transaction::WriteEngine::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::transaction::WriteEngine::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::transaction::WriteEngine::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::transaction::WriteEngine::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
 impl tine_store::transaction::WriteEngine for tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
+pub fn tine_store::transaction::check_admission(&tine_store::store::Store, &tine_names::identity::FileId, core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>, bool) -> core::result::Result<bool, tine_store::page_save::Why>
+pub fn tine_store::transaction::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::host_seam::DayProposal>, core::option::Option<core::option::Option<&str>>, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
+pub fn tine_store::transaction::complete_case_moves(&tine_store::host_seam::Writing<'_>)
+pub fn tine_store::transaction::respell_page(&tine_store::host_seam::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
+pub fn tine_store::transaction::retain_spelling_inputs(&tine_store::host_seam::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>
+pub fn tine_store::transaction::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>) -> core::result::Result<(alloc::vec::Vec<u8>, tine_text::doc::Document), tine_store::page_save::Why>
+pub mod tine_store::write_door
+pub enum tine_store::write_door::DayPath
+pub tine_store::write_door::DayPath::File(tine_names::identity::PageId)
+pub tine_store::write_door::DayPath::Proposed(tine_names::identity::PageId)
+pub tine_store::write_door::DayPath::Unavailable
+pub enum tine_store::write_door::Guarantee
+pub tine_store::write_door::Guarantee::P2
+pub tine_store::write_door::Guarantee::P3
+impl core::clone::Clone for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::clone(&self) -> tine_store::page_save::Guarantee
+impl core::cmp::Eq for tine_store::page_save::Guarantee
+impl core::cmp::PartialEq for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::eq(&self, &tine_store::page_save::Guarantee) -> bool
+impl core::fmt::Debug for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::page_save::Guarantee
+impl core::marker::StructuralPartialEq for tine_store::page_save::Guarantee
+impl serde_core::ser::Serialize for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_store::write_door::Refusal
+pub tine_store::write_door::Refusal::AssetReferenced
+pub tine_store::write_door::Refusal::Closed
+pub tine_store::write_door::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
+pub tine_store::write_door::Refusal::FileTextRealization
+pub tine_store::write_door::Refusal::FileTextRealization::file: tine_names::identity::FileId
+pub tine_store::write_door::Refusal::FileTextRealization::reason: tine_text::text_trace::TraceError
+pub tine_store::write_door::Refusal::InvalidTarget(alloc::string::String)
+pub tine_store::write_door::Refusal::ModelCheck
+pub tine_store::write_door::Refusal::ModelCheck::file: tine_names::identity::FileId
+pub tine_store::write_door::Refusal::ModelCheck::guarantee: tine_store::page_save::Guarantee
+pub tine_store::write_door::Refusal::ReadOnly(alloc::string::String)
+pub tine_store::write_door::Refusal::RepeatedFile(tine_names::identity::FileId)
+pub tine_store::write_door::Refusal::TextRealization(tine_text::text_trace::TraceError)
+pub tine_store::write_door::Refusal::Twin
+pub tine_store::write_door::Refusal::Twin::existing: tine_names::identity::PageId
+pub tine_store::write_door::Refusal::Undecodable
+pub tine_store::write_door::Refusal::UnreadableOwner
+pub tine_store::write_door::Refusal::UnreadableOwner::file: tine_names::identity::FileId
+impl core::fmt::Debug for tine_store::page_save::Refusal
+pub fn tine_store::page_save::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_store::write_door::Why
+pub tine_store::write_door::Why::Conflict
+pub tine_store::write_door::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
+pub tine_store::write_door::Why::Conflict::file: tine_names::identity::FileId
+pub tine_store::write_door::Why::Failed(tine_base::io_error::IoError)
+pub tine_store::write_door::Why::Refused(tine_store::page_save::Refusal)
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
+impl core::fmt::Debug for tine_store::page_save::Why
+pub fn tine_store::page_save::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_store::write_door::Withdrawal
+pub tine_store::write_door::Withdrawal::Exact(tine_names::identity::FileId)
+pub tine_store::write_door::Withdrawal::ExternalLive
+pub tine_store::write_door::Withdrawal::ExternalRecovery(tine_names::identity::FileId)
+pub tine_store::write_door::Withdrawal::Missing
+pub struct tine_store::write_door::Door<'a>(_)
+impl<'a> tine_store::write_door::Door<'a>
+pub fn tine_store::write_door::Door<'a>::check_root(self) -> std::io::error::Result<()>
+pub fn tine_store::write_door::Door<'a>::claimant(self, &str, tine_names::identity::PageKind, bool) -> core::option::Option<tine_names::identity::FileId>
+pub fn tine_store::write_door::Door<'a>::claimed_entry(self, &tine_names::identity::FileId, core::option::Option<&str>) -> core::option::Option<tine_names::identity::PageEntry>
+pub fn tine_store::write_door::Door<'a>::count_case_move(self, bool)
+pub fn tine_store::write_door::Door<'a>::create_folder_of(self, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
+pub fn tine_store::write_door::Door<'a>::day_owner(self, tine_names::identity::Day) -> core::result::Result<tine_store::write_door::DayPath, tine_store::store::StoreError>
+pub fn tine_store::write_door::Door<'a>::held_claimant(self, &tine_names::identity::PageEntry, core::option::Option<&tine_names::identity::FileId>) -> core::option::Option<tine_names::identity::FileId>
+pub fn tine_store::write_door::Door<'a>::is_closed(self) -> bool
+pub fn tine_store::write_door::Door<'a>::occupant_at(self, &tine_names::identity::FileId) -> std::io::error::Result<core::option::Option<tine_names::identity::FileId>>
+pub fn tine_store::write_door::Door<'a>::own_target(self, &str) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
+pub fn tine_store::write_door::Door<'a>::page_entry(self, &tine_names::identity::FileId, core::option::Option<&str>) -> core::option::Option<tine_names::identity::PageEntry>
+pub fn tine_store::write_door::Door<'a>::path(self, &str) -> std::path::PathBuf
+pub fn tine_store::write_door::Door<'a>::recheck_target(self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
+pub fn tine_store::write_door::Door<'a>::record_save(self, tine_store::write_door::SaveTiming, bool)
+pub fn tine_store::write_door::Door<'a>::require_layout(self, &tine_config::Config) -> std::io::error::Result<()>
+pub fn tine_store::write_door::Door<'a>::respelled_target(self, &tine_names::identity::FileId) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
+pub fn tine_store::write_door::Door<'a>::rev(self) -> tine_store::store::GraphRev
+pub fn tine_store::write_door::Door<'a>::section(self) -> tine_store::host_seam::Writing<'a>
+pub fn tine_store::write_door::Door<'a>::section_by(self, std::time::Instant) -> core::option::Option<tine_store::host_seam::Writing<'a>>
+pub fn tine_store::write_door::Door<'a>::serialize_page(self, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_text::doc::Document), tine_store::page_save::Why>
+pub fn tine_store::write_door::Door<'a>::spelled_destination(self, &tine_names::identity::FileId) -> std::io::error::Result<std::path::PathBuf>
+pub fn tine_store::write_door::Door<'a>::spelled_target(self, &tine_names::identity::FileId) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
+pub fn tine_store::write_door::Door<'a>::target(self, &tine_names::identity::FileId) -> core::result::Result<tine_store::host_seam::WriteTarget, tine_store::store::StoreError>
+pub fn tine_store::write_door::Door<'a>::temp_target(self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget, &str) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
+pub fn tine_store::write_door::Door<'a>::unreadable_owner(self, &tine_names::identity::FileId, impl core::ops::function::FnOnce() -> alloc::vec::Vec<alloc::string::String>) -> core::option::Option<tine_names::identity::FileId>
+pub fn tine_store::write_door::Door<'a>::view_current(self, &tine_store::host_seam::HostView) -> bool
+pub fn tine_store::write_door::Door<'a>::warm_asset_refs(self)
+pub fn tine_store::write_door::Door<'a>::withdraw_exact(self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget, &[u8], &str) -> std::io::error::Result<tine_store::write_door::Withdrawal>
+pub fn tine_store::write_door::Door<'a>::withdraw_matching_file(self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget, &tine_store::host_seam::WriteTarget, &str) -> std::io::error::Result<tine_store::write_door::Withdrawal>
+impl<'a> core::clone::Clone for tine_store::write_door::Door<'a>
+pub fn tine_store::write_door::Door<'a>::clone(&self) -> tine_store::write_door::Door<'a>
+impl<'a> core::marker::Copy for tine_store::write_door::Door<'a>
+pub struct tine_store::write_door::Landing<'s>
+impl<'s> tine_store::write_door::Landing<'s>
+pub fn tine_store::write_door::Landing<'s>::forget_index(&self)
+pub fn tine_store::write_door::Landing<'s>::moved_paths(&mut self, &'s [&'s tine_names::identity::FileId])
+pub fn tine_store::write_door::Landing<'s>::observed(&mut self, &tine_names::identity::FileId, &std::path::Path, bool, core::option::Option<&[u8]>, core::option::Option<&[u8]>, tine_store::store::Origin)
+pub fn tine_store::write_door::Landing<'s>::publish(self, bool) -> (tine_store::store::GraphRev, core::option::Option<tine_store::store::Change>)
+pub fn tine_store::write_door::Landing<'s>::stamped(&mut self, &tine_names::identity::FileId, tine_store::host_seam::Stamp)
+pub struct tine_store::write_door::PageLocks<'w>
+impl tine_store::write_door::PageLocks<'_>
+pub fn tine_store::write_door::PageLocks<'_>::lock(&self) -> impl core::marker::Sized + '_
+pub fn tine_store::write_door::PageLocks<'_>::lock_by(&self, std::time::Instant) -> core::option::Option<impl core::marker::Sized + '_>
+pub struct tine_store::write_door::SaveTiming
+impl tine_store::write_door::SaveTiming
+pub fn tine_store::write_door::SaveTiming::publication_waited(&mut self)
+pub fn tine_store::write_door::SaveTiming::start(usize) -> Self
+pub fn tine_store::write_door::SaveTiming::writer_acquired(&mut self)
+pub struct tine_store::write_door::WriteTarget
+impl tine_store::host_seam::WriteTarget
+pub fn tine_store::host_seam::WriteTarget::bound(&self) -> &std::path::Path
+pub fn tine_store::host_seam::WriteTarget::into_path(self) -> std::path::PathBuf
+impl core::clone::Clone for tine_store::host_seam::WriteTarget
+pub fn tine_store::host_seam::WriteTarget::clone(&self) -> tine_store::host_seam::WriteTarget
+impl core::convert::AsRef<std::path::Path> for tine_store::host_seam::WriteTarget
+pub fn tine_store::host_seam::WriteTarget::as_ref(&self) -> &std::path::Path
+impl core::fmt::Debug for tine_store::host_seam::WriteTarget
+pub fn tine_store::host_seam::WriteTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::deref::Deref for tine_store::host_seam::WriteTarget
+pub type tine_store::host_seam::WriteTarget::Target = std::path::Path
+pub fn tine_store::host_seam::WriteTarget::deref(&self) -> &std::path::Path
+pub struct tine_store::write_door::Writing<'s>
+impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::asset_referenced_in(&self, &tine_store::store::WholeGraph, &str) -> std::io::error::Result<bool>
+impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::attach_forward(&self, alloc::boxed::Box<(dyn core::ops::function::Fn(alloc::vec::Vec<alloc::string::String>, core::option::Option<std::sync::mpsc::Sender<std::io::error::Result<()>>>) + core::marker::Send + core::marker::Sync)>, alloc::sync::Arc<tine_store::host_seam::Spellings>)
+pub fn tine_store::host_seam::Writing<'_>::confirm_held(&self, tine_names::identity::FileId, tine_store::host_seam::Stamp)
+pub fn tine_store::host_seam::Writing<'_>::release(&self, core::option::Option<&str>)
+impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::contain<R>(self, impl core::ops::function::FnOnce(&Self) -> R) -> R
+pub fn tine_store::host_seam::Writing<'_>::landing(&self) -> tine_store::write_door::Landing<'_>
+pub fn tine_store::host_seam::Writing<'_>::pages(&self, &[tine_names::identity::FileId]) -> tine_store::write_door::PageLocks<'_>
+pub fn tine_store::host_seam::Writing<'_>::publish_retired(&self)
+pub fn tine_store::host_seam::Writing<'_>::rev(&self) -> tine_store::store::GraphRev
+impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::hold_current(&self, alloc::string::String)
+pub fn tine_store::host_seam::Writing<'_>::hold_observed(&self, alloc::string::String, core::option::Option<alloc::sync::Arc<[u8]>>)
+impl tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<&tine_text::doc::Document>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
+impl<'a> tine_store::host_seam::Writing<'a>
+pub fn tine_store::host_seam::Writing<'a>::respelled(&self, &str, &tine_names::identity::PageId, &tine_names::identity::PageId) -> bool
+pub fn tine_store::host_seam::Writing<'a>::store(&self) -> &'a tine_store::store::Store
+impl core::ops::drop::Drop for tine_store::host_seam::Writing<'_>
+pub fn tine_store::host_seam::Writing<'_>::drop(&mut self)
+pub const tine_store::write_door::TRASH_REL: &str
+pub fn tine_store::write_door::atomic_copy_file_new(&mut std::fs::File, &tine_store::host_seam::WriteTarget, u64) -> std::io::error::Result<()>
+pub fn tine_store::write_door::atomic_copy_new(&std::path::Path, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
+pub fn tine_store::write_door::atomic_write(&tine_store::host_seam::WriteTarget, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::write_door::atomic_write_new(&tine_store::host_seam::WriteTarget, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::write_door::config_write_failure(&tine_store::store::ConfigState) -> core::option::Option<tine_store::page_save::Why>
+pub fn tine_store::write_door::content_refusal(std::io::error::Error) -> tine_store::page_save::Why
+pub fn tine_store::write_door::is_trash_rel(&str) -> bool
+pub fn tine_store::write_door::move_file_noreplace(&std::path::Path, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
+pub fn tine_store::write_door::page_save_target(&tine_core::model::PageDto, impl core::ops::function::FnOnce() -> bool, &tine_names::identity::FileId) -> core::result::Result<(), tine_store::page_save::Why>
+pub fn tine_store::write_door::read_parse_bytes_observed(&std::path::Path) -> std::io::error::Result<(alloc::vec::Vec<u8>, std::fs::Metadata)>
+pub fn tine_store::write_door::remove_graph_dir(&tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
+pub fn tine_store::write_door::remove_graph_file(&tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
+pub fn tine_store::write_door::replace_if(&tine_store::host_seam::WriteTarget, &[u8], &[u8], impl core::ops::function::FnOnce() -> std::io::error::Result<()>, impl core::ops::function::FnOnce(bool) -> std::io::error::Error) -> std::io::error::Result<()>
+pub fn tine_store::write_door::trash_file(&str, &str) -> tine_names::identity::FileId
+pub fn tine_store::write_door::trash_stamp() -> alloc::string::String
+pub fn tine_store::write_door::unchanged_save(&std::path::Path, core::option::Option<&str>, &str, (tine_text::doc::Document, tine_text::doc::SerializeOpts)) -> std::io::error::Result<alloc::string::String>
+pub fn tine_store::write_door::validate_parse_bytes_for_path(&[u8], &std::path::Path) -> std::io::error::Result<()>
 pub enum tine_store::Area
 pub tine_store::Area::Assets
 pub tine_store::Area::Graph
@@ -1147,17 +1370,17 @@ pub tine_store::FacetPolicy::CompletionValues(alloc::string::String)
 pub enum tine_store::Guarantee
 pub tine_store::Guarantee::P2
 pub tine_store::Guarantee::P3
-impl core::clone::Clone for tine_store::Guarantee
-pub fn tine_store::Guarantee::clone(&self) -> tine_store::Guarantee
-impl core::cmp::Eq for tine_store::Guarantee
-impl core::cmp::PartialEq for tine_store::Guarantee
-pub fn tine_store::Guarantee::eq(&self, &tine_store::Guarantee) -> bool
-impl core::fmt::Debug for tine_store::Guarantee
-pub fn tine_store::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_store::Guarantee
-impl core::marker::StructuralPartialEq for tine_store::Guarantee
-impl serde_core::ser::Serialize for tine_store::Guarantee
-pub fn tine_store::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::clone::Clone for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::clone(&self) -> tine_store::page_save::Guarantee
+impl core::cmp::Eq for tine_store::page_save::Guarantee
+impl core::cmp::PartialEq for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::eq(&self, &tine_store::page_save::Guarantee) -> bool
+impl core::fmt::Debug for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::page_save::Guarantee
+impl core::marker::StructuralPartialEq for tine_store::page_save::Guarantee
+impl serde_core::ser::Serialize for tine_store::page_save::Guarantee
+pub fn tine_store::page_save::Guarantee::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_store::HostEffect
 pub tine_store::HostEffect::Delete
 pub tine_store::HostEffect::Write(alloc::sync::Arc<[u8]>)
@@ -1327,8 +1550,8 @@ pub fn tine_store::PageRefusal::clone(&self) -> tine_store::PageRefusal
 impl core::cmp::Eq for tine_store::PageRefusal
 impl core::cmp::PartialEq for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::eq(&self, &tine_store::PageRefusal) -> bool
-impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
-pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
 impl core::fmt::Debug for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::PageRefusal
@@ -1400,7 +1623,7 @@ pub tine_store::Refusal::FileTextRealization::reason: tine_text::text_trace::Tra
 pub tine_store::Refusal::InvalidTarget(alloc::string::String)
 pub tine_store::Refusal::ModelCheck
 pub tine_store::Refusal::ModelCheck::file: tine_names::identity::FileId
-pub tine_store::Refusal::ModelCheck::guarantee: tine_store::Guarantee
+pub tine_store::Refusal::ModelCheck::guarantee: tine_store::page_save::Guarantee
 pub tine_store::Refusal::ReadOnly(alloc::string::String)
 pub tine_store::Refusal::RepeatedFile(tine_names::identity::FileId)
 pub tine_store::Refusal::TextRealization(tine_text::text_trace::TraceError)
@@ -1409,8 +1632,8 @@ pub tine_store::Refusal::Twin::existing: tine_names::identity::PageId
 pub tine_store::Refusal::Undecodable
 pub tine_store::Refusal::UnreadableOwner
 pub tine_store::Refusal::UnreadableOwner::file: tine_names::identity::FileId
-impl core::fmt::Debug for tine_store::Refusal
-pub fn tine_store::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Debug for tine_store::page_save::Refusal
+pub fn tine_store::page_save::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::RewriteEffect
 pub tine_store::RewriteEffect::Changes
 pub tine_store::RewriteEffect::Unchanged
@@ -1519,7 +1742,7 @@ pub tine_store::TxOutcome::NotCommitted::graph_rev: tine_store::store::GraphRev
 pub tine_store::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::TxOutcome::NotCommitted::rollback: tine_store::transaction::Rollback
 pub tine_store::TxOutcome::NotCommitted::step: usize
-pub tine_store::TxOutcome::NotCommitted::why: tine_store::transaction::Why
+pub tine_store::TxOutcome::NotCommitted::why: tine_store::page_save::Why
 pub tine_store::TxOutcome::PublicationIncomplete
 pub tine_store::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev
@@ -1545,11 +1768,11 @@ pub tine_store::Why::Conflict
 pub tine_store::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
 pub tine_store::Why::Conflict::file: tine_names::identity::FileId
 pub tine_store::Why::Failed(tine_base::io_error::IoError)
-pub tine_store::Why::Refused(tine_store::Refusal)
-impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
-pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
-impl core::fmt::Debug for tine_store::transaction::Why
-pub fn tine_store::transaction::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub tine_store::Why::Refused(tine_store::page_save::Refusal)
+impl core::convert::From<tine_store::page_save::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::page_save::Why) -> Self
+impl core::fmt::Debug for tine_store::page_save::Why
+pub fn tine_store::page_save::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::BoundDirectory
 impl tine_store::BoundDirectory
 pub fn tine_store::BoundDirectory::binding(&self) -> &tine_files::root_binding::RootBinding
@@ -1618,6 +1841,7 @@ pub tine_store::FileMeta::mtime: core::option::Option<std::time::SystemTime>
 pub struct tine_store::FileRev(_)
 impl tine_store::store::FileRev
 pub fn tine_store::store::FileRev::from_bytes(&[u8]) -> Self
+pub fn tine_store::store::FileRev::from_file(&std::path::Path) -> std::io::error::Result<Self>
 impl core::clone::Clone for tine_store::store::FileRev
 pub fn tine_store::store::FileRev::clone(&self) -> tine_store::store::FileRev
 impl core::cmp::Eq for tine_store::store::FileRev
@@ -1706,7 +1930,7 @@ pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
 pub struct tine_store::OneChange<'a>(_)
 impl tine_store::transaction::OneChange<'_>
 pub fn tine_store::transaction::OneChange<'_>::commit(self) -> tine_store::transaction::TxOutcome
-pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
+pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::page_save::Why>
 pub struct tine_store::OpenOptions
 pub tine_store::OpenOptions::approved_external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::OpenOptions::launch_checkpoint: core::option::Option<std::path::PathBuf>
@@ -1718,7 +1942,7 @@ impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_store::RenameCheck)
 pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
-pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
+pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::page_save::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
 pub fn tine_store::transaction::PagePlan<'a>::create(&mut self, &tine_names::identity::FileId, tine_store::transaction::Content) -> &mut Self
 pub fn tine_store::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
@@ -1737,6 +1961,7 @@ pub tine_store::PageRead::source: tine_store::PageReadSource
 pub struct tine_store::PlanView(_)
 impl tine_store::PlanView
 pub fn tine_store::PlanView::latest(&self, &tine_store::store::Store) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
+pub fn tine_store::PlanView::planned_in(&self) -> tine_store::host_seam::HostView
 impl core::clone::Clone for tine_store::PlanView
 pub fn tine_store::PlanView::clone(&self) -> tine_store::PlanView
 impl core::ops::deref::Deref for tine_store::PlanView
@@ -1849,8 +2074,6 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
 pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_files::storage_diag::DraftAdoptionReason)
 impl tine_store::store::Store
-pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
-impl tine_store::store::Store
 pub fn tine_store::store::Store::host_seam(&self) -> tine_store::host_seam::HostStore<'_>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::journal_destination(&self, tine_names::identity::Day, tine_store::store::DayDepth) -> core::result::Result<tine_store::store::DayDestination, tine_store::store::StoreError>
@@ -1872,11 +2095,13 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
+impl tine_store::store::Store
+pub fn tine_store::store::Store::write_door(&self) -> tine_store::write_door::Door<'_>
 impl core::ops::drop::Drop for tine_store::store::Store
 pub fn tine_store::store::Store::drop(&mut self)
 impl tine_store::transaction::WriteEngine for tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
 pub struct tine_store::Subscription
 impl tine_store::store::Subscription
@@ -1967,11 +2192,17 @@ pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGr
 pub const tine_store::PARSE_INPUT_MAX_BYTES: u64
 pub trait tine_store::WriteEngine
 pub fn tine_store::WriteEngine::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::WriteEngine::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::WriteEngine::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::WriteEngine::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
 impl tine_store::transaction::WriteEngine for tine_store::store::Store
 pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::PagePlan<'_>
-pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::transaction::Why>
+pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_store::transaction::Transaction<'_>
+pub fn tine_store::check_admission(&tine_store::store::Store, &tine_names::identity::FileId, core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>, bool) -> core::result::Result<bool, tine_store::page_save::Why>
+pub fn tine_store::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::host_seam::DayProposal>, core::option::Option<core::option::Option<&str>>, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
+pub fn tine_store::complete_case_moves(&tine_store::host_seam::Writing<'_>)
 pub fn tine_store::not_utf8() -> std::io::error::Error
 pub fn tine_store::query_rename_macros() -> &'static dyn tine_names::rename::query::QueryMacros
+pub fn tine_store::respell_page(&tine_store::host_seam::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
+pub fn tine_store::retain_spelling_inputs(&tine_store::host_seam::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>
+pub fn tine_store::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>) -> core::result::Result<(alloc::vec::Vec<u8>, tine_text::doc::Document), tine_store::page_save::Why>

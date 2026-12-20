@@ -67,7 +67,8 @@ impl ProductionIo {
         let source = rule
             .and_then(|rule| rule.source.as_ref())
             .or(source.as_ref());
-        match store.host_seam().check_creating_owner(
+        match tine_store::check_creating_owner(
+            &store,
             &spelling,
             bytes.as_deref(),
             self.day_proposals.get(page),

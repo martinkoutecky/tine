@@ -10,7 +10,7 @@ type Landed = (FileId, ChangeKind, Option<FileRev>);
 
 /// One write section's files on their way into the index.
 #[must_use = "a landing that is not published leaves rows ahead of the snapshot"]
-pub(crate) struct Landing<'s> {
+pub struct Landing<'s> {
     store: &'s Store,
     mark: ModelMark,
     own: Vec<Landed>,
@@ -129,20 +129,28 @@ impl Writing<'_> {
 }
 
 impl<'s> Landing<'s> {
-    /// The rename endpoints for the generation's cold-build ledger. O(1).
-    pub(crate) fn moved_paths(&mut self, paths: &'s [&'s FileId]) {
+    /// Forget what the index derived from files: the engine changed the disk
+    /// and could not hand the index what it left there, so the next question
+    /// reads the files again. Only a landing can ask it, and only a write
+    /// section starts a landing (D-20261210-CN4 option A).
+    pub fn forget_index(&self) {
+        self.store.graph.invalidate_cache()
+    }
+
+    /// The rename endpoints for the snapshot's cold-build ledger. O(1).
+    pub fn moved_paths(&mut self, paths: &'s [&'s FileId]) {
         self.move_paths = Some(paths);
     }
 
     /// The stamp taken before the read of `id`'s final bytes. O(1).
-    pub(crate) fn stamped(&mut self, id: &FileId, stamp: Stamp) {
+    pub fn stamped(&mut self, id: &FileId, stamp: Stamp) {
         self.observations.stamps.insert(id.clone(), stamp);
     }
 
     /// A writer's final reading of one file it planned: the bytes before its
     /// writes and the bytes there now (equal: unchanged), and whose the final
     /// bytes are. At most one page parse.
-    pub(crate) fn observed(
+    pub fn observed(
         &mut self,
         id: &FileId,
         path: &Path,
@@ -189,10 +197,10 @@ impl<'s> Landing<'s> {
         }
     }
 
-    /// Publish: the generation moves once if no row moved it, then the own
+    /// Publish: the snapshot advances once if no row advanced it, then the own
     /// files' change, then the outside files'. One snapshot each.
     /// `always_own`: publish the own change also when it names no file.
-    pub(crate) fn publish(self, always_own: bool) -> (GraphRev, Option<Change>) {
+    pub fn publish(self, always_own: bool) -> (GraphRev, Option<Change>) {
         let Self {
             store,
             mark,

@@ -147,7 +147,7 @@ impl Writing<'_> {
     /// [`tine_names::asset_refs::is_live`] compares it. Cost O(log A) on
     /// the view's asset index plus the set-aside files' bytes; the index is
     /// built here only if no earlier reader warmed it.
-    pub(crate) fn asset_referenced_in(&self, view: &WholeGraph, name: &str) -> io::Result<bool> {
+    pub fn asset_referenced_in(&self, view: &WholeGraph, name: &str) -> io::Result<bool> {
         let set_aside = self.store.set_aside_asset_refs(view)?;
         Ok(tine_names::asset_refs::is_live(name, |name| {
             set_aside.contains(name) || view.graph.asset_refs().references(name)

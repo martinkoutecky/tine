@@ -461,7 +461,7 @@ pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSo
 mod scan_entry;
 pub(crate) mod snapshot;
 use snapshot::PublishedObservations;
-mod apply;
+pub(crate) mod apply;
 pub(crate) use apply::Landing;
 pub(crate) mod writing;
 pub(crate) use writing::Writing;
@@ -2367,7 +2367,8 @@ impl FileRev {
         Self(format!("{:016x}", tine_base::hash::fnv1a64(bytes)))
     }
 
-    pub(crate) fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
+    /// The revision of the bytes the file at `path` holds now. One full read.
+    pub fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
         let mut file = File::open(path)?;
         #[cfg(feature = "test-faults")]
         if tine_names::file_kind::is_graph_text_path(path) {

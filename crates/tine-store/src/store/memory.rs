@@ -333,18 +333,17 @@ impl WholeGraph {
             return Err(PageRefusal::NotAdmitted);
         }
         MemoryGraph::editable(&mut self.memory).map_err(failed)?;
-        if let Some(why) = crate::transaction::config_write_failure(self.config()) {
+        if let Some(why) = crate::page_save::config_write_failure(self.config()) {
             return Err(why.into());
         }
         let file = id.file();
         let is_page = || self.validated_page(id).is_ok();
-        crate::transaction::page_save_target(dto, is_page, &file)?;
+        crate::page_save::page_save_target(dto, is_page, &file)?;
         let graph: &Graph = MemoryGraph::editable(&mut self.memory).map_err(failed)?;
         let path = graph.root.join(id.as_str());
         let old = graph.memory_bytes(&path).map_err(failed)?;
         let old = old.as_deref().map(Vec::as_slice);
-        let (bytes, document) =
-            crate::transaction::serialize_page_at(graph, &path, dto, old, false)?;
+        let (bytes, document) = crate::page_save::serialize_page_at(graph, &path, dto, old, false)?;
         let change = vec![(id.as_str().to_owned(), Some(bytes.clone()), Some(document))];
         let change = self.replace_prepared(change).map_err(failed)?;
         Ok((bytes, change))

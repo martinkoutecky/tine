@@ -18,17 +18,27 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::io_error::IoError;
 
-use crate::store::faults::{fault, FaultPoint};
+/// Whether the test fault `$point` of `$store` is armed (and disarm it). Outside
+/// `test-faults` no fault point exists: false, and the point is not compiled.
+macro_rules! fault {
+    ($store:expr, $point:ident $(($arg:expr))?) => {{
+        #[cfg(any(test, feature = "test-faults"))]
+        let armed = $store.write_door().fault($crate::write_door::FaultPoint::$point $(($arg))?);
+        #[cfg(not(any(test, feature = "test-faults")))]
+        let armed = { $(let _ = $arg;)? let _ = $store; false };
+        armed
+    }};
+}
 
 pub(crate) mod host_op;
 mod io_helpers;
 mod model_check;
-pub use model_check::{CheckPlan, Guarantee, RenameCheck};
+pub use model_check::{CheckPlan, RenameCheck};
 mod move_file;
+pub use move_file::{complete_case_moves, respell_page, retain_spelling_inputs};
 mod plan;
 mod preflight;
-pub(crate) use preflight::{page_save_target, serialize_page_at};
-pub(crate) use read_checks::config_write_failure;
+pub use preflight::{check_admission, check_creating_owner, serialize_host_input};
 mod prepared;
 #[cfg(test)]
 mod prepared_move_tests;
@@ -40,8 +50,8 @@ mod publication;
 mod read_checks;
 pub(crate) mod validation;
 use io_helpers::{
-    collision, content_refusal, directory_read_error, disk_rev, failed, failed_trash_dir,
-    publication_path_error, sync_move_dirs,
+    collision, directory_read_error, disk_rev, failed, failed_trash_dir, publication_path_error,
+    sync_move_dirs,
 };
 use std::fs::{self, File};
 use std::io::{self, Seek, SeekFrom};
@@ -54,11 +64,15 @@ use validation::{
 use tine_core::model::PageDto;
 use tine_text::doc::Document;
 
-use crate::model::{
-    atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
-    remove_graph_file, replace_if, trash_stamp, Withdrawal, WriteTarget,
+#[cfg(test)]
+use crate::write_door::FaultPoint;
+use crate::write_door::{
+    atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, content_refusal,
+    move_file_noreplace, remove_graph_file, replace_if, trash_file, trash_stamp, Door, Withdrawal,
+    WriteTarget, Writing,
 };
-use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError, Writing};
+pub use crate::write_door::{Guarantee, Refusal, Why};
+use crate::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
 
 /// Content staged for a new file. Streams are bounded while being copied.
@@ -207,26 +221,6 @@ pub enum StepResult {
         /// Revision at the destination.
         rev: FileRev,
     },
-}
-
-mod refusal;
-pub use refusal::Refusal;
-
-/// Reason a transaction did not commit.
-#[derive(Debug)]
-pub enum Why {
-    /// An expected revision did not match the disk state. `disk: None` means
-    /// the file disappeared; do not recreate it without a new user decision.
-    Conflict {
-        /// File whose guard failed.
-        file: FileId,
-        /// Current revision, or `None` if absent.
-        disk: Option<FileRev>,
-    },
-    /// A step was refused by policy or validation.
-    Refused(Refusal),
-    /// An I/O operation failed.
-    Failed(IoError),
 }
 
 /// Disk differences left after an unsuccessful transaction's undo.
@@ -394,14 +388,13 @@ struct Prepared {
     new: Option<Vec<u8>>,
     opaque_rev: Option<FileRev>,
     /// A page save's new bytes as the serializer parsed them (its round-trip
-    /// parse), with the path serialization validated, which `PagePlan::plan`
-    /// hands its caller (`HostOp::saved`) without resolving the path again.
-    parsed: Option<(PathBuf, tine_text::doc::Document)>,
+    /// parse), which `PagePlan::plan` hands its caller (`HostOp::saved`).
+    parsed: Option<tine_text::doc::Document>,
 }
 
 enum Expected {
     Bytes(Vec<u8>),
-    File(PathBuf),
+    File(WriteTarget),
 }
 
 enum UndoKind {
@@ -466,7 +459,7 @@ pub struct PagePlan<'a> {
     spelling_entries:
         std::cell::RefCell<BTreeMap<PathBuf, BTreeMap<std::ffi::OsString, std::ffi::OsString>>>,
     /// The planning context [`Self::expect_view`] requires at commit.
-    view: Option<(crate::GraphRev, std::sync::Arc<tine_config::Config>)>,
+    view: crate::host_seam::HostView,
 }
 
 /// Expectations for one guarded non-page change. Adding the change consumes
@@ -508,13 +501,13 @@ impl WriteEngine for Store {
             steps: Vec::new(),
             kinds: kind.into_iter().collect(),
             spelling_entries: Default::default(),
-            view: None,
+            view: crate::host_seam::HostView::unplanned(),
         }
     }
 
     fn stage_marker_copy(&self, file: &FileId, old: &[u8]) -> Result<FileId, crate::Why> {
         #[cfg(any(test, feature = "test-faults"))]
-        crate::store::pause_at_hook(&self.marker_copy_pause);
+        self.write_door().pause_marker_copy();
         self.page_plan(None).stage_marker_file(file, old)
     }
 }
@@ -597,7 +590,7 @@ impl OneChange<'_> {
     pub fn validate(&mut self) -> Result<(), Why> {
         let plan = &mut self.0;
         plan.await_reference_publication();
-        let writing = plan.store.writing();
+        let writing = plan.door().section();
         let names = plan.preflight_names(&writing).map_err(|(_, why)| why)?;
         let pages = writing.pages(&names);
         let _guards = pages.lock();
@@ -616,6 +609,11 @@ enum ClaimStage {
 }
 
 impl<'a> PagePlan<'a> {
+    /// The door into this plan's store.
+    fn door(&self) -> Door<'a> {
+        self.store.write_door()
+    }
+
     /// Queue a guarded page save. `CreateNew` requires absence; `Existing`
     /// compares the current raw-byte revision. A Guide DTO is refused as
     /// ephemeral before disk access. `CreateNew` checks both the exact target
@@ -764,7 +762,7 @@ impl<'a> PagePlan<'a> {
     /// is replanned rather than applied. Any later publication counts, so a
     /// caller retries a bounded number of times. Cost O(1) when it holds.
     pub fn expect_view(&mut self, view: &crate::PlanView) -> &mut Self {
-        self.view = Some((view.rev(), std::sync::Arc::clone(&view.config.config)));
+        self.view = view.planned_in();
         self
     }
 
@@ -973,29 +971,23 @@ impl<'a> PagePlan<'a> {
         if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
             return Ok(());
         }
-        let path = self.path(file)?.into_path();
-        let graph = &self.store.graph;
+        let _ = self.path(file)?;
+        let door = self.door();
         let text = match stage {
             ClaimStage::Transaction { absent: false } => None,
             _ => Some(""),
         };
-        let Some(entry) = graph.entry_for_path_in(&path, text) else {
+        let Some(entry) = door.claimed_entry(file, text) else {
             return Ok(());
         };
-        let source = source.map(|source| graph.root.join(source.as_str()));
-        let claimant = match stage {
-            ClaimStage::Transaction { .. } if source.is_none() => {
-                graph.find_entry(&entry.name, entry.kind)
-            }
-            _ => self.store.indexed_claimant(&entry.name, entry.kind, None),
-        };
-        let twin = claimant
-            .map(|existing| existing.path)
-            .filter(|existing| *existing != path && source.as_ref() != Some(existing))
-            .or_else(|| graph.unindexed_held_claimant(&entry, source.as_deref()));
+        let indexed = !matches!(stage, ClaimStage::Transaction { .. } if source.is_none());
+        let twin = door
+            .claimant(&entry.name, entry.kind, indexed)
+            .filter(|existing| existing != file && source != Some(existing))
+            .or_else(|| door.held_claimant(&entry, source));
         if let Some(twin) = twin {
             return Err(Why::Refused(Refusal::Twin {
-                existing: PageId::from(graph.rel_path(&twin)),
+                existing: PageId::from(twin.as_str()),
             }));
         }
         if source.is_none() && entry.kind == tine_names::PageKind::Page {
@@ -1020,30 +1012,19 @@ impl<'a> PagePlan<'a> {
         filename: &str,
         name: Option<&str>,
     ) -> Result<(), Why> {
-        let unreadable = self.store.graph.unreadable_pages();
-        if unreadable.is_empty() {
-            return Ok(());
+        let keys = || {
+            let mut keys: Vec<String> = std::iter::once(filename)
+                .chain(name)
+                .map(|s| tine_names::page_key(s).into_string())
+                .filter(|key| !key.is_empty())
+                .collect();
+            keys.dedup();
+            keys
+        };
+        match self.door().unreadable_owner(file, keys) {
+            Some(file) => Err(Why::Refused(Refusal::UnreadableOwner { file })),
+            None => Ok(()),
         }
-        let mut keys: Vec<String> = std::iter::once(filename)
-            .chain(name)
-            .map(|s| tine_names::page_key(s).into_string())
-            .filter(|key| !key.is_empty())
-            .collect();
-        keys.dedup();
-        for (failed, _) in unreadable.iter() {
-            if failed == file {
-                continue;
-            }
-            if keys
-                .iter()
-                .any(|key| self.store.graph.unreadable_page_could_own(failed, key))
-            {
-                return Err(Why::Refused(Refusal::UnreadableOwner {
-                    file: failed.clone(),
-                }));
-            }
-        }
-        Ok(())
     }
 
     fn disk_twin(&self, file: &FileId, source: Option<&FileId>) -> Result<(), Why> {
@@ -1052,7 +1033,7 @@ impl<'a> PagePlan<'a> {
         };
         let _ = self.path(file)?;
         for existing in tine_names::collision_paths(&page_id) {
-            match fs::symlink_metadata(self.store.graph.root.join(existing.as_str())) {
+            match fs::symlink_metadata(self.door().path(existing.as_str())) {
                 Ok(_) => {
                     if source.is_none_or(|source| source.as_str() != existing.as_str()) {
                         return Err(Why::Refused(Refusal::Twin { existing }));
@@ -1072,7 +1053,7 @@ impl<'a> PagePlan<'a> {
     fn stage(&self, file: &FileId, expected: &FileRev) -> Result<Vec<u8>, Why> {
         let path = self.path(file)?;
         match if self.page(file) {
-            crate::model::read_parse_bytes(&path)
+            io_helpers::read_parse_bytes(&path)
         } else {
             fs::read(&path)
         } {
@@ -1111,7 +1092,7 @@ impl<'a> PagePlan<'a> {
             }
             Err(error) => return Err(failed(error)),
         };
-        if len <= crate::model::PARSE_INPUT_MAX_BYTES {
+        if len <= crate::PARSE_INPUT_MAX_BYTES {
             return Ok(None);
         }
         let disk = FileRev::from_file(&path).map_err(failed)?;
@@ -1186,10 +1167,10 @@ impl<'a> PagePlan<'a> {
     /// replaces them. A crash after this point leaves the old file plus its
     /// copy, or the resolved file plus the copy: never a lost side.
     pub(crate) fn stage_marker_file(&self, file: &FileId, old: &[u8]) -> Result<FileId, Why> {
-        let id = crate::model::trash_file(file.as_str(), "markers");
+        let id = trash_file(file.as_str(), "markers");
         self.write_trash_copy(&id, old)?;
         #[cfg(feature = "test-faults")]
-        if fault(self.store, FaultPoint::AbortAfterMarkerStage) {
+        if fault!(self.store, AbortAfterMarkerStage) {
             std::process::abort();
         }
         Ok(id)
@@ -1199,7 +1180,7 @@ impl<'a> PagePlan<'a> {
     /// outside the live page area and uses the audited no-replace publication.
     fn write_trash_copy(&self, id: &FileId, old: &[u8]) -> Result<PathBuf, Why> {
         let path = self.path(id)?;
-        self.store
+        self.door()
             .create_folder_of(&path)
             .map_err(|error| failed_trash_dir(error, path.parent().unwrap_or(&path)))?;
         atomic_write_new(&path, old).map_err(failed)?;
@@ -1207,7 +1188,7 @@ impl<'a> PagePlan<'a> {
     }
 
     fn fault_collision(&self, path: &Path) {
-        if fault(self.store, FaultPoint::NoReplaceCollision) {
+        if fault!(self.store, NoReplaceCollision) {
             // Simulate an external writer at the requested spelling, which
             // can be an alias of the checked spelling on a folding volume.
             let _ = tine_files::atomic_file::atomic_write_new(path, b"external collision");
@@ -1215,9 +1196,7 @@ impl<'a> PagePlan<'a> {
     }
 
     fn fault_mid_step(&self, index: usize) -> Result<(), Why> {
-        if fault(self.store, FaultPoint::MidStepIo)
-            || fault(self.store, FaultPoint::MidStepIoAt(index))
-        {
+        if fault!(self.store, MidStepIo) || fault!(self.store, MidStepIoAt(index)) {
             Err(failed(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "injected mid-step I/O error",
@@ -1229,7 +1208,7 @@ impl<'a> PagePlan<'a> {
 
     fn arm_directory_sync_fault(&self) {
         #[cfg(all(feature = "test-faults", unix))]
-        if fault(self.store, FaultPoint::DirectorySyncIo) {
+        if fault!(self.store, DirectorySyncIo) {
             tine_files::directory_durability::fail_next_sync();
         }
     }
@@ -1272,7 +1251,7 @@ impl<'a> PagePlan<'a> {
                         rev: FileRev::from_bytes(new),
                     });
                 }
-                self.store.create_folder_of(&src).map_err(failed)?;
+                self.door().create_folder_of(&src).map_err(failed)?;
                 undo.new = Some(Expected::Bytes(new.clone()));
                 if old.is_none() {
                     self.fault_collision(&src);
@@ -1290,7 +1269,7 @@ impl<'a> PagePlan<'a> {
                         new,
                         old,
                         || {
-                            if fault(self.store, FaultPoint::AfterTempSync) {
+                            if fault!(self.store, AfterTempSync) {
                                 atomic_write(&src, b"external after temp sync")?;
                             }
                             Ok(())
@@ -1341,17 +1320,19 @@ impl<'a> PagePlan<'a> {
                         self.twin(&file, None, false)?;
                     }
                     let mut path = self.path(&file)?;
-                    self.store.create_folder_of(&path).map_err(failed)?;
+                    self.door().create_folder_of(&path).map_err(failed)?;
                     let expected = match content {
                         Content::Bytes(bytes) => Expected::Bytes(bytes.clone()),
                         Content::Stream { source, max_bytes } => {
                             source.seek(SeekFrom::Start(0)).map_err(failed)?;
-                            let stage =
-                                path.with_file_name(tine_files::atomic_file::fixed_temp_name(
-                                    tine_files::atomic_file::FixedTempKind::Tx,
-                                    &trash_stamp(),
-                                ));
-                            let stage = self.store.write_target(&file, &stage).map_err(failed)?;
+                            let name = tine_files::atomic_file::fixed_temp_name(
+                                tine_files::atomic_file::FixedTempKind::Tx,
+                                &trash_stamp(),
+                            );
+                            let stage = self
+                                .door()
+                                .temp_target(&file, &path, &name)
+                                .map_err(failed)?;
                             if let Err(error) = atomic_copy_file_new(source, &stage, *max_bytes) {
                                 if tine_files::directory_durability::is_directory_sync_failure(
                                     &error,
@@ -1361,8 +1342,8 @@ impl<'a> PagePlan<'a> {
                                 return Err(failed(error));
                             }
                             temps.push(stage.clone());
-                            path = self.store.write_target(&file, &path).map_err(failed)?;
-                            Expected::File(stage.into_path())
+                            path = self.door().recheck_target(&file, &path).map_err(failed)?;
+                            Expected::File(stage)
                         }
                     };
                     undo.src = file.clone();
@@ -1385,7 +1366,7 @@ impl<'a> PagePlan<'a> {
                             };
                             undo.new_rev = Some(rev.clone());
                             if let Some(Expected::File(stage)) = undo.new.as_ref() {
-                                if fault(self.store, FaultPoint::RemoveStreamStageAfterWrite) {
+                                if fault!(self.store, RemoveStreamStageAfterWrite) {
                                     fs::remove_file(stage).map_err(failed)?;
                                 }
                             }
@@ -1408,9 +1389,9 @@ impl<'a> PagePlan<'a> {
             Step::Trash { .. } => {
                 let old = plan.old.as_deref().expect("trash baseline");
                 self.verify(&plan.src, Some(old), index)?;
-                let trash_id = crate::model::trash_file(plan.src.as_str(), "");
+                let trash_id = trash_file(plan.src.as_str(), "");
                 let trash = self.path(&trash_id)?;
-                self.store
+                self.door()
                     .create_folder_of(&trash)
                     .map_err(|error| failed_trash_dir(error, trash.parent().unwrap_or(&trash)))?;
                 undo.trash = Some(trash_id.clone());
@@ -1436,7 +1417,7 @@ impl<'a> PagePlan<'a> {
         &self,
         record: &'b Undo,
         rollback: &mut Rollback,
-        exact_copies: &mut Vec<(PathBuf, &'b Expected)>,
+        exact_copies: &mut Vec<(FileId, &'b Expected)>,
         old_copies: &mut Vec<(&'b Undo, FileId)>,
     ) {
         if matches!(record.kind, UndoKind::Expect) {
@@ -1445,12 +1426,12 @@ impl<'a> PagePlan<'a> {
         let spelling_move = record.dst.as_ref().is_some_and(|dst| {
             move_file::case_only(Path::new(record.src.as_str()), Path::new(dst.as_str()))
         });
-        let live = match if spelling_move {
-            self.spelled_path(&record.src)
+        let (live, live_target) = match if spelling_move {
+            self.spelled_path(&record.src).map(|p| (p, None))
         } else {
-            self.path(&record.src).map(WriteTarget::into_path)
+            self.path(&record.src).map(|t| (t.to_path_buf(), Some(t)))
         } {
-            Ok(path) => path,
+            Ok(pair) => pair,
             Err(error) => {
                 rollback
                     .undo_failed
@@ -1461,7 +1442,7 @@ impl<'a> PagePlan<'a> {
         if record.created {
             let (id, path) = match &record.dst {
                 Some(dst) => match self.path(dst) {
-                    Ok(path) => (dst, path.into_path()),
+                    Ok(path) => (dst, path),
                     Err(error) => {
                         rollback
                             .undo_failed
@@ -1469,9 +1450,9 @@ impl<'a> PagePlan<'a> {
                         return;
                     }
                 },
-                None => (&record.src, live.clone()),
+                None => (&record.src, live_target.clone().expect("non-rename target")),
             };
-            if fault(self.store, FaultPoint::UndoLiveWrite) {
+            if fault!(self.store, UndoLiveWrite) {
                 // Simulate an external writer as in `fault_collision`.
                 if let Err(error) =
                     tine_files::atomic_file::atomic_write(&path, b"external during undo")
@@ -1479,7 +1460,7 @@ impl<'a> PagePlan<'a> {
                     rollback.undo_failed.push((id.clone(), error.into()));
                 }
             }
-            if fault(self.store, FaultPoint::UndoWithdrawalIo) {
+            if fault!(self.store, UndoWithdrawalIo) {
                 rollback.undo_failed.push((
                     id.clone(),
                     io::Error::new(io::ErrorKind::Other, "injected undo withdrawal error").into(),
@@ -1502,17 +1483,13 @@ impl<'a> PagePlan<'a> {
                 }
             }
             let result = match record.new.as_ref().expect("undo expected") {
-                Expected::Bytes(bytes) => self
-                    .store
-                    .graph
-                    .transaction_withdraw_exact(id, &path, bytes, "tx-undo"),
-                Expected::File(stage) => self
-                    .store
-                    .graph
-                    .withdraw_file_to_conflict_if_matching_file(id, &path, stage, "tx-undo"),
+                Expected::Bytes(bytes) => self.door().withdraw_exact(id, &path, bytes, "tx-undo"),
+                Expected::File(stage) => {
+                    (self.door()).withdraw_matching_file(id, &path, stage, "tx-undo")
+                }
             };
             #[cfg(feature = "test-faults")]
-            if result.is_ok() && fault(self.store, FaultPoint::AbortAfterUndoWithdraw) {
+            if result.is_ok() && fault!(self.store, AbortAfterUndoWithdraw) {
                 std::process::abort();
             }
             let withdrawn = result.is_ok();
@@ -1542,10 +1519,7 @@ impl<'a> PagePlan<'a> {
                     rollback.kept_external.push((id.clone(), None));
                 }
                 Ok(Withdrawal::ExternalRecovery(recovery)) => {
-                    rollback.kept_external.push((
-                        id.clone(),
-                        Some(FileId::from(self.store.graph.rel_path(&recovery))),
-                    ));
+                    rollback.kept_external.push((id.clone(), Some(recovery)));
                 }
                 Err(error) => rollback.undo_failed.push((id.clone(), error.into())),
             }
@@ -1554,7 +1528,14 @@ impl<'a> PagePlan<'a> {
             // `commit` preserves the baseline in recovery.
             if withdrawn && matches!(record.kind, UndoKind::Rename) {
                 if let Some(old) = &record.old {
-                    if let Err(error) = self.restore_old_bytes(&record.src, &live, old) {
+                    let restored = match &live_target {
+                        Some(target) => self.restore_old_bytes(&record.src, target, old),
+                        None => self
+                            .door()
+                            .spelled_target(&record.src)
+                            .and_then(|target| atomic_write_new(&target, old)),
+                    };
+                    if let Err(error) = restored {
                         rollback
                             .undo_failed
                             .push((record.src.clone(), error.into()));
@@ -1573,11 +1554,11 @@ impl<'a> PagePlan<'a> {
                     return;
                 }
             };
-            if let Err(error) = self
-                .store
-                .write_target(&record.src, &live)
-                .and_then(|live| move_file_noreplace(&trash, &live))
-            {
+            let dst = match &live_target {
+                Some(target) => self.door().recheck_target(&record.src, target),
+                None => self.door().spelled_target(&record.src),
+            };
+            if let Err(error) = dst.and_then(|live| move_file_noreplace(&trash, &live)) {
                 rollback
                     .undo_failed
                     .push((record.src.clone(), error.into()));
@@ -1591,8 +1572,8 @@ impl<'a> PagePlan<'a> {
         }
     }
 
-    fn restore_old_bytes(&self, file: &FileId, path: &Path, old: &[u8]) -> io::Result<()> {
-        let path = self.store.write_target(file, path)?;
+    fn restore_old_bytes(&self, file: &FileId, target: &WriteTarget, old: &[u8]) -> io::Result<()> {
+        let path = self.door().recheck_target(file, target)?;
         atomic_write_new(&path, old)
     }
 
@@ -1605,10 +1586,9 @@ impl<'a> PagePlan<'a> {
     /// Write a file's pre-transaction bytes to a fresh `tx-old` conflict-trash
     /// copy and return its id.
     fn write_old_copy(&self, id: &FileId, bytes: &[u8]) -> io::Result<FileId> {
-        let copy = crate::model::trash_file(id.as_str(), "tx-old");
-        let recovery = self.store.graph.root.join(copy.as_str());
-        let recovery = self.store.own_target(&recovery)?;
-        self.store.create_folder_of(&recovery)?;
+        let copy = trash_file(id.as_str(), "tx-old");
+        let recovery = self.door().own_target(copy.as_str())?;
+        self.door().create_folder_of(&recovery)?;
         atomic_write_new(&recovery, bytes)?;
         Ok(copy)
     }
@@ -1623,24 +1603,22 @@ impl<'a> PagePlan<'a> {
     /// scan O(P) metadata and retain O(changed bytes) for undo.
     fn commit_non_page(mut self) -> TxOutcome {
         self.non_page = true;
-        let store = self.store;
-        let mut timing = crate::launch_diag::SaveTiming::start(self.steps.len());
+        let door = self.door();
+        let mut timing = crate::write_door::SaveTiming::start(self.steps.len());
         let outcome = self.commit_timed(&mut timing);
-        store
-            .graph
-            .diag
-            .save(timing, matches!(outcome, TxOutcome::Committed { .. }));
+        door.record_save(timing, matches!(outcome, TxOutcome::Committed { .. }));
         outcome
     }
 
     /// The body of `commit`; `timing` splits the wait for reference
     /// publication and for the writer lock from the work itself.
-    fn commit_timed(mut self, timing: &mut crate::launch_diag::SaveTiming) -> TxOutcome {
+    fn commit_timed(mut self, timing: &mut crate::write_door::SaveTiming) -> TxOutcome {
         self.await_reference_publication();
         timing.publication_waited();
-        let writing = self.store.writing();
+        let writing = self.door().section();
         timing.writer_acquired();
-        let rev = || self.store.changes.rev();
+        let door = self.door();
+        let rev = move || door.rev();
         let names = match self.preflight_names(&writing) {
             Ok(names) => names,
             Err((step, why)) => {
@@ -1719,7 +1697,7 @@ impl<'a> PagePlan<'a> {
                     if !matches!(steps[index], Step::Expect { .. }) {
                         done.push(undo);
                     }
-                    if fault(self.store, FaultPoint::AbortAfterStep(index)) {
+                    if fault!(self.store, AbortAfterStep(index)) {
                         std::process::abort();
                     }
                 }
@@ -1777,7 +1755,7 @@ impl<'a> PagePlan<'a> {
                             "move bytes changed during undo",
                         ));
                     }
-                    crate::model::remove_graph_file(&trash)?;
+                    remove_graph_file(&trash)?;
                     tine_files::directory_durability::sync_directory_entry(
                         trash.parent().expect("trash parent"),
                     )
@@ -1844,19 +1822,19 @@ impl<'a> PagePlan<'a> {
             })
         {
             for (copy, expected) in exact_copies {
-                let valid = self
-                    .path(&FileId::from(self.store.graph.rel_path(&copy)))
-                    .is_ok()
-                    && match expected {
-                        Expected::Bytes(bytes) => {
-                            fs::read(&copy).is_ok_and(|found| found == *bytes)
-                        }
-                        Expected::File(stage) => fs::read(&copy)
-                            .and_then(|found| fs::read(stage).map(|wanted| found == wanted))
-                            .unwrap_or(false),
-                    };
+                let Ok(copy_path) = self.path(&copy) else {
+                    continue;
+                };
+                let valid = match expected {
+                    Expected::Bytes(bytes) => {
+                        fs::read(&copy_path).is_ok_and(|found| found == *bytes)
+                    }
+                    Expected::File(stage) => fs::read(&copy_path)
+                        .and_then(|found| fs::read(stage).map(|wanted| found == wanted))
+                        .unwrap_or(false),
+                };
                 if valid {
-                    let _ = fs::remove_file(copy);
+                    let _ = fs::remove_file(copy_path);
                 }
             }
         }
@@ -2155,10 +2133,7 @@ mod day_index_tests {
             .unwrap()
             .is_none());
         assert_eq!(
-            store
-                .host_seam()
-                .check_creating_owner(&id, None, Some(&proposal), None, None)
-                .unwrap(),
+            crate::check_creating_owner(&store, &id, None, Some(&proposal), None, None).unwrap(),
             Some(DATE.to_owned())
         );
         assert!(store.first_view_pending());

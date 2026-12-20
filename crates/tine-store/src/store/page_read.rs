@@ -56,8 +56,10 @@ pub struct DayDestination {
 
 /// A vacant path selected for the ordinal retained by a creating host.
 pub struct DayProposal {
-    pub(crate) day: Day,
-    pub(crate) path: PageId,
+    /// The day the host retained.
+    pub day: Day,
+    /// The vacant path selected for it.
+    pub path: PageId,
 }
 
 impl DayDestination {
@@ -79,9 +81,13 @@ pub enum DaySelection {
     Unavailable,
 }
 
-pub(crate) enum DayPath {
+/// Who has a journal day (`write_door::Door::day_owner`).
+pub enum DayPath {
+    /// A file on disk is the day's page.
     File(PageId),
+    /// No file is: the day's page would be created here.
     Proposed(PageId),
+    /// The store names no path for the day.
     Unavailable,
 }
 

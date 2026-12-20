@@ -155,11 +155,14 @@ impl PageHost {
             // registration; other operations retain their entry-first policy.
             let sensitive_case_move = tine_names::file_kind::case_only(&src.file(), &dst.file())
                 && !target.2
-                && self
-                    .store
-                    .host_seam()
-                    .check_admission(&dst.file(), None, Some(&src.file()), false)
-                    .is_ok_and(|absent| absent);
+                && tine_store::check_admission(
+                    &self.store,
+                    &dst.file(),
+                    None,
+                    Some(&src.file()),
+                    false,
+                )
+                .is_ok_and(|absent| absent);
             if op.separate_case_entries && sensitive_case_move && source.0 != target.0 {
                 distinct_case_entries.extend([src.clone(), dst.clone()]);
             }
@@ -480,11 +483,10 @@ pub(in crate::page_host) fn creation_refusal(
         Option<tine_names::FileId>,
     )],
 ) -> Option<ApplyRefusal> {
-    let seam = store.host_seam();
     creations
         .iter()
         .any(|(file, name, source)| {
-            seam.check_admission(file, name.as_deref(), source.as_ref(), false)
+            tine_store::check_admission(store, file, name.as_deref(), source.as_ref(), false)
                 .is_err()
         })
         .then_some(ApplyRefusal::Changed)

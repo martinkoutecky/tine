@@ -2,7 +2,7 @@
 use super::host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input};
 use super::*;
 
-const PLANNING_WAIT: std::time::Duration = crate::watch::OBSERVED_WAIT;
+const PLANNING_WAIT: std::time::Duration = crate::host_seam::OBSERVED_WAIT;
 
 /// The writer or a page lock was still held at the planning deadline. One
 /// mapping for every PagePlan caller, including preflights that do not go
@@ -44,7 +44,7 @@ impl PagePlan<'_> {
         self.for_host = true;
         self.await_reference_publication();
         let deadline = tine_base::clock::Instant::now() + PLANNING_WAIT;
-        let writing = self.store.writing_by(deadline).ok_or_else(planning_busy)?;
+        let writing = self.door().section_by(deadline).ok_or_else(planning_busy)?;
         let names = self.preflight_names(&writing).map_err(|(_, why)| why)?;
         let pages = writing.pages(&names);
         let _guards = pages.lock_by(deadline).ok_or_else(planning_busy)?;
@@ -120,12 +120,12 @@ impl PagePlan<'_> {
                         "a host operation requires staged page bytes".into(),
                     )));
                 }
-                if let (Some((path, document)), Some(bytes)) = (prepared.parsed, new.as_deref()) {
+                if let (Some(document), Some(bytes)) = (prepared.parsed, new.as_deref()) {
                     // Named from the bytes as a read of them would be (`Store::page_of`),
                     // at the path serialization already validated.
                     let entry = std::str::from_utf8(bytes)
                         .ok()
-                        .and_then(|text| self.store.graph.page_entry_in(&path, Some(text)));
+                        .and_then(|text| self.door().page_entry(&prepared.src, Some(text)));
                     if let Some(entry) = entry {
                         let (name, kind) = (entry.name, entry.kind);
                         op.saved.push((
