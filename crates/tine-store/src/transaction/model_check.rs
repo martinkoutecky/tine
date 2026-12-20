@@ -143,7 +143,7 @@ pub(super) fn check(
         None => Expect::File {
             content: &before,
             skip: cm_check::skip_file(
-                !tine_core::vcs_markers::vcs_conflict_markers(old_text, format).is_empty(),
+                !tine_text::vcs_markers::vcs_conflict_markers(old_text, format).is_empty(),
                 source_file.as_str(),
                 &expected_path,
             ),
@@ -167,7 +167,7 @@ pub(super) fn check(
         Err(_) if unchanged => Ok(()),
         Err(_)
             if old == new
-                && !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty() =>
+                && !tine_text::vcs_markers::vcs_conflict_markers(text, format).is_empty() =>
         {
             Ok(())
         }

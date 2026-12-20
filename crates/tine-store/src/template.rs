@@ -9,13 +9,14 @@
 //! daily-template lookup (`tine-graph-features`) both call this, so the two
 //! cannot disagree about a block (BqbeQ).
 
-use crate::model::BlockDto;
+use tine_core::model::BlockDto;
 use tine_text::doc::{DocBlock, Document};
 
 /// The template `b` defines, if any: its name as written (the projected
 /// `template::` value) and the blocks it inserts. Roots are included unless
 /// `template-including-parent:: false`; inserted copies drop `id::` and, at an
 /// included root, the `template*` properties. O(copied subtree).
+#[cfg(test)]
 pub fn template_of(b: &DocBlock) -> Option<(String, Vec<BlockDto>)> {
     let name = template_name(b)?;
     Some((name, template_blocks(b)))
@@ -49,7 +50,7 @@ pub fn templates_in_document(doc: &Document, each: &mut impl FnMut(String, Vec<B
 /// Visit template definitions without copying their insertion trees. Same
 /// order and membership as [`templates_in_document`]. O(page blocks + header).
 pub fn template_definitions_in_document(doc: &Document, each: &mut impl FnMut(String, &DocBlock)) {
-    #[cfg(feature = "test-counters")]
+    #[cfg(test)]
     template_work::document();
     if let Some(pre) = doc.pre_block.as_deref() {
         if may_define_template(pre.as_bytes()) {
@@ -77,12 +78,13 @@ pub fn may_define_template(bytes: &[u8]) -> bool {
 
 /// Every template under `roots`, in depth-first preorder (a template's own
 /// subtree is still visited). O(blocks plus copied subtrees).
+#[cfg(test)]
 pub fn templates_in(roots: &[DocBlock], each: &mut impl FnMut(String, Vec<BlockDto>)) {
     template_definitions(roots, &mut |name, block| each(name, template_blocks(block)));
 }
 
 fn template_definition(b: &DocBlock, each: &mut impl FnMut(String, &DocBlock)) {
-    #[cfg(feature = "test-counters")]
+    #[cfg(test)]
     template_work::block();
     if let Some(name) = template_name(b) {
         each(name, b);
@@ -99,7 +101,7 @@ fn template_definitions(roots: &[DocBlock], each: &mut impl FnMut(String, &DocBl
 /// Convert a template block subtree to a DTO, dropping `id::` (so inserted
 /// copies get fresh ids) and, at the root, the `template*` properties.
 pub fn template_copy(b: &DocBlock, strip_template: bool) -> BlockDto {
-    #[cfg(feature = "test-counters")]
+    #[cfg(test)]
     template_work::copied();
     let raw = b
         .projection()
@@ -123,7 +125,7 @@ pub fn template_copy(b: &DocBlock, strip_template: bool) -> BlockDto {
 }
 
 /// Per-thread work at discovery/copy primitives, for downstream cost tests.
-#[cfg(feature = "test-counters")]
+#[cfg(test)]
 pub mod template_work {
     use std::cell::Cell;
     thread_local! { static WORK: Cell<(usize, usize, usize)> = const { Cell::new((0, 0, 0)) }; }

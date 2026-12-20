@@ -310,7 +310,7 @@ pub fn join(visible: &str, hidden: &str, is_org: bool) -> Result<String, String>
 
 /// Extract only real LOGBOOK drawers, leaving property lines for their existing
 /// join. Keys-only policies (notably block copy's HIDE_ID) keep drawers visible.
-pub fn logbook_hidden(raw: &str, is_org: bool) -> String {
+pub(crate) fn logbook_hidden(raw: &str, is_org: bool) -> String {
     logbook_parts(raw, is_org).1.join("\n")
 }
 

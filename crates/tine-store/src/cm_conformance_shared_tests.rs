@@ -33,13 +33,13 @@ use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
 use tine_core::model::RefGroup;
 use tine_core::query::QueryRows;
-use tine_core::reference_occurrences::visit_reference_targets;
 use tine_names::page_title::page_title_from_preamble;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 use tine_text::doc::{self, DocBlock, Document};
 
+use super::store_crate::test_host_probes::visit_reference_targets;
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
 
 /// The fixture directory (tine-store's).

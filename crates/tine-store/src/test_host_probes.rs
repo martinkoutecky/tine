@@ -7,6 +7,9 @@
 //! `WatchHandle`, `ReadSnapshot`, or `Pages`.
 #![allow(missing_docs, dead_code)]
 
+pub use crate::reference_occurrences::occurrence_constructions;
+pub use crate::reference_occurrences::reset_occurrence_constructions;
+pub use crate::reference_occurrences::visit_reference_targets;
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};

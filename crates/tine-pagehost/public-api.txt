@@ -120,7 +120,6 @@ impl serde_core::ser::Serialize for tine_pagehost::concord_queue::VcsMarkerConfl
 pub fn tine_pagehost::concord_queue::VcsMarkerConflict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::VcsMarkerConflict
 pub fn tine_pagehost::concord_queue::VcsMarkerConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub fn tine_pagehost::concord_queue::decidable_row_count(&[tine_pagehost::sync_diff::DiffRow]) -> usize
 pub fn tine_pagehost::concord_queue::parse_vcs_marker_sides(&str, tine_base::format::Format) -> core::option::Option<tine_pagehost::concord_queue::MarkerSides>
 pub mod tine_pagehost::conflicts
 pub struct tine_pagehost::conflicts::ConflictCopyGone
@@ -146,7 +145,6 @@ pub fn tine_pagehost::conflicts::resolve_sync_conflict(&tine_store::store::Store
 pub fn tine_pagehost::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::same_file() -> std::io::error::Error
 pub fn tine_pagehost::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
-pub fn tine_pagehost::conflicts::sync_copy_of(&tine_store::store::Store, &tine_names::identity::FileId) -> core::option::Option<alloc::string::String>
 pub fn tine_pagehost::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_pagehost::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_pagehost::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_pagehost::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_pagehost::PageHost>, &str) -> std::io::error::Result<()>
@@ -380,11 +378,9 @@ pub struct tine_pagehost::sync_diff::TrimmedDiff
 pub tine_pagehost::sync_diff::TrimmedDiff::head: usize
 pub tine_pagehost::sync_diff::TrimmedDiff::rows: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
 pub tine_pagehost::sync_diff::TrimmedDiff::tail: usize
-pub fn tine_pagehost::sync_diff::diff3_docs(&tine_text::doc::Document, &tine_text::doc::Document, &tine_text::doc::Document, core::option::Option<&tine_text::doc::Document>) -> tine_pagehost::sync_diff::SyncConflictDiff
 pub fn tine_pagehost::sync_diff::diff_blocks(&[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock]) -> alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
 pub fn tine_pagehost::sync_diff::diff_blocks_trimmed(&[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock], usize, usize, &mut tine_pagehost::sync_diff::PersistedIds) -> core::option::Option<tine_pagehost::sync_diff::TrimmedDiff>
 pub fn tine_pagehost::sync_diff::diff_docs(&tine_text::doc::Document, &tine_text::doc::Document) -> tine_pagehost::sync_diff::SyncConflictDiff
-pub fn tine_pagehost::sync_diff::merge_blocks3(core::option::Option<&[tine_text::doc::DocBlock]>, &[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock], core::option::Option<&[tine_text::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<tine_text::doc::DocBlock>, tine_pagehost::sync_diff::MergeRefused>
 pub enum tine_pagehost::ApplyRefusal
 pub tine_pagehost::ApplyRefusal::Busy
 pub tine_pagehost::ApplyRefusal::Changed

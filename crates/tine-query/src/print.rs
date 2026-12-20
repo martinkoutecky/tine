@@ -1009,7 +1009,7 @@ fn is_bare_date_token(text: &str, format: &JournalFormat) -> bool {
 
 /// A DSL double-quoted string with `\` and `"` escaped, so a value containing a
 /// quote round-trips through `og::read_string`.
-pub fn quote_str(text: &str) -> String {
+pub(crate) fn quote_str(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 

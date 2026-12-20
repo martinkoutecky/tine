@@ -23,7 +23,7 @@ pub type MemoryFile<C> = (String, C, Option<SystemTime>);
 
 /// One memory-file change ([`MemoryTree::replace`]): a key and the content and
 /// time it now holds, or `None` to delete the file.
-pub type MemoryChange<C> = (String, Option<(C, Option<SystemTime>)>);
+pub(crate) type MemoryChange<C> = (String, Option<(C, Option<SystemTime>)>);
 
 /// The longest file name the reference volume holds (POSIX `NAME_MAX`).
 const NAME_MAX: usize = 255;

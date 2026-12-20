@@ -224,7 +224,7 @@ fn sync_copy_base(
 
 /// The winner a graph page or journal file shadows when it is a
 /// sync-conflict copy; `None` for every other file. Pure path arithmetic.
-pub fn sync_copy_of(store: &Store, file: &FileId) -> Option<String> {
+pub(crate) fn sync_copy_of(store: &Store, file: &FileId) -> Option<String> {
     let (_, stem) = graph_text_stem(store, file)?;
     sync_conflict_base(&stem)?;
     sync_copy_winner(file.as_str())

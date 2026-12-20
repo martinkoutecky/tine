@@ -1,5 +1,5 @@
 {
-  "crates/tine-core/src/vcs_markers.rs": 2,
+  "crates/tine-text/src/vcs_markers.rs": 2,
   "crates/tine-text/src/block_regions/property_drawers.rs": 2,
   "crates/tine-text/src/doc.rs": 1,
   "crates/tine-text/src/logbook.rs": 2,

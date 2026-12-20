@@ -156,7 +156,7 @@ pub fn page_property_lines_in(
 /// them (`reference_evidence::header_alias_members`, the model's and the
 /// merge's reading too; a wholly quoted value is literal text), one spelling
 /// per page identity (the sorted-first). O(header bytes).
-pub fn header_alias_spellings(text: &str, is_org: bool) -> Vec<String> {
+pub(crate) fn header_alias_spellings(text: &str, is_org: bool) -> Vec<String> {
     let mut aliases = crate::reference_evidence::header_alias_members(text, is_org);
     aliases.sort_unstable();
     let mut seen = std::collections::HashSet::new();

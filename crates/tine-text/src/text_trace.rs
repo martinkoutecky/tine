@@ -342,7 +342,7 @@ pub fn alias_key(s: &str) -> bool {
 
 /// Bytes of an alias value outside its member names: separators, link and
 /// tag wrappers, spacing and the line terminator. O(bytes).
-pub fn alias_syntax(s: &str) -> bool {
+pub(crate) fn alias_syntax(s: &str) -> bool {
     s.chars().all(|c| {
         c.is_whitespace()
             || crate::block_regions::is_linkable_property_separator(c)

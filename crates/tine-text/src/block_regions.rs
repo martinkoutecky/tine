@@ -70,7 +70,7 @@ pub fn reference_target_name(kind: &str, value: &str, label: &str, org: bool) ->
 /// A link target naming a local asset or a drawing, never a page: OG
 /// `config.cljs` `local-asset?` (`^[./]*assets`) and `draw?` (`draws` prefix),
 /// which `mldoc.cljc` `ast-link?` excludes. O(1).
-pub fn local_asset_target(path: &str) -> bool {
+pub(crate) fn local_asset_target(path: &str) -> bool {
     path.trim_start_matches(['.', '/']).starts_with("assets") || path.starts_with("draws")
 }
 

@@ -42,7 +42,7 @@ or digit next to the name blocks the match; see
 
 The rule is implemented in `plain_search_ranges` in
 `crates/tine-text/src/reference_evidence/walk.rs` and `og_prefix_allows` in
-`crates/tine-core/src/reference_occurrences.rs`. There is still one matcher, over
+`crates/tine-store/src/reference_occurrences.rs`. There is still one matcher, over
 the cached lsdoc projection, with exact UTF-16 source spans; nothing else in
 0043 changes (evidence shape, one result row per block, scoped invalidation).
 

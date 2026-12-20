@@ -26,8 +26,8 @@
 
 use serde::{Deserialize, Serialize};
 use tine_base::format::Format;
-use tine_core::vcs_markers::{scan_vcs_conflict_markers, vcs_conflict_markers, ConflictMarkerKind};
 use tine_names::PageKind;
+use tine_text::vcs_markers::{scan_vcs_conflict_markers, vcs_conflict_markers, ConflictMarkerKind};
 
 /// Where a conflict object came from. Not a rendering hint — the two sources
 /// resolve through different backend paths.
@@ -333,7 +333,7 @@ fn marker_label(line: &str) -> String {
 
 /// Count the rows a user would have to decide on (recursively) — the "n
 /// conflicts" figure shown per queue item and in the in-page counter.
-pub fn decidable_row_count(rows: &[crate::sync_diff::DiffRow]) -> usize {
+pub(crate) fn decidable_row_count(rows: &[crate::sync_diff::DiffRow]) -> usize {
     rows.iter()
         .map(|row| {
             usize::from(row.kind != crate::sync_diff::RowKind::Unchanged)

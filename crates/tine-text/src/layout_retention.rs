@@ -185,7 +185,7 @@ pub fn serialize(
 /// pre-block; within a pair, lines pair by [`pair_lines`]. The trailing newline
 /// run aligns from the end. Pure. Cost: O(lines) for a uniform or LF-only
 /// source; otherwise O(lines) plus capped LCS over the changed middles.
-pub fn restore_org(serialized: String, doc: &Document, source: &str, old: &Document) -> String {
+fn restore_org(serialized: String, doc: &Document, source: &str, old: &Document) -> String {
     if !source.contains('\r') {
         return serialized;
     }

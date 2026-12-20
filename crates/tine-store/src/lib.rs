@@ -88,6 +88,8 @@ mod kalem_parity_tests;
 mod legacy_graph_writer_guard_tests;
 pub mod model;
 #[cfg(test)]
+mod og_b_door2_reference_tests;
+#[cfg(test)]
 mod outside_roots_tests;
 #[cfg(test)]
 mod upcoming_query_tests;
@@ -115,11 +117,13 @@ mod production_index_guard_tests;
 pub mod publish;
 pub mod query;
 pub mod query_plan;
+pub(crate) mod reference_occurrences;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod restore;
 #[cfg(test)]
 mod search_edit_tests;
 pub mod store;
+pub(crate) mod template;
 #[cfg(any(test, feature = "test-faults"))]
 pub mod test_binary;
 #[cfg(test)]

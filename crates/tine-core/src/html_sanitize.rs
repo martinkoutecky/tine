@@ -120,7 +120,7 @@ fn is_color_literal(v: &str) -> bool {
 /// the `u` flag: `\s` is the ECMAScript set and `i` folds ASCII letters only
 /// (`[a-zA-Z]`, `(?i-u)`; Rust's Unicode folding would let `ſ` and the Kelvin
 /// sign match `s` and `k`).
-pub fn color_only_style(value: &str) -> String {
+pub(crate) fn color_only_style(value: &str) -> String {
     let mut kept = String::new();
     push_color_only_style(value, &mut kept);
     kept

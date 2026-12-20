@@ -18,9 +18,6 @@ pub mod query_plan;
 #[cfg(test)]
 #[path = "reference_evidence/name_slot_tests.rs"]
 mod reference_evidence_name_slot_tests;
-pub mod reference_occurrences;
-pub mod template;
-pub mod vcs_markers;
 
 /// Re-export the lsdoc parser so the Tauri shell can name its AST types
 /// (`tine_core::lsdoc::ast::Block`) without depending on lsdoc directly.

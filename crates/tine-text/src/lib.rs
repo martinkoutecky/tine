@@ -43,6 +43,7 @@ mod swallowed_rows;
 pub mod tags;
 pub mod text_trace;
 pub mod tine_keys;
+pub mod vcs_markers;
 
 pub use block::{BlockText, Positions};
 pub use block_id::BlockId;

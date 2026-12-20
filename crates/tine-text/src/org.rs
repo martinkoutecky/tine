@@ -87,7 +87,7 @@ pub fn serialize_org(doc: &Document) -> String {
 /// bytes. The inverse of [`parse_org`] for round-trip-safe input: stars come
 /// from tree depth (depth 0 → `*`), the pre-block and each block body verbatim.
 /// Every line ends in `\n`, also where a body carries a `\r`.
-pub fn serialize_org_with(doc: &Document, trailing: usize) -> String {
+pub(crate) fn serialize_org_with(doc: &Document, trailing: usize) -> String {
     let mut out: Vec<String> = Vec::new();
     if let Some(pre) = &doc.pre_block {
         for line in pre.split('\n') {

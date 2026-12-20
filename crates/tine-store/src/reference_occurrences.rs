@@ -1,9 +1,9 @@
 //! Match projected reference evidence against page names without reparsing the block.
 
-use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use std::ops::Range;
 use std::sync::OnceLock;
 use tine_base::property_key::fold_property_key;
+use tine_core::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use tine_names::{page_key, refs};
 use tine_text::reference_evidence::{ProjectedPageRef, ReferenceSource};
 
@@ -97,7 +97,7 @@ fn push_unique_bounded(
     if out.len() >= MAX_OCCURRENCES_PER_BLOCK {
         return false;
     }
-    #[cfg(any(test, feature = "test-counters"))]
+    #[cfg(any(test, feature = "test-faults"))]
     OCCURRENCE_CONSTRUCTIONS.with(|count| count.set(count.get().saturating_add(1)));
     out.push(ReferenceOccurrence {
         matched_name: matched_name.to_string(),
@@ -109,17 +109,19 @@ fn push_unique_bounded(
     true
 }
 
-#[cfg(any(test, feature = "test-counters"))]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static OCCURRENCE_CONSTRUCTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(any(test, feature = "test-counters"))]
+/// Reset the per-thread reference-occurrence construction counter (tests).
+#[cfg(any(test, feature = "test-faults"))]
 pub fn reset_occurrence_constructions() {
     OCCURRENCE_CONSTRUCTIONS.with(|count| count.set(0));
 }
 
-#[cfg(any(test, feature = "test-counters"))]
+/// Number of `ReferenceOccurrence` values constructed on this thread (tests).
+#[cfg(any(test, feature = "test-faults"))]
 pub fn occurrence_constructions() -> usize {
     OCCURRENCE_CONSTRUCTIONS.with(std::cell::Cell::get)
 }
@@ -191,6 +193,7 @@ impl<'a> ReferenceNeedles<'a> {
         }
     }
 
+    #[cfg(test)]
     pub fn names(&self) -> &'a [String] {
         self.names
     }
@@ -205,7 +208,7 @@ impl<'a> ReferenceNeedles<'a> {
     }
 }
 
-#[cfg(any(test, feature = "test-faults"))]
+#[cfg(test)]
 pub fn occurrences_of_kind_bounded(
     raw: &str,
     projection: ReferenceSource<'_>,
@@ -302,7 +305,7 @@ pub fn occurrences_of_kind_prepared(
     }
 }
 
-#[cfg(any(test, feature = "test-faults"))]
+#[cfg(test)]
 pub fn occurrences_of_kind(
     raw: &str,
     projection: ReferenceSource<'_>,
@@ -316,7 +319,7 @@ pub fn occurrences_of_kind(
 
 /// Cheap membership path used once a result construction budget is closed.
 /// It performs no occurrence/string construction and stops at the first hit.
-#[cfg(any(test, feature = "test-faults"))]
+#[cfg(test)]
 pub fn has_occurrence_kind(
     raw: &str,
     projection: ReferenceSource<'_>,
@@ -365,6 +368,7 @@ pub fn has_occurrence_prepared(
     false
 }
 
+#[cfg(test)]
 pub fn occurrences(
     raw: &str,
     projection: ReferenceSource<'_>,

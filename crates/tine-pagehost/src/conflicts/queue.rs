@@ -10,10 +10,10 @@ use crate::concord_queue::{
     MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
 use tine_core::model::SyncConflict;
-use tine_core::vcs_markers::vcs_conflict_markers;
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Store};
+use tine_text::vcs_markers::vcs_conflict_markers;
 
 use super::{
     area_listing, duplicate_journal_diff, format, graph_text_stem, id, marker_row_name,
@@ -126,7 +126,7 @@ fn marker_entry(store: &Store, file: &FileId) -> io::Result<Option<VcsMarkerConf
         Err(tine_store::StoreError::NotFound(_)) => return Ok(None),
         Err(error) => return Err(store_error(error)),
     };
-    if !tine_core::vcs_markers::has_vcs_anchor(&bytes) {
+    if !tine_text::vcs_markers::has_vcs_anchor(&bytes) {
         return Ok(None);
     }
     let text = std::str::from_utf8(&bytes).map_err(|_| tine_store::not_utf8())?;

@@ -361,7 +361,7 @@ pub(crate) fn new_trash(path: &[u8], status: Status) -> bool {
 
 /// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
 /// root in the work tree, "" for the top folder).
-pub fn without_tine_own(
+pub(crate) fn without_tine_own(
     repo: &Repo,
     tree: &git2::Tree<'_>,
     prefix: &str,
@@ -431,7 +431,7 @@ pub fn commit_now(
 }
 
 /// [`commit_now`] for a caller that already holds [`RUN_LOCK`].
-pub fn commit_locked(
+pub(crate) fn commit_locked(
     root: &Path,
     message: &str,
     git: &'static GitEnvironment,
@@ -1366,7 +1366,7 @@ fn maybe_repack(worker: &registry::Worker, root: &Path, due: bool, git: &'static
 // ---- Settings ---------------------------------------------------------------------
 
 /// The repository and branch information used by Git Settings.
-pub fn repository_status(
+pub(crate) fn repository_status(
     root: &Path,
     git: &'static GitEnvironment,
 ) -> (bool, Option<String>, Option<(String, String)>) {

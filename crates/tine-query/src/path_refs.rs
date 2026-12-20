@@ -25,14 +25,14 @@ pub trait RefExpander {
 }
 
 /// Enter a node: its normalized references join the ancestor multiset.
-pub fn push_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
+pub(crate) fn push_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
     for reference in refs.iter().flat_map(|name| expand.expand(name)) {
         *counts.entry(reference.to_owned()).or_default() += 1;
     }
 }
 
 /// Leave a node: its normalized references leave the ancestor multiset.
-pub fn pop_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
+pub(crate) fn pop_refs(refs: &[String], expand: &impl RefExpander, counts: &mut PathRefCounts) {
     for reference in refs.iter().flat_map(|name| expand.expand(name)) {
         if let Some(count) = counts.get_mut(reference) {
             *count -= 1;

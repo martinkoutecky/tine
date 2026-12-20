@@ -364,7 +364,6 @@ pub fn tine_text::block_regions::from_blocks_with_planning(&str, bool, &tine_tex
 pub fn tine_text::block_regions::header_tokens(&str, bool) -> tine_text::block_regions::Header
 pub fn tine_text::block_regions::is_collapsed(&str, bool) -> bool
 pub fn tine_text::block_regions::is_linkable_property_separator(char) -> bool
-pub fn tine_text::block_regions::local_asset_target(&str) -> bool
 pub fn tine_text::block_regions::may_have_logbook(&str) -> bool
 pub fn tine_text::block_regions::nested_reference_ranges(&str) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn tine_text::block_regions::page_header(&str) -> tine_text::page_preamble::PageHeader
@@ -379,28 +378,14 @@ pub fn tine_text::block_regions::top_level_render_planning(&str, &tine_text::Blo
 pub fn tine_text::block_regions::unbracket(&str) -> &str
 pub type tine_text::block_regions::StaticStr = &'static str
 pub mod tine_text::block_text
-pub enum tine_text::block_text::Coords
-pub tine_text::block_text::Coords::Block(tine_text::Positions)
-pub tine_text::block_text::Coords::Document
-impl tine_text::block_text::Coords
-pub fn tine_text::block_text::Coords::part(self, &str, lsdoc::projection::Span) -> core::option::Option<tine_text::block_regions::Range>
-pub fn tine_text::block_text::Coords::value(self, &str, lsdoc::projection::Span) -> core::option::Option<tine_text::block_regions::Range>
-impl core::clone::Clone for tine_text::block_text::Coords
-pub fn tine_text::block_text::Coords::clone(&self) -> tine_text::block_text::Coords
-impl core::marker::Copy for tine_text::block_text::Coords
 pub fn tine_text::block_text::declared_properties(&tine_text::BlockText) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
-pub fn tine_text::block_text::declared_property_value<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>, &str) -> core::option::Option<&'a str>
 pub fn tine_text::block_text::own_list_type(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::block_text::own_numbered<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
-pub fn tine_text::block_text::storable(&str) -> alloc::string::String
 pub fn tine_text::block_text::text_format(bool) -> tine_text::Format
 pub fn tine_text::block_text::visit_block_properties<'a>(&'a tine_text::BlockText, &'a tine_text::block_regions::BlockRegions, impl core::ops::function::FnMut(&'a str, &'a str))
 pub mod tine_text::bound
-pub fn tine_text::bound::block_content_start(&str) -> usize
-pub fn tine_text::bound::line_quote_depth(&str) -> usize
 pub fn tine_text::bound::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_outline_bounded(&str, bool) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
-pub fn tine_text::bound::parse_property_references_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_text_bounded(&str, &str) -> core::option::Option<lsdoc::projection::Projection>
 pub fn tine_text::bound::trim_block_start(&str) -> &str
 pub mod tine_text::doc
@@ -671,7 +656,6 @@ pub fn tine_text::editor_text::join_session(&str, &str, bool, &str, &tine_text::
 pub fn tine_text::editor_text::join_with(&str, &str, bool, &tine_text::block_regions::BlockRegions) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::editor_text::js_blank(&str) -> bool
 pub fn tine_text::editor_text::js_trim(&str) -> &str
-pub fn tine_text::editor_text::logbook_hidden(&str, bool) -> alloc::string::String
 pub fn tine_text::editor_text::raw_to_visible_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::reusable_host(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::editor_text::set_text(&str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
@@ -695,7 +679,6 @@ impl core::fmt::Debug for tine_text::layout_retention::SaveError
 pub fn tine_text::layout_retention::SaveError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_text::layout_retention::SaveError
 impl core::marker::StructuralPartialEq for tine_text::layout_retention::SaveError
-pub fn tine_text::layout_retention::restore_org(alloc::string::String, &tine_text::doc::Document, &str, &tine_text::doc::Document) -> alloc::string::String
 pub fn tine_text::layout_retention::save_page(&mut tine_text::doc::Document, bool, core::option::Option<(&str, &tine_text::doc::Document, &tine_text::doc::SerializeOpts)>) -> core::result::Result<(alloc::string::String, tine_text::doc::Document), tine_text::layout_retention::SaveError>
 pub fn tine_text::layout_retention::serialize(&tine_text::doc::Document, &str, &tine_text::doc::Document, &tine_text::doc::SerializeOpts) -> core::option::Option<(alloc::string::String, tine_text::doc::Document)>
 pub mod tine_text::line_endings
@@ -760,7 +743,6 @@ pub fn tine_text::org::org_round_trips(&str) -> bool
 pub fn tine_text::org::parse_org(&str) -> tine_text::doc::Document
 pub fn tine_text::org::serialize_org(&tine_text::doc::Document) -> alloc::string::String
 pub fn tine_text::org::serialize_org_detect(&tine_text::doc::Document, core::option::Option<&str>) -> alloc::string::String
-pub fn tine_text::org::serialize_org_with(&tine_text::doc::Document, usize) -> alloc::string::String
 pub fn tine_text::org::trailing_newlines(&str) -> usize
 pub mod tine_text::page_filename
 pub fn tine_text::page_filename::decode_escapes_keeping_malformed(&str) -> alloc::string::String
@@ -770,7 +752,6 @@ pub fn tine_text::page_filename::encode_page_name(&str, bool) -> alloc::string::
 pub fn tine_text::page_filename::reference_target_name(&str, &str, &str, bool, bool, bool) -> core::option::Option<alloc::string::String>
 pub mod tine_text::page_header
 pub const tine_text::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
-pub fn tine_text::page_header::header_alias_spellings(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::page_header::header_root(core::option::Option<(&str, bool)>) -> bool
 pub fn tine_text::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
@@ -854,14 +835,11 @@ pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub fn tine_text::property_keys::block_property_key_formats(&str) -> u8
-pub fn tine_text::property_keys::is_folded_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_render_hidden_built_in_property_key(&str) -> bool
-pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::linkable_property_keys(&tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_text::property_keys::reference_parsing_suppressed(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::separated_by_commas(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::sheet_property_key_fallback_formats(&str, &str) -> u8
 pub mod tine_text::property_refs
@@ -925,7 +903,6 @@ pub tine_text::property_refs::Reading::nodes: alloc::vec::Vec<lsdoc::projection:
 pub tine_text::property_refs::Reading::string: bool
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
-pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_text::property_refs::property_members(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
 pub mod tine_text::property_value_code
@@ -1120,7 +1097,6 @@ impl core::fmt::Debug for tine_text::text_trace::TextTrace
 pub fn tine_text::text_trace::TextTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_text::text_trace::alias_key(&str) -> bool
 pub fn tine_text::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usize>, usize, &[core::ops::range::Range<usize>]) -> alloc::vec::Vec<core::ops::range::Range<usize>>
-pub fn tine_text::text_trace::alias_syntax(&str) -> bool
 pub fn tine_text::text_trace::blank(&str) -> bool
 pub fn tine_text::text_trace::layout(&str) -> bool
 pub mod tine_text::tine_keys
@@ -1135,6 +1111,27 @@ pub const tine_text::tine_keys::JOURNAL_SECTIONS_MARKER: &str
 pub const tine_text::tine_keys::LEGACY_KEY_ALIASES: &[(&str, &str)]
 pub fn tine_text::tine_keys::canonical_key(&str) -> alloc::string::String
 pub fn tine_text::tine_keys::spellings(&str) -> alloc::vec::Vec<&str>
+pub mod tine_text::vcs_markers
+pub enum tine_text::vcs_markers::ConflictMarkerKind
+pub tine_text::vcs_markers::ConflictMarkerKind::Base
+pub tine_text::vcs_markers::ConflictMarkerKind::Divider
+pub tine_text::vcs_markers::ConflictMarkerKind::Ours
+pub tine_text::vcs_markers::ConflictMarkerKind::Suggested
+pub tine_text::vcs_markers::ConflictMarkerKind::Theirs
+impl tine_text::vcs_markers::ConflictMarkerKind
+pub fn tine_text::vcs_markers::ConflictMarkerKind::token(self) -> &'static str
+impl core::clone::Clone for tine_text::vcs_markers::ConflictMarkerKind
+pub fn tine_text::vcs_markers::ConflictMarkerKind::clone(&self) -> tine_text::vcs_markers::ConflictMarkerKind
+impl core::cmp::Eq for tine_text::vcs_markers::ConflictMarkerKind
+impl core::cmp::PartialEq for tine_text::vcs_markers::ConflictMarkerKind
+pub fn tine_text::vcs_markers::ConflictMarkerKind::eq(&self, &tine_text::vcs_markers::ConflictMarkerKind) -> bool
+impl core::fmt::Debug for tine_text::vcs_markers::ConflictMarkerKind
+pub fn tine_text::vcs_markers::ConflictMarkerKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::vcs_markers::ConflictMarkerKind
+impl core::marker::StructuralPartialEq for tine_text::vcs_markers::ConflictMarkerKind
+pub fn tine_text::vcs_markers::has_vcs_anchor(&[u8]) -> bool
+pub fn tine_text::vcs_markers::scan_vcs_conflict_markers(&str, tine_base::format::Format) -> alloc::vec::Vec<(usize, tine_text::vcs_markers::ConflictMarkerKind)>
+pub fn tine_text::vcs_markers::vcs_conflict_markers(&str, tine_base::format::Format) -> alloc::vec::Vec<&'static str>
 pub enum tine_text::Format
 pub tine_text::Format::Markdown
 pub tine_text::Format::Org

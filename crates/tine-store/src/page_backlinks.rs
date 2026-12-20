@@ -543,7 +543,7 @@ mod tests {
         let (full_builds, source_visits, _) = probes::view_backlink_membership_work(&view).unwrap();
         assert_eq!(full_builds, 1, "the fixture's counts read built it");
         assert_eq!(source_visits, probes::view_pages_len(&view));
-        tine_core::reference_occurrences::reset_occurrence_constructions();
+        probes::reset_occurrence_constructions();
         let groups = view.backlinks("Target").unwrap();
         assert_eq!(
             groups.iter().map(|g| g.blocks.len()).sum::<usize>(),
@@ -553,7 +553,7 @@ mod tests {
         let (full_builds, _, _) = probes::view_backlink_membership_work(&view).unwrap();
         assert_eq!(full_builds, 1, "the panel reuses the counts' build");
         assert_eq!(
-            tine_core::reference_occurrences::occurrence_constructions(),
+            probes::occurrence_constructions(),
             2,
             "evidence for the listed block's two names only"
         );

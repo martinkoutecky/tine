@@ -12,7 +12,7 @@ use tine_store::{ConfigState, FacetPolicy, QueryError, Served, WholeGraph};
 use crate::query_error_wire::query_error;
 
 /// Reference groups and the revision of the view that served them.
-pub type ServedGroups = Served<Arc<Vec<RefGroup>>>;
+pub(crate) type ServedGroups = Served<Arc<Vec<RefGroup>>>;
 /// Referrer counts by block identifier and the revision of the view that served them.
 pub type BlockRefCounts = Served<Arc<HashMap<String, usize>>>;
 

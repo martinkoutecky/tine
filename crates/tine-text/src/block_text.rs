@@ -16,7 +16,7 @@ pub fn text_format(is_org: bool) -> Format {
 /// Where a parse's offsets sit in the text it read: a whole document's are
 /// its own; a block read's are [`Positions::covers`]'.
 #[derive(Clone, Copy)]
-pub enum Coords {
+pub(crate) enum Coords {
     Document,
     Block(Positions),
 }
@@ -59,7 +59,7 @@ impl Coords {
 /// that one trimmed line drops only its leading characters the parser skips or
 /// the trim drops, so the rest is a scan of that run, each distinct character
 /// asked of the reader once (a read of it before `z`).
-pub fn storable(typed: &str) -> String {
+pub(crate) fn storable(typed: &str) -> String {
     let Some(read) = read_back(typed).filter(|read| read != typed) else {
         return typed.to_string();
     };
@@ -171,7 +171,7 @@ pub fn visit_block_properties<'a>(
 
 /// Borrow the first declared value for a normalized key. Scans only the supplied block's
 /// declarations and preserves the parser's value bytes.
-pub fn declared_property_value<'a>(
+pub(crate) fn declared_property_value<'a>(
     properties: impl Iterator<Item = (&'a str, &'a str)>,
     key: &str,
 ) -> Option<&'a str> {

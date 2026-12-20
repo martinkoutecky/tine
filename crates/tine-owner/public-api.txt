@@ -150,7 +150,6 @@ pub fn tine_owner::git_autocommit::around<T, E>(&std::path::Path, &'static tine_
 pub fn tine_owner::git_autocommit::backgrounded()
 pub fn tine_owner::git_autocommit::check_config(&tine_owner::git_run::Repo) -> core::result::Result<(), tine_owner::git_autocommit::Unusable>
 pub fn tine_owner::git_autocommit::clamp_interval(u32) -> u32
-pub fn tine_owner::git_autocommit::commit_locked(&std::path::Path, &str, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_autocommit::Outcome, tine_owner::git_autocommit::Unusable>
 pub fn tine_owner::git_autocommit::commit_now(&std::path::Path, &str, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_autocommit::Outcome, tine_owner::git_autocommit::Unusable>
 pub fn tine_owner::git_autocommit::exiting() -> bool
 pub fn tine_owner::git_autocommit::flush_all(core::time::Duration)
@@ -162,7 +161,6 @@ pub fn tine_owner::git_autocommit::open_checked(&std::path::Path, &'static tine_
 pub fn tine_owner::git_autocommit::prefix_of(&tine_owner::git_run::Repo) -> alloc::string::String
 pub fn tine_owner::git_autocommit::record_setup(&std::path::Path, impl core::ops::function::FnOnce() -> tine_owner::git_worker_sync::Cycle)
 pub fn tine_owner::git_autocommit::report_ignore_setup(&std::path::Path, core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>, &'static tine_owner::git_autocommit::GitEnvironment)
-pub fn tine_owner::git_autocommit::repository_status(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> (bool, core::option::Option<alloc::string::String>, core::option::Option<(alloc::string::String, alloc::string::String)>)
 pub fn tine_owner::git_autocommit::request_sync(&std::path::Path) -> bool
 pub fn tine_owner::git_autocommit::set_settings(&std::path::Path, tine_owner::git_autocommit::GitSettings)
 pub fn tine_owner::git_autocommit::settings_from_json(&serde_json::value::Value, &std::path::Path) -> tine_owner::git_autocommit::GitSettings
@@ -171,10 +169,8 @@ pub fn tine_owner::git_autocommit::start_worker(alloc::sync::Arc<dyn tine_owner:
 pub fn tine_owner::git_autocommit::syncthing_temp(&[u8]) -> bool
 pub fn tine_owner::git_autocommit::tine_own(&[u8]) -> bool
 pub fn tine_owner::git_autocommit::tine_temp(&str) -> bool
-pub fn tine_owner::git_autocommit::without_tine_own(&tine_owner::git_run::Repo, &git2::tree::Tree<'_>, &str) -> core::result::Result<git2::oid::Oid, git2::error::Error>
 pub mod tine_owner::git_ignore_setup
-pub fn tine_owner::git_ignore_setup::prepare_git_ignore(&tine_store::store::Store, &std::path::Path, core::option::Option<&std::path::Path>, &'static tine_owner::git_autocommit::GitEnvironment) -> tine_owner::git_ignore_setup::IgnoreSetup
-pub type tine_owner::git_ignore_setup::IgnoreSetup = core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>
+pub fn tine_owner::git_ignore_setup::prepare_git_ignore(&tine_store::store::Store, &std::path::Path, core::option::Option<&std::path::Path>, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>
 pub mod tine_owner::git_pull
 pub enum tine_owner::git_pull::Held
 pub tine_owner::git_pull::Held::Busy(alloc::string::String)
@@ -640,17 +636,16 @@ pub mod tine_owner::terminal
 pub struct tine_owner::terminal::Target
 pub tine_owner::terminal::Target::graph: core::option::Option<std::path::PathBuf>
 pub tine_owner::terminal::Target::json: bool
-pub tine_owner::terminal::Target::shell_text: tine_owner::terminal::ShellText
+pub tine_owner::terminal::Target::shell_text: fn(&'static str) -> &'static str
 pub const tine_owner::terminal::EXIT_CODES: &[(&str, i32)]
 pub fn tine_owner::terminal::error_json(&tine_owner::wire::ErrorBody) -> alloc::string::String
 pub fn tine_owner::terminal::error_text(&tine_owner::wire::ErrorBody) -> alloc::string::String
 pub fn tine_owner::terminal::exit_code(&str) -> i32
 pub fn tine_owner::terminal::graph_around(&std::path::Path) -> core::option::Option<std::path::PathBuf>
-pub fn tine_owner::terminal::render(&serde_json::value::Value, &mut alloc::string::String, tine_owner::terminal::ShellText)
+pub fn tine_owner::terminal::render(&serde_json::value::Value, &mut alloc::string::String, fn(&'static str) -> &'static str)
 pub fn tine_owner::terminal::run_verb(tine_owner::terminal::Target, tine_owner::verbs::Verb, serde_json::value::Value) -> i32
 pub fn tine_owner::terminal::serve(&std::path::Path, bool, impl core::ops::function::FnOnce(&std::path::Path) -> core::result::Result<(), tine_owner::serve::ServeFailure>) -> i32
 pub fn tine_owner::terminal::serve_exit(core::result::Result<(), tine_owner::serve::ServeFailure>) -> i32
-pub type tine_owner::terminal::ShellText = fn(&'static str) -> &'static str
 pub mod tine_owner::verbs
 pub enum tine_owner::verbs::Diag
 pub tine_owner::verbs::Diag::Encode

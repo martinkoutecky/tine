@@ -41,7 +41,7 @@ static IGNORE_SETUP_LOCK: Mutex<()> = Mutex::new(());
 
 /// The ignore lines [`prepare_git_ignore`] added, or with the error those it
 /// was attempting.
-pub type IgnoreSetup = Result<Vec<&'static str>, (Vec<&'static str>, String)>;
+pub(crate) type IgnoreSetup = Result<Vec<&'static str>, (Vec<&'static str>, String)>;
 
 /// One durable attempt per line and device/graph, before any graph write;
 /// every line still due goes into one write. Marking first favours respecting
