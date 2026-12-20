@@ -144,7 +144,8 @@ fn reads_as_macro_symbol(candidate: &str, expected: &str) -> bool {
         Ok(form)
             if form.span == (0..candidate.len())
                 && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(_)))
-                && crate::og::collection_name(&form).is_some_and(|(name, _)| name == expected)
+                && crate::og::collection_name(candidate, &form)
+                    .is_some_and(|(name, _)| name == expected)
     )
 }
 

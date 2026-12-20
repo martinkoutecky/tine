@@ -196,3 +196,151 @@ fn a_link_in_prose_before_the_first_bullet_is_rewritten_on_every_page() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn query_collection_authored_atom_names_do_not_collide_on_rename() {
+    let _integration_guard = crate::integration_lock();
+
+    // 1 / 01 rename in Markdown and Org: renaming `1` leaves `[01]` and
+    // numeric tokens untouched while rewriting `[1]`.
+    {
+        let (root, store) = fixture(&[
+            ("pages/1.md", "- one\n"),
+            ("pages/01.md", "- zero-one\n"),
+            ("pages/QueryOnly01.md", "- {{query (tags [01])}}\n"),
+            ("pages/QueryBoth.md", "- {{query (tags [01 1])}}\n"),
+            (
+                "pages/QueryMixed.md",
+                "- {{query (page-tags [01 1.0 0x10 1/2])}}\n",
+            ),
+            ("pages/Org01.org", "* {{query (tags [01])}}\n"),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/QueryOnly01.md")).unwrap(),
+            "- {{query (tags [01])}}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("pages/QueryBoth.md")).unwrap(),
+            "- {{query (tags [01 Renamed])}}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("pages/QueryMixed.md")).unwrap(),
+            "- {{query (page-tags [01 1.0 0x10 Renamed/2])}}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Org01.org")).unwrap(),
+            "* {{query (tags [01])}}\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // Reverse direction: renaming `01` rewrites `[01]` and leaves `[1]` alone.
+    {
+        let (root, store) = fixture(&[
+            ("pages/1.md", "- one\n"),
+            ("pages/01.md", "- zero-one\n"),
+            ("pages/QueryBoth.md", "- {{query (tags [01 1])}}\n"),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, "01", "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/QueryBoth.md")).unwrap(),
+            "- {{query (tags [Renamed 1])}}\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // Alias `01` on another page: renaming `1` must not overwrite `(tags [01])`.
+    {
+        let (root, store) = fixture(&[
+            ("pages/1.md", "- one\n"),
+            ("pages/Other.md", "alias:: 01\n\n- other\n"),
+            ("pages/Probe.md", "- {{query (tags [01])}}\n"),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Probe.md")).unwrap(),
+            "- {{query (tags [01])}}\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // `0N` and `-0` must not collide with `0`.
+    {
+        let (root, store) = fixture(&[
+            ("pages/0.md", "- zero\n"),
+            ("pages/Probe0N.md", "- {{query (tags [0N])}}\n"),
+            ("pages/ProbeNeg0.md", "- {{query (tags [-0])}}\n"),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, "0", "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Probe0N.md")).unwrap(),
+            "- {{query (tags [0N])}}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("pages/ProbeNeg0.md")).unwrap(),
+            "- {{query (tags [-0])}}\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // Same-file numeric forms (`0x10`, `1e2`, `1/2`, `2r101`, `36rZ`): the file
+    // also links the decoded value so candidate selection visits it; only the
+    // link follows, never the distinct collection atom.
+    for (from, token) in [
+        ("16", "0x10"),
+        ("100", "1e2"),
+        ("0.5", "1/2"),
+        ("5", "2r101"),
+        ("35", "36rZ"),
+    ] {
+        let page_rel = format!("pages/{from}.md");
+        let probe_before = format!("- [[{from}]] {{{{query (tags [{token}])}}}}\n");
+        let probe_want = format!("- [[Renamed]] {{{{query (tags [{token}])}}}}\n");
+        let (root, store) =
+            fixture(&[(&page_rel, "- source\n"), ("pages/Probe.md", &probe_before)]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Probe.md")).unwrap(),
+            probe_want,
+            "same-file {from} vs {token}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // EDN character literal `\a`: renaming `"a"` (or `a`) must not overwrite `[\a]`.
+    for (file, title_line, from) in [
+        ("pages/QuotedA.md", "title:: \"a\"\n\n- quoted\n", "\"a\""),
+        ("pages/a.md", "- plain\n", "a"),
+    ] {
+        let (root, store) = fixture(&[
+            (file, title_line),
+            ("pages/Probe.md", "- {{query (tags [\\a])}}\n"),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Probe.md")).unwrap(),
+            "- {{query (tags [\\a])}}\n",
+            "char literal \\a when renaming {from}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+}

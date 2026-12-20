@@ -225,7 +225,7 @@ impl<'a> Rename<'a> {
         let days = self
             .days
             .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
-        let legal = crate::rename::propose_query_macro_with(
+        let legal = crate::rename::propose_query_macro(
             &q.argument,
             &q.name,
             &q.argument,

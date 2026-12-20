@@ -333,14 +333,16 @@ fn read_string(src: &str, at: usize) -> (Option<String>, usize) {
 /// OG's `name` of one member of a collection argument, read by the shared EDN
 /// reader as `read-string` reads it after `pre-transform` (`#tag` and `[[page]]`
 /// are page refs there); `None` for a nested collection, which has no name.
-pub(crate) fn collection_name(form: &edn::Form) -> Option<(String, Range<usize>)> {
+/// Non-string, non-keyword, non-symbol atoms keep their authored span text so
+/// distinct page names such as `01`, `1`, `1.0`, and `\a` never collapse.
+pub(crate) fn collection_name(src: &str, form: &edn::Form) -> Option<(String, Range<usize>)> {
     let name = match (form.kind, form.leaf.as_ref()?) {
         (Kind::String, Edn::Str(text)) => text.clone(),
         (Kind::Atom, Edn::Keyword(name)) => name.clone(),
         (Kind::Atom, Edn::Symbol(raw)) => {
             get_page_name_bang(raw.strip_prefix('#').unwrap_or(raw)).to_string()
         }
-        (_, leaf) => edn::to_string(leaf),
+        (_, _) => src[form.span.clone()].to_string(),
     };
     Some((name, form.span.clone()))
 }
@@ -507,7 +509,11 @@ impl<'a> OgParse<'a> {
                 false => ("Logseq's reader refuses this collection", stop),
             })
             .and_then(|form| {
-                let names: Vec<_> = form.children.iter().map_while(collection_name).collect();
+                let names: Vec<_> = form
+                    .children
+                    .iter()
+                    .map_while(|child| collection_name(self.src, child))
+                    .collect();
                 match form.children.get(names.len()) {
                     None => Ok((names, form.span.end)),
                     Some(nested) => Err((
@@ -1526,5 +1532,51 @@ mod tests {
             .diagnostics
             .iter()
             .any(|d| d.message.contains("takes no arguments")));
+    }
+
+    #[test]
+    fn collection_members_preserve_authored_atom_text() {
+        let src = r"(tags [01 1.0 0x10 1/2 +2 5M 1e2 0N -0 2r101 36rZ \a])";
+        let query = parse(src);
+        assert!(
+            query.diagnostics.is_empty(),
+            "unexpected diagnostics: {:?}",
+            query.diagnostics
+        );
+        let want = [
+            "01", "1.0", "0x10", "1/2", "+2", "5M", "1e2", "0N", "-0", "2r101", "36rZ", r"\a",
+        ];
+        let pages: Vec<String> = page_name_arguments(src, &JournalFormat::default())
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect();
+        assert_eq!(pages, want);
+        let Filter::Leaf {
+            leaf: Leaf::Rel { pred, .. },
+        } = &query.filter
+        else {
+            panic!("expected tags relation filter, got {:?}", query.filter);
+        };
+        let Filter::And { items } = pred.as_ref() else {
+            panic!("expected key/value conjunction, got {:?}", pred);
+        };
+        let Filter::Leaf {
+            leaf:
+                Leaf::Attr {
+                    value: Value::List { items: vals },
+                    ..
+                },
+        } = &items[1]
+        else {
+            panic!("expected value list, got {:?}", items[1]);
+        };
+        let got: Vec<&str> = vals
+            .iter()
+            .map(|v| match v {
+                Value::Text { text } => text.as_str(),
+                other => panic!("expected text value, got {other:?}"),
+            })
+            .collect();
+        assert_eq!(got, want);
     }
 }

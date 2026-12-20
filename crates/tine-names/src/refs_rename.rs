@@ -46,7 +46,7 @@ use std::ops::Range;
 use tine_base::format::Format;
 
 use crate::rename::{
-    propose, propose_query_macro_with, retained_inner, FileLabel, QueryMacros,
+    propose, propose_query_macro, retained_inner, FileLabel, QueryMacros,
     SiteKind as OwnerSiteKind, SiteRefusal, SiteSpec, Substitution,
 };
 use tine_text::block_text::text_format;
@@ -1019,7 +1019,7 @@ fn block_edits(
         .page_names(raw, &projection.regions, is_org, days)
     {
         let macro_name = &query.name;
-        match propose_query_macro_with(
+        match propose_query_macro(
             raw,
             macro_name,
             &query.argument,
