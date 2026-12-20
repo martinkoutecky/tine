@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { toasts, setToasts } from "./toasts";
 import { assetNameFormat, setAssetNameFormat, initAssetSettings } from "./prefs/assetSettings";
-import { launcherRankingEnabled, setLauncherRankingEnabled } from "./launcherRanking";
+import { launcherRankingEnabled, setLauncherRankingEnabled } from "./prefs/launcherRanking";
 import { mediaEditorCommand, setMediaEditorCommand } from "./prefs/mediaEditorSettings";
 import { copyStripCollapsed, setCopyStripCollapsed } from "./prefs/copySettings";
 import { navReuseTabs, setNavReuseTabs } from "./prefs/navSettings";

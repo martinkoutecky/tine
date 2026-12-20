@@ -1,6 +1,6 @@
 import { Show, type JSX } from "solid-js";
 import type { PdfRoute } from "../../navigation/leaf";
-import { pdfNavigationIntent } from "../pdfNavigation";
+import { pdfNavigationIntent } from "../../navigation";
 import { pdfOwnershipKey, type PdfOwnership } from "../pdfOwnership";
 import type { PdfTarget } from "./pdfViewerPrimitives";
 import { PdfViewer } from "./PdfViewer";

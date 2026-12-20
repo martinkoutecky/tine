@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { facetsOf } from "./facets";
+import { facetsOf } from "../text/facets";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { journalTemplatePage } from "../document/convert";

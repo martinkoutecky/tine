@@ -13,11 +13,11 @@ const STORES = new Set(["localStorage", "sessionStorage"]);
 const FILE_READS = new Set(["getAppBool", "getAppString"]);
 const FILE_WRITES = new Set(["setAppBool", "setAppString"]);
 const DIRECT_READS = new Map([
-  ["src/launcherRanking.ts", ["PINYIN_KEY", "fallback"]],
+  ["src/prefs/launcherRanking.ts", ["PINYIN_KEY", "fallback"]],
   ["src/nativeChrome.ts", ["NATIVE_FRAME.key", "startupNativeFrame"]],
 ]);
 const DIRECT_WRITES = new Map([
-  ["src/launcherRanking.ts", "PINYIN_KEY"],
+  ["src/prefs/launcherRanking.ts", "PINYIN_KEY"],
   ["src/prefs/mediaEditorSettings.ts", "settingKey"],
 ]);
 
@@ -100,5 +100,5 @@ it("requires a preference key for generic app-setting writes", () => {
   ].join("\n")]])).toEqual([
     "src/plant.ts:1: setAppBool", "src/plant.ts:2: setAppString", "src/plant.ts:3: setAppString",
   ]);
-  expect(uses([["src/launcherRanking.ts", "backend().setAppBool(PINYIN_KEY, true)"]])).toEqual([]);
+  expect(uses([["src/prefs/launcherRanking.ts", "backend().setAppBool(PINYIN_KEY, true)"]])).toEqual([]);
 });

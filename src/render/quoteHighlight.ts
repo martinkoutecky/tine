@@ -8,7 +8,7 @@ import { anchorQuote, quoteSelectorOf, resolvedOf, type QuoteSelector } from "..
 import { node as docNode } from "../document";
 import type { CommentChildren } from "../comments";
 import { createCommentChildren } from "../comments";
-import { facetsOf } from "./facets";
+import { facetsOf } from "../text";
 import { utf8ByteLength } from "./spans";
 import type { Format } from "../text/ast";
 

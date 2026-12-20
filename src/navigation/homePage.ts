@@ -11,7 +11,7 @@ import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { captureTyping } from "../editorController";
-import { focusedSurfaceOwner } from "../actions/focusedSurface";
+import { focusedSurfaceOwner } from "./focusedSurface";
 import { open } from "./open";
 import { allPaneIds, focusedPaneId, focusedRouter as current, paneRouter } from "./panes";
 import { pushToast } from "../toasts";

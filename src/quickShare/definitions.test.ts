@@ -5,7 +5,7 @@
 // Asserted on the bytes that reach the (fake) disk through the document layer's normal save.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { clearSeededFacets } from "../render/facets";
+import { clearSeededFacets } from "../text/facets";
 import { backend } from "../interface/backend";
 import * as documentLayer from "../document";
 import { flushAll, resetStore } from "../document";

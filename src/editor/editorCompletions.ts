@@ -6,7 +6,7 @@ import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, dete
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
 import { node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit } from "../document";
 import { editingId, editingOwner, editingSurface, startEditing, endEdit } from "../editorController";
-import { pinyinMatchingEnabled } from "../launcherRanking";
+import { pinyinMatchingEnabled } from "../prefs/state";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
 import { canonicalDisplay } from "../names";

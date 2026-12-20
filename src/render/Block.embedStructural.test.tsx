@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { clearSeededFacets } from "./facets";
+import { clearSeededFacets } from "../text/facets";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
 import { resetStore, setCollapsed, undo } from "../document";

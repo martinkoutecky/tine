@@ -7,7 +7,7 @@ import {
   EMPTY_FACETS,
   parseBody,
   stripPlanningLines,
-} from "./facets";
+} from "../text/facets";
 import { inlineLabel } from "./inlineLabel";
 import { initParser } from "../text/parse";
 

@@ -10,7 +10,7 @@ import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
 import { sheetConfigFromRaw } from "../sheet/config";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
-import { flushFacetOwners } from "../render/seededFacets";
+import { flushFacetOwners } from "../text";
 import { pageIdentityKey } from "../pageIdentity";
 import { blockRegions, initParser, parserReady, pasteIds } from "../text/parse";
 

@@ -16,7 +16,7 @@ import {
 } from "solid-js";
 import { backend, invokeNative, isTauri } from "../interface";
 import type { Commands } from "../ipc.gen";
-import { pinyinMatchingEnabled } from "../launcherRanking";
+import { pinyinMatchingEnabled } from "../prefs/state";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, advanceRevision, currentRevision, graphOwner, latestOwner, ownedWhen, readOwned, revisionOwner, writeOwned } from "../owned";
 import { pushToast } from "../toasts";

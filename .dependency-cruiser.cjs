@@ -10,8 +10,7 @@ const featureEntries = {
   },
   pdf: {
     "graph-ownership": ["graph\\.ts", "pdfOwnership\\.ts"],
-    panes: ["navigation/panes\\.ts", "(?:externalPdfSource|pdfNavigation)\\.ts"],
-    router: ["navigation/router\\.ts", "pdfNavigation\\.ts"],
+    panes: ["navigation/panes\\.ts", "externalPdfSource\\.ts"],
   },
   plugins: {
     grammar: ["packageIdentity\\.ts", "grammar\\.mjs"],
@@ -89,10 +88,10 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, views, focusedSurface, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
+      comment: "Enter actions through index, views, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusedSurface|focusFullscreen|blockLinkCopy|carry|clipboardImage|keybindings|nearestLink|shortcutKey|transientLayers)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusFullscreen|blockLinkCopy|carry|clipboardImage|keybindings|nearestLink|shortcutKey|transientLayers)\\.ts$" },
     },
     {
       name: "actions-nearest-link-only",

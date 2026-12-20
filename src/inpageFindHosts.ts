@@ -1,6 +1,6 @@
 import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { formatForBlock, node, onPageRawChanged } from "./document";
-import { parseBody } from "./render/facets";
+import { parseBody } from "./text";
 import { isQuarantined, parserReady } from "./text/parse";
 import { isQueryMacroName } from "./text";
 import { inspectBeginQuery } from "./render/beginQuery";

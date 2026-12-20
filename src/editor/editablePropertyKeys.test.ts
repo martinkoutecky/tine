@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { acceptedPropertyLine, hideKeys, isEditablePropertyKey, pagePropertyEntries, splitProps } from "../text/properties";
 import { initParser } from "../text/parse";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 
 const FIXTURE = "crates/tine-core/tests/fixtures/editable-property-keys.txt";
 const entries = readFileSync(FIXTURE, "utf8").split("\n").filter((line) => line !== "" && !line.startsWith("#"));

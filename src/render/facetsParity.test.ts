@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { initParser } from "../text/parse";
-import { clearSeededFacets, facetsOf } from "./facets";
+import { clearSeededFacets, facetsOf } from "../text/facets";
 import type { Format } from "../text/ast";
 
 interface Case {

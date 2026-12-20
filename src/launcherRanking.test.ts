@@ -10,7 +10,7 @@ import {
   resetLauncherRanking,
   setLauncherRankingEnabled,
   type LauncherRankable,
-} from "./launcherRanking";
+} from "./prefs/launcherRanking";
 
 import { backend } from "./interface/backend";
 

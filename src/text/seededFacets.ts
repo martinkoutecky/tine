@@ -1,5 +1,5 @@
 import { createComputed, createRoot, untrack } from "solid-js";
-import type { Format } from "../text/ast";
+import type { Format } from "./ast";
 import type { Facets } from "./facets";
 
 interface Seed { facets: Facets; owners: number }

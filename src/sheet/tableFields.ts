@@ -1,5 +1,5 @@
 import { formatForBlock, sourceFormatForPage } from "../document";
-import { facetsFromDto, facetsOf, type Facets } from "../render/facets";
+import { facetsFromDto, facetsOf, type Facets } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
 import { liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import { mergeObservedFields, observedFieldsInBlock, type FieldId } from "./fields";

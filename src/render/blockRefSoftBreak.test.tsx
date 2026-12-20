@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
 import { initParser, parseBlock } from "../text/parse";
 import { visibleBody } from "./block";
-import { parseBody } from "./facets";
+import { parseBody } from "../text/facets";
 
 // GH #506 research fixture — RESEARCH-ONLY branch off base fc37445f.
 //

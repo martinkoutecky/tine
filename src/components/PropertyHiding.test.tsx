@@ -6,7 +6,7 @@ import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageDto, PageRead } from "../types";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, blockProperty } from "../document";
-import { clearSeededFacets } from "../render/facets";
+import { clearSeededFacets } from "../text/facets";
 import { closePageProps, openBlockProps } from "../ui";
 import { PageProps } from "../render/PageProps";
 import { PropertyRows } from "../render/PropertyRows";

@@ -1,4 +1,4 @@
-import { initLauncherRankingSetting, initPinyinMatchingSetting } from "./launcherRanking";
+import { initLauncherRankingSetting, initPinyinMatchingSetting } from "./prefs/state";
 import { Rich } from "./i18n/Rich";
 import type { AppPlatform, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
@@ -76,7 +76,7 @@ import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishe
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
-import { focusedSurfaceOwner } from "./actions/focusedSurface";
+import { focusedSurfaceOwner } from "./navigation";
 import { anchorDecision } from "./names";
 import { parserFailed } from "./text/parse";
 import { warnIfSoftwareRendering } from "./gpu";

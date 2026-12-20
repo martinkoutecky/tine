@@ -24,7 +24,7 @@ const EXEMPT: Record<string, string> = {
   "src/components/primitives.ts#openExternal": "external link has no in-app result landing",
   "src/debug.ts#dbg": "best-effort process log has no UI landing",
   "src/prefs/linkDefault.ts#initLinkDefault": "migration write reports failure independently of the current policy request",
-  "src/launcherRanking.ts#initLauncherRankingSetting": "preference revision gates the device-local signal",
+  "src/prefs/launcherRanking.ts#initLauncherRankingSetting": "preference revision gates the device-local signal",
   "src/prefs/mediaEditorSettings.ts#initMediaEditorSettings": "preference revision gates the device-local signal",
   "src/plugins/manager.ts#loadSettings": "process-wide plugin settings have no graph owner",
   "src/plugins/manager.ts#storeSettings": "process-wide plugin settings queue owns writes",
@@ -67,7 +67,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/components/primitives.ts#openExternal": ["openExternal"],
   "src/debug.ts#dbg": ["debugLog"],
   "src/prefs/linkDefault.ts#initLinkDefault": ["setAppString"],
-  "src/launcherRanking.ts#initLauncherRankingSetting": ["getAppBool"],
+  "src/prefs/launcherRanking.ts#initLauncherRankingSetting": ["getAppBool"],
   "src/prefs/mediaEditorSettings.ts#initMediaEditorSettings": ["getAppString", "getAppString"],
   "src/plugins/manager.ts#loadSettings": ["getAppString"],
   "src/plugins/manager.ts#storeSettings": ["setAppString", "setAppString"],
@@ -96,7 +96,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/plugins/manager.ts#install": ["installPlugin"],
   "src/plugins/registry.ts#verifiedIndex": ["verifyPluginRegistry"],
 };
-// `focusedSurfaceOwner` (src/actions/focusedSurface.ts) is an owner constructor too: it
+// `focusedSurfaceOwner` (src/navigation/focusedSurface.ts) is an owner constructor too: it
 // composes graphOwner with the focused router, tab, intent and route. The test
 // below pins that it really does start from graphOwner. `bindingOwner` is the
 // write-side owner (graph binding without the display epoch, R4) from src/owned.ts.
@@ -216,7 +216,7 @@ export function lateLandingViolations(file: string, source: string): string[] {
     if (!names || !ts.isNamedImports(names)) continue;
     for (const specifier of names.elements) {
       const imported = specifier.propertyName?.text ?? specifier.name.text;
-      if (/\/?(owned|focusedSurface)$/.test(module) && OWNERS.has(imported)) ownedConstructors.add(specifier.name.text);
+      if (/\/?(owned|focusedSurface|navigation)$/.test(module) && OWNERS.has(imported)) ownedConstructors.add(specifier.name.text);
       const isPrefsDoor = module.endsWith("/prefs") || (file.startsWith("src/prefs/") && (module === ".." || /^\.\.?\/index$/.test(module)));
       const backendMethod = isPrefsDoor ? PREF_READERS.get(imported) : undefined;
       if (backendMethod) preferenceReaders.set(specifier.name.text, backendMethod);
@@ -452,8 +452,8 @@ describe("I-20 owned backend completion syntax", () => {
     expect(lateLandingViolations("src/planted.ts", "function bindingOwner() { return () => true; } async function f() { await readOwned(bindingOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
   it("accepts focusedSurfaceOwner only because it is built on graphOwner", () => {
-    expect(readFileSync("src/actions/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
-    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './actions/focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
+    expect(readFileSync("src/navigation/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
+    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './navigation/focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
     expect(lateLandingViolations("src/planted.ts", "function focusedSurfaceOwner() { return () => true; } async function f() { await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
 });

@@ -34,7 +34,7 @@ import { queryListOptions } from "../render/queryListOptions";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";

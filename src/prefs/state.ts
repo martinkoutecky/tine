@@ -20,3 +20,4 @@ export * from "./toolbarChoice";
 export * from "./toolbarLayout";
 export * from "./updateSettings";
 export * from "./zoom";
+export { initLauncherRankingSetting, initPinyinMatchingSetting, pinyinMatchingEnabled, rankLauncherItems, recordLauncherActivation } from "./launcherRanking";

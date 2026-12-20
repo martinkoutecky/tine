@@ -3,7 +3,7 @@ import { For, Show, createMemo, createSignal, type JSX, type Signal } from "soli
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openContextMenu } from "../../ui";
 import { shouldOpenBlockContextMenu } from "../../actions";
-import { focusedSurfaceOwner } from "../../actions/focusedSurface";
+import { focusedSurfaceOwner } from "../../navigation";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";
 import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../../types";

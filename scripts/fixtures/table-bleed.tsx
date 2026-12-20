@@ -3,7 +3,7 @@ import { Block } from "../../src/render/BlockView";
 import { loadSingle } from "../../src/document/workingSet";
 import { initParser } from "../../src/text/parse";
 import { renderedBlocks } from "../../src/lazyObserve";
-import { clearSeededFacets } from "../../src/render/facets";
+import { clearSeededFacets } from "../../src/text/facets";
 import "../../src/styles/theme.css";
 import "../../src/styles/inter.css";
 import "../../src/styles/app.css";

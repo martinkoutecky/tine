@@ -10,7 +10,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
 import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY, type QuoteSelector } from "./comments";
 import { locateRenderedSelection, type LocatedRenderedSelection } from "../render";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text";
 import { splitProps, BUILTIN_HIDE } from "../text";
 import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";

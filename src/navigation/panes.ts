@@ -5,7 +5,7 @@ import {
 } from "./router";
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
 import type { Route, PageFollower, PageLocation, PdfRoute } from "./routeTypes";
-import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
+import { publishPdfNavigationIntent } from "./pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";

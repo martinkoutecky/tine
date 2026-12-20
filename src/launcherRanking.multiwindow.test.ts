@@ -15,10 +15,10 @@ vi.mock("./interface/backend", () => ({ backend: () => ({
 }) }));
 
 it("propagates persisted Pinyin changes between two already-open WebView modules", async () => {
-  const main = await import("./launcherRanking");
+  const main = await import("./prefs/launcherRanking");
   await main.initPinyinMatchingSetting();
   vi.resetModules();
-  const capture = await import("./launcherRanking");
+  const capture = await import("./prefs/launcherRanking");
   await capture.initPinyinMatchingSetting();
   expect(main.pinyinMatchingEnabled()).toBe(false);
   expect(capture.pinyinMatchingEnabled()).toBe(false);

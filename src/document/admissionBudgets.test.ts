@@ -3,7 +3,7 @@ import { createEffect, createRoot } from "solid-js";
 import { backend } from "../interface/backend";
 import { bindingOwner } from "../owned";
 import { initParser } from "../text/parse";
-import { parseBody } from "../render/facets";
+import { parseBody } from "../text/facets";
 import type { PageRead } from "../types";
 import { applyGraphChangesBulk } from "./external";
 import { doc } from "./model";

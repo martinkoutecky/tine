@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./text/parse";
 import {
   clearSeededFacets,
-} from "./render/facets";
+} from "./text/facets";
 import {
   pageByName,
   resetStore,

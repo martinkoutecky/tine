@@ -7,7 +7,7 @@ import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import { MARKERS } from "../markers";
-import { parseBody } from "./facets";
+import { parseBody } from "../text/facets";
 import * as navigation from "../navigation";
 
 // GH #518: an unaliased `((block-reference))` must visibly preserve the

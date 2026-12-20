@@ -13,7 +13,7 @@
 // one (or any block under the mirrored note layout) reads the parse, which the
 // renderer has already cached for that raw.
 import type { Block, Format, Inline, ListItem } from "../text/ast";
-import { parseBody } from "./facets";
+import { parseBody } from "../text";
 import { parserReady } from "../text/parse";
 import { noteLayoutRtl } from "../prefs/state";
 

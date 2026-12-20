@@ -1,7 +1,7 @@
 import { createComputed, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { t } from "../../i18n";
 import { childIds, node, onBlockRawChanged, type FeedPage } from "../../document";
-import { facetsOf } from "../../render/facets";
+import { facetsOf } from "../../text";
 import { OPEN_MARKERS } from "../../markers";
 
 /** Theme API 0.2 compact today-summary (master 1488588b8, ADR 0059). */

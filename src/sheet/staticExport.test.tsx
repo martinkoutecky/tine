@@ -12,7 +12,7 @@ import { SheetBoard } from "./SheetBoard";
 import { SheetTable } from "./SheetTable";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 import { initParser } from "../text/parse";
 import { setWorkflow } from "../ui";
 import type { BlockDto } from "../ipc.gen";

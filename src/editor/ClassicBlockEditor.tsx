@@ -32,7 +32,7 @@ import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitCo
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
-import { effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../render/facets";
+import { effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
 import { propertyEditorSession } from "../render/propertySession";
 import { annotationInfo } from "../render/annotation";
 import { arrowLeave, blockDirAttr } from "../render/textDirection";

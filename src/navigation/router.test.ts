@@ -1,4 +1,4 @@
-import { focusedSurfaceOwner } from "../actions/focusedSurface";
+import { focusedSurfaceOwner } from "./focusedSurface";
 import { fromRow } from "../names";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {

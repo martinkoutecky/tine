@@ -22,7 +22,7 @@ import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../ipc.gen";
-import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../launcherRanking";
+import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../prefs/state";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
 import { readOr } from "../../interface";

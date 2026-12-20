@@ -9,7 +9,7 @@ import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageProperties } from "../../render/block";
 import { initParser } from "../../text/parse";
-import { clearSeededFacets, facetsOf } from "../../render/facets";
+import { clearSeededFacets, facetsOf } from "../../text/facets";
 import type { Format } from "../../types";
 
 function load(name: string, preBlock: string | null, raws: string[] = ["body"], format: Format = "md") {

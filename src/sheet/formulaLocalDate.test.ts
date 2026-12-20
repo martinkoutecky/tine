@@ -16,7 +16,7 @@ import { createRoot } from "solid-js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 import { initParser } from "../text/parse";
 import { setWorkflow } from "../ui";
 import type { BlockDto } from "../ipc.gen";

@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { TableV2, tableColumnCount } from "./tableV2";
 import { AstBody } from "./body";
-import { clearSeededFacets } from "./facets";
+import { clearSeededFacets } from "../text/facets";
 import { initParser } from "../text/parse";
 import { Block } from "./BlockView";
 import { resetStore } from "../document";

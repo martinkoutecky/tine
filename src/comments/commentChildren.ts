@@ -4,7 +4,7 @@
 // reader asks, is `commentIndex.ts` (GH #891 review round 3, PRINCIPLES 12).
 
 import { quoteSelectorOf, resolvedOf, type QuoteSelector } from "./comments";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text";
 import type { Format } from "../text/ast";
 
 export interface CommentChild { readonly id: string; readonly selector: QuoteSelector; readonly resolved: boolean }

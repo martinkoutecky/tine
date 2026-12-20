@@ -1,6 +1,6 @@
 import { beforeAll, afterEach, expect, it, vi } from "vitest";
 import { propertyEditorSession } from "../render/propertySession";
-import { clearSeededFacets, facetsFromDto, seedFacets } from "../render/facets";
+import { clearSeededFacets, facetsFromDto, seedFacets } from "../text/facets";
 import { loadSingle, resetStore } from "../document/workingSet";
 import * as parser from "../text/parse";
 import { blockExternalId, existingBlockId, resolveBlockRef } from "../document/edits/identity";

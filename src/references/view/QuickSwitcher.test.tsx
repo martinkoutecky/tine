@@ -7,7 +7,7 @@ import { bumpGraphEpoch, pageInventoryRev } from "../../graphSession";
 import { toasts } from "../../toasts";
 import { tabRoute } from "../../navigation/router";
 import { backend } from "../../interface/backend";
-import { pinyinMatchingEnabled, setPinyinMatchingEnabled } from "../../launcherRanking";
+import { pinyinMatchingEnabled, setPinyinMatchingEnabled } from "../../prefs/launcherRanking";
 import { closePane, focusPane, focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../../navigation/panes";
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";

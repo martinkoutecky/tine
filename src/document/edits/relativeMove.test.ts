@@ -2,7 +2,7 @@
 // on the active selection, as one transaction.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { clearSeededFacets } from "../../render/facets";
+import { clearSeededFacets } from "../../text/facets";
 import {
   flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, redo, resetStore,
   undo,

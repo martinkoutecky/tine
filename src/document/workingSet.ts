@@ -15,7 +15,7 @@ import { removeDeletedFileFromNavigation, removeDeletedPageFromNavigation, right
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "../editorController";
 import { existingBlockId } from "../blockIdentity";
-import { clearSeededFacets } from "../render/facets";
+import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";

@@ -15,7 +15,7 @@ import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { blockProperty, pageByName, readPageProperty, resetStore } from "../document";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { initParser } from "../text/parse";
-import { clearSeededFacets } from "./facets";
+import { clearSeededFacets } from "../text/facets";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 
