@@ -11,7 +11,7 @@ import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, remov
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -150,12 +150,6 @@ export function replaceChildOrders(nextByParent: Record<string, readonly string[
   }
   commitOutlineChange(change, "replace-child-orders");
   return true;
-}
-
-/** Whether an outline fits beside `hostId`, or `levelsBelowHost` levels below
- * it, under the shared depth ceiling. Bounds every recursive outline insert. */
-export function outlineFits(hostId: string, nodes: readonly OutlineNode[], levelsBelowHost = 0): boolean {
-  return !!doc.byId[hostId] && depthOf(hostId) + levelsBelowHost + outlineDepth(nodes) <= outlineMaxDepth();
 }
 
 /** Append parsed outline blocks as children of `parentId`; null means empty,
@@ -386,7 +380,7 @@ export function insertOutlineWithEdit(
   // Read-only gate at the choke point: file drops (and any future caller) must not mutate a page the
   // round-trip self-check marked read-only (Phase-6 review finding, validated).
   if (!nodes.length || !host || !blockWritable(id)) return { refused: "refused" };
-  if (!outlineFits(id, nodes, place === "children" ? 1 : 0)) return { refused: "too_deep" };
+  if (!fitsUnderDepthCap(depthOf(id) + (place === "children" ? 1 : 0), nodes)) return { refused: "too_deep" };
   const at: OutlinePlace = place === "children" ? { at: "last_child", key: id } : { at: place === "after" ? "after" : "before", key: id };
   const change = importedOutlineChange(id, nodes, at, hostRule, lookup, edit ? { id, raw: edit.raw } : undefined);
   if ("refused" in change) {

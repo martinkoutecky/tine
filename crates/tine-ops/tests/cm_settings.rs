@@ -202,3 +202,27 @@ fn o8_after_a_merge_every_repeated_favorite_is_listed_once() {
 
 // The plain-rename half of O8's one-entry rule (no entry dropped) is
 // `home_rename::a_favorite_renamed_onto_another_favorite_keeps_both_entries`.
+
+/// O8 (finish-17c, call C2917): "the first entry of each page or day it
+/// opens". A favorite stored under an alias and the page's own favorite are
+/// one entry after a merge, as the window's `favoriteKey` counts them; an
+/// alias of the merged-away page opens the survivor afterwards.
+#[test]
+fn o8_after_a_merge_an_alias_spelling_and_its_page_are_one_entry() {
+    let _integration_guard = crate::integration_lock();
+    let (root, store) = with_config(
+        "merge-alias",
+        "{:favorites [\"ex\" \"X\" \"B\" \"a1\" \"Other\"]}\n",
+        &[
+            ("pages/A.md", "alias:: a1\n\n- a\n"),
+            ("pages/B.md", "- b\n"),
+            ("pages/X.md", "alias:: ex\n\n- x\n"),
+        ],
+    );
+    let report = renamed(&store, "A", "B", RenameChoice::MergeInto("pages/B.md"));
+    assert_eq!(
+        report.favorites.expect("favorites changed").names,
+        ["ex", "B", "Other"]
+    );
+    assert_eq!(config(&root), "{:favorites [\"ex\" \"B\" \"Other\"]}\n");
+}

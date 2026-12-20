@@ -988,12 +988,17 @@ function __tine_raw_outline_apply_json(request) {
 }
 
 /**
- * The kernel's outline depth cap (twin 4).
- * @returns {number}
+ * Whether the nodes fit under the depth cap with their roots at depth
+ * `first` (`outline::fits`); an unreadable or over-nested request does not.
+ * @param {string} nodes
+ * @param {number} first
+ * @returns {boolean}
  */
-function __tine_raw_outline_max_depth() {
-    const ret = wasm.outline_max_depth();
-    return ret >>> 0;
+function __tine_raw_outline_fits(nodes, first) {
+    const ptr0 = passStringToWasm0(nodes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.outline_fits(ptr0, len0, first);
+    return ret !== 0;
 }
 
 /**
@@ -1179,9 +1184,9 @@ function __tine_raw_page_parts_with_property(parts_json, is_org, key, value) {
 
 /**
  * The prose of a page preamble after its page header, as UTF-8 byte
- * offsets `[start, end]`, or `null` (I-12: the one answerer,
- * `page_properties::preamble_content_range`, which the store's reference answer
- * reads too).
+ * offsets, and the header text left without it: `[start, end, header]`, or
+ * `null` (I-12: the one answerer, `page_preamble::preamble_split`, whose
+ * range the store's reference answer reads too).
  * @param {string} raw
  * @param {boolean} is_org
  * @returns {string}
@@ -2247,7 +2252,7 @@ export { initSync, __wbg_init as default };
 
 // Tine crash-recovery: rebuild a FRESH wasm instance from the retained compiled module,
 // bypassing the init()/initSync() `wasm !== undefined` early-return. Used by
-// src/render/parse.ts to recover from a parser trap (poisoned instance). Same-module
+// src/text/parse.ts to recover from a parser trap (poisoned instance). Same-module
 // scope gives it access to wasmModule / __wbg_get_imports / __wbg_finalize_init.
 // Every fresh instance starts a new generation: a class handle (pointer into one instance's
 // memory) belongs to the generation it was made in, and is refused afterwards.
@@ -2367,7 +2372,7 @@ export const namespace_ancestors = __tineGuard("namespace_ancestors", __tine_raw
 export const nested_reference_ranges = __tineGuard("nested_reference_ranges", __tine_raw_nested_reference_ranges);
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
-export const outline_max_depth = __tineGuard("outline_max_depth", __tine_raw_outline_max_depth);
+export const outline_fits = __tineGuard("outline_fits", __tine_raw_outline_fits);
 export const outline_reads_json = __tineGuard("outline_reads_json", __tine_raw_outline_reads_json);
 export const own_numbered = __tineGuard("own_numbered", __tine_raw_own_numbered);
 export const page_alias_spellings = __tineGuard("page_alias_spellings", __tine_raw_page_alias_spellings);

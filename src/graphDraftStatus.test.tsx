@@ -22,7 +22,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 
 const ROOT = "/tmp/draft-status-graph";
 const meta = (): GraphMeta => ({
-  ...GRAPH_CONFIG_DEFAULTS, display_root: ROOT, root: ROOT, preferred_workflow: "now", shortcuts: {},
+  ...GRAPH_CONFIG_DEFAULTS, display_root: ROOT, root: ROOT, session_id: "graph-draft-status", preferred_workflow: "now", shortcuts: {},
   start_of_week: 6, block_hidden_properties: [], linked_references_collapsed_threshold: 100, ref_default_open_blocks_level: 2, default_journal_template: null, favorites: [],
   journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd", preferred_format: "md",
   macros: {}, enable_tooltip: true, file_name_format: "legacy", doc_mode_enter_for_new_block: false, logical_outdenting: false, enable_search_remove_accents: true, quick_capture_template_text: null, quick_capture_template_media: null, quick_capture_default_page: null, quick_capture_insert_today: false, quick_capture_redirect_page: false, enable_timetracking: true, show_brackets: true, logbook_with_second_support: true,
@@ -31,7 +31,7 @@ const meta = (): GraphMeta => ({
 
 function openGraph(draftStatus: DraftStatus | null) {
   const api = backend();
-  vi.spyOn(api, "inspectGraphAccess").mockResolvedValue({ graph_root: ROOT, external_assets_path: null, approved: true });
+  vi.spyOn(api, "inspectGraphAccess").mockResolvedValue({ graph_root: ROOT, external_assets_path: null, approved: true, same_graph: false });
   vi.spyOn(api, "loadGraph").mockResolvedValue({ kind: "loaded", meta: meta(), binding_generation: 1, draft_status: draftStatus });
   vi.spyOn(api, "getPage").mockResolvedValue(null);
   vi.spyOn(api, "readCustomCss").mockResolvedValue("");

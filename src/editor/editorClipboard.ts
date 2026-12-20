@@ -1,5 +1,5 @@
 import { clipboardEventFlavors } from "./clipboardFlavors";
-import { clearClipboardPayload, insertEditorOutline, node, outlineFits, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
+import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../references";
 import { copyBlockLink } from "../actions/blockLinkCopy";
@@ -9,7 +9,7 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { structuralSheetPasteNode, runGridOutline } from "../sheet";
 import { normalizeClipboardText, readClipboardText, shortcutKey, type EditorOriginalKey, type SheetCellCtx } from "../actions";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type Edit, type HidePolicy, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, fitsUnderDepthCap, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type Edit, type HidePolicy, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
 import { videoInsertion } from "../videoUrl";
 import { codeFenceOnly } from "./codeFence";
 import { structuredHtmlPaste } from "./htmlPaste";
@@ -59,7 +59,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   const insertOutline = (nodes: OutlineNode[], tag: string, asChildren = false) => {
     const host = node(ctx.id);
     if (!host || !ctx.available()) return;
-    if (!outlineFits(ctx.id, nodes, asChildren ? 1 : 0)) {
+    if (!fitsUnderDepthCap(depthOf(ctx.id) + (asChildren ? 1 : 0), nodes)) {
       pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return;
     }
     const rawAtPaste = ctx.snapshot().text, pageAtPaste = host.page;

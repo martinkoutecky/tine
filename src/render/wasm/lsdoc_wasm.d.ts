@@ -251,9 +251,10 @@ export function ordered_list_glyph(index: number, depth: number): string;
 export function outline_apply_json(request: string): string;
 
 /**
- * The kernel's outline depth cap (twin 4).
+ * Whether the nodes fit under the depth cap with their roots at depth
+ * `first` (`outline::fits`); an unreadable or over-nested request does not.
  */
-export function outline_max_depth(): number;
+export function outline_fits(nodes: string, first: number): boolean;
 
 /**
  * The blocks an outline verb reads (`Verb::reads`), as `[{key, subtree}]`, so
@@ -305,9 +306,9 @@ export function page_parts_with_property(parts_json: string, is_org: boolean, ke
 
 /**
  * The prose of a page preamble after its page header, as UTF-8 byte
- * offsets `[start, end]`, or `null` (I-12: the one answerer,
- * `page_properties::preamble_content_range`, which the store's reference answer
- * reads too).
+ * offsets, and the header text left without it: `[start, end, header]`, or
+ * `null` (I-12: the one answerer, `page_preamble::preamble_split`, whose
+ * range the store's reference answer reads too).
  */
 export function page_preamble_content_json(raw: string, is_org: boolean): string;
 
@@ -550,7 +551,7 @@ export interface InitOutput {
     readonly nested_reference_ranges: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
-    readonly outline_max_depth: () => number;
+    readonly outline_fits: (a: number, b: number, c: number) => number;
     readonly outline_reads_json: (a: number, b: number) => [number, number, number, number];
     readonly own_numbered: (a: number, b: number) => [number, number, number];
     readonly page_alias_spellings: (a: number, b: number, c: number, d: number, e: number) => [number, number];

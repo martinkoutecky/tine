@@ -8,7 +8,7 @@ import { setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
 import { rowPosition } from "./actions/embedRowHost";
 import { wireBlockSwipe } from "./actions/blockSwipeWiring";
-import { outlineMaxDepth } from "./text/outline";
+import { outlineMaxDepth } from "./text/outlineDepth.test.support";
 import { initParser } from "./text/parse";
 import { clearSeededFacets } from "./render/facets";
 import { doc } from "./document/model";

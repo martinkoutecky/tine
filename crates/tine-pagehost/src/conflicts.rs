@@ -26,6 +26,7 @@ use tine_store::WriteEngine;
 use tine_store::{Area, FileRev, Input, SaveBase, Store};
 use tine_text::doc::parse_page;
 use tine_text::doc::Document;
+use tine_text::property_refs::linkable_members;
 
 mod queue;
 pub use queue::{conflict_inventory, ConflictQueue};
@@ -497,7 +498,7 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
         .collect();
     let mut extra_props = Vec::new();
     let mut extra_text = Vec::new();
-    let mut members: HashMap<usize, Vec<String>> = HashMap::new();
+    let mut members: HashMap<usize, Vec<(String, String)>> = HashMap::new();
     let mut clashes = Vec::new();
     let mut seen_containers = std::collections::HashSet::new();
     let mut at = 0;
@@ -528,21 +529,20 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                 Some((at, mine_value))
                     if tine_text::property_keys::is_og_linkable_property_key(key) =>
                 {
-                    let split = |v: &str| -> Vec<String> {
-                        v.split(tine_text::block_regions::is_linkable_property_separator)
-                            .map(|m| m.trim().to_owned())
-                            .filter(|m| !m.is_empty())
-                            .collect()
-                    };
-                    let held: Vec<String> = split(mine_value)
+                    let (theirs, whole) = linkable_members(value, fmt == Format::Org);
+                    if !whole {
+                        clashes.push(key.clone());
+                        continue;
+                    }
+                    let held: Vec<String> = linkable_members(mine_value, fmt == Format::Org)
+                        .0
                         .iter()
                         .chain(members.get(at).into_iter().flatten())
-                        .map(|m| tine_names::refs::normalize(m))
+                        .map(|(name, _)| tine_names::refs::normalize(name))
                         .collect();
-                    let new: Vec<String> = split(value)
+                    let new = theirs
                         .into_iter()
-                        .filter(|m| !held.contains(&tine_names::refs::normalize(m)))
-                        .collect();
+                        .filter(|(name, _)| !held.contains(&tine_names::refs::normalize(name)));
                     members.entry(*at).or_default().extend(new);
                 }
                 Some(_) => clashes.push(key.clone()),
@@ -588,7 +588,9 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                 let content = line.trim_end_matches(['\r', '\n']);
                 push_line(&mut out, content.trim_end());
                 out.push_str(", ");
-                out.push_str(&comma_list(new));
+                let spellings: Vec<String> =
+                    new.iter().map(|(_, spelling)| spelling.clone()).collect();
+                out.push_str(&comma_list(&spellings));
                 out.push_str(&line[content.len()..]);
             }
             _ => push_line(&mut out, line),

@@ -440,7 +440,7 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     // name follows, exactly.
     let old_key = refs::normalize(old);
     let renamed = |stored: &str| (refs::normalize(stored) == old_key).then(|| name.clone());
-    let step = commit_config(store, &renamed, None, None)?;
+    let step = commit_config(store, &renamed, None)?;
     let current = store.config();
     let favorites = step.favorites.or_else(|| {
         Some(crate::config::FavoritesAfter {
@@ -969,7 +969,7 @@ fn commit_config_after(
     // follows too.
     let subst = tine_names::rename::Substitution::from_borrowed(lookup, Some(days));
     let renamed = |name: &str| subst.map_site(name).map(std::borrow::Cow::into_owned);
-    match commit_config(store, &renamed, merged_old, merged_old.map(|_| days)) {
+    match commit_config(store, &renamed, merged_old) {
         Ok(step) => {
             report.home_page = step.home;
             report.favorites = step.favorites;
@@ -990,7 +990,7 @@ fn commit_config_after(
 /// page file) in ONE guarded transaction after the host's operation, so no
 /// page-host fence applies. It moves `:default-home` (a merged source,
 /// `merged_old`, keeps it: OG `merge-pages!`), `:favorites` (one entry per
-/// page after a merge, `merged_days`) and `:tine/favorites-page` together
+/// thing it opens after a merge) and `:tine/favorites-page` together
 /// (`config::config_after_rename`, the one answerer), all or none.
 /// `renamed` is the stored name's new spelling. Conflicts retry with fresh
 /// bytes.
@@ -998,7 +998,6 @@ fn commit_config(
     store: &Store,
     renamed: &dyn Fn(&str) -> Option<String>,
     merged_old: Option<&String>,
-    merged_days: Option<&tine_config::date::JournalFormat>,
 ) -> io::Result<crate::config::ConfigAfterRename> {
     let home_renamed = |home: &str| {
         (merged_old != Some(&refs::normalize(home)))
@@ -1007,7 +1006,7 @@ fn commit_config(
     };
     Attempt::run(Attempt::SETTINGS, |attempt| {
         let mut step =
-            crate::config::config_after_rename(store, &home_renamed, renamed, merged_days);
+            crate::config::config_after_rename(store, &home_renamed, renamed, merged_old.is_some());
         let Some((id, rev, bytes)) = step.write.take() else {
             return Ok(step);
         };

@@ -14,7 +14,7 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../render/wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../render/wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "../render/wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "./outline";
@@ -293,9 +293,14 @@ export function outlineReads(verb: string): string {
   if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
   return outline_reads_json(verb);
 }
-/** The kernel's outline depth cap (twin 4); null before the parser is ready. */
-export function outlineMaxDepth(): number | null {
-  return parserReady() ? outline_max_depth() : null;
+/** Whether `nodes` fit under the kernel's depth cap with their roots at depth
+ *  `first` (`outline::fits`, the insert's own rule). A forest too deep to
+ *  serialize is far past the cap. O(nodes). */
+export function fitsUnderDepthCap(first: number, nodes: readonly OutlineNode[]): boolean {
+  if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
+  let json: string;
+  try { json = JSON.stringify(nodes); } catch { return false; }
+  return outline_fits(json, first);
 }
 
 /** All pasted ID claims to look up, in each node's source format. O(pasted bytes). */

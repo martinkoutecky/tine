@@ -827,7 +827,7 @@ tine_interface::commands! {
         commands::resolve_block => _,
         #[refresh_read] commands::resolve_blocks => _,
         #[refresh_read] commands::preview_block => _,
-        platform::read_android_clipboard_image,
+        platform::read_clipboard_image,
         commands::read_asset => _,
         commands::asset_ranges::read_asset_range,
         commands::read_local_image => _,

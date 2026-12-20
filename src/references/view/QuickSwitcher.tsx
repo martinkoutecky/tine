@@ -219,7 +219,7 @@ export function QuickSwitcher(): JSX.Element {
         adaptiveFavorite: isFavorite(hit.page.name, hit.page.kind),
       }));
     const rankedPages = rankLauncherItems(
-      graphMeta()?.root ?? "",
+      graphMeta()?.session_id ?? "",
       q,
       allPages as Extract<Item, { t: "page" }>[],
     );
@@ -274,7 +274,7 @@ export function QuickSwitcher(): JSX.Element {
     }
     // Reveal the ranked pool in presentation-sized chunks.
     const rankedBlocks = rankLauncherItems(
-      graphMeta()?.root ?? "",
+      graphMeta()?.session_id ?? "",
       q,
       all.map((entry) => entry.item).filter((item): item is Extract<Item, { t: "block" }> => item.t === "block"),
     );
@@ -367,7 +367,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
-    recordLauncherActivation(graphMeta()?.root ?? "", query(), it.adaptiveIdentity);
+    recordLauncherActivation(graphMeta()?.session_id ?? "", query(), it.adaptiveIdentity);
   };
 
   const chooseEmbryo = async (it: Item, paneId: string) => {

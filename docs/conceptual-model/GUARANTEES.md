@@ -216,7 +216,7 @@ settings completion against the historical algorithm.
 
 **H/host and settings.** Publish the exact checked bytes through audited revision/lock/crash-safe storage;
 return genuine located reports and honest separate all-or-none settings I/O/status. On failure the full old settings record remains. The pure model performs no I/O.
-Settings bytes are outside P1–P4. Favorites map then retain first names on merge; the exact-source home
+Settings bytes are outside P1–P4. Favorites map then retain, on merge, the first entry of each page or day it opens; the exact-source home
 entry stays while descendants follow. No universal persistence, concurrency or arbitrary-later-edit
 claim follows from a pure done result.
 

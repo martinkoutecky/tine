@@ -10,7 +10,7 @@ fn graph_config_defaults_file_is_the_payload_of_config_default() {
     let meta = GraphMeta::from_config(String::new(), &Config::default(), &JournalFormat::default());
     let mut payload = serde_json::to_value(meta).unwrap();
     let fields = payload.as_object_mut().unwrap();
-    for identity in ["root", "display_root"] {
+    for identity in ["root", "display_root", "session_id"] {
         fields.remove(identity).expect("graph identity field");
     }
     let rendered = format!(

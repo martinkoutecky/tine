@@ -103,11 +103,13 @@ pub struct FavoritesAfter {
     pub page: Option<String>,
 }
 
-/// What a page a setting names is, for O8's one-entry rule: a day, or a page
-/// by key (the model's `target`).
+/// What a favorite opens, for O8's one-entry rule: the window's
+/// `favoriteKey` asked of the names owner (`WholeGraph::resolve_written`):
+/// the file a name or alias opens, else the day it names, else its page key.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Target {
-    Day(tine_config::date::JournalDate),
+    File(tine_names::PageId),
+    Day(tine_names::Day),
     Page(String),
 }
 
@@ -118,16 +120,15 @@ enum Target {
 /// new spelling. Deliberate OG difference (FAV-MERGE, manager ruling
 /// 2026-11-03): OG's `merge-pages!` drops the merged-away page's favorite
 /// (`delete!` -> `unfavorite-page!`); here it moves to the survivor, because
-/// a favorite is a link and a merge rewrites links. After a merge
-/// (`merged_days`: the graph's day format) the list keeps only the first
-/// entry of each page or day (O8, Lean `uniqueNames`); a plain rename drops
-/// none (Lean `favorites_rename`). A stored alias spelling is not a renamed
-/// name and stays (FAV-ALIAS: the alias still opens the page). O(favorites)
-/// page-key folds and day parses.
+/// a favorite is a link and a merge rewrites links. After a merge (`merged`:
+/// the graph after it) the list keeps only the first entry of each thing it
+/// opens (O8): an alias spelling and its page are one entry, as two spellings
+/// of a day are; a plain rename drops none (Lean `favorites_rename`), and a
+/// stored alias spelling is not a renamed name. O(favorites) resolutions.
 pub(crate) fn favorites_after_rename(
     config: &tine_config::Config,
     renamed: &dyn Fn(&str) -> Option<String>,
-    merged_days: Option<&tine_config::date::JournalFormat>,
+    merged: Option<&tine_store::WholeGraph>,
 ) -> Option<FavoritesAfter> {
     let mut names: Vec<String> = config
         .favorites
@@ -140,12 +141,14 @@ pub(crate) fn favorites_after_rename(
         .and_then(|page| renamed(page));
     // After a merge the one-entry rule covers the whole list, entries the
     // merge did not move too (Lean `favoritesAfter`).
-    if let Some(days) = merged_days {
+    if let Some(graph) = merged {
         let target = |name: &str| {
-            days.parse_written(name).map_or_else(
-                || Target::Page(tine_names::page_key(name).into_string()),
-                Target::Day,
-            )
+            let opens = graph.resolve_written(name);
+            match (opens.file(), opens.day()) {
+                (Some(file), _) => Target::File(file.clone()),
+                (None, Some(day)) => Target::Day(day),
+                (None, None) => Target::Page(tine_names::page_key(name).into_string()),
+            }
         };
         let mut seen = std::collections::BTreeSet::new();
         names.retain(|name| seen.insert(target(name)));
@@ -162,7 +165,7 @@ pub(crate) fn favorites_after_rename(
 /// The config.edn step a page rename carries (one guarded replacement, after
 /// the page operation): home (OG `rename-page-aux`, page.cljs:491 at
 /// 6e7afa8eb) via `home_renamed`, favorites via `renamed` (deduplicated after
-/// a merge, `merged_days`). Nothing is written when config.edn is absent or
+/// a merge, `merged`). Nothing is written when config.edn is absent or
 /// nothing moves. All of it or none (model r6 O8): a config.edn that cannot
 /// be read, or any value of it that cannot be edited safely, leaves the whole
 /// file unchanged and is reported in `skipped` ("pages done, settings not
@@ -172,7 +175,7 @@ pub(crate) fn config_after_rename(
     store: &Store,
     home_renamed: &dyn Fn(&str) -> Option<String>,
     renamed: &dyn Fn(&str) -> Option<String>,
-    merged_days: Option<&tine_config::date::JournalFormat>,
+    merged: bool,
 ) -> ConfigAfterRename {
     let Ok(id) = config_id(store) else {
         return ConfigAfterRename::default();
@@ -188,6 +191,7 @@ pub(crate) fn config_after_rename(
         }
     };
     let config = tine_config::Config::parse(&text);
+    let graph = merged.then(|| store.whole_graph().ok()).flatten();
     let mut step = ConfigAfterRename::default();
     let mut next = text.clone();
     let mut apply = || -> io::Result<()> {
@@ -198,7 +202,7 @@ pub(crate) fn config_after_rename(
                 step.home = Some(new);
             }
         }
-        if let Some(after) = favorites_after_rename(&config, renamed, merged_days) {
+        if let Some(after) = favorites_after_rename(&config, renamed, graph.as_ref()) {
             let page = (after.page != config.favorites_page)
                 .then_some(after.page.as_deref())
                 .flatten();

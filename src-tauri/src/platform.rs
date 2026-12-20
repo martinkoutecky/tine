@@ -128,24 +128,36 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
+/// The clipboard image a paste reads, as PNG bytes (empty when there is none):
+/// Android's own plugin (GH #654), elsewhere the clipboard plugin's pixels.
 #[tine_interface::command]
-pub(crate) async fn read_android_clipboard_image(
+pub(crate) async fn read_clipboard_image(
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
-    #[cfg(target_os = "android")]
-    {
-        return tauri::async_runtime::spawn_blocking(move || {
-            crate::android_clipboard::read_png(&app)
-                .map(|bytes| tauri::ipc::Response::new(bytes.unwrap_or_default()))
-        })
-        .await
-        .map_err(|error| error.to_string())?;
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        Ok(tauri::ipc::Response::new(Vec::<u8>::new()))
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        let png = crate::android_clipboard::read_png(&app)?;
+        #[cfg(not(target_os = "android"))]
+        let png = {
+            use tauri_plugin_clipboard_manager::ClipboardExt;
+            let image = app.clipboard().read_image().ok();
+            image
+                .and_then(|image| clipboard_pixels_png(image.width(), image.height(), image.rgba()))
+        };
+        Ok(tauri::ipc::Response::new(png.unwrap_or_default()))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// PNG bytes for pasted RGBA pixels within the clipboard image budget (the
+/// decoder's, as a copied image's) and the asset ingress limit, else none.
+#[cfg(not(target_os = "android"))]
+fn clipboard_pixels_png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    image::Limits::default().reserve(rgba.len() as u64).ok()?;
+    let pixels = image::RgbaImage::from_raw(width, height, rgba.to_vec())?;
+    let png = encode_clipboard_png(&pixels.into()).ok()?;
+    (png.len() <= ASSET_INGRESS_MAX_BYTES).then_some(png)
 }
 
 #[derive(serde::Serialize)]
@@ -730,7 +742,6 @@ fn clipboard_png(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>, String> {
     )?))
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
 fn encode_clipboard_png(image: &image::DynamicImage) -> Result<Vec<u8>, String> {
     let mut png = std::io::Cursor::new(Vec::new());
     image
@@ -742,6 +753,16 @@ fn encode_clipboard_png(image: &image::DynamicImage) -> Result<Vec<u8>, String> 
 #[cfg(test)]
 mod image_copy_tests {
     use super::*;
+
+    #[test]
+    fn pasted_pixels_encode_within_the_budget() {
+        let png = clipboard_pixels_png(2, 1, &[255, 0, 0, 128, 0, 0, 255, 255]).unwrap();
+        let decoded = image::load_from_memory(&png).unwrap().into_rgba8();
+        assert_eq!(decoded.into_raw(), [255, 0, 0, 128, 0, 0, 255, 255]);
+        let over = image::Limits::default().max_alloc.unwrap() as usize + 4;
+        assert!(clipboard_pixels_png(over as u32 / 4, 1, &vec![0; over]).is_none());
+        assert!(clipboard_pixels_png(2, 2, &[0; 4]).is_none());
+    }
 
     #[test]
     fn clipboard_accepts_android_json_and_desktop_transport_fallback() {

@@ -49,15 +49,6 @@ function json<K extends Key, S extends "object" | "array">(key: K, shape: S) {
 }
 
 const clamp = (lo: number, hi: number, n: number) => Math.min(hi, Math.max(lo, n));
-/** FNV-1a keeps graph paths out of the key while staying deterministic and graph-scoped. */
-function fnv1a(root: string): string {
-  let hash = 0x811c9dc5;
-  for (const char of root) {
-    hash ^= char.codePointAt(0)!;
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16);
-}
 
 const PREFS = {
   accent: text("logseq-claude.accent", null),
@@ -94,8 +85,9 @@ const PREFS = {
   pdfExportOptions: json("tine.pdfExportOpts", "object"),
   /** Sub-key: the settings tab. */
   settingsAdvanced: bool((tab: string) => `tine.settings.advanced.${tab}`, false),
-  /** Sub-key: the graph root. */
-  launcherRanking: json((root: string) => `tine.launcher-ranking.v1.${fnv1a(root)}`, "object"),
+  /** Sub-key: the graph's `session_id` (from Rust's `tine_owner::session_id`, so graph paths stay out of the key;
+   * v1, a 32-bit window hash, is not read: each graph's ranking starts over once). */
+  launcherRanking: json((sessionId: string) => `tine.launcher-ranking.v2.${sessionId}`, "object"),
 };
 
 type PrefName = keyof typeof PREFS;

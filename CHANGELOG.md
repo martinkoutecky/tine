@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Simple-query collections (`[…]`, `#{…}`, `(…)`) now follow Logseq's EDN reader (refusing duplicate set members, unreadable number tokens, and `::` keywords; recognizing `;` comments and `#_` discards), and `#tag` tokens no longer block trailing display maps on query macros.
+- Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets and deduplicates `#tag`/`[[link]]` spellings, and asks you to keep mine or theirs when a value contains text outside its members.
+- Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
+- Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
+- A journal Favorite is now keyed by its day across spellings (`2026_11_02` and `Nov 2nd, 2026`), and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
+- Quick Switcher's learned ranking starts over once per graph (its stored key now uses the graph's session identifier).
+- Pasting HTML links and images now preserves non-web schemes (such as `obsidian://`, `zotero://`, and `file://`) as authored while still dropping `javascript:`, `vbscript:`, and non-image `data:` addresses.
 - Advanced queries with a plain `not` now follow DataScript's variable scope: a variable inside `not` that was not bound earlier stays local to it (even when a later clause reuses the name), and a leading `not` whose variable has no prior binding is refused.
 - Static sheet export now applies host query properties written with capitals (such as `Tine.View::` and `Tine.Columns::`), matching the app.
 - Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL. Web and mail links written in another case or with white space before the scheme (`HTTP://…`, ` https://…`, `http:example.com`, `MAILTO:…`) open, as in Logseq; a `FILE:///…` link opens like `file:///…` (directly inside the graph, after the outside-file prompt outside it); and the prompt for another app's link shows the URL that app receives.

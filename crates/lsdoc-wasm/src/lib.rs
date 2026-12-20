@@ -174,13 +174,13 @@ pub fn hidden_from_all_pages(name: &str) -> bool {
 }
 
 /// The prose of a page preamble after its page header, as UTF-8 byte
-/// offsets `[start, end]`, or `null` (I-12: the one answerer,
-/// `page_properties::preamble_content_range`, which the store's reference answer
-/// reads too).
+/// offsets, and the header text left without it: `[start, end, header]`, or
+/// `null` (I-12: the one answerer, `page_preamble::preamble_split`, whose
+/// range the store's reference answer reads too).
 #[wasm_bindgen]
 pub fn page_preamble_content_json(raw: &str, is_org: bool) -> String {
     serde_json::to_string(
-        &tine_text::page_preamble::preamble_content_range(raw, is_org).map(|r| [r.0, r.1]),
+        &tine_text::page_preamble::preamble_split(raw, is_org).map(|(r, h)| (r.0, r.1, h)),
     )
     .unwrap()
 }
@@ -852,10 +852,11 @@ pub fn tine_key_aliases() -> String {
     serde_json::to_string(tine_text::tine_keys::LEGACY_KEY_ALIASES).unwrap()
 }
 
-/// The kernel's outline depth cap (twin 4).
+/// Whether the nodes fit under the depth cap with their roots at depth
+/// `first` (`outline::fits`); an unreadable or over-nested request does not.
 #[wasm_bindgen]
-pub fn outline_max_depth() -> usize {
-    outline::OUTLINE_MAX_DEPTH
+pub fn outline_fits(nodes: &str, first: usize) -> bool {
+    outline_request::<Vec<outline::OutlineNode>>(nodes).is_ok_and(|n| outline::fits(&n, first))
 }
 
 /// IDs the nodes may claim, in their source formats. Returns null if quarantined.

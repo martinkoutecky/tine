@@ -798,6 +798,7 @@ pub fn tine_text::page_preamble::page_header_in(&str, &tine_text::block_regions:
 pub fn tine_text::page_preamble::page_header_only(&str) -> core::option::Option<tine_text::page_preamble::PageHeader>
 pub fn tine_text::page_preamble::preamble_content_range(&str, bool) -> core::option::Option<tine_text::block_regions::Range>
 pub fn tine_text::page_preamble::preamble_content_range_in(&str, bool, &tine_text::block_regions::BlockRegions) -> core::option::Option<tine_text::block_regions::Range>
+pub fn tine_text::page_preamble::preamble_split(&str, bool) -> core::option::Option<(tine_text::block_regions::Range, alloc::string::String)>
 pub mod tine_text::page_properties
 pub enum tine_text::page_properties::PreBlockKind
 pub tine_text::page_properties::PreBlockKind::Preamble
@@ -901,6 +902,7 @@ pub tine_text::property_refs::Reading::lead: usize
 pub tine_text::property_refs::Reading::members: alloc::vec::Vec<tine_text::property_refs::Member>
 pub tine_text::property_refs::Reading::nodes: alloc::vec::Vec<lsdoc::projection::Inline>
 pub tine_text::property_refs::Reading::string: bool
+pub fn tine_text::property_refs::linkable_members(&str, bool) -> (alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, bool)
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
 pub fn tine_text::property_refs::property_members(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)

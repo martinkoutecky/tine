@@ -31,6 +31,7 @@ commentEditorHide
 cycleMarkerSmart
 editorHidePolicy
 evalCalc  # why: evaluate calc block lines shared by renderer and editor; batch-unit-wrender-home
+fitsUnderDepthCap  # why: ask the outline kernel depth rule before a gesture awaits; batch-unit-finish-17c
 formFamilyForMacroName
 formatMacroLiteral  # why: project parser-supplied macro arguments into literal text; batch-query
 formatQueryMacro  # why: fill the native query writer's envelope; batch-query
@@ -58,8 +59,6 @@ multilineExitTrim
 nextMarker
 offsetInLiteral
 openingSegments
-outlineDepth
-outlineMaxDepth
 pagePartsWithProperty
 pagePropertyEntries
 parseOutline

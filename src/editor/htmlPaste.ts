@@ -41,6 +41,10 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
     ALLOWED_TAGS: TAGS,
     ALLOWED_ATTR: ATTRS,
     ALLOW_DATA_ATTR: false,
+    // The switch (names HTML-SANITIZER): an address is written as the clipboard
+    // spells it, as OG's paste does (`html_parser.cljs:139-158`); opening it is the
+    // link gate's answer. Script and non-image data addresses still drop here.
+    ALLOW_UNKNOWN_PROTOCOLS: true,
   });
   const doc = new DOMParser().parseFromString(`<body>${safe}</body>`, "text/html");
   if (!withinDomBounds(doc.body)) return null;

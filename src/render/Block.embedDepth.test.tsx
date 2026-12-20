@@ -8,7 +8,7 @@ import type { BlockDto, PageDto, PageRead, RefGroup } from "../types";
 import { Block } from "./BlockView";
 import { LinkDepthContext } from "./linkDepth";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { outlineMaxDepth } from "../text/outline";
+import { outlineMaxDepth } from "../text/outlineDepth.test.support";
 
 let liveGroupBudget = Number.POSITIVE_INFINITY;
 let observedLiveGroups = 0;

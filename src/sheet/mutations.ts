@@ -1,8 +1,8 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { captureBinding, bindingCurrent } from "../binding";
-import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
+import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
 import { pushToast } from "../toasts";
 import { serializeColAggregates, serializeColWidths, sheetConfigFromRaw } from "./config";
@@ -727,7 +727,7 @@ export function splatStructuralSheetSelection(
   // Every destination cell is two levels below the grid; its imported child
   // starts three levels below. Check all cells before creating rows or clearing
   // any populated destination.
-  if (rows.some((row) => row.children.some((cell) => cell.children.length && !outlineFits(sel.gridId, cell.children, 3)))) {
+  if (rows.some((row) => row.children.some((cell) => cell.children.length && !fitsUnderDepthCap(depthOf(sel.gridId) + 3, cell.children)))) {
     pushToast(msg("sheet-pasted-outline-is-too-deep"), "error");
     return null;
   }

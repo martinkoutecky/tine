@@ -181,6 +181,7 @@ pub tine_core::model::GraphMeta::quick_capture_template_text: core::option::Opti
 pub tine_core::model::GraphMeta::ref_default_open_blocks_level: i32
 pub tine_core::model::GraphMeta::root: alloc::string::String
 pub tine_core::model::GraphMeta::scheduled_future_days: core::option::Option<i32>
+pub tine_core::model::GraphMeta::session_id: alloc::string::String
 pub tine_core::model::GraphMeta::shortcuts: std::collections::hash::map::HashMap<alloc::string::String, tine_config::ShortcutBinding>
 pub tine_core::model::GraphMeta::show_brackets: bool
 pub tine_core::model::GraphMeta::start_of_week: u32
@@ -746,6 +747,7 @@ pub tine_core::GraphMeta::quick_capture_template_text: core::option::Option<allo
 pub tine_core::GraphMeta::ref_default_open_blocks_level: i32
 pub tine_core::GraphMeta::root: alloc::string::String
 pub tine_core::GraphMeta::scheduled_future_days: core::option::Option<i32>
+pub tine_core::GraphMeta::session_id: alloc::string::String
 pub tine_core::GraphMeta::shortcuts: std::collections::hash::map::HashMap<alloc::string::String, tine_config::ShortcutBinding>
 pub tine_core::GraphMeta::show_brackets: bool
 pub tine_core::GraphMeta::start_of_week: u32

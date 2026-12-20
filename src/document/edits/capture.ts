@@ -1,6 +1,6 @@
 import { localDayKey } from "../../journal";
 import { operation, type CaptureCommand } from "../../names";
-import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
+import { fitsUnderDepthCap, parseOutline, type OutlineNode } from "../../text";
 import { type Format } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
 import { loadedPage, formatForPage, doc } from "../model";
@@ -133,7 +133,7 @@ async function captureOutlineInto(
   gate?: () => Promise<boolean>,
 ): Promise<boolean> {
   // Captured blocks land at root level, so the outline's own depth is the result's (I-22).
-  const fits = (list: OutlineNode[]) => list.length > 0 && outlineDepth(list) <= outlineMaxDepth();
+  const fits = (list: OutlineNode[]) => list.length > 0 && fitsUnderDepthCap(0, list);
   if (typeof built !== "function" && !fits(built)) return false;
   const owner = bindingOwner();
   const target = await admit(owner);

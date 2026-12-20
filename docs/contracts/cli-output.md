@@ -659,7 +659,7 @@ unchanged without failing the rename: `report.config_skipped` says why.
 | `report.site_exceptions[].kind` | string | always | no | `link`, `tag`, `embed`, `propertyKey`, `propertyValue`, `query` or `macroArg` |
 | `report.site_exceptions[].disposition` | string | always | no | `unspellable` (left as it was) or `normalizedKey` (the key was rewritten in key spelling) |
 | `report.home_page` | string | nullable | no | new home-page title when changed |
-| `report.favorites` | object | optional | no | config.edn's favorites after the rename, present only when they changed: `names` (`:favorites`, in order) and `page` (`:tine/favorites-page`, nullable). A merged-away page's favorite moves to the survivor (deduplicated); an alias spelling stays |
+| `report.favorites` | object | optional | no | config.edn's favorites after the rename, present only when they changed: `names` (`:favorites`, in order) and `page` (`:tine/favorites-page`, nullable). A merged-away page's favorite moves to the survivor; after a merge the list keeps the first entry of each page or day it opens (an alias spelling and its page are one); an alias spelling is never rewritten |
 | `report.config_skipped` | string | optional | yes | why the config step left config.edn unchanged (unreadable, or a value it cannot edit safely); home and favorites may still name the old page; text prints the reason |
 
 ### `page.delete`

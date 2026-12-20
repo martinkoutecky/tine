@@ -153,37 +153,38 @@ export type LoadGraphPathOutcome =
   | { kind: "focused_existing" }
   | { kind: "aborted" };
 
-/** Inspect a graph's external-assets target. Return true immediately when no
- * external target exists or this device has already approved it. Otherwise
- * show the resolved target and request consent, persisting approval on this
- * device. Denial or stale graph ownership returns false; inspection or
- * approval errors reject. Cost follows path inspection and one approval write. */
-export async function authorizeGraphAccess(path: string): Promise<boolean> {
+/** Inspect a graph's external-assets target, and whether it is `previous`'s graph.
+ * Return the inspection immediately when no external target exists or this
+ * device has already approved it. Otherwise show the resolved target and request
+ * consent, persisting approval on this device. Denial or stale graph ownership
+ * returns null; inspection or approval errors reject. Cost follows path
+ * inspection and one approval write. */
+export async function authorizeGraphAccess(path: string, previous?: string): Promise<{ same_graph: boolean } | null> {
   const owner = bindingOwner();
-  const inspected = await readOwned(owner, backend().inspectGraphAccess(path));
-  if (inspected.kind === "stale") return false;
+  const inspected = await readOwned(owner, backend().inspectGraphAccess(path, previous));
+  if (inspected.kind === "stale") return null;
   const access = inspected.value;
   if (access.wsl_rootfs) {
     pushToast(msg("toast-wsl-rootfs-warning"), "warn", { sticky: true });
   }
   const external = access.external_assets_path;
   const displayExternal = access.display_external_assets_path ?? external;
-  if (!external || access.approved) return true;
+  if (!external || access.approved) return access;
   const confirmation = await readOwned(owner, backend().confirm(
     t("graph-this-graph-s-assets-folder-points-outside-the", { assetsDirectory: displayExternal ?? external }),
     { title: t("graph-allow-external-assets-directory"), okLabel: t("confirm-allow-and-open"), cancelLabel: t("confirm-dont-allow") },
   ));
-  if (confirmation.kind === "stale") return false;
+  if (confirmation.kind === "stale") return null;
   if (!confirmation.value) {
     pushToast(
       msg("graph-graph-not-opened-its-external-assets-directory", { assetsDirectory: displayExternal ?? external }),
       "error",
       { sticky: true }
     );
-    return false;
+    return null;
   }
   const approved = await writeOwned(owner, backend().approveExternalAssets(access.graph_root, external));
-  return approved.kind === "current";
+  return approved.kind === "current" ? access : null;
 }
 
 export async function loadGraphPath(
@@ -217,11 +218,10 @@ export async function loadGraphPath(
   // the persisted path (which is empty on a TINE_GRAPH/CLI launch).
   const hadGraph = !!graphMeta();
   // Leaving for another graph (tine#1041): a page no window has worked on, kept by its
-  // exact draft, does not hold the switch. A refresh of the same graph keeps
-  // the full publication barrier. The target is compared as the string given;
-  // the late barrier below compares it again after the iOS rebase.
-  const from = graphMeta()?.root;
-  const unflushed = await flushAllUnsettled(!!from && requestedPath !== from);
+  // exact draft, does not hold the switch. Which graph the target is is Rust's
+  // answer, read below after the iOS rebase; until then any open may leave, and a
+  // refresh of the same graph meets the full publication barrier at the late flush.
+  const unflushed = await flushAllUnsettled(hadGraph);
   const cssFlushed = await flushCssEditor();
   if (!bindingCurrent(startingBinding)) return { kind: "aborted" };
   if (hadGraph && (unflushed || !cssFlushed)) {
@@ -260,14 +260,16 @@ export async function loadGraphPath(
     }
     path = prepared.path ?? path;
   }
-  // Whether we're switching to a *different* graph than last time. Only then do
-  // we drop the persisted right-sidebar items; reopening the same graph at
-  // startup keeps them (and we prune stale block refs below). Computed after
-  // the iOS rebase so a container relocation is not mistaken for a switch.
+  // Whether we're switching to a *different* graph than last time (Rust compares
+  // the roots both paths resolve to). Only then do we drop the persisted
+  // right-sidebar items; reopening the same graph at startup keeps them (and we
+  // prune stale block refs below). Asked after the iOS rebase so a container
+  // relocation is not mistaken for a switch.
   const prev = graphMeta()?.root || pref("graphPath");
-  const switching = !!prev && !!path && prev !== path;
+  const access = await authorizeGraphAccess(path, prev || undefined);
+  if (!access) return { kind: "aborted" };
+  const switching = !!prev && !!path && !access.same_graph;
   const rebindsPdfOwner = hadGraph && (switching || options.forceRefresh === true);
-  if (!(await authorizeGraphAccess(path))) return { kind: "aborted" };
   if (!bindingCurrent(startingBinding)) return { kind: "aborted" };
   // This is the last await before the backend graph binding can change.  Flush
   // delayed view state plus complete highlight/area mutations under A; only a

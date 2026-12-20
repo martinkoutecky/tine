@@ -109,6 +109,26 @@ pub fn preamble_content_range(raw: &str, is_org: bool) -> Option<Range> {
     preamble_content_range_in(raw, is_org, &parse_document(raw, is_org))
 }
 
+/// The pre-block split at its prose: the prose range and the header text that
+/// stays when the window promotes the prose to a block (GH #85). An Org header
+/// may follow the prose; its two sides join there without the blank lines
+/// between them. O(bytes).
+pub fn preamble_split(raw: &str, is_org: bool) -> Option<(Range, String)> {
+    let content = preamble_content_range(raw, is_org)?;
+    let (before, after) = (&raw[..content.0], &raw[content.1..]);
+    let header = if blank(after) {
+        before.to_owned()
+    } else {
+        let joined = format!("{}{after}", before.trim_end_matches('\n'));
+        joined.trim_start_matches('\n').to_owned()
+    };
+    Some((content, header))
+}
+
+fn blank(s: &str) -> bool {
+    s.chars().all(|c| c.is_whitespace() || c == '\u{feff}')
+}
+
 /// [`preamble_content_range`] over already parsed regions, with no second parse.
 pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions) -> Option<Range> {
     if regions.quarantined {
@@ -121,7 +141,6 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
     } else {
         regions.page_properties().map(|p| p.line).collect()
     };
-    let blank = |s: &str| s.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
     let mut start = 0;
     for span in &spans {
         if !blank(&raw[start.min(span.0)..span.0]) {
@@ -200,12 +219,27 @@ pub(crate) fn top_property_nodes<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{opening_groups, page_header, preamble_content_range};
+    use super::{opening_groups, page_header, preamble_content_range, preamble_split};
     use crate::block_regions::Range;
     use serde::Deserialize;
 
     fn text(raw: &str) -> Option<&str> {
         preamble_content_range(raw, false).map(|r| &raw[r.0..r.1])
+    }
+
+    /// GH #85: the header that stays when the prose is promoted; an Org header
+    /// after the prose joins the one before it.
+    #[test]
+    fn the_split_header_is_the_pre_block_without_its_prose() {
+        let header = |raw: &str, org: bool| preamble_split(raw, org).map(|s| s.1);
+        assert_eq!(
+            header("#+title: A\n\nprose\n\n#+tags: b", true).unwrap(),
+            "#+title: A\n\n#+tags: b"
+        );
+        assert_eq!(header("prose\n\n#+tags: b\n", true).unwrap(), "#+tags: b\n");
+        assert_eq!(header("#+title: A\nprose\n", true).unwrap(), "#+title: A\n");
+        assert_eq!(header("a:: 1\nprose", false).unwrap(), "a:: 1\n");
+        assert_eq!(header("#+title: A", true), None);
     }
 
     /// D-20261119-PG: opening text's top-level property nodes, as the parser

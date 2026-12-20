@@ -99,12 +99,13 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return {
         kind: "loaded",
         binding_generation: 1,
-        meta: { ...meta, root: name, display_root: name },
+        meta: { ...meta, root: name, display_root: name, session_id: name || "published" },
         config_problem,
       };
     },
-    async inspectGraphAccess(path) {
-      return { graph_root: path || (await load()).name, external_assets_path: null, approved: true };
+    async inspectGraphAccess(path, previous) {
+      const graph_root = path || (await load()).name;
+      return { graph_root, external_assets_path: null, approved: true, same_graph: previous === graph_root };
     },
     async startupGraphPath() {
       return (await load()).name;

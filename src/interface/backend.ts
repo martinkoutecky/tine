@@ -24,7 +24,7 @@ import { browserMockBackend } from "./browserMock";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks, type NativeTineLinks } from "../nativeTineLinks";
-import { CLIPBOARD_BYTE_LIMIT_ERROR, clipboardImageToPng } from "../actions/clipboardImage";
+import { CLIPBOARD_BYTE_LIMIT_ERROR } from "../actions/clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "../render/wasm/lsdoc_wasm_bytes";
 import type { PdfAssetSource } from "../pdf";
 
@@ -75,7 +75,7 @@ type WithUnavailable<T> = T | ({ available: false } & Partial<Record<Exclude<key
 type Loaded = Extract<NativeLoadGraphResult, { kind: "loaded" }>;
 type BrowserLoadGraph = Omit<Loaded, "meta" | "draft_status" | "published_rev" | "config_problem">
   & { meta: GraphMeta } & Partial<Pick<Loaded, "draft_status" | "published_rev" | "config_problem">>;
-type BrowserGraphAccess = Pick<GraphAccessInspection, "graph_root" | "external_assets_path" | "approved">
+type BrowserGraphAccess = Pick<GraphAccessInspection, "graph_root" | "external_assets_path" | "approved" | "same_graph">
   & Partial<GraphAccessInspection>;
 export type LoadGraphResult = NativeLoadGraphResult | BrowserLoadGraph;
 export type GitAutocommitStatus = WithUnavailable<Commands["git_autocommit_status"]["result"]>;
@@ -380,16 +380,10 @@ class TauriBackend extends NativePassThrough {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("asset"));
     return this.assetCall("save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
-  async readClipboardImage() {
+  async readClipboardImage(): Promise<Uint8Array | null> {
     try {
-      if (await this.appPlatform() === "android") {
-        const buf = await this.call("read_android_clipboard_image");
-        const bytes = new Uint8Array(buf);
-        return bytes.length ? bytes : null;
-      }
-      const { readImage } = await import("@tauri-apps/plugin-clipboard-manager");
-      const img = await readImage();
-      return await clipboardImageToPng(img);
+      const bytes = new Uint8Array(await this.call("read_clipboard_image"));
+      return bytes.length ? bytes : null;
     } catch {
       return null; // no image in clipboard, or plugin unavailable
     }
@@ -565,7 +559,7 @@ type Submit = Commands["page_submit"]["args"];
 /** Window/browser contract overrides where `Backend` intentionally widens returns,
  *  adds write-intent witnesses, or declares browser-only capabilities. */
 interface BackendAdaptations {
-  inspectGraphAccess(path: string): Promise<BrowserGraphAccess>;
+  inspectGraphAccess(path: string, previous?: string): Promise<BrowserGraphAccess>;
   loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
   bindCaptureGraph(): Promise<Commands["capture_graph_binding"]["result"]["meta"] | GraphMeta>;
   createGraph(dir: string, name: string): Promise<string | Commands["create_graph"]["result"]>;

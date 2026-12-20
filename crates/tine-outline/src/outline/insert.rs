@@ -51,6 +51,13 @@ fn paste_nodes(
     })
 }
 
+/// Whether `nodes` fit under [`OUTLINE_MAX_DEPTH`] with their roots at depth
+/// `first`: the insert's own rule, which the window also asks before a
+/// gesture's awaits. O(nodes).
+pub fn fits(nodes: &[OutlineNode], first: usize) -> bool {
+    paste_nodes(nodes, first, false).all(|(_, depth, _)| depth < OUTLINE_MAX_DEPTH)
+}
+
 /// Distinct ID claims to look up before insertion, including non-primary rows.
 /// O(pasted bytes). A quarantined node refuses the whole lookup.
 pub fn paste_ids(nodes: &[OutlineNode], org: bool) -> Option<Vec<String>> {
@@ -116,6 +123,9 @@ mod tests {
             apply(&[page()], &verb, &Default::default()),
             Err(Reason::DepthCap)
         );
+        if let Verb::InsertOutline { blocks, .. } = &verb {
+            assert!(fits(blocks, 0) && !fits(blocks, 1));
+        }
     }
 
     #[test]
@@ -198,15 +208,15 @@ pub(super) fn insert_outline(
     };
     cx.writable(t)?;
     let first = parent.as_deref().map_or(0, |p| cx.txs[t].depth_of(p) + 1);
+    if !fits(nodes, first) {
+        return Err(Reason::DepthCap);
+    }
     let imported = source == Source::Imported;
     let org = cx.txs[t].base.format.is_org();
     let mut live: HashSet<_> = live_ids.iter().map(|id| id.to_lowercase()).collect();
     let mut moved = HashSet::new();
     let mut incoming = Vec::new();
-    for (node, depth, from_org) in paste_nodes(nodes, first, org) {
-        if depth >= OUTLINE_MAX_DEPTH {
-            return Err(Reason::DepthCap);
-        }
+    for (node, _, from_org) in paste_nodes(nodes, first, org) {
         let text = editor_text::Pasted::read(&node.raw, from_org).ok_or(Reason::Unparseable)?;
         let (first_has_id, ids) = if source == Source::Copy {
             (false, Vec::new())

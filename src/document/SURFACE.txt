@@ -151,7 +151,6 @@ openShareReceipt  # why: reveal a completed share's block by identity (ADR 0073)
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
-outlineFits  # why: one placement cap shared by editor paste and structural sheet paste; batch15b-followup
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageByName
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a

@@ -17,13 +17,20 @@ fn edit_is_complete(source: &str) -> bool {
     .is_some_and(|form| form.kind == Kind::Map)
 }
 
-/// The keyword token and optional value at the effective key in this map.
-fn edit_entry<'a>(map: &'a Form, key: &str) -> Option<(&'a Form, Option<&'a Form>)> {
+/// The keyword token and optional value at the effective key among a map's
+/// (key, value) pairs: an edited map's ([`pairs`]), or the live read's
+/// recovered root entries (`Settings`). The one config-key lookup.
+pub(crate) fn edit_entry<'a>(
+    mut pairs: impl Iterator<Item = (&'a Form, Option<&'a Form>)>,
+    key: &str,
+) -> Option<(&'a Form, Option<&'a Form>)> {
     let key = key.strip_prefix(':').unwrap_or(key);
-    (map.kind == Kind::Map).then_some(())?;
-    map.children
-        .chunks(2)
-        .find_map(|pair| (pair[0].keyword() == Some(key)).then(|| (&pair[0], pair.get(1))))
+    pairs.find(|(name, _)| name.keyword() == Some(key))
+}
+
+/// A map form's (key, value) pairs (the caller has checked it is a map).
+pub(crate) fn pairs(map: &Form) -> impl Iterator<Item = (&Form, Option<&Form>)> {
+    map.children.chunks(2).map(|pair| (&pair[0], pair.get(1)))
 }
 
 /// The range of a value whose replacement preserves authored trivia.
@@ -84,7 +91,7 @@ pub fn set_default_home(source: &str, name: Option<&str>) -> io::Result<String> 
     let root = edit_map(source)?;
     let home = root
         .as_ref()
-        .and_then(|root| edit_entry(root, "default-home"))
+        .and_then(|root| edit_entry(pairs(root), "default-home"))
         .map(|(_, value)| {
             value
                 .filter(|form| form.kind == Kind::Map)
@@ -116,7 +123,7 @@ pub fn set_default_journal_template(source: &str, name: Option<&str>) -> io::Res
     let root = edit_map(source)?;
     let existing = root
         .as_ref()
-        .and_then(|root| edit_entry(root, "default-templates"));
+        .and_then(|root| edit_entry(pairs(root), "default-templates"));
     let map = existing.and_then(|(_, form)| form.filter(|form| form.kind == Kind::Map));
     match (map, name) {
         (Some(map), Some(name)) => set_nested(&mut content, map, "journals", &edn_string(name))?,
@@ -165,7 +172,7 @@ fn insert_key(content: &mut String, map: &Form, key: &str, value: &str, top_leve
 }
 
 fn remove_entry(content: &mut String, map: &Form, key: &str) -> io::Result<()> {
-    let Some((token, value)) = edit_entry(map, key) else {
+    let Some((token, value)) = edit_entry(pairs(map), key) else {
         return Ok(());
     };
     if let Some(value) = value {
@@ -178,7 +185,7 @@ fn remove_entry(content: &mut String, map: &Form, key: &str) -> io::Result<()> {
 }
 
 fn set_nested(content: &mut String, map: &Form, key: &str, value: &str) -> io::Result<()> {
-    if let Some((token, existing)) = edit_entry(map, key) {
+    if let Some((token, existing)) = edit_entry(pairs(map), key) {
         replace_entry_value(content, token, existing, value, false)
     } else {
         insert_key(content, map, key, value, false);
@@ -228,7 +235,7 @@ fn set_top_level(content: &mut String, key: &str, value: &str, scalar: bool) -> 
         content.push_str(&format!("{{:{key} {value}}}\n"));
         return Ok(());
     };
-    let Some((token, existing)) = edit_entry(&map, key) else {
+    let Some((token, existing)) = edit_entry(pairs(&map), key) else {
         insert_key(content, &map, key, value, true);
         return Ok(());
     };
@@ -251,7 +258,7 @@ mod tests {
 
     fn find_top_level_keyword(source: &str, key: &str) -> Option<usize> {
         let map = edit_map(source).ok()??;
-        edit_entry(&map, key).map(|(key, _)| key.span.start)
+        edit_entry(pairs(&map), key).map(|(key, _)| key.span.start)
     }
 
     fn at(body: &str, key: &str) -> Option<usize> {

@@ -125,8 +125,10 @@ any case spelling, takes the new name in its place, OG `rename-page-aux`; a
 day spelling stays). After a merge the list keeps only the first entry of each
 name, by the page or day it opens, over the whole list (favorites `A, X, B`
 with "merge A into B" give `B, X`; a deliberate OG difference: OG drops the
-merged-away entry); a plain rename drops no entry. An alias spelling stays (it
-still opens the page); a renamed arrangement page moves
+merged-away entry); "the page it opens" is the window's favorite key, asked of
+the graph after the merge, so an alias spelling and its page's own entry are one
+(the first stays) and every spelling of a day is that day. A plain rename drops
+no entry, and an alias spelling is never rewritten (it still opens the page); a renamed arrangement page moves
 `:tine/favorites-page`. Home and favorites are edited together and written in
 one step after the pages, all of it or none: if any value cannot be edited,
 nothing is written and the report says the settings were not updated. The step

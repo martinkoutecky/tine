@@ -10,6 +10,7 @@ function meta(root: string): GraphMeta {
   return {
     ...GRAPH_CONFIG_DEFAULTS, display_root: root,
     root,
+    session_id: root,
     preferred_workflow: "now",
     shortcuts: {},
     start_of_week: 6,

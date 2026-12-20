@@ -13,6 +13,7 @@
 //! sub/superscript, a link label) is a member. Never split the whole raw
 //! value: spaces and commas inside a reference belong to its name.
 
+use crate::editor_text::{is_js_whitespace, js_trim};
 use lsdoc::ast::{Inline, Url};
 use std::ops::Range;
 
@@ -340,9 +341,11 @@ fn plain_members(text: &str, is_org: bool, out: &mut Vec<Member>) {
         let mut source = source.map(|s| (s, 0));
         let mut at = 0;
         for segment in plain.split(crate::block_regions::is_linkable_property_separator) {
-            let name = segment.trim();
+            // OG trims each member the JavaScript way (`string/trim`).
+            let name = js_trim(segment);
             if !name.is_empty() {
-                let offset = at + segment.len() - segment.trim_start().len();
+                let offset =
+                    at + segment.len() - segment.trim_start_matches(is_js_whitespace).len();
                 let run = source
                     .as_mut()
                     .and_then(|(s, cursor)| s.range(offset..offset + name.len(), cursor));
@@ -367,6 +370,20 @@ pub fn linkable_names(value: &str, is_org: bool) -> Vec<String> {
         .into_iter()
         .map(|m| m.name)
         .collect()
+}
+
+/// A comma-separated value's members as (name, spelling) in source order, and
+/// whether they and the separators between them are its whole text (a union
+/// of members then drops none of it). Costs as [`members`].
+pub fn linkable_members(value: &str, is_org: bool) -> (Vec<(String, String)>, bool) {
+    let read = members(value, is_org, Grammar::Linkable);
+    let mut covered = vec![false; value.len()];
+    read.iter()
+        .for_each(|m| covered[m.token.clone()].fill(true));
+    let gap = |c| crate::block_regions::is_linkable_property_separator(c) || is_js_whitespace(c);
+    let whole = value.char_indices().all(|(at, c)| covered[at] || gap(c));
+    let spelled = |m: Member| (m.name, value[m.token].to_owned());
+    (read.into_iter().map(spelled).collect(), whole)
 }
 
 /// Where a plain node's decoded text came from in the parsed value.

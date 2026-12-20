@@ -462,7 +462,11 @@ portable: boolean,
  * installs, and About names this packager.
  */
 packaged_by: string | null, };
-export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, };
+export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, 
+/**
+ * `previous` names this same graph: the root both spellings resolve to.
+ */
+same_graph: boolean, };
 export type GraphAnswersChange = { 
 /**
  * Patchable alias and reference-only inventory entries, when available.
@@ -543,6 +547,11 @@ root: string,
  * Presentable spelling, never used for graph identity or filesystem access.
  */
 display_root: string, 
+/**
+ * Stable per-graph session key (`tine_owner::session_id` on desktop) for
+ * device-local graph-scoped preferences such as launcher ranking.
+ */
+session_id: string, 
 /**
  * "now" (LATER/NOW) or "todo" (TODO/DOING) — display form of the
  * graph configuration's `Workflow`, not an independent edit setting.
@@ -2313,7 +2322,7 @@ export interface Commands {
   handoff_tine_link: { args: { target: LinkTarget }; result: boolean };
   import_asset: { args: { path: string; name?: string | null }; result: string };
   import_native_capture: { args: { path: string; name: string; graphRoot?: string | null }; result: string };
-  inspect_graph_access: { args: { path: string }; result: GraphAccessInspection };
+  inspect_graph_access: { args: { path: string; previous?: string | null }; result: GraphAccessInspection };
   install_plugin: { args: { manifestJson: string; wasmB64: string }; result: InstalledPluginRecord };
   journal_content_days: { args: Record<string, never>; result: Array<number> };
   journal_day: { args: { day: number }; result: PagePathAnswer };
@@ -2397,9 +2406,9 @@ export interface Commands {
   quick_share_prepare: { args: { request: QueryExportRequest; shareId?: string | null }; result: QuickSharePrepared };
   quick_share_test_connection: { args: Record<string, never>; result: QuickShareConnectionTest };
   quick_switch: { args: { query: string; limit: number; editorBlockId?: string | null; editorOriginalRaw?: string | null; editorPageName?: string | null; editorSession?: string | null; transliteration?: boolean | null }; result: Array<CompletionPageEntry> };
-  read_android_clipboard_image: { args: Record<string, never>; result: ArrayBuffer };
   read_asset: { args: { name: string; maxBytes: number }; result: ArrayBuffer };
   read_asset_range: { args: { name: string; maxBytes: number; begin: number; end: number; version: string }; result: ArrayBuffer };
+  read_clipboard_image: { args: Record<string, never>; result: ArrayBuffer };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
   read_external_pdf: { args: { url: string; purpose?: string | null }; result: ArrayBuffer };
@@ -2578,7 +2587,7 @@ export abstract class NativePassThrough {
   gitSyncNow() { return this.call("git_sync_now"); }
   gpuEnv() { return this.call("gpu_env"); }
   guidePages() { return this.call("guide_pages"); }
-  inspectGraphAccess(path: IpcPayload<"inspect_graph_access">["path"]) { return this.call("inspect_graph_access", { path }); }
+  inspectGraphAccess(path: IpcPayload<"inspect_graph_access">["path"], previous?: IpcPayload<"inspect_graph_access">["previous"]) { return this.call("inspect_graph_access", { path, previous }); }
   journalContentDays() { return this.call("journal_content_days"); }
   journalDay(day: IpcPayload<"journal_day">["day"]) { return this.call("journal_day", { day }); }
   legacyDraftsFile() { return this.call("legacy_drafts_file"); }

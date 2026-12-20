@@ -856,7 +856,7 @@ function EditorTab(props: { search: string }): JSX.Element {
               type="button"
               class="og-revert"
               onClick={() => {
-                resetLauncherRanking(graphMeta()?.root ?? "");
+                resetLauncherRanking(graphMeta()?.session_id ?? "");
                 pushToast(msg("settings-ui-ctrl-k-ranking-reset-for-this-graph"));
               }}
             >{t("settings-ui-reset-ranking")}</button>

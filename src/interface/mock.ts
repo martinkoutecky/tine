@@ -74,13 +74,14 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async loadGraph() {
       const { meta, config_problem } = await graphIdentity(graph.read);
       return { kind: "loaded" as const, binding_generation: 1, config_problem,
-        meta: { ...meta, root: "/mock/graph", guide_announced: mockGuideAnnounced } };
+        meta: { ...meta, root: "/mock/graph", session_id: "mock-graph", guide_announced: mockGuideAnnounced } };
     },
     async listKnownGraphs() {
       return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
     },
-    async inspectGraphAccess(path) {
-      return { graph_root: path || "/mock/graph", external_assets_path: null, approved: true };
+    async inspectGraphAccess(path, previous) {
+      const graph_root = path || "/mock/graph";
+      return { graph_root, external_assets_path: null, approved: true, same_graph: previous === graph_root };
     },
     async approveExternalAssets() {},
     async openGraphWindow() {

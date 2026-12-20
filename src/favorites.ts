@@ -21,10 +21,10 @@ import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
 import { canonicalDisplay } from "./names";
+import { parseJournalTitle } from "./journal";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
 import type { BlockDto, Format, PageDto, PageKind } from "./types";
-import type { FavoritesAfter } from "./ipc.gen";
 import {
   DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
@@ -109,10 +109,13 @@ const diskLayout = (page: PageDto) =>
   layoutFromBlocks(pageDoor().favoritesArrangementBlocks(page.blocks, page.format ?? "md"), page.format ?? "md");
 
 
-/** THE favorites identity: kind, then the alias-resolved name folded like
- *  `tine_names::page_key`. Membership, arrangement and deletion all use it. */
+/** THE favorites identity: kind, then the day a journal names (Rust's
+ *  `parse_written`), else the alias-resolved name folded like
+ *  `tine_names::page_key`. Membership, arrangement and deletion all use it;
+ *  a rename's merge asks the same of the names owner (`favorites_after_rename`). */
 export function favoriteKey(name: string, kind: PageKind): string {
-  return `${kind}\0${pageIdentityKey(kind === "page" ? canonicalDisplay(name) : name)}`;
+  const day = kind === "journal" ? parseJournalTitle(name)?.getTime() : undefined;
+  return `${kind}\0${day ?? pageIdentityKey(kind === "page" ? canonicalDisplay(name) : name)}`;
 }
 const nodeKey = (node: FavNode) => favoriteKey(node.target!, node.kind ?? itemKind(node.target!));
 
@@ -170,24 +173,6 @@ const isFavoriteKey = (key: string) => favorites().some((f) => favoriteKey(f.nam
 
 const showConfigList = () => setFavorites(configNames.map((name) => ({ name, kind: itemKind(name) })));
 
-/** A rename (or a title:: change) moved config.edn's favorites and the page
- *  setting; the backend answered with them (one answerer:
- *  `pages::commit_config`, which also rewrote the Favorites page's links, so a
- *  shown page is re-read by its own change). Adopt them without writing. */
-export function adoptRenamedFavorites(next: FavoritesAfter): void {
-  configNames = next.names;
-  const page = next.page?.trim() || null;
-  if (page !== arrangementPage) {
-    setArrangementPage(page);
-    if (page) void readArrangement();
-    else onPage = false;
-  }
-  if (!onPage) {
-    showConfigList();
-    seedGraphSignal("favorites");
-  }
-}
-
 /** Adopt a freshly opened graph's favorites: config.edn's list until the page
  *  `page` names is read; if it exists, it decides. Nothing is written. */
 export function seedFavorites(names: string[], page = GRAPH_CONFIG_DEFAULTS.favorites_page): void {
@@ -201,13 +186,23 @@ export function seedFavorites(names: string[], page = GRAPH_CONFIG_DEFAULTS.favo
   if (arrangementPage) void readArrangement();
 }
 
-/** A published config.edn change. A new page setting re-seeds; otherwise
- *  `:favorites` is shown only while there is no Favorites page. O(favorites). */
+/** A config.edn change: published, or a rename's (or title:: change's) own
+ *  step, which the backend answers with (`pages::commit_config`; it also
+ *  rewrote the Favorites page's links, so a shown page is re-read by its own
+ *  change). A new page setting is read; the arrangement shown stays until that
+ *  read lands. `:favorites` is shown only while there is no Favorites page.
+ *  Nothing is written. O(favorites). */
 export function favoritesPublished(names: string[], page: string | null): void {
-  if ((page?.trim() || null) !== arrangementPage) return seedFavorites(names, page);
   configNames = names;
+  const next = page?.trim() || null;
+  const moved = next !== arrangementPage;
+  if (moved) {
+    setArrangementPage(next);
+    if (next) void readArrangement();
+    else onPage = false;
+  }
   const shown = favorites();
-  if (onPage || (shown.length === names.length && shown.every((item, i) => item.name === names[i]))) return;
+  if (onPage || (!moved && shown.length === names.length && shown.every((item, i) => item.name === names[i]))) return;
   showConfigList();
   seedGraphSignal("favorites");
 }

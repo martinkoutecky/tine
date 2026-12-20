@@ -14,7 +14,7 @@ import { applyChangeSummary } from "./changeSummary";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favorites, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, seedFavorites, setFavoriteRowCollapsed, toggleFavorite,
-  forgetDeletedFavorite, unfavoriteBlock, favoriteBlock, isFavoriteBlock, adoptRenamedFavorites, favoritesPublished, writeFavoritesToConfig,
+  forgetDeletedFavorite, unfavoriteBlock, favoriteBlock, isFavoriteBlock, favoritesPublished, writeFavoritesToConfig,
 } from "./favorites";
 import { ensurePageLoaded } from "./document";
 import { layoutToMarkdown } from "./favoritesLayout";
@@ -292,7 +292,7 @@ describe("favorites arrangement page", () => {
     moveFavoriteRow([0], [], 0); // dropped where it was
     await settle();
     expect(writes).toHaveLength(1);
-    adoptRenamedFavorites({ names: ["A"], page: null }); // the setting removed: config.edn's list again
+    favoritesPublished(["A"], null); // the setting removed: config.edn's list again
     toggleFavorite("D");
     await settle();
     expect(config.names).toEqual(["A", "D"]);
@@ -409,7 +409,7 @@ describe("favorites arrangement page", () => {
     config = { names: ["A"], page: "Faves" };
     const writes = vi.mocked(backend().setFavorites).mock.calls.length;
     renamePageInNavigation("Favorites", "Faves");
-    adoptRenamedFavorites({ names: ["A"], page: "Faves" });
+    favoritesPublished(["A"], "Faves");
     await settle();
     expect(vi.mocked(backend().setFavorites).mock.calls.length).toBe(writes);
     expect(favorites().map((f) => f.name)).toEqual(["A"]);

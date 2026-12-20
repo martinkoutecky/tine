@@ -15,6 +15,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 const META: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
+  session_id: "template-graph-test",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,
@@ -58,7 +59,7 @@ async function loadHarness(
   let meta: GraphMeta | null = null;
   const api = {
     graphBindingGeneration: () => 1,
-    inspectGraphAccess: vi.fn(async () => access),
+    inspectGraphAccess: vi.fn(async (path: string, previous?: string) => ({ ...access, same_graph: previous === path })),
     approveExternalAssets: vi.fn(async () => {}),
     confirm: vi.fn(async () => confirm),
     loadGraph: vi.fn(async (): Promise<LoadGraphResult> => ({ kind: "loaded", meta: META, binding_generation: 1 })),
@@ -240,7 +241,7 @@ afterEach(() => {
 it("opens an existing Windows WSL rootfs graph and warns on every open", async () => {
   const harness = await loadHarness(null);
   const access = { graph_root: META.root, external_assets_path: null, approved: true, wsl_rootfs: true };
-  harness.api.inspectGraphAccess.mockResolvedValue(access);
+  harness.api.inspectGraphAccess.mockImplementation(async (path, previous) => ({ ...access, same_graph: previous === path }));
   await harness.loadGraphPath(META.root);
   await harness.loadGraphPath(META.root);
   expect(harness.api.loadGraph).toHaveBeenCalledTimes(2);
@@ -254,7 +255,7 @@ it("keeps canonical graph identity and an open workspace when reopening the curr
   const harness = await loadHarness(null);
   const root = "\\\\?\\C:\\notes";
   const display_root = "C:\\notes";
-  harness.api.inspectGraphAccess.mockResolvedValue({ graph_root: root, external_assets_path: null, approved: true });
+  harness.api.inspectGraphAccess.mockImplementation(async (path, previous) => ({ graph_root: root, external_assets_path: null, approved: true, same_graph: previous === path }));
   harness.api.loadGraph.mockResolvedValue({ kind: "loaded", meta: { ...META, root, display_root }, binding_generation: 1 });
   await harness.loadGraphPath(root);
   const { graphMeta } = await import("./graphSession");
@@ -330,7 +331,7 @@ describe("mobile graph folder picker", () => {
 
     await expect(harness.loadGraphPath(stale)).resolves.toEqual({ kind: "loaded", root: META.root });
     expect(harness.api.prepareGraphFolder).toHaveBeenCalledWith(stale);
-    expect(harness.api.inspectGraphAccess).toHaveBeenCalledWith(META.root);
+    expect(harness.api.inspectGraphAccess).toHaveBeenCalledWith(META.root, undefined);
     expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root, { relocatedFrom: stale });
     expect(localStorage.getItem("tine.graphPath")).toBe(META.root);
   });
@@ -1008,7 +1009,7 @@ describe("PDF graph ownership", () => {
     await harness.loadGraphPath(META.root);
     harness.drainPdfWork.mockResolvedValueOnce(false);
     await expect(harness.loadGraphPath("/tmp/other-graph")).resolves.toEqual({ kind: "aborted" });
-    harness.api.inspectGraphAccess.mockResolvedValueOnce({ graph_root: "/tmp/other-graph", external_assets_path: "/mnt/x", approved: false });
+    harness.api.inspectGraphAccess.mockResolvedValueOnce({ graph_root: "/tmp/other-graph", external_assets_path: "/mnt/x", approved: false, same_graph: false });
     harness.api.confirm.mockResolvedValueOnce(false);
     await expect(harness.loadGraphPath("/tmp/other-graph")).resolves.toEqual({ kind: "aborted" });
     expect(harness.closeAllWorkspaceWindows).not.toHaveBeenCalled();
@@ -1132,13 +1133,15 @@ describe("a refused graph switch names its pages (tine#1041)", () => {
   // Step 2: a switch to another graph asks both barriers for a departure, so a
   // page no window has worked on, kept by its exact draft, does not hold it. Opening
   // the first graph and refreshing the same graph ask for full publication.
-  it("asks for a departure only when the target is another graph", async () => {
+  // The first barrier runs before Rust has said which graph the target is: any
+  // open may leave. The last one asks for full publication on the same graph.
+  it("asks for a departure at the last barrier only when the target is another graph", async () => {
     const harness = await loadHarness(null);
     await harness.loadGraphPath(META.root);
     expect(harness.flushAll.mock.calls).toEqual([[false]]);
     harness.flushAll.mockClear();
     await harness.loadGraphPath(META.root, { forceRefresh: true });
-    expect(harness.flushAll.mock.calls).toEqual([[false], [false]]);
+    expect(harness.flushAll.mock.calls).toEqual([[true], [false]]);
     harness.flushAll.mockClear();
     await harness.loadGraphPath("/tmp/other-graph");
     expect(harness.flushAll.mock.calls).toEqual([[true], [true]]);

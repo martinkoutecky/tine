@@ -355,7 +355,9 @@ These separately counted write rules import core. No core definition imports a c
 ### Settings (O8)
 
 After the files: Favorites entries follow O1; after a merge the list then keeps only
-  the first entry of each name. The Favorites-page setting follows. The home page follows a rename and
+  the first entry of each page or day it opens in the graph after the merge (an alias spelling opens its
+  page, every spelling of a day opens that day, a name nothing opens is its page key: the window's
+  favorite key). The Favorites-page setting follows. The home page follows a rename and
   stays on a merge. The settings file is written in its own step after the pages, all of it or none; if
   any of it cannot be written the result is "pages done, settings not updated". The text properties do not cover the settings file.
 

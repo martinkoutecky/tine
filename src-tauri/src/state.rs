@@ -297,10 +297,12 @@ impl GraphSlot {
 }
 
 pub(crate) fn graph_meta(slot: &GraphSlot) -> tine_core::model::GraphMeta {
-    tine_interface::graph_read_wire::graph_meta_wire(
+    let mut meta = tine_interface::graph_read_wire::graph_meta_wire(
         slot.root_key.display().to_string(),
         &slot.store.config(),
-    )
+    );
+    meta.session_id = tine_owner::session_id(&slot.root_key);
+    meta
 }
 
 /// Test probe run as a slot starts closing, with that slot's root, so a test

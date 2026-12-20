@@ -36,8 +36,8 @@ async function copyViaCanvas(src: string): Promise<void> {
   const img = new Image();
   img.src = src;
   await img.decode();
-  // The same admission as clipboardImageToPng: an SVG's intrinsic size can far
-  // exceed what is on screen, and its canvas costs 4 bytes per pixel.
+  // An SVG's intrinsic size can far exceed what is on screen, and its canvas
+  // costs 4 bytes per pixel.
   if (img.naturalWidth * img.naturalHeight > CLIPBOARD_IMAGE_MAX_PIXELS) throw new Error("image is too large to copy");
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth;

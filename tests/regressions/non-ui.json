@@ -939,7 +939,7 @@
       "status": "covered",
       "coverage": {
         "tests": [
-          "src/backend.clipboard.test.tsx",
+          "src-tauri/src/platform.rs",
           "src/render/Block.assetPaste.test.tsx",
           "src-tauri/src/commands.rs"
         ],

@@ -3,7 +3,7 @@
 // pageIndex.navigationName, folded by pageIdentityKey. Uses only exports that
 // predate the port so it runs against the base as the fail-before proof.
 import { beforeEach, describe, expect, it } from "vitest";
-import { adoptRenamedFavorites } from "./favorites";
+import { favoritesPublished } from "./favorites";
 import { favorites, isFavorite, removeDeletedPageFromNavigation, renamePageInNavigation, setFavorites, toggleFavorite } from "./ui";
 
 beforeEach(() => setFavorites([]));
@@ -31,6 +31,15 @@ describe("favorite membership identity (DUP-2)", () => {
     expect(isFavorite("Aug 25th, 2026", "page")).toBe(false);
   });
 
+  // finish-17c (call C2917, the day half): a journal favorite is its day, as a
+  // rename's merge counts it, so two spellings of one day are one favorite.
+  it("two spellings of one day are one journal favorite", () => {
+    setFavorites([{ name: "2026_11_02", kind: "journal" }]);
+    expect(isFavorite("Nov 2nd, 2026", "journal")).toBe(true);
+    toggleFavorite("Nov 2nd, 2026", "journal");
+    expect(favorites()).toEqual([]);
+  });
+
   it("deleting a page does not drop a journal favorite that shares the name", () => {
     setFavorites([{ name: "Aug 25th, 2026", kind: "journal" }]);
     removeDeletedPageFromNavigation("Aug 25th, 2026", "page");
@@ -50,7 +59,7 @@ describe("favorite membership identity (DUP-2)", () => {
     setFavorites([{ name: "foo", kind: "page" }]);
     renamePageInNavigation("Foo", "Bar");
     expect(favorites()).toEqual([{ name: "foo", kind: "page" }]);
-    adoptRenamedFavorites({ names: ["Bar"], page: null });
+    favoritesPublished(["Bar"], null);
     expect(favorites()).toEqual([{ name: "Bar", kind: "page" }]);
     expect(isFavorite("bar", "page")).toBe(true);
   });

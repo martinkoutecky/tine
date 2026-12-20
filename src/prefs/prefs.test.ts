@@ -52,7 +52,7 @@ const SPECS: Record<string, [Spec, ...string[]]> = {
   exportOptions: [json("tine.exportOptions", "object")],
   pdfExportOptions: [json("tine.pdfExportOpts", "object")],
   settingsAdvanced: [bool("tine.settings.advanced.general", false), "general"],
-  launcherRanking: [json("tine.launcher-ranking.v1.b9780647", "object"), "graph"],
+  launcherRanking: [json("tine.launcher-ranking.v2.graph", "object"), "graph"],
 };
 
 const defaultOf = (s: Spec): unknown =>

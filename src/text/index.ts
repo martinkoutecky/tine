@@ -8,7 +8,7 @@ export { propertiesByIdentity, propertyKeyCanCreate, propertyKeyIdentities } fro
 export { type LiteralContainer, caretInDisplayMath, caretInFence, caretOnOpeningFence, codeBodyEnd, codeFences, codeSourceCaret, languageEntry, lineStartsInFence } from "./fences";
 export { BUILTIN_HIDE, FORM_MANAGED, HIDE_ALL, HIDE_ID, type HidePolicy, PAGE_PROP_SPECS, type PagePropSpec, type PropFormat, SHEET_CELL_HIDE, acceptedPropertyLine, caretOnPropertyLine, editorHidePolicy, hasLogbookDrawer, headerForFold, hideKeys, hides, isEditablePropertyKey, isEditorEmpty, isPageHeaderPropertiesOnly, isPropertiesOnly, joinProps, joinSession, multilineExitTrim, openingSegments, pagePartsWithProperty, pagePropertyEntries, propertyValuePosition, rawOffsetToVisibleOffset, readPropertyValue, rendersAsPageHeader, splitLogbook, splitPagePreamble, splitProps, visibleOffsetToRawByte, withoutLeadingBlankLines } from "./properties";
 export { commentEditorHide } from "./commentProperties";
-export { OUTLINE_MAX_SOURCE_CHARS, type OutlineNode, outlineDepth, outlineMaxDepth, parseOutline, pastedPlainBlocks } from "./outline";
+export { OUTLINE_MAX_SOURCE_CHARS, type OutlineNode, fitsUnderDepthCap, parseOutline, pastedPlainBlocks } from "./outline";
 export { nextMarker, setMarker } from "./marker";
 export { type RepMode, cycleMarkerSmart, markerLabelClickable, parseRepeater, planningTimestamp, scheduleParts, toggleMarkerLabel, toggleTaskDone } from "./repeat";
 export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter, killLineBefore, killWordBackward, killWordForward, setPriority, toggleInlineFormat, toggleWrap, trimBlockTrailingSpace, wordBackward, wordForward, wrapLink } from "./format";

@@ -347,6 +347,7 @@ pub const tine_outline::outline::OUTLINE_MAX_DEPTH: usize
 pub fn tine_outline::outline::apply(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
 pub fn tine_outline::outline::apply_with_policy(&[tine_outline::outline::OutlinePage], &tine_outline::outline::Verb, &tine_outline::outline::KeySource, &tine_text::editor_text::HidePolicy) -> core::result::Result<tine_outline::outline::Change, tine_outline::outline::Reason>
 pub fn tine_outline::outline::editor_offset(&tine_outline::outline::Change, &[tine_outline::outline::OutlinePage], &tine_text::editor_text::HidePolicy) -> core::option::Option<usize>
+pub fn tine_outline::outline::fits(&[tine_outline::outline::OutlineNode], usize) -> bool
 pub fn tine_outline::outline::paste_ids(&[tine_outline::outline::OutlineNode], bool) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub type tine_outline::outline::Key = alloc::string::String
 pub mod tine_outline::removal_refs

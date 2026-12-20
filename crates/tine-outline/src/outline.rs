@@ -26,7 +26,7 @@ mod page_end;
 mod reorder;
 use header::header_root_kept;
 use insert::insert_outline;
-pub use insert::{paste_ids, HostRule, Source};
+pub use insert::{fits, paste_ids, HostRule, Source};
 use tine_text::block_text::own_list_type;
 use tine_text::editor_text::{self, HidePolicy, Refusal};
 

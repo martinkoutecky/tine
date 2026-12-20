@@ -1,6 +1,6 @@
 import { msg } from "../../i18n";
 import { type Format } from "../../types";
-import { BUILTIN_HIDE, isEditorEmpty, offsetInLiteral } from "../../text";
+import { BUILTIN_HIDE, fitsUnderDepthCap, isEditorEmpty, offsetInLiteral } from "../../text";
 import { type ClipboardBlock, type ClipboardPayloadSlot, consumeClipboardCutGrant } from "../clipboardSlot";
 import { doc, Node, formatForPage, loadedHolders } from "../model";
 import { graphTransitioning } from "../../ui";
@@ -10,7 +10,7 @@ import { graphEpoch, graphMeta } from "../../graphSession";
 import { ownedWhen, readOwned } from "../../owned";
 import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
-import { outlineFits } from "./blocks";
+import { depthOf } from "../tree";
 import { backend } from "../../interface";
 import { pushToast } from "../../toasts";
 import { pasteIds } from "../../text/parse";
@@ -132,7 +132,7 @@ export function pasteClipboardPayload(
   const owner = ownedWhen(() => clipboardPasteAuthorityCurrent(authority));
 
   if (!slot.blocks.length || !blockWritable(targetId)) return Promise.resolve(null);
-  if (!outlineFits(targetId, slot.blocks)) {
+  if (!fitsUnderDepthCap(depthOf(targetId), slot.blocks)) {
     pushToast(msg("paste-pasted-outline-is-too-deep"), "error");
     return Promise.resolve(null);
   }

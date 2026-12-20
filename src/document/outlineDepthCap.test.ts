@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import type { BlockDto, PageDto } from "../types";
-import { outlineMaxDepth, OUTLINE_MAX_SOURCE_CHARS, outlineDepth, parseOutline, type OutlineNode } from "../text/outline";
+import { OUTLINE_MAX_SOURCE_CHARS, fitsUnderDepthCap, parseOutline, type OutlineNode } from "../text/outline";
+import { outlineMaxDepth, outlineDepth } from "../text/outlineDepth.test.support";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
 import { exportHtml } from "../render/export/exportHtml";
 import { exportOpml } from "../render/export/exportOpml";
@@ -46,7 +47,9 @@ function subtreeSize(): number {
 
 describe("outline depth cap", () => {
   it("matches the 128-level master ceiling", () => {
-    expect(outlineMaxDepth()).toBe(128);
+    expect(fitsUnderDepthCap(0, deepOutline(128))).toBe(true);
+    expect(fitsUnderDepthCap(0, deepOutline(129))).toBe(false);
+    expect(fitsUnderDepthCap(1, deepOutline(128))).toBe(false);
   });
 
   it("loads, serializes, exports and re-pastes a benign page exactly at the cap", () => {

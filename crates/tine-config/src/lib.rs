@@ -507,7 +507,8 @@ impl Config {
 
     fn parse_settings(entries: Result<Vec<ConfigEntry>, UnreadableExclusion>) -> Self {
         let entries = entries.as_deref().map_err(|&error| error);
-        let settings = &Settings(entries.unwrap_or_default());
+        let pairs = entries.unwrap_or_default().iter();
+        let settings = &Settings(pairs.map(|(k, v)| (k, v.as_ref())).collect());
         let mut cfg = Self::default();
         let journal = parse_journal_settings(settings);
         cfg.default_journal_queries = journal.queries;
@@ -670,7 +671,8 @@ impl Config {
 // ---------------------------------------------------------------------------
 /// Decode one complete string token with the shared EDN value parser.
 fn journal_setting_value(settings: &Settings<'_>, key: &str) -> Option<Option<Edn>> {
-    Some(settings.entry(key)?.as_ref().map(Form::value))
+    let (_, value) = edit::edit_entry(settings.0.iter().copied(), key)?;
+    Some(value.map(Form::value))
 }
 
 // OG query-title accepts vectors as hiccup. Extract only static text children;
@@ -798,18 +800,12 @@ fn parse_journal_settings(settings: &Settings<'_>) -> JournalSettings {
     cfg
 }
 
-struct Settings<'a>(&'a [ConfigEntry]);
+/// The read's root entries, as pairs for [`edit::edit_entry`].
+struct Settings<'a>(Vec<(&'a Form, Option<&'a Form>)>);
 
 impl Settings<'_> {
-    fn entry(&self, key: &str) -> Option<&Option<Form>> {
-        let key = key.strip_prefix(':').unwrap_or(key);
-        self.0.iter().find_map(|(name, value)| {
-            matches!(&name.leaf, Some(Edn::Keyword(name)) if name == key).then_some(value)
-        })
-    }
-
     fn get(&self, key: &str) -> Option<&Form> {
-        self.entry(key)?.as_ref()
+        edit::edit_entry(self.0.iter().copied(), key)?.1
     }
 
     fn string(&self, key: &str) -> Option<String> {
@@ -887,14 +883,10 @@ impl Settings<'_> {
     }
 }
 
+/// The value at `key` in a nested map; none when `form` is not a map.
 fn nested<'a>(form: &'a Form, key: &str) -> Option<&'a Form> {
-    if form.kind != Kind::Map {
-        return None;
-    }
-    let key = key.strip_prefix(':').unwrap_or(key);
-    form.children.chunks_exact(2).find_map(|pair| {
-        matches!(&pair[0].leaf, Some(Edn::Keyword(name)) if name == key).then_some(&pair[1])
-    })
+    (form.kind == Kind::Map).then_some(())?;
+    edit::edit_entry(edit::pairs(form), key)?.1
 }
 
 /// The direct `:shortcuts` entries, with their supported binding shapes.

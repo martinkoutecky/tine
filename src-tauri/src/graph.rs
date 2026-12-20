@@ -212,7 +212,7 @@ fn open_graph_for_load(
     watch: tine_store::WatchMode,
     app_data: Option<&Path>,
 ) -> Result<LoadedGraph, String> {
-    let (store, meta, _) = Store::open(
+    let (store, mut meta, _) = Store::open(
         Path::new(root),
         OpenOptions {
             approved_external_assets: approved_assets.map(Path::to_path_buf),
@@ -221,6 +221,7 @@ fn open_graph_for_load(
         },
     )
     .map_err(|error| open_error_text(error, true))?;
+    meta.session_id = tine_owner::session_id(Path::new(&meta.root));
     Ok(LoadedGraph { store, meta })
 }
 
@@ -267,14 +268,19 @@ pub(crate) struct GraphAccessInspection {
     external_assets_path: Option<String>,
     display_external_assets_path: Option<String>,
     approved: bool,
+    /// `previous` names this same graph: the root both spellings resolve to.
+    same_graph: bool,
 }
 
 /// Inspect graph access before binding it to a window. This is intentionally a
 /// separate, read-only command so the frontend can show the resolved external
 /// target and obtain informed consent before any graph/asset operation begins.
+/// `previous` is the graph the window had (bound or remembered): whether the
+/// open is a switch is whether its root differs.
 #[tine_interface::command]
 pub(crate) fn inspect_graph_access(
     path: String,
+    previous: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<GraphAccessInspection, String> {
     let root = resolve_root(&path)
@@ -297,6 +303,7 @@ pub(crate) fn inspect_graph_access(
             .external_assets
             .map(|path| path.display().to_string()),
         approved,
+        same_graph: previous.is_some_and(|p| canonical_graph_root(&p).is_ok_and(|p| p == root)),
     })
 }
 
@@ -1200,10 +1207,28 @@ mod tests {
                 external_assets_path: None,
                 display_external_assets_path: None,
                 approved: true,
+                same_graph: true,
             })
             .unwrap(),
             json!({"graph_root": "graph", "display_graph_root": "Graph", "wsl_rootfs": false,
-            "external_assets_path": null, "display_external_assets_path": null, "approved": true})
+            "external_assets_path": null, "display_external_assets_path": null, "approved": true,
+            "same_graph": true})
+        );
+    }
+
+    /// APP-bound: `inspect_graph_access`'s `same_graph` compares the roots two
+    /// spellings resolve to, not the spellings.
+    #[test]
+    fn two_spellings_of_one_graph_resolve_to_one_root() {
+        let dir = scratch("same-graph-spellings");
+        let slash = format!("{}/", dir.display());
+        let dotted = format!("{}/journals/..", dir.display());
+        let root = canonical_graph_root(&dir.display().to_string()).unwrap();
+        assert_eq!(canonical_graph_root(&slash).unwrap(), root);
+        assert_eq!(canonical_graph_root(&dotted).unwrap(), root);
+        assert_ne!(
+            canonical_graph_root(&format!("{}/pages", dir.display())).unwrap(),
+            root
         );
     }
 
@@ -1414,6 +1439,9 @@ mod tests {
 
         let loaded =
             open_graph_for_load(dir.to_str().unwrap(), None, Default::default(), None).unwrap();
+        let expected_session = tine_owner::session_id(Path::new(&loaded.meta.root));
+        assert_eq!(loaded.meta.session_id, expected_session);
+        let root_key = Path::new(&loaded.meta.root).to_path_buf();
 
         assert_eq!(
             std::fs::read_to_string(&title_named).unwrap(),
@@ -1429,7 +1457,9 @@ mod tests {
             }],
             "the rename is proposed instead"
         );
-        drop(loaded);
+        let slot = GraphSlot::new(loaded.store, root_key);
+        assert_eq!(graph_meta(&slot).session_id, expected_session);
+        drop(slot);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
