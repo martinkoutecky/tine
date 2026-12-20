@@ -2,17 +2,15 @@ import { For, Show, createEffect, createSignal, onCleanup, untrack, type JSX } f
 import { t } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { editingId, endEdit } from "../editorController";
-import type { SelectionAction } from "../editor/selectionActions";
+import { selectionActionLabel, trackSelectionToolbarHeight, type SelectionAction } from "../editor";
 import {
   applyRenderedSelectionAction,
   renderedSelectionActions,
   selectRenderedRange,
-} from "../editor/renderedSelection";
+} from "./renderedSelection";
 import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "../render";
-import { selectionActionLabel } from "../editor/SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
 import { blurFocusedEditor } from "./editorCommandBridge";
-import { trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a
 // RENDERED block keeps its native selection, handles and menu; this toolbar

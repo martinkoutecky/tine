@@ -5,10 +5,9 @@ import { activeLocale, msg, render, t, type Msg } from "../i18n";
 import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
-import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence } from "../text";
+import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format } from "../text";
 import { searchFold } from "../query";
 import { pageIdentityKey } from "../pageIdentity";
-import type { Format } from "../render/ast";
 import { referenceCompletion } from "./referenceCompletion";
 import type { ObjectiveMatchClass } from "../ipc.gen";
 

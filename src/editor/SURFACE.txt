@@ -1,5 +1,17 @@
 MobileKeyboardToolbar  # why: App mounts the mobile editing dock; batch-crate-weditor-E1b
+SELECTION_ACTIONS  # why: rendered selection actions reuse the editor formatting definitions; batch-unit-weditor-home
+SelectionAction  # why: rendered selection toolbar types actions from the editor formatting table; batch-unit-weditor-home
+applyCompletion  # why: journal slash picker inserts date links through the editor completion helper; batch-unit-weditor-home
+applyTemplateVars  # why: graph template creation expands template variables through the editor owner; batch-unit-weditor-home
 cm6EditorEnabled
+fuzzyScore  # why: QuickSwitcher ranks page candidates with the editor fuzzy matcher; batch-unit-weditor-home
 initCm6EditorSetting
+installTextareaPrimarySelectionGuard  # why: main and capture windows guard WebKitGTK PRIMARY textarea selection; batch-unit-weditor-home
+keepCaretThroughRewrite  # why: DatePicker preserves the editor caret across date rewrites; batch-unit-weditor-home
+pageInsert  # why: journal slash picker formats page-ref insertions with the editor helper; batch-unit-weditor-home
 preloadChosenEditor  # why: the window-start load of the chosen engine; batch-weditor-E4
+prepareTemplateVars  # why: graph template creation prepares template variable context; batch-unit-weditor-home
+selectionActionLabel  # why: rendered selection toolbar renders formatting button labels; batch-unit-weditor-home
 setCm6EditorEnabled
+trackSelectionToolbarHeight  # why: rendered selection toolbar publishes mobile toolbar height; batch-unit-weditor-home
+withRefCompletionSpace  # why: journal slash picker appends the configured completion space; batch-unit-weditor-home

@@ -2,7 +2,7 @@ import { blockWritable, node as docNode, pageByName, setRaw } from "../document"
 import type { LocatedRenderedSelection } from "../render";
 import { editorProjection } from "../render/spans";
 import { BUILTIN_HIDE, joinProps, splitProps, type Edit } from "../text";
-import { SELECTION_ACTIONS, type SelectionAction } from "./selectionActions";
+import { SELECTION_ACTIONS, type SelectionAction } from "../editor";
 
 /** The editor's selection actions that finish without typing. "Link" leaves a
  *  caret inside `(...)` for the URL, which needs the editor, so it stays there. */

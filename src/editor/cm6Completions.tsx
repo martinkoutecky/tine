@@ -6,14 +6,12 @@ import { applyCompletion, pageInsert, withRefCompletionSpace } from "./autocompl
 import { graphOwner } from "../owned";
 import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../prefs/state";
-import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker } from "../ui";
 import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
 import { CaptureCtx } from "../render";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { editorAssets } from "./editorAssets";
-import { isPermittedTabGesture, type EditorNavigationKey, registerTransientLayer } from "../actions";
-import { guardedCommands } from "./cm6Commands";
+import { type EditorNavigationKey, registerTransientLayer } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import type { PendingEdit } from "../document";
@@ -24,7 +22,7 @@ import type { PendingEdit } from "../document";
  * cannot accidentally reopen a consumed trigger. */
 export function cm6Completions(props: {
   id: string; surface: string; format: "md" | "org"; sheet: boolean;
-  current: () => boolean; view: () => EditorView | undefined;
+  current: () => boolean; composing: () => boolean; view: () => EditorView | undefined;
   visible: () => string; rawBeforeCommit: () => string;
   literal(): boolean; annotation(): boolean; languagePicker(active: boolean): void;
   completeRegion(text: string, caret: number): void;
@@ -53,7 +51,7 @@ export function cm6Completions(props: {
   };
   const completion = editorCompletions({
     id: props.id, format: () => props.format, current, text, caret,
-    composing: () => view().compositionStarted,
+    composing: props.composing,
     // CM6-D9: a projected code body is code (detectTrigger owns the raw-fence rule).
     suppressTriggers: () => props.literal() || props.sheet || props.annotation() || calcSource(text()) !== null,
     keepEmptyLanguagePicker: true,
@@ -70,17 +68,13 @@ export function cm6Completions(props: {
     openJournal: () => openJournal(), assets: props.assets,
     quickSwitch: cap ? (query, limit) => cap.quickSwitch(query, limit) : undefined,
   });
-  const { ac, acItems, acBlockState, acIndex, setAcIndex, acVisible, closeAc,
+  const { ac, acItems, acBlockState, acIndex, acVisible, closeAc,
     selectAc, updateAutocomplete, selectionChanged } = completion;
   let refreshedInput: Pick<EditorState, "doc" | "selection"> | undefined;
   const refresh = () => {
     const { doc, selection } = view().state;
     refreshedInput = { doc, selection };
     completion.refresh();
-  };
-  const openPlanning = (kind: "scheduled" | "deadline") => {
-    const rect = view().contentDOM.getBoundingClientRect();
-    openDatePicker(props.id, kind, rect.left, rect.bottom + 4, inResults(props.id) ? liveWriteTarget(props.id) : undefined);
   };
   const openJournal = () => {
     const owner = graphOwner(current);
@@ -98,18 +92,18 @@ export function cm6Completions(props: {
   const changed = (update: ViewUpdate) => {
     if (applying || !current()) return;
     if (update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"))) {
-      if (view().compositionStarted || update.transactions.some(tr => tr.isUserEvent("input.type.compose"))) return;
+      if (props.composing() || update.transactions.some(tr => tr.isUserEvent("input.type.compose"))) return;
       refresh();
     } else if (update.selectionSet) selectionChanged();
   };
-  const input = (event: InputEvent) => {
-    if (!current() || event.isComposing || view().compositionStarted || applying) return;
+  const input = () => {
+    if (!current() || props.composing() || applying) return;
     // CM's transaction listener owns native edits. The platform notification
     // may arrive before or after its DOM reconciliation; wait for that flush
     // and only handle a state that the transaction path has not refreshed.
     // A notification without a preceding transaction can open an initial trigger.
     queueMicrotask(() => {
-      if (!current() || view().compositionStarted || applying) return;
+      if (!current() || props.composing() || applying) return;
       const state = view().state;
       const refreshed = refreshedInput;
       refreshedInput = undefined;
@@ -119,41 +113,9 @@ export function cm6Completions(props: {
       completion.refresh();
     });
   };
-  const insertTrigger = (kind: "page" | "block" | "slash") => {
-    const s = view().state.selection.main, selected = text().slice(s.from, s.to);
-    const page = kind === "page", slash = kind === "slash";
-    const insert = slash ? "/" : (page ? "[[" : "((") + selected + (page ? "]]" : "))");
-    apply(text().slice(0, s.from) + insert + text().slice(s.to), s.from + (slash ? 1 : selected.length + 2));
-    void updateAutocomplete(); return true;
-  };
-  const commands = guardedCommands(() => current() && !view().compositionStarted, {
-    "editor/open-date-picker": () => { openPlanning("scheduled"); return true; },
-    "editor/insert-youtube-timestamp": () => {
-      const macro = youtubeTimestampMacroFor(view().contentDOM);
-      if (macro) {
-        const s = view().state.selection.main, insert = macro + " ";
-        closeAc(); apply(text().slice(0, s.from) + insert + text().slice(s.to), s.from + insert.length);
-      }
-      return true;
-    },
-    "editor/open-slash-menu": () => insertTrigger("slash"),
-    "editor/insert-page-ref": () => insertTrigger("page"),
-    "editor/insert-block-ref": () => insertTrigger("block"),
-  });
-  const keydown = (event: EditorNavigationKey): boolean => {
-    if (acVisible() && event.key === "Escape") {
-      const language = ac()?.kind === "code-language", raw = text(), pos = caret();
-      closeAc(); if (language) props.completeRegion(raw, pos);
-      return true;
-    }
-    if (ac() && acItems().length) {
-      const n = acItems().length;
-      if (event.key === "ArrowDown") { setAcIndex((acIndex() + 1) % n); return true; }
-      if (event.key === "ArrowUp") { setAcIndex((acIndex() - 1 + n) % n); return true; }
-      if (event.key === "Enter" || isPermittedTabGesture(event)) { selectAc(acItems()[acIndex()]); return true; }
-    }
-    return false;
-  };
+  const commands = completion.menuCommands(() => current() && !props.composing());
+  const keydown = (event: EditorNavigationKey): boolean =>
+    completion.keydown(event, () => props.completeRegion(text(), caret()));
   const [rect, setRect] = createSignal<{ left: number; top: number; bottom: number } | null>(null);
   const reanchor = () => {
     if (!props.view() || !acVisible()) return;

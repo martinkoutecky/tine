@@ -1,13 +1,13 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
-import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
-import { navigateJournalDown } from "./journalNavigation";
-import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, surfacePane, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
+import type { OutlineScope, PendingEdit } from "../document";
+import { editingId, type EditorSelection as CaretSelection } from "../editorController";
+import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
-import { gridNestedBlock, gridEntry, openGridTarget, type StructuralWriters } from "../sheet";
+import { gridNestedBlock, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
+import { navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
 import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice } from "./keyIntent";
 
 interface StructureContext {
@@ -17,6 +17,7 @@ interface StructureContext {
   scope: OutlineScope | null;
   format: "md" | "org";
   current(): boolean;
+  composing(): boolean;
   view(): EditorView | undefined;
   capture: boolean;
   /** The formatting edit path (`cm6Formatting`). */
@@ -82,7 +83,7 @@ export function cm6Structure(ctx: StructureContext) {
   const view = () => ctx.view()!;
   const commands = editorCommandTable({
     ...keyMode, ...keyRow, cell: ctx.cell, surface: ctx.surface, embedExit: ctx.embedExit, collapse: ctx.collapse, capture: ctx.capture,
-    current: ctx.current, ready: () => ctx.current() && !!ctx.view()?.dom.isConnected && !view().compositionStarted,
+    current: ctx.current, ready: () => ctx.current() && !!ctx.view()?.dom.isConnected && !ctx.composing(),
     element: () => view().dom, text: () => view().state.doc.toString(), selection: () => selection(view()),
     commit: ctx.commit, edit: ctx.edit, closeCompletion: ctx.closeCompletion,
     splice: edit => spliceKey(view(), edit, "input"), softNewline: () => softNewline(view()),
@@ -110,21 +111,11 @@ export function cm6Structure(ctx: StructureContext) {
     if (!v.state.selection.main.empty || !atEdge(v, forward)) return false;
     const s = v.state.selection.main;
     const col = s.head - v.moveToLineBoundary(s, false).head;
-    const entry = forward ? gridEntry(ctx.id, "above", col, ctx.surface) : null;
-    if (entry) { ctx.commit(v.state.doc.toString()); openGridTarget(entry, navSurface() ?? undefined); return true; }
-    let target = forward ? ctx.viewNext() : ctx.viewPrev();
-    const exiting = !forward && ctx.embedExit !== null && (!target || ctx.embedExit.firstRoot() === ctx.id);
-    if (exiting) target = prevVisible(ctx.embedExit!.hostBlockId);
-    if (!forward && !target && !ctx.scope && surfacePane(ctx.surface) !== null
-      && pageByName(node(ctx.id).page)?.roots[0] === ctx.id) target = beginPageHeaderEdit(node(ctx.id).page);
-    const fromBelow = !forward && !exiting && target ? gridEntry(target, "below", col, ctx.surface) : null;
-    if (fromBelow) { ctx.commit(v.state.doc.toString()); openGridTarget(fromBelow, navSurface() ?? undefined); }
-    else if (target) startEditing(target, { col, edge: forward ? "first" : "last" }, null, exiting ? null : navSurface());
-    else if (forward && !ctx.scope) {
-      void navigateJournalDown({ id: ctx.id, col, surface: navSurface(), editor: v.contentDOM,
-        current: editor => ctx.current() && editor === v.contentDOM });
-    } else return false;
-    return true;
+    return navigateBlockVertical(forward, col, col, {
+      id: ctx.id, surface: ctx.surface, navigationSurface: navSurface(), scope: ctx.scope, embedExit: ctx.embedExit,
+      viewPrev: ctx.viewPrev, viewNext: ctx.viewNext, text: () => v.state.doc.toString(), commit: ctx.commit,
+      editor: () => v.contentDOM, current: editor => ctx.current() && editor === v.contentDOM,
+    });
   };
   const keydown = (e: EditorNavigationKey, v: EditorView) => {
     if (!ctx.current()) return false;
@@ -140,10 +131,7 @@ export function cm6Structure(ctx: StructureContext) {
     if (plain && e.key === "Escape") { selectAtPosition(position()); return true; }
     if (plain && !e.shiftKey && s.empty) {
       const leave = cm6ArrowLeave(e.key, v);
-      if (leave) {
-        const forward = leave === "forward", target = forward ? ctx.viewNext() : ctx.viewPrev();
-        if (target) { startEditing(target, forward ? 0 : Number.MAX_SAFE_INTEGER, null, navSurface()); return true; }
-      }
+      if (leave && navigateBlockHorizontal(leave, ctx.viewPrev, ctx.viewNext, navSurface())) return true;
       if (e.key === "ArrowUp" || e.key === "ArrowDown") return vertical(v, e.key === "ArrowDown");
     }
     return false;

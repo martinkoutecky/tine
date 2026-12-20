@@ -1,18 +1,12 @@
 import { Show, For, createMemo, createSignal, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
-import { autoEmbedVideoLinks, spellcheckEnabled } from "../prefs/state";
-import { msg, t as translate } from "../i18n";
+import { spellcheckEnabled } from "../prefs/state";
+import { t as translate } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
-import { videoInsertion } from "../videoUrl";
-import { reportUiFailure } from "../uiFailure";
-import { pasteAsLinkEdit } from "../references";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
-import { openDatePicker, autoPairing, typographyMode } from "../ui";
+import { autoPairing, typographyMode } from "../ui";
 import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
-import { pushToast } from "../toasts";
-import { copyBlockLink } from "../actions/blockLinkCopy";
 import { captureBinding, bindingCurrent } from "../binding";
-import { graphOwner, readOwned } from "../owned";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { commentEditorHide, marginNavigation } from "../comments";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
@@ -23,17 +17,16 @@ import {
   endEdit,
   noteSurfaceFocused,
   registerHistoryEditorTarget,
-  startEditing,
   takeCaretFor,
   type CaretPos,
   takeHistoryEditorSelectionFor,
 } from "../editorController";
-import { codeFences, caretInFence, caretOnOpeningFence, caretInDisplayMath, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, wrapLink, isPasteableUrl, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret } from "../text";
-import { clearClipboardPayload, pageByName, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, isBlockMoving, depthOf, pinPageWhileDrafting, type PasteIdLookup, node as docNode, blockNodeBinding, prevVisible, type PendingEdit } from "../document";
-import { editorKey, imeOwnsKey, normalizeClipboardText, readClipboardText, registerFocusedEditorCommandBridge, registerTransientLayer, shortcutKey, surfacePane, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER, isPermittedTabGesture, isTabLikeEvent, selectionToolbarPlacement, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { codeFences, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret } from "../text";
+import { pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { editorKey, imeOwnsKey, registerFocusedEditorCommandBridge, registerTransientLayer, shortcutKey, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import {
-  SheetCellContext, structuralSheetPasteNode, editsLikeOutline, gridBlocksCommand, gridEntry,
-  gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters,
+  SheetCellContext, editsLikeOutline, gridBlocksCommand,
+  gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters,
 } from "../sheet";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
@@ -43,23 +36,22 @@ import { effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../rende
 import { propertyEditorSession } from "../render/propertySession";
 import { annotationInfo } from "../render/annotation";
 import { arrowLeave, blockDirAttr } from "../render/textDirection";
-import { plainTextPaste } from "./plainTextPaste";
+import { cm6CommandHandlers } from "./cm6Commands";
+import { editorClipboard } from "./editorClipboard";
 import { editorCompletions } from "./editorCompletions";
+import { ctrlArrowCaret, navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
 import { doubleRefKind } from "./autopair";
 import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret, selectionWrapOnKey } from "./typingRules";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "./restoreMovedSelection";
-import { navigateJournalDown } from "./journalNavigation";
 import { focusMountedEditor } from "./surfaceFocus";
-import { structuredHtmlPaste } from "./htmlPaste";
-import { textCommandHandlers } from "./textCommands";
 import { captureKeyIntent } from "./captureKeys";
-import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
-import { selectionActionLabel } from "./SelectionActionLabel";
-import { insertYoutubeTimestamp } from "./youtubeTimestampEdit";
+import type { SelectionAction } from "./selectionActions";
+import { SelectionToolbar } from "./SelectionToolbar";
+import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
+import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
-import { clipboardEventFlavors } from "./clipboardFlavors";
 import { EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, ctrlArrowCaret, textareaCaretLineRect } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
 import { revealCaretColumn, revealCaretSettled } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
@@ -114,7 +106,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     editorMounted = false;
   });
   const autocompleteLayerId = `block-completion-${createUniqueId()}`;
-  const selectionOverflowLayerId = `block-selection-overflow-${createUniqueId()}`;
   const binding = blockNodeBinding(() => props.id, () => editorMounted);
   const { node, shownNode, live: liveNode } = binding;
   const replacedUnderEditor = () => !binding.writable();
@@ -248,7 +239,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     quickSwitch: cap ? (query, limit) => cap.quickSwitch(query, limit) : undefined,
     refOwner: () => { const binding = captureBinding(); return () => bindingCurrent(binding); },
   });
-  const { ac, acItems, acBlockState, acIndex, setAcIndex, acVisible, closeAc,
+  const { ac, acItems, acBlockState, acIndex, acVisible, closeAc,
     selectAc, updateAutocomplete, refresh: refreshAutocompleteAfterInput } = completion;
   const codeView = createCodeBodyEditor(editorValue, pageFmt, () => !sheetCell && !isCalc() && ac()?.kind !== "code-language", () => node().raw);
   const codeShown = codeView.shown;
@@ -335,7 +326,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   // non-empty selection exists in this block's editor.
   const [hasSel, setHasSel] = createSignal(false);
   const [selectionOverflowOpen, setSelectionOverflowOpen] = createSignal(false);
-  let selectionOverflowRef: HTMLDivElement | undefined;
   const selToolbar = selectionToolbarPlacement(() => ref, () => !touchPrimary() && hasSel());
   const updateSel = () => {
     if (!editorMounted || !ref.isConnected || !liveNode()) return;
@@ -360,27 +350,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     owner.addEventListener("selectionchange", syncNativeSelection, true);
     onCleanup(() => owner.removeEventListener("selectionchange", syncNativeSelection, true));
     selToolbar.follow(ref);
-  });
-  createEffect(() => {
-    if (!selectionOverflowOpen() || !hasSel()) return;
-    const unregister = registerTransientLayer({
-      id: selectionOverflowLayerId,
-      root: () => selectionOverflowRef ?? null,
-      trigger: () => ref ?? null,
-      dismiss: () => {
-        const start = ref.selectionStart;
-        const end = ref.selectionEnd;
-        const direction = ref.selectionDirection;
-        setSelectionOverflowOpen(false);
-        queueMicrotask(() => {
-          if (!ref.isConnected) return;
-          ref.focus();
-          ref.setSelectionRange(start, end, direction);
-        });
-        return true;
-      },
-    });
-    onCleanup(unregister);
   });
   const runSelectionAction = (action: SelectionAction) => {
     applyEdit(action.apply(ref.value, ref.selectionStart, ref.selectionEnd, pageFmt(), ref.selectionDirection));
@@ -431,11 +400,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       });
     },
   });
-  const { uploadAsset, capturePhotoCmd, voiceMemoToggle, pasteClipboardFiles } = assets;
-
-  const plainPaste = plainTextPaste();
-  const clearPasteRaw = plainPaste.clearRaw;
-  onCleanup(plainPaste.dispose);
+  const { uploadAsset, capturePhotoCmd, voiceMemoToggle } = assets;
 
   const pasteLiteralText = (text: string) => {
     const start = ref.selectionStart;
@@ -446,18 +411,26 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       syncTextareaToStore(ref, newRaw, textareaValue(), pos);
       autosize();
       refreshAutocompleteAfterInput();
+      updateSel();
     });
   };
-
-  const capturePlainPaste = () => {
-    const value = ref.value, start = ref.selectionStart, end = ref.selectionEnd;
-    return {
-      current: () => editorMounted && ref.isConnected && ref.ownerDocument.activeElement === ref
-        && blockWritable(props.id) && !compositionActive && ref.value === value
-        && ref.selectionStart === start && ref.selectionEnd === end,
-      insert: pasteLiteralText,
-    };
-  };
+  const clipboard = editorClipboard({
+    id: props.id, format: pageFmt, cell: sheetCell,
+    sheet: !!sheetCell && !gridNestedBlock(props.id, sheetCell),
+    hide: hideFn, assets,
+    current: () => editorMounted,
+    available: () => editorMounted && !!ref?.isConnected && blockWritable(props.id) && !compositionActive,
+    literal: () => isCalc() || codeShown() !== null,
+    commit, stage,
+    snapshot: () => ({
+      text: ref.value, from: ref.selectionStart, to: ref.selectionEnd,
+      hasFocus: documentOf(ref).activeElement === ref,
+    }),
+    unchanged: before => ref.value === before.text && ref.selectionStart === before.from && ref.selectionEnd === before.to,
+    apply: edit => { applyEdit(edit); queueMicrotask(updateSel); },
+    insertLiteral: pasteLiteralText,
+  });
+  onCleanup(clipboard.dispose);
 
   // Coalesce layout measurements; mount uses the immediate version.
   const resizeNow = () => resizeBlockEditor(ref);
@@ -666,55 +639,15 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     closeAc();
     applyEdit({ text: ref.value.slice(0, start) + "\n" + ref.value.slice(end), start: start + 1, end: start + 1 });
   };
-  const insertPairedRefTrigger = (open: "[[" | "((", close: "]]" | "))") => {
-    const start = ref.selectionStart;
-    const end = ref.selectionEnd;
-    const selected = ref.value.slice(start, end);
-    const insert = `${open}${selected}${close}`;
-    const caret = start + open.length + selected.length;
-    applyEdit({ text: ref.value.slice(0, start) + insert + ref.value.slice(end), start: caret, end: caret });
-    queueMicrotask(() => void updateAutocomplete());
-  };
-  const insertSlashMenuTrigger = () => {
-    const start = ref.selectionStart;
-    const end = ref.selectionEnd;
-    applyEdit({ text: ref.value.slice(0, start) + "/" + ref.value.slice(end), start: start + 1, end: start + 1 });
-    queueMicrotask(() => void updateAutocomplete());
-  };
-  // GH #448 "Paste as link": the clipboard's URL or block ref becomes a link
-  // around the selection (a bare link without one). A command, so it reads the
-  // clipboard itself; ordinary paste is untouched.
-  const pasteAsLinkCmd = async () => {
-    const before = { value: ref.value, start: ref.selectionStart, end: ref.selectionEnd };
-    let clipboard: string;
-    try {
-      clipboard = await readClipboardText();
-    } catch {
-      pushToast(msg("editor-block-couldn-t-read-the-clipboard"), "error");
-      return;
-    }
-    // The user kept typing while the clipboard was read: the request is stale.
-    if (!ref.isConnected || ref.value !== before.value) return;
-    const edit = pasteAsLinkEdit(before.value, before.start, before.end, clipboard, pageFmt());
-    if (!edit) {
-      pushToast(msg("editor-block-the-clipboard-doesn-t-hold-a-link-or-a-block-ref"), "warn");
-      return;
-    }
-    applyEdit(edit);
-  };
-  const openScheduledDatePicker = () => {
-    const r = ref.getBoundingClientRect();
-    openDatePicker(props.id, "scheduled", r.left, r.bottom + 4, resultTarget(props.id));
-  };
 
   const spliceKey = ({ from, to, insert, caret }: KeySplice) =>
     applyEdit({ text: ref.value.slice(0, from) + insert + ref.value.slice(to), start: caret, end: caret });
   const keyRow = { id: props.id, scope: outlineScope, rowHost: embedNavExit?.rowHost };
   // Editor commands keyed by command id (see keybindings.ts). A command returns
   // whether it handled the key (false → native handling). Read ref at call time.
-  const runEditorCmd: Record<string, () => boolean> = {
-    ...textCommandHandlers({ text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret }),
-    ...editorCommandTable({
+  const runEditorCmd = cm6CommandHandlers({
+    text: { text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret },
+    table: editorCommandTable({
       ...keyMode, ...keyRow, cell: sheetCell, surface: surfaceKey, embedExit: embedNavExit, collapse: collapseSurface, capture: !!cap,
       ready: () => !compositionActive, current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,
       selection: () => ({ start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length }),
@@ -735,49 +668,18 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         };
       },
     }),
-    "editor/insert-youtube-timestamp": () => { insertYoutubeTimestamp(ref, applyEdit); return true; },
-  };
+    completion: completion.menuCommands(() => !compositionActive && !!ref?.isConnected),
+    clipboard: clipboard.commands,
+    capture: () => { if (!cap) return false; commit(ref.value); cap.submit(); return true; },
+    upload: () => { void uploadAsset(); },
+    photo: () => { void capturePhotoCmd(); },
+    voice: () => { void voiceMemoToggle(); },
+  });
   const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => runGridOutline(sheetCell, () => {
     if (!ref || !ref.isConnected) return false;
     if (sheetCell && gridBlocksCommand(props.id, sheetCell, command)) return true;
     ref.focus();
-    switch (command) {
-      case "editor/outdent":
-      case "editor/indent":
-      case "editor/move-block-up":
-      case "editor/move-block-down":
-      case "editor/select-embedding-block":
-      case "editor/cycle-todo":
-      case "editor/soft-newline":
-        return runEditorCmd[command]();
-      case "editor/upload-asset":
-        uploadAsset();
-        return true;
-      case "editor/capture-photo":
-        void capturePhotoCmd();
-        return true;
-      case "editor/voice-memo":
-        void voiceMemoToggle();
-        return true;
-      case "editor/open-date-picker":
-        openScheduledDatePicker();
-        return true;
-      case "editor/insert-page-ref":
-        insertPairedRefTrigger("[[", "]]");
-        return true;
-      case "editor/insert-block-ref":
-        insertPairedRefTrigger("((", "))");
-        return true;
-      case "editor/open-slash-menu":
-        insertSlashMenuTrigger();
-        return true;
-      case "editor/paste-as-link":
-        void pasteAsLinkCmd();
-        return true;
-      case "editor/paste-plain":
-        plainPaste.request(capturePlainPaste);
-        return true;
-    }
+    return runEditorCmd[command]?.() ?? false;
   });
   let unregisterFocusedEditorBridge: (() => void) | undefined;
   const registerFocusedEditorBridge = () => {
@@ -850,35 +752,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const raw = ref.value;
     if (!sheetCell && deleteEmptyCodeKey(e, raw, emptyCodeKeys)) return;
 
-    if (plainPaste.keydown(original, capturePlainPaste)) return;
-
-    if (acVisible() && e.key === "Escape") {
-      e.preventDefault(); closeAc(); return;
-    }
-    // Autocomplete popup takes priority for navigation/selection keys.
-    if (ac() && acItems().length) {
-      const n = acItems().length;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setAcIndex((acIndex() + 1) % n);
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setAcIndex((acIndex() - 1 + n) % n);
-        return;
-      }
-      if (e.key === "Enter" || isPermittedTabGesture(e)) {
-        e.preventDefault();
-        selectAc(acItems()[acIndex()]);
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeAc();
-        return;
-      }
-    }
+    if (completion.keydown(e)) { e.preventDefault(); return; }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
     if (handleSheetCellKey(e, cmd, start, end, raw)) return;
@@ -900,21 +774,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       return;
     }
 
-    // Edit-mode Mod+C with NO text selected → copy a reference to this block
-    // (`((uuid))`), matching OG. With a selection, fall through to the browser's
-    // normal text copy. Persist current edits first so the id:: lands durably.
-    if (
-      (e.ctrlKey || e.metaKey) &&
-      !e.shiftKey &&
-      !e.altKey &&
-      shortcutKey(e) === "c" &&
-      start === end
-    ) {
-      e.preventDefault();
-      commit(raw);
-      void copyBlockLink(props.id, "ref");
-      return;
-    }
+    if (clipboard.keydown(original)) { original.preventDefault(); return; }
 
     // Configurable editor commands → one dispatch through the handler table
     // (runEditorCmd) instead of ~20 sequential matchesCommand checks. A handler
@@ -944,90 +804,21 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       throw error;
     }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // GH #213: past the block's start, into the END of the previous visible
-      // editor; past its end, into the START of the next. Shift keeps native
-      // selection; Ctrl/Meta keep native word/line jumps. GH #823: which key that
-      // is depends on the block's direction.
       const leave = arrowLeave(e.key, ref, start, end, raw.length);
-      if (leave === "backward") {
-        const prev = viewPrev();
-        if (prev) {
-          e.preventDefault();
-          // A number caret clamps to the new editor's full text length at mount.
-          startEditing(prev, Number.MAX_SAFE_INTEGER, null, navigationSurface());
-        }
-      } else if (leave === "forward") {
-        const next = viewNext();
-        if (next) {
-          e.preventDefault();
-          startEditing(next, 0, null, navigationSurface());
-        }
-      }
-    } else if (e.key === "ArrowUp" && !e.shiftKey) {
-      // Leave for the previous block only from the FIRST visual row; otherwise
-      // let the textarea move the caret up one wrapped line. (A long single line
-      // has no `\n` but still wraps — the source-`\n` test alone wrongly jumped
-      // to the parent from the second visual row.)
-      const before = raw.slice(0, start);
-      if (!before.includes("\n") && caretAtFirstRow(ref, start)) {
-        let prev = viewPrev();
-        // GH #415: at the top of an embed ROOT there is no in-surface previous
-        // block. Exit upward to the block preceding the embed on the host page
-        // (editing the host itself would unmount the embed under the caret); the
-        // destination mounts in the primary surface, not this embed surface.
-        // og has no embed-scoped outline (master GH #341), so the source page's
-        // predecessor of the embed root is not "none": the root itself is the test.
-        const exitingEmbed = embedNavExit !== null && (!prev || embedNavExit.firstRoot() === props.id);
-        if (exitingEmbed) prev = prevVisible(embedNavExit!.hostBlockId, null, "body");
-        // A canonical page header is not normally an outline node. Materialize
-        // its transient ordinary-editor representation only when the primary
-        // page/pane caret crosses the first-body boundary; reference, embed and
-        // right-sidebar copies must never synthesize it.
-        if (
-          !prev && !outlineScope
-          && surfacePane(surfaceKey) !== null
-          && pageByName(node().page)?.roots[0] === props.id
-        ) {
-          prev = beginPageHeaderEdit(node().page);
-        }
-        if (prev) {
-          e.preventDefault();
-          // Keep the caret's column on the previous block's bottom visual row.
-          // Resolution happens after its textarea mounts, when wrapping is known.
-          const entry = !exitingEmbed ? gridEntry(prev, "below", caretColumnOnVisualRow(ref, start) ?? start - (before.lastIndexOf("\n") + 1), surfaceKey) : null;
-          if (entry) { commit(raw); openGridTarget(entry, navigationSurface() ?? undefined); return; }
-          startEditing(prev, { col: start - (before.lastIndexOf("\n") + 1), edge: "last" }, null, exitingEmbed ? null : navigationSurface());
-        }
-      }
-    } else if (e.key === "ArrowDown" && !e.shiftKey) {
-      const after = raw.slice(start);
-      if (!after.includes("\n") && caretAtLastRow(ref, start)) {
-        // OG parity: keep the caret's VISUAL column — land it that many chars
-        // into the first source line of the next block (clamped). A wrapped
-        // source line can contain several visual rows; using its source column
-        // here would jump to the end of the next block.
+      if (leave && navigateBlockHorizontal(leave, viewPrev, viewNext, navigationSurface())) e.preventDefault();
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey) {
+      const forward = e.key === "ArrowDown";
+      const atEdge = forward
+        ? !raw.slice(start).includes("\n") && caretAtLastRow(ref, start)
+        : !raw.slice(0, start).includes("\n") && caretAtFirstRow(ref, start);
+      if (atEdge) {
         const sourceCol = start - (raw.slice(0, start).lastIndexOf("\n") + 1);
-        const col = caretColumnOnVisualRow(ref, start) ?? sourceCol;
-        const entry = gridEntry(props.id, "above", col, surfaceKey);
-        if (entry) { e.preventDefault(); commit(raw); openGridTarget(entry, navigationSurface() ?? undefined); return; }
-        const next = viewNext();
-        if (next) {
-          e.preventDefault();
-          startEditing(next, { col, edge: "first" }, null, navigationSurface());
-        } else {
-          // No next LOADED block. In the journal feed, pull in the next day so
-          // Down-arrow keeps going past the loaded window (previously only a
-          // mouse-wheel scroll grew the feed). Non-feed pages resolve to null → a
-          // harmless no-op. Async: flush first, then step into the new day.
-          if (!outlineScope) {
-            e.preventDefault();
-            commit(raw);
-            void navigateJournalDown({
-              id: props.id, col, surface: navigationSurface(), editor: ref,
-              current: origin => editorMounted && ref === origin && docNode(props.id) === shownNode,
-            });
-          }
-        }
+        const visualCol = caretColumnOnVisualRow(ref, start) ?? sourceCol;
+        if (navigateBlockVertical(forward, forward ? visualCol : sourceCol, visualCol, {
+          id: props.id, surface: surfaceKey, navigationSurface: navigationSurface(), scope: outlineScope,
+          embedExit: embedNavExit, viewPrev, viewNext, text: () => raw, commit,
+          editor: () => ref, current: origin => editorMounted && ref === origin && docNode(props.id) === shownNode,
+        })) e.preventDefault();
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -1040,7 +831,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
 
   const onBlur = (e: FocusEvent) => {
-    plainPaste.dispose();
+    clipboard.dispose();
     queueMicrotask(endCompositionHold); // an IME cancelled by blur may send no compositionend (L9-18); after the commits below
     // The palette must retain the source occurrence until its contextual
     // Select embedding block action runs. Blur still commits the draft.
@@ -1126,167 +917,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     exit: () => exitEditOnBlur(),
   });
 
-  // Paste copied files/images as graph assets. Native file lists use path-based
-  // imports; browser-only file payloads use a bounded byte fallback. Ordinary
-  // text keeps the existing structural/outline/link behavior below.
   const onPaste = (e: ClipboardEvent) => {
-    // Consume the modifier latch on EVERY paste, including file/image pastes.
-    // Otherwise an intercepted shortcut could affect a later context-menu paste.
-    const rawPaste = plainPaste.consume();
-    const text = e.clipboardData?.getData("text/plain") ?? "";
-    if (rawPaste) {
-      e.preventDefault();
-      // Empty text explicitly claims the gesture but leaves the block untouched;
-      // never fall through to an HTML/file flavor.
-      if (!text) return;
-      // OG 6e7afa8eb src/main/frontend/handler/paste.cljs:262-271 deletes the
-      // selection and inserts exactly the clipboard text, bypassing every
-      // formatted/file/block branch.
-      pasteLiteralText(text);
-      return;
-    }
-    const html = e.clipboardData?.getData("text/html") ?? "";
-    // File managers commonly include path text alongside the real file-list
-    // clipboard flavor. Claim the paste synchronously so those paths never land
-    // as text; actual paths are accepted only from the native clipboard API.
-    const { eventFiles, ...flavors } = clipboardEventFlavors(e.clipboardData, text);
-    if (flavors.hasFiles) {
-      e.preventDefault();
-      const [value, from, to] = [ref.value, ref.selectionStart, ref.selectionEnd];
-      void pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {
-        if (ref.value === value && ref.selectionStart === from && ref.selectionEnd === to) pasteTextClipboard(e, flavors.text, html, true);
-      } : undefined);
-      return;
-    }
-    pasteTextClipboard(e, flavors.text, html, flavors.text !== text);
+    if (clipboard.paste(e)) e.preventDefault();
   };
-
-  const pasteTextClipboard = (e: ClipboardEvent, text: string, html: string, insertPlain = false) => {
-    const start = ref.selectionStart;
-    const syntaxSensitive = sheetCell && !gridNestedBlock(props.id, sheetCell) || isCalc() || codeShown() !== null || caretInFence(ref.value, start, pageFmt())
-      || caretOnOpeningFence(ref.value, start, pageFmt()) || caretInDisplayMath(ref.value, start, pageFmt());
-    const slot = peekClipboardPayload();
-    if (!syntaxSensitive) {
-      if (slot && text !== "" && normalizeClipboardText(text) === normalizeClipboardText(slot.text)) {
-        e.preventDefault();
-        // Association is intentionally text-only and can replay the user's last
-        // private block copy when a foreign clipboard happens to contain equal
-        // normalized text. Identity remains separately one-shot and validated.
-        void readOwned(graphOwner(() => editorMounted), pasteClipboardPayload(props.id, slot))
-          .then((result) => {
-            if (result.kind === "stale") return; const lastId = result.value;
-            if (lastId && docNode(lastId)) runGridOutline(sheetCell, () => startEditing(lastId, docNode(lastId).raw.length));
-          })
-          .catch((error) => reportUiFailure("clipboard-association", error));
-        return;
-      }
-    }
-    // A non-empty observed replacement makes stale private data unusable even
-    // if a later external clipboard happens to restore the old text. Matching
-    // text in a syntax-sensitive surface is only a bypass, not a replacement.
-    if (slot && text !== "" && normalizeClipboardText(text) !== normalizeClipboardText(slot.text)) clearClipboardPayload();
-    // A structural sheet copy (multiple grid cells) pasted into a block editor
-    // rebuilds an actual subgrid nested here, rather than dumping the flat TSV
-    // text (Martin's nit). Only fires when the clipboard is exactly our own
-    // sheet copy; anything else falls through to normal paste.
-    const sheetGridNode = structuralSheetPasteNode(text);
-    if (sheetGridNode) {
-      e.preventDefault();
-      insertPastedOutline([sheetGridNode], "sheet-outline-paste", true);
-      return;
-    }
-    // Preserve explicit clipboard HTML structure on ordinary editor surfaces.
-    const htmlPaste = syntaxSensitive ? null : structuredHtmlPaste(html, text, pageFmt());
-    if (htmlPaste) {
-      e.preventDefault();
-      if (htmlPaste.inlineText !== null) pasteLiteralText(htmlPaste.inlineText);
-      else insertPastedOutline(htmlPaste.outline, "structured-paste");
-      return;
-    }
-    if (text.includes("\n")) {
-      e.preventDefault();
-      if (text.length > OUTLINE_MAX_SOURCE_CHARS) { pushToast(msg("editor-block-pasted-text-is-too-large"), "error"); return; }
-      if (syntaxSensitive) {
-        pasteLiteralText(text);
-        return;
-      }
-      // One outline-module answer (text/outline.ts): OG's bullet/heading test and paragraph split, with
-      // literal source (fences, code) left whole. No blocks means the text is inserted as typed.
-      const nodes = pastedPlainBlocks(text, pageFmt());
-      if (!nodes) {
-        pasteLiteralText(text);
-        return;
-      }
-      if (!nodes.length) return;
-      insertPastedOutline(nodes, "outline-paste");
-      return;
-    }
-    // A bare URL pasted over a non-empty selection wraps the selection as a
-    // link instead of replacing it (#23; logseq-copy-url-style QoL). Format
-    // aware: md `[sel](url)` vs org `[[url][sel]]`. Skip in calc/code fences,
-    // and when the selection is itself a URL (a normal replace is wanted then).
-    {
-      const start = ref.selectionStart;
-      const end = ref.selectionEnd;
-      const url = text.trim();
-      if (
-        start !== end &&
-        isPasteableUrl(url) &&
-        !isPasteableUrl(ref.value.slice(start, end)) &&
-        !isCalc() &&
-        codeShown() === null &&
-        !caretInFence(ref.value, start, pageFmt()) &&
-        !caretOnOpeningFence(ref.value, start, pageFmt())
-      ) {
-        e.preventDefault();
-        applyEdit(wrapLink(ref.value, start, end, url, pageFmt()));
-        queueMicrotask(updateSel);
-        return;
-      }
-    }
-    // OG 6e7afa8eb src/main/frontend/handler/paste.cljs:49-57,164-166 wraps
-    // recognized bare video URLs only after selected-URL handling has declined.
-    const videoMacro = autoEmbedVideoLinks() ? videoInsertion(text) : null;
-    if (videoMacro && ref.selectionStart === ref.selectionEnd) {
-      e.preventDefault();
-      const start = ref.selectionStart;
-      applyEdit({
-        text: ref.value.slice(0, start) + videoMacro + ref.value.slice(ref.selectionEnd),
-        start: start + videoMacro.length,
-        end: start + videoMacro.length,
-      });
-      queueMicrotask(updateSel);
-      return;
-    }
-    // URI-only payloads and asynchronous recovery have no browser text default.
-    if (insertPlain && text) {
-      e.preventDefault();
-      pasteLiteralText(text);
-      return;
-    }
-    // File/image event items were handled above. WebKitGTK can expose image
-    // bytes without a file flavor, so retain the native image-reader fallback.
-    // Single-line plain text still uses the browser's synchronous paste default.
-    assets.pasteImage(e);
-  };
-  function insertPastedOutline(nodes: OutlineNode[], tag: string, asChildren = false) {
-    const current = docNode(props.id);
-    if (!current) return;
-    if (!outlineFits(props.id, nodes, asChildren ? 1 : 0)) { pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return; }
-    const rawAtPaste = ref.value;
-    const pageAtPaste = current.page;
-    const insert = (lookup: PasteIdLookup | null) => {
-      if (!lookup || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
-      // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
-      // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(props.id, nodes, stage(rawAtPaste), tag, { children: asChildren, hide: hideFn(), lookup,
-        tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
-      if (!asChildren && lastId && docNode(lastId)) runGridOutline(sheetCell, () => startEditing(lastId, docNode(lastId).raw.length));
-    };
-    const prepared = lookupOutlinePasteIds(props.id, nodes);
-    if (prepared instanceof Promise) void prepared.then(insert);
-    else insert(prepared);
-  }
   const revealCodeLanguage = (caret: number) => {
     if (!blockWritable(props.id)) return;
     codeView.revealRaw(ref.value, commit);
@@ -1320,7 +953,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         onCompositionEnd={onCompositionEnd}
         onKeyDown={onKeyDown}
         onKeyUp={(e) => {
-          if (shortcutKey(e) === "v") clearPasteRaw();
+          if (shortcutKey(e) === "v") clipboard.clearRaw();
           if (e.key.startsWith("Arrow")) updateSel();
         }}
         onFocus={() => {
@@ -1349,56 +982,25 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
           </For>
         </div>
       </Show>
-      <Show when={hasSel()}>
-        <div ref={selToolbar.toolbar} class="sel-toolbar" classList={{ "sel-toolbar-mobile": touchPrimary() }} data-mobile-selection-toolbar={touchPrimary() ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
-          <For each={essentialSelectionActions}>{(action) => (
-            <button
-              classList={{ "sel-action-page-link": action.id === "page-link" }}
-              title={action.title}
-              aria-label={action.title}
-              data-selection-action={action.id}
-              onClick={() => runSelectionAction(action)}
-            >{selectionActionLabel(action)}</button>
-          )}</For>
-          <div class="sel-toolbar-secondary">
-            <For each={secondarySelectionActions}>{(action) => (
-              <button
-                title={action.title}
-                aria-label={action.title}
-                data-selection-action={action.id}
-                onClick={() => runSelectionAction(action)}
-              >{selectionActionLabel(action)}</button>
-            )}</For>
-          </div>
-          <button
-            class="sel-toolbar-more"
-            title={translate("editor-block-more-formatting")}
-            aria-label={translate("editor-block-more-formatting")}
-            aria-haspopup="menu"
-            aria-expanded={selectionOverflowOpen()}
-            onClick={() => setSelectionOverflowOpen((open) => !open)}
-          >…</button>
-          <Show when={!cap}>
-            <button type="button" data-selection-action="comment" title={translate("comment-toolbar-shortcut")} aria-label={translate("comment-toolbar")}
-              onClick={() => runEditorCmd["editor/comment"]()}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 3V11.5a10 10 0 0 1 20 0Z" /></svg>
-            </button>
-          </Show>
-          <Show when={selectionOverflowOpen()}>
-            <div ref={selectionOverflowRef} class="sel-toolbar-overflow" role="menu" aria-label={translate("editor-block-more-formatting")}>
-              <For each={secondarySelectionActions}>{(action) => (
-                <button
-                  role="menuitem"
-                  title={action.title}
-                  aria-label={action.title}
-                  data-selection-action={action.id}
-                  onClick={() => runSelectionAction(action)}
-                >{selectionActionLabel(action)}</button>
-              )}</For>
-            </div>
-          </Show>
-        </div>
-      </Show>
+      <SelectionToolbar
+        shown={hasSel}
+        overflow={selectionOverflowOpen}
+        setOverflow={setSelectionOverflowOpen}
+        toolbarRef={selToolbar.toolbar}
+        trigger={() => ref ?? null}
+        capture={!!cap}
+        onAction={runSelectionAction}
+        onComment={() => runEditorCmd["editor/comment"]()}
+        onDismissOverflow={() => {
+          const start = ref.selectionStart, end = ref.selectionEnd, direction = ref.selectionDirection;
+          setSelectionOverflowOpen(false);
+          queueMicrotask(() => {
+            if (!ref.isConnected) return;
+            ref.focus();
+            ref.setSelectionRange(start, end, direction);
+          });
+        }}
+      />
       <Show when={acVisible() && acRect()}>
         <EditorAutocomplete items={acItems()} index={acIndex()} style={acStyle()}
           listRef={(element) => { acListRef = element; queueMicrotask(updateAcRect); }} select={selectAc}

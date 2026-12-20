@@ -16,7 +16,7 @@ import { createLongPress, dismissTopTransient, imeOwnsKey, registerTransientLaye
 import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
 import { paletteCommands } from "../../actions/keybindings";
-import { fuzzyScore } from "../../editor/autocomplete";
+import { fuzzyScore } from "../../editor";
 import { nextResultIndex, SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";

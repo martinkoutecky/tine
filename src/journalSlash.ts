@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { pageByName } from "./document";
-import { applyCompletion, pageInsert, withRefCompletionSpace } from "./editor/autocomplete";
+import { applyCompletion, pageInsert, withRefCompletionSpace } from "./editor";
 import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { captureAssetEditor, assetEditorIsCurrent } from "./assetLanding";
 import { spaceAfterRefCompletion } from "./prefs/state";

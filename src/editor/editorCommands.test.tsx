@@ -94,7 +94,7 @@ describe("editorCommandTable", () => {
 });
 
 // Neither engine decides what a configured command does: the verbs are called only from the table.
-for (const adapter of ["editor/ClassicBlockEditor.tsx", "editor/cm6Structure.ts", "editor/cm6Formatting.tsx", "editor/cm6Clipboard.ts", "editor/Cm6BlockEditor.tsx"]) {
+for (const adapter of ["editor/ClassicBlockEditor.tsx", "editor/cm6Structure.ts", "editor/cm6Formatting.tsx", "editor/editorClipboard.ts", "editor/Cm6BlockEditor.tsx"]) {
   it(`${adapter} leaves command decisions to the command table`, () => {
     const source = readFileSync(`src/${adapter}`, "utf8");
     const verbs = ["toggleInlineFormat", "insertLink", "cycleMarkerSmart", "commentFromEditor", "selectBlockSubtree", "moveItem", "moveBlockFeed",

@@ -137,6 +137,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/actions/carry.ts": "export const carry = 1;\n",
     "src/actions/clipboardImage.ts": "export const img = 1;\n",
     "src/actions/keybindings.ts": "export const kb = 1;\n",
+    "src/actions/nearestLink.ts": "export const nl = 1;\n",
     "src/actions/shortcutKey.ts": "export const sk = 1;\n",
     "src/actions/transientLayers.ts": "export const tl = 1;\n",
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
@@ -145,6 +146,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/components/Page.tsx": 'import { carry } from "../actions/carry";\nexport const p = carry;\n',
     "src/copyImage.ts": 'import { img } from "./actions/clipboardImage";\nexport const ci = img;\n',
     "src/App.tsx": 'import { kb } from "./actions/keybindings";\nexport const app = kb;\n',
+    "src/navigation/followLink.ts": 'import { nl } from "../actions/nearestLink";\nexport const fl = nl;\n',
     "src/navigation/navProtocol.ts": 'import { sk } from "../actions/shortcutKey";\nexport const np = sk;\n',
     "src/capture.tsx": 'import { sk } from "./actions/shortcutKey";\nexport const cap = sk;\n',
     "src/mobileDrawers.ts": 'import { tl } from "./actions/transientLayers";\nexport const md = tl;\n',
@@ -160,9 +162,10 @@ test("src/actions is entered through its index only, and src/document never impo
       'import { carry } from "./actions/carry";',
       'import { img } from "./actions/clipboardImage";',
       'import { kb } from "./actions/keybindings";',
+      'import { nl } from "./actions/nearestLink";',
       'import { sk } from "./actions/shortcutKey";',
       'import { tl } from "./actions/transientLayers";',
-      "export const s = [carry, img, kb, sk, tl];",
+      "export const s = [carry, img, kb, nl, sk, tl];",
     ].join("\n"),
     "src/document/b.ts": 'export const lazy = () => import("../actions");\n',
   }), [
@@ -170,6 +173,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "actions-clipboard-image-only: src/stray.ts -> src/actions/clipboardImage.ts",
     "actions-index-only: src/keys.ts -> src/actions/selection.ts",
     "actions-keybindings-only: src/stray.ts -> src/actions/keybindings.ts",
+    "actions-nearest-link-only: src/stray.ts -> src/actions/nearestLink.ts",
     "actions-shortcut-key-only: src/stray.ts -> src/actions/shortcutKey.ts",
     "actions-transient-layers-only: src/stray.ts -> src/actions/transientLayers.ts",
     "document-below-actions: src/document/b.ts -> src/actions/index.ts",
@@ -198,9 +202,16 @@ test("a deep import is caught whatever its paths are called; only the real node_
 });
 
 const editorFolder = {
+  "src/windowRealm.ts": "export const realm = 1;\n",
+  "src/actions/keybindings.ts": "export const run = 1;\n",
   "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\n',
+  "src/editor/leaf.ts": 'export { row } from "./caretRows";\nexport { anchor } from "./scrollAnchor";\n',
+  "src/editor/caretRows.ts": 'import { realm } from "../windowRealm";\nexport const row = realm;\n',
+  "src/editor/scrollAnchor.ts": 'import { realm } from "../windowRealm";\nexport const anchor = realm;\n',
   "src/editor/cm6Setting.ts": "export const cm6On = true;\nexport type On = boolean;\n",
   "src/editor/ClassicBlockEditor.tsx": "export const Editor = 0;\n",
+  "src/editor/FormulaEditor.tsx": "export const FormulaEditor = 0;\n",
+  "src/editor/imeTrace.ts": "export const trace = 0;\n",
   "src/editor/EditorGate.tsx": "export const EditorGate = 1;\n",
   "src/editor/Cm6BlockEditor.tsx": "export const Cm6BlockEditor = 2;\n",
   "src/editor/cm6Keys.ts": "export const keys = 3;\n",
@@ -231,14 +242,16 @@ test("render components are entered through the render index", () => {
   ]);
 });
 
-test("src/editor's engine is entered through its index only, by every import form", () => {
+test("src/editor is entered through its index or cycle-free leaf only, by every import form", () => {
   assert.deepEqual(violations({
     ...editorFolder,
     "src/through-index.ts": 'import { cm6On } from "./editor";\nexport const x = [cm6On];\n',
+    "src/through-leaf.ts": 'import { anchor, row } from "./editor/leaf";\nexport const l = [anchor, row];\n',
     "src/render/BlockView.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const b = Editor;\n',
     "src/sheet/SheetTable.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const s = Editor;\n',
+    "src/components/WindowOverlays.tsx": 'import { FormulaEditor } from "../editor/FormulaEditor";\nexport const f = FormulaEditor;\n',
+    "src/debug.ts": 'export const trace = () => import("./editor/imeTrace");\n',
     "src/editor/inside.ts": 'import { keys } from "./cm6Keys";\nexport const y = keys;\n',
-    "src/other-editor-file.ts": 'import { outline } from "./editor/outline";\nexport const o = outline;\n',
     "src/mock.ts": 'export { clip } from "./editor/cm6Clip";\n',
     "src/deep.test.ts": 'export { clip } from "./editor/cm6Clip";\n',
     "src/tests/driver.ts": 'export { EditorGate } from "../editor/EditorGate";\n',
@@ -253,16 +266,29 @@ test("src/editor's engine is entered through its index only, by every import for
     "src/deep-typeof.ts": 'export type G = typeof import("./editor/EditorGate");\n',
     "src/deep-dynamic.ts": 'export const lazy = () => import("./editor/Cm6BlockEditor");\n',
     "src/deep-classic.ts": 'import { Editor } from "./editor/ClassicBlockEditor";\nexport const d = Editor;\n',
+    "src/deep-formula.ts": 'import { FormulaEditor } from "./editor/FormulaEditor";\nexport const f = FormulaEditor;\n',
+    "src/editor/bad-formula.ts": 'import { FormulaEditor } from "./FormulaEditor";\nexport const f = FormulaEditor;\n',
+    "src/deep-ime-trace.ts": 'export const trace = () => import("./editor/imeTrace");\n',
+    "src/deep-outline.ts": 'import { outline } from "./editor/outline";\nexport const o = outline;\n',
     "src/deep-reexport.ts": 'export { clip } from "./editor/cm6Clip";\n',
+    "src/editor/leaf.ts": 'import { cm6On } from "./cm6Setting";\nexport const bad = cm6On;\n',
+    "src/editor/bad-kb.ts": 'import { run } from "../actions/keybindings";\nexport const k = run;\n',
   }), [
+    "actions-keybindings-only: src/editor/bad-kb.ts -> src/actions/keybindings.ts",
     "editor-classic-only: src/deep-classic.ts -> src/editor/ClassicBlockEditor.tsx",
-    "editor-engine-index-only: src/deep-dynamic.ts -> src/editor/Cm6BlockEditor.tsx",
-    "editor-engine-index-only: src/deep-named.ts -> src/editor/cm6Setting.ts",
-    "editor-engine-index-only: src/deep-namespace.ts -> src/editor/EditorGate.tsx",
-    "editor-engine-index-only: src/deep-reexport.ts -> src/editor/cm6Clip.ts",
-    "editor-engine-index-only: src/deep-star.ts -> src/editor/cm6Keys.ts",
-    "editor-engine-index-only: src/deep-type.ts -> src/editor/cm6Setting.ts",
-    "editor-engine-index-only: src/deep-typeof.ts -> src/editor/EditorGate.tsx",
+    "editor-formula-overlays-only: src/deep-formula.ts -> src/editor/FormulaEditor.tsx",
+    "editor-formula-overlays-only: src/editor/bad-formula.ts -> src/editor/FormulaEditor.tsx",
+    "editor-ime-trace-only: src/deep-ime-trace.ts -> src/editor/imeTrace.ts",
+    "editor-index-only: src/deep-dynamic.ts -> src/editor/Cm6BlockEditor.tsx",
+    "editor-index-only: src/deep-named.ts -> src/editor/cm6Setting.ts",
+    "editor-index-only: src/deep-namespace.ts -> src/editor/EditorGate.tsx",
+    "editor-index-only: src/deep-outline.ts -> src/editor/outline.ts",
+    "editor-index-only: src/deep-reexport.ts -> src/editor/cm6Clip.ts",
+    "editor-index-only: src/deep-star.ts -> src/editor/cm6Keys.ts",
+    "editor-index-only: src/deep-type.ts -> src/editor/cm6Setting.ts",
+    "editor-index-only: src/deep-typeof.ts -> src/editor/EditorGate.tsx",
+    "editor-leaf-clean: src/editor/leaf.ts -> src/editor/cm6Setting.ts",
+    "editor-no-actions-keybindings: src/editor/bad-kb.ts -> src/actions/keybindings.ts",
   ]);
 });
 
@@ -413,6 +439,7 @@ test("src/text and src/render/export are entered through their index only, and s
     "src/document/c.ts": 'import { c } from "../editor/caret";\nexport const d = c;\n',
   }), [
     "document-below-editor: src/document/c.ts -> src/editor/caret.ts",
+    "editor-index-only: src/document/c.ts -> src/editor/caret.ts",
     "render-export-index-only: src/deep-dynamic.ts -> src/render/export/exportText.ts",
     "text-index-only: src/deep-reexport.ts -> src/text/outline.ts",
     "text-index-only: src/deep-type.ts -> src/text/properties.ts",

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { applySheetViewSlashAction } from "../actions/sheetViewSlash";
+import { applySheetViewSlashAction } from "../editor/sheetViewSlash";
 import { initParser } from "./parse";
 import { blockProperty, resetStore, undo } from "../document";
 import { type FeedPage, type Node } from "../document/model";

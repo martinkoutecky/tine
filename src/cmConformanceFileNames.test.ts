@@ -32,7 +32,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./render/parse";
 import { pagePropertyEntries } from "./text/properties";
 import { setFileNameFormat } from "./render/pageRefs";
-import { nearestLink } from "./editor/nearestLink";
+import { nearestLink } from "./actions/nearestLink";
 
 interface Case {
   /** The graph's `:file/name-format`, as GraphMeta `file_name_format` carries it. */

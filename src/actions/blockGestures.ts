@@ -21,9 +21,9 @@ import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type Edge
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { blockDropPosition, type BlockDropPosition } from "../editor/blockDrag";
+import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
 import { isRtlContext } from "../render/textDirection";
-import { textareaCaretPoints } from "../editor/caretRows";
+import { textareaCaretPoints } from "../editor/leaf";
 import { documentOf, isElementTag } from "../windowRealm";
 import { rowHostOf, rowPositionOf, selectAtPosition } from "./embedRowHost";
 import { bodyScopeOf } from "../document";

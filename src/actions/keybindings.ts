@@ -42,12 +42,12 @@ import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { bindingAlternatives } from "./shortcutBindings";
 import { nearestPaneInDirection, readingOrderPanes, type PaneDirection } from "./paneSelect";
 import { editingId } from "../editorController";
-import { releaseHeldHandoffKey } from "../editor/renderedSelectionDelete";
+import { releaseHeldHandoffKey } from "./renderedSelectionDelete";
 import { openInPageFind } from "../inpageFind";
 import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
 import { openGuide } from "../guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "../references";
-import { installPlainPasteMenu } from "../editor/plainPasteMenu";
+import { installPlainPasteMenu } from "./plainPasteMenu";
 import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, pluginManager, type OwnedPluginBlockSnapshot } from "../plugins";
 

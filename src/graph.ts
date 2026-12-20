@@ -29,7 +29,7 @@ import { changed } from "./changeKeys";
 import { errorFamily } from "./errorFamily";
 import { recordFeedReason } from "./journalFeedDiagnostic";
 import { setFileNameFormat } from "./render/pageRefs";
-import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
+import { applyTemplateVars, prepareTemplateVars } from "./editor";
 import { resetPageIndex } from "./pageIndex";
 import { setChangeSummaryBaseline } from "./changeSummary";
 import { applyCustomCss, customCssVersion } from "./prefs/themes";

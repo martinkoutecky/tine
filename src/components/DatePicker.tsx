@@ -13,7 +13,7 @@ import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 
 import { parseRepeater, type RepMode } from "../text";
 import { journalClock, journalTitle, localCalendarDate } from "../journal";
-import { keepCaretThroughRewrite } from "../editor/restoreMovedSelection";
+import { keepCaretThroughRewrite } from "../editor";
 import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",

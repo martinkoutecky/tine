@@ -28,7 +28,7 @@ import { commentEditorHide, marginNavigation } from "../comments";
 import { SheetCellContext, editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet";
 import { isPermittedTabGesture, isWebviewReloadChord, takeTextPress, editorKey, imeOwnsKey, registerFocusedEditorCommandBridge } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";
-import { cm6Clipboard } from "./cm6Clipboard";
+import { editorClipboard } from "./editorClipboard";
 import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";
 import { cm6Typing } from "./cm6Typing";
@@ -142,7 +142,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const embedExit = useContext(EmbedNavExitContext);
   const gridCell = !!cell && editsLikeOutline(cell);
   const scope = gridCell ? gridOutlineScope(cell!) : props.scope;
-  const structure = cm6Structure({ ...props, scope, cell, format, current, commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
+  const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
     view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
@@ -157,8 +157,21 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       view.focus();
     },
   });
-  const clipboard = cm6Clipboard({ id: props.id, format, current, commit, stage, literal, assets, cell, sheet: !!cell && !gridNestedBlock(props.id, cell), hiddenProperties });
-  const completion = cm6Completions({ ...props, format, current, literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
+  const clipboard = editorClipboard({
+    id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
+    sheet: !!cell && !gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
+    available: () => current() && !!view?.dom.isConnected && !typing.active(),
+    snapshot: () => {
+      const s = view!.state.selection.main;
+      return { text: view!.state.doc.toString(), from: s.from, to: s.to, hasFocus: view!.hasFocus };
+    },
+    unchanged: before => !!view && view.state.doc.toString() === before.text
+      && view.state.selection.main.from === before.from && view.state.selection.main.to === before.to,
+    apply: edit => view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: edit.text },
+      selection: { anchor: edit.start, head: edit.end }, userEvent: "input.paste", scrollIntoView: true }),
+    insertLiteral: text => view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true }),
+  });
+  const completion = cm6Completions({ ...props, format, current, composing: () => typing.active(), literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
     stageDelete: (from, to) => deleteSelection(view!, from, to),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
     assets,
@@ -183,7 +196,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   });
   const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
     literal, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
-  const formatting = cm6Formatting({ format, current, view: () => view, comment: () => void structure.commands["editor/comment"](),
+  const formatting = cm6Formatting({ format, current, composing: typing.active, view: () => view, comment: () => void structure.commands["editor/comment"](),
     closeCompletion: completion.close, refreshCompletion: completion.refresh });
   const submitCapture = () => {
     if (!capture || !view) return false;
@@ -201,7 +214,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       },
       move: pos => view!.dispatch({ selection: { anchor: pos }, scrollIntoView: true }),
     },
-    view: () => view!, table: structure.commands, completion: completion.commands, clipboard: clipboard.commands,
+    table: structure.commands, completion: completion.commands, clipboard: clipboard.commands,
     capture: submitCapture, upload: () => { void assets.uploadAsset(); },
     photo: () => { void assets.capturePhotoCmd(); }, voice: () => { void assets.voiceMemoToggle(); },
   });
@@ -366,10 +379,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
             return false;
           },
           beforeinput: event => { if ((event as InputEvent).isComposing) typing.begin(); return !current(); },
-          input: event => { if (typing.input(event as InputEvent) && !typing.active()) completion.input(event as InputEvent); return false; },
+          input: event => { if (typing.input(event as InputEvent) && !typing.active()) completion.input(); return false; },
           compositionstart: () => { typing.begin(); return false; },
           compositionend: () => { typing.end(); return false; },
-          paste: (event, v) => clipboard.paste(event, v),
+          paste: event => clipboard.paste(event),
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;
             event.preventDefault(); event.stopPropagation();
@@ -445,7 +458,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       if (leave) showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
-        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original, view!) || sheet?.keydown(navigation, view!, id)
+        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)
           || id && command(id) || formatting.keydown(original, id) || structure.keydown(navigation, view!));
       } catch (error) {
         // A command that threw (a refused commit, a parser trap before the kernel answered) still

@@ -1,5 +1,5 @@
 import { revealOutlineBlock } from "./navigation/leaf";
-import { captureEditorScrollAnchor } from "./editor/scrollAnchor";
+import { captureEditorScrollAnchor } from "./editor/leaf";
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { renderedBlocks } from "./lazyObserve";

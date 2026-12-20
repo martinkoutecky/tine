@@ -65,9 +65,8 @@ export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from ".
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
   isPermittedTabGesture, isWebviewReloadChord, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
-export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
+export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
-export { installTextareaPrimarySelectionGuard, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 export { installMiddleClickPasteGuard } from "./middleClickPaste";
 export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
 export { attachBlockSwipe } from "./blockSwipe";
@@ -86,8 +85,6 @@ export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from ".
 export { followBlockSwipe } from "./blockSwipeWiring";
 export { LONG_PRESS_DELAY, createLongPress, isLongPressContextMenu } from "./longPress";
 export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
-export { applySheetViewSlashAction } from "./sheetViewSlash";
-export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
 export { installBlockSelectionDrag } from "./blockDrag";
 export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
 export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockDropPosition } from "./blockDrag";
+import { blockDropPosition } from "./blockDropPosition";
 import { readFileSync } from "node:fs";
 
 it("the Guide explains moving query results and the single-block Alt reference gesture", () => {
