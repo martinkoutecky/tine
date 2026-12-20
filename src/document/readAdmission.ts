@@ -11,7 +11,7 @@ import { readOwned, type Owned, type Owner } from "../owned";
 import { pageIdentityKey } from "../pageIdentity";
 import { clearOnBindingInvalidated } from "../binding";
 import { untrack } from "solid-js";
-import { initParser, parserReady } from "../render/parse";
+import { initParser, parserReady } from "../text/parse";
 
 let clock = 0;
 let readers = 0;

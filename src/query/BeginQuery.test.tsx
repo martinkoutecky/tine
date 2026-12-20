@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { setDoc } from "../document/model";

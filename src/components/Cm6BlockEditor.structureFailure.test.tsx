@@ -56,7 +56,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { isDirty, pageByName, resetStore, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import { installKeybindings } from "../actions/keybindings";
 

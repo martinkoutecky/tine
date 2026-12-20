@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { render } from "solid-js/web";
 import { renderBlocks } from "./body";
 import { typographic } from "./typography";
-import { initParser, parseBlock } from "./parse";
+import { initParser, parseBlock } from "../text/parse";
 import { render_block_html } from "./wasm/lsdoc_wasm.js";
 
 beforeAll(async () => {

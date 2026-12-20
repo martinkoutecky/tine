@@ -3,7 +3,7 @@
 // bar. Driven through the real entry points App wires to the native events.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, resetStore, setRaw } from "./index";

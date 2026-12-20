@@ -6,7 +6,7 @@ vi.mock("./nativeChrome", async (original) => ({ ...(await original<typeof impor
 import { backend } from "./interface/backend";
 import { openTineLink } from "./navigation/deepLinkNavigation";
 import { setSwitcherOpen } from "./ui";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { setGraphMeta } from "./graphSession";
 import { setToasts } from "./toasts";

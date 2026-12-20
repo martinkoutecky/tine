@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { blockProperty, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { QueryMacroActions } from "../../query/QueryMacroActions";

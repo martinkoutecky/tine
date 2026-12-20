@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg } from "../i18n";
 // Print / export-to-PDF: render a whole page to a self-contained HTML document in
 // the Rust core (assets inlined, no sidebar — see publish::page_print_html), drop
 // it into a hidden same-origin <iframe>, and print that frame. The user's native
@@ -8,14 +8,14 @@ import { msg } from "./i18n";
 // blocks (only the on-screen ones are in the DOM), so printing the live page would
 // drop most of a long page. The core-rendered document is complete and unstyled by
 // the app chrome, so the PDF is the page, nothing else.
-import { backend } from "./interface";
-import { exportSheets } from "./sheet";
-import { graphOwner, readOwned } from "./owned";
-import { clearOnBindingInvalidated } from "./binding";
-import { pushToast } from "./toasts";
-import { flushAll } from "./document";
-import type { PrintOpts } from "./types";
-import { mainWindow } from "./windowRealm";
+import { backend } from "../interface";
+import { exportSheets } from "../sheet";
+import { graphOwner, readOwned } from "../owned";
+import { clearOnBindingInvalidated } from "../binding";
+import { pushToast } from "../toasts";
+import { flushAll } from "../document";
+import type { PrintOpts } from "../types";
+import { mainWindow } from "../windowRealm";
 
 /** The default export options (match the Rust `PrintOpts::default`). */
 export const DEFAULT_PRINT_OPTS: PrintOpts = {

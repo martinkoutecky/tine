@@ -6,7 +6,7 @@ import { Block } from "./BlockView";
 import { MobileKeyboardToolbar, NATIVE_IME_EVENT, revealFocusedEditorAboveToolbar } from "../editor/MobileKeyboardToolbar";
 import { SheetTable } from "../sheet/SheetTable";
 import { DatePicker } from "../components/DatePicker";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, pageByName, readSchedule, resetStore } from "../document";
 import { setDoc } from "../document/model";

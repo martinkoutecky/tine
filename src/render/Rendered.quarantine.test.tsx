@@ -4,7 +4,7 @@ vi.mock("./wasm/lsdoc_wasm.js", async original => ({
   parse_block_bundle_json: vi.fn(() => { throw new Error("persistent parser trap"); }),
   __tineReinstantiate: vi.fn(),
 }));
-import { initParser, isQuarantined, parseBlock, soleBlockMacro } from "./parse";
+import { initParser, isQuarantined, parseBlock, soleBlockMacro } from "../text/parse";
 import { detectMacro } from "./Rendered";
 beforeAll(initParser);
 it.each(["md", "org"] as const)("keeps a quarantined option-bearing query literal in %s", format => {

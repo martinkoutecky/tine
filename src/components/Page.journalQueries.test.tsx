@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { clearSelection, selectedIds, topSelected } from "../actions";
 import { resetTabsToJournals } from "../navigation/router";

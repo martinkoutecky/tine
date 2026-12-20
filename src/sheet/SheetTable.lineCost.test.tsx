@@ -4,7 +4,7 @@ import { resetStore, setRaw } from "../document";
 import { setDoc, type Node } from "../document/model";
 import { Block } from "../render/BlockView";
 import { facetsOf, seedFacets } from "../render/facets";
-import { clearParseCache } from "../render/parse";
+import { clearParseCache } from "../text/parse";
 import * as wasm from "../render/wasm/lsdoc_wasm.js";
 
 vi.mock("../render/wasm/lsdoc_wasm.js", { spy: true });

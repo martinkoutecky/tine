@@ -2,7 +2,7 @@
 // that the outline ceiling refuses must tell the user, through the same toast
 // the single-block move uses ("Outline is too deep to move"), not vanish.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { isDirty, loadFeed, moveBlocksRelative, resetStore } from "./index";
 import { doc } from "./model";
 import { setToasts, toasts } from "../toasts";

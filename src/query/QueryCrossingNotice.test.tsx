@@ -22,7 +22,7 @@ import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { flushPage, resetStore, setRaw, toggleUndoRedoMode, undo } from "../document";

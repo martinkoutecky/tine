@@ -4,7 +4,7 @@ import { DialogActions } from "../../components/DialogActions";
 import { optionsUpdater } from "../../components/primitives";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { pdfExportPage, closePdfExport } from "../../ui";
-import { exportPagePdf, DEFAULT_PRINT_OPTS } from "../../print";
+import { exportPagePdf, DEFAULT_PRINT_OPTS } from "../print";
 import type { PrintOpts } from "../../types";
 import { registerModalLayer } from "../../actions";
 import { activeWindow, isElementNode, listen } from "../../windowRealm";

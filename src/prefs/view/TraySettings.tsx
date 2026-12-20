@@ -13,7 +13,7 @@ import {
   applyTray,
   persistTrayPreference,
   trayNote,
-} from "../../tray";
+} from "../tray";
 import { Field, Toggle } from "./settingsField";
 
 /** Desktop system-tray settings (GH #625). Rendered only where the native side reports a tray (never on

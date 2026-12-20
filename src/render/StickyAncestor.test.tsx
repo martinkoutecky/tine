@@ -6,7 +6,7 @@ import { Block } from "./BlockView";
 import { stickyZ } from "./StickyAncestor";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import type { BlockDto } from "../types";
 
 beforeAll(() => initParser());

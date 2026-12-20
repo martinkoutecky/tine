@@ -1,5 +1,5 @@
 // Right-sidebar card replacement, split out of ui.ts (size ratchet).
-import { rightSidebar, setRightSidebar, sidebarItemKey, type SidebarItem } from "./ui";
+import { rightSidebar, setRightSidebar, sidebarItemKey, type SidebarItem } from "../ui";
 
 /** OG `sidebar-replace-block!`: a breadcrumb click swaps this card for its target
  * in place. Another card already showing that target is dropped, so one target

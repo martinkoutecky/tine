@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { node, pageByName, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSelection, selectedIds } from "../actions";

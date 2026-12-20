@@ -4,7 +4,7 @@ import { carryDay, carryDaysBack, carryPrevDay } from "./actions/carry";
 import { loadedDayDestination } from "./navigation/routeTypes";
 import { journalTitle, localDayKey } from "./journal";
 import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { forgetPage, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import type { JournalDayAnswer, PageRead } from "./types";

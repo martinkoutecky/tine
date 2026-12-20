@@ -5,7 +5,7 @@ import { fromRow } from "../names";
 import { openCommentThread } from "../tests/commentEntry";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto } from "../types";
@@ -14,7 +14,7 @@ import { commentMarginHidden, forceCommentMarginShown } from "./commentMarginPre
 import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
 import { createComment } from "./commentActions";
 import { setToasts, toasts } from "../toasts";
-import { PageView } from "../components/Page";
+import { PageView } from "../render/Page";
 import { paneRouter } from "../navigation/panes";
 import { resetTabsToJournals } from "../navigation/router";
 import { current } from "../navigation";

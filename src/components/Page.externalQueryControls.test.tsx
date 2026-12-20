@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { blockProperty, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { installPageContent, loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blk, mount, page } from "../tests/blockEditorTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { openCalmQuery } from "../tests/calmQueryActions";

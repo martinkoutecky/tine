@@ -15,7 +15,7 @@ import { UnlinkedReferences } from "./UnlinkedReferences";
 import { TaggedPages } from "./TaggedPages";
 import { setSectionOverride } from "../referenceSectionState";
 import { BlockReferences } from "../../render/BlockReferences";
-import { TagTableToggle, TagPageTable } from "../../components/Page";
+import { TagTableToggle, TagPageTable } from "../../render/Page";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (props: { blocks: BlockDto[] }) =>
   <div><For each={props.blocks}>{block => <span>{block.raw}</span>}</For></div> }));

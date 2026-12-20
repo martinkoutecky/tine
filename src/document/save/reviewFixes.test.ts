@@ -7,7 +7,7 @@ import { backend } from "../../interface/backend";
 import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, pageByName, resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";
 import { setToasts, toasts } from "../../toasts";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { startEditing } from "../../editorController";
 import { acceptPageMoves, bindTestHost, mailPage, submittedPages } from "../host/wiring.test.support";
 import type { BlockDto, PageRead } from "../../types";

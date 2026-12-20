@@ -16,7 +16,7 @@ import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "../editorController";
 import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../render/facets";
-import { clearParseCache } from "../render/parse";
+import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
 import { localDayKey } from "../journal";

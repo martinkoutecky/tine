@@ -18,7 +18,7 @@ const styles = readdirSync(assets).filter((name) => /^(app|main)-.*\.css$/.test(
 writeFileSync(`${out}/fixture.html`, `<html data-theme="dark"><head>${styles.map((name) => `<link rel="stylesheet" href="${urlPath(`${assets}/${name}`)}">`).join("")}</head><body><div id="root"></div><script type="module" src="${urlPath(`${out}/fixture.tsx`)}"></script></body></html>`);
 writeFileSync(`${out}/fixture.tsx`, `
 import { render } from "solid-js/web";
-import { initParser } from "/src/render/parse";
+import { initParser } from "/src/text/parse";
 import { QueryMacro } from "/src/query/QueryMacro";
 import { applyTheme, galleryThemes } from "/src/prefs/themes";
 await initParser();

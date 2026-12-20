@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { AstBody } from "./body";
 import { buildClipboardPayload, deleteBlock, ensurePageLoaded, pageByName, resetStore } from "../document";
 import * as documentApi from "../document";

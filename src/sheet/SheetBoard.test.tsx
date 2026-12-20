@@ -6,7 +6,7 @@ import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
 import * as resultActions from "../query/QueryResultTask";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, resetStore, setRaw, undo } from "../document";
 import { hasSelection, cellSel, cellOwner, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

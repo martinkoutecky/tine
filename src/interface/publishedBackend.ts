@@ -86,7 +86,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
   const graphRead: GraphRead = async (call, queryLocation) => (await load()).read(call, queryLocation);
 
   const loadNames = async () => {
-    const [{ initParser }, namesMod] = await Promise.all([import("../render/parse"), import("../names")]);
+    const [{ initParser }, namesMod] = await Promise.all([import("../text/parse"), import("../names")]);
     await initParser();
     return namesMod;
   };

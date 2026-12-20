@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import * as extents from "../text/queryMacro";
 import * as reconciliation from "./queryItems";
 import * as wasm from "./wasm/lsdoc_wasm.js";

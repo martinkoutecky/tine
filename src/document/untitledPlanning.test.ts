@@ -2,7 +2,7 @@
 // first line, because Logseq reads a block's first line as its title and takes
 // no date from it. The commands that run on that shape afterwards keep it.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { resetStore } from "./index";
 import { loadSingle } from "./workingSet";
 import { doc } from "./model";

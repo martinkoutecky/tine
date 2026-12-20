@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { render } from "solid-js/web";
 import { renderInlines } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import type { JSX } from "solid-js";
-import type { Inline } from "./ast";
+import type { Inline } from "../text/ast";
 
 // OG parity: `settings.show-brackets` (`:ui/show-brackets?`, default true).
 // When the setting is OFF, the `[[ ]]` brackets around a page reference are

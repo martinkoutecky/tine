@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setRefClickZoom } from "../prefs/copySettings";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 

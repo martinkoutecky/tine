@@ -9,7 +9,7 @@ import type { GraphMeta } from "./types";
 import { rowPosition } from "./actions/embedRowHost";
 import { wireBlockSwipe } from "./actions/blockSwipeWiring";
 import { outlineMaxDepth } from "./text/outline";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { clearSeededFacets } from "./render/facets";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";

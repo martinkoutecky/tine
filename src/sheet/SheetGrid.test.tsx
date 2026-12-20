@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { createSignal, Show, type JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, resetStore } from "../document";
 import { type Node, type FeedPage } from "../document/model";
 import { setDoc } from "../document/model";

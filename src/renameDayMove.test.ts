@@ -5,7 +5,7 @@ import { renameOrMergePage } from "./graph";
 import { ensurePageLoaded, flushAll, loadFeed, moveDayBlocks, pageByName, resetStore, setPageProperty } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { setGraphMeta } from "./graphSession";
 import { renderEnglish } from "./i18n";
 import { renameHelperRequest } from "./renameHelperDialogs";

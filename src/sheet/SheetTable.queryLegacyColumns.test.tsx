@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu } from "../actions/ContextMenu";
 import { SheetTable } from "./SheetTable";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { blockProperty, resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

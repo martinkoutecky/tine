@@ -3,9 +3,9 @@
 // Rust (crates/tine-core/tests/og_r_facets_fixture.rs); Rust owns them, this half proves the TS twin.
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { clearSeededFacets, facetsOf } from "./facets";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 
 interface Case {
   format: Format;

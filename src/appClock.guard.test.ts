@@ -96,7 +96,7 @@ function calendarCopies(file: string, source: string): string[] {
         (arg.endsWith("journalClock.now()") && file !== "editor/templateVars.ts" && file !== "journalSlash.ts")
       )) fail();
       if (fn.endsWith("journalClock.title") && (file === "query/QueryMacro.tsx" ? arg !== "journalClock.shown()" : !!arg)) fail();
-      if (fn.endsWith("journalClock.shown") && !["components/Page.tsx", "query/QueryMacro.tsx", "sheet/formulaEval.ts"].includes(file)) fail();
+      if (fn.endsWith("journalClock.shown") && !["render/Page.tsx", "query/QueryMacro.tsx", "sheet/formulaEval.ts"].includes(file)) fail();
       if (/set(?:Timeout|Interval)$/.test(fn) && /midnight|rollover|86_?400_?000|resyncDay/i.test(node.arguments.map(form).join())) fail();
       if (/inventoryRows|pageIndex|names\//.test(file) && /\\d|0-9/.test(fn) && fn.endsWith(".test")) fail();
     }
@@ -115,13 +115,13 @@ it.each([
   ["other.ts", "const stamp = Date.now(); new Date(stamp)"],
   ["other.ts", "import { journalClock as c, journalTitle as f } from './journal'; const n = c.now; const d = n(); f(d)"],
   ["other.ts", "const {shown:s} = journalClock; const d = localDateFromDayKey(s()); journalTitle(d)"],
-  ["components/Page.tsx", "const k = journalClock.shown(); page.day === k"],
+  ["render/Page.tsx", "const k = journalClock.shown(); page.day === k"],
   ["picker.ts", "const [t] = createSignal(journalClock.now()); view.y === t().getFullYear()"],
   ["legacy.ts", "import {appNow as a} from './journal'; journalTitle(a())"],
   ["legacy.ts", "const k = currentDayKey(); k === page.day"],
   ["picker.ts", "const n = journalClock.now(); const m = n.getMonth(); view.m === m"],
   ["query/QueryMacro.tsx", "const c = journalClock; c.title()"],
-  ["pageCollapse.ts", "journalClock.title(journalClock.shown())"],
+  ["actions/pageCollapse.ts", "journalClock.title(journalClock.shown())"],
   ["timer.ts", "const delay = localDayRolloverDelay(); setTimeout(sync, delay)"],
   ["names/inventory.ts", String.raw`const digits = /\d/; digits.test(name)`],
 ])("rejects a second calendar decision in %s (%s)", (file, code) => {

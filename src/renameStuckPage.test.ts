@@ -5,7 +5,7 @@
 // keeps its state, unsaved edits included.
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
 import { renameOrMergePage, renameOutcomeMessage } from "./graph";
 import { render, renderEnglish, setActiveLocale } from "./i18n";

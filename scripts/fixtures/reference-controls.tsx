@@ -1,7 +1,7 @@
 // Browser observation boundary: real components and shipped styles, bounded DTO fixture.
 import { render } from "solid-js/web";
 import { backend } from "../../src/interface";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { setDoc } from "../../src/document/model";
 import { LinkedReferences } from "../../src/references/view/LinkedReferences";
 import { UnlinkedReferences } from "../../src/references/view/UnlinkedReferences";

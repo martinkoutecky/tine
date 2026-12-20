@@ -19,7 +19,7 @@ describe("OG-P11 parser ownership", () => {
   it("I-12: clipboard ID claims come from the outline kernel's parser", () => {
     const path = "src/document/edits/paste.ts";
     expect(structuralRegexes(readFileSync(path, "utf8"))).toEqual([]);
-    expect(callsImported(path, "pasteIds", "src/render/parse")).toBe(true);
+    expect(callsImported(path, "pasteIds", "src/text/parse")).toBe(true);
     expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("editor_text::Pasted::read(&node.raw, from_org)");
     expect(readFileSync("crates/tine-text/src/editor_text.rs", "utf8")).toContain("let regions = block_regions::parse(raw, org);");
   });
@@ -180,7 +180,7 @@ describe("OG-P11B one parser door", () => {
   it("I-12: outline paste delegates to Rust via render/parse.ts and inlineLiteral uses blockRegions, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
     const literal = readFileSync("src/text/inlineLiteral.ts", "utf8");
-    expect(source).toContain('from "../render/parse"');
+    expect(source).toContain('from "./parse"');
     expect(literal).toMatch(/blockRegions\((\w+), format\)\.literals/);
     expect(outlineLiteralScanners(source)).toEqual([]);
     expect(outlineLiteralScanners(literal)).toEqual([]);

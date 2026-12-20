@@ -9,7 +9,7 @@ import { visibleBody } from "./render/block";
 import { matchLeadingMarker, headerTokens } from "./markers";
 import { cycleMarker, setMarker } from "./text/marker";
 import { setPriority } from "./text/format";
-import { blockRegions } from "./render/parse";
+import { blockRegions } from "./text/parse";
 import { detectTrigger } from "./editor/autocomplete";
 
 describe("D05: the Markdown page header is the parser's", () => {

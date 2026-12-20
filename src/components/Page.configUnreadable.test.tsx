@@ -11,7 +11,7 @@ import { loadSingle } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { closeSettings, openSettings, setRightSidebar } from "../ui";
 import { setToasts, toasts } from "../toasts";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { Settings } from "../prefs/view/Settings";
 import { Toasts } from "./Toasts";
 import { t } from "../i18n";

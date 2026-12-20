@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setAutoPairing, setTypographyMode } from "../ui";

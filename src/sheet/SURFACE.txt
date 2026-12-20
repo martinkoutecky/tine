@@ -26,6 +26,8 @@ childrenSheetConfig
 containingGridCell
 convertGridToPipeTable
 convertPipeTableToGrid
+createTagTableAvailabilityResource  # why: moved with tagTable.ts to its owner, named by render; batch-unit-window-rest
+createTagTableResource  # why: moved with tagTable.ts to its owner, named by render; batch-unit-window-rest
 daysInCalendarMonth
 deleteColumn
 delimitedCellCount

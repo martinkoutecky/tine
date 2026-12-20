@@ -2,7 +2,7 @@ import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../render/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
-import { blockRegions, editBlock, parserReady } from "../../render/parse";
+import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
 import { orgRawWithProperty } from "./identity";

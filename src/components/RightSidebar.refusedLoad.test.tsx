@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { ensurePageLoaded, pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
 import { applySidebarSession, setRightSidebar } from "../ui";

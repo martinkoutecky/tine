@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { doc, setDoc } from "../document/model";
 import { resetStore } from "../document";
 import { editingId, startEditing } from "../editorController";

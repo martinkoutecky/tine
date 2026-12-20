@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, it, expect } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { RefBlocks } from "./RefBlocks";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import type { BlockDto } from "../types";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen } from "../ui";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";

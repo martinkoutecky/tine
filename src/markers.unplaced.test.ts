@@ -2,7 +2,7 @@
 // splice at the header tokens leave the text unchanged rather than add a second
 // token next to the one they cannot place.
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 
 vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("./render/wasm/lsdoc_wasm.js")>();

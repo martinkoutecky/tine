@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { onCleanup } from "solid-js";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { QuoteHighlightContext } from "./quoteHighlight";
 import * as page from "./PageReferenceLabel";
 import * as label from "./inlineLabel";

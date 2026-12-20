@@ -4,7 +4,7 @@
 // the native commands are scripted. Asserted on the bytes that reach the disk.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../render/facets";
 import { backend } from "../../interface/backend";
 import { flushAll, resetStore } from "../../document";

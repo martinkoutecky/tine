@@ -9,8 +9,8 @@ import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // [[links]] and #tags), not an innerHTML string. Used to render a block when it
 // is not being edited.
 
-import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL } from "./expansionBudget";
-export { expandTemplate } from "./expansionBudget";
+import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL } from "../text/expansionBudget";
+export { expandTemplate } from "../text/expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
@@ -27,9 +27,9 @@ import {
   anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webUrlPrefix, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
-import { parseBlock, parserReady } from "./parse";
+import { parseBlock, parserReady } from "../text/parse";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
-import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
+import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "../text/ast";
 import { type Paint, shownInline, timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
@@ -1057,7 +1057,7 @@ function blockInlines(blocks: AstBlock[]): Inline[] {
 
 /** Render a single line of inline markup (a property value, breadcrumb, ref-block
  *  preview line, …) — anything NOT a full block body. Parses via the in-browser
- *  wasm parser (src/render/parse.ts) and renders the inline run; `blockId` is
+ *  wasm parser (src/text/parse.ts) and renders the inline run; `blockId` is
  *  threaded to inline `{{query}}` macros so they can rewrite the owning block.
  *  Pass a null format to display text whose source format is unknown. */
 export function InlineText(props: { text: string; blockId?: string; format?: Format | null; macroExpansion?: boolean; preserveMarker?: boolean }): JSX.Element {

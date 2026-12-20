@@ -8,7 +8,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { Block } from "./BlockView";
 import { journalTitle, localDayKey } from "../journal";
 import { loadedDayDestination } from "../navigation/routeTypes";

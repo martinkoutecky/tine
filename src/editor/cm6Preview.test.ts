@@ -1,5 +1,5 @@
 import { calloutParts, previewItems } from "../render/previewItems";
-import type { QuoteBlock, Inline } from "../render/ast";
+import type { QuoteBlock, Inline } from "../text/ast";
 import { describe, expect, it } from "vitest";
 import { concealedSpans, glyphDecorations } from "./cm6Preview";
 import { cm6PreviewCases } from "../tests/cm6PreviewCases";

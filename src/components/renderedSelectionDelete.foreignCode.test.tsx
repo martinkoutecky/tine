@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { loadFeed, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";

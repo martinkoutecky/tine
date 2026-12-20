@@ -25,3 +25,4 @@ export { fieldIdsForRecords, recordFacets } from "./tableFields";
 export { QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName } from "./tablePresentation";
 export { type DelimitedKind, parseDelimitedText } from "./tsv";
 export { daysInCalendarMonth, parseIsoDateLike, utcCalendarMillis } from "./typed";
+export { createTagTableAvailabilityResource, createTagTableResource } from "./tagTable";

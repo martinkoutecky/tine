@@ -1,6 +1,6 @@
 import { flushChangeKeys } from "../../changeKeys";
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 beforeAll(initParser);
 import { render } from "solid-js/web";
 import type { BlockDto, PageDto } from "../../types";

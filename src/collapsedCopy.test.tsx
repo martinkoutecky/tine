@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { ContextMenu } from "./actions/ContextMenu";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { extendSelectionTo, selectBlock, selectionMarkdown } from "./actions";

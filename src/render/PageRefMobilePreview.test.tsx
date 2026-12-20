@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { contextMenu, closeContextMenu, openPageContextMenu } from "../ui";
 import { ContextMenu } from "../actions/ContextMenu";

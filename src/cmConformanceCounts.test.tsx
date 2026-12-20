@@ -29,7 +29,7 @@ import { backend } from "./interface/backend";
 import { bumpGraphEpoch } from "./graphSession";
 import { allPageNames, refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { setJournalFormats } from "./journal";

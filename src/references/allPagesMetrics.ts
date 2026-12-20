@@ -8,7 +8,7 @@ import { graphOwner, readOwned } from "../owned";
 import { observePageMetricsAnswers } from "../graphAnswers";
 import { backlinkCountsByRow } from "./allPagesList";
 import { reportUiFailure } from "../uiFailure";
-import { seededMap, type Seed } from "../seededMap";
+import { seededMap, type Seed } from "./seededMap";
 
 const shared = createRoot(() => {
   const [users, setUsers] = createSignal(0);

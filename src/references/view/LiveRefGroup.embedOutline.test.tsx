@@ -5,7 +5,7 @@ import { endEdit, editingSurface } from "../../editorController";
 import { beginPageHeaderEdit, indentBlock, outdentBlock, resetStore, undo } from "../../document";
 import { loadFeed } from "../../document/workingSet";
 import { pageToDto } from "../../document/convert";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { maybeEditorIn } from "../../tests/editorDriver";
 import { Block, SurfaceContext } from "../../render/BlockView";
 import { LiveRefGroup } from "./LiveRefGroup";

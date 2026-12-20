@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, editorHidePolicy, splitProps, joinProps, isEditorEmpty } from "../text/properties";

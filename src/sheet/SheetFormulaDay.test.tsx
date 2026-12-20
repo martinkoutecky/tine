@@ -11,7 +11,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
 import * as formula from "./formula";

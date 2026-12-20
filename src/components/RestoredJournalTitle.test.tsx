@@ -17,7 +17,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { SurfaceContext } from "../render/BlockView";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { RightSidebar } from "../navigation/RightSidebar";
 
 afterEach(() => {

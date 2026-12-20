@@ -7,7 +7,7 @@
 // over the browser core (the graph's resolver) and a fake disk, and checks the
 // files as the user would find them.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { backend } from "../../interface/backend";
 import { graphReads } from "../../interface/graphForwards";
 import { openMockGraph } from "../../interface/mockGraph";

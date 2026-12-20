@@ -9,7 +9,7 @@ import { joinProps } from "../text/properties";
 import { existingBlockId } from "../document/edits/identity";
 import { setRaw, undo, withUndoUnit } from "../document";
 import { pageToDto } from "../document/convert";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 
 afterEach(() => { endEdit("page-navigation"); resetStore(); setGraphMeta(null); document.body.innerHTML = ""; });

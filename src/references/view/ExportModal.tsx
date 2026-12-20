@@ -31,7 +31,7 @@ import {
   exportMacroKey as macroKey,
   exportPreviewTargets,
 } from "../../render/export";
-import type { Format } from "../../render/ast";
+import type { Format } from "../../text/ast";
 import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../../types";
 import { activeWindow, listen } from "../../windowRealm";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../../youtubeTimestamp";

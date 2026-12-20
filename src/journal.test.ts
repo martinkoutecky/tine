@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import dateGoldenRaw from "./fixtures/date-golden.json?raw";
 import journalTitleGoldenRaw from "../tests/fixtures/i12-journal-title-golden.json?raw";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { JOURNAL_TITLE_FORMATS } from "./journalTitleFormats";
+import { JOURNAL_TITLE_FORMATS } from "./prefs/journalTitleFormats";
 import ogFormats from "../tests/fixtures/og-journal-formats.json";
 import {
   formatJournal,

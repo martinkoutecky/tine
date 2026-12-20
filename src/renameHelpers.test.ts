@@ -7,7 +7,7 @@ import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { aliasDialogRequest, type AliasDialogAnswer } from "./renameAliasDialog";

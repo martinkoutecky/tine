@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import { beginPageHeaderEdit, moveBlocksRelative, resetStore, setRaw } from "./index";
 import { loadSingle } from "./workingSet";

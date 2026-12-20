@@ -5,7 +5,7 @@
 //   the store reads as that page's first block for Linked References, counts
 //   and rename (`page_preamble::preamble_content_range`).
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import { splitPagePreamble } from "./text/properties";
 

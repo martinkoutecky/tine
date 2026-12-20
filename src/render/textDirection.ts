@@ -12,9 +12,9 @@
 // so a left-to-right graph takes no parse and no DOM change. Only a block that has
 // one (or any block under the mirrored note layout) reads the parse, which the
 // renderer has already cached for that raw.
-import type { Block, Format, Inline, ListItem } from "./ast";
+import type { Block, Format, Inline, ListItem } from "../text/ast";
 import { parseBody } from "./facets";
-import { parserReady } from "./parse";
+import { parserReady } from "../text/parse";
 import { noteLayoutRtl } from "../prefs/state";
 
 export type TextDirection = "rtl" | "ltr";

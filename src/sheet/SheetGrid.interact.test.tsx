@@ -7,7 +7,7 @@ import { useEditorKind } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
 import { clearSelection, exitPaneSelect, hasSelection, isSelected, selectBlock, topSelected, cellSel } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

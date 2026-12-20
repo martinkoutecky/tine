@@ -9,7 +9,7 @@ import { closeContextMenu, closeDatePicker, contextMenu, datePicker, openContext
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 function escape(init: { composing?: boolean; keyCode?: number } = {}) {
   const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
-import { initParser } from '../render/parse';
+import { initParser } from '../text/parse';
 import { resetStore, blockProperty } from '../document';
 import { setDoc, doc } from '../document/model';
 import { toggleTaskAtSource } from '../render/SourceTaskCheckbox';

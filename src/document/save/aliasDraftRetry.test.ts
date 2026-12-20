@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { backend } from "../../interface/backend";
 import { loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "../index";
 import { doc } from "../model";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { setToasts } from "../../toasts";
 import { bindTestHost, mailPage, submittedPages, type TestHost } from "../host/wiring.test.support";
 import type { BlockDto, PageDto, PageRead } from "../../types";

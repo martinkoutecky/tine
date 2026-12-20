@@ -10,7 +10,7 @@ import {
   setInPageFindQuery,
   inPageFindActiveIndex, stepInPageFind, revealInPageFindMatch, refreshInPageFindHighlights,
 } from "./inpageFind";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./navigation/panes";
 import { resetStore } from "./document";

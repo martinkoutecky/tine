@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import type { BlockKind, InlineKind } from "./ast";
+import type { BlockKind, InlineKind } from "../text/ast";
 
 // Adding an AST arm requires deciding which of its fields preview visits.
 it("accounts for every preview container and leaf", () => {
@@ -15,7 +15,7 @@ it("accounts for every preview container and leaf", () => {
     plain: null, code: null, verbatim: null, break: null, hardbreak: null, nested_link: null, target: null,
     macro: null, latex: null, timestamp: null, fnref: null, inline_html: null, email: null, entity: null, hiccup: null,
   } satisfies Record<InlineKind, string | null>;
-  const ast = readFileSync("src/render/ast.ts", "utf8");
+  const ast = readFileSync("src/text/ast.ts", "utf8");
   for (const [key, arms] of [["kind", blocks], ["k", inlines]] as const) {
     expect([...ast.matchAll(new RegExp("^  " + key + ': "(\\w+)";', "gm"))].map(m => m[1]).sort())
       .toEqual(Object.keys(arms).sort());
@@ -44,7 +44,7 @@ it("rejects copied glyph, callout and preview decisions even under renamed impor
   for (const copy of [
     'const other = /<-->|<->|-->/g',
     'import { calloutParts as parts } from "./previewItems"; parts(b); xs.findIndex(x => x.k === "break")',
-    'import { parseBlock as parse } from "./parse"; Object.values(parse(raw)).forEach(visit)',
+    'import { parseBlock as parse } from "../text/parse"; Object.values(parse(raw)).forEach(visit)',
     'import { typographicSegments as runs } from "./typography"; runs(raw)',
     'import { utf8ByteLength as bytes } from "./spans"; out.push([Math.max(t,u),s,Math.min(v,t+n)])',
   ]) expect(copiesPreview(copy, "editor/other.ts")).toBe(true);
@@ -75,7 +75,7 @@ function copiesCardBinding(source: string, path: string) {
   if (/\bbindCard\b|\.code-text\b|(?:getElementsByClassName|querySelector)(?:<[^>]+>)?\([^)]*code-text/.test(source)) return true;
   if (/querySelector[^)]*hljs[^)]*\)\??\.textContent\??\.length/.test(source)) return true;
   if (/renderedSelection\.ts$/.test(path) && /\b(?:codeFences|codeBodyProjection|codeBodyEnd|openEnd|closeStart)\b/.test(source)) return true;
-  if (path === "print.ts") source = source.replace('parsed.querySelectorAll<HTMLElement>("pre.code-block > code")', "");
+  if (path === "pdf/print.ts") source = source.replace('parsed.querySelectorAll<HTMLElement>("pre.code-block > code")', "");
   return source.split(/^(?:export )?(?:function|class|const) /m).some(body =>
     /code-block/.test(body) && /\.children\b|firstElementChild|(?:next|previous)(?:Element)?Sibling|createTreeWalker|querySelectorAll/.test(body));
 }

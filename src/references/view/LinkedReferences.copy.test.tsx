@@ -13,7 +13,7 @@ import { installKeybindings } from "../../actions/keybindings";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { exitPaneSelect } from "../../actions/paneSelect";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { mainPaneRouter, resetTabsToJournals } from "../../navigation/router";
 import { openCommentThread } from "../../tests/commentEntry";
 import { maybeEditorIn } from "../../tests/editorDriver";
@@ -22,7 +22,7 @@ import type { BlockDto, PageRead, RefGroup } from "../../types";
 import { closeExportModal, requestBlockReferences, setBlockReferencesRequest } from "../../ui";
 import { ExportModal } from "./ExportModal";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { PageView } from "../../components/Page";
+import { PageView } from "../../render/Page";
 
 const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto => ({
   id, raw, children, collapsed: false,

@@ -1,7 +1,7 @@
 import { msg, type Msg } from "../i18n";
 import { splitProps, BUILTIN_HIDE } from "../text";
 import type { OutlineNode } from "../text";
-import type { Inline, TableBlock } from "../render/ast";
+import type { Inline, TableBlock } from "../text/ast";
 import { parseBody } from "../render/facets";
 import { inlineLabel } from "../render/inlineLabel";
 import { utf8ByteToUtf16Offset } from "../render/spans";

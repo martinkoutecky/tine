@@ -10,7 +10,7 @@ import { exportOpml } from "../render/export/exportOpml";
 import { expandExportNodes } from "../render/export/exportMarkup";
 import type { ExportNode } from "../render/export/exportText";
 import type { BlockDto, Format } from "../types";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";
 import flat from "../../tests/fixtures/comment-output/flat.json";
 

@@ -5,7 +5,7 @@ import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { endEdit, startEditing } from "../editorController";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 let dispose: (() => void) | undefined;
 const frames = new Map<number, FrameRequestCallback>();

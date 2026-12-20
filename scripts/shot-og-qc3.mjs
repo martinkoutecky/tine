@@ -11,7 +11,7 @@ import "./src/styles/inter.css";
 import "./src/styles/theme.css";
 import "./src/styles/editableEmoji.css";
 import "./src/styles/app.css";
-import { initParser } from "./src/render/parse";
+import { initParser } from "./src/text/parse";
 import { resetStore } from "./src/document";
 import { loadSingle } from "./src/document/workingSet";
 import { Block } from "./src/render";

@@ -9,7 +9,7 @@ import { backend } from "./interface/backend";
 import { canonicalDisplay } from "./names";
 import { allPageNames, resolvedTarget } from "./pageIndex";
 import { toasts } from "./toasts";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import type { GraphMeta } from "./types";
 import { mountCapture } from "./tests/captureApp";
 

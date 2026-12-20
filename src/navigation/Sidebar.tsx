@@ -22,7 +22,7 @@ import { allPageNames } from "../pageIndex";
 import { SidebarTitle } from "../render/SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "../components/CloneGraphDialog";
-import { SidebarFavorites } from "../components/SidebarFavorites";
+import { SidebarFavorites } from "./SidebarFavorites";
 import { SidebarTabs } from "./SidebarTabs";
 import { graphRowMenuActions } from "../components/graphRowMenu";
 import { favoriteCount } from "../favorites";

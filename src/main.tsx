@@ -2,7 +2,7 @@ import { msg, t } from "./i18n";
 import { render } from "solid-js/web";
 import { App } from "./App";
 import { installWorkspaceWindowSession, restoreSession } from "./navigation";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { applyTheme, applyAccent } from "./ui";
 import { applyAuthorMarks } from "./prefs/state";
 import { pushToast } from "./toasts";

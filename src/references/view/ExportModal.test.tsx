@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { type Node as StoreNode } from "../../document/model";
 import { setDoc } from "../../document/model";
@@ -10,7 +10,7 @@ import { closeExportModal, openExportModal, openExportNodesModal } from "../../u
 import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { setToasts, toasts } from "../../toasts";
 import { setGraphMeta } from "../../graphSession";
-import { MACRO_EXPANSION_LIMIT_LABEL } from "../../render/expansionBudget";
+import { MACRO_EXPANSION_LIMIT_LABEL } from "../../text/expansionBudget";
 
 beforeAll(async () => {
   await initParser();

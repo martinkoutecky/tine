@@ -1,5 +1,5 @@
 import { backend } from "../interface";
-import { withFileConsent } from "../fileConsent";
+import { withFileConsent } from "./fileConsent";
 import { t } from "../i18n";
 import { bindingOwner } from "../owned";
 import { openPdf } from "../navigation";

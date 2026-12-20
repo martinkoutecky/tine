@@ -1,6 +1,6 @@
 import { quoteSelectorOf } from "../comments/comments";
 import { facetsOf } from "../render/facets";
-import type { Format } from "../render/ast";
+import type { Format } from "./ast";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type HidePolicy } from "./properties";
 
 interface CommentNode { raw: string; parent: string | null }

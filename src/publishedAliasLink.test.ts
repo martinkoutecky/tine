@@ -10,7 +10,7 @@ const holder = vi.hoisted(() => ({ api: null as unknown }));
 vi.mock("./interface/backend", () => ({ backend: () => holder.api }));
 
 async function load(source: Record<string, string> = files) {
-  await (await import("./render/parse")).initParser();
+  await (await import("./text/parse")).initParser();
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const api = testPublishedBackend(source);
   holder.api = api;

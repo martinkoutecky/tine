@@ -5,7 +5,7 @@ import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { DatePicker } from "../components/DatePicker";
-import * as parser from "../render/parse";
+import * as parser from "../text/parse";
 import { resetStore } from "../document";
 import { undoTopTag } from "../document/history";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

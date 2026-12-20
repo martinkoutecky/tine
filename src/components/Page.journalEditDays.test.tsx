@@ -1,9 +1,9 @@
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
 import { journalClock, journalTitle, localDayKey } from "../journal";

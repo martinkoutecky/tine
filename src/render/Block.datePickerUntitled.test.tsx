@@ -12,7 +12,7 @@ import { endEdit, startEditing } from "../editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn } from "../tests/editorDriver";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { closeDatePicker, openDatePicker } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 

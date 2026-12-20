@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
 import { setBackendClock } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
-import { reloadJournalsFeedFromStart } from "./Page";
+import { reloadJournalsFeedFromStart } from "../render/Page";
 import { resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 

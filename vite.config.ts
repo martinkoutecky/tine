@@ -87,7 +87,7 @@ const MOCK_MODES = new Set(["development", "test", "mock"]);
  * contains neither the mock nor the core in its main bundle. */
 function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
   const src = normalizePath(fileURLToPath(new URL("./src/", import.meta.url)));
-  const coreDir = `${src}render/wasm-core/`;
+  const coreDir = `${src}interface/wasm-core/`;
   const loader = `${src}interface/browserCore.ts`;
   const mockEntry = `${src}interface/mock.ts`;
   const importer = inWorker ? `${src}interface/publishedGraph.worker.ts` : MOCK_MODES.has(mode) ? `${src}interface/mockGraph.ts` : null;

@@ -1,6 +1,6 @@
 // Master 45279b9c9: holding Mod+Up/Down on a selection is one undo step.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { createMemo, createRoot } from "solid-js";
 import { installHistoryRouteContextAdapter, loadFeed, pageByName, resetStore, setRaw, toggleUndoRedoMode, undo, undoTopTag } from "./index";
 import { extendSelectionTo, moveSelectionItems, selectBlock } from "../actions";

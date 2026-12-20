@@ -11,7 +11,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { backend } from "../interface/backend";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { ensurePageLoaded, resetStore } from "../document";
 import { favoritesLayout, isFavoriteBlock, seedFavorites } from "../favorites";
 import { layoutToMarkdown } from "../favoritesLayout";

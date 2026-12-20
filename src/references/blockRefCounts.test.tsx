@@ -6,7 +6,7 @@ import { applyGraphAnswers } from "../graphAnswers";
 import { doc, setDoc } from "../document/model";
 import { deleteBlock, loadFeed, mergeWithNext, resetStore, resolveBlockRef } from "../document";
 import { setToasts, toasts } from "../toasts";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { BlockRefCountBadge } from "../render/BlockRefCountBadge";

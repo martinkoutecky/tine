@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { parseBody } from "../render/facets";
 import { inlineLabel } from "../render/inlineLabel";
 import { blockPageReadOnly, formatForBlock, insertOutlineAfter, node as docNode, resetStore, undo, withUndoUnit } from "../document";

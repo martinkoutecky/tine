@@ -5,7 +5,7 @@ import { outlineMaxDepth, OUTLINE_MAX_SOURCE_CHARS, outlineDepth, parseOutline, 
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
 import { exportHtml } from "../render/export/exportHtml";
 import { exportOpml } from "../render/export/exportOpml";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";
 import { doc } from "./model";
 import { pageToDto } from "./convert";

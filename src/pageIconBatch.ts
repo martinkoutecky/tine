@@ -6,7 +6,7 @@ import { graphOwner, readOwned } from "./owned";
 import { graphEpoch } from "./graphSession";
 import { changed } from "./changeKeys";
 import { pageIdentityKey } from "./pageIdentity";
-import { parserReady } from "./render/parse";
+import { parserReady } from "./text/parse";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageByName, pageHeaderProperties } from "./document";

@@ -4,7 +4,7 @@
 // just applies the result to the textarea. Unit-testable.
 
 import { headerSpliceable, headerTokens } from "../markers";
-import { parseBlock, parserReady } from "../render/parse";
+import { parseBlock, parserReady } from "./parse";
 
 export interface Edit {
   text: string;

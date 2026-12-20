@@ -7,7 +7,7 @@ import { clearSelection, selectBlock } from "./index";
 import { resolveRouteBlock } from "../navigation/router";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../navigation/panes";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { current } from "../navigation";
 

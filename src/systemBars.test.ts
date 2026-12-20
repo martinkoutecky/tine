@@ -27,7 +27,7 @@ describe("Android system-bar theme synchronization", () => {
     style.textContent = "body { background-color: rgb(0, 43, 54); }";
     document.head.append(style);
     const ui = await import("./ui");
-    const { watchSystemBarBackground, syncSystemBarAppearance } = await import("./systemBars");
+    const { watchSystemBarBackground, syncSystemBarAppearance } = await import("./prefs/systemBars");
     const refresh = () => syncSystemBarAppearance(
       document.documentElement.getAttribute("data-theme") === "dark", () => {});
     const stop = watchSystemBarBackground(refresh);
@@ -47,7 +47,7 @@ describe("Android system-bar theme synchronization", () => {
   });
 
   it("accepts opaque RGB and rejects transparent or invalid backgrounds", async () => {
-    const { systemBarBackground } = await import("./systemBars");
+    const { systemBarBackground } = await import("./prefs/systemBars");
     expect(systemBarBackground("rgb(0, 43, 54)")).toBe("#002b36");
     expect(systemBarBackground("rgba(250, 240, 220, 1)")).toBe("#faf0dc");
     for (const value of ["transparent", "rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0.5)", "rgb(999, 0, 0)", "nonsense", ""]) {

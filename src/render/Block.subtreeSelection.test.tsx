@@ -7,7 +7,7 @@ import { pageByName, resetStore, type OutlineScope } from "../document";
 import { selectBlock, selectedIds, selectionMarkdown } from "../actions";
 import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { endEdit } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";
 import type { BlockDto } from "../types";

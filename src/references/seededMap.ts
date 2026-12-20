@@ -8,7 +8,7 @@
  * 2 x live + 64, or on a full invalidation (null rows), `patch` answers true
  * and the map takes no rows until it is seeded again. A graph switch clears it. */
 import { batch } from "solid-js";
-import { graphEpoch } from "./graphSession";
+import { graphEpoch } from "../graphSession";
 
 export type Seed<V> = { rev: bigint; rows: Map<string, V> };
 

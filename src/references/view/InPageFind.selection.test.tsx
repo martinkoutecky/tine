@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { closeInPageFind, inPageFindActiveIndex, openInPageFind, setInPageFindQuery } from "../../inpageFind";
 import { InPageFind } from "./InPageFind";
 import { resetPaneLayoutToSingle } from "../../navigation/panes";

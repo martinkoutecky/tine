@@ -1,7 +1,7 @@
 import { render } from "solid-js/web";
 import { Block } from "../../src/render/BlockView";
 import { loadSingle } from "../../src/document/workingSet";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { renderedBlocks } from "../../src/lazyObserve";
 import { clearSeededFacets } from "../../src/render/facets";
 import "../../src/styles/theme.css";

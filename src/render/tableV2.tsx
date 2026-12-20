@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from "solid-js";
-import type { Block, Inline } from "./ast";
+import type { Block, Inline } from "../text/ast";
 import { propertyKeyNorm } from "./block";
 import type { SpanDomAttrs } from "./spans";
 

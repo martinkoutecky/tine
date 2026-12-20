@@ -8,7 +8,7 @@ import { editorIn } from "../../tests/editorDriver";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore, setRaw, undo } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";

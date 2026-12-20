@@ -143,7 +143,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
     "src/keys.ts": 'import { select } from "./actions";\nimport { copyBlockLink } from "./actions/blockLinkCopy";\nexport const k = [select, copyBlockLink];\n',
-    "src/components/Page.tsx": 'import { carry } from "../actions/carry";\nexport const p = carry;\n',
+    "src/render/Page.tsx": 'import { carry } from "../actions/carry";\nexport const p = carry;\n',
     "src/copyImage.ts": 'import { img } from "./actions/clipboardImage";\nexport const ci = img;\n',
     "src/App.tsx": 'import { kb } from "./actions/keybindings";\nexport const app = kb;\n',
     "src/navigation/followLink.ts": 'import { nl } from "../actions/nearestLink";\nexport const fl = nl;\n',
@@ -476,7 +476,7 @@ test("src/interface is entered through its index only, and @tauri-apps/api/core 
     "src/interface/wasmBytes.ts": "export const base64ToBytes = () => new Uint8Array();\n",
     "src/interface/mock.ts": "export const mock = 1;\n",
     "src/ipc.gen.ts": 'export const k = () => import("@tauri-apps/api/core");\n',
-    "src/render/parse.ts": 'import { base64ToBytes } from "../interface/wasmBytes";\nexport const p = base64ToBytes;\n',
+    "src/text/parse.ts": 'import { base64ToBytes } from "../interface/wasmBytes";\nexport const p = base64ToBytes;\n',
     "src/consumer.ts": 'import { backend } from "./interface";\nexport const z = backend;\n',
     "src/deep.test.ts": 'import { mock } from "./interface/mock";\nimport { invoke } from "@tauri-apps/api/core";\nexport const t = [mock, invoke];\n',
   };

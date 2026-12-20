@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { journalTitle, localDayKey } from "../journal";

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, insertEmptyChildBlock, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { backend } from "../interface/backend";

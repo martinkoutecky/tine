@@ -2,9 +2,9 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { closePageProps, openPageProps } from "../ui";
-import { PageProps } from "../components/PageProps";
+import { PageProps } from "./PageProps";
 
 const reads = vi.hoisted(() => ({ opening: 0 }));
 vi.mock("../document", async (importOriginal) => {

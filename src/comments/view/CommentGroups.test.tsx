@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite
 import { openCommentThread } from "../../tests/commentEntry";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "../../render/BlockView";
-import { blockRegions, initParser } from "../../render/parse";
+import { blockRegions, initParser } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, resetStore, setRaw } from "../../document";
 import { commentChildOf } from "../commentChildren";

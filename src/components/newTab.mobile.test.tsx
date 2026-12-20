@@ -19,7 +19,7 @@ import { Block } from "../render/BlockView";
 import { closeContextMenu, closeSwitcher, openContextMenu, openPageContextMenu, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { linkAuxClick, whereOf } from "../navigation";
 import type { BlockDto, PageDto } from "../types";

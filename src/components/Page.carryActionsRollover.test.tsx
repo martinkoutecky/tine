@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore, type FeedPage } from "../document";
 import { journalClock, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
-import { CarryActions } from "./Page";
+import { CarryActions } from "../render/Page";
 
 afterEach(() => {
   setCurrentDayKeyForTest(localDayKey());

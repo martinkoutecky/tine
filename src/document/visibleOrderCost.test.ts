@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { BlockDto, PageDto } from "../types";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { loadFeed, pageByName, resetStore, setRaw } from ".";
 import { visibleData } from "./tree";
 

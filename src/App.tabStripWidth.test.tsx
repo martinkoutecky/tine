@@ -12,7 +12,7 @@ async function mount(platform: "android" | "ios" | "desktop", narrow: boolean) {
     addEventListener: () => {}, removeEventListener: () => {},
   }));
   const { render } = await import("solid-js/web");
-  const { initParser } = await import("./render/parse");
+  const { initParser } = await import("./text/parse");
   await initParser();
   const { App } = await import("./App");
   const { cm6EditorEnabled } = await import("./editor/cm6Setting");

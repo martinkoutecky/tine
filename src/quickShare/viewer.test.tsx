@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser, parseBlock } from "../render/parse";
+import { initParser, parseBlock } from "../text/parse";
 import { renderBlocks } from "../render/body";
 import { renderRawHtml, renderSanitizedHtml } from "../render/rawHtml";
 import { QuickShareFailure, QuickShareBanner } from "./viewer";

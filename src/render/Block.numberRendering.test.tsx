@@ -6,7 +6,7 @@ import { endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
-import { PageView } from "../components/Page";
+import { PageView } from "./Page";
 
 installBlockEditorLifecycle();
 afterEach(() => { endEdit("page-navigation"); vi.restoreAllMocks(); resetTabsToJournals(); });

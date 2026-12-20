@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { readFileSync } from "node:fs";
 import { editingId, startEditing } from "../editorController";
 import { cellSel } from "../actions";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { isDirty, node as docNode, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";

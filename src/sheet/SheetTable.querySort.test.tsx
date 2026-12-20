@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import type { ViewSettings } from "../query";

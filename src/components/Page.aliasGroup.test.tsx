@@ -4,11 +4,11 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { RightSidebar } from "../navigation/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";

@@ -19,11 +19,11 @@ import { annotationInfo } from "./annotation";
 import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
-import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "./parse";
+import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
 import { renderedClickOffset } from "./renderedSelection";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { OccurrenceHostContext } from "../references";
-import type { Span } from "./ast";
+import type { Span } from "../text/ast";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
 
 // The rendered (non-editing) body of one block: header facets, body, chips and

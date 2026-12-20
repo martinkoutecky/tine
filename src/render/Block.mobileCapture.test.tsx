@@ -25,7 +25,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

@@ -2,7 +2,7 @@ import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { clearSeededFacets } from "./facets";
 import { blockProperty, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

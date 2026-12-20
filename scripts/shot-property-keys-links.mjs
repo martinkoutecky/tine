@@ -11,9 +11,9 @@ fs.writeFileSync(entry, `
 import { render } from "solid-js/web";
 import "./src/styles/theme.css";
 import "./src/styles/app.css";
-import { initParser } from "./src/render/parse";
+import { initParser } from "./src/text/parse";
 import { loadSingle } from "./src/document/workingSet";
-import { PageView } from "./src/components/Page";
+import { PageView } from "./src/render/Page";
 import { LiveRefGroup } from "./src/components/LiveRefGroup";
 import { mainPaneRouter } from "./src/router";
 import { backend } from "./src/backend";

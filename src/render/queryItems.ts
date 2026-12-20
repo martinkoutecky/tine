@@ -1,4 +1,4 @@
-import type { Format, Inline } from "./ast";
+import type { Format, Inline } from "../text/ast";
 import { isQueryMacroName, queryMacroExtents, type MacroExtent } from "../text";
 import { utf8ByteLength, utf8ByteToUtf16Offset } from "./spans";
 import { query_suffix_json } from "./wasm/lsdoc_wasm.js";

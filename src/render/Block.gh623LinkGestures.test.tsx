@@ -4,7 +4,7 @@ import { Block } from "./BlockView";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen } from "../ui";
 

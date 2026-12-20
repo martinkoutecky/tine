@@ -1,24 +1,24 @@
-import { settingLabel, settingAttributes, settingDescription, settings } from "../prefs/settingsForm";
-import { msg, t } from "../i18n";
+import { settingLabel, settingAttributes, settingDescription, settings } from "../settingsForm";
+import { msg, t } from "../../i18n";
 // Settings → Help & diagnostics → "Verify synchronized graph": fingerprint the
 // exact bytes of this device's Markdown and Org files and compare them with the
 // report from another device, naming every path that differs (master 749bfb2b1).
 // The report lists file paths, never file contents; nothing is uploaded.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { backend } from "../interface";
-import { writeClipboardText } from "../actions";
-import { reportUiFailure } from "../uiFailure";
-import { dbg } from "../debug";
+import { backend } from "../../interface";
+import { writeClipboardText } from "../../actions";
+import { reportUiFailure } from "../../uiFailure";
+import { dbg } from "../../debug";
 import {
   compareGraphVerificationManifests,
   parseGraphVerificationManifest,
   type GraphVerificationComparison,
   type GraphVerificationReport,
 } from "../graphVerification";
-import type { GraphVerificationProgress } from "../ipc.gen";
-import { isMobilePlatform } from "../nativeChrome";
-import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../owned";
-import { pushToast } from "../toasts";
+import type { GraphVerificationProgress } from "../../ipc.gen";
+import { isMobilePlatform } from "../../nativeChrome";
+import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
+import { pushToast } from "../../toasts";
 
 const isCancellation = (error: unknown) => typeof error === "object" && error !== null && "kind" in error && error.kind === "cancelled";
 

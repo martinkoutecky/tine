@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
 import { ContextMenu } from "../actions/ContextMenu";
-import { CarryActions } from "./Page";
+import { CarryActions } from "../render/Page";
 import { closeSettings, openSettings, closeContextMenu, openPageContextMenu } from "../ui";
 import { resetStore, type FeedPage } from "../document";
 import { setDoc } from "../document/model";

@@ -8,7 +8,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, resetStore, setBlockProperty } from "../document";

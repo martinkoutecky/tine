@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { editingId } from "../editorController";
 import { setGraphMeta } from "../graphSession";
@@ -15,7 +15,7 @@ import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 // The windowing tests' observer: nothing is "near", so windows beyond the first stay unmounted shells.
 class WindowObserver {

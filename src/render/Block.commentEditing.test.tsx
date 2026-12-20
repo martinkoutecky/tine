@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { openCommentThread } from "../tests/commentEntry";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
-import { blockRegions, initParser } from "./parse";
+import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { node, resetStore } from "../document";
@@ -14,7 +14,7 @@ import { backend } from "../interface/backend";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { submitReply } from "../comments/commentActions";
 import type { BlockDto } from "../types";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 
 let dispose: (() => void) | undefined;
 beforeAll(async () => { await initParser(); installTouchMedia(); });

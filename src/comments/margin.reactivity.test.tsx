@@ -4,7 +4,7 @@
 // keystrokeScaling.guard). The scope's comment index owns this answer.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMemo, createRoot, getOwner } from "solid-js";
-import { initParser, blockRegions } from "../render/parse";
+import { initParser, blockRegions } from "../text/parse";
 import { resetStore, setRaw, insertEmptyChildBlock, indentBlock } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";

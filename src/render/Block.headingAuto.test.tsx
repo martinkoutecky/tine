@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { indentBlock, outdentBlock, pageByName, resetStore, setHeading } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";

@@ -1,10 +1,10 @@
 // Helpers to derive a block's *rendered* view from its raw text. Raw stays
 // authoritative (round-trip); these are computed projections.
 
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
 import { BUILTIN_HIDE, acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy, type PropFormat } from "../text";
-import { blockRegions, parseBlock, parserReady, type BlockRegions } from "./parse";
+import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
 import { inlineLabel } from "./inlineLabel";
 import {
   authored_body_json,

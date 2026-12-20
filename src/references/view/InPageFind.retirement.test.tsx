@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { InPageFind } from "./InPageFind";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
 import { resetPaneLayoutToSingle, paneRouter } from "../../navigation/panes";
 import { ensurePageLoaded, loadFeed, mainPages, node, resetStore, retireFeedPages } from "../../document";

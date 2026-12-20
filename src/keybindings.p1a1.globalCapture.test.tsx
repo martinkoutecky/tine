@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { editingId, startEditing } from "./editorController";
 import { installKeybindings } from "./actions/keybindings";
 import { setKeybindingsSuspended } from "./actions";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { clearSelection } from "./actions";
 import { loadSingle } from "./document/workingSet";

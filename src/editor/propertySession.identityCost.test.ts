@@ -2,7 +2,7 @@ import { beforeAll, afterEach, expect, it, vi } from "vitest";
 import { propertyEditorSession } from "../render/propertySession";
 import { clearSeededFacets, facetsFromDto, seedFacets } from "../render/facets";
 import { loadSingle, resetStore } from "../document/workingSet";
-import * as parser from "../render/parse";
+import * as parser from "../text/parse";
 import { blockExternalId, existingBlockId, resolveBlockRef } from "../document/edits/identity";
 import { blockRefCount } from "../references/blockRefCounts";
 import { readFileSync } from "node:fs";

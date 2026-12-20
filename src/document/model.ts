@@ -12,7 +12,7 @@ import { beginResultsChange } from "../queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 import { flushFacetOwners } from "../render/seededFacets";
 import { pageIdentityKey } from "../pageIdentity";
-import { blockRegions, initParser, parserReady, pasteIds } from "../render/parse";
+import { blockRegions, initParser, parserReady, pasteIds } from "../text/parse";
 
 export interface Node {
   id: string;

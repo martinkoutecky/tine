@@ -9,7 +9,7 @@ import { Toasts, Lightbox } from "./Toasts";
 import { ContextMenu, HelpPopup } from "../actions/views";
 import { DatePicker } from "./DatePicker";
 import { FormulaEditor } from "../editor/FormulaEditor";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../render/PageProps";
 import { ExportModal } from "../references";
 import { PdfExportDialog } from "../pdf";
 import { QueryExportDialog } from "../query/ui";

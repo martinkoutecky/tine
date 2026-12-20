@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mergeWithPrev, nextVisible, pageByName, prevVisible, resetStore, type OutlineScope } from "./document";
 import { doc, setDoc } from "./document/model";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 
 // GH #341: a navOnly display-list scope (ref/query/embed group) drives arrow
 // navigation through the RENDERED order while structural mutations stay on

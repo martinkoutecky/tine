@@ -95,7 +95,7 @@ function build({ dir, feature, maxBytes }) {
       `
 // Tine crash-recovery: rebuild a FRESH wasm instance from the retained compiled module,
 // bypassing the init()/initSync() \`wasm !== undefined\` early-return. Used by
-// src/render/parse.ts to recover from a parser trap (poisoned instance). Same-module
+// src/text/parse.ts to recover from a parser trap (poisoned instance). Same-module
 // scope gives it access to wasmModule / __wbg_get_imports / __wbg_finalize_init.
 // Every fresh instance starts a new generation: a class handle (pointer into one instance's
 // memory) belongs to the generation it was made in, and is refused afterwards.

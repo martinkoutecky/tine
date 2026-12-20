@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { backend } from "../interface/backend";
 import { applySidebarSession, setRightSidebar, rightSidebarOpen } from "../ui";
 import { installKeybindings } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 const cleanups: (() => void)[] = [];
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));

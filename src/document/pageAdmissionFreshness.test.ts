@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { PageDto, PageKind } from "../types";
 import { doc, pageByName } from "./model";
 import { ensurePageLoaded, loadFeed, loadRoutedPage, pinPageWhileDrafting, resetStore } from "./index";

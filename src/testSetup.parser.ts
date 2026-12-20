@@ -4,6 +4,6 @@ import { beforeAll } from "vitest";
 // main.tsx/capture.tsx. Exercise the parser door in every harness too.
 beforeAll(async () => {
   // Import after test modules register their wasm/init-failure mocks.
-  const { initParser } = await import("./render/parse");
+  const { initParser } = await import("./text/parse");
   await initParser();
 });

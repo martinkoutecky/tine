@@ -1,7 +1,7 @@
 // Compare two exact-byte graph manifests (`tine-graph-bytes`, written by the
 // backend's graph verifier). Pure; parsing is strict because the other device's
 // report is pasted text: unsafe paths, bad digests and duplicates are refused.
-export type { GraphVerificationReport } from "./ipc.gen";
+export type { GraphVerificationReport } from "../ipc.gen";
 
 export interface GraphVerificationFile {
   path: string;

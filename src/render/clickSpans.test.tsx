@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { clickBeyondRenderedEnd, editorProjection } from "./spans";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";

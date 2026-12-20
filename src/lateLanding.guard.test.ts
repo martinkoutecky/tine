@@ -34,10 +34,10 @@ const EXEMPT: Record<string, string> = {
   "src/i18n/preference.ts#setUiLanguage": "durable device-local write; a failure toasts and, if still the latest operation, re-reads the settings file",
   "src/prefs/themes/manager.ts#persist": "process-wide theme setting write reports failure",
   "src/prefs/themes/manager.ts#initThemePackages": "process-wide theme setting read has no graph owner",
-  "src/systemBars.ts#update": "device system-bar effect has no asynchronous UI landing",
-  "src/systemBars.ts#syncSystemBarAppearance": "device platform detection starts an app-lifetime appearance observer",
+  "src/prefs/systemBars.ts#update": "device system-bar effect has no asynchronous UI landing",
+  "src/prefs/systemBars.ts#syncSystemBarAppearance": "device platform detection starts an app-lifetime appearance observer",
   "src/update.ts#openReleases": "external link has no in-app result landing",
-  "src/tray.ts#persistTrayPreference": "device-local tray preference write then apply; writePreference owns rollback of a failed write and a failed apply toasts itself",
+  "src/prefs/tray.ts#persistTrayPreference": "device-local tray preference write then apply; writePreference owns rollback of a failed write and a failed apply toasts itself",
   "src/document/host/wiring.ts#hostPort.open": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.submit": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.move": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
@@ -77,10 +77,10 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/i18n/preference.ts#setUiLanguage": ["setAppString"],
   "src/prefs/themes/manager.ts#persist": ["setAppString"],
   "src/prefs/themes/manager.ts#initThemePackages": ["getAppString"],
-  "src/systemBars.ts#update": ["setSystemBarAppearance"],
-  "src/systemBars.ts#syncSystemBarAppearance": ["appPlatform", "appPlatform"],
+  "src/prefs/systemBars.ts#update": ["setSystemBarAppearance"],
+  "src/prefs/systemBars.ts#syncSystemBarAppearance": ["appPlatform", "appPlatform"],
   "src/update.ts#openReleases": ["openExternal"],
-  "src/tray.ts#persistTrayPreference": ["setAppBool", "trayApply"],
+  "src/prefs/tray.ts#persistTrayPreference": ["setAppBool", "trayApply"],
   "src/document/host/wiring.ts#hostPort.open": ["pageOpen"],
   "src/document/host/wiring.ts#hostPort.submit": ["pageSubmit"],
   "src/document/host/wiring.ts#hostPort.move": ["pageMove"],
@@ -101,7 +101,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
 // below pins that it really does start from graphOwner. `bindingOwner` is the
 // write-side owner (graph binding without the display epoch, R4) from src/owned.ts.
 const OWNERS = new Set(["graphOwner", "bindingOwner", "ownedWhen", "latestOwner", "revisionOwner", "focusedSurfaceOwner"]);
-// `withFileConsent` (src/fileConsent.ts, tine#985) takes its owner first and
+// `withFileConsent` (src/render/fileConsent.ts, tine#985) takes its owner first and
 // lands each of its two calls and its prompt through readOwned.
 const BOUNDARIES = new Set(["readOwned", "admitRead", "readOwnedResource", "writeOwned", "serializeOwned", "serializeDurable", "withFileConsent"]);
 const PREF_READERS = new Map([["readFileBool", "getAppBool"], ["readFileString", "getAppString"]]);
@@ -182,7 +182,7 @@ const OWNER_PARAM_HELPERS = new Set([
   "src/query/queryResultsCopy.ts#readSourcePage", // its caller passes graphOwner(current)
   "src/references/view/ExportModal.tsx#warmQueryMacros",
   "src/document/workingSet.ts#admitPageFile",
-  "src/journalFeedRead.ts#readJournalFeedWindow",
+  "src/render/journalFeedRead.ts#readJournalFeedWindow",
   "src/guide.ts#markGuideAnnounced",
   "src/query/queryTwin.ts#bothFamilies",
 ]);
@@ -374,7 +374,7 @@ function durableReadViolations(file: string, source: string): string[] {
 function assertLateLandings(file: string, source: string): void {
   const violations = lateLandingViolations(file, source);
   if (violations.length) throw new Error(
-    `I-20: awaited backend calls and .then/.catch/.finally continuations need an owned.ts boundary or an exact rule exemption; exemplar src/components/Page.tsx runJournalFeedRestart.\n${violations.join("\n")}`
+    `I-20: awaited backend calls and .then/.catch/.finally continuations need an owned.ts boundary or an exact rule exemption; exemplar src/render/Page.tsx runJournalFeedRestart.\n${violations.join("\n")}`
   );
 }
 
@@ -409,7 +409,7 @@ describe("I-20 owned backend completion syntax", () => {
     expect(durableReadViolations("src/planted.ts", "admitRead(graphOwner(), () => backend().getPage('A', 'page'), names, install)")).toHaveLength(0);
   });
   it("fails a planted old graph completion", () => {
-    expect(() => assertLateLandings("src/planted.ts", "async function stale() { const dto = await backend().getPage('P', 'page'); reloadPage(dto); }")).toThrow(/I-20.*exemplar src\/components\/Page\.tsx/s);
+    expect(() => assertLateLandings("src/planted.ts", "async function stale() { const dto = await backend().getPage('P', 'page'); reloadPage(dto); }")).toThrow(/I-20.*exemplar src\/render\/Page\.tsx/s);
   });
   it("finds multiline then, nested await and a backend alias", () => {
     expect(lateLandingViolations("src/planted.ts", "backend().getPage('a', 'page')\n .then((dto) => setPage(dto));")).toHaveLength(1);

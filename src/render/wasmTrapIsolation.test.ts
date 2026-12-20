@@ -6,7 +6,7 @@
 // Before the wrapper only parse_block_bundle_json / header_tokens_json recovered; ~20 doors,
 // including page_header_json, did not. Exemplar: src/render/parseReinstantiate.test.tsx.
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { editor_text_json, format_journal_date, last_panic, outline_apply_json, page_header_json, parse_block_json, search_query_json } from "./wasm/lsdoc_wasm.js";
 
 // lsdoc refuses a quote staircase deeper than 1024 with a deliberate panic (admit_block_source)

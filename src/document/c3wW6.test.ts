@@ -1,7 +1,7 @@
 // og c3w W6 (L13): three edit paths that could leave the working copy in a state
 // the save path will not persist as shown. Each case drives the real entry point.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
 import { doc } from "./model";

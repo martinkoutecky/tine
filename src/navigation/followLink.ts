@@ -12,7 +12,7 @@ import { msg } from "../i18n";
 import { nearestLink, type NearestLink } from "../actions/nearestLink";
 import { node as docNode, pageByName } from "../document";
 import { editingId } from "../editorController";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 import { open } from "./open";
 import { fromRow } from "../names";
 import { pushToast } from "../toasts";

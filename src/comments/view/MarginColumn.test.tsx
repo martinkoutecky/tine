@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createSignal, Show, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, endEdit, startEditing } from "../../editorController";
-import { blockRegions, initParser } from "../../render/parse";
+import { blockRegions, initParser } from "../../text/parse";
 import { node as docNode, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { pageByName } from "../../document/model";

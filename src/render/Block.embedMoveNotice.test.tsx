@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setToasts, toasts } from "../toasts";

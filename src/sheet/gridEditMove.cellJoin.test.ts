@@ -22,7 +22,7 @@ vi.mock("./gridNeighbour", async (importOriginal) => {
   return { ...actual, gridNeighbour: counted(actual.gridNeighbour), gridEntry: counted(actual.gridEntry) };
 });
 
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { isDirty, resetStore } from "../document";
 import { doc, setDoc, type Node as StoreNode } from "../document/model";
 import { editorKey } from "../actions/ctrlArrowAlias";

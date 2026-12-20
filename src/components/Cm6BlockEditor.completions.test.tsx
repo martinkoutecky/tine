@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { DatePicker } from "./DatePicker";
 import { backend } from "../interface/backend";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";

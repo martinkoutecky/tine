@@ -3,7 +3,7 @@
 // edit and the render still go through) but the user is told, with a sticky
 // error toast. Each test makes the wasm entry point throw and asserts the toast.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { setToasts, toasts } from "./toasts";
 
 const wasm = vi.hoisted(() => ({ fail: false }));

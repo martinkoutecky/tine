@@ -4,7 +4,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 // edited row is still the result it was opened on.
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
-import { initParser } from '../render/parse';
+import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';

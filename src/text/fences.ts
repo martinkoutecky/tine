@@ -5,10 +5,10 @@
  *  recognizes a fence opener or closer: closer length/character, trailing blank lines, and which
  *  openers count (a `- ```js` line does not) are lsdoc's and OG's. Costs one cached parse of the
  *  text, skipped when the text holds none of the fence delimiters. */
-import { blockRegions, parserReady } from "../render/parse";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
+import { blockRegions, parserReady } from "./parse";
+import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import { literalSpans } from "./inlineLiteral";
-import type { Format } from "../render/ast";
+import type { Format } from "./ast";
 
 export interface LiteralContainer {
   kind: "src" | "example" | "other";

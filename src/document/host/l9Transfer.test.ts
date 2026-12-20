@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { backend } from "../../interface/backend";
 import { beginPageHeaderEdit, finishPageHeaderEdit, flushAll, pageByName, resetStore, setRaw } from "..";
 import { doc } from "../model";

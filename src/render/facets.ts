@@ -12,10 +12,10 @@
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
 import { tags as namesTags } from "../names";
-import { parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "./parse";
+import { parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "../text/parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
-import type { Block, Format, Inline } from "./ast";
+import type { Block, Format, Inline } from "../text/ast";
 import { facetKey as keyOf, seededFacetsOf } from "./seededFacets";
 export { seedFacets, clearSeededFacets, seededFacetCount } from "./seededFacets";
 

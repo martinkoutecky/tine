@@ -1,11 +1,11 @@
 import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { formatForBlock, node, onPageRawChanged } from "./document";
 import { parseBody } from "./render/facets";
-import { isQuarantined, parserReady } from "./render/parse";
+import { isQuarantined, parserReady } from "./text/parse";
 import { isQueryMacroName } from "./text";
 import { inspectBeginQuery } from "./render/beginQuery";
 import { hasQueryMacroCandidate, queryItems } from "./render/queryItems";
-import type { Block, Format, Inline, ListItem } from "./render/ast";
+import type { Block, Format, Inline, ListItem } from "./text/ast";
 
 /** Parser-owned macro membership, including hosts whose outline window has
  * never mounted. O(block bytes), using the shared body parse cache. */

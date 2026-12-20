@@ -202,7 +202,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async setStartOfWeek() {},
     async openExternal(url, confirmedScheme) {
       const [{ initParser }, { verifyBrowserHandoff }] = await Promise.all([
-        import("../render/parse"),
+        import("../text/parse"),
         import("../names"),
       ]);
       await initParser();

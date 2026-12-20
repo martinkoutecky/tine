@@ -1,7 +1,7 @@
 // Line presentation of the shared Rust block-region door (I-12). No recognizers.
-import { blockRegions, parserReady } from "./parse";
+import { blockRegions, parserReady } from "../text/parse";
 import { utf8ByteToUtf16Offset } from "./spans";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 
 export function literalBlockOfLine(raw: string, format: Format = "md"): number[] {
   const lines = raw.split("\n");

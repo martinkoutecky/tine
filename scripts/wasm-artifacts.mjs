@@ -51,7 +51,7 @@ export const wasmArtifacts = [
   // Replacing hand-written introsort in PhysicalClaims/DayIndex with slice::sort_unstable_by measured 4,964,845 core bytes.
   // text unit 3 save_page and unified pair_lines measured 4,971,566 core bytes.
   // Text unit 3 on the merge: 4,974,200 core bytes (WSM: measured + 2,000).
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_976_200 },
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_976_200 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

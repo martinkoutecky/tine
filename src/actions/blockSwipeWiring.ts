@@ -8,7 +8,7 @@ import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./
 import { selectAtPosition, type RowPosition } from "./embedRowHost";
 import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "./editorCommandBridge";
 import { touchGestures } from "../inputCapability";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 import { openContextMenu } from "../ui";
 import { threadRootOf } from "../document";
 

@@ -1,6 +1,6 @@
 import { createMemo, ErrorBoundary, type JSX } from "solid-js";
 import { formatForBlock, node } from "../document";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 import { crumbLineLabel } from "./block";
 import { InlineText } from "./inline";
 

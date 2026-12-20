@@ -17,7 +17,7 @@ vi.mock("./editorController", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./editorController")>()), editingId: () => state.editing,
 }));
 import { currentPage as snapshot } from "./navigation/currentPage";
-import * as parser from "./render/parse";
+import * as parser from "./text/parse";
 import { doc, setDoc } from "./document/model";
 import { blockExternalId } from "./document";
 import { loadSingle, resetStore } from "./document/workingSet";

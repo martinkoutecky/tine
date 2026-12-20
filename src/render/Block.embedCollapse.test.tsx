@@ -3,7 +3,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { blockProperty, pageByName, resetStore, setCollapsed, undo } from "../document";
 import { hasSelection } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";

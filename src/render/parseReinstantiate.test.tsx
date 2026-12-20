@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser, parseBlock } from "./parse";
+import { initParser, parseBlock } from "../text/parse";
 import { __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 
 beforeAll(async () => {

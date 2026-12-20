@@ -24,12 +24,12 @@ export interface NearestLink {
   end: number;
 }
 
-import { parseBlock, blockRegions } from "../render/parse";
+import { parseBlock, blockRegions } from "../text/parse";
 import { nested_reference_ranges } from "../render/wasm/lsdoc_wasm.js";
 import { fileNameFormat, linkTargetName } from "../render/pageRefs";
 import { inlineLabel } from "../render/inlineLabel";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
-import type { Block, Inline, ListItem, Format } from "../render/ast";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import type { Block, Inline, ListItem, Format } from "../text/ast";
 import { localTarget } from "../names";
 
 const rank: Record<NearestLinkKind, number> = { page: 0, block: 1, tag: 2, url: 3 };

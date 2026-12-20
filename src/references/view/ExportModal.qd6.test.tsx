@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { closeExportModal, openExportModal, openExportNodesModal } from "../../ui";
 import { resetStore } from "../../document";
 import { setDoc } from "../../document/model";

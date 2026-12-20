@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { SheetTable, resetSheetRowVirtualizationForTests } from "./SheetTable";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
 beforeAll(initParser);
 afterEach(() => { vi.unstubAllGlobals(); resetNearObserverForTests(); resetStore(); document.body.innerHTML = ""; });

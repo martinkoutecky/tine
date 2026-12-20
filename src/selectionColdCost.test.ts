@@ -35,7 +35,7 @@ vi.mock("./document/tree", async original => {
     return result;
   } };
 });
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { clearSelection, extendSelectionTo, isSelected, moveSelection, selectBlock, selectedIds, topSelected } from "./actions";

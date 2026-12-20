@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { commandDefaults, installKeybindings, paletteCommands } from "../actions/keybindings";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { STYLE_KNOBS_KEY, initStyleKnobs, styleKnobValues } from "../prefs/styleKnobs";
 import { useEditorKind } from "../tests/editorKind";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "../ui";

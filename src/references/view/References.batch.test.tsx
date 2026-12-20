@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { noteSurfaceFocused, startEditing, endEdit } from "../../editorController";
 

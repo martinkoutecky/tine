@@ -8,7 +8,7 @@
 // test here fails naming the divergent surface.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cellSel } from "./actions";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";

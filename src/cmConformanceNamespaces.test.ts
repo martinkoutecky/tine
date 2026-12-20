@@ -63,7 +63,7 @@ const list = (keys: Iterable<string>) => `[${[...keys].sort().join(", ")}]`;
 
 async function runCase(c: Case): Promise<string[]> {
   backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
-  await (await import("./render/parse")).initParser();
+  await (await import("./text/parse")).initParser();
   const { GRAPH_CONFIG_DEFAULTS } = await import("./graphConfigDefaults.gen");
   (await import("./journal")).setJournalFormats(
     c.journalTitleFormat ?? GRAPH_CONFIG_DEFAULTS.journal_page_title_format,

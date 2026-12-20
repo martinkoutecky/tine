@@ -14,7 +14,7 @@ vi.mock("../assetCache", async (orig) => ({
 }));
 
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

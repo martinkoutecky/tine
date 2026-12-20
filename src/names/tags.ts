@@ -1,6 +1,6 @@
 import { tag_member_key, tag_members } from "../render/wasm/lsdoc_wasm.js";
-import { visibleTagsOf } from "../render/parse";
-import type { Block } from "../render/ast";
+import { visibleTagsOf } from "../text/parse";
+import type { Block } from "../text/ast";
 
 export interface TagMembers {
   readonly list: readonly string[];

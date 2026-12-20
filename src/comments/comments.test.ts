@@ -4,7 +4,7 @@ import {
   quoteSelectorFor, quoteSelectorOf, QUOTE_CONTEXT_MAX,
 } from "./comments";
 import { facetsOf } from "../render/facets";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 
 const sliceOf = (raw: string, anchor: ReturnType<typeof anchorQuote>) =>
   anchor.kind === "range" ? raw.slice(anchor.start, anchor.end) : anchor.kind;

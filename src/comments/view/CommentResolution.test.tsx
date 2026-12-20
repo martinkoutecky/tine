@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../../render/BlockView";
-import { initParser, blockRegions } from "../../render/parse";
+import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, resetStore, setRaw, undo, flushPage } from "../../document";
 import { createComment, submitReply, setThreadResolved } from "../commentActions";

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { acceptedPropertyLine, hideKeys, isEditablePropertyKey, pagePropertyEntries, splitProps } from "../text/properties";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { facetsOf } from "../render/facets";
 
 const FIXTURE = "crates/tine-core/tests/fixtures/editable-property-keys.txt";

@@ -15,7 +15,7 @@ import { backend } from "../interface/backend";
 import { openSelectedComment } from "./commentActions";
 import { commentAuthorName, resetCommentAuthorNameForTests } from "./commentIdentity";
 import { probeGraphGit, resetCommentNamePromptForTests, shouldAskCommentName, initCommentNamePrompt } from "./commentNamePrompt";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, setRaw } from "../document";

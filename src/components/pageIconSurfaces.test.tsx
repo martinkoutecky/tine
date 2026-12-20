@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import "../graph";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { resetStore, setPageProperty, setRaw } from "../document";
@@ -15,7 +15,7 @@ import { Sidebar } from "../navigation/Sidebar";
 import { RightSidebar } from "../navigation/RightSidebar";
 import { clearAssetBlobCache } from "../assetCache";
 import { refreshAsset } from "../assetCache";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { mainPaneRouter } from "../navigation/router";
 
 // GH #346: a page's `icon::` shows wherever OG shows it. OG (og-1.0.0

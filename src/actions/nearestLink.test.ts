@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { nearestLink } from "./nearestLink";
 import { setFileNameFormat } from "../render/pageRefs";
-import { parseBlock } from "../render/parse";
-import type { Block } from "../render/ast";
+import { parseBlock } from "../text/parse";
+import type { Block } from "../text/ast";
 
-vi.mock("../render/parse", async (importOriginal) => {
-  const orig = await importOriginal<typeof import("../render/parse")>();
+vi.mock("../text/parse", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("../text/parse")>();
   return {
     ...orig,
     parseBlock: vi.fn((...args: Parameters<typeof orig.parseBlock>) => orig.parseBlock(...args)),

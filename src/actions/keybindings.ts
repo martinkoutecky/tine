@@ -1,6 +1,6 @@
 import { fromRow } from "../names";
 import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "../ipc.gen";
-import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "../pageCollapse";
+import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "../seen/seenState";
 import { seenStepAvailable, stepSeenChange } from "../seen/stepper";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";

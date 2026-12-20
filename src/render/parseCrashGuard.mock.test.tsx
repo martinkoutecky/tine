@@ -23,7 +23,7 @@ vi.mock("./wasm/lsdoc_wasm.js", () => ({
   lsdoc_tag: wasmMock.tag,
 }));
 
-import { initParser, isQuarantined, parseBlock } from "./parse";
+import { initParser, isQuarantined, parseBlock } from "../text/parse";
 import { __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 
 beforeAll(async () => {

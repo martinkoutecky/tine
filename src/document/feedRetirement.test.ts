@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import * as workingSet from "./workingSet";
 import { doc, pageByName } from "./model";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { endEdit, startEditing } from "../editorController";
 import { selectBlock, clearSelection } from "../actions";
 import { tryFreezeGraphRewrite } from "./graphRewriteState";

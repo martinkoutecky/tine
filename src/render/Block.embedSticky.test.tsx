@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { loadFeed } from "../document/workingSet";
 import { resetStore, setCollapsed, setRaw } from "../document";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { changeStickyParents } from "../stickyParents";
 import { Block } from "./BlockView";
 import type { BlockDto, PageDto } from "../types";

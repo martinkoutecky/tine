@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { PUBLISHED_META_NAME } from "../interface/publishedBackend";
 import { invalidateBinding } from "../binding";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { ensureEmptyBlock, installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
 import { installKeybindings } from "../actions/keybindings";
@@ -22,8 +22,8 @@ import { editingId, editingOwner, activeSurface, endEdit, startEditing } from ".
 import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import type { RefGroup } from "../ipc.gen";
-import { TagPageTable, TagTableToggle } from "./Page";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { TagPageTable, TagTableToggle } from "../render/Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { ContextMenu } from "../actions/ContextMenu";
 import { openPageContextMenu } from "../ui";
 import { installDiskHost } from "../diskHost.test.support";
@@ -435,7 +435,7 @@ describe("Journals feed generation lifecycle", () => {
       await flushMicrotasks();
       expect(mounted.root.textContent).not.toContain("Journal feed read failed");
       expect(mounted.root.querySelector(".page-loading"),
-        "OG-09B: a superseded startup feed read must wait for the winning feed; exemplar PageView in src/components/Page.tsx"
+        "OG-09B: a superseded startup feed read must wait for the winning feed; exemplar PageView in src/render/Page.tsx"
       ).not.toBeNull();
       resolveSecond(feedResponse([journalDto("published")]));
       await newer;
@@ -471,7 +471,7 @@ describe("Journals feed generation lifecycle", () => {
       await newer;
       await vi.waitFor(() => expect(mounted.root.textContent).toContain("recovered"));
       expect(api,
-        "OG-09B: a visible Journals route must retry when its superseding owner disappears; exemplar PageView in src/components/Page.tsx"
+        "OG-09B: a visible Journals route must retry when its superseding owner disappears; exemplar PageView in src/render/Page.tsx"
       ).toHaveBeenCalledTimes(3);
       expect(mounted.root.textContent).not.toContain("Couldn't open this page");
     } finally {

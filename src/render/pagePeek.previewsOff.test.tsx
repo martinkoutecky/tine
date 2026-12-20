@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { ContextMenu } from "../actions/ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";

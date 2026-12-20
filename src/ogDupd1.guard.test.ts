@@ -24,17 +24,17 @@ describe("OG-DUPD1 parser ownership", () => {
   it("I-12: loaded collision and merge identity read accepted ids; imitate blockIdentity.ts existingBlockId", () => {
     const model = read("src/document/model.ts");
     expect(regexes(model), "I-12: loaded identities must use existingBlockId, never raw ID patterns").toEqual([]);
-    expect(callsImported("src/document/model.ts", "pasteIds", "src/render/parse"), "I-12: loaded identity claims come from pasteIds").toBe(true);
+    expect(callsImported("src/document/model.ts", "pasteIds", "src/text/parse"), "I-12: loaded identity claims come from pasteIds").toBe(true);
     expect(callsImported("src/document/edits/blocks.ts", "loadedHolders", "src/document/model"), "I-12: outline import asks the loaded holder index").toBe(true);
     expect(callsImported("src/document/edits/paste.ts", "loadedHolders", "src/document/model"), "I-12: paste asks the same loaded holder index").toBe(true);
     const blocks = read("src/document/edits/blocks.ts");
     expect(blocks).not.toMatch(/const idPresent|const idLine/);
-    expect(callsImported("src/blockIdentity.ts", "blockRegions", "src/render/parse"), "I-12: accepted ids come from the parser's blockRegions").toBe(true);
+    expect(callsImported("src/blockIdentity.ts", "blockRegions", "src/text/parse"), "I-12: accepted ids come from the parser's blockRegions").toBe(true);
   });
   it("I-12: caret link recognition belongs to parseBlock AST spans; imitate actions/nearestLink.ts", () => {
     const source = read("src/actions/nearestLink.ts");
     expect(regexes(source), "I-12: caret links/tags may not have a second lexical grammar").toEqual([]);
-    expect(callsImported("src/actions/nearestLink.ts", "parseBlock", "src/render/parse"), "I-12: caret links come from parseBlock").toBe(true);
+    expect(callsImported("src/actions/nearestLink.ts", "parseBlock", "src/text/parse"), "I-12: caret links come from parseBlock").toBe(true);
     expect(source).toContain("inline.span");
     expect(regexes("const scan = /#\\S+/g;")).toHaveLength(1);
   });

@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { createRoot, For } from "solid-js";
 import { CommentSurface } from "./CommentSurface";
 import { Block } from "../../render/BlockView";
-import { initParser, blockRegions } from "../../render/parse";
+import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, pageByName, resetStore, setRaw } from "../../document";
 import { backend } from "../../interface/backend";

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

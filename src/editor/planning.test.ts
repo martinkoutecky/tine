@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { normalizePlanning } from "./planning";
 
 // normalizePlanning gates on lsdoc (real Timestamp), so the wasm parser must be up.

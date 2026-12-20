@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { clearSelection, selectedIds } from "../actions";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { editorCommandTable, type EditorCommandTarget } from "./editorCommands";
 
 // The command table over a fake engine: each command's decision, seen only through

@@ -1,6 +1,6 @@
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter } from "../navigation/router";

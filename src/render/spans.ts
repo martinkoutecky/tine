@@ -1,5 +1,5 @@
 import type { TypoSeg } from "./typography";
-import type { Span, SpanMap } from "./ast";
+import type { Span, SpanMap } from "../text/ast";
 import { literalBodySpan } from "./renderedText";
 import { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, mountedEditor, utf16ToUtf8ByteOffset } from "./shown";
 export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset };

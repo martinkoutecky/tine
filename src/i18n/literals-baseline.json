@@ -25,7 +25,7 @@
 "src/actions/HelpShortcuts.tsx\tjsx-text\tresult\timage",
 "src/prefs/view/JournalFilenamePanel.tsx\ttoast\tapply\t{skippedMessage}",
 "src/references/view/Namespace.tsx\tjsx-text\tNamespaceMacro\t{{namespace {}}}",
-"src/components/Page.tsx\ttoast\tcommitRename\t{message}",
+"src/render/Page.tsx\ttoast\tcommitRename\t{message}",
 {"site":"src/query/PropertyType.tsx\tui-flow\tdeclarationValue\tlist of {}","reason":"Property declaration grammar written to the graph, never translated."},
 "src/sheet/SheetTable.tsx\ttoast\tcommitFieldRename\t{result.error}",
 "src/defenderHint.ts\ttoast\trun\t{text}",

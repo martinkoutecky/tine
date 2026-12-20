@@ -5,7 +5,7 @@
 //   vite-node scripts/sheet-export-cli.ts <inputs.json> <exports.json>
 // The clock is pinned to SOURCE_DATE_EPOCH when set, so the checked-in demo is reproducible.
 import fs from "node:fs";
-import { initParser } from "../src/render/parse";
+import { initParser } from "../src/text/parse";
 import { computeSheetExports, type SheetInput } from "../src/sheet/staticExport";
 
 const [inputsFile, exportsFile] = process.argv.slice(2);

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./render/inline";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
 import type { AssetChangedBatch } from "./ipc.gen";
 import { __assetCacheStatsForTests, assetVersion, clearAssetBlobCache, seedAssetBlob } from "./assetCache";

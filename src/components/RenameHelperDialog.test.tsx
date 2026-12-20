@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { renameOrMergePage } from "../graph";
 import { resetStore } from "../document";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { RenameHelperDialog } from "./RenameHelperDialog";
 import type { ContestedOffer, DayMoveOffer, PageRead } from "../types";
 

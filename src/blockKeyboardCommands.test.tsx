@@ -6,7 +6,7 @@ import { maybeEditorIn } from "./tests/editorDriver";
 // chord the user bound in Settings.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { loadFeed, pageByName, resetStore, undo } from "./document";

@@ -7,7 +7,7 @@ import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setCellSel } from "../sheet/selection";
 import { modalOpenIn } from "../actions/transientLayers";
 import { closeSettings, openSettings } from "../ui";

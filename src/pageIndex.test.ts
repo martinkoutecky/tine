@@ -22,7 +22,7 @@ const page = (name: string): PageEntry => ({
 });
 
 async function load() {
-  await (await import("./render/parse")).initParser();
+  await (await import("./text/parse")).initParser();
   const ui = await import("./graphSession");
   const index = await import("./pageIndex");
   const names = await import("./names");

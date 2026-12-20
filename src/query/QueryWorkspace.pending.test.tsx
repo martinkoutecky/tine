@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";

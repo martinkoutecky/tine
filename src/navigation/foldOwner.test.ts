@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { insertOutlineAfter, isDirty, node, resetStore } from "../document";
 import { writeCollapsed } from "../document/edits/properties";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { createPaneRouter } from "./router";
 
 beforeAll(() => initParser());

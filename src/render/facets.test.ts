@@ -9,7 +9,7 @@ import {
   stripPlanningLines,
 } from "./facets";
 import { inlineLabel } from "./inlineLabel";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 describe("facet cache (audit P2)", () => {
   it("never evicts seeded facets — a page far larger than the old 4096 cap is all hits", () => {

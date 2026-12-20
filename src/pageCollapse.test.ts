@@ -7,7 +7,7 @@ import { resetStore, undo, setCollapsedDeep, setCollapsedTrees } from "./documen
 import * as wiring from "./document/host/wiring";
 import { current } from "./navigation";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 
 beforeAll(() => initParser());
 

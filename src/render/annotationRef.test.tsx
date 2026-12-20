@@ -8,7 +8,7 @@ import type { PdfRoute } from "../navigation/routeTypes";
 import { setDoc } from "../document/model";
 import { AnnotationBody } from "./AnnotationBody";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdf/pdfOwnership";
 
 beforeAll(async () => {

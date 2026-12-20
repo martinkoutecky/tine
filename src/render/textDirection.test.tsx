@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection, isRtlContext } from "./textDirection";
 import { beyondFinalGlyph } from "./spans";
 

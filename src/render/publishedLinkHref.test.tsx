@@ -11,7 +11,7 @@ import { setToasts } from "../toasts";
 import { setAudioPlayer } from "../ui";
 import { AstBody } from "./body";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { renderSanitizedHtml } from "./rawHtml";
 
 const mode = vi.hoisted(() => ({ published: true, quickShare: false }));

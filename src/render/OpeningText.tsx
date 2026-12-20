@@ -1,5 +1,5 @@
 import { For, Match, Switch, createMemo, type JSX } from "solid-js";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 import { AstBody } from "./body";
 import { openingSegments } from "../text";
 import { QueryLocationContext } from "./queryLocation";

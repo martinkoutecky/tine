@@ -5,13 +5,13 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { endEdit } from "../editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageDto, PageRead } from "../types";
 import { BlockList } from "../render/BlockList";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 beforeAll(initParser);
 afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); vi.unstubAllGlobals(); resetStore(); resetNearObserverForTests(); document.body.innerHTML = ""; resetTabsToJournals(); });

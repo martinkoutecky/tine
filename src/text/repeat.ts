@@ -6,8 +6,8 @@
 import { leadingMarker, nextMarker, cycleMarker, setMarker, type Workflow } from "./marker";
 import { matchLeadingMarker, taskCheckboxState } from "../markers";
 import { applyMarkerTransition } from "../logbook";
-import { blockRegions, editBlock } from "../render/parse";
-import type { TimestampPoint } from "../render/ast";
+import { blockRegions, editBlock } from "./parse";
+import type { TimestampPoint } from "./ast";
 import type { Format } from "../types";
 
 import { journalClock, localCalendarDate } from "../journal";

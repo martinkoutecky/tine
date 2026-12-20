@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { loadSingle, resetStore } from "../document/workingSet";
 import { doc } from "../document/model";
 import { setSchedule, readSchedule } from "../document/edits/properties";

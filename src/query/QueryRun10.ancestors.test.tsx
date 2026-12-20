@@ -2,7 +2,7 @@
 // query surface refuse when results change while open. Fail-before: 2 of 4 failed on 175ba202d.
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
-import { initParser } from '../render/parse';
+import { initParser } from '../text/parse';
 import { resetStore, node } from '../document';
 import { doc, setDoc } from '../document/model';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';

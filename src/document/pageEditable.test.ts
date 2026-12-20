@@ -3,7 +3,7 @@
 // pageEditable; every write asks pageWritable.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createMemo, createRoot } from "solid-js";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { setGraphConfigProblem } from "../graphConfig";
 import { deletePage, pageEditable, propertyHomeEditable, resetStore, tryFreezeGraphRewrite } from "./index";

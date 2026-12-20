@@ -2,7 +2,7 @@ import { createRoot } from "solid-js";
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { createQuotedSourceRanges } from "./quoteHighlight";
 
 beforeAll(initParser);

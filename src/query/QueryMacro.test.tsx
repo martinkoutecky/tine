@@ -7,7 +7,7 @@ import { createSignal, type JSX } from "solid-js";
 import { Block, CollapseSurfaceContext } from "../render/BlockView";
 import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

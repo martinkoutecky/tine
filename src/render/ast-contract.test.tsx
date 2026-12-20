@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser, parseBlock } from "./parse";
-import type { Block, Inline, ListItem, Span, Url } from "./ast";
+import { initParser, parseBlock } from "../text/parse";
+import type { Block, Inline, ListItem, Span, Url } from "../text/ast";
 
-const DRIFT = "ADR 0015: lsdoc wire contract drift — update src/render/ast.ts + this fixture together";
+const DRIFT = "ADR 0015: lsdoc wire contract drift — update src/text/ast.ts + this fixture together";
 
 type BlockKind = Block["kind"];
 type InlineKind = Inline["k"];

@@ -4,7 +4,7 @@ import { pushToast } from "../toasts";
 import { msg } from "../i18n";
 import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
 import { captureShowSignal } from "../captureShow";
-import { withFileConsent } from "../fileConsent";
+import { withFileConsent } from "./fileConsent";
 import {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, linkScheme, refusedLinkScheme,
   rememberableLinkScheme, type AnchorDecision,

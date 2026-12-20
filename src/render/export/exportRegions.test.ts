@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import * as parser from "../parse";
+import * as parser from "../../text/parse";
 import { exportDepthProjection, exportPreviewTargets, type ExportNode } from "./index";
 import { exportHtml } from "./exportHtml";
 import { exportOpml } from "./exportOpml";

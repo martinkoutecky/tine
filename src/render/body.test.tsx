@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody, renderBlocks, estimateBodyReserve } from "./body";
-import { initParser, parseBlock } from "./parse";
-import * as parser from "./parse";
+import { initParser, parseBlock } from "../text/parse";
+import * as parser from "../text/parse";
 import { renderedBlocks } from "../lazyObserve";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

@@ -39,7 +39,7 @@ const DOM_CLASS = /^(HTML\w*Element|SVG\w*Element|Element|Node|Text|CharacterDat
 /** Process-wide or main-only uses: `<file> <key>` (or `<file> *` for a file that
  * never runs in a workspace window) → why the global realm is right. */
 const REALM_ALLOW: Record<string, string> = {
-  "src/systemBars.ts *":
+  "src/prefs/systemBars.ts *":
     "Android's native bars follow the main app background; its observer starts only on Android, where workspace windows do not exist.",
   "src/capture.tsx *":
     "The quick-capture window is its own webview with its own JS realm; it never hosts workspace windows.",
@@ -99,13 +99,13 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/navigation/outlineViewport.ts mainWindow.addEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
-  "src/print.ts mainWindow.document.querySelectorAll":
+  "src/pdf/print.ts mainWindow.document.querySelectorAll":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
-  "src/print.ts mainWindow.addEventListener":
+  "src/pdf/print.ts mainWindow.addEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
-  "src/print.ts mainWindow.removeEventListener":
+  "src/pdf/print.ts mainWindow.removeEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
-  "src/print.ts mainWindow.document.body":
+  "src/pdf/print.ts mainWindow.document.body":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
   "src/navigation/router.ts mainWindow.addEventListener":
     "Mobile history back (popstate) is installed only on iOS/Android, where main is the only window.",

@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { RightSidebar } from "../../navigation/RightSidebar";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../../document/model";
 import type { RefGroup } from "../../types";

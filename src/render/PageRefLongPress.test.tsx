@@ -3,7 +3,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { renderInlines } from "./inline";
 import { contextMenu, closeContextMenu } from "../ui";
 import { current } from "../navigation";

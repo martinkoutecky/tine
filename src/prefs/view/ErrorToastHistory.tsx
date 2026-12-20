@@ -1,13 +1,13 @@
-import { settingLabel, settingAttributes, settingDescription, settings } from "../prefs/settingsForm";
-import { msg, t } from "../i18n";
+import { settingLabel, settingAttributes, settingDescription, settings } from "../settingsForm";
+import { msg, t } from "../../i18n";
 // Settings → Help & diagnostics: the last error messages of this session,
 // newest first, each copyable. In memory only (src/errorToastHistory.ts); it is
 // not part of the diagnostic report because messages can name pages.
 import { For, Show, type JSX } from "solid-js";
-import { writeClipboardText } from "../actions";
-import { dbg } from "../debug";
-import { errorToastHistory } from "../errorToastHistory";
-import { pushToast } from "../toasts";
+import { writeClipboardText } from "../../actions";
+import { dbg } from "../../debug";
+import { errorToastHistory } from "../../errorToastHistory";
+import { pushToast } from "../../toasts";
 
 export function ErrorToastHistory(): JSX.Element {
   const copy = async (text: string) => {

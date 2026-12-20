@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg } from "../i18n";
 // Desktop system tray settings (GH #625). Three device-local preferences, stored
 // in tine-settings.json through the generic app_bool
 // door (like `native_window_frame` in nativeChrome.ts) so native startup can
@@ -6,10 +6,10 @@ import { msg } from "./i18n";
 // owns what they DO; this module only names the keys, the Settings note and
 // the persist-then-apply step. Absent on mobile: the native `tray_apply` reports
 // `supported: false` there and the Settings section renders nothing.
-import { filePref } from "./prefs";
-import { backend } from "./interface";
-import { pushToast } from "./toasts";
-import type { TrayStatus } from "./ipc.gen";
+import { filePref } from ".";
+import { backend } from "../interface";
+import { pushToast } from "../toasts";
+import type { TrayStatus } from "../ipc.gen";
 
 export const TRAY_SHOW = filePref("tray_show");
 export const TRAY_MINIMIZE = filePref("tray_minimize");

@@ -44,7 +44,7 @@ import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { openContextMenu } from "../ui";
 import { effectiveHeadingLevel } from "../render/facets";
-import { parserReady } from "../render/parse";
+import { parserReady } from "../text/parse";
 import { blockDirAttr } from "../render/textDirection";
 import "../components/cm6-editor.css";
 

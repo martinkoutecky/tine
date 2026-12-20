@@ -6,7 +6,7 @@
 // asserts the user-visible harm master's fix names: the refusal reported as
 // success, content landing in the second file, or a refresh silently dropped.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { appendFeed, appendToTodayJournal, ensurePageLoaded, loadFeed, pageByName, pinPageWhileDrafting, resetStore, restoreTodayJournalInFeed, setRaw } from "./index";
 import { publishOwnPage } from "./ownPublication.test.support";

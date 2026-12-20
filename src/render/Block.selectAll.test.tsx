@@ -8,7 +8,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing, editingId } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { hasSelection, selectedIds } from "../actions";
 import { doc } from "../document/model";

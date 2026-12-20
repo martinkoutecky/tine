@@ -6,7 +6,7 @@ import { node, resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { editorIn } from "../tests/editorDriver";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 let dispose: (() => void) | undefined;
 beforeAll(async () => {

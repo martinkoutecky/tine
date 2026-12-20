@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
 import { closeSettings, openSettings, settingsOpen } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";

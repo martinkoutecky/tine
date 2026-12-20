@@ -8,7 +8,7 @@ import { installDiskHost } from "../diskHost.test.support";
 import { templateToOutline } from "../editor/templateVars";
 import { setGraphMeta } from "../graphSession";
 import { msg } from "../i18n";
-import * as parser from "../render/parse";
+import * as parser from "../text/parse";
 import { BUILTIN_HIDE } from "../text";
 import type { Format, PageDto, PageRead } from "../types";
 import {

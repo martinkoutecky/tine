@@ -10,7 +10,7 @@ import { PdfViewer } from "./PdfViewer";
 import { KeyedPdfViewer } from "./KeyedPdfViewer";
 import { pdfHighlightSessionCount } from "./pdfHighlightState";
 import { InlineText } from "../../render/inline";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import * as panes from "../../navigation/panes";
 import { graphMeta, setGraphMeta } from "../../graphSession";
 

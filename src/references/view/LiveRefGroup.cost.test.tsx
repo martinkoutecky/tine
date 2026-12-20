@@ -6,7 +6,7 @@ import { ensurePageLoaded, resetStore } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import type { BlockDto, PageRead } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { QueryGroup } from "../../query/QueryGroup";

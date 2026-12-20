@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from "vitest";
 import { quoteEdnString, unquoteEdnString, splitTrailingMap, editEdnTitle, readEdnOptions } from "../render/edn";
 import { setJournalFormats } from "../journal";
 
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 beforeAll(initParser);
 
 describe("edn helpers", () => {

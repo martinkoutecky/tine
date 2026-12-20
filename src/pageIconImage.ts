@@ -1,8 +1,8 @@
 import { iconName } from "./names";
 import propertyName from "../crates/tine-core/src/page_icon_property.txt?raw";
-import { parserReady } from "./render/parse";
+import { parserReady } from "./text/parse";
 import { mime_from_path, page_file_format, parse_inline_json } from "./render/wasm/lsdoc_wasm";
-import type { Inline } from "./render/ast";
+import type { Inline } from "./text/ast";
 
 /** Shared with the store's icon index. Change this file's source policy once
  * to switch the property used by the title, menu, loaded and unloaded pages. */

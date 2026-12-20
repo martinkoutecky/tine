@@ -9,7 +9,7 @@ import {
   sheetConfig,
   sheetConfigFromRaw,
 } from "./config";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 // sheetConfigFromRaw reads properties through the one lsdoc-backed recognizer
 // (facetsOf), which needs the wasm parser initialized.

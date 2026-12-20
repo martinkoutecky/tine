@@ -18,7 +18,7 @@ vi.mock("../document", async (importOriginal) => {
 
 import { backend } from "../interface/backend";
 import { startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { isDirty, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

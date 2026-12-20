@@ -10,11 +10,11 @@
 // Authoring keys live here; the kernel owns the comment discriminator used by
 // both quoteSelectorOf and the editor's hidden-property projection.
 
-import { editBlock, editorText, parserReady, rawByteOfEditor } from "../render/parse";
+import { editBlock, editorText, parserReady, rawByteOfEditor } from "../text/parse";
 import { propertyKeyNorm } from "../propertyKey";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 import { comment_quote } from "../render/wasm/lsdoc_wasm.js";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { journalClock } from "../journal";
 
 export const COMMENT_QUOTE_KEY = "tine.quote";

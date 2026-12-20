@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { backend } from "../interface/backend";
 import { startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { toasts, setToasts } from "../toasts";

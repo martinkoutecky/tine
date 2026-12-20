@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { facetsOf } from "./facets";
 
 beforeAll(async () => { await initParser(); });

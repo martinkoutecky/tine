@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import * as parse from "../render/parse";
+import * as parse from "../text/parse";
 import { applyOutlineChange, outlineChange, type OutlineChange, type OutlineVerb } from "./kernel";
 import { doc } from "./model";
 import { loadFeed, resetStore } from "./workingSet";

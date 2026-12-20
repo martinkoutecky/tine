@@ -1,8 +1,8 @@
-import { askLinkScheme } from "./linkSchemePrompt";
-import { readOwned, type Owned, type Owner } from "./owned";
-import { FileConsentAsk, type FilePurpose } from "./fileConsentWire";
+import { askLinkScheme } from "../linkSchemePrompt";
+import { readOwned, type Owned, type Owner } from "../owned";
+import { FileConsentAsk, type FilePurpose } from "../fileConsentWire";
 
-export { FileConsentAsk, fileConsentAsk, type FileLinkCall, type FilePurpose } from "./fileConsentWire";
+export { FileConsentAsk, fileConsentAsk, type FileLinkCall, type FilePurpose } from "../fileConsentWire";
 
 /** The one consent driver for every `file:` gesture (note links, rendered
  * graph-relative links, outside PDFs). The first call carries `link`; an Ask

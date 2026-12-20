@@ -8,7 +8,7 @@ import { blockProperty, pageByName, readPageProperties, readPageProperty, resetS
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageProperties } from "../../render/block";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets, facetsOf } from "../../render/facets";
 import type { Format } from "../../types";
 

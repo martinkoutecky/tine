@@ -2,7 +2,7 @@
 // literal, so double-backtick code and Org `~code~` are protected as well as single-backtick code,
 // and a span still being typed stays protected until it closes (I-4, I-12).
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "./parse";
 import { typoTypeReplace } from "../render/typography";
 import { rangeInLiteral } from "./inlineLiteral";
 

@@ -9,7 +9,7 @@ writeFileSync(entry, `
 import { render } from "solid-js/web";
 import "./src/styles/theme.css";
 import "./src/styles/app.css";
-import { initParser } from "./src/render/parse";
+import { initParser } from "./src/text/parse";
 import { loadSingle } from "./src/document/workingSet";
 import { Block } from "./src/render";
 import { backend } from "./src/backend";

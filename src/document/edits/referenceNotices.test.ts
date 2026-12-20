@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { deleteBlock, loadFeed, mergeWithNext, mergeWithPrev, resetStore, setRaw, undo } from "..";
 import { deleteSelection, extendSelectionTo, selectBlock } from "../../actions";
 import { doc } from "../model";

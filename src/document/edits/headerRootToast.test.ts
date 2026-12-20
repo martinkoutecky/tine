@@ -4,7 +4,7 @@
 // silent. Every entry path that can hit it now says why with one plain info
 // toast, and the page stays exactly as it was: no change, no undo entry, no write.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../render/facets";
 import {
   beginPageHeaderEdit, canIndentBlock, indentBlock, insertOutlineBefore, isDirty, moveBlockFeed,

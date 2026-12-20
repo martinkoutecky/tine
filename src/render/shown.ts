@@ -1,8 +1,8 @@
 import { findUniqueBytes, isCalcLang, proveRuns, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
-import { utf8ToUtf16Cursor } from "./utf16Cursor";
-import type { Format, Span, SpanMap } from "./ast";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import type { Format, Span, SpanMap } from "../text/ast";
 
 const UTF8 = new TextEncoder();
 

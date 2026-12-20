@@ -1,7 +1,7 @@
 // GH #262: hierarchical Ctrl/Cmd+A expansion and Shift+Up subtree
 // completion. GH #941 makes every selected block a complete source subtree.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import {
   clearSeededFacets,
 } from "./render/facets";

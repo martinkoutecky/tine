@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { loadBrowserCore } from "./interface/browserCore";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 
 let core: Awaited<ReturnType<typeof loadBrowserCore>>;

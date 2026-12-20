@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { resetSheetRowVirtualizationForTests } from "./SheetTable";
 import { resetBoardCardVirtualizationForTests } from "./SheetBoard";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { setDoc } from "../document/model";

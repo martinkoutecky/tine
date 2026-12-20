@@ -12,14 +12,14 @@ import type { JSX } from "solid-js";
 // for trivial inline scripts. Properties honor the built-in render-hidden set but not the
 // user's `:block-hidden-properties` (graph state).
 
-import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "./parse";
+import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "../text/parse";
 import { calloutParts } from "./previewItems";
-import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "./expansionBudget";
+import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { typographic } from "./typography";
 import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
 import { isAnnotationProperties } from "./facets";
 import { formatMacroLiteral } from "../text";
-import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "./ast";
+import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "../text/ast";
 
 const UTF8 = new TextEncoder();
 
@@ -324,7 +324,7 @@ function latexInlineText(s: Extract<Inline, { k: "latex" }>, o: RenderedTextOpti
 }
 
 type Style = "strong" | "em" | "del" | "mark" | "u" | "sub" | "sup";
-const style: Record<import("./ast").EmphKind, Style> = { Bold: "strong", Italic: "em", Strike_through: "del", Highlight: "mark", Underline: "u" };
+const style: Record<import("../text/ast").EmphKind, Style> = { Bold: "strong", Italic: "em", Strike_through: "del", Highlight: "mark", Underline: "u" };
 type Group = "emphasis" | "subscript" | "superscript";
 export type Paint<C> = { [K in Exclude<Inline["k"], Group | "verbatim" | "hardbreak" | "code" | "break">]: (context: C, item: Extract<Inline, { k: K }>) => JSX.Element } & {
   literal(context: C, item: Extract<Inline, { k: "code" | "verbatim" }>): JSX.Element;

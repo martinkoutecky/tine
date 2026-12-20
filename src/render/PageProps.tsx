@@ -7,9 +7,9 @@ import {
   setBlockProperty, setPageProperty,
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
-import { literalBlockLine } from "../render/block";
-import { facetsOf } from "../render/facets";
-import { blockRegions } from "../render/parse";
+import { literalBlockLine } from "./block";
+import { facetsOf } from "./facets";
+import { blockRegions } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";

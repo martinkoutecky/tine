@@ -5,7 +5,7 @@ import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
 import { startEditing } from "./editorController";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { pageByName, resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { installFileDrop } from "./filedrop";

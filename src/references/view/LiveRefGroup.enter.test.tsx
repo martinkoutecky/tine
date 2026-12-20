@@ -9,7 +9,7 @@ import { bindTestHost, submittedPages } from "../../document/host/wiring.test.su
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { editingId, endEdit } from "../../editorController";
 import { createMembershipResource, groupsContainEdit } from "../../resultMembership";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { editorIn, editorsIn, maybeEditorIn } from "../../tests/editorDriver";
 import type { BlockDto, PageRead, RefGroup } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";

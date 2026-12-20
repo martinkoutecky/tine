@@ -1,5 +1,5 @@
 // Test-only transport for the browser core's inlined wasm (ADR 0081). The
-// generated `src/render/wasm-core/lsdoc_wasm_bytes.ts` is a 6 MB base64 string;
+// generated `src/interface/wasm-core/lsdoc_wasm_bytes.ts` is a 6 MB base64 string;
 // served through vitest's module server it is transformed, given an inline
 // source map and sent to every test file that loads the core, and that single
 // server thread then slows every other file. This plugin serves the module as a
@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const CORE_BYTES = fileURLToPath(new URL("../../src/render/wasm-core/lsdoc_wasm_bytes.ts", import.meta.url));
+const CORE_BYTES = fileURLToPath(new URL("../../src/interface/wasm-core/lsdoc_wasm_bytes.ts", import.meta.url));
 
 /** Read `export const <name> = "<value>";` from the generated module's text.
  * Inlined into the stub, which runs in the test environment (jsdom included). */

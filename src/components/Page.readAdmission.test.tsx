@@ -6,7 +6,7 @@ import { setGraphMeta } from "../graphSession";
 import { resetStore } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import type { JournalFeedPage, PageRead } from "../types";
 import { journalClock, journalTitle, localDayKey } from "../journal";
 import { invalidatePageRead } from "../document/readAdmission";

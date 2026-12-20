@@ -22,7 +22,7 @@ import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { journalTitle, journalClock, localDateFromDayKey, localDayKey } from "./journal";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { ingestShares, requestShareIngest } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
 import { nativeTineLinks } from "./nativeTineLinks";

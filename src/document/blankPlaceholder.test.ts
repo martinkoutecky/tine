@@ -5,7 +5,7 @@
 // the browser core, goes through the app's entry points and checks the bytes the
 // save writes.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { loadBrowserCore } from "../interface/browserCore";
 import { backend } from "../interface/backend";
 import { graphReads } from "../interface/graphForwards";

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { startEditing } from "../editorController";
 import { pluginManager } from "../plugins/manager";
 import type { PluginEffect } from "../plugins/protocol";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";

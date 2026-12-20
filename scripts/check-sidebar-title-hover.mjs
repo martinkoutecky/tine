@@ -13,7 +13,7 @@ import { Sidebar } from "/src/navigation/Sidebar.tsx";
 import { seedFavorites, setFavorites, setRecentPages } from "/src/ui.ts";
 import { backend } from "/src/interface/index.ts";
 import { refreshPageIndex } from "/src/pageIndex.ts";
-import { initParser } from "/src/render/parse.ts";
+import { initParser } from "/src/text/parse.ts";
 import "/src/styles/theme.css";
 import "/src/styles/app.css";
 import "/src/styles/favorites.css";

@@ -6,7 +6,7 @@ import {
   TRAY_SHOW,
   TRAY_START_MINIMIZED,
   trayNote,
-} from "./tray";
+} from "./prefs/tray";
 
 const root = path.resolve(import.meta.dirname, "..");
 const rust = fs.readFileSync(path.join(root, "src-tauri/src/tray.rs"), "utf8");

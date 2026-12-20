@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, endEdit } from "../editorController";
-import { blockRegions, initParser } from "./parse";
+import { blockRegions, initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";

@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "./parse";
 import {
   toggleWrap,
   insertLink,

@@ -5,7 +5,7 @@ import { openQueryResultsCopy, uniqueResultRoots } from "../query/queryResultsCo
 import { bumpGraphEpoch } from "../graphSession";
 import type { BlockDto, RefGroup } from "../types";
 import { adoptResults, captureResultsTicket, resultsSettled } from "../queryResultsEpoch";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { beginPageHeaderEdit, ensurePageLoaded, resetStore } from "../document";
 
 beforeAll(initParser);

@@ -4,7 +4,7 @@
 import { doc, formatForBlock, blockIsOpaqueSheetView, onBlockRawChanged } from "./model";
 import { isCommentBlock, COMMENT_DATE_KEY } from "../comments/comments";
 import { facetsOf } from "../render/facets";
-import { parserReady } from "../render/parse";
+import { parserReady } from "../text/parse";
 import type { Format } from "../types";
 import { createComputed, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";

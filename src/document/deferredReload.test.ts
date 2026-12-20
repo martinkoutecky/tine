@@ -5,7 +5,7 @@
 // page host (STEP3 §4.2, B-Q2): its disk change arrives as host mail, never as a
 // window re-read, and is installed with the editor kept on its block.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { clearHeldExternalChanges, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";

@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { ContextMenu } from "../actions/ContextMenu";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../render/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

@@ -13,7 +13,7 @@ import { backend } from "../interface/backend";
 import { commentRaw, replyRaw } from "./comments";
 import { createComment, submitReply } from "./commentActions";
 import { AUTHOR_TINTS, authorTint, commentAuthorName, isOwnAuthor, normalizeAuthorName, resetCommentAuthorNameForTests, initCommentIdentity } from "./commentIdentity";
-import { blockRegions, initParser, editBlock } from "../render/parse";
+import { blockRegions, initParser, editBlock } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, setBlockProperty, undo } from "../document";

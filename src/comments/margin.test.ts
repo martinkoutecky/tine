@@ -2,7 +2,7 @@
 // comment column — which blocks are drawn there, how threads stack, and where
 // the arrow keys lead when part of the outline sits beside it.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { initParser, blockRegions } from "../render/parse";
+import { initParser, blockRegions } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";

@@ -8,7 +8,7 @@ import { blockWritable } from "./properties";
 import { isConflicted, markDirty, settleWithWitness } from "../host/wiring";
 import { backend } from "../../interface";
 import { ensurePageLoaded } from "../workingSet";
-import { editBlock, type BlockIdentityFacts } from "../../render/parse";
+import { editBlock, type BlockIdentityFacts } from "../../text/parse";
 
 export { existingBlockId } from "../../blockIdentity";
 import { existingBlockId, isBlockRefUuid } from "../../blockIdentity";

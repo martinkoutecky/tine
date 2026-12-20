@@ -1,7 +1,7 @@
 import { afterEach, beforeAll } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { emptyPage, resetStore } from "../document";
 import type { BlockDto, PageDto } from "../types";
 import type { EditorDriver } from "./editorDriver";

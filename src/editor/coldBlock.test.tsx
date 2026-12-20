@@ -10,7 +10,7 @@ it("cold capture Block mounts before parser init and publishes identity when rea
   if (cm6EditorEnabled()) await (await import("./EditorGate")).preloadCm6Editor();
   const { ensurePageLoaded, resetStore } = await import("../document/workingSet");
   const { startEditing, endEdit } = await import("../editorController");
-  const { initParser, parserReady } = await import("../render/parse");
+  const { initParser, parserReady } = await import("../text/parse");
   expect(parserReady()).toBe(false);
   ensurePageLoaded({ name: "ColdCapture", title: "ColdCapture", kind: "page", pre_block: null,
     blocks: [{ id: "scratch", raw: "", collapsed: false, children: [] }] });

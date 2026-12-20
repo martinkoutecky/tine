@@ -30,7 +30,7 @@ import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { isPasteableUrl, wrapLink, type Edit } from "../text";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
-import { soleBlockMacro } from "../render/parse";
+import { soleBlockMacro } from "../text/parse";
 import { isAnnotationBlock } from "../render/annotation";
 import { embedHostSource } from "../actions/views";
 
