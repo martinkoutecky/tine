@@ -453,7 +453,7 @@ pub(crate) fn owner_flush_answer(
 #[tine_interface::command]
 pub(crate) fn owner_current_page_answer(
     id: u64,
-    page: crate::owner::window::CurrentPage,
+    page: tine_owner::wire::CurrentPage,
     binding_generation: u64,
     state: crate::state::GraphContext<'_>,
 ) -> Result<(), String> {

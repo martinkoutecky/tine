@@ -7,7 +7,7 @@ import { doc } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
 import { Block, CollapseSurfaceContext } from "./BlockView";
 import { clearResultFolds, resultView } from "../actions";
-import { createQueryFold } from "../components/macroFold";
+import { createQueryFold } from "../actions/views";
 import { createRoot } from "solid-js";
 
 const calls = vi.hoisted(() => vi.fn());

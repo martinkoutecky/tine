@@ -424,11 +424,17 @@ pub(crate) mod memory_owner_tests;
 #[cfg(test)]
 mod memory_replace_tests;
 mod name_publication;
+mod query_macros;
 mod query_request;
+
+/// Query-macro dialect hooks backed by `tine-query` for rename and `cm_check`.
+pub fn query_rename_macros() -> &'static dyn tine_names::rename::QueryMacros {
+    &query_macros::QueryRenameMacros
+}
 #[cfg(test)]
 mod subgraph_tests;
 pub(crate) use inventory::InventoryDelta;
-pub use inventory::{Inventory, InventoryEntry, InventoryScope};
+pub use inventory::{Inventory, InventoryScope};
 #[cfg(test)]
 mod legacy_request_tests;
 #[cfg(any(test, feature = "test-faults"))]
@@ -1019,7 +1025,15 @@ impl Store {
             return Err(failed(parent, std::io::Error::new(std::io::ErrorKind::InvalidInput,
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
-        let root = crate::path_identity::new_graph_root(parent, destination)?;
+        if tine_files::path_identity::is_windows_wsl_rootfs_parent(parent)
+            .map_err(|e| OpenError::Io(e.into()))?
+        {
+            return Err(failed(
+                parent,
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, "wsl-rootfs"),
+            ));
+        }
+        let root = parent.join(destination);
         let new_root = crate::model::write_target::checked_new_graph_root(parent, &root)
             .map_err(|error| failed(&root, error))?;
         match crate::model::create_graph_dir(&new_root) {
@@ -1563,6 +1577,7 @@ impl Store {
         }
         let mut counts = [(0, 0); 5];
         let format = self.graph.current_journal_format();
+        let journals_dir = self.graph.current_config().journals_dir.clone();
         let entry_len = |entry: &fs::DirEntry, ft: fs::FileType| -> Result<u64, StoreError> {
             Ok(if ft.is_file() {
                 entry.metadata().map_err(StoreError::from_io)?.len()
@@ -1580,7 +1595,13 @@ impl Store {
                 let entry = entry.map_err(StoreError::from_io)?;
                 let kind = entry.file_type().map_err(StoreError::from_io)?;
                 if !kind.is_dir() {
-                    let k = classify_legacy_trash_entry(&entry.path(), kind, &format, flat_recycle);
+                    let k = classify_legacy_trash_entry(
+                        &entry.path(),
+                        kind,
+                        &format,
+                        &journals_dir,
+                        flat_recycle,
+                    );
                     add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
                     continue;
                 }
@@ -1596,9 +1617,21 @@ impl Store {
                 for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
                     let child = child.map_err(StoreError::from_io)?;
                     let ft = child.file_type().map_err(StoreError::from_io)?;
-                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && !ft.is_dir() {
+                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && ft.is_dir() {
+                        // Never purged (review 29f8aaa92 F5): a folder may hold text.
                         (
-                            classify_legacy_trash_entry(&child.path(), ft, &format, false),
+                            TrashEntryKind::Other,
+                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
+                        )
+                    } else if typed == TrashEntryKind::Asset {
+                        (
+                            classify_legacy_trash_entry(
+                                &child.path(),
+                                ft,
+                                &format,
+                                &journals_dir,
+                                false,
+                            ),
                             entry_len(&child, ft)?,
                         )
                     } else {
@@ -1614,7 +1647,7 @@ impl Store {
         let asset_recovery = self
             .graph
             .assets_path()
-            .join(crate::asset_watch::ASSET_RECOVERY);
+            .join(tine_files::asset_watch::ASSET_RECOVERY);
         match fs::read_dir(asset_recovery) {
             Ok(entries) => {
                 for entry in entries {
@@ -1645,6 +1678,7 @@ impl Store {
         }
         let mut removed = (0, 0);
         let format = self.graph.current_journal_format();
+        let journals_dir = self.graph.current_config().journals_dir.clone();
         let fail = |r: (u64, u64)| move |e| (StoreError::from_io(e), r.0, r.1);
         for (trash_dir, flat_recycle) in trash_roots(&self.graph.root) {
             let trash = self
@@ -1669,9 +1703,15 @@ impl Store {
                         let asset = asset.map_err(fail(removed))?;
                         let asset_ft = asset.file_type().map_err(fail(removed))?;
                         let asset = path.below(asset.file_name());
-                        if !asset_ft.is_dir()
-                            && classify_legacy_trash_entry(&asset, asset_ft, &format, false)
-                                != TrashEntryKind::Asset
+                        // A folder in the bucket may hold text: never purged (review 29f8aaa92 F5).
+                        if asset_ft.is_dir()
+                            || classify_legacy_trash_entry(
+                                &asset,
+                                asset_ft,
+                                &format,
+                                &journals_dir,
+                                false,
+                            ) != TrashEntryKind::Asset
                         {
                             continue;
                         }
@@ -1681,8 +1721,13 @@ impl Store {
                         .map_err(fail(removed))?;
                         removed.0 += 1;
                     }
-                } else if classify_legacy_trash_entry(&path, ft, &format, flat_recycle)
-                    == TrashEntryKind::Asset
+                } else if classify_legacy_trash_entry(
+                    &path,
+                    ft,
+                    &format,
+                    &journals_dir,
+                    flat_recycle,
+                ) == TrashEntryKind::Asset
                 {
                     let bytes = entry.metadata().map_err(fail(removed))?.len();
                     crate::model::remove_graph_file(&path).map_err(fail(removed))?;
@@ -1875,7 +1920,7 @@ impl Store {
                 let name = entry.file_name();
                 let Some(name) = name.to_str() else {
                     if area == Area::Graph
-                        && !crate::file_kind::is_graph_text_path(Path::new(&name))
+                        && !tine_names::file_kind::is_graph_text_path(Path::new(&name))
                     {
                         continue;
                     }
@@ -2325,7 +2370,7 @@ impl FileRev {
     pub(crate) fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
         let mut file = File::open(path)?;
         #[cfg(feature = "test-faults")]
-        if crate::file_kind::is_graph_text_path(path) {
+        if tine_names::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::hash_read();
         }
         let mut hash = tine_base::hash::FNV1A64_OFFSET_BASIS;
@@ -2462,7 +2507,7 @@ pub enum IrAnswer {
     /// and report say why).
     ExplainEmpty(tine_query::ir::ExplainEmptyResult),
     /// This generation's registry.
-    Registry(Arc<tine_core::query::registry::Registry>),
+    Registry(Arc<tine_query::registry::Registry>),
 }
 
 /// Test oracle: answer shape of [`WholeGraph::query`].
@@ -2834,11 +2879,11 @@ impl WholeGraph {
             && !path
                 .split('/')
                 .any(|part| part.is_empty() || part == "." || part == "..")
-            && crate::file_kind::is_graph_text_path(Path::new(path))
+            && tine_names::file_kind::is_graph_text_path(Path::new(path))
             && Path::new(path)
                 .file_stem()
                 .and_then(|stem| stem.to_str())
-                .is_some_and(|stem| !tine_core::model::is_sync_conflict(stem));
+                .is_some_and(|stem| !tine_names::file_kind::is_sync_conflict(stem));
         if !valid_area || !valid_name {
             return Err(QueryError::InvalidTarget(id.as_str().to_owned()));
         }
@@ -2906,7 +2951,7 @@ impl WholeGraph {
         &self,
         request: IrRequest<'_>,
         cancel: &Cancel,
-    ) -> Result<Option<IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit> {
+    ) -> Result<Option<IrAnswer>, tine_query::statistics::StatisticsResourceLimit> {
         crate::query::exec::query_ir(&self.graph, request, &|| cancel.0.load(Ordering::Acquire))
     }
 
@@ -3461,14 +3506,14 @@ mod rev5_tests {
         assert_eq!(
             alias_rows
                 .iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, "TEAM/ALPHA"))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, "TEAM/ALPHA"))
                 .count(),
             2
         );
         assert_eq!(
             alias_rows
                 .iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, "Cafe\u{301}"))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, "Cafe\u{301}"))
                 .count(),
             2
         );
@@ -3487,7 +3532,7 @@ mod rev5_tests {
                 .graph
                 .page_aliases_with_owners()
                 .into_iter()
-                .filter(|(alias, _, _)| tine_core::refs::same_page(alias, name))
+                .filter(|(alias, _, _)| tine_names::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
             let resolved = view.resolve(&tine_names::persisted_page(name));
@@ -3501,7 +3546,7 @@ mod rev5_tests {
                 assert!(legacy.is_empty(), "lost alias for {name}");
             } else if resolved.is_existing() {
                 assert!(
-                    tine_core::refs::same_page(name, "Café")
+                    tine_names::refs::same_page(name, "Café")
                         || name == "Owner A"
                         || name == "Owner B",
                     "unexpected file for {name}"

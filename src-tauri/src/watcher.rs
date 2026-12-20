@@ -120,7 +120,7 @@ fn window_events(change: &Change) -> (Vec<GraphChange>, bool) {
         if id.as_str().starts_with("assets/") {
             continue; // the asset lane (`asset_event_payload`), never a page
         }
-        if tine_core::model::path_is_sync_conflict(Path::new(id.as_str())) {
+        if tine_names::file_kind::path_is_sync_conflict(Path::new(id.as_str())) {
             conflicts_dirty = true;
         }
     }

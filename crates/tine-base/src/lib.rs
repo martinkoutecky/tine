@@ -19,6 +19,25 @@ pub mod latency;
 pub mod macro_names;
 pub mod media_mime;
 pub mod persistent;
+pub mod property_key;
 pub mod search_fold;
 /// Pure policy of the browser module's panic hook (lsdoc-wasm).
 pub mod wasm_panic_report;
+
+/// Task-marker words recognized by the block reader, in query vocabulary order.
+pub const MARKERS: &[&str] = &[
+    "TODO",
+    "DOING",
+    "DONE",
+    "NOW",
+    "LATER",
+    "WAITING",
+    "WAIT",
+    "CANCELED",
+    "CANCELLED",
+    "STARTED",
+    "IN-PROGRESS",
+];
+
+/// Finished task markers omitted from the open-tasks query and carry-over.
+pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];

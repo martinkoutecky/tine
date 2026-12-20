@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { commandDefaults } from "../keybindings";
+import { commandDefaults } from "../actions/keybindings";
 import { setActiveLocale } from "./index";
 
 afterEach(() => setActiveLocale("en"));
@@ -10,7 +10,7 @@ afterEach(() => setActiveLocale("en"));
 // palette and Settings show it in the UI language and search its English too.
 describe("command labels", () => {
   it("are the message named after each command's id", () => {
-    const source = fs.readFileSync("src/keybindings.ts", "utf8");
+    const source = fs.readFileSync("src/actions/keybindings.ts", "utf8");
     const table = source.slice(source.indexOf("const COMMANDS: CommandDef[] = ["));
     const pairs = [...table.matchAll(/\bid:\s*"([^"]+)",[^{}]*?label:\s*msg\("([^"]+)"/g)];
     expect(pairs.length).toBeGreaterThan(80);

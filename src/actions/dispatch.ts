@@ -2,55 +2,158 @@
  * blank-space selection's keys, Escape's layers, pane select, Back and Forward, the cell and block selections' keys,
  * Select All, the rendered-selection handoff, the editor's own keys and the global command list), the paste route to
  * the sheet, and the pointer and focus listeners that retire a blank-space selection or remember an outline hit for
- * the next Select All. `installDispatch` registers them on every Tine window and returns their disposer. The handlers
- * of the layers above this module (the shell's drawer, focus mode, pane select and router, the sheet's keys and paste,
- * the editor's handoff) are handed in by the shell as a `DispatchShell`. */
-import { imeOwnsKey, shortcutKey } from "../shortcutKey";
+ * the next Select All. `installDispatch` registers them on every Tine window and returns their disposer. */
+import { imeOwnsKey, shortcutKey } from "./shortcutKey";
 import { isTauri } from "../backend";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { blockIsGridView, buildClipboardPayload } from "../document";
+import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder } from "../document";
 import { editingId, startEditing } from "../editorController";
-import { copyBlockOutline } from "../clipboard";
-import { cutBlocks } from "../cut";
-import { ctrlArrowAlias } from "../ctrlArrowAlias";
-import { documentOf, onEachWindow, selectionOf } from "../windowRealm";
-import { dismissTopTransient, modalOpenIn } from "../transientLayers";
+import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "../editor/renderedSelectionDelete";
+import { restoreDrawerFocus } from "../mobileDrawers";
+import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
+import { cellBlockId, containingGridCell, enterGridEdit, handleCellSelectionKey, handleSheetPasteEvent, openGridTarget } from "../sheet";
+import { dismissMobileDrawer, exitFocusMode, focusMode, openSwitcher } from "../ui";
+import { copyBlockOutline } from "./clipboard";
+import { cutBlocks } from "./cut";
+import { ctrlArrowAlias } from "./ctrlArrowAlias";
+import { documentOf, onEachWindow, queryAllWindows, selectionOf } from "../windowRealm";
+import { dismissTopTransient, modalOpenIn } from "./transientLayers";
 import { createOutlinePresses } from "./outlinePress";
-import { paneSel, rememberBlockSelectionForPaneReturn } from "./paneSelect";
+import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
-  topSelected, releaseBlankSelection } from "./selection";
+  topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId } from "./selection";
 import { cellSel } from "./cellSelection";
-import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isMac, isModifierKey,
+import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isKeybindingsSuspended, isMac, isModifierKey,
   isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
 
-/** What the shell hands the dispatcher: the handlers of the layers above src/actions, each called where the ladder
- * reaches it. */
-export interface DispatchShell {
-  swallowHeldHandoffRepeat(e: KeyboardEvent): boolean;
-  openRenderedSelectionInEditor(key: string): boolean;
-  dismissMobileDrawer(reason: "escape"): boolean;
-  restoreDrawerFocus(reason: "escape"): void;
-  handlePaneSelectKey(e: KeyboardEvent): boolean;
-  enterPaneSelectFromFocus(): void;
-  focusMode(): boolean;
-  exitFocusMode(): Promise<void>;
-  handleCellSelectionKey(e: KeyboardEvent): boolean;
-  handleSheetPasteEvent(e: ClipboardEvent): boolean;
-  editSelectedBlock(): boolean;
-  editSelectedGridChild(id: string, caret: "start" | "end"): boolean;
-  focusedGridSurface(gridId: string): string | null;
-  enterGridEdit(gridId: string, surface: string): boolean;
-  currentRouter(): { goBack(): void; goForward(): void; route(): { kind: string } };
+function focusedGridSurface(gridId: string): string | null {
+  const paneId = focusedPaneId(), expected = paneSurface(paneId);
+  if (typeof document === "undefined") return expected;
+  const esc = (value: string) =>
+    typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
+  const pane = queryAllWindows<HTMLElement>(`[data-pane-id="${esc(paneId)}"]`);
+  if (!pane) return expected;
+  const surfaces = new Set(
+    [...pane.querySelectorAll<HTMLElement>(`[data-sheet-grid-id="${esc(gridId)}"][data-sheet-surface-id]`)]
+      .map((grid) => grid.dataset.sheetSurfaceId)
+      .filter((surface): surface is string => !!surface)
+  );
+  return surfaces.size === 1 ? [...surfaces][0] : null;
 }
 
-// When true, the global dispatcher ignores all keys — used while the Settings
-// modal is recording a new binding so chords like "mod+k" get captured instead
-// of firing their command.
-let suspended = false;
-export function setKeybindingsSuspended(b: boolean) {
-  suspended = b;
+function editSelectedGridChild(id: string, caret: "start" | "end"): boolean {
+  const scope = selectionScope();
+  // A cell scope excludes its fixed host; an ordinary zoom includes its root.
+  if (!scope?.forceExpandedRoot || scope.roots.includes(scope.forceExpandedRoot)) return false;
+  const cell = containingGridCell(id, "");
+  if (!cell || cellBlockId(cell) !== scope.forceExpandedRoot) return false;
+  const surface = focusedGridSurface(cell.gridId);
+  if (surface === null) return false;
+  openGridTarget({ blockId: id, cell: { ...cell, surfaceId: surface }, caret });
+  return true;
+}
+
+export function editSelectedBlock(): boolean {
+  const id = singleSelectedId();
+  if (!id || !docNode(id)) return false;
+  if (editSelectedGridChild(id, "start")) return true;
+  clearSelection();
+  startEditing(id);
+  return true;
+}
+
+export function enterPaneSelectFromFocus(): void {
+  const ids = layoutPaneIds();
+  const focused = focusedPaneId();
+  enterPaneSelect(ids.includes(focused) ? focused : ids[0] ?? "main");
+}
+
+function firstVisibleBlockInFocusedPane(): string | null {
+  const currentRoute = currentRouter().route();
+  return currentRoute.kind === "page"
+    ? pageVisibleOrder(currentRoute.name)[0] ?? null
+    : visibleOrder()[0] ?? null;
+}
+
+function restoreBlockSelectionAfterPaneReturn(previous: string | null): void {
+  if (hasSelection()) return;
+  const target = previous && docNode(previous) ? previous : firstVisibleBlockInFocusedPane();
+  if (target) selectBlock(target, null, paneSurface(focusedPaneId()));
+}
+
+// Materialize a split at the selected seam/edge. Two flavors (Martin's Jul 8
+// ruling): Enter = a plain MIRROR split (the new pane keeps the duplicated
+// content, no dialog — the quick "same thing side by side"); typing = an
+// embryo split with the switcher prefilled with the typed char (the quick
+// "open/create THAT page in a new split"; embryo mode already hides commands).
+function materializePaneSelection(prefill: string | null): void {
+  const target = paneSel();
+  if (!target || target.kind === "pane") return;
+  const source = previousPaneSelectionTarget() ?? focusedPaneId();
+  const paneId =
+    target.kind === "seam"
+      ? splitPaneAtSeam(target.path, source)
+      : target.kind === "pane-edge"
+        ? // Split ONLY that pane, new pane on the chosen side.
+          splitPane(target.paneId, target.side === "left" || target.side === "right" ? "row" : "col", {
+            position: target.side === "left" || target.side === "top" ? "before" : "after",
+          })
+        : splitRootAtEdge(target.side, source);
+  if (!paneId) return;
+  exitPaneSelect();
+  if (prefill === null) focusPane(paneId); // mirror split — done
+  else openSwitcher({ mode: "embryo", paneId, prefill });
+}
+
+// Exported for src/navModel.contract.test.ts — the shared nav-model invariants
+// (ADR 0034) drive this handler and the sheet's handleCellSelectionKey with the
+// same key sequences.
+export function handlePaneSelectKey(e: KeyboardEvent): boolean {
+  const target = paneSel();
+  if (!target) return false;
+  if (commandFor(e, "window") === "go/search") {
+    if (target.kind !== "pane") {
+      materializePaneSelection("");
+      return true;
+    }
+    exitPaneSelect();
+    return false;
+  }
+  const intent = decodeNavIntent(e);
+  if (!intent) return false;
+  switch (intent.kind) {
+    case "extend":
+    case "step": {
+      const next = movePaneSelection(layoutRoot(), intent.dir);
+      if (next.kind === "pane") focusPane(next.paneId);
+      return true;
+    }
+    case "dismiss": {
+      const previous = takeBlockSelectionForPaneReturn();
+      exitPaneSelect();
+      restoreBlockSelectionAfterPaneReturn(previous);
+      return true;
+    }
+    case "activate":
+      if (target.kind === "pane") {
+        const previous = takeBlockSelectionForPaneReturn();
+        exitPaneSelect();
+        focusPane(target.paneId);
+        restoreBlockSelectionAfterPaneReturn(previous);
+      } else {
+        materializePaneSelection(null);
+      }
+      return true;
+    case "remove":
+      if (target.kind !== "pane") return false;
+      if (closePane(target.paneId)) enterPaneSelect(focusedPaneId());
+      return true;
+    case "overtype":
+      if (target.kind !== "pane") materializePaneSelection(intent.char);
+      return true;
+  }
 }
 
 function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
@@ -77,8 +180,7 @@ function writeSelectionToClipboard(cut: boolean, blank: object | null = null): v
 }
 
 // Keyboard handling while in block-selection mode (no editor focused).
-function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell, cmd: Claim | null): boolean {
-  const { editSelectedBlock, editSelectedGridChild, focusedGridSurface, enterGridEdit } = shell;
+function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
   const cmdId = cmd?.id ?? null;
   if (cmdId === "editor/edit-selected-block") return editSelectedBlock();
   if (e.key === "Escape") return clearSelection(), true;
@@ -115,10 +217,7 @@ function handleSelectionKey(e: KeyboardEvent, shell: DispatchShell, cmd: Claim |
 }
 
 /** Install the dispatcher on every Tine window over the ranked binding table installed in `keys.ts`. Returns a disposer. */
-export function installDispatch(shell: DispatchShell): () => void {
-  const { swallowHeldHandoffRepeat, openRenderedSelectionInEditor, dismissMobileDrawer, restoreDrawerFocus,
-    handlePaneSelectKey, enterPaneSelectFromFocus, focusMode, exitFocusMode, handleCellSelectionKey, handleSheetPasteEvent,
-    editSelectedBlock, currentRouter } = shell;
+export function installDispatch(): () => void {
   let seq: Chord[] = [];
   let seqTimer: ReturnType<typeof setTimeout> | null = null;
   const single: [Chord] = [{ mod: false, ctrl: false, shift: false, alt: false, meta: false, key: "" }];
@@ -152,6 +251,7 @@ export function installDispatch(shell: DispatchShell): () => void {
     const blankClipboard = modKey === "c" || modKey === "x";
     const blankDelete = (e.key === "Delete" || e.key === "Backspace")
       && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
+    const suspended = isKeybindingsSuspended();
     if (blank && (editing || suspended || !(modKey === "a" || blankClipboard || blankDelete))) clearSelection();
     // Native buttons own activation even when a block selection is still present (GH #879).
     if ((e.key === "Enter" || e.key === " ") && !e.ctrlKey && !e.metaKey && !e.altKey
@@ -278,7 +378,7 @@ export function installDispatch(shell: DispatchShell): () => void {
     }
 
     // Block-selection mode keys (no editor focused).
-    if (selectionKeys && hasSelection() && handleSelectionKey(e, shell, typeof one === "object" ? one : null)) {
+    if (selectionKeys && hasSelection() && handleSelectionKey(e, typeof one === "object" ? one : null)) {
       e.preventDefault(); resetSeq(); return;
     }
 

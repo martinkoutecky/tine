@@ -26,11 +26,12 @@ pub mod line_endings;
 pub mod logbook;
 pub mod org;
 mod outline;
+pub mod property_value_code;
+pub use outline::{paste_outline, PasteNode};
 pub mod page_filename;
 pub mod page_header;
 pub mod page_preamble;
 pub mod page_properties;
-pub mod page_property_edit;
 pub mod parse_depth;
 pub mod property_keys;
 pub mod property_refs;
@@ -48,24 +49,6 @@ pub use block_id::BlockId;
 pub use doc::{DocBlock, Document};
 
 use std::ops::Range;
-
-/// Task-marker words recognized by the block reader, in query vocabulary order.
-pub const MARKERS: &[&str] = &[
-    "TODO",
-    "DOING",
-    "DONE",
-    "NOW",
-    "LATER",
-    "WAITING",
-    "WAIT",
-    "CANCELED",
-    "CANCELLED",
-    "STARTED",
-    "IN-PROGRESS",
-];
-
-/// Finished task markers omitted from the open-tasks query and carry-over.
-pub const DONE_MARKERS: &[&str] = &["DONE", "CANCELED", "CANCELLED"];
 
 /// Which outline grammar the page is read with.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

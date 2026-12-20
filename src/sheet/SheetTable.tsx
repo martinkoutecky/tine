@@ -1,5 +1,4 @@
-import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, focusOnMount, primaryPress, sheetControlAt, takeTextPress, type CellSel, type SheetCellCtx } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
@@ -8,15 +7,15 @@ import { formulaReferenceNames } from "./boardColumns";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
-import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
+import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../query/queryResultIdentity";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "./context";
+import { SheetCellContext } from "./context";
 import {
   handleCellSelectionKey,
   clearSelectedSheetInstance,
@@ -25,7 +24,6 @@ import {
   rebaseSelectedRange,
   setCellSel,
   startCellEditing,
-  type CellSel,
 } from "./selection";
 import { beginCellPointerSelection, sheetGridIdFromEventTarget } from "./pointerSelection";
 import {
@@ -57,7 +55,8 @@ import { openActionContextMenu, openDatePicker, openFormulaEditor, openSheetCont
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "../render";
+import { Editor } from "../editor/ClassicBlockEditor";
+import { SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";

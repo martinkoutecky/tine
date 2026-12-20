@@ -4,7 +4,7 @@ import { initParser } from "../render/parse";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter } from "../navigation/router";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
 import type { ResolvedWire } from "../ipc.gen";
 import type { Query } from "./queryIr";
@@ -12,7 +12,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 import {
   QueryWorkspace,
   materializeQueryWorkspace,
@@ -26,7 +26,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
 import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../navigation/panes";
-import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../navSettings";
+import { resetQueryTextOpenForTests, resetSearchResultsOpenInThisTabForTests } from "../prefs/navSettings";
 import { setActiveLocale } from "../i18n";
 import { current as currentRouter } from "../navigation";
 

@@ -1,11 +1,10 @@
-import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected, dropSelection, setDragSelectionSuppressed } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected, dropSelection, focusOnMount, registerTransientLayer, setDragSelectionSuppressed, type CellSel, type SheetCellCtx } from "../actions";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
 import { displayLimitThrough, sheetCellMenu } from "./interactions";
 import { clearOnBindingInvalidated } from "../binding";
-import { resultWriteTarget } from "../components/queryResultIdentity";
+import { resultWriteTarget } from "../query/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode } from "../document";
@@ -13,7 +12,7 @@ import { facetsOf } from "../render/facets";
 import { InlineText } from "../render";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "./context";
+import { SheetCellContext } from "./context";
 import {
   addEmptyTagColumn,
   clearSelectedSheetInstance,
@@ -25,7 +24,6 @@ import {
   rebaseSelectedRange,
   setCellSel,
   startCellEditing,
-  type CellSel,
 } from "./selection";
 import {
   cycleField,
@@ -47,11 +45,11 @@ import { openDatePicker, openSheetContextMenu, workflow } from "../ui";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "../render";
+import { Editor } from "../editor/ClassicBlockEditor";
+import { SurfaceContext } from "../render";
 import { authoredBlockLine } from "../render/block";
 import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
-import { registerTransientLayer } from "../transientLayers";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";
 interface RowRecord extends FormulaEvalRow {}

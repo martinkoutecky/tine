@@ -11,7 +11,7 @@ vi.mock("../owned", async (original) => ({
   ...(await original<typeof import("../owned")>()),
   graphOwner: () => { throw new Error("owner lookup failed"); },
 }));
-import { PageConflictResolution } from "../render/ConflictResolution";
+import { PageConflictResolution } from "./ConflictResolution";
 
 const conflict: ConflictObject = {
   id: "markers:pages/Merged.md",

@@ -1,5 +1,4 @@
-import { settingLabel, settingAttributes, settingDescription } from "../../components/settingsField";
-import { settings } from "../../components/settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription, settings } from "../../prefs/settingsForm";
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { filePref, readFileString } from "../../prefs";
 import { backend } from "../../backend";

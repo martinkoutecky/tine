@@ -68,10 +68,11 @@ pub struct Member {
 /// (the macro-disabled one) when the value holds `{{`, and for
 /// [`Grammar::Linkable`] one bounded document parse. No I/O.
 pub fn members(value: &str, is_org: bool, grammar: Grammar) -> Vec<Member> {
-    let reading = read(value, is_org, grammar);
-    match reading.string {
-        true => Vec::new(),
-        false => reading.members,
+    let r = read(value, is_org, grammar);
+    if r.string {
+        Vec::new()
+    } else {
+        r.members
     }
 }
 
@@ -93,6 +94,10 @@ pub struct Reading {
     pub nodes: Vec<Inline>,
     /// The trimmed value's offset in `value`: node spans start here.
     pub lead: usize,
+    /// The macro-disabled parse (`lsdoc::property_references`) when `value`
+    /// contained `{{` under a non-literal grammar, reused by rename targets so
+    /// macro arguments are never parsed twice.
+    pub(crate) skipped: Option<Vec<Inline>>,
 }
 
 /// [`members`] and the parse behind them. Costs as [`members`].
@@ -106,6 +111,7 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
             string: false,
             nodes: Vec::new(),
             lead,
+            skipped: None,
         };
     }
     use crate::bound::{parse_inline_bounded, parse_property_references_bounded};
@@ -144,6 +150,7 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
         string,
         nodes,
         lead,
+        skipped,
     }
 }
 
@@ -181,27 +188,21 @@ pub fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
 /// O(nodes + members + M log M) for M macros (the walk visits nested levels
 /// out of order; macros never overlap, so one cursor serves).
 fn place_in_macros(nodes: &[Inline], out: &mut [Member]) {
-    let (mut macros, mut stack) = (Vec::new(), vec![nodes]);
-    while let Some(level) = stack.pop() {
-        for node in level {
-            match node {
-                Inline::Macro {
-                    name,
-                    span: Some(s),
-                    ..
-                } if name.eq_ignore_ascii_case("embed") => macros.push(Within::Embed(s.0..s.1)),
-                Inline::Macro { span: Some(s), .. } => macros.push(Within::Macro(s.0..s.1)),
-                Inline::Emphasis { children, .. }
-                | Inline::Subscript { children, .. }
-                | Inline::Superscript { children, .. }
-                | Inline::Tag { children, .. }
-                | Inline::Link {
-                    label: children, ..
-                } => stack.push(children),
-                _ => {}
-            }
+    let mut macros = Vec::new();
+    crate::render::visit_inlines(nodes, |node| {
+        if let Inline::Macro {
+            name,
+            span: Some(s),
+            ..
+        } = node
+        {
+            macros.push(if name.eq_ignore_ascii_case("embed") {
+                Within::Embed(s.0..s.1)
+            } else {
+                Within::Macro(s.0..s.1)
+            });
         }
-    }
+    });
     let range = |w: &Within| match w {
         Within::Embed(r) | Within::Macro(r) => r.clone(),
         Within::Value => 0..0,
@@ -226,11 +227,11 @@ struct Read<'a> {
 }
 
 impl Read<'_> {
-    /// The reference members among top-level `nodes`, in source order.
     fn references(&self, nodes: &[Inline], out: &mut Vec<Member>) {
-        let found = nodes.iter().filter_map(|node| self.reference(node, false));
         out.extend(
-            found
+            nodes
+                .iter()
+                .filter_map(|n| self.top_reference(n))
                 .filter(|r| !r.0.is_empty())
                 .map(|(name, token, run, kind)| Member {
                     name,
@@ -242,70 +243,67 @@ impl Read<'_> {
         );
     }
 
-    /// OG `get-ref-from-ast` on one top-level node: a page link (no asset or
-    /// drawing, `ast-link?`), a nested link, or a tag named by its first
-    /// child. Returns (trimmed name, token, run, kind).
-    fn reference(
-        &self,
-        node: &Inline,
-        tag_child: bool,
-    ) -> Option<(String, Range<usize>, Option<Range<usize>>, Kind)> {
+    fn slot(&self, node: &Inline) -> Option<(String, Range<usize>, Option<Range<usize>>, Kind)> {
         let token = |span: &Option<lsdoc::ast::Span>| {
             span.as_ref()
                 .map(|s| s.0..s.1)
                 .filter(|r| r.start <= r.end && r.end <= self.text.len())
         };
         match node {
-            // A tag's first child is read by `get-ref-from-ast` without the
-            // `ast-link?` filter, so a Search target names it as well.
+            Inline::Link {
+                url: Url::PageRef { v } | Url::Search { v },
+                span,
+                ..
+            } => {
+                let t = token(span)?;
+                let run = page_link_run(&self.text[t.clone()], self.org)
+                    .map(|r| t.start + r.start..t.start + r.end);
+                Some((v.trim().to_owned(), t, run, Kind::Link))
+            }
+            Inline::NestedLink { content, span } => {
+                let t = token(span)?;
+                let name = content.strip_prefix("[[")?.strip_suffix("]]")?;
+                let n = &self.text[t.clone()];
+                let run = (n.starts_with("[[") && n.ends_with("]]") && n.len() >= 4)
+                    .then(|| t.start + 2..t.end - 2);
+                Some((name.trim().to_owned(), t, run, Kind::NestedLink))
+            }
+            _ => None,
+        }
+    }
+
+    /// OG `get-ref-from-ast` on one top-level node (no `tag_child` recursion).
+    fn top_reference(
+        &self,
+        node: &Inline,
+    ) -> Option<(String, Range<usize>, Option<Range<usize>>, Kind)> {
+        match node {
             Inline::Link {
                 url: Url::PageRef { v },
-                span,
                 ..
-            }
-            | Inline::Link {
-                url: Url::Search { v },
-                span,
-                ..
-            } if tag_child
-                || matches!(
-                    node,
-                    Inline::Link {
-                        url: Url::PageRef { .. },
-                        ..
-                    }
-                ) && !crate::block_regions::local_asset_target(v) =>
-            {
-                let token = token(span)?;
-                let run = page_link_run(&self.text[token.clone()], self.org)
-                    .map(|r| token.start + r.start..token.start + r.end);
-                Some((v.trim().to_owned(), token, run, Kind::Link))
-            }
-            // `page-ref/get-page-name`: the text between the outermost brackets.
-            Inline::NestedLink { content, span } => {
-                let token = token(span)?;
-                let name = content.strip_prefix("[[")?.strip_suffix("]]")?;
-                let node = &self.text[token.clone()];
-                let run = (node.starts_with("[[") && node.ends_with("]]") && node.len() >= 4)
-                    .then(|| token.start + 2..token.end - 2);
-                Some((name.trim().to_owned(), token, run, Kind::NestedLink))
-            }
+            } if !crate::block_regions::local_asset_target(v) => self.slot(node),
+            Inline::NestedLink { .. } => self.slot(node),
             Inline::Tag { children, span } => {
-                let token = token(span)?;
+                let t = span
+                    .as_ref()
+                    .map(|s| s.0..s.1)
+                    .filter(|r| r.start <= r.end && r.end <= self.text.len())?;
                 let (name, run) = match children.first()? {
                     Inline::Plain { text, .. } => {
-                        let at = token.start + 1;
-                        let run = self.text[at..]
-                            .starts_with(text.as_str())
-                            .then(|| at..at + text.len());
-                        (text.trim().to_owned(), run)
+                        let at = t.start + 1;
+                        (
+                            text.trim().to_owned(),
+                            self.text[at..]
+                                .starts_with(text.as_str())
+                                .then(|| at..at + text.len()),
+                        )
                     }
                     child => {
-                        let (name, _, run, _) = self.reference(child, true)?;
+                        let (name, _, run, _) = self.slot(child)?;
                         (name, run)
                     }
                 };
-                Some((name, token, run, Kind::Tag))
+                Some((name, t, run, Kind::Tag))
             }
             _ => None,
         }
@@ -417,6 +415,42 @@ impl<'a> PlainSource<'a> {
         };
         Some(from..end_of(range.end - 1)?)
     }
+}
+
+/// How OG reads the value of `key` (`text.cljs` `parse-property`).
+pub(crate) fn property_grammar(key: &str, config: &tine_config::ParseConfig) -> Grammar {
+    let key = tine_base::property_key::fold_property_key(key);
+    if crate::property_keys::reference_parsing_suppressed(&key, config) {
+        Grammar::Literal
+    } else if crate::property_keys::separated_by_commas(&key, config) {
+        Grammar::Linkable
+    } else {
+        Grammar::Parsed
+    }
+}
+
+/// The page references and (for comma-configured keys) plain comma segments of
+/// one trimmed property value under `key`. Returns empty vectors when
+/// reference parsing is suppressed for `key`.
+pub fn property_members(
+    key: &str,
+    trimmed: &str,
+    is_org: bool,
+    config: &tine_config::ParseConfig,
+) -> (Vec<String>, Vec<String>) {
+    let grammar = property_grammar(key, config);
+    if grammar == Grammar::Literal {
+        return (Vec::new(), Vec::new());
+    }
+    let (mut refs, mut segments) = (Vec::new(), Vec::new());
+    for m in members(trimmed, is_org, grammar) {
+        if m.kind == Kind::Plain {
+            segments.push(m.name);
+        } else {
+            refs.push(m.name);
+        }
+    }
+    (refs, segments)
 }
 
 #[cfg(test)]

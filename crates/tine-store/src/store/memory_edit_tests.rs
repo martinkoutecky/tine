@@ -2,7 +2,7 @@
 //! identity, refuse what the desktop refuses, diagnose the config as a fresh
 //! open does, hold what a fresh open holds, and are opt-in.
 use super::memory_replace_tests::{apply, assert_opens_alike, graph_files, open, Files};
-use crate::model::file_source::{Content, FileSource, Files as Tree, MEMORY_ROOT};
+use crate::model::memory_graph::{Content, FileSource, Files as Tree, MEMORY_ROOT};
 use crate::{PageRefusal, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;

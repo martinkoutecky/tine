@@ -14,7 +14,6 @@
 //! `want` is the output text, or `{"err": message}`.
 use serde_json::Value;
 use tine_text::block_regions::{self, Edit};
-use tine_text::page_property_edit;
 
 /// The edit's output, its refusal, or `{"panic": true}` (a panic counts as a
 /// wrong row instead of ending the table).
@@ -29,9 +28,8 @@ fn run(writer: &str, org: bool, raw: &str, key: &str, value: Option<&str>) -> Va
                 exact: false,
             },
         ),
-        "page" => {
-            page_property_edit::set(&[raw.to_string()], org, key, value).map(|v| v.join("\u{1}"))
-        }
+        "page" => block_regions::set_page_properties(&[raw.to_string()], org, key, value)
+            .map(|v| v.join("\u{1}")),
         other => panic!("unknown writer {other}"),
     };
     match std::panic::catch_unwind(edit) {

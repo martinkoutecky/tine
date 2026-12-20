@@ -9,12 +9,12 @@ import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";
 import { startEditing, endEdit, editingId } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
-import { focusedEditorCommandBridge } from "../editorCommandBridge";
+import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
 import { closeDatePicker, datePicker } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { setGraphMeta } from "../graphSession";
 import type { CompletionPageEntry } from "../ipc.gen";
-import { isAnnotationBlock } from "../editor/annotation";
+import { isAnnotationBlock } from "../render/annotation";
 
 let dispose: (() => void) | undefined;
 beforeAll(() => initParser());

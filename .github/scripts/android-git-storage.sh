@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the page host's save cases (tine-store, GH #811) and the app crate's
+# Runs the page host's save cases (tine-store and tine-pagehost, GH #811) and the app crate's
 # git tests on a booted emulator (ci.yml, android-git-storage): first with the
 # graph on shared storage, then the autocommit and seen suites on app-private
 # storage. Each run must print its
@@ -9,7 +9,7 @@ set -euo pipefail
 
 bin="$1"
 store_bin="$2"
-store_lib_bin="$3"
+pagehost_lib_bin="$3"
 owner_lib_bin="$4"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out="$repo_root/artifacts/android-git-storage"
@@ -32,9 +32,9 @@ if [ "${TINE_FUSE_PASSTHROUGH:-}" = 1 ]; then
 fi
 adb push "$bin" "$device/tine_lib_tests" > /dev/null
 adb push "$store_bin" "$device/tine_store_integration" > /dev/null
-adb push "$store_lib_bin" "$device/tine_store_lib" > /dev/null
+adb push "$pagehost_lib_bin" "$device/tine_pagehost_lib" > /dev/null
 adb push "$owner_lib_bin" "$device/tine_owner_lib" > /dev/null
-adb shell "chmod 755 $device/tine_lib_tests $device/tine_store_integration $device/tine_store_lib $device/tine_owner_lib && mkdir -p $device/tmp $shared/accept"
+adb shell "chmod 755 $device/tine_lib_tests $device/tine_store_integration $device/tine_pagehost_lib $device/tine_owner_lib && mkdir -p $device/tmp $shared/accept"
 # Just after boot MediaProvider may still refuse writes in shared storage
 # (EPERM on the first file, run 40762656695 API 33): wait until a file of the
 # kinds the tests write can be created and removed.
@@ -96,9 +96,9 @@ root_mtime_probe() {
 run_bin tine_store_integration store-shared-storage \
   "TINE_HOST_FS_ROOT=$shared TINE_LOWER_FS_ROOT=/data/media/0/Documents/tine-git-storage" gh811_graph_volume_save
 # The publication-read cases of the post-sync check, on the device volume.
-run_bin tine_store_lib store-publication-read "TINE_HOST_FS_ROOT=$shared" page_host::production_tests::gh811_
+run_bin tine_pagehost_lib store-publication-read "TINE_HOST_FS_ROOT=$shared" page_host::production_tests::gh811_
 # F-M3S-1: the supported-volume acceptance of the post-sync stamp check.
-run_bin tine_store_lib store-acceptance "TINE_STORAGE_ACCEPT_ROOT=$shared/accept" storage_acceptance_tests --ignored
+run_bin tine_pagehost_lib store-acceptance "TINE_STORAGE_ACCEPT_ROOT=$shared/accept" storage_acceptance_tests --ignored
 # The passthrough run is for the page saves only.
 if [ "${TINE_FUSE_PASSTHROUGH:-}" = 1 ]; then
   root_mtime_probe

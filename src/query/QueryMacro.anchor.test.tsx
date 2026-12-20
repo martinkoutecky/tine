@@ -13,8 +13,8 @@ import { doc, setDoc } from "../document/model";
 import { resetStore } from "../document";
 import { editingId, startEditing } from "../editorController";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
-import { clearTransientLayersForTest } from "../transientLayers";
-import { resetQueryTextOpenForTests } from "../navSettings";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
+import { resetQueryTextOpenForTests } from "../prefs/navSettings";
 import type { ParsedQuery } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 

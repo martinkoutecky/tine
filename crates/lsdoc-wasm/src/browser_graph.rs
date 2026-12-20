@@ -4,7 +4,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_graph_features::search;
 use tine_interface::graph_change_wire::GraphChange;
 use tine_interface::page_read_wire::{self, PageSource};
@@ -12,6 +11,7 @@ use tine_interface::{graph_read_wire as read, inventory_wire as inventory};
 use tine_interface::{query_error_wire, query_wire};
 use tine_names::{PageId, PageKind};
 use tine_query::ir::{ExecutionContext, FriendlyPageMatchScope, ViewSettings};
+use tine_query::wire_parse::QueryTextDialect;
 use tine_store::{Cancel, Change, WholeGraph};
 use wasm_bindgen::prelude::*;
 

@@ -1,12 +1,11 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { PageRef, renderInlines } from "../render";
-import { BodySourceContext, renderBlocks, renderedClickOffset } from "../render";
+import { BodySourceContext, PageRef, renderBlocks, renderInlines, renderedClickOffset } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
-import { codeSourceCaret } from "./codeFence";
+import { codeSourceCaret } from "../text";
 import { takePreviewPress } from "../actions";
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space

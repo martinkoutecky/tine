@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { CssEditor } from "../render/CssEditor";
-import { openCssEditor, closeCssEditor, setCssEditorText, flushCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, retireGraphCssEditor } from "../cssEditor";
+import { CssEditor } from "../prefs/view/CssEditor";
+import { openCssEditor, closeCssEditor, setCssEditorText, flushCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, retireGraphCssEditor } from "../prefs/cssEditor";
 import { installBackgroundFlush } from "../backgroundFlush";
-import { dismissTopTransient } from "../transientLayers";
+import { dismissTopTransient } from "../actions/transientLayers";
 
 afterEach(async () => {
   retireGraphCssEditor();

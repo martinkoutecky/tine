@@ -44,7 +44,9 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use tine_config::FileNameFormat;
-use tine_core::refs::{namespace_refs, rename_block_raw, rename_pre_block, rename_rewrite};
+use tine_names::refs::{
+    namespace_refs, rename_block_raw, rename_pre_block, rename_rewrite, RenameFormat,
+};
 use tine_names::{decode_page_name, encode_page_name, page_key};
 use tine_text::doc::DocBlock;
 
@@ -471,7 +473,8 @@ fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> 
         .enumerate()
         .map(|(i, k)| (by_key[k].clone(), format!("QQR{i}QQ")))
         .collect();
-    let output = rename_rewrite(text, is_org, &pairs, NAME_FORMAT);
+    let format = RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros());
+    let output = rename_rewrite(text, is_org, &pairs, format);
     // A property key is respelled as OG writes keys (lower-cased; ruling Q1),
     // so sentinels are found ignoring ASCII case (same byte offsets).
     let folded = output.to_ascii_lowercase();
@@ -497,15 +500,16 @@ fn target_read(text: &str, is_org: bool, key: &str) -> bool {
     let parsed = shared::parse_file(rel, text);
     let renames = std::collections::HashMap::from([(key.to_owned(), "QQZQQ".to_owned())]);
     let may_hold = |raw: &str| raw.contains("{{") || (is_org && raw.contains("[[file:"));
+    let format = RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros());
     if let Some(pre) = parsed.pre_block.as_deref() {
-        if may_hold(pre) && rename_pre_block(pre, is_org, &renames, NAME_FORMAT, None) != pre {
+        if may_hold(pre) && rename_pre_block(pre, is_org, &renames, format, None) != pre {
             return true;
         }
     }
     let mut stack: Vec<&DocBlock> = parsed.roots.iter().collect();
     while let Some(block) = stack.pop() {
         let raw = block.raw();
-        if may_hold(raw) && rename_block_raw(raw, is_org, &renames, NAME_FORMAT, None) != raw {
+        if may_hold(raw) && rename_block_raw(raw, is_org, &renames, format, None) != raw {
             return true;
         }
         stack.extend(block.children.iter());
@@ -678,7 +682,7 @@ fn extraction_anonymized_graph() {
             &text,
             is_org,
             &[("Zq absent".into(), "x".into())],
-            NAME_FORMAT,
+            RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros()),
         );
         scan_ns += t.elapsed().as_nanos();
         let t = std::time::Instant::now();

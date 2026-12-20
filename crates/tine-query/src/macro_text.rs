@@ -272,10 +272,15 @@ pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
 ///
 /// Reuse of the pinned parser is deliberate (D-14): a handwritten recognition
 /// grammar would be a second answer to "is this a macro?".
+/// Bounded inline document parser supplied by the caller
+/// (`tine_text::bound::parse_inline_bounded`).
+pub type InlineParse = fn(&str, &str) -> Option<Vec<lsdoc::ast::Inline>>;
+
 pub fn recognizable_macro(
     name: &str,
     argument: &str,
     format: &JournalFormat,
+    parse_inline: InlineParse,
 ) -> Result<(), Diagnostic> {
     let wrapped = format_macro_literal(name, Some(argument));
     let refuse = |message: String| {
@@ -290,7 +295,7 @@ pub fn recognizable_macro(
     let expected_end = wrapped.len() - usize::from(!options.is_empty());
 
     for format in ["md", "org"] {
-        let Some(nodes) = tine_text::bound::parse_inline_bounded(&wrapped, format) else {
+        let Some(nodes) = parse_inline(&wrapped, format) else {
             return refuse(format!(
                 "the `{{{{{name}}}}}` macro is nested too deeply to read"
             ));
@@ -347,9 +352,11 @@ pub fn check_macro_argument(
     argument: &str,
     family: FormFamily,
     format: &JournalFormat,
+    parse_inline: InlineParse,
 ) -> Result<(), Diagnostic> {
     macro_safe(argument, family, format)?;
-    recognizable_macro(super::macro_names::macro_name(family), argument, format)
+    let name = super::macro_names::macro_name(family);
+    recognizable_macro(name, argument, format, parse_inline)
 }
 
 #[cfg(test)]
@@ -369,7 +376,12 @@ mod tests {
     }
 
     fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> {
-        super::recognizable_macro(name, argument, &JournalFormat::default())
+        super::recognizable_macro(
+            name,
+            argument,
+            &JournalFormat::default(),
+            tine_text::bound::parse_inline_bounded,
+        )
     }
 
     #[test]

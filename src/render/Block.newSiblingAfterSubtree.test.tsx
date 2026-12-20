@@ -5,7 +5,7 @@ import { pageByName, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, startEditing } from "../editorController";
-import { commandDefaults, installKeybindings } from "../keybindings";
+import { commandDefaults, installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import type { BlockDto } from "../types";

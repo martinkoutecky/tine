@@ -8,7 +8,7 @@ import { pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadFeed, ensurePageLoaded, appendFeed } from "../document/workingSet";
 import { setFeedExtender } from "../document/edits/moves";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import type { PageDto } from "../types";
 
 const disposers: (() => void)[] = [];

@@ -2,7 +2,7 @@ import { Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { backend } from "../backend";
 import { graphMeta, graphEpoch } from "../graphSession";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { t } from "../i18n";
 import type { OwnerProtectionIssue } from "../ipc.gen";
 import { bindingIdentity } from "../binding";

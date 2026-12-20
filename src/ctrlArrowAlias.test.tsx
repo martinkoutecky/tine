@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ctrlArrowAlias } from "./ctrlArrowAlias";
+import { ctrlArrowAlias } from "./actions/ctrlArrowAlias";
 
 const ev = (init: KeyboardEventInit) => new KeyboardEvent("keydown", { cancelable: true, ...init });
 

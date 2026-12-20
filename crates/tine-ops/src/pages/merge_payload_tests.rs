@@ -38,7 +38,10 @@ fn parent_success_header_bytes_are_preserved() {
             source,
             &Default::default(),
             false,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap();
         if proposal.text != row["expected"].as_str().unwrap() {
@@ -52,7 +55,7 @@ fn parent_success_header_bytes_are_preserved() {
 fn a_header_after_a_blank_line_is_observed_once_as_prose() {
     // Once read as both header fields and prose (`HeaderProseOverlap`); OG
     // reads only the first property node, so `b:: y` is prose alone.
-    use tine_core::cm_check::{self, Atom};
+    use tine_names::cm_check::{self, Atom};
     let root = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(root.path(), Default::default())
         .unwrap()
@@ -67,10 +70,11 @@ fn a_header_after_a_blank_line_is_observed_once_as_prose() {
             })
             .collect::<String>()
     };
-    let source = cm_check::observe("a:: x\n \nb:: y\n", Format::Md, names);
-    let target = cm_check::observe("- target\n", Format::Md, names);
+    let q = tine_store::query_rename_macros();
+    let source = cm_check::observe("a:: x\n \nb:: y\n", Format::Md, names, q);
+    let target = cm_check::observe("- target\n", Format::Md, names, q);
     let expected = cm_check::expected(
-        &cm_check::Rename::none(None, names),
+        &cm_check::Rename::none(None, names, q),
         Format::Md,
         cm_check::Expect::Survivor {
             source: &source,
@@ -131,7 +135,10 @@ fn prose_uses_the_readers_content_end_and_excludes_only_layout() {
             source,
             &Default::default(),
             org,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap();
         assert!(proposal
@@ -141,19 +148,20 @@ fn prose_uses_the_readers_content_end_and_excludes_only_layout() {
             .all(|&id| proposal.trace.pieces[id].role == Role::Layout));
         let fmt = if org { Format::Org } else { Format::Md };
         let names = store.config().file_name_format;
-        let rename = tine_core::cm_check::Rename::new("", "", None, names);
-        let expected = tine_core::cm_check::expected(
+        let q = tine_store::query_rename_macros();
+        let rename = tine_names::cm_check::Rename::new("", "", None, names, q);
+        let expected = tine_names::cm_check::expected(
             &rename,
             fmt,
-            tine_core::cm_check::Expect::Survivor {
-                source: &tine_core::cm_check::observe(source, fmt, names),
-                target: &tine_core::cm_check::observe(target, fmt, names),
+            tine_names::cm_check::Expect::Survivor {
+                source: &tine_names::cm_check::observe(source, fmt, names, q),
+                target: &tine_names::cm_check::observe(target, fmt, names, q),
             },
         );
         assert!(
-            tine_core::cm_check::matches(
+            tine_names::cm_check::matches(
                 &expected,
-                &tine_core::cm_check::observe(&proposal.text, fmt, names),
+                &tine_names::cm_check::observe(&proposal.text, fmt, names, q),
                 true
             ),
             "{:?}",
@@ -196,7 +204,10 @@ fn prose_content_comparison_visits_each_observed_byte_once() {
                 source,
                 &Default::default(),
                 org,
-                store.config().file_name_format,
+                tine_names::refs::RenameFormat::with_names(
+                    store.config().file_name_format,
+                    tine_store::query_rename_macros(),
+                ),
             )
             .unwrap();
             let expected = prose.raw().len() + "target".len() + "source".len();
@@ -228,7 +239,10 @@ fn org_final_breaks_are_only_consumed_join_layout() {
             &source,
             &Default::default(),
             true,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap();
         assert_eq!(proposal.text, format!("* target{eol}{source}"));
@@ -281,7 +295,10 @@ fn source_indentation_work_is_one_visit_per_line_and_bounded_by_merge_work() {
                 text,
                 &Default::default(),
                 false,
-                store.config().file_name_format,
+                tine_names::refs::RenameFormat::with_names(
+                    store.config().file_name_format,
+                    tine_store::query_rename_macros(),
+                ),
             )
             .unwrap()
         };
@@ -357,7 +374,10 @@ fn source_and_survivor_trace_context_survive_the_io_boundary() {
             source,
             &links,
             false,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap_err();
         let error = realization_refused(failure, &src, &dst);
@@ -411,7 +431,10 @@ fn ordinary_line_endings_never_require_an_internal_trace_refusal() {
                         &source,
                         &Default::default(),
                         org,
-                        store.config().file_name_format,
+                        tine_names::refs::RenameFormat::with_names(
+                            store.config().file_name_format,
+                            tine_store::query_rename_macros(),
+                        ),
                     ) {
                         assert!(!matches!(error.reason, RealizationError::Trace(_) | RealizationError::FusedLineEnding),
                             "ordinary ending refused: source={source:?}, target={target:?}, error={error:?}");
@@ -455,7 +478,10 @@ mod drawer_cost_tests {
             source,
             &Default::default(),
             true,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         );
         DRAWER_STEPS.with(|n| n.get())
     }

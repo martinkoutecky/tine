@@ -11,7 +11,7 @@ import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./BlockView";
 import { editorIn } from "../tests/editorDriver";

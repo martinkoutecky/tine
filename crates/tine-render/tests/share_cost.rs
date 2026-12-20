@@ -4,7 +4,7 @@
 //! no other case's graph activity runs beside its measurement.
 use std::fs;
 use tine_base::cost_counters;
-use tine_core::query::wire_parse::QueryTextDialect;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::QueryExportRequest;
 use tine_render::{quick_share, share_admission};
 use tine_store::{Store, WholeGraph};

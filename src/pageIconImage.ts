@@ -1,9 +1,8 @@
 import { iconName } from "./names";
 import propertyName from "../crates/tine-core/src/page_icon_property.txt?raw";
 import { parserReady } from "./render/parse";
-import { page_file_format, parse_inline_json } from "./render/wasm/lsdoc_wasm";
+import { mime_from_path, page_file_format, parse_inline_json } from "./render/wasm/lsdoc_wasm";
 import type { Inline } from "./render/ast";
-import { mediaKind } from "./media";
 
 /** Shared with the store's icon index. Change this file's source policy once
  * to switch the property used by the title, menu, loaded and unloaded pages. */
@@ -20,7 +19,7 @@ export function iconImage(value: string, page: string) {
   if (nodes?.length !== 1 || nodes[0].k !== "link") return null;
   const { url, image } = nodes[0];
   const dest = url.type === "complex" ? url.link : url.v;
-  if (!image && !(org && dest && mediaKind(dest) === "image")) return null;
+  if (!image && !(org && dest && mime_from_path(dest).startsWith("image/"))) return null;
   const rel = page && (url.type === "search" || (org && (url.type === "file" || url.type === "page_ref")))
     ? iconName(url, page) : null;
   return { rel };

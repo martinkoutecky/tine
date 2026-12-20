@@ -12,9 +12,9 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
 import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { setNavReuseTabs } from "../navSettings";
-import { Sidebar } from "./Sidebar";
-import { ContextMenu } from "../render/ContextMenu";
+import { setNavReuseTabs } from "../prefs/navSettings";
+import { Sidebar } from "../navigation/Sidebar";
+import { ContextMenu } from "../actions/ContextMenu";
 
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
 function setRect(el: Element, top: number) {

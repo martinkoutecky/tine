@@ -1,11 +1,11 @@
 import { t } from "../../i18n";
-import { DiskOrMineChoice } from "../../render";
+import { DiskOrMineChoice } from "../../components/DiskOrMineChoice";
 import { For, Show, type Accessor, type JSX, type Setter } from "solid-js";
 import { isMac } from "../../nativeChrome";
 import { fromRow, highlight } from "../../names";
 import { open } from "../../navigation";
 import { assetKey } from "../pdf";
-import { pdfTakesOverPane } from "../../viewportClass";
+import { pdfTakesOverPane } from "../../navigation/leaf";
 import type { PdfOutlineItem } from "./pdfOutline";
 import { PdfOutlineTree } from "./PdfOutlineTree";
 import { COLORS, COLOR_RGBA, PDF_THEMES, type PdfTheme } from "./pdfViewerPalette";

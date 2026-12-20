@@ -377,7 +377,10 @@ fn merge_input_trace_failures_keep_their_own_file() {
             source,
             &links,
             false,
-            store.config().file_name_format,
+            tine_names::refs::RenameFormat::with_names(
+                store.config().file_name_format,
+                tine_store::query_rename_macros(),
+            ),
         )
         .unwrap_err();
         assert_eq!(
@@ -598,9 +601,9 @@ fn real_merge_refusals_name_the_source_or_survivor_and_preserve_both_files() {
         ),
         (
             "- source\n",
-            "- title:: other\n",
+            "alias:: #a\\_b\n- target\n",
             "md",
-            "survivorIdentity",
+            "aliasSpelling",
             "target",
         ),
     ] {

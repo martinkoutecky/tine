@@ -13,11 +13,11 @@ import { bindTestHost, type TestHost } from "../document/host/wiring.test.suppor
 import { STALE_VERSION } from "../document/host/protocol";
 import type { MailPage, MailText } from "../ipc.gen";
 import { liveConflictForPage, liveConflictObjects, type ReviewConflict } from "../liveConflicts";
-import { ConflictOverview } from "../render/ConflictOverview";
-import { ConflictQueueBadge } from "./Sidebar";
+import { ConflictOverview } from "./ConflictOverview";
+import { ConflictQueueBadge } from "../navigation/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
-import { PageConflictPanel, PageConflictResolution } from "../render/ConflictResolution";
+import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageDto } from "../types";
 import type { BlockDto, ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../ipc.gen";

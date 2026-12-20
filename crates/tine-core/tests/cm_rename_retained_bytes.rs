@@ -37,7 +37,13 @@ fn a_prepared_referrers_retained_bytes_stay_within_budget() {
     let text = page(5_000);
     let map = HashMap::from([("target".to_owned(), "Renamed".to_owned())]);
     let (proposal, retained, peak) = crate::og_p10_journal_date_cost::live_bytes(|| {
-        tine_core::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar).unwrap()
+        tine_names::refs::rename_proposal(
+            &text,
+            false,
+            &map,
+            crate::no_query_format(FileNameFormat::TripleLowbar),
+        )
+        .unwrap()
     });
     assert!(proposal.text.contains("[[Renamed]]"));
     let (retained_milli, peak_milli) = (retained * 1000 / text.len(), peak * 1000 / text.len());

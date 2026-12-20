@@ -30,7 +30,7 @@ describe("OG-P11 parser ownership", () => {
     // og-surface (3d3d32bc9) moved the one collector from tine-store's model.rs
     // to tine-core, where Corpus::asset_refs and the store both call it.
     expect(readFileSync("crates/tine-store/src/model.rs", "utf8")).not.toContain("fn collect_asset_refs(");
-    const source = readFileSync("crates/tine-core/src/asset_refs.rs", "utf8");
+    const source = readFileSync("crates/tine-names/src/asset_refs.rs", "utf8");
     const collector = source.slice(source.indexOf("pub fn collect_asset_refs("), source.indexOf("fn insert_asset_path("));
     expect(collector).toContain("tine_text::bound::parse_inline_bounded");
     expect(collector).toContain("Inline::Link");
@@ -40,7 +40,6 @@ describe("OG-P11 parser ownership", () => {
   it("I-12: durability race tests call the production updater in tine-files", () => {
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
     const production = readFileSync("crates/tine-files/src/atomic_file.rs", "utf8");
-    expect(readFileSync("src-tauri/src/device_io.rs", "utf8")).not.toContain("CONFIG_LOCK");
     expect(store).not.toContain("fn atomic_update_with_hooks(");
     for (const name of ["atomic_update_retries_on_external_change_without_losing_it", "atomic_update_absent_publish_preserves_a_concurrent_creator"]) {
       expect(store).not.toContain(`fn ${name}`);
@@ -178,10 +177,10 @@ function outlineLiteralScanners(source: string): string[] {
 }
 
 describe("OG-P11B one parser door", () => {
-  it("I-12: outline literals belong to render/parse.ts blockRegions via inlineLiteral, never a fence/src recognizer", () => {
+  it("I-12: outline paste delegates to Rust via render/parse.ts and inlineLiteral uses blockRegions, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
     const literal = readFileSync("src/text/inlineLiteral.ts", "utf8");
-    expect(source).toContain('from "./inlineLiteral"');
+    expect(source).toContain('from "../render/parse"');
     expect(literal).toMatch(/blockRegions\((\w+), format\)\.literals/);
     expect(outlineLiteralScanners(source)).toEqual([]);
     expect(outlineLiteralScanners(literal)).toEqual([]);
@@ -258,7 +257,7 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(frontend).toContain("reference_target_name(");
     expect(frontend).not.toMatch(/decode_page_name|lastIndexOf|new RegExp|\.indexOf\(|\.match(?:All)?\(|\.exec\(|\.test\(/);
     // A block's page references are the evidence's own walk, in wasm too.
-    expect(readFileSync("src/render/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
+    expect(readFileSync("src/actions/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
     expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_text::reference_evidence::project_with_config(");
     const native = readFileSync("crates/tine-text/src/reference_evidence/walk.rs", "utf8");
     expect(native).toContain("use crate::{block_regions, property_refs};");
@@ -337,8 +336,9 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(preamble, "I-12: PageHeader::candidate is computed from header.whole").toMatch(/candidate\s*=\s*header\.whole/);
     expect(header, "I-12: is_page_header_candidate reads page_header(raw).candidate").toMatch(/fn is_page_header_candidate[\s\S]{0,120}page_header\(raw\)\.candidate/);
     const unchanged = readFileSync("crates/tine-store/src/model/unchanged_save.rs", "utf8");
+    const layoutRetention = readFileSync("crates/tine-text/src/layout_retention.rs", "utf8");
     expect(unchanged).toContain("header_root(");
-    expect(unchanged).toContain("promotable_first_root(");
+    expect(layoutRetention).toContain("promotable_first_root(");
     const storeFiles = readdirSync("crates/tine-store/src", { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile() && e.name.endsWith(".rs"))
       .map((e) => join(e.parentPath, e.name));
@@ -358,7 +358,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
   it("I-12: code fences come from the parser's literal_blocks (src/text/fences.ts); imitate editor/codeFence.ts", () => {
-    for (const path of ["src/text/fences.ts", "src/editor/codeFence.ts", "src/editor/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
+    for (const path of ["src/text/fences.ts", "src/editor/codeFence.ts", "src/text/calc.ts", "src/editor/autocomplete.ts", "src/render/block.ts"]) {
       expect(fenceRecognizers(readFileSync(path, "utf8")),
         `I-12: ${path} must not recognize fences itself; use codeFences()/caretInFence() in src/text/fences.ts (blockRegions literal_blocks)`).toEqual([]);
     }

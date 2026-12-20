@@ -4,17 +4,17 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_interface::query_error_wire::{query_error, reference_error};
 use tine_names::{Day, PageId, PageKind};
 use tine_ops::pages::RenameReport;
 use tine_pagehost::{HostRead, HostReadError};
+use tine_query::wire_parse::QueryTextDialect;
 use tine_store::{InventoryScope, StoreError, WholeGraph};
 
 use crate::endpoint::busy;
 use crate::git_run;
 use crate::handles::{annotate_handles, block_at, fingerprint, position, resolve_on, Handle};
-use crate::wire::{ok, ErrorBody, Request};
+use crate::wire::{ok, ErrorBody, ReplyKind, Request};
 
 /// Sends the event to stderr and its private detail to the opt-in debug log.
 pub type Log = fn(&'static str, &str);
@@ -112,18 +112,27 @@ impl Diag {
 }
 
 macro_rules! owner_verbs {
-    ($($text:literal => $($variant:ident: $name:literal),+;)+) => {
-        enum Verb { $($($variant),+),+ }
+    ($(($write:literal, $text:literal) => $($variant:ident: $name:literal),+;)+) => {
+        /// Every wire verb in the owner protocol: one typed table for
+        /// framing, dispatch, terminal retry policy, and CLI routing.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Verb { $($($variant),+),+ }
 
         impl Verb {
-            fn parse(name: &str) -> Option<Self> {
-                match name {
-                    $($($name => Some(Self::$variant),)+)+
-                    _ => None,
-                }
+            pub fn name(self) -> &'static str {
+                match self { $($(Self::$variant => $name,)+)+ }
             }
 
-            fn carries_text(self) -> bool {
+            pub(crate) fn parse(name: &str) -> Option<Self> {
+                match name { $($($name => Some(Self::$variant),)+)+ _ => None }
+            }
+
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            pub(crate) fn is_write(self) -> bool {
+                match self { $($(Self::$variant)|+ => $write,)+ }
+            }
+
+            pub(crate) fn carries_text(self) -> bool {
                 match self { $($(Self::$variant)|+ => $text,)+ }
             }
         }
@@ -131,17 +140,16 @@ macro_rules! owner_verbs {
 }
 
 owner_verbs! {
-    true => BlockEdit: "block.edit", BlockAdd: "block.add", BlockProp: "block.prop", PageProp: "page.prop";
-    false =>
-        PageCurrent: "page.current", PageShow: "page.show", Journal: "journal", BlockShow: "block.show",
-        Refs: "refs", Search: "search", Query: "query", Pages: "pages", QueryExport: "query.export",
+    (true, true) => BlockEdit: "block.edit", BlockAdd: "block.add", BlockProp: "block.prop", PageProp: "page.prop";
+    (true, false) =>
+        OwnerYield: "owner.yield", QueryExport: "query.export",
         BlockMove: "block.move", BlockDelete: "block.delete", Ref: "ref", Embed: "embed",
         PageCreate: "page.create", PageRename: "page.rename", PageDelete: "page.delete",
-        RunBegin: "run.begin", RunShow: "run.show", RunEnd: "run.end", RunRevert: "run.revert";
-}
-
-pub(crate) fn verb_carries_text(name: &str) -> bool {
-    Verb::parse(name).is_some_and(Verb::carries_text)
+        RunBegin: "run.begin", RunEnd: "run.end", RunRevert: "run.revert";
+    (false, false) =>
+        OwnerStatus: "owner.status", PageCurrent: "page.current", PageShow: "page.show",
+        Journal: "journal", BlockShow: "block.show", Refs: "refs", Search: "search",
+        Query: "query", Pages: "pages", RunShow: "run.show";
 }
 
 fn unknown_verb(other: &str) -> ErrorBody {
@@ -161,6 +169,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
     let write =
         |subject, op: fn(&_, &Value) -> _| git_run::write_in_run(b, args, subject, || op(b, args));
     match verb {
+        Verb::OwnerStatus | Verb::OwnerYield => Err(unknown_verb(&request.verb)),
         Verb::PageCurrent => b.current_page(),
         Verb::PageShow => {
             let PageArgs { name } = parse(args)?;
@@ -168,13 +177,13 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             let id = resolve_read_page(&graph, &name)?;
             let names = graph.inventory(InventoryScope::File(&id));
             let name = names.0.first().map(|entry| entry.name.as_str());
-            page_answer(b, id, "page", name)
+            page_answer(b, id, ReplyKind::Page, name)
         }
         Verb::Journal => {
             let JournalArgs { date } = parse(args)?;
             let day = parse_journal_day(b, date.as_deref())?;
             let id = b.store().day_file_or_proposal(day);
-            page_answer(b, id, "journal", None)
+            page_answer(b, id, ReplyKind::Journal, None)
         }
         Verb::BlockShow => {
             let BlockArgs { uuid, max_nodes } = parse(args)?;
@@ -195,14 +204,10 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                             to_value(b.log(), &preview)?
                         }
                     };
-                    Ok(ok("block", json!({ "block": block })))
+                    Ok(ok(ReplyKind::Block, json!({ "block": block })))
                 }
                 Ok(None) => Err(not_found(format!("no block has id:: {uuid}"))),
-                Err(error) => {
-                    let message =
-                        reference_error(error, |detail| b.log()("reference-load-failed", detail));
-                    Err(read_failed(b.log(), Diag::ReadFailed, message))
-                }
+                Err(error) => Err(ref_read_failed(b.log(), error)),
             }
         }
         Verb::Refs => {
@@ -214,13 +219,10 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             } else {
                 graph.backlinks(&target)
             }
-            .map_err(|e| {
-                let message = reference_error(e, |detail| b.log()("reference-load-failed", detail));
-                read_failed(b.log(), Diag::ReadFailed, message)
-            })?;
+            .map_err(|e| ref_read_failed(b.log(), e))?;
             let mut payload = json!({ "target": target, "block": block, "groups": &*groups });
             omit_result_formats(&mut payload);
-            Ok(ok("refs", payload))
+            Ok(ok(ReplyKind::Refs, payload))
         }
         Verb::Search => {
             let SearchArgs {
@@ -245,7 +247,10 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 false,
             )
             .map_err(|e| read_failed(b.log(), Diag::ReadFailed, query_error(e)))?;
-            Ok(ok("search", to_value(b.log(), &execution.into_answer())?))
+            Ok(ok(
+                ReplyKind::Search,
+                to_value(b.log(), &execution.into_answer())?,
+            ))
         }
         Verb::Query => {
             let QueryArgs { text, tql } = parse(args)?;
@@ -293,7 +298,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 let hint = og_hint_payload(b.log(), hint, &parsed.view, &format)?;
                 fields.insert("og_hint".into(), hint);
             }
-            Ok(ok("query", payload))
+            Ok(ok(ReplyKind::Query, payload))
         }
         Verb::Pages => {
             let PagesArgs { namespace } = parse(args)?;
@@ -317,7 +322,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 })
                 .collect();
             Ok(ok(
-                "pages",
+                ReplyKind::Pages,
                 json!({ "namespace": namespace, "pages": pages }),
             ))
         }
@@ -419,16 +424,18 @@ fn omit_result_formats(payload: &mut Value) {
 /// rather than re-derives; nothing here decides what a form means.
 fn og_hint_payload(
     log: Log,
-    hint: &tine_core::query::wire_parse::OgQueryHint,
+    hint: &tine_query::wire_parse::OgQueryHint,
     view: &tine_query::ir::ViewSettings,
     format: &tine_config::date::JournalFormat,
 ) -> Result<Value, ErrorBody> {
     use tine_query::print::{og_expressible, query_print, PrintDialect};
+    use tine_text::bound::parse_inline_bounded as inline;
     let mut value = to_value(log, hint)?;
     if let Some(rewrites) = value.get_mut("rewrites").and_then(Value::as_array_mut) {
+        let print = |q| query_print(q, view, PrintDialect::Og, false, format, inline).ok();
         for (slot, rewrite) in rewrites.iter_mut().zip(&hint.rewrites) {
             let text = og_expressible(&rewrite.query, view, format)
-                .then(|| query_print(&rewrite.query, view, PrintDialect::Og, false, format).ok())
+                .then(|| print(&rewrite.query))
                 .flatten();
             if let Some(slot) = slot.as_object_mut() {
                 slot.insert("text".into(), json!(text));
@@ -438,7 +445,7 @@ fn og_hint_payload(
     Ok(value)
 }
 
-pub fn not_found(message: impl Into<String>) -> ErrorBody {
+pub(crate) fn not_found(message: impl Into<String>) -> ErrorBody {
     ErrorBody::new("not-found", message, true)
 }
 
@@ -451,6 +458,11 @@ pub fn internal(log: Log, diag: Diag, message: impl Into<String>) -> ErrorBody {
     let mut body = ErrorBody::new("internal", format!("{}: {message}", diag.id()), true);
     body.detail = Some(json!({ "admitted": true, "diag": diag.id() }));
     body
+}
+
+fn ref_read_failed(log: Log, error: tine_store::QueryError) -> ErrorBody {
+    let message = reference_error(error, |detail| log("reference-load-failed", detail));
+    read_failed(log, Diag::ReadFailed, message)
 }
 
 /// A read's failure: an answer over a result budget is `too-large`.
@@ -517,7 +529,7 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
 }
 
 /// The journal day `date` names: today when absent, else parsed by `tine-names`.
-pub fn parse_journal_day(b: &impl Binding, date: Option<&str>) -> Result<Day, ErrorBody> {
+pub(crate) fn parse_journal_day(b: &impl Binding, date: Option<&str>) -> Result<Day, ErrorBody> {
     tine_names::read_journal_argument(date, &b.store().config().journal_format(), Day::today())
         .map_err(|e| ErrorBody::new("bad-args", e.to_string(), false))
 }
@@ -626,7 +638,7 @@ fn bounded(
 fn page_answer(
     b: &impl Binding,
     id: PageId,
-    kind: &str,
+    kind: ReplyKind,
     indexed_name: Option<&str>,
 ) -> Result<Value, ErrorBody> {
     let read = b

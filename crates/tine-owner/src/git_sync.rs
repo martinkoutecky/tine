@@ -464,7 +464,7 @@ pub fn initial_push_pending(root: &Path, git: &'static GitEnvironment) -> bool {
 
 /// Only during explicit first-commit setup: one optional origin, never a
 /// remote manager. Empty URL abandons publication while keeping local history.
-pub fn configure_initial_remote(
+pub(crate) fn configure_initial_remote(
     root: &Path,
     url: &str,
     git: &'static GitEnvironment,

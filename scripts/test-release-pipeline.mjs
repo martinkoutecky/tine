@@ -50,8 +50,8 @@ for (const platform of ["Windows", "macOS"]) {
   const step = ciWorkflow.split(`- name: ${platform} resolved app-data storage acceptance`)[1]?.split(/\n      - /)[0] ?? "";
   assert.ok(step.includes("TINE_STORAGE_ACCEPT_ROOT"), `${platform} app-data cold recovery has no volume root`);
   assert.ok(step.includes("TINE_HOST_FS_ROOT"), `${platform} app-data C6 has no volume root`);
-  assert.ok(step.includes("storage_acceptance_tests -- --ignored"), `${platform} omits cold recovery`);
-  assert.ok(step.includes("m3_c6_"), `${platform} omits C6 faults/admission/retry`);
+  assert.ok(step.includes("cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored"), `${platform} omits cold recovery`);
+  assert.ok(step.includes("cargo test -p tine-pagehost --lib m3_c6_"), `${platform} omits C6 faults/admission/retry`);
 }
 const uiE2eWorkflow = fs.readFileSync(path.join(process.cwd(), ".github/workflows/ui-e2e.yml"), "utf8");
 const flatpakWorkflow = fs.readFileSync(path.join(process.cwd(), ".github/workflows/flatpak.yml"), "utf8");

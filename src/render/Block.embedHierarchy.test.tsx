@@ -10,7 +10,7 @@ import { doc } from "../document/model";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
-import { dragId } from "./blockGestures";
+import { dragId } from "../actions/blockGestures";
 
 beforeAll(async () => {
   await initParser();

@@ -8,8 +8,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_names::PageId;
 use tine_names::PageKind;
+use tine_names::Row as InventoryEntry;
 use tine_store::transaction::WriteEngine;
-use tine_store::{EditKind, InventoryEntry, InventoryScope, SaveBase, Store};
+use tine_store::{EditKind, InventoryScope, SaveBase, Store};
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

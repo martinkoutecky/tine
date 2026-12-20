@@ -56,7 +56,7 @@ describe("left drawer on first run", () => {
     });
     vi.resetModules();
     const ui = await import("./ui");
-    const { installMainViewportLayout } = await import("./viewportClass");
+    const { installMainViewportLayout } = await import("./navigation/viewportClass");
     const dispose = installMainViewportLayout();
     ui.applySidebarSession({ left: true });
     expect(ui.sidebarOpen()).toBe(false);

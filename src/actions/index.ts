@@ -1,6 +1,7 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. focusedSurface and focusFullscreen have separate
- * entry points to avoid startup cycles. src/document never imports src/actions
+ * over that selection. focusedSurface, focusFullscreen and blockLinkCopy have
+ * separate entry points to avoid startup cycles with navigation and backend.
+ * src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -55,29 +56,45 @@
  * surface applies its edit, reveal, control or drag action. Outline bindings
  * register in O(1) and qualify empty-space clicks for Select All. */
 export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isSelected, selectBlock, clearSelection,
-  extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
-  expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
+  extendSelectionTo, hasSelection, blankOutlineSelection, moveSelection, selectBlockSubtree,
+  expandBlockSelection, topSelected, selectionMarkdown } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, headingTargets, commandTargetIds, menuTargetIds, paneSurface, surfacePane, selectCells } from "./selection";
-export { cellSel, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
+  setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells } from "./selection";
+export { cellSel, replaceCellSelection, clearCellSelection, resetCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
-export { installBindings, commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret, type KeyContext } from "./keys";
-export { installDispatch, setKeybindingsSuspended } from "./dispatch";
-export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
+export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
+  isPermittedTabGesture, isWebviewReloadChord, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
+export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
 export { installTextareaPrimarySelectionGuard, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 export { installMiddleClickPasteGuard } from "./middleClickPaste";
-export { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll, EDGE_ZONE_PX, PRESS_ZONE_PX } from "./edgeAutoscroll";
 export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
-export { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
+export { attachBlockSwipe } from "./blockSwipe";
 export { bulkCollapseTarget } from "./collapseToggle";
 export { createNearBlockMount } from "./createNearBlockMount";
 export { flashTaskToggle } from "./justToggled";
-export { paneSel, samePaneTarget, enterPaneSelect, exitPaneSelect, movePaneSelection, previousPaneSelectionTarget,
-  nearestPane, nearestPaneInDirection, readingOrderPanes, takeBlockSelectionForPaneReturn, type PaneDirection } from "./paneSelect";
+export { paneSel, samePaneTarget, exitPaneSelect,
+  nearestPane, nearestPaneInDirection, takeBlockSelectionForPaneReturn, type PaneDirection } from "./paneSelect";
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
 export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
+export { focusPageTrailing } from "./pageTrailing";
+export { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from "./blockGestures";
+export { followBlockSwipe } from "./blockSwipeWiring";
+export { LONG_PRESS_DELAY, createLongPress, isLongPressContextMenu } from "./longPress";
+export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
+export { applySheetViewSlashAction } from "./sheetViewSlash";
+export { selectionToolbarPlacement, trackSelectionToolbarHeight } from "./selectionToolbarPlacement";
+export { installBlockSelectionDrag } from "./blockDrag";
+export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
+export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
+export { ownsBlockContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
+export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
+export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";
+export { focusableElements, trapTab } from "./focusableElements";
+export { focusOnMount } from "./focusOnMount";
+export { imeOwnsKey, shortcutKey } from "./shortcutKey";
+export { dismissOnOutsidePointer, dismissTopTransient, overlayWindowId, registerModalLayer, registerTransientLayer, topTransientLayer, type TransientLayer } from "./transientLayers";

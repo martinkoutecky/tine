@@ -17,9 +17,9 @@ it("all Cut entry points use the guarded copy-before-delete path", () => {
       .map((match) => `${relative(process.cwd(), path)}:${match[1] ?? "direct cut"}`);
   }).sort();
   expect(sites, "Every Cut must await clipboard success and recheck the source; ContextMenu.tsx Cut block is the exemplar. Add new paths to this guard.").toEqual([
-    "src/render/ContextMenu.tsx:cutBlocks",
-    "src/cut.ts:direct cut",
-    "src/cut.ts:cutBlocks",
+    "src/actions/ContextMenu.tsx:cutBlocks",
+    "src/actions/cut.ts:direct cut",
+    "src/actions/cut.ts:cutBlocks",
     "src/actions/dispatch.ts:cutBlocks",
     "src/sheet/mutations.ts:cutSheetSelection",
     "src/sheet/selection.ts:cutSheetSelection",
@@ -27,13 +27,13 @@ it("all Cut entry points use the guarded copy-before-delete path", () => {
 });
 
 it("all Cut writers keep a token even without a private payload", () => {
-  for (const path of ["src/cut.ts", "src/sheet/mutations.ts"]) {
+  for (const path of ["src/actions/cut.ts", "src/sheet/mutations.ts"]) {
     const source = readFileSync(join(process.cwd(), path), "utf8");
-    expect(source, `I-2: ${path} must check clipboardWriteRevision before deletion; src/cut.ts::cutBlocks is the exemplar`).toMatch(/clipboardWriteRevision\(\) === ownership/);
+    expect(source, `I-2: ${path} must check clipboardWriteRevision before deletion; src/actions/cut.ts::cutBlocks is the exemplar`).toMatch(/clipboardWriteRevision\(\) === ownership/);
   }
   const direct = productionFiles(join(process.cwd(), "src"))
     .filter((path) => !/\/(?:clipboard|backend|mock)\.ts$/.test(path))
     .flatMap((path) => [...readFileSync(path, "utf8").matchAll(/backend\(\)\.(?:writeText|writeRich|copyImageToClipboard)\s*\(/g)]
       .map(() => relative(process.cwd(), path)));
-  expect(direct, "I-2: clipboard replacements must pass through src/clipboard.ts::writeClipboardRich so every Cut token is invalidated").toEqual([]);
+  expect(direct, "I-2: clipboard replacements must pass through src/actions/clipboard.ts::writeClipboardRich so every Cut token is invalidated").toEqual([]);
 });

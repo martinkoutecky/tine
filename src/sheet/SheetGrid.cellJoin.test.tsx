@@ -11,7 +11,7 @@ import { initParser } from "../render/parse";
 import { isDirty, resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId, editingOwner } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { resetCellSelectionForTests, setCellSel } from "./selection";
 
 beforeAll(async () => {

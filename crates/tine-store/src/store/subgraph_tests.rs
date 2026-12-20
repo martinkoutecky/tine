@@ -113,7 +113,7 @@ fn assert_same_answers(root: &Path, build: Build) -> Vec<String> {
         }
         Build::Files => WholeGraph::from_files(files_under(root), Vec::new(), false).unwrap(),
     };
-    assert_eq!(memory_root, crate::model::file_source::MEMORY_ROOT);
+    assert_eq!(memory_root, crate::model::memory_graph::MEMORY_ROOT);
     let times = build == Build::Subgraph;
     let (disk, memory) = (
         answers(&disk, &disk_root, times),
@@ -426,13 +426,13 @@ fn a_flat_directory_builds_in_linear_time() {
         .map(|n| {
             (
                 format!("pages/p{n}.md"),
-                crate::model::file_source::Content::Bytes(Arc::new(b"- x\n".to_vec())),
+                crate::model::memory_graph::Content::Bytes(Arc::new(b"- x\n".to_vec())),
                 None,
             )
         })
         .collect();
     let began = std::time::Instant::now();
-    let built = crate::model::file_source::Files::new(Path::new("/r"), files);
+    let built = crate::model::memory_graph::Files::new(Path::new("/r"), files);
     let elapsed = began.elapsed();
     assert!(elapsed < std::time::Duration::from_secs(1), "{elapsed:?}");
     drop(built);
@@ -472,9 +472,9 @@ fn backslash_names_open_alike() {
 fn a_deep_first_key_builds_in_linear_time() {
     let deep = format!("assets/{}x.bin", "a/".repeat(100_000));
     let started = std::time::Instant::now();
-    let root = Path::new(crate::model::file_source::MEMORY_ROOT);
-    let content = crate::model::file_source::Content::Bytes(Arc::new(b"x".to_vec()));
-    crate::model::file_source::Files::new(root, [(deep, content, None)]).unwrap();
+    let root = Path::new(crate::model::memory_graph::MEMORY_ROOT);
+    let content = crate::model::memory_graph::Content::Bytes(Arc::new(b"x".to_vec()));
+    crate::model::memory_graph::Files::new(root, [(deep, content, None)]).unwrap();
     assert!(
         started.elapsed() < std::time::Duration::from_secs(5),
         "{:?}",
@@ -486,7 +486,7 @@ fn a_deep_first_key_builds_in_linear_time() {
 /// (MEMORY-SOURCE-MODEL Q3; 12607 #3).
 #[test]
 fn a_memory_parse_read_does_not_copy() {
-    use crate::model::file_source::{Content, FileSource, Files, MEMORY_ROOT};
+    use crate::model::memory_graph::{Content, FileSource, Files, MEMORY_ROOT};
     let bytes = Arc::new(b"- a\n".to_vec());
     let root = Path::new(MEMORY_ROOT);
     let files = [(
@@ -504,7 +504,7 @@ fn a_memory_parse_read_does_not_copy() {
 /// `x/.`, ...) as Linux does: not a directory (0d6586f8c follow-up 2).
 #[test]
 fn a_file_spelled_as_a_directory_is_not_one_for_every_operation() {
-    use crate::model::file_source::{Content, FileSource, Files, MEMORY_ROOT};
+    use crate::model::memory_graph::{Content, FileSource, Files, MEMORY_ROOT};
     let root = Path::new(MEMORY_ROOT);
     let files = [(
         "x".to_owned(),
@@ -520,11 +520,15 @@ fn a_file_spelled_as_a_directory_is_not_one_for_every_operation() {
             "lstat {spelling}"
         );
         assert!(
-            source.open(&path).err().is_some_and(not_a_dir),
+            crate::model::memory_graph::open(&source, &path)
+                .err()
+                .is_some_and(not_a_dir),
             "open {spelling}"
         );
         assert!(
-            source.graph_file(root, &path).err().is_some_and(not_a_dir),
+            crate::model::memory_graph::graph_file(&source, root, &path)
+                .err()
+                .is_some_and(not_a_dir),
             "graph_file {spelling}"
         );
         assert!(
@@ -532,7 +536,7 @@ fn a_file_spelled_as_a_directory_is_not_one_for_every_operation() {
             "read_dir {spelling}"
         );
     }
-    assert!(source.graph_file(root, &root.join("x")).unwrap());
+    assert!(crate::model::memory_graph::graph_file(&source, root, &root.join("x")).unwrap());
 }
 
 #[test]

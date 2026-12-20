@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { Block } from "../render/BlockView";
 import { backend } from "../backend";
 import { blockRegions, initParser, editBlock } from "../render/parse";
@@ -14,7 +14,7 @@ import { doc } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";
 import { openContextMenu, closeContextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { editingId, endEdit } from "../editorController";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";

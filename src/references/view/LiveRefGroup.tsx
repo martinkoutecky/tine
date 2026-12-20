@@ -1,15 +1,13 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
-import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
-  registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView } from "../../actions";
+import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
 import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "../../render";
-import { RefBlocks } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext } from "../../render";
 import { detectMacro } from "../../render";
 import { inPageFindOpen } from "../../inpageFind";
 import { isBlockEmbedMacro } from "../../render/blockParts";
@@ -25,13 +23,10 @@ import { readOr } from "../../resourceRead";
 import { openPageProps } from "../../ui";
 import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
-import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../components/queryResultIdentity";
 import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
-import { preserveAboveViewport } from "../../scrollContainer";
+import { preserveAboveViewport, printingOutline, registerOutlineWindow } from "../../navigation/leaf";
 import { useOwnerWindow } from "../../windowRealm";
-import { registerQueryResultFold, type QueryResultList } from "../../collapseCommandSurface";
-import { printingOutline, registerOutlineWindow } from "../../outlineViewport";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
 import { BlockList } from "../../render";
@@ -40,6 +35,7 @@ import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../../
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
 import { retainResultDraft } from "../../query";
+import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../query/queryResultIdentity";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.

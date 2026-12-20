@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
+use tine_base::property_key::{fold_property_key, folded_property_key_bytes};
 use tine_config::ParseConfig;
 
 /// Logseq's hidden built-ins, including the registered SRS keys
@@ -88,6 +89,13 @@ const OTHER_EDITABLE_BUILT_IN_PROPERTY_KEYS: &[&str] = &[
 const EDITABLE_UNPARSED_END: usize = 14;
 const RENDER_HIDDEN_EDITABLE_RANGE: std::ops::Range<usize> = 6..15;
 
+/// Keys stripped on block copy (`[0]`, R16 / OG `editor.cljs:1980`) and template apply (`[1]`).
+/// Matched ASCII case-insensitively (`custom_id` / `:CUSTOM_ID:` stripped; `custom-id` survives).
+pub(crate) const STRIP_COPY_KEYS: [&[&str]; 2] = [
+    &["id", "custom_id"],
+    &["id", "custom_id", "template", "template-including-parent"],
+];
+
 /// Whether a folded key is a built-in hidden from rendered block chips
 /// (OG hidden built-ins plus view/table and `logseq.query/nlp-date` settings).
 pub fn is_render_hidden_built_in_property_key(key: &str) -> bool {
@@ -135,32 +143,6 @@ pub fn is_folded_og_built_in_property_key(key: &str) -> bool {
         .contains(key)
 }
 
-/// A key's comparison form. Trim Unicode whitespace, lowercase ASCII and
-/// replace spaces and underscores with hyphens. O(key bytes).
-pub fn fold_property_key(key: &str) -> String {
-    key.trim()
-        .chars()
-        .map(|ch| {
-            if ch.is_ascii() {
-                char::from(fold_key_byte(ch as u8))
-            } else {
-                ch
-            }
-        })
-        .collect()
-}
-
-/// The same folded key as UTF-8 bytes, without allocating.
-pub fn folded_property_key_bytes(key: &str) -> impl ExactSizeIterator<Item = u8> + Clone + '_ {
-    key.trim().bytes().map(fold_key_byte)
-}
-
-/// Compare a raw key with an already folded key, without allocating.
-pub fn normalized_property_key_eq(key: &str, folded: &str) -> bool {
-    let key = key.trim();
-    key.len() == folded.len() && key.bytes().map(fold_key_byte).eq(folded.bytes())
-}
-
 /// Shared field-equality predicate for property writers (Q09):
 /// an invisible character beside `a` makes it another key; zero-alloc folded compare.
 pub(crate) fn same_field(a: &str, b: &str) -> bool {
@@ -171,9 +153,7 @@ pub(crate) fn same_field(a: &str, b: &str) -> bool {
     let b = if ok(b) { b } else { b.trim() };
     a.len() == b.len()
         && (ok(a) || a.trim().len() == a.len())
-        && a.bytes()
-            .map(fold_key_byte)
-            .eq(b.bytes().map(fold_key_byte))
+        && folded_property_key_bytes(a).eq(folded_property_key_bytes(b))
 }
 
 /// Formats that can carry a new row under this spelling. Bit 0 is Markdown and bit 1 is Org.
@@ -217,13 +197,6 @@ pub fn sheet_property_key_fallback_formats(key: &str, identity: &str) -> u8 {
     block_property_key_formats(identity)
 }
 
-fn fold_key_byte(byte: u8) -> u8 {
-    match byte {
-        b' ' | b'_' => b'-',
-        _ => byte.to_ascii_lowercase(),
-    }
-}
-
 fn contains_config_key(list: &[String], key: &str) -> bool {
     list.iter()
         .any(|candidate| fold_property_key(candidate.trim_start_matches(':')) == key)
@@ -244,9 +217,31 @@ pub fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
         || contains_config_key(&config.ignored_page_references_keywords, key)
 }
 
+/// The normalized keys whose value shows each comma item as a page link on
+/// screen: [`separated_by_commas`] keys that [`reference_parsing_suppressed`]
+/// does not exclude (OG `property-cp` renders a ref set only for a parsed
+/// value). Built-ins first, then configured keys in config order, no repeats.
+/// O(configured keys).
+pub fn linkable_property_keys(config: &ParseConfig) -> Vec<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for key in LINKABLE_BUILT_IN_PROPERTY_KEYS.iter().copied().chain(
+        config
+            .separated_by_commas
+            .iter()
+            .map(|key| key.trim_start_matches(':')),
+    ) {
+        let key = fold_property_key(key);
+        if !reference_parsing_suppressed(&key, config) && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_base::property_key::normalized_property_key_eq;
 
     #[test]
     fn new_block_property_rows_read_back_under_the_supplied_key() {

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { Show, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
 import { rawHtmlPresentation } from "./htmlSanitize";
-import { allowLocalFileImages } from "../localFileSettings";
+import { allowLocalFileImages } from "../prefs/state";
 import { acquireLocalImageBlob } from "../assetCache";
 import { activateDeferredAnchor } from "./ExternalLink";
 import type { SpanDomAttrs } from "./spans";

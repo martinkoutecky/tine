@@ -23,8 +23,8 @@
 //! so a selector spelling an alias selects nothing and a rename leaves it
 //! alone.
 
+use tine_base::property_key::fold_property_key;
 use tine_text::doc::DocBlock;
-use tine_text::property_keys::fold_property_key;
 
 /// The destination properties that make a query block an export definition.
 pub const DESTINATION_KEYS: [&str; 2] = [tine_text::tine_keys::EXPORT, "tine.share"];
@@ -52,16 +52,19 @@ pub fn is_definition(block: &DocBlock) -> bool {
 mod tests {
     use tine_config::date::JournalFormat;
     use tine_config::FileNameFormat;
-    use tine_core::query::registry::Registry;
-    use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
     use tine_query::print::{query_print, PrintDialect};
+    use tine_query::registry::Registry;
+    use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
 
     fn rename(text: &str, org: bool, from: &str, to: &str) -> String {
-        tine_core::refs::rename_rewrite(
+        tine_names::refs::rename_rewrite(
             text,
             org,
             &[(from.to_owned(), to.to_owned())],
-            FileNameFormat::TripleLowbar,
+            tine_names::refs::RenameFormat::with_names(
+                FileNameFormat::TripleLowbar,
+                tine_store::query_rename_macros(),
+            ),
         )
     }
 
@@ -90,14 +93,21 @@ mod tests {
                 PrintDialect::TqlMacro,
                 false,
                 &fmt,
+                tine_text::bound::parse_inline_bounded,
             )
             .unwrap();
             assert_eq!(printed, selector, "printQuery round-trips the selector");
             // D-18: OG's DSL has no page-row name form, so the builder can never
             // save this selector as `{{query}}` text OG would read differently.
-            assert!(
-                query_print(&parsed.query, &parsed.view, PrintDialect::Og, false, &fmt).is_err()
-            );
+            assert!(query_print(
+                &parsed.query,
+                &parsed.view,
+                PrintDialect::Og,
+                false,
+                &fmt,
+                tine_text::bound::parse_inline_bounded,
+            )
+            .is_err());
         }
     }
 
@@ -116,6 +126,7 @@ mod tests {
             PrintDialect::TqlMacro,
             false,
             &JournalFormat::default(),
+            tine_text::bound::parse_inline_bounded,
         )
         .unwrap();
         assert_eq!(printed, "@page and name = 'Project'");

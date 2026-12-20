@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { cm6CaretReveal } from "../editor/cm6CaretReveal";
-import { applyAndroidInterfaceZoom } from "../zoom";
+import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 // GH #783 follow-up (Android, CM6 editor). The textarea editor follows a keyboard that opens, or a WebView focus scroll
 // that finishes, after the initial settle (MobileKeyboardToolbar -> watchCaretReveal with scroll following) and puts the
@@ -28,7 +28,7 @@ const flush = (n = 8) => { for (let i = 0; i < n; i++) frames.splice(0).forEach(
 async function setup({ top = 40, height = 30, pins = 0, zoom = 1, toolbarTop = 480 } = {}) {
   applyAndroidInterfaceZoom(zoom);
   const { render } = await import("solid-js/web");
-  const bridge = await import("../editorCommandBridge");
+  const bridge = await import("../actions/editorCommandBridge");
   const { MobileKeyboardToolbar, NATIVE_IME_EVENT } = await import("../editor/MobileKeyboardToolbar");
   const scroller = document.createElement("main");
   scroller.className = "main-content";

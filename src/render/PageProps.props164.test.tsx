@@ -7,9 +7,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../components/PageProps";
 import { closePageProps, openBlockProps, openPageProps } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { blockProperty, pageByName, readPageProperty, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";

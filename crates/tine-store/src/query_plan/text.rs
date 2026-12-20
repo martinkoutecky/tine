@@ -6,7 +6,7 @@ use tine_base::format::Format;
 pub(super) fn pre_blocks_with_config(
     entry: &PageEntry,
     pre: &str,
-    config: &tine_core::query::atom::ParseConfig,
+    config: &tine_config::ParseConfig,
 ) -> Vec<DocBlock> {
     use tine_text::page_properties::{pre_block_projections, PreBlockKind};
     let org = Format::from_path(&entry.path) == Format::Org;

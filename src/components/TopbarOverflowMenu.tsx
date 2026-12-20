@@ -1,8 +1,8 @@
 import { render, t } from "../i18n";
 import { For, Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
 import { linkAuxClick, linkMouseDown } from "../navigation";
-import { toolbarActionLabel, type ToolbarActionId } from "../toolbarChoice";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
+import { toolbarActionLabel, type ToolbarActionId } from "../prefs/state";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 
 export interface TopbarOverflowMenuProps {
   actions: ToolbarActionId[];

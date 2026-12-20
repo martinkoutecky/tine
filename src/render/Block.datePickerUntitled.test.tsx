@@ -14,7 +14,7 @@ import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn } from "../tests/editorDriver";
 import { initParser } from "./parse";
 import { closeDatePicker, openDatePicker } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
 
 beforeAll(async () => { await initParser(); await preloadCm6Editor(); });
 

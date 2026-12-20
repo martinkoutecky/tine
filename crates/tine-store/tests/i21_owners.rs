@@ -347,7 +347,6 @@ fn production_acquisitions_have_owners() {
         "src-tauri/src/settings.rs",
         "src-tauri/src/state.rs",
         "src-tauri/src/watcher.rs",
-        "src-tauri/src/device_io.rs",
         "src-tauri/src/css_files.rs",
     ] {
         files.push((

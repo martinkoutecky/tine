@@ -512,7 +512,7 @@ describe("Linked References page header long-press (GH #207)", () => {
   it("opens the page context menu on a still touch hold and swallows the release click", async () => {
     const { contextMenu, closeContextMenu } = await import("../../ui");
     const { current: currentRouter } = await import("../../navigation");
-    const { LONG_PRESS_DELAY } = await import("../../render/longPress");
+    const { LONG_PRESS_DELAY } = await import("../../actions/longPress");
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       { page: "Backlink Owner", kind: "page", blocks: [block("a", "[[Target]]")] },
     ] });

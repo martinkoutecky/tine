@@ -12,7 +12,7 @@ import {
   resetStandardContentWidth,
   standardContentWidth,
   wideContentWidth,
-} from "./contentWidth";
+} from "./prefs/contentWidth";
 
 const write = () => vi.spyOn(backend(), "setAppString").mockResolvedValue();
 

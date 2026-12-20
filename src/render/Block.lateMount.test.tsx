@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
-import { RightSidebar } from "../components/RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
 import { editingId, editingOwner, endEdit } from "../editorController";
 import { resetStore } from "../document";
@@ -9,7 +9,7 @@ import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { backend } from "../backend";
 import { applySidebarSession, setRightSidebar, rightSidebarOpen } from "../ui";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";
 
 const cleanups: (() => void)[] = [];

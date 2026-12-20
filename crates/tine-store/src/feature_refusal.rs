@@ -96,7 +96,8 @@ pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error)
     }
 }
 
-pub(crate) fn capitalized(text: &str) -> String {
+/// Capitalize the first Unicode scalar of a refusal subject.
+pub fn capitalized(text: &str) -> String {
     let mut chars = text.chars();
     chars
         .next()

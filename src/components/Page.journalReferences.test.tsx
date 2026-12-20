@@ -1,5 +1,5 @@
 import { fromRow } from "../names";
-import { journalFeedDestination } from "../routeTypes";
+import { journalFeedDestination } from "../navigation/routeTypes";
 import { flushChangeKeys } from "../changeKeys";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ import { setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
-import * as viewportAnchor from "../render/readingViewportAnchor";
+import * as viewportAnchor from "../navigation/readingViewportAnchor";
 import { current as currentRouter } from "../navigation";
 
 beforeAll(initParser);

@@ -3,7 +3,7 @@
 // before this module (and every other app module) is evaluated.
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { ContextMenu } from "./render/ContextMenu";
+import { ContextMenu } from "./actions/ContextMenu";
 import { Block } from "./render";
 import { doc, setDoc, type Node as StoreNode } from "./document/model";
 import { resetStore, setPageProperty } from "./document";

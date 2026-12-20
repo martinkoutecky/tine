@@ -160,7 +160,7 @@ pub enum MoveRewrite {
         /// The planning read's text.
         old: String,
         /// Its reference rewrite and certificate.
-        proposal: tine_core::refs::RenameProposal,
+        proposal: tine_names::refs::RenameProposal,
         /// The filename format it was made under.
         format: tine_config::FileNameFormat,
     },
@@ -817,14 +817,15 @@ impl<'a> PagePlan<'a> {
                         .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                         .collect()
                 };
-                let proposal = tine_core::refs::rename_proposal(
+                let proposal = tine_names::refs::rename_proposal(
                     text,
                     is_org,
                     &keyed(&renames.0),
-                    tine_core::refs::RenameFormat {
-                        names: name_format,
-                        days: Some(&days),
-                    },
+                    tine_names::refs::RenameFormat::new(
+                        name_format,
+                        &days,
+                        crate::query_rename_macros(),
+                    ),
                 );
                 let Ok(proposal) = proposal else {
                     self.steps.push(Step::Rewrite {

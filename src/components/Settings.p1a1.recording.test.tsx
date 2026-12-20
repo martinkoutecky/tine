@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setKeybindingsSuspended } from "../actions";
 import { closeSettings, closeSwitcher, openSettings, setShortcutOverrides, settingsOpen, shortcutOverrides, switcherOpen } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
-import { Settings } from "./Settings";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
+import { Settings } from "../prefs/view/Settings";
 
 const SHORTCUTS_KEY = "logseq-claude.shortcuts";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

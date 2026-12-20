@@ -17,7 +17,7 @@ import { bindTestHost } from "../../document/host/wiring.test.support";
 import { openMockGraph } from "../../mockGraph";
 import { mockPageHost } from "../../mockPageHost";
 import { setActiveLocale } from "../../i18n";
-import * as keybindings from "../../keybindings";
+import * as keybindings from "../../actions/keybindings";
 import { changeCodeWrapping, codeWrapping } from "../../codeDisplay";
 import { current as currentRouter } from "../../navigation";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
@@ -1394,7 +1394,7 @@ describe("QuickSwitcher rows with fewer destinations", () => {
 describe("QuickSwitcher page-result long-press (GH #207)", () => {
   it("opens a page result's context menu on a still touch hold and keeps Search open", async () => {
     const { contextMenu, closeContextMenu, switcherOpen } = await import("../../ui");
-    const { LONG_PRESS_DELAY } = await import("../../render/longPress");
+    const { LONG_PRESS_DELAY } = await import("../../actions/longPress");
     setRecentPages([{ name: "Alpha", kind: "page", path: "pages/Alpha.md" }]);
     const root = document.createElement("div");
     document.body.append(root);

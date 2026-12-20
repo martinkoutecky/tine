@@ -621,6 +621,36 @@ fn committed_own_files_are_untracked_in_their_own_commit_with_the_next_change() 
     }
 }
 
+/// Reviews 29f8aaa92 F1 and d8757fe43 F1: without a `.gitignore` line, a new
+/// file in Logseq's trash is never committed; one the repository already
+/// tracks stays tracked (its change is committed, it is never untracked).
+#[test]
+fn new_trash_is_never_added_and_tracked_trash_stays_tracked() {
+    let f = fixture(&[
+        ("pages/a.md", "- a\n"),
+        ("logseq/.recycle/pages_old.md", "- old\n"),
+    ]);
+    write(&f.work, "logseq/.recycle/1700000000-1__pages_b.md", "- b\n");
+    write(&f.work, "logseq/.recycle/pages_old.md", "- old2\n");
+    write(&f.work, "pages/a.md", "- a2\n");
+    let Ok(Outcome::Committed(_)) = commit_now(&f.work, MESSAGE, &GIT) else {
+        panic!("the edit is committed");
+    };
+    assert_eq!(
+        at_head(&f.repo, "logseq/.recycle/pages_old.md").as_deref(),
+        Some("- old2\n")
+    );
+    assert_eq!(
+        at_head(&f.repo, "logseq/.recycle/1700000000-1__pages_b.md"),
+        None
+    );
+    assert!(f
+        .work
+        .join("logseq/.recycle/1700000000-1__pages_b.md")
+        .is_file());
+    assert_eq!(commit_now(&f.work, MESSAGE, &GIT).unwrap(), Outcome::Clean);
+}
+
 #[test]
 fn ignored_files_temps_and_nested_repositories_are_left_out() {
     let f = fixture(&[(".gitignore", "logseq/bak/\n"), ("pages/a.md", "- a\n")]);

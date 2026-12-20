@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
 import { Block, SurfaceContext } from "../render/BlockView";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { __sheetTableTestHooks, SheetTable as ActualSheetTable } from "./SheetTable";
 import { DatePicker } from "../components/DatePicker";
 import { initParser } from "../render/parse";
@@ -22,7 +22,7 @@ import {
 } from "./selection";
 import { editingId, editingOwner } from "../editorController";
 import type { RefGroup } from "../types";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));

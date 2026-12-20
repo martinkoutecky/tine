@@ -1,4 +1,4 @@
-import { cellOwner, copyIn, folded, isPermittedTabGesture, type FoldView } from "../actions";
+import { cellOwner, copyIn, folded, isPermittedTabGesture, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { listLineAt } from "../render/blockParts";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
@@ -7,21 +7,15 @@ import {
 } from "../document";
 import { startEditing, type EditorSelection } from "../editorController";
 import { msg } from "../i18n";
-import type { SheetCellCtx } from "../sheet";
 import {
   gridEditKey, gridNestedBlock, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,
   sheetOutlineNeighbor, cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit,
   selectTopRowSeamAfterEdit,
 } from "../sheet";
-import {
-  caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty,
-  isPropertiesOnly, multilineExitTrim, SHEET_CELL_HIDE, splitProps, type HidePolicy,
-} from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, multilineExitTrim, SHEET_CELL_HIDE, splitProps, type HidePolicy, calcSource } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import { rowPosition, type RowHost } from "../render/block/embedRowHost";
-import { isAnnotationBlock } from "./annotation";
-import { calcSource } from "./calc";
+import { isAnnotationBlock } from "../render/annotation";
 import { codeBodyExitTrim } from "./codeFence";
 import { splitBlockInView } from "./splitBlockInView";
 import { pairOnBackspace } from "./typingRules";

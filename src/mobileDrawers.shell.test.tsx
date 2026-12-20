@@ -8,8 +8,8 @@ import {
 } from "./components/MobileDrawerShell";
 import { activeDrawer, rightSidebarOpen, setLeftSidebarOpen, setRightSidebarOpen, sidebarOpen } from "./ui";
 import { takeDrawerOpener } from "./mobileDrawers";
-import { mobileDrawerMode } from "./viewportClass";
-import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
+import { mobileDrawerMode } from "./navigation/viewportClass";
+import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
 
 type MediaListener = EventListenerOrEventListenerObject;
 

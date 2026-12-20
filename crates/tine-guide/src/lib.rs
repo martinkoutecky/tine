@@ -205,14 +205,17 @@ pub fn guide_link_renames() -> HashMap<String, String> {
         .collect()
 }
 
-pub fn rewrite_bundled_guide_links(markdown: &str, renames: &HashMap<String, String>) -> String {
+pub fn rewrite_bundled_guide_links(
+    markdown: &str,
+    renames: &HashMap<String, String>,
+    queries: &dyn tine_names::rename::QueryMacros,
+) -> String {
     // Markdown has no `file:` page links, so the filename format is not consulted.
-    tine_core::refs::rename_rewrite_keyed(
-        markdown,
-        false,
-        renames,
+    let fmt = tine_names::refs::RenameFormat::with_names(
         tine_config::FileNameFormat::TripleLowbar,
-    )
+        queries,
+    );
+    tine_names::refs::rename_rewrite_keyed(markdown, false, renames, fmt)
 }
 
 #[cfg(test)]
@@ -893,7 +896,7 @@ mod search_guide_tests {
                 &text,
                 tine_query::QueryInput::Tql,
                 tine_config::date::JournalDate::from_ordinal(20261018),
-                tine_core::query::registry::Registry::none(),
+                tine_query::registry::Registry::none(),
             );
             assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
             checked += 1;
@@ -1152,7 +1155,7 @@ mod rename_guide_tests {
             "Git cleanup is waiting; commits continue. Tine will retry automatically.",
             "`.syncthing.*` for Syncthing's temporary files, `logseq/.tine-*` for Tine's own per-device files, and `logseq/.recycle` for its trash",
             "You can remove a line; Tine will not add it again",
-            "Tine's commits always exclude Syncthing temporary files and Tine's own files",
+            "Tine's commits always exclude Syncthing temporary files, Tine's own files and new files in `logseq/.recycle`",
             "removes them from git (not from disk) in a separate commit",
             "a sync never writes another device's copies",
             "conflict copies (`*.sync-conflict-*`) are still committed",
@@ -2044,7 +2047,7 @@ mod query_guide_tests {
             example,
             tine_query::QueryInput::Og,
             today,
-            tine_core::query::registry::Registry::none(),
+            tine_query::registry::Registry::none(),
         );
         let result = tine_query::resolve_for_execution(
             &query,

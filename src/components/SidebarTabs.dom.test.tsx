@@ -3,8 +3,8 @@ import { render } from "solid-js/web";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { resetStore } from "../document";
 import type { PaneSnapshot } from "../navigation/router";
-import { SidebarTabs } from "../render/SidebarTabs";
-import { TabBar } from "./TabBar";
+import { SidebarTabs } from "../navigation/SidebarTabs";
+import { TabBar } from "../navigation/TabBar";
 import { contextMenu, setContextMenu } from "../ui";
 
 // GH #704 v1 / D-20261018-W1: the open tabs as a sidebar list at every width

@@ -1,14 +1,15 @@
 import { dslBlockHits } from "./blockHits";
-import { focusOnMount } from "../focusOnMount";
+import { focusOnMount } from "../actions";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { TableWrap } from "../render/TableWrap";
 import { For, Show, Switch, Match, createComputed, createEffect, createMemo, createSignal, createUniqueId, onCleanup, useContext, type JSX } from "solid-js";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport } from "../scrollContainer";
+import { preserveAboveViewport } from "../navigation/leaf";
 import { SurfaceContext } from "../render";
 import { backend } from "../backend";
+import { filePref, readFileBool } from "../prefs";
 import { isPublishedExport, isQuickShareViewer } from "../publishedBackend";
 import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -18,7 +19,7 @@ import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
 import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
-import { createQueryFold } from "../components/macroFold";
+import { createQueryFold } from "../actions/views";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
@@ -27,28 +28,9 @@ import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
 import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
-import {
-  editEdnTitle,
-  readEdnOptions,
-  queryListOptions,
-  macroTextDialect,
-  sourceOptions,
-  sourceOriginal,
-  sourcePrintDialect,
-  type ExecutionContext,
-  type ExplainEmptyResult,
-  type ParsedQuery,
-  type Query,
-  type QueryPrintDialect,
-  type Source,
-  type ViewSettings,
-  savedDslToFriendlySearch,
-  displayPropertyPatch,
-  isLegacyBareColumnList,
-  isQuerySheetFace,
-  mergeQueryAggregateValue,
-  queryBlockFace,
-} from "./index";
+import { macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect, type ExecutionContext, type ExplainEmptyResult, type ParsedQuery, type Query, type QueryPrintDialect, type Source, type ViewSettings, savedDslToFriendlySearch, displayPropertyPatch, isLegacyBareColumnList, isQuerySheetFace, mergeQueryAggregateValue, queryBlockFace } from "./index";
+import { editEdnTitle, readEdnOptions } from "../render/edn";
+import { queryListOptions } from "../render/queryListOptions";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -59,7 +41,6 @@ import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary,
 import type { Format, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "./queryResultCache";
 import { bothFamilies } from "./queryTwin";
-import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
@@ -67,7 +48,7 @@ import { authored, fromRow } from "../names";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay, journalClock } from "../journal";
-import { linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
+import { configuredHomePage, linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -100,7 +81,7 @@ const TITLE_NEEDS_TEXT = msg("macro-query-title-edit-text");
 
 // Device-local dismissal keyed by graph (D-11): one read per graph binding,
 // shared by every crossing in this window (I-12/I-13).
-const CROSSING_NOTICE_KEY = "queryCrossingNoticeDismissed";
+const CROSSING_NOTICE = filePref("queryCrossingNoticeDismissed");
 const [crossingNoticeDismissed, setCrossingNoticeDismissed] = createSignal<boolean | undefined>(undefined);
 const crossingNoticePreference = {};
 let crossingNoticePrimed: number | undefined;
@@ -111,7 +92,7 @@ function primeCrossingNoticePreference(): void {
   const revision = advanceRevision(crossingNoticePreference);
   void readOwned(
     revisionOwner(crossingNoticePreference, revision, graphOwner()),
-    backend().getAppBool(CROSSING_NOTICE_KEY, false),
+    readFileBool(backend(), CROSSING_NOTICE),
   ).then(
     (read) => { if (read.kind === "current") setCrossingNoticeDismissed(read.value); },
     // Recovery over refusal: an unreadable preference costs one extra notice.
@@ -123,7 +104,7 @@ function dismissCrossingNoticeForever(): void {
   setCrossingNoticeDismissed(true);
   void writeOwned(
     revisionOwner(crossingNoticePreference, revision, bindingOwner()),
-    backend().setAppBool(CROSSING_NOTICE_KEY, true),
+    backend().setAppBool(CROSSING_NOTICE.key, true),
   ).catch((error: unknown) => pushToast(msg("macro-macro-couldn-t-save-the-notice-preference", { value1: errorText(error) }), "error"));
 }
 export function resetCrossingNoticeForTests(): void {

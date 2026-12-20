@@ -15,7 +15,7 @@ import { changed, pageChangeKey } from "../changeKeys";
 import { LiveRefGroup } from "../references";
 import { PageEmbedHeader } from "./PageEmbedHeader";
 import { PageRef } from "./inline";
-import { styleKnobValues } from "../styleKnobs";
+import { styleKnobValues } from "../prefs/themes";
 import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
 import type { RefGroup } from "../types";
@@ -24,9 +24,8 @@ import { readOr } from "../resourceRead";
 import { t } from "../i18n";
 import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";
-import { open, whereOf, type OpenTarget } from "../navigation";
+import { open, whereOf, type OpenTarget, PaneContext } from "../navigation";
 import { authored, fromFile as file, fromRow, presentPageRead } from "../names";
-import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with

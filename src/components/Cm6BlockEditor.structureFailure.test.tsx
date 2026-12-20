@@ -58,7 +58,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../render/parse";
 import { setToasts, toasts } from "../toasts";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 
 let dispose: (() => void) | undefined;
 beforeEach(async () => {

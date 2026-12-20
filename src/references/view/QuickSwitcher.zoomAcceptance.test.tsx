@@ -4,7 +4,8 @@ import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { setGraphMeta } from "../../graphSession";
 import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../../navigation/panes";
-import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../zoom";
+import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../prefs/zoom";
+import { shortcutKey } from "../../actions";
 import { activePane, installPaneFocusTracking } from "../../navigation";
 import { checkDocumentZoom, focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 import { makePdfRoute } from "../../navigation/router";
@@ -83,7 +84,7 @@ describe("Reset zoom through the rendered command palette", () => {
     expect(paneIds.map((id) => paneRouter(id).snapshot())).toEqual(snapshots);
 
     // The unbound command must not steal the existing PDF key route.
-    uninstallKeys = installInterfaceZoomKeys(activePane);
+    uninstallKeys = installInterfaceZoomKeys(activePane, shortcutKey);
     focusZoomPane(pdfPane);
     const pdfPlus = new KeyboardEvent("keydown", { key: "+", ctrlKey: true, cancelable: true });
     window.dispatchEvent(pdfPlus);

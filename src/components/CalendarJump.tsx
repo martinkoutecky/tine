@@ -7,7 +7,7 @@ import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
-import { registerTransientLayer } from "../transientLayers";
+import { registerTransientLayer } from "../actions";
 import { readOr } from "../resourceRead";
 import { fromRow } from "../names";
 import { open as openAt, whereOf, type Where } from "../navigation";

@@ -1,14 +1,13 @@
 import { msg } from "../i18n";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "../navigation/leaf";
 import { blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, editingId, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
-import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
-import type { SheetSel } from "../sheet";
+import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
-import { copyStripCollapsed } from "../copySettings";
+import { copyStripCollapsed } from "../prefs/state";
 import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 

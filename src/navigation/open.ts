@@ -34,12 +34,12 @@ import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
 import { fromRow, isGuide, resolveForPlacement } from "../names";
 import type { PaneRouter } from "./router";
-import type { PageTarget, Route } from "../routeTypes";
+import type { PageTarget, Route } from "./routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openWrittenSidebar, openBlockInSidebar, openSidebarTarget } from "../ui";
 import { admitWrittenRoute } from "./writtenAdmission";
 import { reportUiFailure } from "../uiFailure";
-import { refClickZoom } from "../copySettings";
+import { refClickZoom } from "../prefs/state";
 
 /** Where an open lands: in place, a new foreground tab, a new background tab, the other pane, the right sidebar. */
 type Where = "here" | "tab" | "background" | "pane" | "sidebar";

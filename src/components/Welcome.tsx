@@ -3,16 +3,15 @@ import { msg, t } from "../i18n";
 import { createEffect, createResource, createSignal, onCleanup, Show, type JSX } from "solid-js";
 import { switchGraph, createNewGraph, loadGraphPath } from "../graph";
 import { graphMeta, startupOpenFailure, setStartupOpenFailure } from "../graphSession";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText, registerTransientLayer } from "../actions";
 import { pushToast } from "../toasts";
 import { isTauri } from "../backend";
 import { WindowControls } from "./WindowChrome";
 import { osDrawsWindowControls } from "../nativeChrome";
-import { registerTransientLayer } from "../transientLayers";
 import { queryAllWindows } from "../windowRealm";
 import { platformKind } from "../platform";
 import { readOr } from "../resourceRead";
-import { CloneGraphDialog } from "../render/CloneGraphDialog";
+import { CloneGraphDialog } from "./CloneGraphDialog";
 import { APP_IOS_DISPLAY_NAME } from "../appIdentity";
 
 /** First-run onboarding. Shown (as a full-cover layer) when the app starts with

@@ -3,10 +3,10 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { ExternalLink, openOutboundLink } from "../render/ExternalLink";
 import { LinkSchemePrompt } from "./LinkSchemePrompt";
-import { initLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../linkSchemeSettings";
-import { Settings } from "./Settings";
+import { initLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../prefs/linkSchemeSettings";
+import { Settings } from "../prefs/view/Settings";
 import { openSettings, closeSettings } from "../ui";
-import { dismissTopTransient } from "../transientLayers";
+import { dismissTopTransient } from "../actions/transientLayers";
 import { setToasts, toasts } from "../toasts";
 import { invalidateBinding } from "../binding";
 

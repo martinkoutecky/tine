@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { CustomCssSettings } from "./CustomCssSettings";
+import { CustomCssSettings } from "../prefs/view/CustomCssSettings";
 import { backend } from "../backend";
 import * as platform from "../platform";
 import { setToasts, toasts } from "../toasts";
-import { paletteCommands } from "../keybindings";
+import { paletteCommands } from "../actions/keybindings";
 
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock("../nativeChrome", async importOriginal => ({

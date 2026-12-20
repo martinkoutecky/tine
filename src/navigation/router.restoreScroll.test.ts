@@ -3,7 +3,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPaneRouter } from "./router";
 import { pursueScroll } from "./routeScrollAnchor";
-import { registerOutlineWindow } from "../outlineViewport";
+import { registerOutlineWindow } from "./outlineViewport";
 import { createRoot } from "solid-js";
 
 // GH #848: a reference read can answer long after a page shows, so coming back to a deep position keeps

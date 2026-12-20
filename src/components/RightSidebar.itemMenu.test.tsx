@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { PageDto } from "../types";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { current } from "../navigation";
 
 const page: PageDto = {

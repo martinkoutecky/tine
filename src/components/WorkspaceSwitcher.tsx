@@ -1,4 +1,4 @@
-import { imeOwnsKey } from "../shortcutKey";
+import { imeOwnsKey, dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { msg, t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
@@ -6,11 +6,10 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX 
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { EmojiText } from "../render/emoji";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { pushToast } from "../toasts";
 import { hoverIntent } from "./hoverIntent";
 import { useOwnerWindow, listen } from "../windowRealm";
-import { mobileDrawerMode } from "../viewportClass";
+import { mobileDrawerMode } from "../navigation/leaf";
 import { sidebarOpen } from "../ui";
 import {
   activeWorkspaceId,

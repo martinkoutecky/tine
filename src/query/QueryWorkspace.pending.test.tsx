@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import type { PaneRouter } from "../navigation/router";
-import type { QueryRoute } from "../routeTypes";
+import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";

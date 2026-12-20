@@ -20,7 +20,7 @@ import type { SheetExport, SheetScope } from "./sheet";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";
-import { CLIPBOARD_BYTE_LIMIT_ERROR, clipboardImageToPng } from "./clipboardImage";
+import { CLIPBOARD_BYTE_LIMIT_ERROR, clipboardImageToPng } from "./actions/clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "./render/wasm/lsdoc_wasm_bytes";
 
 // Encode asset bytes as one base64 string for save_* and Android image-copy

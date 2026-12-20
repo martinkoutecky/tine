@@ -1,4 +1,3 @@
-import { imeOwnsKey } from "./shortcutKey";
 import { t } from "./i18n";
 import { dbg, initDebug } from "./debug";
 import { Toasts } from "./components/Toasts";
@@ -16,14 +15,15 @@ import { captureContentHeight } from "./captureFit";
 import { render } from "solid-js/web";
 import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid-js";
 import { initParser } from "./render/parse";
-import { initLinkDefault } from "./editor/linkDefault";
+import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
+import { imeOwnsKey } from "./actions/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
@@ -34,9 +34,6 @@ import { startUiLanguage } from "./i18n/preference";
 import { reportUiFailure } from "./uiFailure";
 import { latestOwner, ownedWhen, readOwned, readOwnedResource, type Owner } from "./owned";
 import { installBackendClock } from "./journal";
-import { initSpellcheckSettings } from "./spellcheckSettings";
-import { initRefCompletionSettings } from "./refCompletionSettings";
-import { initPasteSettings } from "./pasteSettings";
 import { createCaptureBlurGate, resettleIfVisible } from "./captureVisibility";
 import {
   QUICK_CAPTURE_ACK_TIMEOUT_MS,

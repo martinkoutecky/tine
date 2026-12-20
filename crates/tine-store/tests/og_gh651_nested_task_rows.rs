@@ -16,9 +16,9 @@
 
 use tine_query::ir::ExecutionContext;
 
-use tine_core::query::registry::Registry;
-use tine_core::query::wire_parse::{parse_query_pair, QueryTextDialect};
 use tine_core::query::QueryRows;
+use tine_query::registry::Registry;
+use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
 use tine_store::{IrAnswer, IrRequest, Store, WholeGraph};
 
 /// The reporter's page, with a note parent, a done parent and a grandchild added.

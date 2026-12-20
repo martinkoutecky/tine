@@ -14,7 +14,7 @@ import {
   workspaces,
 } from "../workspaces";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
-import { installMainViewportLayout } from "../viewportClass";
+import { installMainViewportLayout } from "../navigation/viewportClass";
 import { openWorkspaceCreation, openWorkspaceMenu } from "../workspaceCreation";
 import { setLeftSidebarOpen, sidebarOpen } from "../ui";
 

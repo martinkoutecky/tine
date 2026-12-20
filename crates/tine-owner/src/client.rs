@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use crate::lease::Claimed;
 use crate::lock::OwnerLock;
 use crate::namespace::{GraphPaths, Namespace};
+use crate::verbs::Verb;
 use crate::wire::{Drafts, ErrorBody};
 use crate::OwnerError;
 
@@ -21,7 +22,7 @@ const START_WAIT: Duration = Duration::from_secs(10);
 
 /// A wedged owner must not hold a CLI process forever. Expiring this wait
 /// never cancels admitted work, retries a write, or grants the owner lease.
-pub const REPLY_WAIT: Duration = Duration::from_secs(60);
+pub(crate) const REPLY_WAIT: Duration = Duration::from_secs(60);
 
 /// Why a call got no answer from the owner.
 #[derive(Debug)]
@@ -320,7 +321,7 @@ pub fn connect(root: &Path) -> Result<Conn, OwnerError> {
 }
 
 /// Reach `root`'s owner if one answers; never starts one.
-pub fn connect_existing(root: &Path) -> Result<Option<Conn>, OwnerError> {
+pub(crate) fn connect_existing(root: &Path) -> Result<Option<Conn>, OwnerError> {
     let paths = Namespace::resolve()?.graph(root)?;
     crate::namespace::check_socket_path(&paths.socket)?;
     dial(&paths.socket, root)
@@ -423,7 +424,7 @@ pub fn take_over(
                 let _flight = flight;
                 let result = match dial(&socket, &root) {
                     Ok(Some(mut conn)) => conn
-                        .call("owner.yield", json!({ "drafts": drafts }))
+                        .call(Verb::OwnerYield.name(), json!({ "drafts": drafts }))
                         .map(|_| ()),
                     Ok(None) => Ok(()),
                     Err(error) => Err(Failure::Reach(error)),
@@ -564,7 +565,7 @@ mod handover_flight_tests {
 /// of the handshake and the reply).
 fn status(socket: &Path, root: &Path, bound: Duration) -> Option<String> {
     let mut conn = dial_with(socket, root, bound, Some(bound)).ok()??;
-    let status = conn.call("owner.status", Value::Null).ok()?;
+    let status = conn.call(Verb::OwnerStatus.name(), Value::Null).ok()?;
     conn.shutdown();
     status
         .get("state")

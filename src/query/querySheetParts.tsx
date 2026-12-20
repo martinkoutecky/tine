@@ -1,4 +1,4 @@
-import { focusOnMount } from "../focusOnMount";
+import { focusOnMount, dismissOnOutsidePointer, registerTransientLayer, type TransientLayer } from "../actions";
 import { t, msg, render, type Msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { DialogActions } from "../components/DialogActions";
@@ -59,10 +59,9 @@ import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, Regi
 import { fitPopoverToViewport } from "../render/popoverFit";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";
 import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyPicker";
-import { PropertyType } from "../render/PropertyType";
+import { PropertyType } from "./PropertyType";
 import { PlanningDatePick } from "./QueryPlanningDatePick";
 import type { QuerySheetDropTarget } from "./querySheetReorder";
-import { dismissOnOutsidePointer, registerTransientLayer, type TransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
 
 export { stop, Listbox, type ListboxOption };

@@ -23,7 +23,7 @@ pub(super) fn execute_blocks(
         };
         // OG indexes its pre-block as a block. Retain these projections for the
         // ranked pool's lifetime; graph documents and persisted indexes stay intact.
-        let config = tine_core::query::atom::ParseConfig::from_config(graph.config());
+        let config = tine_config::ParseConfig::from_config(graph.config());
         let pre_blocks: Vec<Vec<DocBlock>> = if plan.include_user_properties {
             pages
                 .iter()

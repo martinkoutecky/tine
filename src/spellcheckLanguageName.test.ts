@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languageDisplayName } from "./spellcheckSettings";
+import { languageDisplayName } from "./prefs/spellcheckSettings";
 
 // Master 424d3166f: dictionary names use one consistent "Language (Region)"
 // style, not a mix of dialect names ("American English") and region forms.

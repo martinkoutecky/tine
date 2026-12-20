@@ -1,3 +1,5 @@
+ClipboardPayloadData  # why: private clipboard payload owned by document below actions; batch-unit-wactions-home
+ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
 CreatePageRefusal
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
@@ -30,6 +32,7 @@ blockHasPageEmbed  # why: host disclosure and keyboard folds share parser-owned 
 blockHasQueryBody  # why: the bullet arrow folds a query host's results (OG custom-query* collapsable?) while margin comments stay out of the outline body, so Block asks for the query case apart from its outline children (GH #619); batch-og-gh619-query
 blockIsGridView
 blockIsOpaqueSheetView  # why: grid caret reading order treats hosted table and board views as opaque (GH #874); batch-og-grid-edit-first-874
+blockNodeBinding  # why: live-or-shown node binding shared by BlockView and editors; batch-unit-wrender-home
 blockPageReadOnly
 blockPositionRef  # why: a saved session names an ID-less zoomed block by position, so navigation never writes id:: (GH #623); batch-nav
 blockProperty
@@ -39,11 +42,14 @@ blockWritable
 bodyScopeOf  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 buildClipboardPayload
 canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead of restating its depth rule (outline kernel twin 14); batch-outline-kernel
+cancelClipboardCutGrant  # why: cut revokes its in-memory grant on failure without document importing actions; batch-unit-wactions-home
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
 captureScratchPage
 captureToPage
 carryUnfinished
 childIds
+clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
+clipboardWriteRevision  # why: O(1) clipboard replacement token shared by cut and sheet copy; batch-unit-wactions-home
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
 commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
@@ -158,6 +164,7 @@ pageReadOnly  # why: graph config and intrinsic Org restrictions share one react
 pageRoots
 pageVisibleOrder
 pasteClipboardPayload
+peekClipboardPayload  # why: editors and cut inspect the document-owned private payload slot; batch-unit-wactions-home
 persistBlockRefTarget
 pinPageNearViewport  # why: a page a live reference row shows near the viewport is not evicted, or rows evict each other for ever (GH #849); batch-fix-beta-scroll-848-849
 pinPageWhileDrafting  # why: a draft outside the block editor (sheet prop cell) pins the page its commit writes, so eviction cannot drop it (K17a); batch15a

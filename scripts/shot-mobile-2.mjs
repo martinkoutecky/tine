@@ -40,7 +40,7 @@ try {
     await page.goto(url);
     await page.locator("[data-search-trigger]").waitFor();
     if (bottom) {
-      await page.evaluate(async () => (await import("/src/navSettings.ts")).setMobileNavigationAtBottom(true));
+      await page.evaluate(async () => (await import("/src/prefs/state.ts")).setMobileNavigationAtBottom(true));
       await page.locator(".mobile-navigation-toolbar [data-search-trigger]").waitFor();
     }
     // Exactly one group, in the top bar by default and in the row when asked.

@@ -30,7 +30,9 @@ pub(crate) fn journal_conflict_days(
     let (files, _) = tine_store::parsed_text::area_listing(store, Area::Journals)?;
     let fmt = store.config().journal_format();
     let mut conflicts = Vec::new();
-    for (day, entries) in tine_store::file_kind::journal_files_sharing_days(&files) {
+    for (day, entries) in
+        tine_names::file_kind::journal_files_sharing_days(&files, |entry| (&entry.id, entry.day))
+    {
         let mut journal_files = Vec::new();
         for entry in entries {
             let (preview, preview_error) = match crate::conflicts::preview(store, &entry.id) {

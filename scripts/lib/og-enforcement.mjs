@@ -130,8 +130,8 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   "src-tauri/src/flight_store.rs": { sites: 3, approval: "og QUESTIONS Q5 2026-09-29; docs/adr/0058" },
   "crates/tine-pagehost/src/concord_ledger.rs": { sites: 1, approval: "og QUESTIONS Q4 2026-09-29; docs/adr/0056" },
   "src-tauri/src/drafts.rs": { sites: 1, approval: "og QUESTIONS Q6 2026-09-29; docs/adr/0061" },
-  // Reuses atomic_write_new + no-replace move; replaces the two seed sites with one audited call.
-  "src-tauri/src/device_io.rs": { sites: 1, approval: "og QUESTIONS Q7 2026-09-29; OG-R6 replaces two seed sites with one audited atomic_write_new call" },
+  // Reuses atomic_write_new + no-replace move; moved home from deleted src-tauri/src/device_io.rs.
+  "crates/tine-files/src/no_replace.rs": { sites: 1, approval: "og QUESTIONS Q7 2026-09-29; OG-R6 copy_tree moved from deleted src-tauri/src/device_io.rs" },
   // The one checkpoint write (temp + fsync + rename + directory sync).
   "crates/tine-store/src/store/checkpoint.rs": { sites: 1, approval: "Martin 2026-10-02 (SPEC-storage §7.6); docs/adr/0070" },
   // Not a new format: the graph-text rewrite of a moved page, made crash-durable
@@ -160,7 +160,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   "crates/tine-owner/src/wire.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
   "crates/tine-owner/src/endpoint.rs": { sites: 1, approval: "Martin 2026-10-13: CLI owner socket reply, not a persisted format" },
   // The command's answer on stdout.
-  "src-tauri/src/owner/terminal.rs": { sites: 1, approval: "Martin 2026-10-13: CLI stdout output, not a persisted format" },
+  "crates/tine-owner/src/terminal.rs": { sites: 1, approval: "Martin 2026-10-13: CLI stdout output, not a persisted format" },
   // The detached serve's stderr capture, emptied past 1 MiB (serve.rs bound_start_log); read only to report a failed start.
   "crates/tine-owner/src/client.rs": { sites: 1, approval: "Martin 2026-10-13: tine serve start log, bounded diagnostic, not a persisted format" },
   // CLI slice 3 git runs: git's own index file, under git's index.lock protocol

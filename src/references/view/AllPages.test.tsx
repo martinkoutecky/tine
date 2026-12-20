@@ -11,7 +11,7 @@ import { resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
 import type { Commands, PageInventoryEntryWire } from "../../ipc.gen";
 import { noteQueryInput, QUERY_QUIET_MS } from "../../query/querySubscription";
 import { AllPages, ALL_PAGES_ROW_HEIGHT } from "./AllPages";
-import { Sidebar } from "../../components/Sidebar";
+import { Sidebar } from "../../navigation/Sidebar";
 import { applyGraphAnswers } from "../../graphAnswers";
 
 // GH #335: the full All Pages view. The user outcomes: every page is reachable

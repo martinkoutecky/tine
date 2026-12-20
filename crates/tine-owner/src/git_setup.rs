@@ -68,7 +68,7 @@ pub fn init_graph(
     })
 }
 
-pub fn configure_remote(
+pub(crate) fn configure_remote(
     root: &Path,
     url: &str,
     git: &'static GitEnvironment,

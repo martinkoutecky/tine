@@ -1,10 +1,10 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { createEffect, onCleanup } from "solid-js";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { closeSettings, openSettings, setShortcutOverrides, shortcutOverrides } from "../ui";
-import { clearTransientLayersForTest } from "../transientLayers";
-import { Settings } from "./Settings";
+import { clearTransientLayersForTest } from "../actions/transientLayers";
+import { Settings } from "../prefs/view/Settings";
 
 let dispose = () => {};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

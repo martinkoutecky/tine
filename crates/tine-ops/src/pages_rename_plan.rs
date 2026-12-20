@@ -73,7 +73,7 @@ pub(super) struct RenamePlan {
 impl RenamePlan {
     /// How this plan's rewrites spell names (file names, fixed days).
     pub(super) fn spelling(&self) -> refs::RenameFormat<'_> {
-        refs::RenameFormat::new(self.config.file_name_format, &self.days)
+        refs::RenameFormat::new(self.config.file_name_format, &self.days, qm())
     }
 
     /// Select from held buffers too: an unchanged unsaved referrer is not
@@ -156,8 +156,7 @@ impl RenamePlan {
             // changes it and it carries no VCS conflict markers.
             let syntax = Format::from_path(id.as_str().as_ref());
             let org = syntax == Format::Org;
-            let format = refs::RenameFormat::new(self.config.file_name_format, &self.days);
-            let rewritten = refs::rename_proposal(&content, org, &self.lookup, format)
+            let rewritten = refs::rename_proposal(&content, org, &self.lookup, self.spelling())
                 .map_err(|e| MergeRefused::trace(e, id.as_str()))?;
             let changed = rewritten.text != content;
             let marked = self.skips(id, &content);
@@ -784,7 +783,7 @@ fn plan_request(
         .map_err(rewrite_refusal)?;
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
-    let moves_with = |entry: &&tine_store::InventoryEntry| {
+    let moves_with = |entry: &&tine_names::Row| {
         !entry.is_journal && journal_format.parse_written(&entry.name).is_none()
     };
     let destination = holder(&graph, new);
@@ -899,12 +898,11 @@ fn plan_request(
     // Every identity the rename moves, with the file it moves from: the
     // rename map's pairs and the report's answer are this one list.
     let mut renamed = Vec::new();
-    let renames =
-        |entry: &tine_store::InventoryEntry, to: &str, from: Option<&PageId>| RenamedPage {
-            from: entry.name.clone(),
-            to: to.to_owned(),
-            path: from.map(|id| id.as_str().to_owned()),
-        };
+    let renames = |entry: &tine_names::Row, to: &str, from: Option<&PageId>| RenamedPage {
+        from: entry.name.clone(),
+        to: to.to_owned(),
+        path: from.map(|id| id.as_str().to_owned()),
+    };
     let mut moves = HashMap::<PageId, FileId>::new();
     let mut moved_titles_to_rebind = HashSet::<PageId>::new();
     let mut destinations = HashSet::new();
@@ -1106,7 +1104,7 @@ fn plan_request(
     // query's page-name arguments (D-20261031-CMQ), links in other macros'
     // arguments and Org file links follow the rename like links.
     let olds: Vec<String> = map.0.iter().map(|(from, _)| from.clone()).collect();
-    let spelling = refs::RenameFormat::new(config.file_name_format, &journal_format);
+    let spelling = refs::RenameFormat::new(config.file_name_format, &journal_format, qm());
     let mut candidates: Vec<PageId> = graph.explicit_referrers(&olds);
     candidates.extend(rewrite_target_pages(&graph, &lookup, spelling));
     candidates.extend(moves.keys().cloned());

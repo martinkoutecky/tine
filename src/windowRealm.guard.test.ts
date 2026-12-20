@@ -10,14 +10,14 @@ import { describe, expect, it } from "vitest";
 // popup. Resolve the realm through the blessed helpers in src/windowRealm.ts
 // (windowOf / documentOf / activeDocument / onEachWindow / requestFrame /
 // newResizeObserver / isElementNode ...). Exemplar conversions:
-// src/keybindings.ts installKeybindings (onEachWindow) and src/lazyObserve.ts
+// src/actions/keybindings.ts installKeybindings (onEachWindow) and src/lazyObserve.ts
 // (one observer per window). Process-wide uses are listed with a reason in
 // REALM_ALLOW below.
 
 const BLESSED = "src/windowRealm.ts";
 const RULE = "I-12/OG-MULTIWINDOW P2: resolve the window realm through src/windowRealm.ts " +
   "(windowOf(el), activeDocument(), onEachWindow(...), requestFrame(...), newResizeObserver(...), isElementNode(...)); " +
-  "exemplars: installKeybindings in src/keybindings.ts, src/lazyObserve.ts.";
+  "exemplars: installKeybindings in src/actions/keybindings.ts, src/lazyObserve.ts.";
 
 /** Events whose meaning is the whole JS process (or main's own page lifecycle),
  * which the global window is the right owner for. */
@@ -53,19 +53,19 @@ const REALM_ALLOW: Record<string, string> = {
     "Installed only on touch platforms (App.tsx returns on platform === 'desktop'); workspace windows are desktop-only.",
   "src/navigation/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",
-  "src/viewportClass.ts *":
+  "src/navigation/viewportClass.ts *":
     "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",
   "src/inputCapability.ts *":
     "Pointer capability (pointer/any-pointer media features) is a device-wide fact asked of the main window; a workspace window shares the same input devices.",
-  "src/themePreference.ts window.matchMedia":
+  "src/prefs/themePreference.ts window.matchMedia":
     "prefers-color-scheme is an OS-wide preference; the resulting theme attributes are mirrored into workspace windows centrally.",
-  "src/plugins/lsShim.ts document.getElementById":
+  "src/prefs/lsShim.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/themeGallery.ts document.getElementById":
+  "src/prefs/themeGallery.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/customCss.ts document.getElementById":
+  "src/prefs/customCss.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
-  "src/styleKnobs.ts document.getElementById":
+  "src/prefs/styleKnobs.ts document.getElementById":
     "Writes the main window's <head> #tine-knobs stylesheet and <html> classes, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
   "src/App.tsx mainWindow.document.addEventListener":
     "installMobileExternalLinkHandler returns inert on desktop; on iOS/Android main is the only window.",
@@ -85,19 +85,19 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/components/MobileDrawerShell.tsx mainWindow.document.removeEventListener":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.document.activeElement":
+  "src/navigation/RightSidebar.tsx mainWindow.document.activeElement":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.innerWidth":
+  "src/navigation/RightSidebar.tsx mainWindow.innerWidth":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.addEventListener":
+  "src/navigation/RightSidebar.tsx mainWindow.addEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/components/RightSidebar.tsx mainWindow.removeEventListener":
+  "src/navigation/RightSidebar.tsx mainWindow.removeEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.querySelector":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.activeElement":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
-  "src/outlineViewport.ts mainWindow.addEventListener":
+  "src/navigation/outlineViewport.ts mainWindow.addEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
   "src/print.ts mainWindow.document.querySelectorAll":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
@@ -111,7 +111,7 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile history back (popstate) is installed only on iOS/Android, where main is the only window.",
   "src/navigation/router.ts mainWindow.document.querySelector":
     "Fallback only before a pane registered its scroller (App.tsx setScrollerElement does so in every window); main's feed is the pre-multiwindow default.",
-  "src/smoothScroll.ts mainWindow.document.querySelector":
+  "src/prefs/smoothScroll.ts mainWindow.document.querySelector":
     "The experimental opt-in Lenis smoother is one instance on main's feed scroller; workspace windows scroll natively (declared gap in RECEIPT-OG-MW).",
   "src/workspaceWindows.ts mainWindow.document":
     "Main's document is the single stylesheet/attribute source mirrored into every workspace window.",

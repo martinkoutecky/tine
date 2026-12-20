@@ -115,7 +115,7 @@ pub fn page_parts_with_property(
 ) -> Result<String, JsValue> {
     let parts: Vec<String> =
         serde_json::from_str(parts_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    let next = tine_text::page_property_edit::set(&parts, is_org, key, value.as_deref())
+    let next = tine_text::block_regions::set_page_properties(&parts, is_org, key, value.as_deref())
         .map_err(|e| JsValue::from_str(&e))?;
     Ok(serde_json::to_string(&next).unwrap())
 }
@@ -151,7 +151,7 @@ pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
         is_org,
         &text,
         &regions,
-        tine_core::query::atom::ParseConfig::default_ref(),
+        tine_config::ParseConfig::default_ref(),
     )
     .explicit
     .into_iter()
@@ -205,7 +205,7 @@ pub fn fold_property_keys(keys: Vec<String>) -> Vec<String> {
     let mut identities: Vec<_> = keys
         .iter()
         .map(|key| {
-            let identity = property::fold_property_key(key);
+            let identity = tine_base::property_key::fold_property_key(key);
             let raw = property::block_property_key_formats(key);
             let fallback = property::sheet_property_key_fallback_formats(key, &identity);
             formats.push(char::from(b'0' + raw + (fallback << 2)));
@@ -619,6 +619,9 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     for v in array(regions, "property_regions").iter() {
         r.property_regions.push(range(&v)?);
     }
+    if let Some(idx) = get(regions, "swallowed_region").as_f64() {
+        r.set_swallowed_region(idx as usize);
+    }
     // Omitted from the JSON when no region is opaque.
     let opaque = get(regions, "opaque_regions");
     if !opaque.is_undefined() {
@@ -862,6 +865,12 @@ pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     Ok(serde_json::to_string(&outline::paste_ids(&nodes, is_org)).unwrap())
 }
 
+/// Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+#[wasm_bindgen]
+pub fn paste_outline_json(text: &str, is_org: bool, plain: bool) -> String {
+    serde_json::to_string(&tine_text::paste_outline(text, text_format(is_org), plain)).unwrap()
+}
+
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {
     serde_json::from_str(policy).map_err(|_| JsValue::from_str("Invalid hide policy"))
 }
@@ -961,7 +970,7 @@ pub fn search_substring_spans_json(
     limit: usize,
     remove_accents: bool,
 ) -> String {
-    serde_json::to_string(&tine_search::substring_spans(
+    serde_json::to_string(&tine_query::search_query::substring_spans(
         text,
         needle,
         limit,
@@ -975,10 +984,10 @@ pub fn search_substring_spans_json(
 fn with_search<T>(
     query: &str,
     remove_accents: bool,
-    f: impl FnOnce(&tine_search::Matcher) -> T,
+    f: impl FnOnce(&tine_query::search_query::Matcher) -> T,
 ) -> T {
     use std::cell::RefCell;
-    thread_local! { static CACHE: RefCell<Vec<(String, bool, tine_search::Matcher)>> = const { RefCell::new(Vec::new()) }; }
+    thread_local! { static CACHE: RefCell<Vec<(String, bool, tine_query::search_query::Matcher)>> = const { RefCell::new(Vec::new()) }; }
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         let at = cache
@@ -993,7 +1002,7 @@ fn with_search<T>(
             cache.push((
                 query.to_owned(),
                 remove_accents,
-                tine_search::Matcher::parse_with_policy(query, remove_accents),
+                tine_query::search_query::Matcher::parse_with_policy(query, remove_accents),
             ));
             cache.len() - 1
         };
@@ -1004,7 +1013,7 @@ fn with_search<T>(
 /// Parse metadata for UI builders. Same grammar, errors and folds as native.
 #[wasm_bindgen]
 pub fn search_query_json(query: &str, remove_accents: bool) -> String {
-    use tine_search::Matcher;
+    use tine_query::search_query::Matcher;
     with_search(query, remove_accents, |matcher| {
         let mut value = match matcher {
             Matcher::Empty => serde_json::json!({"kind":"empty"}),
@@ -1072,7 +1081,11 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
         "title" => {
             serde_json::to_string(&tine_query::query_edn::edit_title(source, value)).unwrap()
         }
-        "read" => serde_json::to_string(&tine_query::query_edn::read(source)).unwrap(),
+        "read" => {
+            use tine_base::edn;
+            serde_json::to_string(&edn::read(source, edn::QUERY_BYTES, edn::Mode::SpanCodec))
+                .unwrap()
+        }
         "image_meta" => {
             serde_json::to_string(&tine_base::edn::read_image_metadata(source)).unwrap()
         }

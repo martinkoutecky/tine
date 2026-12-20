@@ -11,9 +11,9 @@ import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { initParser } from "./parse";
 import { logbookInfo } from "../logbook";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
-import * as navigation from "../navigation";
+import * as navigation from "../navigation/open";
 import { registerWindow } from "../windowRealm";
 
 beforeAll(async () => { await initParser(); await preloadCm6Editor(); });

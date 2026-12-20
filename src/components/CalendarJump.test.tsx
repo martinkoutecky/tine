@@ -10,7 +10,7 @@ import {
   clearTransientLayersForTest,
   dismissTopTransient,
   registerTransientLayer,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 import { CalendarJump } from "./CalendarJump";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";

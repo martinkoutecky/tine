@@ -4,11 +4,11 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
 import { ensurePageLoaded, isDirty, node, pageByName, resetStore } from "../document";
 import { deleteSelection, isSelected, selectedIds } from "../actions";
 import { current } from "../navigation";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { editingId, endEdit, startEditing } from "../editorController";
 import type { BlockDto } from "../types";
 

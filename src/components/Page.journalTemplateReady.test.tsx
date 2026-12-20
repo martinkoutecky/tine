@@ -10,7 +10,7 @@ import { installDailyJournalTemplate } from "../graph";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { journalClock, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
 import { createPaneRouter, mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { PaneContext } from "../paneContext";
+import { PaneContext } from "../navigation/paneContext";
 import { initParser } from "../render/parse";
 import { setToasts, toasts } from "../toasts";
 import type { GraphMeta, JournalDayAnswer, JournalFeedPage, PageRead, TemplateDto } from "../types";

@@ -165,9 +165,9 @@ impl PreparedRewrite {
         file: &FileId,
         old: &[u8],
         name_format: FileNameFormat,
-    ) -> Result<Option<tine_core::refs::RenameProposal>, Why> {
+    ) -> Result<Option<tine_names::refs::RenameProposal>, Why> {
         Ok(self.reuse(file, old, name_format)?.map(|(text, trace)| {
-            tine_core::refs::RenameProposal {
+            tine_names::refs::RenameProposal {
                 text,
                 trace,
                 unrealized: Vec::new(),

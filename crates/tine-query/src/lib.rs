@@ -13,7 +13,7 @@
 //! Everything here is pure: no graph walk, no store, no SQL. Costs are
 //! O(source length) for parsing and printing. The one read of the graph's
 //! index the language makes goes through [`IndexRead`]. Evaluation lives in
-//! `tine-core` (registry, statistics) and `tine-store`.
+//! `tine-store`.
 #![deny(missing_docs)]
 
 #[allow(missing_docs)]
@@ -21,6 +21,8 @@ mod advanced_patterns;
 pub mod advanced_sort;
 #[cfg(test)]
 mod advanced_sort_tests;
+#[allow(missing_docs)]
+pub mod atom;
 mod begin_query;
 #[cfg(test)]
 mod columns_resolution_tests;
@@ -30,7 +32,9 @@ mod date_token;
 mod grouping_resolution_tests;
 #[allow(missing_docs)]
 pub mod ir;
-pub use begin_query::{begin_query_payload, BEGIN_QUERY_OPENER};
+#[cfg(test)]
+mod language_tests;
+pub use begin_query::{begin_query_payload, BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER};
 mod macro_extent;
 pub use macro_extent::{query_macro_extent, MacroExtent};
 pub use macro_extent::{query_macro_extents, FormFamily};
@@ -42,24 +46,33 @@ pub use macro_names::macro_dialect;
 pub mod macro_text;
 #[allow(missing_docs)]
 pub mod og;
+pub mod page_names;
 #[allow(missing_docs)]
 mod parse;
 #[cfg(test)]
 mod parse_tests;
+pub mod path_refs;
 #[allow(missing_docs)]
 pub mod print;
 #[allow(missing_docs)]
 pub mod query_edn;
 #[allow(missing_docs)]
+pub mod registry;
+#[allow(missing_docs)]
 mod relations;
 #[allow(missing_docs)]
+pub mod search_query;
+#[allow(missing_docs)]
 pub mod sort;
+pub mod statistics;
 #[allow(missing_docs)]
 pub mod text;
 #[allow(missing_docs)]
 pub mod tql;
 #[allow(missing_docs)]
 pub mod view;
+#[allow(missing_docs)]
+pub mod wire_parse;
 
 use date_token::is_timestamp_token;
 pub use date_token::{resolve_date_token, resolve_timestamp_token};

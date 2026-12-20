@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../backend";
 import { resetStore } from "../../document";
 import { closeExportModal, openExportNodesModal } from "../../ui";
-import { clearTransientLayersForTest } from "../../transientLayers";
+import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import { ExportModal } from "./ExportModal";
 
 afterEach(() => { closeExportModal(); clearTransientLayersForTest(); document.body.innerHTML = ""; localStorage.clear(); resetStore(); vi.restoreAllMocks(); });

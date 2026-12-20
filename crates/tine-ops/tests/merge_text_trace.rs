@@ -440,7 +440,10 @@ fn valid_merge(
         src,
         &Default::default(),
         org,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     assert_eq!(bytes, proof.text);
@@ -1149,7 +1152,10 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                         &source,
                         &map,
                         org,
-                        tine_config::FileNameFormat::Legacy,
+                        tine_names::refs::RenameFormat::with_names(
+                            tine_config::FileNameFormat::Legacy,
+                            tine_store::query_rename_macros(),
+                        ),
                     )
                     .unwrap();
                     let expected = if token.contains("[[") || destination.contains(' ') {
@@ -1202,33 +1208,14 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
 #[test]
 fn survivor_first_root_headers_keep_native_save_closure() {
     let _guard = crate::integration_lock();
-    // O6: the survivor keeps its header, so a childless first-root `title::`
-    // is not moved out; written as the preamble the next save would read it
-    // as another title, and the merge is refused, files unchanged
-    // (`cm_merge_o6::o6_survivor_first_root_header_keeps_its_entries_or_refuses`).
-    {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir(dir.path().join("pages")).unwrap();
-        fs::write(dir.path().join("pages/src.md"), "- source\n").unwrap();
-        fs::write(dir.path().join("pages/dst.md"), "- title:: other\n").unwrap();
-        let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-        let host = crate::test_host(&store);
-        let error = pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap_err();
-        assert_eq!(
-            MergeRefused::of(&error).map(|refusal| &refusal.reason),
-            Some(&RealizationError::SurvivorIdentity)
-        );
-        assert_eq!(MergeRefused::of(&error).unwrap().file, "pages/dst.md");
-        assert_eq!(
-            fs::read_to_string(dir.path().join("pages/src.md")).unwrap(),
-            "- source\n"
-        );
-        assert_eq!(
-            fs::read_to_string(dir.path().join("pages/dst.md")).unwrap(),
-            "- title:: other\n"
-        );
-    }
-    for target in ["- alias:: Kept\n", "- alias:: Kept\n  - child\n"] {
+    // O6: a childless first-root `title::` already names the page on cold open
+    // (matching save promotion), so promoting it into the preamble keeps the
+    // survivor's name and stays stable under unchanged saves and reopen.
+    for (target, expected_name) in [
+        ("- title:: other\n", "other"),
+        ("- alias:: Kept\n", "dst"),
+        ("- alias:: Kept\n  - child\n", "dst"),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("pages")).unwrap();
         fs::write(dir.path().join("pages/src.md"), "- source\n").unwrap();
@@ -1253,7 +1240,7 @@ fn survivor_first_root_headers_keep_native_save_closure() {
                 fs::read_to_string(dir.path().join("pages/dst.md")).unwrap(),
                 bytes
             );
-            assert_eq!(store.page(&id).unwrap().doc.name, "dst");
+            assert_eq!(store.page(&id).unwrap().doc.name, expected_name);
         }
         drop(host);
         drop(store);
@@ -1265,7 +1252,7 @@ fn survivor_first_root_headers_keep_native_save_closure() {
                 .unwrap()
                 .doc
                 .name,
-            "dst"
+            expected_name
         );
     }
 }
@@ -1306,7 +1293,10 @@ fn merge(
         src,
         &Default::default(),
         org,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     proposal
@@ -1447,7 +1437,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
     ] {
         merge(src, dst, org, |text, store, _| {
             assert_eq!(
-                tine_core::model::page_title_from_preamble(
+                tine_names::page_title::page_title_from_preamble(
                     text,
                     if org { Format::Org } else { Format::Md }
                 )
@@ -1596,7 +1586,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                 );
                 for name in tine_text::property_refs::linkable_names(source, org) {
                     assert!(
-                        names.iter().any(|n| tine_core::refs::same_page(n, &name)),
+                        names.iter().any(|n| tine_names::refs::same_page(n, &name)),
                         "{name}: {names:?}"
                     );
                 }
@@ -1665,7 +1655,10 @@ fn invalid_merge_certificate_refuses_before_the_survivor_or_source_changes() {
         source,
         &Default::default(),
         false,
-        store.config().file_name_format,
+        tine_names::refs::RenameFormat::with_names(
+            store.config().file_name_format,
+            tine_store::query_rename_macros(),
+        ),
     )
     .unwrap();
     for wrong_old in [false, true] {

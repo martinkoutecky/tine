@@ -2615,7 +2615,6 @@ dependencies = [
  "tine-pagehost",
  "tine-query",
  "tine-render",
- "tine-search",
  "tine-store",
  "tine-text",
  "unicode-normalization",
@@ -5227,7 +5226,6 @@ dependencies = [
  "tine-names",
  "tine-outline",
  "tine-query",
- "tine-search",
  "tine-text",
  "ts-rs",
  "unicode-normalization",
@@ -5241,7 +5239,9 @@ name = "tine-files"
 version = "0.10.0-beta.3"
 dependencies = [
  "cap-std",
+ "indexmap 2.14.0",
  "libc",
+ "same-file",
  "serde_json",
  "tempfile",
  "tine-base",
@@ -5338,13 +5338,15 @@ name = "tine-names"
 version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
+ "memchr",
  "serde",
  "serde_json",
+ "sha2",
  "tine-base",
  "tine-config",
+ "tine-query",
  "tine-text",
  "ts-rs",
- "unicode-normalization",
  "url",
 ]
 
@@ -5463,6 +5465,7 @@ name = "tine-query"
 version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
+ "regex",
  "serde",
  "serde_json",
  "sqlparser",
@@ -5497,15 +5500,6 @@ dependencies = [
  "tine-store",
  "tine-text",
  "ts-rs",
-]
-
-[[package]]
-name = "tine-search"
-version = "0.10.0-beta.3"
-dependencies = [
- "regex",
- "serde_json",
- "tine-base",
 ]
 
 [[package]]

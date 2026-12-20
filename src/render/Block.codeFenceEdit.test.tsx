@@ -1,6 +1,6 @@
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { describe, expect, it, vi } from "vitest";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions/clipboard";
 import { For } from "solid-js";
 import { pageByName, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -8,14 +8,14 @@ import { startEditing } from "../editorController";
 import type { PageDto } from "../types";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";
-import { Editor } from "./BlockView";
+import { Editor } from "../editor/ClassicBlockEditor";
 
 // GH #357/#412/#413: body editing retains the code card and exact wrapper
 // bytes. D-20261114-CS879: raw source always uses ordinary block presentation.
 
 installBlockEditorLifecycle();
 
-vi.mock("../clipboard", () => ({ writeClipboardText: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../actions/clipboard", () => ({ writeClipboardText: vi.fn().mockResolvedValue(undefined) }));
 
 describe("code-fence editor presentation", () => {
   it.each(["md", "org"] as const)("copies the current %s code body while preserving the editor and caret", async format => {

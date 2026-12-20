@@ -9,4 +9,5 @@ tine-names	^(impl tine_names::NameRead for |pub fn .*::(?:name_bucket|both_name_
 tine-ops	^pub use .* -> tine_ops\b	another crate re-exporting the operations owner's items gives its answer a second path
 tine-interface	^pub use .* -> tine_interface\b	another crate re-exporting the wire types gives their serializers a second path
 tine-owner	^pub use .* -> tine_owner\b	another crate re-exporting the owner protocol gives the command line's lock, frames and endpoint a second path
+tine-query	^pub use .* -> tine_query\b	another crate re-exporting the query owner's items gives its answer a second path
 tine-render	^pub use .* -> tine_render\b	another crate re-exporting the render owner's items gives its answer a second path

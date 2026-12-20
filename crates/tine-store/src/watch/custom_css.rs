@@ -100,7 +100,7 @@ mod tests {
     fn a_custom_css_event_flags_only_its_own_lane() {
         let root = temp_root("css-lane");
         let graph = crate::model::Graph::open(&root);
-        let scope = AssetScope::new(&graph);
+        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
         let config = tine_config::Config::default();
         let event = |paths: Vec<PathBuf>| notify::Event {
             kind: notify::EventKind::Modify(notify::event::ModifyKind::Data(

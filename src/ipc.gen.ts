@@ -2284,6 +2284,7 @@ export interface Commands {
   get_page_changes: { args: { pageKey: string; path: string; currentText: string }; result: SeenChanges };
   get_page_last_changed: { args: { path: string; currentText: string }; result: Array<BlockChanged> };
   get_smooth_scroll: { args: Record<string, never>; result: boolean };
+  get_spellcheck_languages: { args: Record<string, never>; result: Array<string> };
   get_unlinked_refs: { args: { name: string }; result: Served<Array<RefGroup>> };
   get_watch_mode: { args: Record<string, never>; result: string };
   git_app_lifecycle: { args: { foreground: boolean }; result: void };
@@ -2539,6 +2540,7 @@ export abstract class NativePassThrough {
   getPageChanges(pageKey: IpcPayload<"get_page_changes">["pageKey"], path: IpcPayload<"get_page_changes">["path"], currentText: IpcPayload<"get_page_changes">["currentText"]) { return this.call("get_page_changes", { pageKey, path, currentText }); }
   getPageLastChanged(path: IpcPayload<"get_page_last_changed">["path"], currentText: IpcPayload<"get_page_last_changed">["currentText"]) { return this.call("get_page_last_changed", { path, currentText }); }
   getSmoothScroll() { return this.call("get_smooth_scroll"); }
+  getSpellcheckLanguages() { return this.call("get_spellcheck_languages", {}); }
   getUnlinkedRefs(name: IpcPayload<"get_unlinked_refs">["name"]) { return this.call("get_unlinked_refs", { name }); }
   getWatchMode() { return this.call("get_watch_mode"); }
   gitAppLifecycle(foreground: IpcPayload<"git_app_lifecycle">["foreground"]) { return this.call("git_app_lifecycle", { foreground }); }

@@ -11,12 +11,11 @@ import { groupCommentEntries } from "./commentGroups";
 import { focusCommentReply } from "./commentReplyFocus";
 import { revealCommentMargin } from "./commentMargin";
 import { editingId, endEdit } from "../editorController";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock, scrollContainer } from "../navigation/leaf";
 import { activeDocument } from "../windowRealm";
 import { focusedPaneId } from "../navigation";
 import { clearOnBindingInvalidated } from "../binding";
 import { resolvedCommentAnchorTop } from "./view/resolvedCommentAnchor";
-import { scrollContainer } from "../scrollContainer";
 
 export interface CommentReview {
   groups(parent: string): readonly string[][];

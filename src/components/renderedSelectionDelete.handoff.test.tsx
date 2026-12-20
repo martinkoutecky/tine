@@ -11,13 +11,13 @@ import * as documentApi from "../document";
 import { resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId, endEdit, registerEditEntryGuard, registerEditExitGuard, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { BUILTIN_HIDE } from "../text/properties";
 import { editorProjection } from "../render/spans";
 import { editorIn, maybeEditorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { setTypographyMode } from "../ui";
-import { registerModalLayer } from "../transientLayers";
+import { registerModalLayer } from "../actions/transientLayers";
 import { Block, SurfaceContext } from "../render/BlockView";
 
 beforeAll(async () => {

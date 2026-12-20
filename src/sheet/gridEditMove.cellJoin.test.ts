@@ -25,7 +25,7 @@ vi.mock("./gridNeighbour", async (importOriginal) => {
 import { initParser } from "../render/parse";
 import { isDirty, resetStore } from "../document";
 import { doc, setDoc, type Node as StoreNode } from "../document/model";
-import { editorKey } from "../ctrlArrowAlias";
+import { editorKey } from "../actions/ctrlArrowAlias";
 import { gridEditKey } from "./gridEditMove";
 
 beforeAll(async () => {

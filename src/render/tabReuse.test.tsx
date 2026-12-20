@@ -3,11 +3,11 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { setNavReuseTabs } from "../navSettings";
-import { TabBar } from "../components/TabBar";
+import { setNavReuseTabs } from "../prefs/navSettings";
+import { TabBar } from "../navigation/TabBar";
 import { InlineText } from "./inline";
 import { createPaneRouter } from "../navigation/router";
-import { type Route } from "../routeTypes";
+import { type Route } from "../navigation/leaf";
 import { fromRow } from "../names";
 
 beforeEach(async () => {

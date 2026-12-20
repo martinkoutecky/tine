@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { SheetTable } from "./SheetTable";
 import { initParser } from "../render/parse";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";

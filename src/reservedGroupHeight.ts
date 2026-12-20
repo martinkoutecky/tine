@@ -1,7 +1,7 @@
 import { createComputed, createContext, createSignal, onCleanup, onMount, untrack, useContext } from "solid-js";
 import { clearOnBindingInvalidated } from "./binding";
 import { newResizeObserver, windowOf } from "./windowRealm";
-import { batchViewportChanges, preserveAboveViewport } from "./scrollContainer";
+import { batchViewportChanges, preserveAboveViewport } from "./navigation/leaf";
 
 const heights = new Map<string, { width: number; height: number }>();
 /** Chunk geometry belongs to the lightweight occurrence, without its text. */

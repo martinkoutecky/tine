@@ -48,7 +48,7 @@ it("refuses typing, paste, and move while rename IPC is in flight", async () => 
 });
 
 it("routes both rename controls through the document intent", () => {
-  for (const file of ["src/components/Page.tsx", "src/render/ContextMenu.tsx"]) {
+  for (const file of ["src/components/Page.tsx", "src/actions/ContextMenu.tsx"]) {
     const source = readFileSync(file, "utf8");
     expect(source).toContain("renameOrMergePage(");
     expect(source).not.toContain("backend().renamePage(");

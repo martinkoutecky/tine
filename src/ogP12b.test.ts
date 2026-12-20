@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { isPageHeaderPropertiesOnly, pagePropertyEntries, splitPagePreamble, caretOnPropertyLine } from "./text/properties";
 import { caretInFence, codeFences } from "./text/fences";
 import { codeBodyProjection, codeFenceOnly } from "./editor/codeFence";
-import { calcSource } from "./editor/calc";
+import { calcSource } from "./text/calc";
 import { visibleBody } from "./render/block";
 import { matchLeadingMarker, headerTokens } from "./markers";
 import { cycleMarker, setMarker } from "./text/marker";

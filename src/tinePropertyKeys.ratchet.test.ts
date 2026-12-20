@@ -45,12 +45,12 @@ const OG_OWNED: Record<string, string> = {
 const PASS_THROUGH: Record<string, [number, string]> = {
   "crates/lsdoc-wasm/src/lib.rs": [1, "the wasm bridge of the one property writer: the window's key"],
   "crates/tine-owner/src/properties.rs": [1, "`tine prop set BLOCK key value`: the key the CLI user names"],
-  "crates/tine-text/src/page_property_edit.rs": [1, "the shared page-property form/owner writer: the user's key"],
+  "crates/tine-text/src/block_regions/page.rs": [1, "the shared page-property form/owner writer: the user's key"],
   "crates/tine-text/src/editor_text.rs": [2, "paste translation writes the source block's parser-accepted keys in the destination format"],
-  "src/render/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
+  "src/actions/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
   "src/editor/FormulaEditor.tsx": [2, "`tine.formula.<name>` for the user's formula name"],
   "src/query/QueryMacro.tsx": [3, "query view keys from its `tine.*` writes table and displayPropertyPatch"],
-  "src/render/PageProps.tsx": [2, "the properties form writes the key the user typed"],
+  "src/components/PageProps.tsx": [2, "the properties form writes the key the user typed"],
   "src/query/QuerySheet.tsx": [1, "the query builder's property test names the user's key"],
   "src/query/QueryVocabularyPicker.tsx": [2, "the query builder's property test names the user's key"],
   "src/sheet/SheetTable.tsx": [2, "removes a `tine.formula.*` / `tine.fields` home key"],
@@ -146,7 +146,7 @@ function rustSites(): { sites: Site[]; consts: Map<string, string> } {
   const consts = new Map<string, string>();
   const patterns: [RegExp, string][] = [
     [/Edit::Property\s*\{\s*key:\s*([^,]+?)(?:\.into\(\)|\.to_string\(\)|\.to_owned\(\))?\s*,/g, "Edit::Property"],
-    [/pub fn set\([^)]*\b(key):\s*&str/g, "page property writer"],
+    [/pub fn set_page_properties\([^)]*\b(key):\s*&str/g, "page property writer"],
     [/\bproperty_line\(\s*("[^"]*")\s*,/g, "pdf property_line"],
     [new RegExp(String.raw`(?:"|\\n)(${KEY}):: `, "g"), "md literal"],
     [new RegExp(String.raw`(?:"|\\n)(?:#\+|:)(${KEY}): `, "g"), "org literal"],

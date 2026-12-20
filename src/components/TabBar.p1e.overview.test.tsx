@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 import { setPaneSel, paneSel } from "../actions/paneSelect";
 import { type PaneSnapshot } from "../navigation/router";
 import { resetStore } from "../document";
-import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
-import { TabBar } from "./TabBar";
+import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
+import { TabBar } from "../navigation/TabBar";
 
 const initialElementFromPoint = document.elementFromPoint;
 

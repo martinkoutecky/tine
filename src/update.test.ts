@@ -321,7 +321,7 @@ describe("update checks", () => {
 
   it("GH #618: failed writes restore the committed setting and report failure", async () => {
     const { setAppBoolMock, pushToastMock } = await loadUpdate({ settingsWriteFails: true });
-    const settings = await import("./updateSettings");
+    const settings = await import("./prefs/updateSettings");
     await settings.initUpdateSettings();
     settings.setCheckForUpdatesAutomatically(false);
     expect(settings.checkForUpdatesAutomatically()).toBe(false);
@@ -333,7 +333,7 @@ describe("update checks", () => {
   it("GH #618: a late startup read cannot overwrite a newer toggle", async () => {
     let resolve!: (on: boolean) => void;
     await loadUpdate({ settingsRead: () => new Promise((r) => { resolve = r; }) });
-    const settings = await import("./updateSettings");
+    const settings = await import("./prefs/updateSettings");
     const loading = settings.initUpdateSettings();
     settings.setCheckForUpdatesAutomatically(false);
     resolve(true);
@@ -346,7 +346,7 @@ describe("update checks", () => {
     const { update, updaterCheckMock, pushToastMock } = await loadUpdate({
       updaterUpdate: { version: "0.6.0-beta.1", close: async () => {} },
     });
-    const settings = await import("./updateSettings");
+    const settings = await import("./prefs/updateSettings");
     if (stage === "network") updaterCheckMock.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
     else {
       const { backend } = await import("./backend");

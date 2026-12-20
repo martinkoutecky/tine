@@ -4,7 +4,7 @@ What `tine status`, `tine page show`, `tine journal`, `tine block show`, `tine r
 `tine search`, `tine query` and `tine pages` print, and what each JSON field means.
 Source of truth for the payloads is `crates/tine-owner/src/verbs.rs` (and the two
 `status` producers in `lease.rs` and `serve.rs`); the text rendering is
-`src-tauri/src/owner/terminal.rs`. `src-tauri/src/owner/output_tests/mod.rs` reads this
+`crates/tine-owner/src/terminal.rs`. `src-tauri/src/owner/output_tests/mod.rs` reads this
 file and compares it with both, so a field added to a payload without a row here, or a
 row here that no payload carries, fails the build. Protocol, framing and handover are
 in `tine-agents/specs/campaigns/2026-10-cli/PROTOCOL.md`; this file owns the *content* of
@@ -305,7 +305,7 @@ holds the parser's diagnostics; an advanced form is not refused here, it runs an
 | `matched_total` | integer | optional | no | the exact complete stored match count, when the producer proved one |
 | `statistics` | `QueryStatistics` | optional | no | aggregates the query asked for; not printed by the text output |
 | `exceeded` | boolean | always | yes | the result hit the engine's row or byte bound and the list is incomplete. The text output says so |
-| `og_hint` | `tine_core::query::wire_parse::OgQueryHint` | optional | yes | D-18's on-query cue, present only for a valid Logseq-syntax query that is left with no condition: `bare` lists the bare `(task)` / `(priority)` heads that added none (empty when the query is simply empty, e.g. `(and)`), `no_conditions` says nothing is left, and `rewrites` lists the explicit forms on offer. The text output names the bare heads and prints each rewrite's text |
+| `og_hint` | `tine_query::wire_parse::OgQueryHint` | optional | yes | D-18's on-query cue, present only for a valid Logseq-syntax query that is left with no condition: `bare` lists the bare `(task)` / `(priority)` heads that added none (empty when the query is simply empty, e.g. `(and)`), `no_conditions` says nothing is left, and `rewrites` lists the explicit forms on offer. The text output names the bare heads and prints each rewrite's text |
 | `og_hint.bare` | array of string | optional | no | `task`, `priority` |
 | `og_hint.no_conditions` | boolean | optional | no | nothing is left, so the query shows nothing |
 | `og_hint.rewrites` | array of object | optional | no | one per explicit form on offer |

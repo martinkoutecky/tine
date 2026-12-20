@@ -26,7 +26,6 @@ mod data_home;
 mod debug;
 mod deep_links;
 mod defender;
-mod device_io;
 mod drafts;
 #[cfg(test)]
 mod edit_kind_guard_tests;
@@ -104,7 +103,7 @@ mod youtube_identity;
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::open_graph_window;
 use platform::copy_image_to_clipboard;
-use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
+use spellcheck::apply_spellcheck_all;
 use state::AppState;
 #[cfg(desktop)]
 use std::sync::atomic::AtomicU64;
@@ -618,6 +617,7 @@ tine_interface::commands! {
         #[ordered] settings::set_app_string => _,
         #[ordered] i18n_shell::set_ui_locale => _,
         spellcheck::apply_spellcheck => _,
+        spellcheck::get_spellcheck_languages => _ {},
         spellcheck::list_spellcheck_dictionaries => _ {},
         defender::defender_hint => _,
         #[ordered] defender::dismiss_defender_hint => _,
@@ -1251,10 +1251,7 @@ pub fn run() {
             {
                 let h = app.handle();
                 let enabled = settings::device_bool(h, settings::file_prefs::SPELLCHECK_ENABLED);
-                let langs = parse_spellcheck_langs(&settings::device_string(
-                    h,
-                    settings::file_prefs::SPELLCHECK_LANGUAGES,
-                ));
+                let langs = spellcheck::stored_languages(h);
                 apply_spellcheck_all(h, enabled, &langs);
             }
             // Cold start via `tine --capture` (app wasn't already running): pop

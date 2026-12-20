@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { MEDIA_EDITORS } from "../mediaEditors";
-import { mediaEditorCommand, setMediaEditorCommand } from "../mediaEditorSettings";
+import { mediaEditorCommand, setMediaEditorCommand } from "../prefs/mediaEditorSettings";
 import { closeSettings, openSettings } from "../ui";
-import { Settings } from "./Settings";
+import { Settings } from "../prefs/view/Settings";
 
 const editor = MEDIA_EDITORS.find((entry) => entry.detectable)!;
 

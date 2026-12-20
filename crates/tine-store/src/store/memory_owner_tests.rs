@@ -1,6 +1,6 @@
 //! Browser core slice 5a, round 3: one owner per question. A saved page's
 //! blocks hold distinct runtime ids in a memory graph, as on the desktop
-//! (`page_host::binding_tests::an_editor_save_holds_each_runtime_id_once`),
+//! (`tine_pagehost::page_host::binding_tests::an_editor_save_holds_each_runtime_id_once`),
 //! and a change that is not graph text never reaches the page validator.
 use super::memory_replace_tests::{assert_opens_alike, open, Files};
 use crate::{ChangeKind, FileRev};

@@ -31,23 +31,23 @@ use ref_classes::RefClasses;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::query::atom::{
-    atom_key, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
-};
-use tine_core::query::path_refs::{closure_contains, closure_names, dfs_path_refs, PathRefCounts};
-use tine_core::query::registry::Registry;
-use tine_core::refs;
-use tine_core::search_query::Matcher;
-use tine_names::PageKind;
+use tine_config::ParseConfig;
+use tine_names::{refs, PageKind};
+use tine_query::atom::{atom_key, property_atoms, Atom, AtomDeduper, AtomFormat};
 use tine_query::ir::format_number;
 use tine_query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};
+use tine_query::path_refs::{
+    closure_contains, closure_names, dfs_path_refs, PathRefCounts, RefExpander,
+};
+use tine_query::registry::Registry;
+use tine_query::search_query::Matcher;
 use tine_query::text::LikePattern;
-use tine_text::doc::DocBlock;
-use tine_text::property_keys::fold_property_key;
+use tine_text::{doc::DocBlock, property_refs::property_members};
 use unicode_normalization::UnicodeNormalization;
 
-pub(crate) use tine_core::search_query::REGEX_PROGRAM_MAX_BYTES;
+pub(crate) use tine_query::search_query::REGEX_PROGRAM_MAX_BYTES;
 
 /// Patterns that cost real work to build (`(search …)`'s friendly matcher, a
 /// `(content-regex …)` regex) compiled ONCE per query rather than per block.
@@ -82,11 +82,11 @@ impl CompiledLeaves {
                     Matcher::InvalidRegex(error) => error.capacity(),
                     Matcher::Boolean(groups) => groups.iter().fold(
                         groups.capacity()
-                            * std::mem::size_of::<Vec<tine_core::search_query::Term>>(),
+                            * std::mem::size_of::<Vec<tine_query::search_query::Term>>(),
                         |sum, group| {
                             group.iter().fold(
                                 sum + group.capacity()
-                                    * std::mem::size_of::<tine_core::search_query::Term>(),
+                                    * std::mem::size_of::<tine_query::search_query::Term>(),
                                 |sum, term| sum + term.text.capacity(),
                             )
                         },
@@ -134,7 +134,7 @@ impl CompiledLeaves {
 }
 
 pub(crate) fn compile_regex(pattern: &str) -> Option<regex::Regex> {
-    tine_core::search_query::compile_regex(pattern).ok()
+    tine_query::search_query::compile_regex(pattern).ok()
 }
 
 /// A SCHEDULED/DEADLINE projection text's day ordinal (`yyyymmdd`), accepting
@@ -241,7 +241,7 @@ impl EvalCache {
         {
             return Rc::clone(atoms);
         }
-        let atoms: Rc<[Atom]> = property_atoms(key, value, format, config).into();
+        let atoms: Rc<[Atom]> = property_atoms(key, value, format, config, property_members).into();
         let mut cache = self.atoms.borrow_mut();
         if cache.1 < Self::MAX_ENTRIES {
             cache.1 += 1;
@@ -472,17 +472,26 @@ fn doc_refs(block: &DocBlock) -> &[String] {
     &block.projection().refs_norm()
 }
 
-/// The ONE path-refs traversal over a document forest (tine-core
-/// `path_refs::dfs_path_refs`), with the ancestor multiset in hand per block.
+pub(crate) struct Ns;
+
+impl RefExpander for Ns {
+    fn expand<'a>(&self, name: &'a str) -> impl Iterator<Item = &'a str> {
+        refs::namespace_refs(name)
+    }
+}
+
+/// The ONE path-refs traversal over a document forest (`tine_query::path_refs::dfs_path_refs`),
+/// with the ancestor multiset in hand per block.
 pub(crate) fn walk_path_refs<'a, V>(blocks: &'a [DocBlock], track: bool, visitor: &mut V)
 where
-    V: tine_core::query::path_refs::PathRefVisitor<'a, DocBlock>,
+    V: tine_query::path_refs::PathRefVisitor<'a, DocBlock>,
 {
     let mut counts = PathRefCounts::new();
     dfs_path_refs(
         blocks,
         &doc_children,
         &doc_refs,
+        &Ns,
         &mut counts,
         track,
         visitor,
@@ -852,11 +861,11 @@ fn closure_holds(
     ctx: &EvalCtx,
 ) -> bool {
     let Some(class) = ctx.ref_classes.class(operand) else {
-        return closure_contains(page_key, own, ancestors, &refs::normalize(operand));
+        return closure_contains(page_key, own, ancestors, &Ns, &refs::normalize(operand));
     };
     if class
         .keys()
-        .any(|key| closure_contains(page_key, own, ancestors, key))
+        .any(|key| closure_contains(page_key, own, ancestors, &Ns, key))
     {
         return true;
     }
@@ -908,7 +917,7 @@ fn eval_refs(
             Quant::None => !hit,
         };
     }
-    let names = closure_names(&ctx.page_key, own, ancestor_refs);
+    let names = closure_names(&ctx.page_key, own, ancestor_refs, &Ns);
     quantify(quant, names.iter(), |name| {
         eval_ref_element(pred, name, ctx)
     })
@@ -945,7 +954,7 @@ fn eval_props(quant: Quant, pred: &Filter, properties: &[(String, String)], ctx:
     let mut rows: Vec<&str> = Vec::new();
     let mut source_key: &str = key.as_str();
     for (name, value) in properties {
-        if tine_text::property_keys::normalized_property_key_eq(name, &key_norm) {
+        if tine_base::property_key::normalized_property_key_eq(name, &key_norm) {
             source_key = name.as_str();
             rows.push(value.as_str());
         }

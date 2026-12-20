@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.hoisted(() => Object.defineProperty(navigator, "platform", { configurable: true, value: "iPad" }));
 
 import { resetStore } from "../document";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { current } from "../navigation";
 
 let dispose: (() => void) | null = null;

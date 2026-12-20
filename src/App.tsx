@@ -1,24 +1,22 @@
 import { Rich } from "./i18n/Rich";
 import type { AppPlatform, Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
-import { installTineLinks } from "./deepLinkNavigation";
+import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
 import { installShareIngest } from "./shareIngest";
-import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
-import { Sidebar } from "./components/Sidebar";
 import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon } from "./references";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./components/Page";
 import { QueryWorkspace } from "./query/ui";
-import { ConflictBar, ConflictOverview, SurfaceContext } from "./render";
+import { SurfaceContext } from "./render";
+import { ConflictBar } from "./components/ConflictBar";
+import { ConflictOverview } from "./components/ConflictOverview";
 import { AllPages, Namespaces } from "./references";
 import { AllGraphs } from "./components/AllGraphs";
 import { KeyedPdfViewer } from "./pdf";
-import { TabBar, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./components/TabBar";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TopbarOverflowMenu } from "./components/TopbarOverflowMenu";
-import { toolbarActions, toolbarChoice, initToolbarChoice, type ToolbarActionId } from "./toolbarChoice";
-import { createToolbarLayout } from "./toolbarLayout";
+import { toolbarActions, toolbarChoice, initToolbarChoice, type ToolbarActionId, createToolbarLayout, applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel, initCopySettings, initRefCompletionSettings, initPasteSettings, initHoverPreviewSettings, initNavSettings, mobileNavigationAtBottom, showWorkspaces, initLocalFileSettings, loadLinkSchemeSettings, initAssetSettings, initMediaEditorSettings, initSpellcheckSettings, initLinkDefault, initNoteLayoutSetting, initSettingsLayout, initContentWidths } from "./prefs/state";
 import { ToolbarActionIcon } from "./components/ToolbarActionIcon";
 import { openWorkspaceMenu } from "./workspaceCreation";
 import { WindowOverlays } from "./components/WindowOverlays";
@@ -27,8 +25,7 @@ import { CalendarJump } from "./components/CalendarJump";
 import { installReloadOnFocus, refreshingFromDisk, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { subscribeAssetChanges } from "./assetRefresh";
 import { initConflictPolicy } from "./conflictPolicy";
-import { RightSidebar } from "./components/RightSidebar";
-import { RenderedSelectionToolbar } from "./components/RenderedSelectionToolbar";
+import { RenderedSelectionToolbar } from "./actions/views";
 import {
   DrawerBackground,
   MobileDrawerController,
@@ -36,16 +33,15 @@ import {
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
 import { InPageFind } from "./references";
-import { installKeybindings } from "./keybindings";
+import { installKeybindings } from "./actions/keybindings";
 import { installFileDrop } from "./filedrop";
-import { installBlockSelectionDrag } from "./blockDrag";
 import { applyCustomCssChange, applyGraphConfigChange, installDailyJournalTemplate, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
 import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
-import { flushCssEditor } from "./cssEditor";
+import { flushCssEditor } from "./prefs/cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
@@ -54,11 +50,9 @@ import {
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
   type LayoutNode, appBackAvailable, dispatchAppBack,
   createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
-  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
-} from "./navigation";
+  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage, PaneContext } from "./navigation";
 import { fromRow, highlight } from "./names";
-import type { PdfRoute, QueryRoute } from "./routeTypes";
-import { PaneContext } from "./paneContext";
+import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, type PdfRoute, type QueryRoute } from "./navigation/leaf";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
@@ -71,10 +65,8 @@ import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { restoreDrawerFocus } from "./mobileDrawers";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { dismissTopTransient, topTransientLayer } from "./transientLayers";
-import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName } from "./document";
-import { paneSurface, installEdgeSwipe, paneSel, samePaneTarget } from "./actions";
+import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, shortcutKey, topTransientLayer } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri } from "./backend";
@@ -87,39 +79,23 @@ import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { anchorDecision } from "./names";
 import { parserFailed } from "./render/parse";
 import { warnIfSoftwareRendering } from "./gpu";
-import { initSmoothScroll } from "./smoothScroll";
-import { initCopySettings } from "./copySettings";
-import { initRefCompletionSettings } from "./refCompletionSettings";
-import { initPasteSettings } from "./pasteSettings";
-import { initHoverPreviewSettings } from "./hoverPreviewSettings";
-import { initNavSettings, mobileNavigationAtBottom, showWorkspaces } from "./navSettings";
-import { initCommentIdentity, initCommentNamePrompt, probeGraphGit } from "./comments";
-import { initLocalFileSettings } from "./localFileSettings";
-import { loadLinkSchemeSettings } from "./linkSchemeSettings";
-import { initAssetSettings } from "./assetSettings";
-import { initMediaEditorSettings } from "./mediaEditorSettings";
-import { initSpellcheckSettings } from "./spellcheckSettings";
-import { initLinkDefault } from "./editor/linkDefault";
+import { initSmoothScroll } from "./prefs/smoothScroll";
+import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
-import { initNoteLayoutSetting } from "./noteLayoutSetting";
 import { rootIsRtl } from "./render/textDirection";
 import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
-import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClass";
 import { endEdit } from "./editorController";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { assetKey, currentPdfOwnership, drainPdfWork } from "./pdf";
-import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { gitLifecycleEdge } from "./gitLifecycle";
-import { initSettingsLayout } from "./settingsLayout";
 import { initCodeDisplay } from "./codeDisplay";
 import { initStickyParents } from "./stickyParents";
-import { initContentWidths } from "./contentWidth";
 import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWindow, newResizeObserver, registeredWindows, requestFrame, useWindowId, windowOf } from "./windowRealm";
 
 
@@ -1102,7 +1078,7 @@ export function App(): JSX.Element {
     applyZoom();
     onCleanup(installBackupFailureFeedback());
     onCleanup(installPaneFocusTracking());
-    onCleanup(installInterfaceZoomKeys(activePane));
+    onCleanup(installInterfaceZoomKeys(activePane, shortcutKey));
     onCleanup(installInterfaceZoomWheel());
   });
 
@@ -1395,7 +1371,7 @@ export function App(): JSX.Element {
               toolbar carries the same group at its leading end (GH #598). */}
           <FailureBoundary region="The keyboard toolbar"><MobileKeyboardToolbar navigation={navigationAtBottom() ? NavigationActions : undefined} /></FailureBoundary>
           <DrawerBackground class="drawer-floating-background" blockedBy="any">
-            <FailureBoundary region="The selection toolbar"><RenderedSelectionToolbar /></FailureBoundary>
+            <FailureBoundary region="The selection toolbar"><RenderedSelectionToolbar onComment={(live) => { const held = captureRenderedCommentSelection(live); if (held) openSelectedComment(held); }} /></FailureBoundary>
           </DrawerBackground>
         </>}
         recovery={<FailureBoundary region="Unsaved recovery"><UnsavedRecovery /></FailureBoundary>}

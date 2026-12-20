@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./backend", () => ({ backend: () => ({ graphBindingGeneration: () => 1 }) }));
 vi.mock("./toasts", () => ({ pushToast: vi.fn() }));
 
-import { changeGraphSetting } from "./graphPreferences";
+import { changeGraphSetting } from "./prefs/graphPreferences";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
 import { msg } from "./i18n";

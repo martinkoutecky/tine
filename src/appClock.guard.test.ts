@@ -55,7 +55,7 @@ describe("app clock authority (GH #607)", () => {
     expect(
       offenders,
       "Read 'now' with journalClock.now() from src/journal.ts (GH #607): the backend's zone rules are the calendar " +
-        "authority, and a WebView's bundled ICU can disagree with them. Exemplar: src/carry.ts."
+        "authority, and a WebView's bundled ICU can disagree with them. Exemplar: src/actions/carry.ts."
     ).toEqual([]);
   });
 });

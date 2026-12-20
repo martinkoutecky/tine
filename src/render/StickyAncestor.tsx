@@ -4,7 +4,7 @@
  * costs O(rendered ancestor depth), label changes O(this block's text). */
 import { createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { newIntersectionObserver, windowOf } from "../windowRealm";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "../navigation/leaf";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { stickyRow } from "../stickyGeometry";
 

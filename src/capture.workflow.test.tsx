@@ -15,7 +15,7 @@ vi.mock("./render", () => ({ Block: () => <textarea />,
   CaptureCtx: { Provider: (p: { children: unknown }) => p.children },
 }));
 vi.mock("./editorController", async (original) => ({ ...await original<typeof import("./editorController")>(), startEditing: () => {} }));
-vi.mock("./keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
+vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, cb: (e: { payload: unknown }) => void) => {
     h.listeners.set(name, cb); return () => h.listeners.delete(name);

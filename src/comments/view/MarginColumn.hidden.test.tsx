@@ -13,7 +13,7 @@ import { nextVisible, node as docNode, prevVisible, resetStore, visibleOrder } f
 import { loadSingle } from "../../document/workingSet";
 import { pageByName } from "../../document/model";
 import type { BlockDto } from "../../types";
-import { installKeybindings } from "../../keybindings";
+import { installKeybindings } from "../../actions/keybindings";
 import { BlockList } from "../../render/BlockList";
 import { Block, SurfaceContext } from "../../render/BlockView";
 import { createMarginSurface } from "./MarginColumn";

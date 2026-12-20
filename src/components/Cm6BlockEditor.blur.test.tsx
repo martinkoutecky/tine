@@ -8,7 +8,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openCommandPalette, openSwitcher } from "../ui";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 
 let dispose: (() => void) | undefined;
 beforeEach(() => {

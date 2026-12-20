@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
 import { createEffect, onCleanup } from 'solid-js';
-import { installKeybindings, paletteCommands } from '../keybindings';
+import { installKeybindings, paletteCommands } from '../actions/keybindings';
 import { commandFor } from '../actions';
 import { closeSettings, openSettings, setShortcutOverrides, shortcutOverrides } from '../ui';
-import { clearTransientLayersForTest } from '../transientLayers';
-import { Settings } from './Settings';
+import { clearTransientLayersForTest } from '../actions/transientLayers';
+import { Settings } from '../prefs/view/Settings';
 const tick=()=>new Promise(r=>setTimeout(r,0));
 let dispose=()=>{},keys=()=>{};
 afterEach(()=>{dispose();keys();clearTransientLayersForTest();closeSettings();setShortcutOverrides({});localStorage.removeItem('logseq-claude.shortcuts');document.body.innerHTML=''});

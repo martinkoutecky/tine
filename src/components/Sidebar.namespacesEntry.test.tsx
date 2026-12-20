@@ -7,7 +7,7 @@ import { resetTabsToJournals } from "../navigation/router";
 import type { PageInventoryEntryWire } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
-import { Sidebar } from "./Sidebar";
+import { Sidebar } from "../navigation/Sidebar";
 import { current } from "../navigation";
 
 // GH #335 (D-20261101-L5): the sidebar Namespaces section KEEPS its inline tree and

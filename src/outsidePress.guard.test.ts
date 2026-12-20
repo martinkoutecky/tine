@@ -22,11 +22,11 @@ describe("outside-press ownership (GH #472, master 8198daf34)", () => {
     // Popovers had hand-rolled this capture listener, drifting between
     // mousedown/pointerdown and document/window, and a popover that forgot it
     // stayed open while the user clicked away. The producer is
-    // `dismissOnOutsidePointer` in src/transientLayers.ts; anything that
+    // `dismissOnOutsidePointer` in src/actions/transientLayers.ts; anything that
     // registers a transient layer calls it instead of reaching for the document.
     // (A capture listener with no layer — blockDrag's drag start — is not this
     // question and is not scanned.)
-    const owner = "src/transientLayers.ts";
+    const owner = "src/actions/transientLayers.ts";
     expect(readFileSync(owner, "utf8")).toContain("export function dismissOnOutsidePointer");
 
     const files = frontendSources().filter((path) => path !== owner);

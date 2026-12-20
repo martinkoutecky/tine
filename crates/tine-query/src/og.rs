@@ -23,8 +23,8 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Field, Filter, Leaf, Quant, Query, Rel,
     SortDir, Source, Span, Value, ViewSettings,
 };
+use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_text::property_keys::fold_property_key;
 
 use super::QUERY_NESTING_MAX;
 use std::ops::Range;

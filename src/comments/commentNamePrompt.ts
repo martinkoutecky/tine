@@ -3,7 +3,7 @@ import { backend } from "../backend";
 import { filePref, readFileString } from "../prefs";
 import { bindingOwner, readOwned } from "../owned";
 import { clearOnBindingInvalidated, graphScopedSignal } from "../binding";
-import { loadPreference, seedPreference, writePreference } from "../preferenceWrites";
+import { loadPreference, seedPreference, writePreference } from "../prefs/state";
 import { commentAuthorName, commentNameLoaded, normalizeAuthorName, setCommentAuthorName } from "./commentIdentity";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";

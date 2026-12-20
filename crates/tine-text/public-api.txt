@@ -161,17 +161,19 @@ impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::apply(&self, &str, bool, tine_text::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::literal_at(&self, usize) -> bool
-pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
 pub fn tine_text::block_regions::BlockRegions::property(&self, &str) -> core::option::Option<&tine_text::block_regions::Property>
 pub fn tine_text::block_regions::BlockRegions::reattach_org_properties(&self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::collapsed(&self) -> bool
 pub fn tine_text::block_regions::BlockRegions::fold_state(&self) -> tine_text::block_regions::FoldState
+pub fn tine_text::block_regions::BlockRegions::set_swallowed_region(&mut self, usize)
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::find_org_preamble_property_region(&self, &str) -> core::option::Option<tine_text::block_regions::Range>
 pub fn tine_text::block_regions::BlockRegions::org_page_property_spans(&self, &str) -> alloc::vec::Vec<tine_text::block_regions::Range>
 pub fn tine_text::block_regions::BlockRegions::properties_drawer_at(&self, &str, usize) -> bool
 pub fn tine_text::block_regions::BlockRegions::property_drawer_boundaries(&self, &str) -> alloc::vec::Vec<(usize, usize)>
+impl tine_text::block_regions::BlockRegions
+pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
 impl core::clone::Clone for tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::clone(&self) -> tine_text::block_regions::BlockRegions
 impl core::cmp::PartialEq for tine_text::block_regions::BlockRegions
@@ -371,6 +373,7 @@ pub fn tine_text::block_regions::page_header_only(&str) -> core::option::Option<
 pub fn tine_text::block_regions::parse(&str, bool) -> tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::parse_document(&str, bool) -> tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::reference_target_name(&str, &str, &str, bool) -> core::option::Option<alloc::string::String>
+pub fn tine_text::block_regions::set_page_properties(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
 pub fn tine_text::block_regions::strip_swallowed_rows(&str, &mut tine_text::BlockText)
 pub fn tine_text::block_regions::top_level_render_planning(&str, &tine_text::BlockText) -> alloc::vec::Vec<tine_text::block_regions::RenderPlanning>
 pub fn tine_text::block_regions::unbracket(&str) -> &str
@@ -681,7 +684,19 @@ pub fn tine_text::editor_text::visible_to_raw_with(&str, bool, &tine_text::block
 pub fn tine_text::editor_text::with_list_type(&str, bool, core::option::Option<&str>) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::with_own_numbered(&str, bool, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub mod tine_text::layout_retention
+pub enum tine_text::layout_retention::SaveError
+pub tine_text::layout_retention::SaveError::OrgReadOnly
+impl core::clone::Clone for tine_text::layout_retention::SaveError
+pub fn tine_text::layout_retention::SaveError::clone(&self) -> tine_text::layout_retention::SaveError
+impl core::cmp::Eq for tine_text::layout_retention::SaveError
+impl core::cmp::PartialEq for tine_text::layout_retention::SaveError
+pub fn tine_text::layout_retention::SaveError::eq(&self, &tine_text::layout_retention::SaveError) -> bool
+impl core::fmt::Debug for tine_text::layout_retention::SaveError
+pub fn tine_text::layout_retention::SaveError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::layout_retention::SaveError
+impl core::marker::StructuralPartialEq for tine_text::layout_retention::SaveError
 pub fn tine_text::layout_retention::restore_org(alloc::string::String, &tine_text::doc::Document, &str, &tine_text::doc::Document) -> alloc::string::String
+pub fn tine_text::layout_retention::save_page(&mut tine_text::doc::Document, bool, core::option::Option<(&str, &tine_text::doc::Document, &tine_text::doc::SerializeOpts)>) -> core::result::Result<(alloc::string::String, tine_text::doc::Document), tine_text::layout_retention::SaveError>
 pub fn tine_text::layout_retention::serialize(&tine_text::doc::Document, &str, &tine_text::doc::Document, &tine_text::doc::SerializeOpts) -> core::option::Option<(alloc::string::String, tine_text::doc::Document)>
 pub mod tine_text::line_endings
 pub fn tine_text::line_endings::convention(core::option::Option<&str>) -> &'static str
@@ -833,23 +848,19 @@ pub fn tine_text::page_properties::preamble_range_in(&str, bool, &tine_text::blo
 pub fn tine_text::page_properties::property_projection(&str, bool) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
-pub mod tine_text::page_property_edit
-pub fn tine_text::page_property_edit::set(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
 pub mod tine_text::parse_depth
 pub fn tine_text::parse_depth::within_limit(&str, usize) -> bool
 pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub fn tine_text::property_keys::block_property_key_formats(&str) -> u8
-pub fn tine_text::property_keys::fold_property_key(&str) -> alloc::string::String
-pub fn tine_text::property_keys::folded_property_key_bytes(&str) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::clone::Clone + '_
 pub fn tine_text::property_keys::is_folded_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_render_hidden_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
-pub fn tine_text::property_keys::normalized_property_key_eq(&str, &str) -> bool
+pub fn tine_text::property_keys::linkable_property_keys(&tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_keys::reference_parsing_suppressed(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::separated_by_commas(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::sheet_property_key_fallback_formats(&str, &str) -> u8
@@ -915,7 +926,13 @@ pub tine_text::property_refs::Reading::string: bool
 pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
 pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_text::property_refs::property_members(&str, &str, bool, &tine_config::parse_config::ParseConfig) -> (alloc::vec::Vec<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
+pub mod tine_text::property_value_code
+pub struct tine_text::property_value_code::PropertyValueCode<'a>
+impl<'a> tine_text::property_value_code::PropertyValueCode<'a>
+pub fn tine_text::property_value_code::PropertyValueCode<'a>::literal_at(&mut self, usize) -> bool
+pub fn tine_text::property_value_code::PropertyValueCode<'a>::new(&'a str, &'a tine_text::block_regions::BlockRegions, bool) -> Self
 pub mod tine_text::reference_evidence
 pub mod tine_text::reference_evidence::reference_rule
 pub const tine_text::reference_evidence::reference_rule::RULES: &[&str]
@@ -1281,6 +1298,19 @@ impl core::clone::Clone for tine_text::Layout
 pub fn tine_text::Layout::clone(&self) -> tine_text::Layout
 impl core::fmt::Debug for tine_text::Layout
 pub fn tine_text::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_text::PasteNode
+pub tine_text::PasteNode::children: alloc::vec::Vec<tine_text::PasteNode>
+pub tine_text::PasteNode::raw: alloc::string::String
+impl core::clone::Clone for tine_text::PasteNode
+pub fn tine_text::PasteNode::clone(&self) -> tine_text::PasteNode
+impl core::cmp::Eq for tine_text::PasteNode
+impl core::cmp::PartialEq for tine_text::PasteNode
+pub fn tine_text::PasteNode::eq(&self, &tine_text::PasteNode) -> bool
+impl core::fmt::Debug for tine_text::PasteNode
+pub fn tine_text::PasteNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::PasteNode
+impl serde_core::ser::Serialize for tine_text::PasteNode
+pub fn tine_text::PasteNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_text::Positions
 impl tine_text::Positions
 pub fn tine_text::Positions::content_start(self) -> usize
@@ -1305,7 +1335,6 @@ impl core::fmt::Debug for tine_text::Slot
 pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_text::Slot
 impl core::marker::StructuralPartialEq for tine_text::Slot
-pub const tine_text::DONE_MARKERS: &[&str]
-pub const tine_text::MARKERS: &[&str]
 pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
+pub fn tine_text::paste_outline(&str, tine_text::Format, bool) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
 pub fn tine_text::removed_indent(&[u8], usize) -> usize

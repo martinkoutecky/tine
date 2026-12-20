@@ -13,7 +13,7 @@ import { initParser } from "../render/parse";
 import { setToasts, toasts } from "../toasts";
 import type { DayMoveOffer, GraphMeta, PageDto, PageRead } from "../types";
 import { closeContextMenu, openPageContextMenu } from "../ui";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { PageView } from "./Page";
 
 const DAY = "Nov 18th, 2026";

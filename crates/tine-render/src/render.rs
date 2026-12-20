@@ -1208,7 +1208,7 @@ fn render_block(
     let mut props = b.properties();
     if sheets::is_laid_out(ctx, title, at) {
         props.retain(|(key, _)| {
-            !tine_text::property_keys::fold_property_key(key).starts_with("tine.")
+            !tine_base::property_key::fold_property_key(key).starts_with("tine.")
         });
     }
     emit_trailer_facets(b, b.raw(), &props, ctx.hidden_props(), out);
@@ -1780,7 +1780,7 @@ pub(crate) fn page_public_flag(page: &CorpusPage) -> Option<bool> {
     let regions = tine_text::block_regions::parse_document(pre, org);
     let mut flag = None;
     for property in regions.page_properties() {
-        if tine_text::property_keys::fold_property_key(&property.key) != "public" {
+        if tine_base::property_key::fold_property_key(&property.key) != "public" {
             continue;
         }
         match property.value.as_str() {

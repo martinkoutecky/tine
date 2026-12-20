@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { installCommunityTheme, parseRegistryIndex, parseSafetyReport, refreshCommunityRegistry } from "./registry";
-import { uninstallThemePackage } from "../themes/manager";
+import { uninstallThemePackage } from "../prefs/themes/manager";
 
 const version = {
   version: "0.1.0",

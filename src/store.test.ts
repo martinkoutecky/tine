@@ -19,7 +19,7 @@ import { doc, setDoc } from "./document/model";
 import { editingId, startEditing, takeCaretFor } from "./editorController";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./render/export/exportText";
 import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./text/properties";
-import { setCopyStripCollapsed } from "./copySettings";
+import { setCopyStripCollapsed } from "./prefs/copySettings";
 import { backend } from "./backend";
 import { isConflicted, installAliasDraftRouteHandler, readUnsavedReport } from "./document";
 import { baseRevFor, resolveConflict, unpublishedPages } from "./document/host/wiring";
@@ -31,7 +31,7 @@ import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle, localDayKey } from "./journal";
-import { loadedDayDestination } from "./routeTypes";
+import { loadedDayDestination } from "./navigation/routeTypes";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 

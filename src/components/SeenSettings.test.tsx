@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
-import { SeenSettings } from "./SeenSettings";
+import { SeenSettings } from "../prefs/view/SeenSettings";
 
 afterEach(() => { vi.restoreAllMocks(); resetSeenForTests(); setToasts([]); document.body.replaceChildren(); });
 const answer = (available: boolean) => ({ available, reason: null, blocks: [], removed: [] }) as unknown as SeenPageChanges;

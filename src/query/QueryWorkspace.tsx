@@ -1,4 +1,4 @@
-import { imeOwnsKey, shortcutKey } from "../shortcutKey";
+import { imeOwnsKey, shortcutKey, registerModalLayer, shouldOpenTextContextMenu } from "../actions";
 import { createMembershipResource } from "../resultMembership";
 import { createSearchResultRows } from "./searchResultRows";
 import {
@@ -39,7 +39,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "./index";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import type { QueryPresentation, QueryRoute } from "../routeTypes";
+import type { QueryPresentation, QueryRoute } from "../navigation/leaf";
 import type {
   MatchSpan,
   PageDto,
@@ -68,18 +68,16 @@ import { createAnswerDay } from "../journal";
 import { SearchResultRow } from "../references";
 import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
-import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { authored, fromRow } from "../names";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
-import { searchResultsOpenInThisTab } from "../navSettings";
+import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
-import { focusableElements } from "../components/focusableElements";
+import { focusableElements } from "../actions";
 import type { QueryTextDialect } from "./index";
 import { QueryOgHint, queryPageTarget } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";

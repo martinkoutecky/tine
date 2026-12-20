@@ -7,9 +7,10 @@ use tine_query::{
 };
 
 fn window_constant_declarations() -> String {
-    let markers = serde_json::to_string(&(tine_text::MARKERS, tine_text::DONE_MARKERS)).unwrap();
+    let markers = serde_json::to_string(&(tine_base::MARKERS, tine_base::DONE_MARKERS)).unwrap();
     let macro_names = serde_json::to_string(&tine_base::macro_names::QUERY_MACRO_NAMES).unwrap();
     let query_opener = serde_json::to_string(tine_query::BEGIN_QUERY_OPENER).unwrap();
+    let query_closer = serde_json::to_string(tine_query::BEGIN_QUERY_CLOSER).unwrap();
     let query_templates =
         [FormFamily::Edn, FormFamily::Tql].map(|family| format_query_macro("$1", family));
     let query_templates = serde_json::to_string(&query_templates).unwrap();
@@ -24,6 +25,9 @@ fn window_constant_declarations() -> String {
     ])
     .unwrap();
     let video = serde_json::to_string(&tine_text::render::window_video()).unwrap();
+    let media_mime: std::collections::BTreeMap<&str, &str> =
+        tine_base::media_mime::entries().collect();
+    let media_mime = serde_json::to_string(&media_mime).unwrap();
     format!(
         "export const TASK_MARKERS = {markers} as const;\n\
          export const QUERY_MACRO_NAMES = {macro_names} as const;\n\
@@ -31,10 +35,12 @@ fn window_constant_declarations() -> String {
          export const EXPORTS_OVERVIEW = {exports_overview};\n\
          export const MACRO_LITERAL_TEMPLATES = {macro_literals} as const;\n\
          export const BEGIN_QUERY_OPENER = {query_opener};\n\
+         export const BEGIN_QUERY_CLOSER = {query_closer};\n\
          export const ASSET_INGRESS_MAX_MIB = {ASSET_INGRESS_MAX_MIB};\n\
          export const ASSET_INGRESS_MAX_BYTES = {ASSET_INGRESS_MAX_BYTES};\n\
          export const DESKTOP_RECORDING_MAX_BYTES = {MAX_RECORDING_BYTES};\n\
-         export const VIDEO = {video} as const;\n"
+         export const VIDEO = {video} as const;\n\
+         export const MEDIA_MIME: Readonly<Record<string, string>> = {media_mime};\n"
     )
 }
 

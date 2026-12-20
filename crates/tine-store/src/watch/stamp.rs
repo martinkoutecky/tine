@@ -105,7 +105,7 @@ impl Stamp {
         #[cfg(any(test, feature = "test-faults"))]
         STAMPS_BY_PATH.with(|count| count.set(count.get() + 1));
         #[cfg(feature = "test-faults")]
-        if crate::file_kind::is_graph_text_path(path) {
+        if tine_names::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::stamp_by_path();
         } else {
             tine_base::cost_counters::asset_stamp_by_path();
@@ -113,39 +113,17 @@ impl Stamp {
         Self::from_metadata(&fs::symlink_metadata(path).ok()?)
     }
 
-    /// Build a stamp from non-symlink-following metadata.
+    /// The one stamp producer per platform (delegates to `tine_files::stamp`).
+    /// `metadata` must not follow symlinks: `fs::symlink_metadata(path)` and
+    /// `DirEntry::metadata()` both qualify. On Windows the latter comes from the
+    /// directory listing (FindNextFileW), so stamping a walk's entries opens no
+    /// file (GH #623; spec §1 stamp, Q8).
     pub fn from_metadata(metadata: &fs::Metadata) -> Option<Stamp> {
-        if !metadata.file_type().is_file() {
-            return None;
-        }
-        #[cfg(unix)]
-        let (identity, changed) = {
-            use std::os::unix::fs::MetadataExt;
-            (
-                ((metadata.dev() as u128) << 64) | metadata.ino() as u128,
-                metadata.ctime() as i128 * 1_000_000_000 + metadata.ctime_nsec() as i128,
-            )
-        };
-        #[cfg(windows)]
-        let (identity, changed) = {
-            use std::os::windows::fs::MetadataExt;
-            (
-                metadata.creation_time() as u128,
-                metadata.last_write_time() as i128,
-            )
-        };
-        #[cfg(not(any(unix, windows)))]
-        let (identity, changed) = (
-            metadata
-                .created()
-                .ok()
-                .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
-                .map_or(0, |duration| duration.as_nanos()),
-            0,
-        );
+        let (modified, len, identity, changed) =
+            tine_files::stamp::from_metadata(metadata)?.parts();
         Some(Stamp {
-            modified: metadata.modified().ok(),
-            len: metadata.len(),
+            modified,
+            len,
             identity,
             changed,
             rev: None,

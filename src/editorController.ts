@@ -1,4 +1,4 @@
-import { revealOutlineBlock } from "./outlineViewport";
+import { revealOutlineBlock } from "./navigation/leaf";
 import { captureEditorScrollAnchor } from "./editor/scrollAnchor";
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
@@ -7,7 +7,7 @@ import { notifyEditingStarted } from "./modeHooks";
 import { activeWindow, isElementTag, requestFrame } from "./windowRealm";
 import { clearOnBindingInvalidated } from "./binding";
 import { recordDiagnostic } from "./debug";
-import type { EditorFocusGuard, EditorFocusMissed } from "./backendTypes";
+import type { EditorFocusGuard, EditorFocusMissed } from "./ipc.gen";
 
 // Where to put the caret when a block starts editing. Either a concrete offset
 // (clicks, splits, most callers) OR a column descriptor for cross-block Up/Down

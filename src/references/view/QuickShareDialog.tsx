@@ -9,14 +9,14 @@ import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeQuickShare, quickShareDefinition } from "../../shareState";
 import { GRAPH_CHANGED, finishSharePending, markSharePending, shareValue, shareGistId, pendingRecordId } from "../../quickShare/definitions";
-import { registerModalLayer } from "../../transientLayers";
+import { registerModalLayer } from "../../actions";
 import type { QueryPublicationRequest } from "../../types";
 import {
   quickShareConnectText, quickShareErrorText, quickShareSize,
   type QuickShareConnectStart, type QuickShareConnectStatus, type QuickShareCreated, type QuickShareError,
   type QuickShareListing, type QuickSharePrepared,
 } from "../../quickShare/commands";
-import { trapTab } from "../../components/focusableElements";
+import { trapTab } from "../../actions";
 import { saveExportComments } from "../../comments";
 
 /** How often the connect screen asks the native device flow for its state (a local call; Rust polls GitHub). */

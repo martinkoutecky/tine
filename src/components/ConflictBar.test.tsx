@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ConflictBar } from "../render/ConflictBar";
+import { ConflictBar } from "./ConflictBar";
 import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../document";
 import { backend } from "../backend";
 import { endEdit } from "../editorController";
 import { current } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import type { PageTarget } from "../navigation/leaf";
 import { bindTestHost, mailPage } from "../document/host/wiring.test.support";
 import { baseRevFor } from "../document/host/wiring";
 import { conflictedInHost, openAsLoaded, openInHost, reportConflict } from "./hostConflict.test.support";
 import { conflictReviewRequest } from "../liveConflicts";
-import { ConflictOverview } from "../render/ConflictOverview";
-import { ConflictQueueBadge } from "./Sidebar";
+import { ConflictOverview } from "./ConflictOverview";
+import { ConflictQueueBadge } from "../navigation/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 
 let host: HTMLDivElement;

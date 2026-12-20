@@ -6,11 +6,12 @@ import { deleteBlock, mergeWithNext, mergeWithPrev, pageByName } from "../docume
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";
 import { closeContextMenu } from "../ui";
-import { ContextMenu } from "./ContextMenu";
-import { Block, Editor } from "./BlockView";
+import { ContextMenu } from "../actions/ContextMenu";
+import { Block } from "./BlockView";
+import { Editor } from "../editor/ClassicBlockEditor";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import { BlockList } from "./BlockList";
 import { FailureBoundary } from "../components/FailureBoundary";

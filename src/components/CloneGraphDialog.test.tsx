@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { CloneGraphDialog } from "../render/CloneGraphDialog";
+import { CloneGraphDialog } from "./CloneGraphDialog";
 import { backend } from "../backend";
 import { invalidateBinding } from "../binding";
 

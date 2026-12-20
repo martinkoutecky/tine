@@ -33,6 +33,7 @@ function violations(files) {
 
 const documentFolder = {
   "src/document/index.ts": 'export { a } from "./a";\n',
+  "src/document/clipboardSlot.ts": "export const publish = 1;\n",
   "src/document/a.ts": "export const a = 1;\nexport type A = number;\n",
   "src/document/b.ts": "export const b = 2;\n",
   "src/document/c.ts": "export const c = 3;\n",
@@ -44,6 +45,7 @@ test("src/document is entered through its index only, by every import form", () 
   assert.deepEqual(violations({
     ...documentFolder,
     "src/through-index.ts": 'import { a } from "./document";\nexport const x = a;\n',
+    "src/actions/clipboard.ts": 'import { publish } from "../document/clipboardSlot";\nexport const p = publish;\n',
     "src/document/inside.ts": 'import { b } from "./b";\nexport const y = b;\n',
     "src/mock.ts": 'export { c } from "./document/c";\n',
     "src/deep.test.ts": 'export { c } from "./document/c";\n',
@@ -57,49 +59,72 @@ test("src/document is entered through its index only, by every import form", () 
       'export type C = typeof import("./document/c");',
       'export const lazy = () => import("./document/d");',
       'export { e } from "./document/e";',
-      "export const z: A = a.a;",
+      'import { publish } from "./document/clipboardSlot";',
+      "export const z: A = a.a + publish;",
     ].join("\n"),
-  }), ["a", "b", "c", "d", "e"].map((f) => `document-index-only: src/deep.ts -> src/document/${f}.ts`));
+  }), [
+    "document-clipboard-slot-only: src/deep.ts -> src/document/clipboardSlot.ts",
+    ...["a", "b", "c", "d", "e"].map((f) => `document-index-only: src/deep.ts -> src/document/${f}.ts`),
+  ]);
 });
 
-test("src/prefs is entered through its index only, and imports only the toasts and the catalog", () => {
+test("src/prefs is entered through its doors only, keeps its storage leaf pure, and keeps controllers clean", () => {
   const prefs = {
     "src/toasts.ts": 'import { msg } from "./i18n";\nexport const toast = msg;\n',
     "src/i18n/index.ts": "export const msg = 1;\n",
     "src/ui.ts": "export const ui = 1;\n",
-    "src/prefs/index.ts": 'import { toast } from "../toasts";\nimport { msg } from "../i18n";\nexport { table } from "./table";\nexport const x = [toast, msg];\n',
-    "src/prefs/table.ts": "export const table = 1;\n",
+    "src/document/index.ts": "export const doc = 1;\n",
+    "src/prefs/index.ts": 'import { toast } from "../toasts";\nimport { msg } from "../i18n";\nexport { table } from "./settingsFile";\nexport const x = [toast, msg];\n',
+    "src/prefs/settingsFile.ts": "export const table = 1;\n",
+    "src/prefs/state.ts": 'export { flag } from "./flag";\n',
+    "src/prefs/flag.ts": "export const flag = true;\n",
+    "src/prefs/settingsForm.ts": 'export { Field } from "./view/settingsField";\n',
+    "src/prefs/view/settingsField.tsx": "export const Field = 1;\n",
+    "src/prefs/view/Settings.tsx": "export const Settings = 1;\n",
     "src/prefs/door.test.ts": 'import { ui } from "../ui";\nexport const y = ui;\n',
-    "src/owner.ts": 'import { table } from "./prefs";\nexport const z = table;\n',
+    "src/components/WindowOverlays.tsx": 'export const Settings = () => import("../prefs/view/Settings");\n',
+    "src/owner.ts": 'import { table } from "./prefs";\nimport { flag } from "./prefs/state";\nimport { Field } from "./prefs/settingsForm";\nexport const z = [table, flag, Field];\n',
   };
   assert.deepEqual(violations(prefs), []);
   assert.deepEqual(violations({
     ...prefs,
     "src/prefs/index.ts": 'import { ui } from "../ui";\nimport "solid-js";\nexport const x = ui;\n',
-    "src/deep.ts": 'export { table } from "./prefs/table";\n',
+    "src/prefs/flag.ts": 'import { doc } from "../document";\nexport const flag = doc;\n',
+    "src/deep.ts": 'export { flag } from "./prefs/flag";\nexport { Settings } from "./prefs/view/Settings";\n',
   }), [
-    "prefs-index-only: src/deep.ts -> src/prefs/table.ts",
+    "prefs-controllers-clean: src/prefs/flag.ts -> src/document/index.ts",
+    "prefs-entry-only: src/deep.ts -> src/prefs/flag.ts",
     "prefs-leaf: src/prefs/index.ts -> solid-js",
     "prefs-leaf: src/prefs/index.ts -> src/ui.ts",
+    "prefs-settings-overlays-only: src/deep.ts -> src/prefs/view/Settings.tsx",
   ]);
 });
 
-test("src/navigation is entered through its index only", () => {
+test("src/navigation is entered through its doors only, and its leaf stays clean", () => {
   const navigation = {
+    "src/windowRealm.ts": "export const w = 1;\n",
+    "src/ui.ts": "export const ui = 1;\n",
     "src/navigation/index.ts": 'export { open } from "./open";\n',
+    "src/navigation/leaf.ts": 'export { route } from "./routeTypes";\n',
+    "src/navigation/views.ts": 'export { Dialog } from "./Dialog";\nexport { view } from "./inside";\n',
+    "src/navigation/Dialog.tsx": "export const Dialog = () => null;\n",
+    "src/navigation/routeTypes.ts": 'import { w } from "../windowRealm";\nexport const route = w;\n',
     "src/navigation/open.ts": "export const open = 1;\n",
-    "src/navigation/inside.ts": 'import { open } from "./open";\nexport const y = open;\n',
+    "src/navigation/inside.ts": 'import { open } from "./open";\nexport const view = open;\n',
     "src/navigation/navigation.test.ts": 'import { open } from "./open";\nexport const t = open;\n',
-    "src/site.ts": 'import { open } from "./navigation";\nexport const z = open;\n',
+    "src/site.ts": 'import { open } from "./navigation";\nimport { route } from "./navigation/leaf";\nimport { Dialog, view } from "./navigation/views";\nexport const z = [open, route, Dialog, view];\n',
     "src/deep.test.ts": 'export { open } from "./navigation/open";\n',
   };
   assert.deepEqual(violations(navigation), []);
   assert.deepEqual(violations({
     ...navigation,
-    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport type O = typeof open;\n',
+    "src/navigation/routeTypes.ts": 'import { ui } from "../ui";\nexport const route = ui;\n',
+    "src/deep.ts": 'import type { open } from "./navigation/open";\nexport const lazy = () => import("./navigation/inside");\nexport { Dialog } from "./navigation/Dialog";\nexport type O = typeof open;\n',
   }), [
+    "navigation-index-only: src/deep.ts -> src/navigation/Dialog.tsx",
     "navigation-index-only: src/deep.ts -> src/navigation/inside.ts",
     "navigation-index-only: src/deep.ts -> src/navigation/open.ts",
+    "navigation-leaf-clean: src/navigation/routeTypes.ts -> src/ui.ts",
   ]);
 });
 
@@ -107,19 +132,46 @@ test("src/actions is entered through its index only, and src/document never impo
   const actions = {
     ...documentFolder,
     "src/actions/index.ts": 'export { select } from "./selection";\n',
+    "src/actions/blockLinkCopy.ts": "export const copyBlockLink = 1;\n",
     "src/actions/selection.ts": 'import { a } from "../document";\nexport const select = a;\n',
+    "src/actions/carry.ts": "export const carry = 1;\n",
+    "src/actions/clipboardImage.ts": "export const img = 1;\n",
+    "src/actions/keybindings.ts": "export const kb = 1;\n",
+    "src/actions/shortcutKey.ts": "export const sk = 1;\n",
+    "src/actions/transientLayers.ts": "export const tl = 1;\n",
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
-    "src/keys.ts": 'import { select } from "./actions";\nexport const k = select;\n',
+    "src/keys.ts": 'import { select } from "./actions";\nimport { copyBlockLink } from "./actions/blockLinkCopy";\nexport const k = [select, copyBlockLink];\n',
+    "src/components/Page.tsx": 'import { carry } from "../actions/carry";\nexport const p = carry;\n',
+    "src/copyImage.ts": 'import { img } from "./actions/clipboardImage";\nexport const ci = img;\n',
+    "src/App.tsx": 'import { kb } from "./actions/keybindings";\nexport const app = kb;\n',
+    "src/navigation/navProtocol.ts": 'import { sk } from "../actions/shortcutKey";\nexport const np = sk;\n',
+    "src/capture.tsx": 'import { sk } from "./actions/shortcutKey";\nexport const cap = sk;\n',
+    "src/mobileDrawers.ts": 'import { tl } from "./actions/transientLayers";\nexport const md = tl;\n',
+    "src/components/GraphNamePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const gnp = tl;\n',
+    "src/components/LinkSchemePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const lsp = tl;\n',
     "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
   };
   assert.deepEqual(violations(actions), []);
   assert.deepEqual(violations({
     ...actions,
     "src/keys.ts": 'import type { select } from "./actions/selection";\nexport type K = typeof select;\n',
+    "src/stray.ts": [
+      'import { carry } from "./actions/carry";',
+      'import { img } from "./actions/clipboardImage";',
+      'import { kb } from "./actions/keybindings";',
+      'import { sk } from "./actions/shortcutKey";',
+      'import { tl } from "./actions/transientLayers";',
+      "export const s = [carry, img, kb, sk, tl];",
+    ].join("\n"),
     "src/document/b.ts": 'export const lazy = () => import("../actions");\n',
   }), [
+    "actions-carry-only: src/stray.ts -> src/actions/carry.ts",
+    "actions-clipboard-image-only: src/stray.ts -> src/actions/clipboardImage.ts",
     "actions-index-only: src/keys.ts -> src/actions/selection.ts",
+    "actions-keybindings-only: src/stray.ts -> src/actions/keybindings.ts",
+    "actions-shortcut-key-only: src/stray.ts -> src/actions/shortcutKey.ts",
+    "actions-transient-layers-only: src/stray.ts -> src/actions/transientLayers.ts",
     "document-below-actions: src/document/b.ts -> src/actions/index.ts",
   ]);
 });
@@ -146,8 +198,9 @@ test("a deep import is caught whatever its paths are called; only the real node_
 });
 
 const editorFolder = {
-  "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\nexport { EditorGate } from "./EditorGate";\n',
+  "src/editor/index.ts": 'export { cm6On } from "./cm6Setting";\n',
   "src/editor/cm6Setting.ts": "export const cm6On = true;\nexport type On = boolean;\n",
+  "src/editor/ClassicBlockEditor.tsx": "export const Editor = 0;\n",
   "src/editor/EditorGate.tsx": "export const EditorGate = 1;\n",
   "src/editor/Cm6BlockEditor.tsx": "export const Cm6BlockEditor = 2;\n",
   "src/editor/cm6Keys.ts": "export const keys = 3;\n",
@@ -181,7 +234,9 @@ test("render components are entered through the render index", () => {
 test("src/editor's engine is entered through its index only, by every import form", () => {
   assert.deepEqual(violations({
     ...editorFolder,
-    "src/through-index.ts": 'import { cm6On, EditorGate } from "./editor";\nexport const x = [cm6On, EditorGate];\n',
+    "src/through-index.ts": 'import { cm6On } from "./editor";\nexport const x = [cm6On];\n',
+    "src/render/BlockView.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const b = Editor;\n',
+    "src/sheet/SheetTable.tsx": 'import { Editor } from "../editor/ClassicBlockEditor";\nexport const s = Editor;\n',
     "src/editor/inside.ts": 'import { keys } from "./cm6Keys";\nexport const y = keys;\n',
     "src/other-editor-file.ts": 'import { outline } from "./editor/outline";\nexport const o = outline;\n',
     "src/mock.ts": 'export { clip } from "./editor/cm6Clip";\n',
@@ -197,8 +252,10 @@ test("src/editor's engine is entered through its index only, by every import for
     "src/deep-star.ts": 'export * from "./editor/cm6Keys";\n',
     "src/deep-typeof.ts": 'export type G = typeof import("./editor/EditorGate");\n',
     "src/deep-dynamic.ts": 'export const lazy = () => import("./editor/Cm6BlockEditor");\n',
+    "src/deep-classic.ts": 'import { Editor } from "./editor/ClassicBlockEditor";\nexport const d = Editor;\n',
     "src/deep-reexport.ts": 'export { clip } from "./editor/cm6Clip";\n',
   }), [
+    "editor-classic-only: src/deep-classic.ts -> src/editor/ClassicBlockEditor.tsx",
     "editor-engine-index-only: src/deep-dynamic.ts -> src/editor/Cm6BlockEditor.tsx",
     "editor-engine-index-only: src/deep-named.ts -> src/editor/cm6Setting.ts",
     "editor-engine-index-only: src/deep-namespace.ts -> src/editor/EditorGate.tsx",
@@ -209,10 +266,11 @@ test("src/editor's engine is entered through its index only, by every import for
   ]);
 });
 
-test("src/query allows its model, UI, render and settings entries, by every import form", () => {
+test("src/query allows its model, result-identity, UI, render and settings entries, by every import form", () => {
   const query = {
     "src/query/index.ts": 'export { ir } from "./queryIr";\n',
     "src/query/queryIr.ts": "export const ir = 1;\nexport type Ir = number;\n",
+    "src/query/queryResultIdentity.ts": "export const resolveResultRow = () => null;\n",
     "src/query/edn.ts": "export const edn = 2;\n",
     "src/query/ui.ts": 'export { QueryView } from "./QueryView";\n',
     "src/query/QueryView.tsx": "export const QueryView = () => null;\n",
@@ -220,7 +278,7 @@ test("src/query allows its model, UI, render and settings entries, by every impo
     "src/query/QueryMacro.tsx": "export const QueryMacro = () => null;\n",
     "src/query/QueryExportLimitSetting.tsx": "export const QueryExportLimitSetting = () => null;\n",
     "src/query/inside.ts": 'import { edn } from "./edn";\nexport const y = edn;\n',
-    "src/site.ts": 'import { ir } from "./query";\nexport const z = ir;\n',
+    "src/site.ts": 'import { ir } from "./query";\nimport { resolveResultRow } from "./query/queryResultIdentity";\nexport const z = [ir, resolveResultRow];\n',
     "src/view.ts": 'export { QueryView } from "./query/ui";\n',
     "src/render.ts": 'export { BeginQuery } from "./query/BeginQuery";\nexport { QueryMacro } from "./query/QueryMacro";\n',
     "src/settings.ts": 'export { QueryExportLimitSetting } from "./query/QueryExportLimitSetting";\n',

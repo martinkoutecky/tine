@@ -11,8 +11,7 @@ import { comparePageListNames } from "../../pages";
 import { graphConfig } from "../../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../../types";
-import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
-import { createLongPress } from "../../render/longPress";
+import { createLongPress, shouldOpenTextContextMenu } from "../../actions";
 import { matcherMatches, parseSearchQuery, searchSubstringSpans, searchFold } from "../../query";
 import { ReferenceExportChooser } from "./ReferenceExportChooser";
 import { pageIdentityKey } from "../../pageIdentity";
@@ -28,7 +27,7 @@ import { bindOutlineSelection, createCollapsedRevision, createOutlineOwner, regi
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
 import { StaleReferenceCount } from "./StaleReferenceCount";
-import { trackViewportAnchor } from "../../scrollContainer";
+import { trackViewportAnchor } from "../../navigation/leaf";
 import { pref, updatePref } from "../../prefs";
 
 // One identity fold for chips, filters and group merging: the old private `norm`

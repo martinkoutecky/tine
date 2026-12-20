@@ -5,7 +5,7 @@
 // It never focuses a block or opens an editor.
 import { node as docNode, revealNode } from "../document";
 import { renderedBlocks } from "../lazyObserve";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "../navigation/leaf";
 import { requestFrame, windowOf } from "../windowRealm";
 import type { SeenItem } from "./steps";
 

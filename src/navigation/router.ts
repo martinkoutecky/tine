@@ -1,5 +1,5 @@
 import { t as translate } from "../i18n";
-import { revealOutlineBlock } from "../outlineViewport";
+import { revealOutlineBlock } from "./outlineViewport";
 import { revealCommentMarginFor } from "../comments/commentMargin";
 // Tab-based routing with per-tab navigation history. Each tab holds a back/
 // forward stack of routes; the active tab's current route drives the page view.
@@ -10,18 +10,18 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
 import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, highlightAssetOrName, isGuide, resolveForPlacement, sameDestination } from "../names";
-import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
+import { scheduleSessionSave as persist, sessionPersistence } from "./sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
 import { graphOwner, readOwned } from "../owned";
 import { renderedBlocks } from "../lazyObserve";
-import { navReuseTabs } from "../navSettings";
+import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
-import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "./routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
 import {

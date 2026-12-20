@@ -1,8 +1,8 @@
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
-import { ContextMenu } from "../render/ContextMenu";
+import { Settings } from "../prefs/view/Settings";
+import { ContextMenu } from "../actions/ContextMenu";
 import { CarryActions } from "./Page";
 import { closeSettings, openSettings, closeContextMenu, openPageContextMenu } from "../ui";
 import { resetStore, type FeedPage } from "../document";
@@ -95,7 +95,7 @@ it("plural messages and native confirmations preserve English text and line brea
   expect(t("context-menu-ui-copy", { count: 3 })).toBe("Copy blocks");
   expect(t("settings-asset-trash-emptied", { count: 1 })).toBe("Emptied asset trash (1 file)");
   expect(t("settings-asset-trash-emptied", { count: 3 })).toBe("Emptied asset trash (3 files)");
-  expect(t("settings-asset-trash-confirmation", { count: 1, size: "4 KB" })).toBe("Permanently delete 1 asset file (4 KB) in the trash?\n\nThis cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle will be kept.");
+  expect(t("settings-asset-trash-confirmation", { count: 1, size: "4 KB" })).toBe("Permanently delete 1 asset file (4 KB) in the trash?\n\nThis cannot be undone. Page, journal, and conflict recovery files in logseq/.recycle and logseq/.tine-trash will be kept.");
   expect(t("settings-asset-trash-confirmation", { count: 3, size: "4 KB" })).toContain("3 asset files (4 KB)");
   expect(t("settings-trash-protected-summary", { pages: 1, journals: 2, conflicts: 3, other: 0, beforeJournals: 1, beforeConflicts: 1, beforeOther: 1 })).toBe("Protected recovery trash kept: 1 page, 2 journals, 3 conflicts");
   expect(t("settings-trash-protected-summary", { pages: 0, journals: 1, conflicts: 0, other: 2, beforeJournals: 0, beforeConflicts: 1, beforeOther: 1 })).toBe("Protected recovery trash kept: 1 journal, 2 other");

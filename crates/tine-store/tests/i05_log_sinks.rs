@@ -151,9 +151,24 @@ fn production_print_sites(dir: &Path, root: &Path, found: &mut Vec<String>) {
         if !name.ends_with(".rs") || name.ends_with("_tests.rs") || name == "diag_line.rs" {
             continue;
         }
+        let rel = path
+            .strip_prefix(root)
+            .unwrap()
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        // Desktop CLI terminal surfaces moved from src-tauri/src/owner/ (dynamic
+        // CLI stdout/stderr contract lines; never called by the GUI app, same
+        // reason `bin/` is excluded above).
+        if matches!(
+            rel.as_str(),
+            "crates/tine-owner/src/serve.rs" | "crates/tine-owner/src/terminal.rs"
+        ) {
+            continue;
+        }
         let text = production_text(&fs::read_to_string(&path).unwrap());
         if text.contains("eprintln!(") || text.contains("println!(") {
-            found.push(path.strip_prefix(root).unwrap().display().to_string());
+            found.push(rel);
         }
     }
 }

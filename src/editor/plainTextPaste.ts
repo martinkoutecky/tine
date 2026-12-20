@@ -1,9 +1,8 @@
 import { browserPlatform } from "../browserPlatform";
-import { readClipboardText } from "../clipboard";
+import { readClipboardText, imeOwnsKey, shortcutKey } from "../actions";
 import { graphOwner, readOwned } from "../owned";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 
 interface PasteTarget {
   current(): boolean;

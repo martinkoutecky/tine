@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "./Settings";
-import { Sidebar } from "./Sidebar";
+import { Settings } from "../prefs/view/Settings";
+import { Sidebar } from "../navigation/Sidebar";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { closeSettings, openSettings, setLeftSidebarOpen, sidebarOpen } from "../ui";
-import { commandDefaults, installKeybindings, paletteCommands } from "../keybindings";
+import { commandDefaults, installKeybindings, paletteCommands } from "../actions/keybindings";
 import { backend } from "../backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { MAIN_WINDOW_ID, mainWindow, registerWindow, setActiveWindowId } from "../windowRealm";

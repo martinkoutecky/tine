@@ -1,26 +1,19 @@
-import { admitWrittenRoute } from "../navigation";
+import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext } from "../navigation";
 import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
-import {
-  AncestorCrumb, Block, BlockList, ExternalChangeBar, JournalFeedDays, OutlineScopeContext,
-  PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
-  createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal,
-} from "../render";
+import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from "../render";
+import { ExternalChangeBar } from "./ExternalChangeBar";
+import { JournalFeedDays } from "./JournalFeedDays";
+import { PageConflictPanel } from "./ConflictResolution";
+import { PageLoadError } from "../navigation/views";
 import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
-import {
-  adoptPageRead, followChangedIdentity, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute,
-  type PaneRouter, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
-  whereOf,
-  readJournalTarget,
-} from "../navigation";
-import { loadedDayDestination } from "../routeTypes";
-import { PaneContext } from "../paneContext";
+import { loadedDayDestination } from "../navigation/leaf";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";
@@ -32,13 +25,12 @@ import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "..
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
-import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
-import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
+import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
-import { focusPageTrailing } from "./pageTrailing";
 import { renameDestination, renameOrMergePage, renameOutcomeMessage, requestDailyJournalTemplate, switchGraph } from "../graph";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { observeNear, unobserveNear } from "../lazyObserve";
@@ -47,7 +39,7 @@ import { PageOpeningRow } from "../render/PageOpeningRow";
 import { JournalSectionsHeader, TodaySections, UnlinkedReferences } from "../references";
 import { SheetTable } from "../sheet";
 import { TodayTaskSummary } from "../references";
-import { selectedThemePresentation } from "../themeGallery";
+import { selectedThemePresentation } from "../prefs/themes";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
 import { EmojiText } from "../render/emoji";
@@ -57,7 +49,6 @@ import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded } from "../guide";
 import { rendersAsPageHeader } from "../text";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
 import type { AuthorNeighbors } from "../render/authorRuns";

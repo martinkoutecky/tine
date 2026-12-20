@@ -292,8 +292,8 @@ fn lazy_lines(
                 format!("@page and near(name = {quoted}, 1, 'out')"),
                 format!("@page and near(name = {quoted}, 1)"),
             ] {
-                use tine_core::query::registry::Registry;
                 use tine_query::ir::ExecutionContext;
+                use tine_query::registry::Registry;
                 use tine_query::{parse_query_input, QueryInput};
                 let (query, view) = parse_query_input(
                     &source,

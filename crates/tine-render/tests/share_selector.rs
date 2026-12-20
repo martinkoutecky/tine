@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_ops::pages;
 use tine_query::query_macro_extent;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::{plan_query, publish_query, QueryExportRequest};
 use tine_store::Store;
 

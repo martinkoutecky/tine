@@ -19,18 +19,18 @@ import {
   setRightSidebarOpen,
 } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
-import { Sidebar } from "./Sidebar";
+import { Sidebar } from "../navigation/Sidebar";
 import { LinkedReferences } from "../references/view/LinkedReferences";
 import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { BlockReferences } from "../render/BlockReferences";
 import { Block } from "../render/BlockView";
 import { NamespaceHierarchy, NamespaceMacro } from "../references/view/Namespace";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar } from "../navigation/RightSidebar";
 import { PageView } from "./Page";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { PageInventoryEntryWire, QueryExecution, QueryHit } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
-import { LONG_PRESS_DELAY } from "../render/longPress";
+import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 

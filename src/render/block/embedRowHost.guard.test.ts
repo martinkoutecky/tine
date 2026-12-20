@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, it } from "vitest";
-import type { RowPosition } from "./embedRowHost";
+import type { RowPosition } from "../../actions/embedRowHost";
 
-const owner = "render/block/embedRowHost.ts";
+const owner = "actions/embedRowHost.ts";
 const files = readdirSync("src", { recursive: true, encoding: "utf8" })
   .map(path => path.replaceAll("\\", "/"))
   .filter(path => /\.tsx?$/.test(path) && !/(\.test\.|\.spec\.|^tests\/)/.test(path))

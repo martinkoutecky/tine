@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { DatePicker } from "./DatePicker";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { Welcome } from "./Welcome";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setKeybindingsSuspended } from "../actions";
 import { closeContextMenu, closeDatePicker, contextMenu, datePicker, openContextMenu, openDatePicker } from "../ui";
-import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
+import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";

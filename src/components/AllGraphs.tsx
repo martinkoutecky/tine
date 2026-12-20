@@ -4,10 +4,10 @@ import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
-import { graphNavigationActions, type GraphNavigationActions } from "./Sidebar";
-import { graphRowMenuActions } from "../render/sidebarViews";
+import { graphNavigationActions, type GraphNavigationActions } from "../navigation/views";
+import { graphRowMenuActions } from "./graphRowMenu";
 import { canRevealInFileManager } from "../nativeChrome";
-import { writeClipboardText } from "../clipboard";
+import { writeClipboardText } from "../actions";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { ownedWhen, writeOwned } from "../owned";
 

@@ -1,8 +1,8 @@
-import { selectedJournalDay } from "../routeTypes";
+import { selectedJournalDay } from "../navigation/leaf";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
-import { previewsEnabled } from "../hoverPreviewSettings";
+import { previewsEnabled, resolveMediaEditorCommand } from "../prefs/state";
 import { inlineLabel } from "./inlineLabel";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
@@ -14,9 +14,8 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { isPdfTarget, mediaKind } from "../media";
-import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
-import { PaneContext } from "../paneContext";
+import { isPdfTarget } from "../media";
+import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext } from "../navigation";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
@@ -42,7 +41,7 @@ import { PageIcon } from "./PageIcon";
 import { FOREIGN_SOURCE_ATTR, coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { QuoteHighlightContext } from "./quoteHighlight";
 import { renderPlain, renderQuotedPlain } from "./plainText";
-import { literalBlockOfLine } from "../editor/literalLines";
+import { literalBlockOfLine } from "./literalLines";
 import { visibleBody } from "./block";
 import { parseImageMetaBrace } from "./imageMeta";
 import { AstBody } from "./body";
@@ -53,7 +52,6 @@ import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { acquireAssetBlob, acquireCachedAssetBlob, assetVersion } from "../assetCache";
 import { mediaEditorForAsset } from "../mediaEditors";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
-import { resolveMediaEditorCommand } from "../mediaEditorSettings";
 import { refreshAssetOnReturn } from "../assetRefresh";
 import { isQuickShareViewer } from "../publishedBackend";
 import { ShareMedia } from "../quickShare/ShareMedia";
@@ -70,11 +68,10 @@ import { EmbedMacro } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { NamespaceMacro } from "../references";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
-import { annotationInfoForBlock } from "../editor/annotation";
+import { annotationInfoForBlock } from "./annotation";
 import { openAnnotationPdf } from "../pdf";
 import { PdfAreaImage } from "../pdf";
-import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
-import { createLongPress, isLongPressContextMenu } from "./longPress";
+import { createLongPress, isLongPressContextMenu, shouldOpenTextContextMenu } from "../actions";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
@@ -427,12 +424,12 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   const bareWeb = web && webUrlPrefix(s.full.trimStart());
   if ((s.image && (relative || web)) || bareWeb) {
     const path = assetTarget ?? ("path" in route ? route.path : "");
-    const kind = mediaKind(path);
+    const mime = mime_from_path(path);
     const { width, height } = parseImageMetaBrace(s.metadata);
     const alt = () => s.image ? flat() ?? "" : "";
-    if (kind === "video" || kind === "audio")
-      return { kind: "media", dest, props: { source, kind, alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
-    if (kind === "image" || (s.image && !isPdfTarget(path || dest)))
+    if (mime.startsWith("video/") || mime.startsWith("audio/"))
+      return { kind: "media", dest, props: { source, kind: mime.startsWith("video/") ? "video" : "audio", alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
+    if (mime.startsWith("image/") || (s.image && !isPdfTarget(path || dest)))
       return { kind: "image", props: { source, alt: alt(), width, height, token, spanAttrs } } as const;
   }
   return { kind: "anchor", file, dest, decision, assetTarget, label, spanAttrs } as const;

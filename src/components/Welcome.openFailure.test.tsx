@@ -11,7 +11,7 @@ vi.mock("../backend", () => ({ isTauri: () => false }));
 vi.mock("./WindowChrome", () => ({ WindowControls: () => null }));
 vi.mock("../nativeChrome", () => ({ osDrawsWindowControls: () => true }));
 vi.mock("../graph", () => ({ switchGraph: async () => {}, createNewGraph: async () => {}, loadGraphPath }));
-vi.mock("../clipboard", () => ({ writeClipboardText }));
+vi.mock("../actions/clipboard", () => ({ writeClipboardText }));
 
 import { Welcome } from "./Welcome";
 import { setGraphMeta, setStartupOpenFailure, startupOpenFailure } from "../graphSession";

@@ -14,11 +14,10 @@ import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, on
 import { node } from "../document";
 import { isEditingId } from "../editorController";
 import { clearOnBindingInvalidated } from "../binding";
-import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../outlineViewport";
+import { listenForOutlinePrint, printingOutline, registerOutlineWindow, preserveAboveViewport } from "../navigation/leaf";
 import { Block, CollapseSurfaceContext, FoldCopiesContext, SurfaceContext } from "./BlockView";
 import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
-import { preserveAboveViewport } from "../scrollContainer";
 import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";

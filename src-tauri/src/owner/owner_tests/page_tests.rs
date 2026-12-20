@@ -104,7 +104,7 @@ fn cli_reads_ignore_logseq_backups_cold_and_from_checkpoint() {
             assert_eq!(groups.len(), 1, "{name}: {answer}");
             assert_eq!(groups[0]["page"], journal_name);
             let mut text = String::new();
-            super::super::terminal::render(&answer, &mut text);
+            tine_owner::terminal::render(&answer, &mut text, super::super::english_shell_text);
             assert!(text.contains("#travel foo"), "{name}: {text}");
             assert!(!text.contains("backup-only"), "{name}: {text}");
         }
@@ -682,7 +682,7 @@ fn a_cli_write_to_a_name_two_files_claim_refuses_naming_both() {
 /// `logseq/` child is the graph itself, not graph metadata.
 #[test]
 fn cli_graph_discovery_needs_logseq_config_not_a_bare_logseq_folder() {
-    use crate::owner::terminal::graph_around;
+    use tine_owner::terminal::graph_around;
     let home = tempfile::tempdir().unwrap();
     let graph = home.path().join("logseq");
     std::fs::create_dir_all(graph.join("logseq/bak/journals/2024_07_07")).unwrap();

@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 const name = "A long page title with 📚 that must remain identifiable";
 const fixture = `
 import { render } from "/node_modules/solid-js/web/dist/web.js";
-import { Sidebar } from "/src/components/Sidebar.tsx";
+import { Sidebar } from "/src/navigation/Sidebar.tsx";
 import { seedFavorites, setFavorites, setRecentPages } from "/src/ui.ts";
 import { backend } from "/src/backend.ts";
 import { refreshPageIndex } from "/src/pageIndex.ts";

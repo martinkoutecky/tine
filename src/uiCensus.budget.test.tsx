@@ -10,17 +10,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { checkSurfaceBudgets, SURFACES, type Surface } from "../scripts/lib/ui-census-budget.mjs";
-import { commandDefaults, BUILTIN_KEYS, paletteCommands } from "./keybindings";
+import { commandDefaults, BUILTIN_KEYS, paletteCommands } from "./actions/keybindings";
 import { ADVANCED_BLOCK_COMMANDS, COMMANDS as SLASH_COMMANDS } from "./editor/autocomplete";
 import { initParser } from "./render/parse";
 import { describeControl, controlsIn, measureContextMenus, mount, required, settled } from "./uiCensus.test.support";
 import { App } from "./App";
-import { Settings } from "./components/Settings";
+import { Settings } from "./prefs/view/Settings";
 import { QueryActions } from "./query/QueryActions";
-import { RightSidebar } from "./components/RightSidebar";
+import { RightSidebar } from "./navigation/RightSidebar";
 import { WindowControls } from "./components/WindowChrome";
 import { backend } from "./backend";
-import { saveToolbarChoice, toolbarActions } from "./toolbarChoice";
+import { saveToolbarChoice, toolbarActions } from "./prefs/toolbarChoice";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";
 import { primeQuickShareGate, resetQuickShareGateForTest } from "./quickShareGate";
@@ -195,7 +195,7 @@ describe("UI census budgets (desktop)", () => {
   });
 
   it("measures every declared Settings tab, including gated tabs", () => {
-    const source = ts.createSourceFile("Settings.tsx", readFileSync("src/components/Settings.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const source = ts.createSourceFile("Settings.tsx", readFileSync("src/prefs/view/Settings.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const tabs = source.statements.filter(ts.isVariableStatement)
       .flatMap(statement => [...statement.declarationList.declarations])
       .find(declaration => declaration.name.getText(source) === "TABS")?.initializer;

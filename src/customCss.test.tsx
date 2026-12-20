@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { captureBinding } from "./binding";
-import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./customCss";
-import { runGlobalCommand } from "./keybindings";
+import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./prefs/customCss";
+import { runGlobalCommand } from "./actions/keybindings";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
-import { CUSTOM_CSS_STYLE_ID } from "./plugins/lsShim";
-import { CustomCssSettings } from "./components/CustomCssSettings";
+import { CUSTOM_CSS_STYLE_ID } from "./prefs/lsShim";
+import { CustomCssSettings } from "./prefs/view/CustomCssSettings";
 import { setToasts, toasts } from "./toasts";
 
 const platform = vi.hoisted(() => ({ kind: "desktop" as "desktop" | "android" }));

@@ -3,7 +3,7 @@
 //! Folding writes `collapsed:: true` into a block, so the file is saved like
 //! any edit. No answer the graph derives reads that property: reference
 //! evidence treats it as structural (`reference_evidence::structural_property`),
-//! queries and the property registry exclude it (`query::internal_property_keys`)
+//! queries and the property registry exclude it (`tine_query::registry::is_internal_key`)
 //! and, with its value limited to `true`/`false`, it holds no block reference
 //! or page name. A fold therefore changes no index, memo or claimant, and the
 //! publication carries them instead of re-deriving them.

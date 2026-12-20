@@ -4,8 +4,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_names::PageKind;
+use tine_query::wire_parse::QueryTextDialect;
 use tine_render::publish_query::{
     plan_query, publish_live, publish_query, publish_static, QueryExportRequest,
 };
@@ -18,7 +18,7 @@ pub(super) fn parsed_query(
     core: &tine_store::WholeGraph,
     argument: &str,
     properties: &[(String, String)],
-) -> tine_core::query::wire_parse::ParsedQuery {
+) -> tine_query::wire_parse::ParsedQuery {
     let registry = core
         .query_ir(tine_store::IrRequest::Registry, &Default::default())
         .unwrap()
@@ -26,20 +26,20 @@ pub(super) fn parsed_query(
     let tine_store::IrAnswer::Registry(registry) = registry else {
         panic!("expected registry")
     };
-    tine_core::query::wire_parse::parse_query_pair(
+    tine_query::wire_parse::parse_query_pair(
         argument,
         QueryTextDialect::MacroQuery,
         properties,
-        &registry,
+        &*registry,
     )
 }
 
 pub(super) fn run_query(
     core: &tine_store::WholeGraph,
-    parsed: &tine_core::query::wire_parse::ParsedQuery,
+    parsed: &tine_query::wire_parse::ParsedQuery,
     current_page: Option<&str>,
 ) -> tine_core::query::QueryResult {
-    let view = tine_core::query::wire_parse::anchored_view(parsed, parsed.query.anchor);
+    let view = tine_query::wire_parse::anchored_view(parsed, parsed.query.anchor);
     let context = tine_query::ir::ExecutionContext {
         current_page: current_page.map(str::to_owned),
         day: None,

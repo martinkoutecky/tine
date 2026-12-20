@@ -6,8 +6,8 @@ import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
 import type { PaneRouter } from "../navigation/router";
 import type { ConflictInventory, ConflictObject, SyncConflict } from "../ipc.gen";
-import { ConflictOverview } from "../render/ConflictOverview";
-import { ConflictQueueBadge } from "./Sidebar";
+import { ConflictOverview } from "./ConflictOverview";
+import { ConflictQueueBadge } from "../navigation/Sidebar";
 import { setConflictInventory } from "../conflictQueue";
 
 // og 8c: the Conflicts overview (the inventory, never a write surface except

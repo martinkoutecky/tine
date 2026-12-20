@@ -19,7 +19,7 @@ const cm6 = process.env.TINE_CARET_ENGINE === "cm6";
 const source = String.raw`
   import { render } from "solid-js/web";
   import { MobileKeyboardToolbar, NATIVE_IME_EVENT } from "/src/editor/MobileKeyboardToolbar.tsx";
-  import { registerFocusedEditorCommandBridge } from "/src/editorCommandBridge.ts";
+  import { registerFocusedEditorCommandBridge } from "/src/actions/editorCommandBridge.ts";
   import { caretViewRow } from "/src/editor/caretReveal.ts";
   import { EditorView } from "@codemirror/view";
   import { StateEffect } from "@codemirror/state";

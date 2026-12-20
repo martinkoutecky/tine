@@ -4,19 +4,19 @@ import { backend } from "../backend";
 import { applySidebarSession, rightSidebar, setFavorites, setRecentPages } from "../ui";
 import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";
-import { GraphSwitcher, Sidebar } from "./Sidebar";
+import { GraphSwitcher, Sidebar } from "../navigation/Sidebar";
 import { current as currentRouter, open } from "../navigation";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
-import { type Route } from "../routeTypes";
+import { type Route } from "../navigation/leaf";
 import { fromRow } from "../names";
 import { journalClock, journalTitle } from "../journal";
-import { runGlobalCommand } from "../keybindings";
+import { runGlobalCommand } from "../actions/keybindings";
 import { readFileSync } from "node:fs";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 
 const viewport = vi.hoisted(() => ({ singlePane: false }));
-vi.mock("../viewportClass", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../viewportClass")>()),
+vi.mock("../navigation/viewportClass", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../navigation/viewportClass")>()),
   isSinglePaneShell: () => viewport.singlePane,
 }));
 

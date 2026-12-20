@@ -14,7 +14,7 @@ import {
   registerTransientLayer,
   topTransientLayer,
   type TransientDismissReason,
-} from "../transientLayers";
+} from "../actions/transientLayers";
 
 beforeAll(async () => {
   await initParser();

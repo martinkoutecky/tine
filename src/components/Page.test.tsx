@@ -12,7 +12,7 @@ import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
 import { ensureEmptyBlock, installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
-import { installKeybindings } from "../keybindings";
+import { installKeybindings } from "../actions/keybindings";
 import { setBlockMoving } from "../document/edits/moves";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
@@ -24,7 +24,7 @@ import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import type { RefGroup } from "../ipc.gen";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
-import { ContextMenu } from "../render/ContextMenu";
+import { ContextMenu } from "../actions/ContextMenu";
 import { openPageContextMenu } from "../ui";
 import { installDiskHost } from "../diskHost.test.support";
 import { loadRoutedPage } from "../document/workingSet";
@@ -2956,8 +2956,8 @@ describe("theme API 0.2 presentation on the journal title row", () => {
       unobserve() {}
       disconnect() {}
     });
-    const { applyTheme } = await import("../themeGallery");
-    const { installThemePackage, uninstallThemePackage } = await import("../themes/manager");
+    const { applyTheme } = await import("../prefs/themeGallery");
+    const { installThemePackage, uninstallThemePackage } = await import("../prefs/themes/manager");
     const { journalClock, localDateFromDayKey } = await import("../journal");
     const todayDate = localDateFromDayKey(journalClock.shown());
     const today = journalTitle(todayDate);
