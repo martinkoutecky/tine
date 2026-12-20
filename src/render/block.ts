@@ -8,9 +8,11 @@ import { blockRegions, parseBlock, parserReady, type BlockRegions } from "./pars
 import { inlineLabel } from "./inlineLabel";
 import {
   authored_body_json,
+  linkable_property_names,
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
 } from "./wasm/lsdoc_wasm.js";
+import { PAGE_ICON_PROPERTIES } from "../pageIconImage";
 import { propertyKeyNorm } from "../propertyKey";
 export { splitLinkableProperty };
 
@@ -56,14 +58,22 @@ export function pageProperties(
 /** OG `property-cp`: a property in `linkable` (the backend's effective
  *  `linkable_property_keys`: built-ins plus `:property/separated-by-commas`,
  *  minus ignored-reference keys) shows each comma item as a page link. */
-export function isLinkablePropertyKey(key: string, linkable: readonly string[]): boolean {
+function isLinkablePropertyKey(key: string, linkable: readonly string[]): boolean {
   return linkable.includes(propertyKeyNorm(key));
 }
 
 /** A whole quoted property value is literal text, including its commas. */
-export function isQuotedPagePropertyValue(value: string): boolean {
+function isQuotedPagePropertyValue(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"');
+}
+
+/** How a property value is drawn: its page-link names (a linkable key), its source as literal text
+ *  (quoted, or an icon), or its parsed inline text. One answer for the row renderer and for Find/Replace. */
+export function propertyValueFace(key: string, value: string, format: Format, linkable: readonly string[]): string[] | "literal" | "inline" {
+  const quoted = isQuotedPagePropertyValue(value);
+  const names = isLinkablePropertyKey(key, linkable) && !quoted ? linkable_property_names(value, format === "org") : [];
+  return names.length ? names : quoted || PAGE_ICON_PROPERTIES.includes(key.toLowerCase()) ? "literal" : "inline";
 }
 
 /** Normalize one implicit page value for alias resolution / display. */

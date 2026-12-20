@@ -16,7 +16,8 @@ import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "./pa
 import { calloutParts } from "./previewItems";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "./expansionBudget";
 import { typographic } from "./typography";
-import { isRenderHiddenProp } from "./block";
+import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
+import { isAnnotationProperties } from "./facets";
 import { formatMacroLiteral } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "./ast";
 
@@ -36,14 +37,13 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
 
 export type RenderedPieceMeta =
   | { kind: "plain"; span: Span; spanMap?: SpanMap; hostSpan?: Span }
-  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true; hostSpan?: Span }
-  | { kind: "chrome"; selector: string }
-  | { kind: "legacy-property"; span?: Span; key: string; value: string };
+  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true; hostSpan?: Span; /** Text is source: only the drawing proves it. */ drawn?: true }
+  | { kind: "chrome"; selector: string; writeSpan?: Span };
 
 export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
 
 interface PieceCollector {
-  buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions; rawBytes: () => Uint8Array;
+  buf: RenderedPiece[]; quarantined: boolean; format: Format; regions: () => BlockRegions; rawBytes: () => Uint8Array;
   forceCoarse?: { span?: Span; keepWrite: boolean }; hostSpan?: Span; callout?: { lead: Inline; span?: Span; text: string; empty: boolean };
 }
 
@@ -54,7 +54,8 @@ function emit(text: string, meta: RenderedPieceMeta): string {
     const fc = collector.forceCoarse, deny = collector.quarantined || (fc && !fc.keepWrite), hs = collector.hostSpan;
     const w = !deny && (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
       : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined);
-    const resolved: RenderedPieceMeta = fc ? { kind: "coarse", span: fc.span, ...(deny ? { noWrite: true as const } : w) }
+    const drawn = meta.kind === "coarse" && meta.drawn ? { drawn: true as const } : undefined;
+    const resolved: RenderedPieceMeta = fc ? { kind: "coarse", span: fc.span, ...(deny ? { noWrite: true as const } : w), ...drawn }
       : deny && meta.kind === "coarse" ? { kind: "coarse", span: meta.span, fallbackSelector: meta.fallbackSelector, noWrite: true } : meta;
     collector.buf.push({ start: 0, end: 0, text, meta: hs && (resolved.kind === "plain" || resolved.kind === "coarse") ? { ...resolved, hostSpan: hs } : resolved });
   }
@@ -65,21 +66,42 @@ const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?
 const noWrite = (text: string, span?: Span, fallbackSelector?: string) =>
   emit(text, { kind: "coarse", span, fallbackSelector, noWrite: true });
 
+/** Byte equality of drawn text with its source runs: the one proof that drawn text is written text. */
+export function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, spanMap?: SpanMap): SpanMap | null {
+  const runs: SpanMap = spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
+  for (const [t, s, len] of runs) {
+    if (t + len > textBytes.length || s + len > rawBytes.length) return null;
+    for (let i = 0; i < len; i++) if (textBytes[t + i] !== rawBytes[s + i]) return null;
+  }
+  return runs;
+}
+
+/** Where `sub` sits in `hay[s0..s1]` when it occurs there exactly once, else -1: the one locator inside a coarse span. */
+export function findUniqueBytes(hay: Uint8Array, sub: Uint8Array, s0: number, s1: number): number {
+  let found = -1;
+  for (let i = Math.max(0, s0), end = Math.min(hay.length, s1) - sub.length; sub.length && i <= end; i++) {
+    if (sub.every((b, j) => hay[i + j] === b)) { if (found >= 0) return -1; found = i; }
+  }
+  return found;
+}
+
+/** Markup (HTML and hiccup) Find text is the source, so only the mounted drawing proves a hit is drawn text;
+ *  single Replace writes it where the block's own drawing proves it, Replace All and an open editor skip it. */
+const markup = (text: string, span?: Span, writeSpan?: Span) =>
+  emit(text, { kind: "coarse", span, writeSpan, drawn: true });
+
 function emitHtml(text: string, span: Span | undefined): string {
   if (!collector || !text) return text;
   let base = -1;
   if (span && !collector.quarantined) {
-    const rb = collector.rawBytes(), tb = UTF8.encode(text);
-    if (span[1] - span[0] === tb.length) base = span[0];
-    else for (let i = Math.max(0, span[0]), end = Math.min(rb.length, span[1]) - tb.length; tb.length && i <= end; i++) {
-      if (tb.every((b, j) => rb[i + j] === b)) { if (base >= 0) { base = -1; break; } base = i; }
-    }
+    const tb = UTF8.encode(text);
+    base = span[1] - span[0] === tb.length ? span[0] : findUniqueBytes(collector.rawBytes(), tb, span[0], span[1]);
   }
   let i = 0, textStart = 0, byteOff = 0;
   const flush = (end: number) => {
     if (end <= textStart) return;
     const seg = text.slice(textStart, end), len = UTF8.encode(seg).length;
-    if (base >= 0) coarse(seg, span, undefined, [base + byteOff, base + byteOff + len]);
+    if (base >= 0) markup(seg, span, [base + byteOff, base + byteOff + len]);
     else noWrite(seg, span);
     byteOff += len;
   };
@@ -190,6 +212,7 @@ export interface RenderedTextOptions {
   removeTags: boolean; // drop #tag nodes
   removeProperties: boolean; // drop property blocks
   hiddenProperties?: readonly string[]; // user `:block-hidden-properties`
+  linkableProperties?: readonly string[]; // the graph's linkable property keys
   resolveBlockRefsFully?: boolean; // keep all resolved ref body lines instead of the inline first-line view
   mathAsUnicode?: boolean; // lossy only for trivial inline scripts; off by default
   resolveBlockRef?: (uuid: string) => RenderedTextResolvedLeaf | null;
@@ -386,12 +409,30 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
       case "fnref": if (!o) return p!.fnref(context!, s); out += noWrite("[") + coarse(s.name, s.span, undefined, footnoteNameSpan(s.span, s.name)) + noWrite("]"); break;
       case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
       case "entity": if (!o) return p!.entity(context!, s); out += noWrite(s.unicode, s.span); break;
-      case "hiccup": if (!o) return p!.hiccup(context!, s); out += coarse(s.v, s.span); break;
+      case "hiccup": if (!o) return p!.hiccup(context!, s); out += markup(s.v, s.span); break;
       default: if (!o) return undefined;
     }
     next = xs[i++];
   }
   return out;
+}
+
+/** A property value's pieces: its text is the source, and only the text its row draws as plain text is written. */
+function propertyValue(key: string, value: string, base: number | undefined, o: RenderedTextOptions): string {
+  const c = collector!, selector = ".block-properties .prop-value", bytes = UTF8.encode(value), text = new TextDecoder();
+  const face = base === undefined ? [] : propertyValueFace(key, value, c.format, o.linkableProperties ?? []);
+  const runs: [number, number][] = face === "literal" ? [[0, bytes.length]] : face !== "inline" ? []
+    : renderedBlockText(value, c.format, o, "pieces").pieces.flatMap(p => {
+      const proved = p.meta.kind === "plain" ? proveRuns(UTF8.encode(p.text), bytes, p.meta.span, p.meta.spanMap) : null;
+      return (proved ?? []).map(([, s, len]): [number, number] => [s, s + len]);
+    }).sort((a, b) => a[0] - b[0]);
+  let pos = 0;
+  for (const [s, e] of [...runs, [bytes.length, bytes.length]]) {
+    emit(text.decode(bytes.subarray(pos, s)), { kind: "chrome", selector });
+    emit(text.decode(bytes.subarray(s, e)), { kind: "chrome", selector, writeSpan: [base! + s, base! + e] });
+    pos = e;
+  }
+  return value;
 }
 
 function emailText(v: unknown): string {
@@ -478,11 +519,19 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "properties": {
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
+      const c = collector, [s0, s1] = b.span ?? [0, 0];
+      const rows = c && !c.quarantined && !c.regions().quarantined && !isAnnotationProperties(b.props)
+        ? c.regions().properties.filter(rp => rp.line[0] >= s0 && rp.line[1] <= s1) : [];
+      // Find reads the rows PropertyRows draws: one per key, at its first place, with its last value.
+      const drawn = c ? [...new Map(b.props.map(([k], i) => [propertyKeyNorm(k), i])).values()] : b.props.map((_, i) => i);
       let emitted = 0;
-      return b.props.flatMap(([k, v]) => {
+      return drawn.flatMap(i => {
+        const [k, v] = b.props[i];
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) coarse("\n");
-        return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v })];
+        if (!c) return [`${k}:: ${v}`];
+        const base = rows[i]?.key.toLowerCase() === k.toLowerCase() ? rows[i].value_range[0] : undefined;
+        return [emit(k, { kind: "chrome", selector: ".block-properties .prop-key" }) + emit(":: ", { kind: "coarse" }) + propertyValue(k, v, base, o)];
       });
     }
     case "hr": return o ? [noWrite("---", b.span)] : p!.hr(context!, b);
@@ -490,7 +539,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "raw_html": return o ? emitHtml(b.text, b.span).split("\n") : p!.raw_html(context!, b);
     case "latex_env": return o ? noWrite(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
     case "footnote_def": return o ? [noWrite("[") + coarse(b.name, b.span, ":scope > .footnote-ref:first-child", footnoteNameSpan(b.span, b.name)) + noWrite("] ") + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
-    case "hiccup": return o ? [coarse(b.v, b.span)] : p!.hiccup(context!, b);
+    case "hiccup": return o ? [markup(b.v, b.span)] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
     case "comment": return o ? [] : null;
@@ -523,7 +572,7 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   const prev = collector;
   let regionsCache: BlockRegions | undefined, rawBytesCache: Uint8Array | undefined;
   const active: PieceCollector | null = output === "pieces"
-    ? { buf: [], quarantined: isQuarantined(blocks), regions: () => regionsCache ??= blockRegions(raw, format), rawBytes: () => rawBytesCache ??= UTF8.encode(raw) } : null;
+    ? { buf: [], quarantined: isQuarantined(blocks), format, regions: () => regionsCache ??= blockRegions(raw, format), rawBytes: () => rawBytesCache ??= UTF8.encode(raw) } : null;
   collector = active;
   try {
     const lines: string[] = [];

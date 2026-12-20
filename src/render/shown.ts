@@ -1,8 +1,6 @@
-import { isCalcLang, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
+import { findUniqueBytes, isCalcLang, proveRuns, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
-import { facetsOf, isAnnotationProperties } from "./facets";
-import { blockRegions } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import type { Format, Span, SpanMap } from "./ast";
 
@@ -15,13 +13,19 @@ const renderedTextOptions: RenderedTextOptions = {
   removeProperties: false,
 };
 
-export function buildBlockFindModel(raw: string, format: Format, hiddenProperties?: readonly string[]): BlockFindModel {
-  const opts = hiddenProperties?.length ? { ...renderedTextOptions, hiddenProperties } : renderedTextOptions;
+export function buildBlockFindModel(raw: string, format: Format, hiddenProperties?: readonly string[], linkableProperties?: readonly string[]): BlockFindModel {
+  const opts = { ...renderedTextOptions, hiddenProperties, linkableProperties };
   const { text, pieces } = renderedBlockText(raw, format, opts, "pieces");
   return { raw, format, text, pieces };
 }
 
 type Slot = { node: Text; start: number; end: number };
+
+/** The one answer to "is this drawn element outside what Find reads?": aria-hidden, badges, KaTeX TeX annotations. */
+function hiddenFromFind(root: HTMLElement, el: Element) {
+  const hidden = el.closest('[aria-hidden="true"], .block-refs-count, .katex-mathml annotation');
+  return !!hidden && root.contains(hidden);
+}
 
 function appendText(text: string, node: Text, slots: Slot[] | undefined, start: number) {
   text += node.textContent ?? "";
@@ -37,8 +41,7 @@ export function findParts(root: HTMLElement) {
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const parent = node.parentElement;
     if (!parent || !node.length) continue;
-    const hidden = parent.closest('[aria-hidden="true"], .block-refs-count, .katex-mathml annotation');
-    if (hidden && root.contains(hidden)) continue;
+    if (hiddenFromFind(root, parent)) continue;
     const control = parent.closest("button,input,textarea,select");
     if (control && control !== root && !control.hasAttribute("data-inpage-find-text")) continue;
     text = appendText(text, node, parts, text.length);
@@ -375,68 +378,16 @@ export interface BlockFindModel { readonly raw: string; readonly format: Format;
 export interface ProducedOccurrence {
   readonly start: number; readonly end: number;
   readonly source: WritableSourceRange | null;
+  /** Source of a hit inside HTML or hiccup: written only when the mounted drawing proves it. */
+  readonly drawnSource: WritableSourceRange | null;
   readonly singleSource: WritableSourceRange | null;
   readonly anchor: FindAnchor;
-}
-
-function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, spanMap?: SpanMap): SpanMap | null {
-  const runs: SpanMap = spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
-  for (const [t, s, len] of runs) {
-    if (t + len > textBytes.length || s + len > rawBytes.length) return null;
-    for (let i = 0; i < len; i++) if (textBytes[t + i] !== rawBytes[s + i]) return null;
-  }
-  return runs;
 }
 
 function stepUtf8(text: string, vp: { u: number; b: number }, target: number): number {
   if (target < vp.u) vp.u = vp.b = 0;
   if (target > vp.u) { vp.b += utf16ToUtf8ByteOffset(text.slice(vp.u, target), target - vp.u); vp.u = target; }
   return vp.b;
-}
-
-function findUniqueBytes(hay: Uint8Array, sub: Uint8Array, s0: number, s1: number): number {
-  let found = -1;
-  for (let i = Math.max(0, s0), end = Math.min(hay.length, s1) - sub.length; sub.length && i <= end; i++) {
-    if (sub.every((b, j) => hay[i + j] === b)) { if (found >= 0) return -1; found = i; }
-  }
-  return found;
-}
-
-// Legacy request (DEFERRED: specs/areas/DEFERRED.tsv, step property-row-spans):
-// keep develop's occurrence answer for property rows until PropertyRows emits spans directly.
-function legacyPropertyAndLabelOccurrences(
-  model: BlockFindModel, pieceIdx: number, hit: { start: number; end: number },
-  cache: { verified?: Map<number, { startByte: number; u: number; b: number } | null>; rawBytes: () => Uint8Array },
-  toUtf16: (b: number) => number, nextOrd: (key: string) => number,
-): { source: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor: FindAnchor } {
-  const p = model.pieces[pieceIdx];
-  if (p.meta.kind !== "legacy-property") return { source: null, singleSource: null, anchor: { kind: "mixed" } };
-  const { key, value } = p.meta, relStart = hit.start - p.start, relEnd = hit.end - p.start, valOff = key.length + 3;
-  if (relEnd <= key.length) return { source: null, singleSource: null, anchor: { kind: "chrome", selector: ".block-properties .prop-key", localOrdinal: nextOrd("h:.block-properties .prop-key") } };
-  if (relStart < valOff) return { source: null, singleSource: null, anchor: { kind: "mixed" } };
-  if (!cache.verified) {
-    const verified = cache.verified = new Map();
-    const regions = blockRegions(model.raw, model.format);
-    if (!regions.quarantined && !isAnnotationProperties(facetsOf(model.raw, model.format).properties)) {
-      const rawBytes = cache.rawBytes(), used = new Set<number>();
-      model.pieces.forEach(({ meta: m }, idx) => {
-        if (m.kind !== "legacy-property" || !m.span) return;
-        const [s0, s1] = m.span;
-        const j = regions.properties.findIndex((rp, k) => !used.has(k) && rp.line[0] >= s0 && rp.line[1] <= s1 && rp.key.toLowerCase() === m.key.toLowerCase());
-        if (j < 0) return;
-        used.add(j);
-        const rp = regions.properties[j], valBytes = UTF8.encode(m.value), span: Span = [rp.value_range[0], Math.min(rp.line[1], rp.value_range[0] + valBytes.length)];
-        verified.set(idx, proveRuns(valBytes, rawBytes, span) ? { startByte: span[0], u: 0, b: 0 } : null);
-      });
-    }
-  }
-  const vp = cache.verified.get(pieceIdx);
-  const anchor: FindAnchor = { kind: "chrome", selector: ".block-properties .prop-value", localOrdinal: nextOrd("h:.block-properties .prop-value") };
-  if (!vp) return { source: null, singleSource: null, anchor };
-  const byteStart = vp.startByte + stepUtf8(value, vp, relStart - valOff), byteEnd = vp.startByte + stepUtf8(value, vp, relEnd - valOff);
-  const start = toUtf16(byteStart), end = toUtf16(byteEnd);
-  const source = model.raw.slice(start, end) === model.text.slice(hit.start, hit.end) ? ({ raw: model.raw, start, end, byteStart, byteEnd } as WritableSourceRange) : null;
-  return { source, singleSource: source, anchor };
 }
 
 /** Produce every Find occurrence in one block with its exact verified source range (or null) and highlight anchor. */
@@ -446,17 +397,17 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
   const { raw, text, pieces } = model;
   let rawBytes: Uint8Array | undefined;
   const getRawBytes = () => rawBytes ??= UTF8.encode(raw), toUtf16 = utf8ToUtf16Cursor(raw);
-  const verified = new Map<number, { runs: SpanMap; u: number; b: number; ri: number } | null>(), legacyCache = { rawBytes: getRawBytes };
+  const verified = new Map<number, { runs: SpanMap; u: number; b: number; ri: number } | null>();
   const verify = (idx: number) => {
     let v = verified.get(idx);
     if (v !== undefined) return v;
     const p = pieces[idx], m = p.meta;
     let runs: SpanMap | null = null;
     if (m.kind === "plain") runs = proveRuns(UTF8.encode(p.text), getRawBytes(), m.span, m.spanMap);
-    else if (m.kind === "coarse" && !m.noWrite) {
+    else if (m.kind === "chrome" || !m.noWrite) {
       const tb = UTF8.encode(p.text), rb = getRawBytes();
-      if (m.writeSpan) runs = proveRuns(tb, rb, m.writeSpan, m.writeSpanMap);
-      else if (m.span) { const at = findUniqueBytes(rb, tb, m.span[0], m.span[1]); if (at >= 0) runs = [[0, at, tb.length]]; }
+      if (m.writeSpan) runs = proveRuns(tb, rb, m.writeSpan, m.kind === "coarse" ? m.writeSpanMap : undefined);
+      else if (m.kind === "coarse" && m.span) { const at = findUniqueBytes(rb, tb, m.span[0], m.span[1]); if (at >= 0) runs = [[0, at, tb.length]]; }
     }
     verified.set(idx, v = runs ? { runs, u: 0, b: 0, ri: 0 } : null);
     return v;
@@ -469,15 +420,10 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
     while (pi < pieces.length && pieces[pi].end <= hit.start) pi++;
     let firstIdx = pi, lastIdx = pi;
     while (lastIdx + 1 < pieces.length && pieces[lastIdx + 1].start < hit.end) lastIdx++;
-    let source: WritableSourceRange | null = null, anchor: FindAnchor = { kind: "mixed" };
+    let source: WritableSourceRange | null = null, drawnSource: WritableSourceRange | null = null, anchor: FindAnchor = { kind: "mixed" };
     const first = pieces[firstIdx], last = pieces[lastIdx];
     if (first && last && first.start <= hit.start && last.end >= hit.end) {
-      if (firstIdx === lastIdx && first.meta.kind === "legacy-property") {
-        const legacy = legacyPropertyAndLabelOccurrences(model, firstIdx, hit, legacyCache, toUtf16, nextOrd);
-        out.push({ start: hit.start, end: hit.end, source: legacy.source, singleSource: legacy.singleSource, anchor: legacy.anchor });
-        continue;
-      }
-      let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1;
+      let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1, drawn = false;
       const fMeta = first.meta;
       const fHost = fMeta.kind === "plain" || fMeta.kind === "coarse" ? fMeta.hostSpan : undefined;
       let sameCoarse = fMeta.kind === "coarse" && !!fMeta.span, sameChrome = fMeta.kind === "chrome", sameHost = !!fHost;
@@ -488,6 +434,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         if (sameChrome && (pm.kind !== "chrome" || pm.selector !== (fMeta as { selector: string }).selector)) sameChrome = false;
         if (sameHost && ((pm.kind !== "plain" && pm.kind !== "coarse") || pm.hostSpan?.[0] !== fHost![0] || pm.hostSpan?.[1] !== fHost![1])) sameHost = false;
         const vp = verify(k);
+        if (pm.kind === "coarse" && pm.drawn) drawn = true;
         if (!vp) { allWritable = contiguous = false; continue; }
         const b0 = stepUtf8(p.text, vp, Math.max(hit.start, p.start) - p.start), b1 = stepUtf8(p.text, vp, Math.min(hit.end, p.end) - p.start);
         if (vp.ri >= vp.runs.length || vp.runs[vp.ri][0] > b0) vp.ri = 0;
@@ -510,6 +457,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
       if (allWritable && contiguous && byteStart >= 0 && byteEnd > byteStart) {
         const start = toUtf16(byteStart), end = toUtf16(byteEnd);
         if (raw.slice(start, end) === text.slice(hit.start, hit.end)) source = { raw, start, end, byteStart, byteEnd } as WritableSourceRange;
+        if (drawn) [source, drawnSource] = [null, source];
       }
       const hostOrd = sameHost && fHost ? nextOrd(`l:${fHost[0]}:${fHost[1]}`) : -1;
       if (sameCoarse && fMeta.kind === "coarse" && fMeta.span) {
@@ -521,7 +469,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
         anchor = { kind: "plain-bytes", byteStart, byteEnd, ...(sameHost && fHost ? { coarse: { span: fHost, localOrdinal: hostOrd, localCount: 0 } } : {}) };
       }
     }
-    out.push({ start: hit.start, end: hit.end, source, singleSource: anchor.kind === "plain-bytes" && !anchor.coarse ? source : null, anchor });
+    out.push({ start: hit.start, end: hit.end, source, drawnSource, singleSource: anchor.kind === "chrome" || (anchor.kind === "plain-bytes" && !anchor.coarse) ? source : null, anchor });
   }
   for (const occ of out) {
     if (occ.anchor.kind === "coarse-span") {
@@ -574,8 +522,7 @@ export function findRootRanges(
     leaves = [];
     for (const el of root.querySelectorAll("[data-so][data-se]")) {
       if (el.querySelector("[data-so]") || hasForeignSourceWithin(root, el, el === root)) continue;
-      const hidden = el.closest('.block-refs-count, [aria-hidden="true"]');
-      if (hidden && root.contains(hidden)) continue;
+      if (hiddenFromFind(root, el)) continue;
       const data = spanDataFromElement(el);
       if (data?.kind !== "plain") continue;
       const shown = ShownText.read(el, "inverse");
@@ -623,15 +570,15 @@ export function findRootRanges(
 /** Sole owner of single-Replace write right: grants any occurrence whose drawn text proves equal to its written text. */
 export function proveSingleSource(
   root: HTMLElement | null, blockId: string,
-  match: { source: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor?: FindAnchor },
+  match: { source: WritableSourceRange | null; drawnSource?: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor?: FindAnchor },
   findSpans: (text: string) => { start: number; end: number }[],
 ): WritableSourceRange | null {
   if (match.singleSource) return match.singleSource;
-  const { source, anchor } = match;
+  const { anchor } = match, source = match.source ?? match.drawnSource;
   if (!source || !anchor || (anchor.kind !== "coarse-span" && anchor.kind !== "plain-bytes")) return null;
   const c = anchor.kind === "coarse-span" ? anchor : anchor.coarse;
   if (!c) return null;
-  if (!root || !isSpanBackedRoot(root, blockId)) return source;
+  if (!root || !isSpanBackedRoot(root, blockId)) return match.source;
   const el = coarseTarget(root, c.span);
   if (anchor.kind === "plain-bytes" && el && ownSel(el, "[data-so][data-se]").length) return source;
   const sel = anchor.kind === "coarse-span" ? anchor.fallbackSelector : undefined;

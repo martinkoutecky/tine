@@ -12,9 +12,11 @@ it("I-12/I-25: publications own name/count invalidation; exemplar store/answer_c
   expect(watcher).toMatch(/events\.is_empty\(\) && answers\.is_some\(\)/);
   expect(source("crates/tine-store/src/store/snapshot.rs")).toContain("snapshot.answer_changes(old, &changed_paths, name_set_changed)");
 });
-it("I-12: static queries substitute the owning page and published homes carry the reviewed argument", () => {
+it("I-12: static queries bind the owning page through the query owner and published homes carry the reviewed argument", () => {
   const cache = source("crates/tine-render/src/render/query_cache.rs");
-  expect(cache.match(/fn substitute_current_page\(/g)).toHaveLength(1);
+  expect(cache).not.toContain("fn substitute_current_page(");
+  expect(cache).toMatch(/use tine_query::wire_parse::\{[^}]*\bbind_current_page\b/);
+  expect(cache).toContain("bind_current_page(source, page)");
   expect(source("crates/tine-render/src/publish_query.rs")).not.toContain("fn substitute_current_page(");
   expect(source("crates/tine-render/src/publish_query.rs")).toContain("let argument = request.argument.trim()");
   expect(cache).toMatch(/current_page:\s*current_page.map\(str::to_owned\)/);

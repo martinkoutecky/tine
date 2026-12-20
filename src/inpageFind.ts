@@ -25,6 +25,7 @@ export interface InPageFindMatch {
   end: number;
   /** Verified exact source range for Replace All, or null when not writable. */
   source: WritableSourceRange | null;
+  drawnSource?: WritableSourceRange | null;
   /** Verified exact source range for single Replace (span-backed constructs only), or null. */
   singleSource: WritableSourceRange | null;
   /** Highlight anchor from the one producer (absent for surfaces / unloaded dom rows). */
@@ -84,12 +85,14 @@ interface BlockModelCacheEntry {
 const blockModelCache = new Map<string, BlockModelCacheEntry>();
 
 function blockFindModel(blockId: string, raw: string, format: Format, hidden: readonly string[], hiddenKey: string): BlockFindModel {
+  const linkable = graphConfig().linkable_property_keys;
+  hiddenKey += `\0\0${linkable.join("\0")}`;
   const cached = blockModelCache.get(blockId);
   if (cached && cached.raw === raw && cached.format === format && cached.hiddenKey === hiddenKey) {
     blockModelCache.delete(blockId); blockModelCache.set(blockId, cached);
     return cached.model;
   }
-  const model = buildBlockFindModel(raw, format, hidden);
+  const model = buildBlockFindModel(raw, format, hidden, linkable);
   blockModelCache.set(blockId, { raw, format, hiddenKey, model });
   if (blockModelCache.size > RENDERED_TEXT_CACHE_LIMIT) blockModelCache.delete(blockModelCache.keys().next().value!);
   return model;
@@ -565,7 +568,7 @@ function matchElements(match: InPageFindMatch) {
 export function inPageFindActiveMatch(): InPageFindMatch | undefined {
   const match = inPageFindMatches()[state.activeIndex()];
   const q = state.query().trim();
-  if (!match || !match.source || match.singleSource || !q) return match;
+  if (!match || !(match.source ?? match.drawnSource) || match.singleSource || !q) return match;
   const kind = match.surfaceId ? "surface" : match.dom ? "display" : "outline";
   let root: HTMLElement | null = null;
   if (typeof document !== "undefined") for (const el of matchElements(match)) if ((root = findContentRoot(el, kind) || null)) break;

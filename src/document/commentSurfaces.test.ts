@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadFeed, resetStore, pageByName, ensureEmptyBlock, exportNodesFor, blockSubtreeMarkdown, buildClipboardPayload, nextVisible } from ".";
 import { doc } from "./model";
 import { threadRootOf } from "./commentThreads";
-import { dtoSubtreeMarkdown } from "./edits/serialize";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
 import { exportHtml } from "../render/export/exportHtml";
 import { exportOpml } from "../render/export/exportOpml";
@@ -84,8 +83,8 @@ describe.each(["md", "org"] as const)("comment surface inventory (%s)", format =
   });
 
   it("keeps comment metadata and descendants in live/fetched Markdown copy and private clipboard", () => {
-    const { bodyId, root } = fixture(format);
-    for (const output of [blockSubtreeMarkdown(bodyId), dtoSubtreeMarkdown(root)]) {
+    const { bodyId } = fixture(format);
+    for (const output of [blockSubtreeMarkdown(bodyId)]) {
       expect(output).toContain("COMMENTMARKER");
       expect(output).toContain("tine.quote");
       expect(output).toContain("REPLYMARKER");

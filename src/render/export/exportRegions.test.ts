@@ -15,7 +15,7 @@ it.each(["md", "org"] as const)("warms %s body and visible property targets in o
   try {
     const targets = exportPreviewTargets([{ raw: `((${a}))\n${props}`, format, children: [] }], error => { throw error; });
     expect(values).toHaveBeenCalledOnce();
-    expect([...targets.refs]).toEqual([a, b]);
+    expect([...targets.refs]).toEqual([a]); // the embed target is read once, by warmMacro
     expect([...targets.macros.values()]).toEqual([
       { name: "EmBed", args: [`((${b}))`] }, { name: "custom", args: ["one", "two"] },
     ]);

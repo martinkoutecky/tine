@@ -238,8 +238,8 @@ describe("renderedBlockText pieces provenance invariant", () => {
     expect(mathBody?.meta.kind).toBe("coarse");
     expect(mathBody?.meta.kind === "coarse" && mathBody.meta.writeSpan).toBeUndefined();
     const { pieces: propPieces } = renderedBlockText("a\nkey:: val", "md", FIND_OPTS, "pieces");
-    const propRow = propPieces.find(p => p.text === "key:: val");
-    expect(propRow?.meta.kind).toBe("legacy-property");
+    const propValue = propPieces.find(p => p.text === "val");
+    expect(propValue?.meta).toEqual({ kind: "chrome", selector: ".block-properties .prop-value", writeSpan: [8, 11] });
     const { pieces: codePieces } = renderedBlockText("```js\nvar js\n```", "md", FIND_OPTS, "pieces");
     expect(codePieces.find(p => p.text === "js")).toBeUndefined();
     const codeBody = codePieces.find(p => p.text === "var js");

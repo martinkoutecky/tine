@@ -57,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- In-page Find and Replace now count only drawn property rows (one per key, last value), skip hits inside page links, tags, link targets, block references, macro arguments, math, emphasis markers, HTML, and linkable-key names (such as `tags::` and pre-block `alias::`) in property values, and skip inline/block HTML and hiccup on Replace All and while editing a block (single Replace in the read view still writes HTML and hiccup text proved by the rendered block) (GH #208).
+- Static publication queries now bind `<% current page %>` through the same query-token binder as the app, matching the app on line-break, BOM, and U+0085 edge tokens.
 - External changes arriving while a page is closing in the save host now apply (or open the "Always ask" bar) once closing settles, pending reloads follow a page title rekey, and recreating a file while editing supersedes a queued removal.
 - The unsaved-changes recovery panel and quit prompt now list host-held unopened drafts and warn when the save host cannot be reached, omitting the page count from the quit title while keeping open pages copyable.
 - A case-only page rename refused before any file moves now reports its actual refusal instead of warning that the filename may already have changed.
