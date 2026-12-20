@@ -58,7 +58,7 @@ fn cli_reads_ignore_logseq_backups_cold_and_from_checkpoint() {
             .unwrap()
             .0,
         );
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         if warm {
             assert_eq!(
                 store.diagnostics()["checkpoint"]["load"]["outcome"],
@@ -760,7 +760,7 @@ fn held_launch(
         std::fs::write(path, text).unwrap();
     }
     let store = Store::open(&root, options()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })

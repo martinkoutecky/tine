@@ -66,6 +66,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- After a save splits a block, Tine waits for you to leave the editor before showing the new outline. A selection or reference pick that no longer identifies a block can be made again. Reopening the page keeps the indexed block keys (internal REG-RESHAPE-KEYS).
+- Undoing a split after restoring a deleted page header keeps the restored properties (internal REG-RESHAPE-INVERSE).
+- Cold-start copied links now wait for the reconciled graph view, and CLI page creation, page-property writes, and page/journal `block add` lookups read the current on-disk plan view.
 - In-page Find and Replace now count only drawn property rows (one per key, last value), skip hits inside page links, tags, link targets, block references, macro arguments, math, emphasis markers, HTML, and linkable-key names (such as `tags::` and pre-block `alias::`) in property values, and skip inline/block HTML and hiccup on Replace All and while editing a block (a single Replace in the read view still writes there) (GH #208).
 - External changes arriving while a page is closing in the save host now apply (or open the "Always ask" bar) once closing settles, pending reloads follow a page title rekey, and recreating a file while editing supersedes a queued removal.
 - The unsaved-changes recovery panel and quit prompt now list host-held unopened drafts and warn when the save host cannot be reached, omitting the page count from the quit title while keeping open pages copyable.

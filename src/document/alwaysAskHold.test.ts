@@ -30,7 +30,7 @@ function demoBlocks(): string[] {
     const blocks: string[] = [];
     for (const line of readFileSync(`${dir}/${file}`, "utf8").split("\n")) {
       if (line.startsWith("- ")) blocks.push(line.slice(2));
-      else if (blocks.length && line.trim()) blocks[blocks.length - 1] += "\n" + line.trimStart();
+      else if (blocks.length && line.trim() && !line.trimStart().startsWith("- ")) blocks[blocks.length - 1] += "\n" + line.trimStart();
     }
     if (blocks.length >= 2) return blocks.slice(0, 6).map((b) => b.replace(/\n(id|collapsed):: .*/g, ""));
   }

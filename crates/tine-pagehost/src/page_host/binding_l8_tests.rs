@@ -165,7 +165,7 @@ fn l8_01_a_recovered_draft_does_not_follow_a_folder_retargeted_while_stopped() {
     let outside = tempfile::tempdir().unwrap();
     l8_retarget(&graph, outside.path());
     let store = Arc::new(Store::open(&graph, Default::default()).unwrap().0);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let mut listed: Vec<String> = tine_store::test_host_probes::view_slot_rel_paths(&view)
         .into_iter()
         .map(|rel| format!("{rel:?}"))

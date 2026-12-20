@@ -1,11 +1,12 @@
 //! Template listing commands: the picker (`None`) reads the served view, while
 //! a named lookup (`Some(name)`, used for the daily journal template and
-//! Settings "Edit") waits for `Publication::Ready` so disk wins over a stale
+//! Settings "Edit") waits for `Purpose::Lookup` so disk wins over a stale
 //! launch checkpoint.
-use super::{GraphSlot, Publication};
+use super::GraphSlot;
 use std::sync::Arc;
 use tine_core::model::TemplateDto;
 use tine_ops::templates::view_templates;
+use tine_store::Purpose;
 
 /// Names only, in discovery order. Same fallible graph load as the full listing.
 #[tine_interface::command]
@@ -15,8 +16,8 @@ pub(crate) async fn list_template_names(
     super::off_ui_graph_read(&state, |_, view| Ok(view.template_names())).await
 }
 
-/// All insertion DTOs (`Publication::Served`), or the first template with the
-/// exact given name (`Publication::Ready`).
+/// All insertion DTOs (`Purpose::Show`), or the first template with the
+/// exact given name (`Purpose::Lookup`).
 #[tine_interface::command]
 pub(crate) async fn list_templates<R: tauri::Runtime>(
     name: Option<String>,
@@ -30,9 +31,9 @@ pub(super) async fn templates(
     name: Option<String>,
 ) -> Result<Vec<TemplateDto>, String> {
     let at = if name.is_some() {
-        Publication::Ready
+        Purpose::Lookup
     } else {
-        Publication::Served
+        Purpose::Show
     };
     super::off_ui_slot_read(slot, at, move |_, view| {
         Ok(view_templates(&view, name.as_deref()))
@@ -83,7 +84,7 @@ mod tests {
             let ckpt = dir.path().join("launch.bin");
             {
                 let slot = slot_for(&root, Some(ckpt.clone()));
-                slot.store.whole_graph_reconciled().unwrap();
+                slot.store.view(tine_store::Purpose::Lookup).unwrap();
                 assert!(matches!(
                     slot.store.write_checkpoint_now(),
                     Some(CheckpointWrite::Written { .. })

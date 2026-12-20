@@ -297,7 +297,7 @@ fn l8_02_raw_creation_rules_survive_failure_and_new_input_revokes_them() {
             .unwrap()
             .0,
     );
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     // Match PageHost::launch: its physical adapter uses the Store's root,
     // so lexical page eligibility and the inventory share one spelling.
     f.host.fs = ProductionIo::attach(

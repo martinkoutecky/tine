@@ -403,7 +403,7 @@ fn property_members_and_aliases_follow_ogs_value_grammar() {
     w("Org2.org", "#+alias: [[O2target][o2]]\n* body\n");
     w("Org3.org", "#+alias: o3, [[o4]]\n* body\n");
 
-    let graph = store_at(&root).whole_graph_reconciled().unwrap();
+    let graph = store_at(&root).view(tine_store::Purpose::Lookup).unwrap();
     let backlinks = |name: &str| graph.backlinks(name).unwrap().len();
     assert_eq!(backlinks("# x"), 0);
     for name in ["#x", "a[b", "[[a", "a]] b"] {
@@ -462,7 +462,7 @@ fn property_members_are_top_level_with_macros_skipped() {
         "- body\n  tags:: **[[b1]]**, [[b2 [[b3]]]]\n- x\n  foo:: {{embed [[b4]]}}, _[[b5]]_\n",
     );
 
-    let graph = store_at(&root).whole_graph_reconciled().unwrap();
+    let graph = store_at(&root).view(tine_store::Purpose::Lookup).unwrap();
     let backlinks = |name: &str| graph.backlinks(name).unwrap().len();
     for (name, want) in [("b1", 0), ("b2 [[b3]]", 1), ("b3", 0), ("b4", 1), ("b5", 0)] {
         assert_eq!(backlinks(name), want, "{name}");
@@ -491,7 +491,7 @@ fn opening_text_around_page_properties_is_indexed() {
     w("Lead.md", "Intro [[X]]\nalias:: y\n- b\n");
     w("Folded.md", "k:: x\n#+b: y\nm:: [[X]]\nalias:: z\n- b\n");
     w("X.md", "- x\n");
-    let graph = store_at(&root).whole_graph_reconciled().unwrap();
+    let graph = store_at(&root).view(tine_store::Purpose::Lookup).unwrap();
     let mut pages: Vec<_> = graph
         .backlinks("X")
         .unwrap()
@@ -525,7 +525,7 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
     // A Markdown page with no blocks keeps its Markdown page properties.
     w("RootAlias.md", "alias:: Ra\n#+b: y");
     w("X.md", "- x\n");
-    let graph = store_at(&root).whole_graph_reconciled().unwrap();
+    let graph = store_at(&root).view(tine_store::Purpose::Lookup).unwrap();
     let mut pages: Vec<_> = graph
         .backlinks("X")
         .unwrap()

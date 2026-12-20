@@ -151,7 +151,7 @@ fn main() {
     stages.push(stage("launch_before_load", start));
     std::fs::remove_file(pause).unwrap();
     let start = Instant::now();
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     // Capture the default observer state before stopping it for attribution.
     stages.push(stage("whole_graph_ready", start));
     store.stop_watcher_for_tests();

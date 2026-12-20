@@ -795,7 +795,7 @@ fn a_save_deferred_before_a_launch_checkpoint_loads_declines_the_checkpoint() {
         ..Default::default()
     };
     let store = Store::open(root.path(), options()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })
@@ -830,7 +830,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
         ..Default::default()
     };
     let store = Store::open(root.path(), options()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })
@@ -1116,7 +1116,7 @@ fn a_page_opened_and_closed_before_a_launch_checkpoint_loads_costs_no_decode() {
         ..Default::default()
     };
     let store = Store::open(root.path(), options()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })

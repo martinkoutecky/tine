@@ -75,7 +75,7 @@ impl tine_owner::verbs::Binding for GraphSlot {
     }
 
     fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError> {
-        self.store.whole_graph_reconciled()
+        self.store.view(tine_store::Purpose::Lookup)
     }
 
     fn root_key(&self) -> &Path {

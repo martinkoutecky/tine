@@ -46,7 +46,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
             tine_engine::serialize_host_input(&store, &id.file(), &dto, Some(old.as_bytes()))
                 .unwrap();
         let rev = probes::rev_u64(memory.rev());
-        let (browser, change) = memory.submit_page(&id, &dto, true).unwrap();
+        let (browser, change, _) = memory.submit_page(&id, &dto, true).unwrap();
         assert_eq!(
             String::from_utf8_lossy(&browser),
             String::from_utf8_lossy(&desktop)

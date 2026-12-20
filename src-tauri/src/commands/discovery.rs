@@ -10,7 +10,7 @@ use tine_interface::inventory_wire::{entry_wire, PageInventoryEntryWire};
 pub(crate) async fn name_snapshot(state: super::GraphContext<'_>) -> Result<String, String> {
     super::off_ui_slot_read(
         super::slot_for_context(&state)?,
-        super::Publication::Served,
+        tine_store::Purpose::Show,
         |slot, view| {
             serde_json::to_string(&view.name_snapshot(slot.binding_generation))
                 .map_err(|error| error.to_string())

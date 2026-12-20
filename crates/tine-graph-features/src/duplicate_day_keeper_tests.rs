@@ -78,7 +78,7 @@ fn day() -> Day {
         ..Default::default()
     };
     let store = Arc::new(Store::open(&root, options).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     let app_data = temp.path().join("app");
     fs::create_dir_all(&app_data).unwrap();

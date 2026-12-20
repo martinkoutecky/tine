@@ -23,7 +23,7 @@ fn a_replaced_stray_cannot_authorize_listing_or_trash() {
         let asset = root.path().join("assets/photo.png");
         fs::write(&asset, b"png").unwrap();
         let store = Store::open(root.path(), Default::default()).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         store.stop_watcher_for_tests();
         assert!(store.referenced_assets().unwrap().is_empty());
         let id = store.file_id(Area::Assets, "photo.png").unwrap();

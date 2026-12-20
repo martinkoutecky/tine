@@ -73,11 +73,12 @@ impl Unit {
         let handoff = Handoff {
             session: self.book.session,
             bytes: text(bytes),
-            document: Document {
+            exact: true,
+            document: Arc::new(Document {
                 pre_block: Some(mark.into()),
                 roots: vec![],
                 org: false,
-            },
+            }),
             kinds: vec![EditKind::SaveBlock],
         };
         self.book.pending.insert((key.clone(), id), handoff);
@@ -339,7 +340,7 @@ impl Live {
         };
         let store = Arc::new(Store::open(&given, options).unwrap().0);
         // A loaded index: what it holds afterwards was published to it.
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         let root = probes::root(&store);
         let (sender, mail) = mpsc::channel();
         let kinds = Kinds::default();
@@ -416,7 +417,7 @@ impl Live {
     fn dto(&self, rel: &str, body: &str) -> PageDto {
         self.store
             .host_seam()
-            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes())
+            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes(), None)
             .unwrap()
             .unwrap()
     }
@@ -727,7 +728,7 @@ fn indexed_row(live: &Live, rel: &str, text: &str, case: &str) -> Vec<tine_core:
 /// an editor's structural save, bytes it did not save that hold the same
 /// outline (any line terminator, a final terminator added or removed) keep
 /// the index row's runtime ids, as the desktop's reconciliation of an
-/// unheld page and a memory graph's raw write do (`Graph::kept_outline`).
+/// unheld page and a memory graph's raw write do (`page_parse::keep_ids`).
 #[test]
 fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
     use tine_store::test_host_probes::memory_owner_cases::{
@@ -804,7 +805,7 @@ fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
 /// after the structural save, rewritten with the same outline while closed,
 /// and opened again. The reopening hold retires the disk row into a claim and
 /// publishes the bytes it did not save; the claim's document is the page's
-/// current row, so [`kept_outline`](crate::model::page_parse) keeps its ids.
+/// current row, so `page_parse::keep_ids` keeps its ids.
 #[test]
 fn a_reopened_page_rewritten_with_the_same_outline_keeps_runtime_ids() {
     use tine_store::test_host_probes::memory_owner_cases::{edits, equivalents, pages};
@@ -1745,7 +1746,11 @@ fn a3_page_mail_names_the_page_from_its_buffer() {
     let live = Live::new(&[("pages/p.md", "title:: Disk\n\n- one\n")]);
     let seam = live.store.host_seam();
     let dto = seam
-        .page_dto_for_bytes(&PageId::from("pages/p.md"), b"title:: Mine\n\n- mine\n")
+        .page_dto_for_bytes(
+            &PageId::from("pages/p.md"),
+            b"title:: Mine\n\n- mine\n",
+            None,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -1754,7 +1759,11 @@ fn a3_page_mail_names_the_page_from_its_buffer() {
         "A3"
     );
     let dto = seam
-        .page_dto_for_bytes(&PageId::from("pages/gone.md"), b"title:: Fresh\n\n- x\n")
+        .page_dto_for_bytes(
+            &PageId::from("pages/gone.md"),
+            b"title:: Fresh\n\n- x\n",
+            None,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(dto.name, "Fresh", "A3");
@@ -3302,7 +3311,7 @@ fn the_kinds_sink_runs_outside_the_store_writer() {
     let app = dir.path().join("app");
     fs::create_dir_all(&app).unwrap();
     let store = Arc::new(Store::open(&graph, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let free = Arc::new(Mutex::new(Vec::new()));
     let (sink_store, seen) = (Arc::downgrade(&store), free.clone());
     let kinds = move |_: &str, _: &[EditKind]| {
@@ -3371,7 +3380,7 @@ fn a_driver_panic_mid_delivery_leaves_the_store_writable_and_closable() {
     let app = dir.path().join("app");
     fs::create_dir_all(&app).unwrap();
     let store = Arc::new(Store::open(&graph, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     type Poison = Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>;
     let poison: Poison = Default::default();
     let sink_poison = poison.clone();
@@ -3593,3 +3602,6 @@ fn walkdir_names(dir: &std::path::Path) -> Vec<String> {
     names.sort();
     names
 }
+
+#[path = "landing_develop.rs"]
+mod landing_develop;

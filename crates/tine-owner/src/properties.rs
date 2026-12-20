@@ -5,7 +5,7 @@ use serde_json::Value;
 use tine_base::format::Format;
 use tine_store::EditKind;
 
-use crate::claimants::{journal_write_page, resolve_write_page};
+use crate::claimants::{journal_write_page, plan_view, resolve_write_page};
 use crate::handles::{block_at_mut, resolve_on, Handle};
 use crate::verbs::{parse, parse_journal_day, whole_graph, Binding};
 use crate::wire::ErrorBody;
@@ -79,7 +79,7 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             false,
         ));
     }
-    let graph = whole_graph(slot)?;
+    let graph = plan_view(slot)?;
     let page = if let Some(name) = &args.page {
         resolve_write_page(slot, &graph, name)?
     } else {

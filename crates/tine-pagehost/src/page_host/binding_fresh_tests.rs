@@ -861,7 +861,7 @@ fn fresh_image(root: &Path, owned: &BTreeMap<String, Text>) -> String {
         }
     }
     let store = Store::open(&graph, Default::default()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let (view, image) = store_image(&store);
     drop(view);
     store.close();
@@ -1125,7 +1125,7 @@ fn a_store_retitle_moves_the_live_page_list() {
     let save = |rel: &str, base: tine_store::SaveBase, body: &str| {
         let dto = store
             .host_seam()
-            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes())
+            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes(), None)
             .unwrap()
             .unwrap();
         host_writer.save(EditKind::SaveBlock, &PageId::from(rel), base, &dto)
@@ -1233,7 +1233,7 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
             let copy = tempfile::tempdir().unwrap();
             copy_graph(&live.root, copy.path());
             let cold = Store::open(copy.path(), Default::default()).unwrap().0;
-            cold.whole_graph_reconciled().unwrap();
+            cold.view(tine_store::Purpose::Lookup).unwrap();
             let label = format!("{watch:?}, stray at launch: {at_launch}");
             assert_eq!(running, image(&cold), "{label}: running vs restarted");
         }
@@ -1339,7 +1339,7 @@ fn a_twin_claimed_name_keeps_its_icon_across_a_config_reload() {
         let copy = tempfile::tempdir().unwrap();
         copy_graph(&live.root, copy.path());
         let cold = Store::open(copy.path(), Default::default()).unwrap().0;
-        cold.whole_graph_reconciled().unwrap();
+        cold.view(tine_store::Purpose::Lookup).unwrap();
         assert_eq!(
             before,
             image(&cold),

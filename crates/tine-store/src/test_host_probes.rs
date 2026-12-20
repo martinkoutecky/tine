@@ -682,7 +682,7 @@ pub fn page_dto_for_bytes(
 ) -> io::Result<Option<tine_core::model::PageDto>> {
     store
         .graph
-        .page_dto_and_day(path, bytes)
+        .page_dto_and_day(path, bytes, None)
         .map(|read| read.map(|(doc, _)| doc))
 }
 

@@ -5,8 +5,10 @@
 // base-revision guard accepts. These tests drive the real undo()/redo() entry points.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { deleteBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { installPageContent } from "./workingSet";
 import { doc } from "./model";
+import { pageToDto } from "./convert";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
@@ -96,5 +98,41 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
     undo(); // Journal is still the same instance
     expect(raws("Journal")).toEqual(["j"]);
     expect(raws("P")).toEqual(["external"]);
+  });
+
+  it.each(["tags:: a", "tags:: a\nalias:: b"])("own reshape preserves deleted header and earlier raw undo (%s)", (header) => {
+    const p: PageDto & { id: string; rev: string } = {
+      id: "pages/P.md", name: "P", title: "P", kind: "page", format: "md", pre_block: header, rev: "r1-P",
+      blocks: [block("alpha"), block("beta")],
+    };
+    loadFeed([p]);
+    setRaw(pageByName("P")!.roots[0], "alpha\n- child");
+    const headerId = beginPageHeaderEdit("P")!;
+    expect(headerId).toBeTruthy();
+    setRaw(headerId, "");
+    finishPageHeaderEdit(headerId);
+    expect(doc.byId[headerId]).toBeUndefined();
+    const reshaped: PageDto = {
+      name: "P", title: "P", kind: "page", format: "md", pre_block: null, rev: "r2-P",
+      blocks: [
+        { id: "new-0", raw: "alpha", collapsed: false, children: [{ id: "new-0-0", raw: "child", collapsed: false, children: [] }] },
+        { id: "new-1", raw: "beta", collapsed: false, children: [] },
+      ],
+    };
+    installPageContent("P", reshaped, undefined, true);
+    expect(undo()).toBe(true);
+    expect(toasts()).toEqual([]);
+    expect(doc.byId[headerId]?.raw).toBe(header);
+    expect(undo()).toBe(true);
+    expect(toasts()).toEqual([]);
+    expect(pageToDto("P")?.pre_block).toBe(header);
+    expect(pageToDto("P")?.blocks.map(b => b.raw)).toEqual(["alpha", "beta"]);
+    redo();
+    expect(pageToDto("P")?.pre_block).toBe(header);
+    expect(doc.byId[p.blocks[0].id]?.raw).toBe("alpha\n- child");
+    redo();
+    expect(pageToDto("P")?.pre_block).toBeFalsy();
+    expect(raws("P")).toEqual(["alpha", "beta"]);
+    expect(doc.byId["new-0-0"].raw).toBe("child");
   });
 });

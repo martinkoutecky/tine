@@ -87,7 +87,7 @@ impl Store {
     /// after a one-time O(P + B + text bytes) walk per session.
     pub fn referenced_assets(&self) -> io::Result<Arc<HashSet<String>>> {
         let view = self
-            .whole_graph_reconciled()
+            .view(crate::Purpose::Lookup)
             .map_err(crate::io_error::load_error)?;
         let mut names = self.set_aside_asset_refs(&view)?;
         names.extend(view.graph.asset_refs().names().cloned());
@@ -102,7 +102,7 @@ impl Store {
     /// writer, as before this index). No file reads.
     pub(crate) fn warm_asset_refs(&self) {
         for _ in 0..3 {
-            let Ok(view) = self.whole_graph_reconciled() else {
+            let Ok(view) = self.view(crate::Purpose::Lookup) else {
                 return;
             };
             if view.graph.asset_refs_built() && view._snapshot.unparsed.get().is_some() {

@@ -598,7 +598,7 @@ fn names_table_first_build_probe() {
     };
     let open = |warm: bool| {
         let store = Store::open(root, options(warm)).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         if warm {
             assert_eq!(
                 store.diagnostics()["checkpoint"]["load"]["outcome"],
@@ -617,7 +617,7 @@ fn names_table_first_build_probe() {
         };
         // As in a session: the window's inventory read precedes the
         // checkpoint, so the per-page name index it reads is checkpointed.
-        inventory(&store.whole_graph_reconciled().unwrap());
+        inventory(&store.view(tine_store::Purpose::Lookup).unwrap());
         assert!(matches!(
             store.write_checkpoint_now(),
             Some(tine_store::CheckpointWrite::Written { .. })
@@ -688,7 +688,7 @@ fn between_query_allocations_do_not_grow_with_row_count() {
         }
         fs::write(dir.path().join("journals/2026_06_01.md"), body).unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         // Warm query index and PageFacts once before measuring the fresh range queries.
         let (warm_q, warm_v) = parse_query_text("(task TODO)", IrDialect::Og, JournalDate::today());
         let _ = view.query_ir(

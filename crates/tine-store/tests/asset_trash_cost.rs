@@ -50,7 +50,7 @@ fn graph(pages: usize, spare: usize) -> (std::path::PathBuf, std::sync::Arc<Stor
         backdate(&asset);
     }
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     (root, store)
 }
 

@@ -252,10 +252,10 @@ impl WholeGraph {
                 // revision, and an id never moves to another block.
                 let document = prepared.or_else(|| {
                     let text = std::str::from_utf8(bytes?).ok()?;
-                    let (parsed, _) =
+                    let (mut parsed, _) =
                         tine_text::doc::parse_page(Format::from_path(&path), text, false);
-                    let kept = graph.kept_row(&path, &parsed).flatten();
-                    Some(kept.map_or(parsed, |row| tine_text::doc::Document::clone(&row)))
+                    graph.kept_row(&path, &mut parsed);
+                    Some(parsed)
                 });
                 let file_set_changed = kind != ChangeKind::Modified;
                 let entry = graph.transaction_publish_page_inner(
@@ -317,7 +317,9 @@ impl WholeGraph {
     /// caller's copy is not `current` (the host's answer to a stale
     /// request), and `Failed` for a read-only view or a refused replace. A
     /// refusal writes nothing. The serializer's document is published, so
-    /// each submitted block keeps its runtime id. Cost: one serialization
+    /// each submitted block keeps its runtime id; `exact` (the third answer)
+    /// is false when the bytes parse to another outline than `dto` (K09),
+    /// and the caller must then take the page. Cost: one serialization
     /// and the parse of the old and new text, as a desktop submit, then the
     /// replace of one file with no further parse.
     pub fn submit_page(
@@ -325,7 +327,7 @@ impl WholeGraph {
         id: &PageId,
         dto: &PageDto,
         current: bool,
-    ) -> Result<(Vec<u8>, Change), PageRefusal> {
+    ) -> Result<(Vec<u8>, Change, bool), PageRefusal> {
         let failed = |error: io::Error| PageRefusal::Failed {
             message: error.to_string(),
         };
@@ -343,10 +345,11 @@ impl WholeGraph {
         let path = graph.root.join(id.as_str());
         let old = graph.memory_bytes(&path).map_err(failed)?;
         let old = old.as_deref().map(Vec::as_slice);
-        let (bytes, document) = crate::page_save::serialize_page_at(graph, &path, dto, old, false)?;
-        let change = vec![(id.as_str().to_owned(), Some(bytes.clone()), Some(document))];
+        let (bytes, (doc, exact)) =
+            crate::page_save::serialize_page_at(graph, &path, dto, old, false)?;
+        let change = vec![(id.as_str().to_owned(), Some(bytes.clone()), Some(doc))];
         let change = self.replace_prepared(change).map_err(failed)?;
-        Ok((bytes, change))
+        Ok((bytes, change, exact))
     }
 
     /// This view without its memory graph: a read-only copy (tests keep

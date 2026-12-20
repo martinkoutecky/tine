@@ -1651,8 +1651,8 @@ const RULE5_DOCS: &[(&str, &str)] = &[
         "cost and recovery note; returns the change-feed revision",
     ),
     (
-        "fn store::Store::whole_graph",
-        "states when the call waits for the initial parse; it returns a view or LoadError",
+        "fn store::Store::view",
+        "states when each purpose waits for the initial parse; it returns a view or LoadError",
     ),
     (
         "fn store::WholeGraph::block_ref_counts",

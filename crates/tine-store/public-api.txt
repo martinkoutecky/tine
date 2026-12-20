@@ -60,7 +60,7 @@ pub fn tine_store::host_seam::HostStore<'_>::view_current(&self, &tine_store::ho
 impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_names::identity::PageId, &[u8], &str) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
-pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8]) -> std::io::error::Result<core::option::Option<tine_core::model::PageDto>>
+pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<&tine_text::doc::Document>) -> std::io::error::Result<core::option::Option<tine_core::model::PageDto>>
 impl<'a> tine_store::host_seam::HostStore<'a>
 pub fn tine_store::host_seam::HostStore<'a>::try_writing(&self) -> core::result::Result<tine_store::host_seam::Writing<'a>, tine_store::host_seam::NoSection<'a>>
 pub fn tine_store::host_seam::HostStore<'a>::writing(&self, bool) -> tine_store::host_seam::Writing<'a>
@@ -242,7 +242,6 @@ pub const tine_store::link_identity::NAME: &str
 pub fn tine_store::link_identity::decode(&[u8]) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub mod tine_store::model
 pub const tine_store::model::PARSE_INPUT_MAX_BYTES: u64
-pub fn tine_store::model::not_utf8() -> std::io::error::Error
 pub fn tine_store::model::read_parse_open_file(&mut std::fs::File) -> std::io::error::Result<(alloc::vec::Vec<u8>, std::fs::Metadata)>
 pub mod tine_store::page_save
 pub enum tine_store::page_save::Guarantee
@@ -559,6 +558,19 @@ pub fn tine_store::PageRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for tine_store::PageRefusal
 impl serde_core::ser::Serialize for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_store::store::Purpose
+pub tine_store::store::Purpose::Export
+pub tine_store::store::Purpose::Lookup
+pub tine_store::store::Purpose::Show
+impl core::clone::Clone for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::clone(&self) -> tine_store::store::Purpose
+impl core::cmp::Eq for tine_store::store::Purpose
+impl core::cmp::PartialEq for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::eq(&self, &tine_store::store::Purpose) -> bool
+impl core::fmt::Debug for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::store::Purpose
+impl core::marker::StructuralPartialEq for tine_store::store::Purpose
 pub enum tine_store::store::QueryError
 pub tine_store::store::QueryError::Cancelled
 pub tine_store::store::QueryError::ExportRequestTooLarge
@@ -826,8 +838,8 @@ pub fn tine_store::store::Store::set_watch_mode(&self, tine_store::store::WatchM
 pub fn tine_store::store::Store::subscribe(&self) -> tine_store::store::Subscription
 pub fn tine_store::store::Store::suggest_graph_name(&std::path::Path) -> core::result::Result<alloc::string::String, tine_store::store::OpenError>
 pub fn tine_store::store::Store::trash_stats(&self) -> core::result::Result<alloc::vec::Vec<(tine_store::store::TrashKind, u64, u64)>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::view(&self, tine_store::store::Purpose) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_store::store::Store::whole_graph(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
-pub fn tine_store::store::Store::whole_graph_reconciled(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::as_page(&self, &tine_names::identity::FileId) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::Store::may_carry_vcs_markers(&self, &tine_names::identity::FileId) -> bool
@@ -921,7 +933,7 @@ pub fn tine_store::store::WholeGraph::from_files<T: core::convert::Into<alloc::s
 pub fn tine_store::store::WholeGraph::page_read_only(&self, &tine_names::identity::PageId) -> bool
 pub fn tine_store::store::WholeGraph::replace_files(&mut self, alloc::vec::Vec<(alloc::string::String, core::option::Option<alloc::vec::Vec<u8>>)>) -> std::io::error::Result<tine_store::store::Change>
 pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<tine_text::doc::Document>)>, bool) -> std::io::error::Result<(tine_store::store::WholeGraph, tine_core::model::GraphMeta, alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>)>
-pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
+pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change, bool), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageId>
@@ -1018,7 +1030,7 @@ pub fn tine_store::write_door::Door<'a>::respelled_target(self, &tine_names::ide
 pub fn tine_store::write_door::Door<'a>::rev(self) -> tine_store::store::GraphRev
 pub fn tine_store::write_door::Door<'a>::section(self) -> tine_store::host_seam::Writing<'a>
 pub fn tine_store::write_door::Door<'a>::section_by(self, std::time::Instant) -> core::option::Option<tine_store::host_seam::Writing<'a>>
-pub fn tine_store::write_door::Door<'a>::serialize_page(self, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_text::doc::Document), tine_store::page_save::Why>
+pub fn tine_store::write_door::Door<'a>::serialize_page(self, &tine_names::identity::FileId, &tine_core::model::PageDto, core::option::Option<&[u8]>, bool) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
 pub fn tine_store::write_door::Door<'a>::spelled_destination(self, &tine_names::identity::FileId) -> std::io::error::Result<std::path::PathBuf>
 pub fn tine_store::write_door::Door<'a>::spelled_target(self, &tine_names::identity::FileId) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
 pub fn tine_store::write_door::Door<'a>::target(self, &tine_names::identity::FileId) -> core::result::Result<tine_store::host_seam::WriteTarget, tine_store::store::StoreError>
@@ -1323,6 +1335,19 @@ pub fn tine_store::publish::PublishDest<'a>::clone(&self) -> tine_store::publish
 impl<'a> core::fmt::Debug for tine_store::publish::PublishDest<'a>
 pub fn tine_store::publish::PublishDest<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_store::publish::PublishDest<'a>
+pub enum tine_store::Purpose
+pub tine_store::Purpose::Export
+pub tine_store::Purpose::Lookup
+pub tine_store::Purpose::Show
+impl core::clone::Clone for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::clone(&self) -> tine_store::store::Purpose
+impl core::cmp::Eq for tine_store::store::Purpose
+impl core::cmp::PartialEq for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::eq(&self, &tine_store::store::Purpose) -> bool
+impl core::fmt::Debug for tine_store::store::Purpose
+pub fn tine_store::store::Purpose::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_store::store::Purpose
+impl core::marker::StructuralPartialEq for tine_store::store::Purpose
 pub enum tine_store::QueryError
 pub tine_store::QueryError::Cancelled
 pub tine_store::QueryError::ExportRequestTooLarge
@@ -1682,8 +1707,8 @@ pub fn tine_store::store::Store::set_watch_mode(&self, tine_store::store::WatchM
 pub fn tine_store::store::Store::subscribe(&self) -> tine_store::store::Subscription
 pub fn tine_store::store::Store::suggest_graph_name(&std::path::Path) -> core::result::Result<alloc::string::String, tine_store::store::OpenError>
 pub fn tine_store::store::Store::trash_stats(&self) -> core::result::Result<alloc::vec::Vec<(tine_store::store::TrashKind, u64, u64)>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::view(&self, tine_store::store::Purpose) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_store::store::Store::whole_graph(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
-pub fn tine_store::store::Store::whole_graph_reconciled(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::as_page(&self, &tine_names::identity::FileId) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::Store::may_carry_vcs_markers(&self, &tine_names::identity::FileId) -> bool
@@ -1777,7 +1802,7 @@ pub fn tine_store::store::WholeGraph::from_files<T: core::convert::Into<alloc::s
 pub fn tine_store::store::WholeGraph::page_read_only(&self, &tine_names::identity::PageId) -> bool
 pub fn tine_store::store::WholeGraph::replace_files(&mut self, alloc::vec::Vec<(alloc::string::String, core::option::Option<alloc::vec::Vec<u8>>)>) -> std::io::error::Result<tine_store::store::Change>
 pub fn tine_store::store::WholeGraph::subgraph(&self, alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<tine_text::doc::Document>)>, bool) -> std::io::error::Result<(tine_store::store::WholeGraph, tine_core::model::GraphMeta, alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>)>
-pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change), tine_store::PageRefusal>
+pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identity::PageId, &tine_core::model::PageDto, bool) -> core::result::Result<(alloc::vec::Vec<u8>, tine_store::store::Change, bool), tine_store::PageRefusal>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageId>
@@ -1798,5 +1823,4 @@ pub fn tine_store::store::WholeGraph::template_names(&self) -> alloc::vec::Vec<a
 impl core::clone::Clone for tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::clone(&self) -> tine_store::store::WholeGraph
 pub const tine_store::PARSE_INPUT_MAX_BYTES: u64
-pub fn tine_store::not_utf8() -> std::io::error::Error
 pub fn tine_store::query_rename_macros() -> &'static dyn tine_names::rename::query::QueryMacros

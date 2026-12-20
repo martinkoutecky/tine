@@ -209,10 +209,6 @@ fn parsed_text::admit_bytes
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
 fn parsed_text::read
-# One error for bytes that are not UTF-8, so a feature reader and the store word
-# and classify the refusal the same (the depth check above is a predicate and
-# cannot build it).
-fn model::not_utf8
 field store::PageRead.doc
 field store::PageRead.id
 field store::PageRead.read_only
@@ -256,9 +252,12 @@ fn store::Store::read
 # file or an external PDF; the app's own opener was a second copy of the check. The policy
 # enum states each caller's final-symlink rule; the error says why a path was refused.
 fn store::Store::whole_graph
-# GH #181: a one-shot lookup (a cold-start link) that misses in a served launch
-# checkpoint asks again after the launch diff, which may have added its target.
-fn store::Store::whole_graph_reconciled
+# T6 (finish-17c): the one read verb takes the read's purpose. A lookup a stale
+# answer would make wrong (a cold-start link, GH #181) waits for the launch diff;
+# an export hashes every file first. Replaces `whole_graph_reconciled`, the app's
+# `Publication` enum and tine-render's `export_view`; `not_utf8` left (store_error).
+fn store::Store::view
+enum store::Purpose
 # The view a destructive plan reads (23 -> 26): `refresh(Depth)` answers a
 # revision, not a view, and `whole_graph` takes no walk, so neither can give the
 # plan a view a stat walk of the disk preceded; the type is what an orphan-asset
@@ -704,7 +703,7 @@ use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
 use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
-use crate::model::{not_utf8,PARSE_INPUT_MAX_BYTES}
+use crate::model::PARSE_INPUT_MAX_BYTES
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
 # finish-17a split (28 -> 24): transaction re-exports moved to `tine-engine`; `Guarantee`,
 # `Refusal`, `Why` stay re-exported from `page_save`.
@@ -719,7 +718,7 @@ use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,Purpose,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryScope}

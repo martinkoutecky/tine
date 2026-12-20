@@ -35,7 +35,7 @@ fn open(config: &str, files: &[(&str, &str)]) -> Graph {
         ..Default::default()
     };
     let store = Arc::new(Store::open(&root, options).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     Graph {
         _temp: temp,

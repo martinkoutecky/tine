@@ -275,7 +275,7 @@ fn saved_rev(outcome: Result<tine_store::FileRev, crate::test_host_writer::SaveR
 fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageDto) {
     let path = probes::root(store).join(id.as_str());
     let old = fs::read(&path).unwrap();
-    let (bytes, parsed) =
+    let (bytes, (parsed, _)) =
         tine_engine::serialize_host_input(&store, &id.file(), doc, Some(&old)).unwrap();
     fs::write(&path, &bytes).unwrap();
     let stamp = tine_store::host_seam::Stamp::of_path(&path);

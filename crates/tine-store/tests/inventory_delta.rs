@@ -1208,7 +1208,7 @@ fn the_table_after_a_checkpoint_launch_equals_the_one_before() {
         ..Default::default()
     };
     let store = open(dir.path(), options());
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let (before, _) = table_rows(&store);
     let before = before.expect("built by the inventory read");
     let names_before = inventory(&store);
@@ -1219,7 +1219,7 @@ fn the_table_after_a_checkpoint_launch_equals_the_one_before() {
     store.close();
     drop(store);
     let store = Arc::new(Store::open(dir.path(), options()).unwrap().0);
-    let launched = store.whole_graph_reconciled().unwrap();
+    let launched = store.view(tine_store::Purpose::Lookup).unwrap();
     assert_eq!(
         store.diagnostics()["checkpoint"]["load"]["outcome"],
         "loaded"

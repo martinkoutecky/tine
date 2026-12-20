@@ -7,7 +7,7 @@ import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPage
 import { batch } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
-import { invalidateUndoForPage, clearUndoHistory } from "./history";
+import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
 import { ownedWhen, type Owner } from "../owned";
 import { backend } from "../interface";
@@ -80,7 +80,7 @@ function matrixRowsForPage(name: string): string[] {
   return ids;
 }
 
-function upsertPage(dto: WorkingPage) {
+function upsertPage(dto: WorkingPage, own = false) {
   invalidatePageRead(dto.name);
   // A real page with this name exists again → lift any delete tombstone so edits
   // to the freshly-(re)created page save normally.
@@ -119,6 +119,7 @@ function upsertPage(dto: WorkingPage) {
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
+    if (own) reshapeHistory(dto.name);
     if (editorChanges) endEdit("external-reload");
     const write = () => writeWholePages([dto.name], (s) => {
       if (sameFile) { reconcileLoadedPage(dto, s); return; }
@@ -131,9 +132,9 @@ function upsertPage(dto: WorkingPage) {
     if (replacing) write(); else hydrateWorkingSet(write);
     if (editorChanges) reopenEditor(dto, carried);
   });
-  activatePageInstance(dto.name);
+  if (!own) activatePageInstance(dto.name);
   invalidateMatrixDimensionsForRows([...matrixRows, ...matrixRowsForPage(dto.name)]);
-  if (replacing) invalidateUndoForPage(dto.name);
+  if (replacing && !own) invalidateUndoForPage(dto.name);
 }
 
 /** Whether a file holds a journal day is the store's answer (`page_entry_in`:
@@ -165,8 +166,8 @@ function dtoHasSameEditor(dto: PageDto, id: string): boolean {
  * kind (a host read's is the store's answer for the file); `path` names the
  * file when the page had none and the host supplies file content. A no-file
  * reply's path is only a creation proposal. Only `host/wiring.ts` calls this. */
-export function installPageContent(name: string, dto: PageDto | null, path?: string | null): void {
-  upsertPage(hostPageText(name, dto, path));
+export function installPageContent(name: string, dto: PageDto | null, path?: string | null, own = false): void {
+  upsertPage(hostPageText(name, dto, path), own);
 }
 
 function hostPageText(name: string, dto: PageDto | null, path?: string | null): WorkingPage {

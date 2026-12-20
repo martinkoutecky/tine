@@ -53,7 +53,7 @@ fn view_templates_finds_single_or_absent_definitions() {
         ("pages/Plain.md", "- nothing here\n"),
     ]);
     let store = Store::open(root.path(), OpenOptions::default()).unwrap().0;
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let all = view_templates(&view, None);
     for name in [
         "Daily Plan",
@@ -94,7 +94,7 @@ fn two_definitions_of_the_name_take_first_in_discovery_order() {
         ("pages/C.md", "- three\n  template:: Other\n"),
     ]);
     let store = Store::open(root.path(), OpenOptions::default()).unwrap().0;
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let all = view_templates(&view, None);
     assert_eq!(all.iter().filter(|t| t.name == "Daily").count(), 2);
     let picked = named(&view, "Daily").unwrap();
@@ -115,7 +115,7 @@ fn a_stray_day_template_is_excluded_from_view_templates() {
         ("pages/2026_01_02.md", "- stray\n  template:: Daily\n"),
     ]);
     let store = Store::open(root.path(), OpenOptions::default()).unwrap().0;
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(view_templates(&view, Some("Daily")).is_empty());
     store.close();
 }
@@ -151,7 +151,7 @@ fn a_page_property_header_template_is_listed_and_found() {
         ("pages/Empty.md", "template::\n\n- row\n"),
     ]);
     let store = Store::open(root.path(), OpenOptions::default()).unwrap().0;
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let all = view_templates(&view, None);
     let mut names: Vec<&str> = all.iter().map(|t| t.name.as_str()).collect();
     names.sort();
@@ -205,7 +205,7 @@ fn a_bulleted_first_block_with_an_empty_property_line_is_a_template() {
         ),
     ]);
     let store = Store::open(root.path(), OpenOptions::default()).unwrap().0;
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     for name in ["Bulleted", "Empty first"] {
         assert!(named(&view, name).is_some(), "{name} not listed");
     }

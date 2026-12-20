@@ -25,7 +25,7 @@ use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
-use crate::claimants::{resolve_write_or_create, resolve_write_page};
+use crate::claimants::{plan_view, resolve_write_or_create, resolve_write_page};
 use crate::endpoint::busy;
 use crate::handles::{
     block_at, block_at_mut, handle, handle_of, is_org, resolve_on, stale, walk, Handle,
@@ -125,7 +125,11 @@ fn plan_failed(log: Log, error: tine_base::io_error::IoError, page: &PageId) -> 
 }
 
 /// The page a handle writes in this publication: its own page, or the page
-/// holding the `id::`.
+/// holding the `id::`. Every caller passes the index view (`whole_graph`):
+/// handles are minted from it (`page.show`, `block.show`), so a handle names
+/// the page it was read on, also during a title change the index has not
+/// published yet (`page_show_uses_the_indexed_name_during_a_title_change`).
+/// The write then reads that page's file and re-resolves the handle in it.
 /// A page name several files claim refuses (`claimants::resolve_write_page`,
 /// CLI-DUPNAME), also when an `id::` names a block on such a page.
 pub(crate) fn handle_page(
@@ -436,7 +440,7 @@ pub(crate) fn creation_turn(
     }
     let turn = graph_turn(slot)?;
     Ok((
-        resolve_write_or_create(slot, &whole_graph(slot)?, name),
+        resolve_write_or_create(slot, &*plan_view(slot)?, name),
         Some(turn),
     ))
 }
@@ -1036,7 +1040,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
                 raws.iter().map(|raw| (raw.as_str(), org)).collect();
             // Read the graph counts after the write path has flushed window
             // input, and again if a changed page makes it retry the plan.
-            let counts = crate::claimants::plan_view(slot)?.block_ref_counts();
+            let counts = plan_view(slot)?.block_ref_counts();
             let broken =
                 tine_outline::removal_refs::refs_broken_by_removing(&counts, &removed_raws);
             if broken > 0 && !yes {

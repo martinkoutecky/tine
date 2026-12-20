@@ -165,7 +165,7 @@ impl Binding for UnsavedWindow {
         unreachable!()
     }
     fn view(&self) -> Result<WholeGraph, LoadError> {
-        self.store.whole_graph_reconciled()
+        self.store.view(tine_store::Purpose::Lookup)
     }
     fn root_key(&self) -> &Path {
         &self.root

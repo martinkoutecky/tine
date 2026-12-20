@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tine_names::PageKind;
 use tine_store::link_identity::LinkProbe;
-use tine_store::Store;
+use tine_store::{Purpose, Store};
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -172,20 +172,10 @@ fn target_in_store(
     root: &str,
     request: &LinkRequest,
 ) -> Result<Option<LinkTarget>, String> {
-    // A store still reconciling serves its launch checkpoint (ADR 0070), which
-    // lacks a target made while Tine was closed (a block that got its `id::`
-    // after the checkpoint was written). A miss asks once more after the
-    // launch diff; a ready store answers the same view again in O(1) (GH #181).
-    let view = store.whole_graph().map_err(|e| format!("{e:?}"))?;
-    match target_in_view(store, &view, root, request)? {
-        Some(target) => Ok(Some(target)),
-        None => {
-            let view = store
-                .whole_graph_reconciled()
-                .map_err(|e| format!("{e:?}"))?;
-            target_in_view(store, &view, root, request)
-        }
-    }
+    // A lookup: never the launch checkpoint, which lacks a target made while
+    // Tine was closed (a block that got its `id::` after it was written, GH #181).
+    let view = store.view(Purpose::Lookup).map_err(|e| format!("{e:?}"))?;
+    target_in_view(store, &view, root, request)
 }
 
 fn target_in_view(
@@ -895,7 +885,7 @@ mod tests {
         std::fs::write(root.join("pages/Owner.md"), "alias:: Al\n\n- owner\n").unwrap();
         std::fs::write(root.join("journals/2026_11_04.md"), "- November 4\n").unwrap();
         let store = Store::open(root, Default::default()).unwrap().0;
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         let text = root.display().to_string();
         for (page, expected) in [
             ("al", Some("pages/Owner.md")),
@@ -947,7 +937,7 @@ mod tests {
         };
         std::fs::write(temp.path().join("pages/A.md"), "- linked\n").unwrap();
         let store = open();
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(matches!(
             store.write_checkpoint_now(),
             Some(tine_store::CheckpointWrite::Written { .. })

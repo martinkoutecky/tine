@@ -85,7 +85,7 @@ fn recovered_page_at_depth(depth: Option<tine_store::Depth>, cold: bool) {
     }
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     if !cold {
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
     }
     store.stop_watcher_for_tests();
     fs::write(
@@ -120,7 +120,7 @@ fn recovered_page_at_depth(depth: Option<tine_store::Depth>, cold: bool) {
     assert_eq!(fs::read(root.join("pages/Old.md")).unwrap(), new);
     if cold {
         fs::remove_file(hold_load).unwrap();
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
     }
     let before = store.diagnostics();
     enum Event {
@@ -243,7 +243,7 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
         write_settled(&parent.join(format!("Page-{i}.md")), "- text\n");
     }
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     store.hold_page(&page).unwrap();
     fn passes(store: &Store) -> u64 {
@@ -345,7 +345,7 @@ fn page_open_completes_while_rebuild_certification_is_paused() {
     fs::write(dir.path().join(page.as_str()), "- contents\n").unwrap();
     fs::write(dir.path().join("pages/B.md"), "- open this\n").unwrap();
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     store.hold_page(&page).unwrap();
 
@@ -382,7 +382,7 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
     let path = root.join("pages/Old.md");
     fs::write(&path, "title:: Old\n- original\n").unwrap();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     let (sent, mail) = std::sync::mpsc::channel();
     let host = PageHost::start(
@@ -482,7 +482,7 @@ fn launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes() 
     fs::write(&unrecorded, mine).unwrap();
 
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let host = PageHost::start_for_tests(&store, &app).unwrap();
     let copies = |stem: &str| -> Vec<Vec<u8>> {
         let mut found: Vec<_> = fs::read_dir(root.join("pages"))

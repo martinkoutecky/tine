@@ -40,7 +40,7 @@ fn search_and_advanced_scope_keep_one_generation_during_write() {
         path: None,
     };
     let scoped = scoped_search_after_scope(
-        &store.whole_graph_reconciled().unwrap(),
+        &store.view(tine_store::Purpose::Lookup).unwrap(),
         &lanes,
         "oldtoken".into(),
         (10, 10),

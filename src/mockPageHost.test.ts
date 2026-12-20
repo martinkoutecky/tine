@@ -45,7 +45,8 @@ function host(refuse = false, hold = false) {
         files.set(key, { ...dto, id: key, rev: dto.rev ?? null, format: dto.format ?? "md",
           read_only: dto.read_only ?? false, guide: dto.guide ?? false, blocks: dto.blocks.map(wireBlockFixture) });
         wrote(key);
-        return { version: version(key) };
+        // The core's K09 answer: a raw whose lines read as another outline ("- " inside it) parses reshaped.
+        return { version: version(key), exact: !dto.blocks.some(b => b.raw.includes("\n- ")) };
       }, hold),
       deleteFile: (path, at) => use(() => {
         if (at !== version(path) || !files.has(path)) return "refused" as const;
@@ -111,6 +112,19 @@ describe("mockPageHost", () => {
     expect(rev).toBeTruthy();
     expect(await h.pageWait(1, [{ key: "pages/p.md", version: 3 }])).toEqual([{ key: "pages/p.md", path: "pages/p.md", version: 3, rev }]);
     expect(await h.pageWait(1, [{ key: "pages/p.md", version: 4 }])).toEqual([]);
+  });
+
+  // K09 (finish-17c F1): a submit whose bytes parse to another outline answers the page, so the
+  // window takes the core's blocks and ids instead of keeping an outline no file holds.
+  it("answers a reshaped submit with the page", async () => {
+    const { h, mail } = host();
+    await h.pageSubmit(1, 1, "pages/p.md", page("one") as PageDto);
+    await h.pageSubmit(1, 2, "pages/p.md", page("two\n- nested") as PageDto);
+    await flush();
+    expect(mail.find((m) => m.answer?.id === 1)?.page?.text.kind).toBe("unchanged");
+    const reshaped = mail.find((m) => m.answer?.id === 2)?.page;
+    expect(reshaped?.text.kind).toBe("page");
+    expect(reshaped?.version).toBe(3);
   });
 
   // ADR 0081 Decision 4: the preview writes one page per request. A move is

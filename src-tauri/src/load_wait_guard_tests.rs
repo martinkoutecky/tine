@@ -216,7 +216,7 @@ fn load_waiting_tauri_commands_are_async_and_leave_the_ui_thread() {
 fn guard_detects_a_new_synchronous_load_wait() {
     for body in [
         "{ slot.store.whole_graph(); }",
-        "{ graph_view(&slot, Publication::Served); }",
+        "{ graph_view(&slot, Purpose::Show); }",
     ] {
         let sig = tine_interface::CommandSig::new::<()>("new_read").meta("x.rs", false, body);
         assert!(!sig.is_async() && reaches_load_wait(sig.body()));

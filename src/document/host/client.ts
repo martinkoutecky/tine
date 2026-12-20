@@ -35,7 +35,8 @@ export interface PageFacts {
   rev: BaselineRev;
 }
 
-export type Content = { kind: "page"; dto: PageDto } | { kind: "no-file" };
+const OWN = Symbol();
+export type Content = { kind: "page"; dto: PageDto; own?: typeof OWN } | { kind: "no-file" };
 
 /** Single per-page pending delivery owned by `HostClient`: either host content
  * withheld by a hold / "always ask" (`mail`) or a deferred watcher/read change
@@ -131,7 +132,7 @@ function asksAlways(mail: MailPage): boolean {
 }
 
 interface Acquisition {
-  pin: boolean;
+  pin: boolean | "editor";
   commit?: () => Promise<boolean> | boolean;
   /** The page that holds it. `rebind` moves it onto the reopened page, so a
    * release made before the rebind still frees what it acquired. */
@@ -319,9 +320,9 @@ export class HostClient {
    * stays open until every reference is released and no input is pending. A pin
    * also holds host content back from the text (S4), and `commit` is what a
    * freeze awaits before it counts the pin's input (a failed commit fails it). */
-  acquire(name: string, options: { pin?: boolean; commit?: () => Promise<boolean> | boolean; at?: { path: string; day?: number } } = {}): () => void {
+  acquire(name: string, options: { pin?: Acquisition["pin"]; commit?: () => Promise<boolean> | boolean; at?: { path: string; day?: number } } = {}): () => void {
     const page = this.state(name);
-    const ref: Acquisition = { pin: !!options.pin, commit: options.commit, page };
+    const ref: Acquisition = { pin: options.pin ?? false, commit: options.commit, page };
     page.refs.add(ref);
     this.open(page, options.at);
     let released = false;
@@ -915,8 +916,9 @@ export class HostClient {
     if (request === "open") page.on = true;
     // A took answer is this request's text: it is the baseline of the page
     // instance that sent it, never of a same-name replacement loaded since.
-    if (answer.took && instance === this.instanceOf(page)) {
-      page.needed = answer.version;
+    if (answer.took) page.needed = answer.version;
+    const takenHere = answer.took && instance === this.instanceOf(page);
+    if (takenHere) {
       const rev = mail.page.text.kind === "unchanged" ? mail.page.text.rev : undefined;
       this.remember(page, rev, answer.version);
       if (rev) {
@@ -924,8 +926,6 @@ export class HostClient {
         if (!mail.page.conflict && instance !== null)
           page.pending.push({ instance, version: answer.version, rev });
       }
-    } else if (answer.took) {
-      page.needed = answer.version;
     }
     // After the took revision is pending, so a disk that already holds it proves it.
     this.observe(page, mail.page);
@@ -933,8 +933,10 @@ export class HostClient {
     const newer = page.editSeq > page.sentSeq;
     // A refusal's text is the rollback of the window's own request; a discard,
     // move or close answer is no external change: none of them is asked.
-    const asks = (request === "open" || request === "submit") && answer.outcome.kind !== "refused" && asksAlways(mail.page);
-    const kept = newer || this.holds(page);
+    const own = request === "submit" && takenHere && answer.version === mail.page.version;
+    if (own && content?.kind === "page") content.own = OWN;
+    const asks = !own && (request === "open" || request === "submit") && answer.outcome.kind !== "refused" && asksAlways(mail.page);
+    const kept = newer || this.holds(page, content);
     const asked = !kept && !!content && asks && this.doc.holdsPush(page.name, content);
     if (kept || asked) {
       // Local input (or a component draft) newer than this request keeps its
@@ -1004,8 +1006,10 @@ export class HostClient {
     return this.doc.facts(page.name)?.instance ?? null;
   }
 
-  private holds(page: Page): boolean {
-    return [...page.refs].some((ref) => ref.pin) || this.doc.holds(page.name);
+  private holds(page: Page, content?: Content | null): boolean {
+    // An ordinary editor takes external reloads but never reopens by
+    // position on a split caused by the user's own keystrokes.
+    return [...page.refs].some(({ pin }) => pin === "editor" ? content?.kind === "page" && content.own === OWN : pin) || this.doc.holds(page.name);
   }
 
   private hasPending(page: Page): boolean {
@@ -1031,7 +1035,7 @@ export class HostClient {
     if (page.delivery?.kind !== "mail" || page.phase.kind !== "idle") return;
     if (page.editSeq > page.sentSeq) { page.delivery = null; return; }
     const { content, version, asks } = page.delivery;
-    if (this.holds(page) || (!acceptPush && asks && this.doc.holdsPush(page.name, content))) return;
+    if (this.holds(page, content) || (!acceptPush && asks && this.doc.holdsPush(page.name, content))) return;
     this.install(page, content, version);
   }
 

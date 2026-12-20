@@ -120,7 +120,7 @@ impl BrowserGraph {
             if !vacant {
                 return Err(js_error("the proposed file is occupied"));
             }
-            let (_, change) = self
+            let (_, change, _) = self
                 .view
                 .submit_page(&id, &proposal.dto, true)
                 .map_err(|error| js_error(format!("{error:?}")))?;
@@ -367,7 +367,9 @@ impl BrowserGraph {
     /// Serializes over the file's current text with the store's one page
     /// serializer (the desktop page host's bytes), then replaces the file
     /// (`WholeGraph::submit_page`). Answers `{"written": {path, text,
-    /// version, answers, pages}}` (the key's new version, and the payloads
+    /// version, exact, answers, pages}}` (the key's new version; `exact` false
+    /// when the bytes parse to another outline than the DTO, K09, so the
+    /// caller must take the page; and the payloads
     /// `replace_files` answers), or `{"refused": PageRefusal}` (the desktop
     /// host's refusal shape; a stale version is `not-admitted`). Writes
     /// nothing on a refusal.
@@ -379,7 +381,8 @@ impl BrowserGraph {
     ) -> Result<String, JsValue> {
         let dto: tine_core::model::PageDto = input(dto_json)?;
         let current = tine_pagehost::admits_version(self.version(key), version);
-        let (bytes, change) = match self.view.submit_page(&PageId::from(key), &dto, current) {
+        let (bytes, change, exact) = match self.view.submit_page(&PageId::from(key), &dto, current)
+        {
             Ok(written) => written,
             Err(refusal) => return wire(serde_json::json!({ "refused": refusal })),
         };
@@ -389,6 +392,7 @@ impl BrowserGraph {
                 "path": key,
                 "text": String::from_utf8(bytes).map_err(js_error)?,
                 "version": self.version(key),
+                "exact": exact,
                 "answers": published.answers,
                 "pages": published.pages,
             }

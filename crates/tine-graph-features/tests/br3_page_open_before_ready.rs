@@ -216,7 +216,7 @@ fn a19_every_early_day_answer_is_the_views_answer_for_both_kinds() {
     }
     assert!(matches!(store.is_graph_ready(), Ok(false)), "held");
     std::fs::remove_file(&hold).unwrap();
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let mut answered_early = Vec::new();
     for (name, journal, early) in early {
         let late = resolve_name(&view, name, journal);

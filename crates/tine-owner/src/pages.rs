@@ -38,7 +38,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
     let (Ok(target), Some(turn)) =
-        write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
+        write::creation_turn(slot, &*plan_view(slot)?, args.name.trim())?
     else {
         return Err(refused(
             "page-exists",

@@ -28,7 +28,7 @@ fn fixture(paused: bool) -> (tempfile::TempDir, Arc<Store>) {
         .0,
     );
     if !paused {
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
     }
     store.watch.stop_background_for_test();
     (dir, store)
@@ -98,7 +98,7 @@ fn release(pause: &TestPause) {
 }
 
 fn assert_indexed(store: &Store, name: &str, text: &str) {
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     let corpus = graph.corpus(None, false);
     let page = corpus.pages.iter().find(|page| page.name == name).unwrap();
     assert_eq!(page.document.roots[0].raw(), text);
@@ -162,7 +162,7 @@ fn a_closed_watch_cannot_publish_into_a_reopened_store() {
     store.close();
     write_page(dir.path(), "A", "- reopened [[Target]]\n");
     let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
-    reopened.whole_graph_reconciled().unwrap();
+    reopened.view(crate::Purpose::Lookup).unwrap();
     reopened.watch.stop_background_for_test();
     let revision = reopened.whole_graph().unwrap().rev();
     release(&paused);

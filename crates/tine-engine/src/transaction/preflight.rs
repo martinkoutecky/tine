@@ -219,7 +219,7 @@ impl<'a> PagePlan<'a> {
                     SaveBase::CreateNew => None,
                 };
                 let _ = self.path(&file)?;
-                let (new, parsed) = self.serialize_page_at(
+                let (new, (parsed, _)) = self.serialize_page_at(
                     &file,
                     doc,
                     old.as_deref(),
@@ -660,7 +660,7 @@ pub fn serialize_host_input(
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
-) -> Result<(Vec<u8>, Document), Why> {
+) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
     tx.page_save_target(file, doc)?;
@@ -687,7 +687,7 @@ impl PagePlan<'_> {
         doc: &PageDto,
         old: Option<&[u8]>,
         resolving: bool,
-    ) -> Result<(Vec<u8>, Document), Why> {
+    ) -> Result<(Vec<u8>, (Document, bool)), Why> {
         self.door().serialize_page(file, doc, old, resolving)
     }
 }

@@ -30,7 +30,7 @@ fn browser_core_command_wires() {
             .unwrap();
     }
     let (store, _, _) = tine_store::Store::open(root.path(), Default::default()).unwrap();
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let mut checked = 0;
     let mut record = |name: &str, wire: String| {
         assert_eq!(

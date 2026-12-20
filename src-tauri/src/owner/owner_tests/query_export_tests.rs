@@ -210,7 +210,7 @@ fn cold_store_owner_query_export_loads_once() {
 fn page_source_exports_a_page_saved_on_disk_and_not_yet_published() {
     let _guard = EXPORT_TEST.lock().unwrap();
     let graph = query_graph();
-    graph.store.whole_graph_reconciled().unwrap();
+    graph.store.view(tine_store::Purpose::Lookup).unwrap();
     graph.store.stop_watcher_for_tests();
     std::fs::write(
         graph.root.join("pages/Late.md"),

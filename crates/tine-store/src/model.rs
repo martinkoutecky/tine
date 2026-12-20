@@ -63,8 +63,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    carry_saved_runtime_ids, identify_old_blocks, isolate_page_parse, kept_outline, key_page,
-    page_dto, parse_page_content, parse_page_unkeyed, prime_projections,
+    identify_old_blocks, isolate_page_parse, keep_ids, key_page, page_dto, parse_page_content,
+    parse_page_unkeyed, prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -135,9 +135,9 @@ impl std::fmt::Display for NotUtf8 {
 }
 impl std::error::Error for NotUtf8 {}
 
-/// [`NotUtf8`] as the `io::Error` the read paths return; feature readers outside
-/// the store build theirs here too.
-pub fn not_utf8() -> io::Error {
+/// [`NotUtf8`] as the `io::Error` the read paths return; readers outside the
+/// store get it from `io_error::store_error(StoreError::Undecodable)`.
+pub(crate) fn not_utf8() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, NotUtf8)
 }
 
@@ -508,10 +508,11 @@ impl crate::host_seam::HostStore<'_> {
         &self,
         page: &tine_names::PageId,
         bytes: &[u8],
+        submitted: Option<&Document>,
     ) -> io::Result<Option<PageDto>> {
         self.0
             .graph
-            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes)
+            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes, submitted)
             .map(|read| read.map(|(doc, _)| doc))
     }
 
@@ -3342,7 +3343,7 @@ impl Graph {
                     "page path is no longer eligible",
                 )
             })?;
-        Ok((Self::dto_of(&entry, content), entry.date_key))
+        Ok((self.dto_of(&entry, content, None), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3360,13 +3361,14 @@ impl Graph {
         };
         Ok(self
             .entry_for_path_in(abs, Some(&content))
-            .map(|entry| (Self::dto_of(&entry, &content), entry.date_key)))
+            .map(|entry| (self.dto_of(&entry, &content, None), entry.date_key)))
     }
 
     pub(crate) fn page_dto_and_day(
         &self,
         abs: &Path,
         bytes: &[u8],
+        submitted: Option<&Document>,
     ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
@@ -3380,16 +3382,24 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (Self::dto_of(&entry, content), entry.date_key)
+            (self.dto_of(&entry, content, submitted), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
     }
 
-    pub(crate) fn dto_of(entry: &PageEntry, content: &str) -> PageDto {
-        let (doc, observed) = parse_page_content(entry, content);
-        let mut dto = page_dto(entry, &doc);
-        dto.read_only = read_only_org(&entry.path, content);
+    /// An own answer may precede publication. Its matching handoff takes
+    /// precedence over the row, just as in `owned_row`.
+    pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
+        let (mut doc, observed) = parse_page_unkeyed(e, text);
+        if own.is_some() {
+            keep_ids(&mut doc, own);
+        } else {
+            self.kept_row(&e.path, &mut doc);
+        }
+        key_page(&mut doc, e);
+        let mut dto = page_dto(e, &doc);
+        dto.read_only = read_only_org(&e.path, text);
         dto.rev = Some(observed.rev);
         dto
     }
@@ -4064,25 +4074,19 @@ impl Graph {
             panic!("injected external sync parser panic");
         }
         let (mut newdoc, _) = parse_page(Format::from_path(path), content, false);
-        match self.kept_row(path, &newdoc) {
-            None => {
-                #[cfg(any(test, feature = "test-faults"))]
-                crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
-                // A builder can install between the look above and this
-                // bump; if it did, continue to cache_upsert below. Otherwise
-                // the generation moves under the lock install_built takes, so
-                // its pre-write candidate cannot be installed afterward.
-                if self.cold_reconcile_bump(path) {
-                    return None;
-                }
+        // The same outline in other bytes (line endings, a final line break,
+        // a column-0 continuation line) keeps the row's ids under these bytes'
+        // revision and anchor, so a later hold of the page reuses it.
+        if self.kept_row(path, &mut newdoc).is_none() {
+            #[cfg(any(test, feature = "test-faults"))]
+            crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
+            // A builder can install between the look above and this
+            // bump; if it did, continue to cache_upsert below. Otherwise
+            // the generation moves under the lock install_built takes, so
+            // its pre-write candidate cannot be installed afterward.
+            if self.cold_reconcile_bump(path) {
+                return None;
             }
-            // The same outline in other bytes (line endings, a final line
-            // break, a column-0 continuation line): the row keeps its ids
-            // and takes these bytes' revision and anchor, so a later hold
-            // of the page reuses it (its claim matches) instead of
-            // reparsing positionally.
-            Some(Some(kept)) => newdoc = Document::clone(&kept),
-            Some(_) => {}
         }
         newdoc.roots.shrink_to_fit();
         let anchored = tine_text::vcs_markers::has_vcs_anchor(content.as_bytes());
@@ -4121,7 +4125,7 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-    ) -> io::Result<(Vec<u8>, Document)> {
+    ) -> io::Result<(Vec<u8>, (Document, bool))> {
         unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing))
             .map(|(content, doc)| (content.into_bytes(), doc))
     }
@@ -4138,11 +4142,12 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-    ) -> io::Result<(String, Document)> {
+    ) -> io::Result<(String, (Document, bool))> {
         // (A new journal's `path` was named by `path_for` using the graph's
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)
         let format = Format::from_path(path);
+        let rel = path.strip_prefix(&self.root).ok();
         let doc = tine_core::projection::page_dto_document(page, format.is_org());
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
@@ -4153,20 +4158,31 @@ impl Graph {
                 .flatten();
             identify_old_blocks(
                 &mut old,
-                path.strip_prefix(&self.root).ok().and_then(Path::to_str),
+                rel.and_then(Path::to_str),
                 cached.as_deref(),
                 &doc,
             );
             prime_projections(&old);
             (old, opts.unwrap_or_default())
         });
-        unchanged_save::save_content(
+        let (content, (mut parsed, exact)) = unchanged_save::save_content(
             doc,
             path,
             existing
                 .zip(old.as_ref())
                 .map(|(source, (old, opts))| (source, old, opts)),
-        )
+        )?;
+        if !exact {
+            // A reshape has no proven correspondence, even for equal-length
+            // groups. Namespace the new positions by the keyed input and
+            // output, so a reviewed retry names the same parsed blocks.
+            use sha2::{Digest, Sha256};
+            let mut scope = Sha256::new();
+            serde_json::to_writer(&mut scope, &(rel, &page.blocks))?;
+            scope.update(content.as_bytes());
+            assign_doc_runtime_ids(&mut parsed.roots, &format!("\0{:x}", scope.finalize()));
+        }
+        Ok((content, (parsed, exact)))
     }
 }
 

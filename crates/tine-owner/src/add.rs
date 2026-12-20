@@ -8,7 +8,7 @@ use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
 use tine_store::EditKind;
 use tine_text::block_regions::{self, Edit};
 
-use crate::claimants::journal_write_page;
+use crate::claimants::{journal_write_page, plan_view};
 use crate::handles::{block_at, block_at_mut, resolve_on, Handle};
 use crate::verbs::{internal, parse, parse_journal_day, whole_graph, Binding, Diag, Log};
 use crate::wire::ErrorBody;
@@ -65,16 +65,17 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         .or(args.after.as_ref())
         .or(args.before.as_ref());
     let handle = anchor.map(|s| Handle::parse(s)).transpose()?;
-    let graph = whole_graph(slot)?;
     // A page named by a name nothing claimed is written under the whole graph's
-    // turn (`creation_turn`); any other target under its page's own.
+    // turn (`creation_turn`); any other target under its page's own. A handle
+    // resolves on the index view it was minted from (`handle_page`); a name or
+    // a day decides the write on a plan view (T7).
     let (page, held) = if let Some(handle) = &handle {
-        (handle_page(slot, &graph, handle)?, None)
+        (handle_page(slot, &whole_graph(slot)?, handle)?, None)
     } else if let Some(name) = &args.page {
         if name.trim().is_empty() {
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
-        let (named, held) = creation_turn(slot, &graph, name)?;
+        let (named, held) = creation_turn(slot, &*plan_view(slot)?, name)?;
         let target = named.map_err(|r| crate::claimants::destination_error(name, r))?;
         let id = target
             .file_or_proposed_path()
@@ -83,9 +84,8 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         (id, held)
     } else {
         let day = parse_journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
-        (journal_write_page(slot, &graph, day)?, None)
+        (journal_write_page(slot, &*plan_view(slot)?, day)?, None)
     };
-    drop(graph);
     let turn = match held {
         Some(turn) => turn,
         None => page_turn(slot, &page)?,
@@ -143,7 +143,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             let header = creating
                 && (explicit_header
                     || tine_text::page_header::promotable_first_root(None, first, org));
-            let graph = whole_graph(slot)?;
+            let graph = plan_view(slot)?;
             let mut live_ids = Vec::new();
             fn prepare(
                 log: Log,

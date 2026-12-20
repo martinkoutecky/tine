@@ -75,32 +75,35 @@ pub(super) fn key_page(doc: &mut Document, e: &PageEntry) {
     prime_projections(doc);
 }
 
-/// The one answer to whether a raw or external write of a page keeps the
-/// page's runtime ids, which the desktop's reconciliation of a disk write,
-/// an owner's adoption of bytes it did not save, and a memory graph's raw
-/// write all ask: it does when `parsed`, the written bytes' parse, holds the
-/// outline of `row`, the page's row document. That is the document equality
-/// (ids aside) a publication's page delta compares, so the write publishes
-/// no change of the page, and none of its block ids may move to another
-/// block: the row's document stays the page's (`Some`). Otherwise the
-/// written blocks take their positional ids and the page is published as
-/// changed. Bytes that differ only in line terminators, a final terminator
-/// or anything else the parse normalizes keep the ids. O(page blocks), with
-/// no parse.
-pub(super) fn kept_outline(
-    row: Option<&Arc<Document>>,
-    parsed: &Document,
-) -> Option<Arc<Document>> {
-    row.filter(|row| ***row == *parsed).cloned()
+/// K09, the one answer to which runtime ids a parse of a page's bytes keeps:
+/// `reference`'s, when the parse holds its outline (the equality, ids aside,
+/// a publication's page delta compares), so an id never moves to another
+/// block and the publication reports no change of the page; otherwise none,
+/// and the caller keys the new tree (own reshapes use a new namespace).
+/// The reference is the submitted document (the serializer's pair) or
+/// the page's row (a raw or external write, an owner adopting bytes it did not
+/// save, the desktop's reconciliation). Bytes that differ only in line
+/// terminators, a final terminator or anything else the parse normalizes keep
+/// the ids. Whether it kept them; O(page blocks), with no parse.
+pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
+    fn copy(parsed: &mut [DocBlock], reference: &[DocBlock]) {
+        for (parsed, reference) in parsed.iter_mut().zip(reference) {
+            parsed.uuid.clone_from(&reference.uuid);
+            copy(&mut parsed.children, &reference.children);
+        }
+    }
+    let Some(reference) = reference.filter(|reference| **reference == *parsed) else {
+        return false;
+    };
+    copy(&mut parsed.roots, &reference.roots);
+    true
 }
 
 impl Graph {
-    /// [`kept_outline`] against the cached row of the page file at `path`
+    /// [`keep_ids`] against the cached row of the page file at `path`
     /// (taking the cache's read lock): `None` when no cache is built.
-    pub(crate) fn kept_row(&self, path: &Path, parsed: &Document) -> Option<Option<Arc<Document>>> {
-        self.with_cached(path, |row| {
-            kept_outline(row.map(|(_, document)| document), parsed)
-        })
+    pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
+        self.with_cached(path, |row| keep_ids(parsed, row.map(|(_, d)| &**d)))
     }
 }
 
@@ -150,23 +153,6 @@ pub(super) fn isolate_page_parse(
                 format!("page parse/projection panicked: {detail}"),
             ))
         }
-    }
-}
-
-/// A committed DTO save publishes parsed content with the live identities of
-/// blocks that survived serialization: each parsed block takes its saved
-/// counterpart's id, or none where the saved block has none. Header promotion
-/// has already changed the saved tree, so corresponding nodes have the same
-/// structural position. When a parser changes the tree shape, leave that
-/// subtree's parsed ids alone. The publication then gives every block without
-/// an id one ([`assign_doc_runtime_ids`]).
-pub(super) fn carry_saved_runtime_ids(parsed: &mut [DocBlock], saved: &[DocBlock]) {
-    if parsed.len() != saved.len() {
-        return;
-    }
-    for (parsed, saved) in parsed.iter_mut().zip(saved) {
-        parsed.uuid.clone_from(&saved.uuid);
-        carry_saved_runtime_ids(&mut parsed.children, &saved.children);
     }
 }
 
