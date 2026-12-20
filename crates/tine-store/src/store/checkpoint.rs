@@ -548,7 +548,7 @@ impl ChangeFeed {
         if self.deferred_any() {
             return Some(Fallback::Deferred);
         }
-        self.graph.checkpoint_race()
+        self.graph.checkpoint_race(self.graph.cache_built())
     }
 
     /// Install a loaded checkpoint as this feed's first generation (rev 1,

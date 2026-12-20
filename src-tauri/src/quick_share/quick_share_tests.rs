@@ -1113,8 +1113,7 @@ fn prepare_then_create_uploads_the_previewed_text_not_a_later_edit() {
         .unwrap()
         .to_owned();
     let p = share::open(&envelope, &key_of(&link)).unwrap();
-    let document =
-        String::from_utf8(share::gunzip_bounded(&p, share::MAX_DOCUMENT_BYTES).unwrap()).unwrap();
+    let document = String::from_utf8(share::gunzip_bounded(&p).unwrap()).unwrap();
     assert!(document.starts_with("{\"quick_share\":2,"));
     assert!(document.contains("FIRST-VERSION") && !document.contains("EDITED-LATER"));
     assert!(link.starts_with(&format!(

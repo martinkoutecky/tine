@@ -242,9 +242,6 @@ pub(super) fn lower_attribute_patterns(
         }
     }
 
-    let negation = |group: &Edn| {
-        list(group).is_some_and(|items| items.first().and_then(Edn::symbol) == Some("not"))
-    };
     let mut predicates: std::collections::HashMap<&str, Vec<(usize, Filter)>> =
         std::collections::HashMap::new();
     for &index in &active {
@@ -345,10 +342,7 @@ pub(super) fn lower_attribute_patterns(
         };
         let inner = if let Some(object) = object.filter(|object| object.symbol() != Some("_")) {
             if let Some(var) = variable(object).filter(|var| !inputs.contains_key(*var)) {
-                let used_outside = groups.iter().enumerate().any(|(other, group)| {
-                    other != index && !negation(group) && advanced_var_uses(group, var) != 0
-                });
-                if attr == Attr::Journal || used_outside || advanced_var_uses(clause, var) != 1 {
+                if attr == Attr::Journal || groups_use(groups, var) != 1 {
                     continue;
                 }
                 Filter::attr(attr, CmpOp::IsSet, Value::None)

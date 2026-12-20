@@ -1033,12 +1033,16 @@ impl Graph {
         Ok(())
     }
 
-    /// Why a checkpoint's rows would not install now (the checks
-    /// [`Self::install_checkpoint_rows`] makes under the cache lock), or
-    /// None. Asked early, without the writer (`ChangeFeed::launch_race`).
-    pub(crate) fn checkpoint_race(&self) -> Option<crate::store::checkpoint::Fallback> {
+    /// Why a checkpoint's rows would not install now, with the page cache
+    /// `built` or not, or None. Asked early, without the writer
+    /// (`ChangeFeed::launch_race`), and by [`Self::install_checkpoint_rows`]
+    /// under the cache lock.
+    pub(crate) fn checkpoint_race(
+        &self,
+        built: bool,
+    ) -> Option<crate::store::checkpoint::Fallback> {
         use crate::store::checkpoint::Fallback;
-        if self.cache_built() {
+        if built {
             Some(Fallback::CacheBuilt)
         } else if !self.held.is_empty() {
             Some(Fallback::PageHeld)
@@ -1060,14 +1064,10 @@ impl Graph {
         (disk_revs, vcs_anchored): (Vec<(PathBuf, String)>, Vec<PathBuf>),
         (cache_generation, list): (u64, Arc<EntryList>),
     ) -> Result<(), crate::store::checkpoint::Fallback> {
-        use crate::store::checkpoint::Fallback;
         let index = build_page_cache_index(pages);
         let mut guard = self.derived.cache.write().unwrap();
-        if guard.pages.is_some() {
-            return Err(Fallback::CacheBuilt);
-        }
-        if !self.held.is_empty() {
-            return Err(Fallback::PageHeld);
+        if let Some(race) = self.checkpoint_race(guard.pages.is_some()) {
+            return Err(race);
         }
         guard.pages = Some(Arc::clone(pages));
         *self.derived.observed_mtimes.write().unwrap() = Arc::clone(observed_mtimes);

@@ -420,16 +420,16 @@ class TauriBackend extends NativePassThrough {
     return this.call("rename_file_to_page", { path, newName });
   }
   resolveSyncConflict(winner: string, conflict: string, decisions: Record<string, MergeDecision>, baseRev: string, conflictRev: string, _kinds: EditKinds, preChoice?: MergePreChoice, mergeBaseRev?: string) {
-    return this.call("resolve_sync_conflict", { winner, conflict, decisions, baseRev, conflictRev, mergeBaseRev: mergeBaseRev ?? null, preChoice: preChoice ?? "union" });
+    return this.call("resolve_sync_conflict", { winner, conflict, decisions, baseRev, conflictRev, mergeBaseRev: mergeBaseRev ?? null, preChoice });
   }
   resolveDuplicateJournalDay(canonical: string, stray: string, decisions: Record<string, MergeDecision>, baseRev: string, strayRev: string, _kinds: EditKinds, preChoice?: MergePreChoice) {
-    return this.call("resolve_duplicate_journal_day", { canonical, stray, decisions, baseRev, strayRev, preChoice: preChoice ?? "union" });
+    return this.call("resolve_duplicate_journal_day", { canonical, stray, decisions, baseRev, strayRev, preChoice });
   }
   trashSyncConflict(conflict: string, _kind: "delete-page") {
     return this.call("trash_sync_conflict", { conflict });
   }
   resolveVcsMarkerConflict(path: string, decisions: Record<string, MergeDecision>, baseRev: string, _kinds: EditKinds, preChoice?: MergePreChoice) {
-    return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
+    return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice });
   }
   importAsset(path: string, name: string | undefined, bindingGeneration: number) {
     return this.assetCall("import_asset", { path, name }, bindingGeneration);

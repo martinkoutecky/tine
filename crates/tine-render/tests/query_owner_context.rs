@@ -231,3 +231,43 @@ fn published_query_keys_preserve_authored_table_and_tine_views() {
         .contains("query-sort-desc:: false"));
     store.close();
 }
+
+#[test]
+fn sheet_export_applies_capitalized_host_query_properties() {
+    let _integration_guard = crate::integration_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("graph");
+    fs::create_dir_all(root.join("pages")).unwrap();
+    fs::write(
+        root.join("pages/Lower.md"),
+        "public:: true\n- {{query (task TODO)}}\n  tine.view:: table\n  tine.columns:: block, page\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("pages/Camel.md"),
+        "public:: true\n- {{query (task TODO)}}\n  Tine.View:: table\n  Tine.Columns:: block, page\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("pages/Tasks.md"),
+        "public:: true\n- TODO one\n- TODO two [[Camel]]\n- DONE three\n",
+    )
+    .unwrap();
+    let store = Store::open(&root, Default::default()).unwrap().0;
+    let inputs = sheet_export_inputs(&store, None, None).unwrap();
+    let lower = inputs
+        .iter()
+        .find(|input| input.page == "Lower")
+        .and_then(|input| input.query.as_ref())
+        .expect("lowercase host properties produce a query sheet");
+    let camel = inputs
+        .iter()
+        .find(|input| input.page == "Camel")
+        .and_then(|input| input.query.as_ref())
+        .expect("capitalized host properties produce a query sheet");
+    assert_eq!(camel.view, lower.view);
+    assert_eq!(camel.presentation, lower.presentation);
+    assert!(!camel.view.columns.is_empty());
+    assert_eq!(camel.rows.len(), 2);
+    store.close();
+}

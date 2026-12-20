@@ -149,17 +149,12 @@ impl RenderGraph<'_> {
         else {
             return None;
         };
-        // Only the block's `tine.*` properties reach the engine, as in the live macro.
-        let host: Vec<(String, String)> = block_properties
-            .iter()
-            .filter(|(key, _)| key.starts_with("tine."))
-            .cloned()
-            .collect();
+        // The parse reads the host properties it knows (`tine.*`, folded), as in the live macro.
         let execution = current_page.map(|page| bind_current_page(source, page));
         let parsed = parse_query_pair(
             execution.as_deref().unwrap_or(source),
             dialect,
-            &host,
+            block_properties,
             &*registry,
         );
         let view = anchored_view(&parsed, parsed.query.anchor);

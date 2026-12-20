@@ -60,7 +60,15 @@ fn check_native_feed_membership(
                 saved
             };
             let live = feed_page_through(&store, 10, before, None, references).unwrap();
-            let captured = feed_page_from_view(&graph, 10, before, None, references).unwrap();
+            let captured = feed_from_index(
+                PageSource::View(&graph),
+                &graph,
+                10,
+                before,
+                None,
+                references,
+            )
+            .unwrap();
             for (source, feed) in [("live", live), ("captured", captured)] {
                 let rows: Vec<_> = feed.pages.iter().map(|page| page.id.as_str()).collect();
                 assert_eq!(
@@ -258,7 +266,15 @@ fn captured_feed_looks_up_only_the_missing_owners_diagnostic() {
     .unwrap();
     assert_eq!(graph.unreadable_files().len(), 512);
     let probes = unreadable_path_probes();
-    let page = feed_page_from_view(&graph, 1, Some(20000103), None, true).unwrap();
+    let page = feed_from_index(
+        PageSource::View(&graph),
+        &graph,
+        1,
+        Some(20000103),
+        None,
+        true,
+    )
+    .unwrap();
     let probes = unreadable_path_probes() - probes;
     assert_eq!(page.unreadable.len(), 1);
     assert!(page.unreadable[0].starts_with("journals/2000_01_02.md: "));

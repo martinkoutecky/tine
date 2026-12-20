@@ -178,14 +178,13 @@ pub fn tine_render::quick_share::SharePreview::fmt(&self, &mut core::fmt::Format
 impl serde_core::ser::Serialize for tine_render::quick_share::SharePreview
 pub fn tine_render::quick_share::SharePreview::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub const tine_render::quick_share::GENERATION: u32
-pub const tine_render::quick_share::MAX_DOCUMENT_BYTES: usize
 pub const tine_render::quick_share::MAX_ENVELOPE_BYTES: usize
 pub const tine_render::quick_share::MAX_PAGES: usize
 pub const tine_render::quick_share::MAX_PAYLOAD_BYTES: usize
 pub fn tine_render::quick_share::b64u(&[u8]) -> alloc::string::String
 pub fn tine_render::quick_share::b64u_decode(&str) -> core::option::Option<alloc::vec::Vec<u8>>
 pub fn tine_render::quick_share::fresh_share_id() -> std::io::error::Result<[u8; 16]>
-pub fn tine_render::quick_share::gunzip_bounded(&[u8], usize) -> std::io::error::Result<alloc::vec::Vec<u8>>
+pub fn tine_render::quick_share::gunzip_bounded(&[u8]) -> std::io::error::Result<alloc::vec::Vec<u8>>
 pub fn tine_render::quick_share::link(&str, &str, &[u8; 32]) -> alloc::string::String
 pub fn tine_render::quick_share::looks_like_gist_id(&str) -> bool
 pub fn tine_render::quick_share::open(&str, &[u8; 32]) -> core::result::Result<alloc::vec::Vec<u8>, tine_render::quick_share::OpenError>

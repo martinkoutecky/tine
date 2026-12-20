@@ -609,8 +609,7 @@ fn comment_surface_inventory() {
         b"fixture-share-id",
         b"fixture-nonc",
     );
-    let bytes =
-        quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+    let bytes = quick_share::gunzip_bounded(&prepared.payload).unwrap();
     let document = String::from_utf8(bytes).unwrap();
     assert!(document.contains("COMMENTMARKER"));
     assert!(document.contains("REPLYMARKER"));
@@ -625,10 +624,8 @@ fn comment_surface_inventory() {
     assert_ne!(with_plan.fingerprint, without_plan.fingerprint);
     assert!(!without_plan.include_comments);
     let prepared = quick_share::prepare(&store, &without, "2026-11-13T00:00:00Z").unwrap();
-    let omitted = String::from_utf8(
-        quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap(),
-    )
-    .unwrap();
+    let omitted =
+        String::from_utf8(quick_share::gunzip_bounded(&prepared.payload).unwrap()).unwrap();
     assert!(omitted.contains("Body passage"));
     assert!(!omitted.contains("COMMENTMARKER"));
     assert!(!omitted.contains("REPLYMARKER"));

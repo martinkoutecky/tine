@@ -101,7 +101,7 @@ const MANY: &str = "@page and name = 'Project' or name = 'Notes ü' or name = 'D
 
 fn document(store: &Store, argument: &str, name: &str) -> (quick_share::SharePreview, Vec<u8>) {
     let prepared = quick_share::prepare(store, &request(argument, name), CREATED_AT).unwrap();
-    let doc = gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+    let doc = gunzip_bounded(&prepared.payload).unwrap();
     (prepared.preview, doc)
 }
 
@@ -557,7 +557,7 @@ fn frozen_document(directory: &Path) -> Vec<u8> {
         &KEY,
     )
     .unwrap();
-    let actual = gunzip_bounded(&opened, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+    let actual = gunzip_bounded(&opened).unwrap();
     assert_eq!(actual, fs::read(directory.join("document.json")).unwrap());
     actual
 }
@@ -595,7 +595,7 @@ fn quick_share_generation_2_fixtures_match_the_writer() {
         let mut request = request(argument, "Fixture share");
         request.include_comments = Some(case != "comments-excluded");
         let prepared = quick_share::prepare(&store, &request, CREATED_AT).unwrap();
-        let doc = gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES).unwrap();
+        let doc = gunzip_bounded(&prepared.payload).unwrap();
         let parsed: Value = serde_json::from_slice(&doc).unwrap();
         let graph = snapshot_graph(&parsed["snapshot"]);
         if case == "comments-excluded" {

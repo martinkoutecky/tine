@@ -35,11 +35,11 @@ pub(crate) const README_TEXT: &str =
 /// A prepared payload is uploadable this long (DESIGN §3.2).
 const PREPARED_TTL: Duration = Duration::from_secs(10 * 60);
 /// Prepared payloads are held in memory until uploaded, discarded or expired.
-/// The bound is their total size: four writer-limit payloads (6 MiB each), so
+/// The bound is their total size: four writer-limit payloads, so
 /// the worst case is unchanged while small shares can be prepared together
 /// (Re-share all). The count bound only limits bookkeeping. Overflow refuses
 /// the new preparation; it never evicts a reviewed payload.
-const MAX_PREPARED_BYTES: usize = 4 * 6 * 1024 * 1024;
+const MAX_PREPARED_BYTES: usize = 4 * share::MAX_PAYLOAD_BYTES;
 const MAX_PREPARED: usize = 64;
 /// Listing pages read by Check and Find (100 gists each, DESIGN §3.6).
 const MAX_LIST_PAGES: usize = 30;
