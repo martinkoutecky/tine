@@ -566,7 +566,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       }
     }
 
-    // Non-span-backed roots (raw/deferred/annotation/unmounted) also match develop for visible property values.
+    // Non-span-backed roots (raw/deferred/unmounted) also match develop for visible property values.
     for (const kind of ["raw", "unmounted"] as const) {
       resetStore();
       loadSingle(page(NAME, [blk("a", "needle\nkey:: needle")]));
@@ -1040,6 +1040,120 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
         closeInPageFind({ restoreFocus: false });
         dispose();
       }
+    }
+  });
+
+  it("refuses rewriting property values on annotation blocks in Read and Edit (single Replace and Replace All, Round 10 F1)", async () => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+    const { facetsOf } = await import("./render/facets");
+
+    const mountAnnotationAndFind = async (raw: string, query: string, mode: "read" | "edit", format: "md" | "org") => {
+      resetStore();
+      // Loaded DTO facets are authoritative: supply the parsed properties a real host sends.
+      const properties = facetsOf(raw, format).properties;
+      loadSingle({ ...page(NAME, [{ ...blk("a", raw), properties }]), format });
+      const mounted = mount(() => <main data-pane-id="main"><Block id="a" /></main>);
+      if (mode === "edit") startEditing("a", 0);
+      openInPageFind();
+      setInPageFindQuery(query);
+      await frame();
+      return mounted;
+    };
+
+    const cases: {
+      name: string; raw: string; format: "md" | "org"; query: string;
+      propIndex: number; bodyIndex?: number; bodyReplaced?: string; allReplaced: number; allSkipped: number;
+    }[] = [
+      {
+        name: "md annotation with body and note property",
+        raw: "needle here\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
+        format: "md", query: "needle", propIndex: 1, bodyIndex: 0,
+        bodyReplaced: "X here\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
+        allReplaced: 1, allSkipped: 1,
+      },
+      {
+        name: "md annotation with multiple user/built-in editable properties only",
+        raw: "highlight text\nls-type:: annotation\nhl-page:: 3\nnote:: needle\ntags:: needle\nalias:: needle",
+        format: "md", query: "needle", propIndex: 0,
+        allReplaced: 0, allSkipped: 3,
+      },
+      {
+        name: "org annotation with body and :note: property",
+        raw: "needle here\n:PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:note: needle\n:END:",
+        format: "org", query: "needle", propIndex: 1, bodyIndex: 0,
+        bodyReplaced: "X here\n:PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:note: needle\n:END:",
+        allReplaced: 1, allSkipped: 1,
+      },
+      {
+        name: "md annotation with fenced note:: stays fence-aware",
+        raw: "needle here\n```\nnote:: needle\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
+        format: "md", query: "needle", propIndex: 2, bodyIndex: 0,
+        bodyReplaced: "X here\n```\nnote:: needle\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
+        allReplaced: 2, allSkipped: 1,
+      },
+    ];
+
+    for (const mode of ["read", "edit"] as const) {
+      for (const c of cases) {
+        const { root, dispose } = await mountAnnotationAndFind(c.raw, c.query, mode, c.format);
+        try {
+          if (mode === "read") {
+            expect(root.querySelector(".pdf-annotation-line"), `${c.name} rendered as annotation`).not.toBeNull();
+            expect(root.querySelector("[data-rendered-block]"), `${c.name} not span-backed`).toBeNull();
+          } else {
+            const edVal = maybeEditorIn(root)?.value ?? "";
+            expect(edVal, `${c.name} editor hides ls-type`).not.toContain("ls-type");
+            if (!c.raw.includes("```")) expect(edVal, `${c.name} editor hides note`).not.toContain("note");
+          }
+          activateInPageFindIndex(c.propIndex);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} prop single (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} prop single raw (${mode})`).toBe(c.raw);
+
+          if (c.bodyIndex !== undefined && c.bodyReplaced !== undefined) {
+            activateInPageFindIndex(c.bodyIndex);
+            await frame();
+            await refreshInPageFindHighlights();
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} body single (${mode})`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} body single raw (${mode})`).toBe(c.bodyReplaced);
+            expect(undo(), `${c.name} undo (${mode})`).toBe(true);
+            await frame();
+            await refreshInPageFindHighlights();
+          }
+
+          const allOutcome = replaceAllInPageFindMatches("X");
+          expect(allOutcome, `${c.name} all (${mode})`).toEqual(
+            c.allReplaced ? { replaced: c.allReplaced, skipped: c.allSkipped }
+              : { replaced: 0, skipped: c.allSkipped, refused: "unprovable" },
+          );
+          if (c.allReplaced === 0) expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.raw);
+          else if (c.allReplaced === 1 && c.bodyReplaced) expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.bodyReplaced);
+          else expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe("X here\n```\nnote:: X\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle");
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    }
+
+    // Non-annotation block with fenced ls-type:: annotation still replaces its real property value.
+    const fencedLiteral = "```\nls-type:: annotation\nhl-page:: 3\n```\nnote:: needle";
+    const { dispose } = await mountAnnotationAndFind(fencedLiteral, "needle", "read", "md");
+    try {
+      activateInPageFindIndex(0);
+      await frame();
+      await refreshInPageFindHighlights();
+      expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+      expect(doc.byId.a.raw).toBe("```\nls-type:: annotation\nhl-page:: 3\n```\nnote:: X");
+    } finally {
+      setInPageFindQuery("");
+      closeInPageFind({ restoreFocus: false });
+      dispose();
     }
   });
 });

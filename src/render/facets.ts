@@ -236,3 +236,12 @@ export function renderedProperties(raw: string | readonly Block[], format: Forma
   const group = blocks.find((block) => block.kind === "properties");
   return group?.kind === "properties" ? group.props : [];
 }
+
+/** True when parsed block properties mark a PDF highlight (annotation) block. */
+export function isAnnotationProperties(properties: readonly (readonly [string, string])[]): boolean {
+  for (let i = 0; i < properties.length; i++) {
+    const pair = properties[i];
+    if (pair[0] === "ls-type" && pair[1] === "annotation") return true;
+  }
+  return false;
+}

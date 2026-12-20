@@ -1,6 +1,7 @@
 import { isCalcLang, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { facetsOf, isAnnotationProperties } from "./facets";
 import { blockRegions } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import type { Format, Span, SpanMap } from "./ast";
@@ -416,7 +417,7 @@ function legacyPropertyAndLabelOccurrences(
   if (!cache.verified) {
     const verified = cache.verified = new Map();
     const regions = blockRegions(model.raw, model.format);
-    if (!regions.quarantined) {
+    if (!regions.quarantined && !isAnnotationProperties(facetsOf(model.raw, model.format).properties)) {
       const rawBytes = cache.rawBytes(), used = new Set<number>();
       model.pieces.forEach(({ meta: m }, idx) => {
         if (m.kind !== "legacy-property" || !m.span) return;

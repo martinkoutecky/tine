@@ -5,20 +5,12 @@
 
 import { readPageProperty, pageHeaderProperties } from "../document";
 import type { BlockDto, Format } from "../types";
-import { facetsOf } from "./facets";
+import { facetsOf, isAnnotationProperties } from "./facets";
 import { pdf_asset_file } from "./wasm/lsdoc_wasm.js";
 
 /** True for a PDF highlight (annotation) block. */
 export function isAnnotationBlock(raw: string, format: Format): boolean {
-  return annotationProperty(facetsOf(raw, format).properties) !== undefined;
-}
-
-function annotationProperty(properties: [string, string][]): [string, string] | undefined {
-  for (let i = 0; i < properties.length; i++) {
-    const pair = properties[i];
-    if (pair[0] === "ls-type" && pair[1] === "annotation") return pair;
-  }
-  return undefined;
+  return isAnnotationProperties(facetsOf(raw, format).properties);
 }
 
 /** Highlight colour + 1-based PDF page from a block's parsed properties; null if
@@ -26,7 +18,7 @@ function annotationProperty(properties: [string, string][]): [string, string] | 
 export function annotationInfo(
   properties: [string, string][]
 ): { color: string; hlPage: number; areaStamp?: string } | null {
-  if (!annotationProperty(properties)) return null;
+  if (!isAnnotationProperties(properties)) return null;
   const color = properties.find(([k]) => k === "hl-color")?.[1] ?? "yellow";
   const parsedPage = Number(properties.find(([k]) => k === "hl-page")?.[1] ?? "1");
   const hlPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
