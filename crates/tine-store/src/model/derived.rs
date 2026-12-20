@@ -383,7 +383,11 @@ impl Graph {
         let _ = self.name_from(&mut entry, content);
         let (doc, disk) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (mut doc, disk) = parse_page_unkeyed(&entry, content);
-            self.keep_owner_ids(key, &entry, &mut doc, saved);
+            if let Some(saved) = saved {
+                keep_ids(&mut doc, Some(saved));
+            } else {
+                keep_ids(&mut doc, self.held.document(key).as_deref());
+            }
             key_page(&mut doc, &entry);
             (Arc::new(doc), disk)
         }))
@@ -587,7 +591,10 @@ impl Graph {
     /// rebuild's generation check binds it to the rest of the build.
     pub(super) fn cached_observation(&self, path: &Path) -> Option<Row> {
         let guard = self.derived.cache.read().unwrap();
-        let pages = guard.pages.as_ref()?;
+        self.observation(guard.pages.as_deref()?, path)
+    }
+
+    fn observation(&self, pages: &Pages, path: &Path) -> Option<Row> {
         let (entry, doc) = pages.get(self.cached_page_index_for_path(pages, path)?)?;
         let rev = self.derived.disk_revs.read().unwrap().get(path)?.clone();
         let anchored = self.derived.vcs_anchored.read().unwrap().contains(path);
