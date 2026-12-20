@@ -1,5 +1,5 @@
 import { backend } from "../interface";
-import { holdsDayDestination, journalFeedDestination, selectedJournalDay, type DayDestination } from "../navigation/leaf";
+import { holdsDayDestination, journalFeedDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../navigation/leaf";
 import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "../document";
 import { msg, t } from "../i18n";
 import { journalClock, localDateFromDayKey, localDayKey } from "../journal";
@@ -47,7 +47,7 @@ async function carryInto(day: number, owner: Owner,
       return answer.page ? [answer.page.name] : [];
     }, answer => {
       const selected = selectedJournalDay(answer);
-      if (!selected || selected.target.path !== held?.path) {
+      if (!selected || !held || !sameDayDestination(held, selected.target)) {
         if (!held) throw new Error(t("journal-selection-unavailable"));
         pushToast(msg("carry-receiver-unavailable", { page: held.name }), "error");
         return null;

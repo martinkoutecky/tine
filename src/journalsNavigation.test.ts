@@ -116,3 +116,26 @@ it.each([["Shift+Alt", { shiftKey: true, altKey: true }], ["Shift+Ctrl", { shift
     expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other]);
     expect(feedTabs()).toHaveLength(0);
   });
+
+describe("plain Journals click shares the one feed holder", () => {
+  it("brings forward a background Journals tab in another pane and focuses its pane", () => {
+    layout([project], [other, feed]);
+    click({});
+    expect(focusedPaneId()).toBe("pane-2");
+    expect(paneRouter("pane-2").route()).toEqual(feed);
+    expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other, feed]);
+    expect(paneRouter("main").route()).toEqual(project);
+    expect(paneRouter("main").tabs().map(tabRoute)).toEqual([project]);
+    expect(feedTabs()).toHaveLength(1);
+  });
+
+  it("stays in its own pane when both panes hold background Journals tabs", () => {
+    layout([project, feed], [other, feed]);
+    click({});
+    expect(focusedPaneId()).toBe("main");
+    expect(paneRouter("main").route()).toEqual(feed);
+    expect(paneRouter("main").tabs().map(tabRoute)).toEqual([project, feed]);
+    expect(paneRouter("pane-2").route()).toEqual(other);
+    expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other, feed]);
+  });
+});

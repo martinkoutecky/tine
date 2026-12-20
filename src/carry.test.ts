@@ -7,6 +7,7 @@ import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
 import { initParser } from "./text/parse";
 import { forgetPage, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
+import { invalidatePageRead } from "./document/readAdmission";
 import type { JournalDayAnswer, PageRead } from "./types";
 import { setToasts, toasts } from "./toasts";
 import { flushAll } from "./document/host/wiring";
@@ -180,7 +181,7 @@ describe("held carry destinations", () => {
     const warm = journal(dateBefore(start, 2), "journals/warm.md", "TODO warm");
     warm.blocks.push({ id: "warm-note", raw: "warm note", children: [], collapsed: false });
     const stored = proposed ? [next, cold, warm] : [today, next, cold, warm];
-    const { disk, files } = diskOf(Object.fromEntries(stored.map(p => [p.id, p])));
+    const { disk, files, writes } = diskOf(Object.fromEntries(stored.map(p => [p.id, p])));
     loadSingle(warm);
     ensurePageLoaded(next);
     const host = installDiskHost(await bindTestHost(), disk);
@@ -199,7 +200,7 @@ describe("held carry destinations", () => {
       return [today, next, cold, warm].find(page => page.id === path) ?? null;
     });
     const saved = (page: PageRead) => files[page.id]?.blocks.map(b => b.raw) ?? [];
-    return { today, next, cold, warm, files, host, saved, paused, release };
+    return { today, next, cold, warm, files, writes, host, saved, paused, release };
   };
 
   it("move_day_at_commit keeps the start day after midnight during a donor read", async () => {
@@ -286,5 +287,50 @@ describe("held carry destinations", () => {
     expect(saved(today)).toEqual(["today note", "TODO cold", "TODO warm"]);
     expect(saved(cold)).toEqual([]);
     expect(saved(warm)).toEqual(["warm note edited"]);
+  });
+
+  it("refuses a carry confirmed for a proposed day when another writer creates that file before admission finishes", async () => {
+    const { today, cold, files, writes, host, saved } = await fixture({ proposed: true });
+    const external = journal(start, today.id, "external note");
+    let calls = 0;
+    vi.mocked(backend().journalDay).mockImplementation(async day => {
+      if (day === cold.day) return answer(day, cold, false);
+      calls++;
+      if (calls === 1) {
+        files[today.id] = external;
+        invalidatePageRead(today.name);
+        return answer(day, { ...today, blocks: [], rev: null }, true);
+      }
+      return answer(day, external, false);
+    });
+    await carryDay(loadedDayDestination(cold));
+    expect(await flushAll()).toBe(true);
+    expect(calls).toBe(2);
+    expect(host.move).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+    expect(saved(today)).toEqual(["external note"]);
+    expect(saved(cold)).toEqual(["TODO cold"]);
+    expect(toasts().some(toast => toast.kind === "error" && toast.key.includes("carry-receiver-unavailable"))).toBe(true);
+  });
+
+  it.each([
+    ["same proposal", true, ["TODO cold"]],
+    ["same file", false, ["today note", "TODO cold"]],
+  ] as const)("still carries when admission rereads the %s", async (_label, proposed, expectedToday) => {
+    const { today, cold, release, saved } = await fixture({ proposed });
+    release();
+    let calls = 0;
+    vi.mocked(backend().journalDay).mockImplementation(async day => {
+      if (day === cold.day) return answer(day, cold, false);
+      calls++;
+      if (calls === 1) invalidatePageRead(today.name);
+      return answer(day, proposed ? { ...today, blocks: [], rev: null } : today, proposed);
+    });
+    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: 0 } as never);
+    await carryDay(loadedDayDestination(cold));
+    expect(await flushAll()).toBe(true);
+    expect(calls).toBe(2);
+    expect(saved(today)).toEqual(expectedToday);
+    expect(saved(cold)).toEqual([]);
   });
 });

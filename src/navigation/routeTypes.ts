@@ -49,6 +49,13 @@ export function journalFeedDestination(page: PageRead): DayDestination | undefin
 
 type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string };
 
+/** Whether the day destination selected now matches the one held (path and file state): a held proposal that turned
+ *  into an existing file on the same path was created by another writer, so a carry or share into it refuses instead
+ *  of writing into a file the user did not confirm. */
+export function sameDayDestination(held: Pick<DayDestination, "path" | "proposed">, now: DayDestination): boolean {
+  return held.path === now.path && held.proposed === now.proposed;
+}
+
 /** Use the address of a file or proposal already admitted to the working set. */
 export function loadedDayDestination(page: LoadedDay): DayDestination | undefined {
   const path = page.id ?? page.proposalPath;
