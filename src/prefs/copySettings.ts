@@ -8,7 +8,7 @@ import { msg } from "../i18n";
 //     UI state, not content). OG keeps it → turn OFF to match Logseq.
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { loadPreference, writePreference } from "./preferenceWrites";
 

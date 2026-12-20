@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphOwner, readOwned } from "./owned";
 
 const AUDIO_MAX_BYTES = 64 * 1024 * 1024;

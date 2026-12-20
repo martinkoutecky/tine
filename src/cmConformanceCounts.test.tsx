@@ -25,7 +25,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { bumpGraphEpoch } from "./graphSession";
 import { allPageNames, refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";

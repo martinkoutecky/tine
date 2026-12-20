@@ -7,7 +7,7 @@ vi.mock("./changeKeys", async (original) => ({
   onChangeKeysFlushed: (cb: (affected?: Set<string>) => void) => { flushed.cb = cb; },
 }));
 
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resolveBlockBatched } from "./resolveBatch";
 
 afterEach(() => vi.restoreAllMocks());

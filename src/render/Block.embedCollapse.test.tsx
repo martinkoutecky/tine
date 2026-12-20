@@ -2,7 +2,7 @@ import { flushChangeKeys } from "../changeKeys";
 // Family 24 / master af835249f + 3b908751a (GH #360), ported to og's document module.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "./parse";
 import { blockProperty, pageByName, resetStore, setCollapsed, undo } from "../document";
 import { hasSelection } from "../actions";

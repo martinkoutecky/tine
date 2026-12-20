@@ -3,7 +3,7 @@ import { settings } from "./settingDefinitions";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
 import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { ownedWhen, readOwned } from "../../owned";
 import { COMMUNITY_REGISTRY_ENABLED, communityThemes, installCommunityTheme } from "../../plugins";
 import type { GalleryTheme } from "../../styles/themes";

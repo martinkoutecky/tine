@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";

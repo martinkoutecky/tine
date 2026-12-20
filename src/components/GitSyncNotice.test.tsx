@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { GitSyncNotice } from "./GitSyncNotice";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { SyncStatus } from "../ipc.gen";
 import { gitStatus, lastGitAttempt } from "../tests/gitStatus";
 import { setGraphMeta } from "../graphSession";

@@ -1,8 +1,8 @@
 import { For, Show, createEffect, createResource, onCleanup } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { ResourceFailure } from "./ResourceFailure";
 import { graphNavigationActions, type GraphNavigationActions } from "../navigation/views";
 import { graphRowMenuActions } from "./graphRowMenu";

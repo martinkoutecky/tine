@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { loadBrowserCore } from "./browserCore";
+import { loadBrowserCore } from "./interface/browserCore";
 
 // A memory graph holds each name once and a small node per file: a flat
 // directory of 180,000 tiny assets opens in less linear memory than the

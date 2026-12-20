@@ -5,7 +5,7 @@ import { msg } from "../i18n";
  * with a toast on failure; return does not confirm persistence. Manual checks
  * never consult this preference. */
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { ownedWhen, readOwned } from "../owned";

@@ -1,7 +1,7 @@
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { blockProperty, isDirty, node, pageRoots, resetStore, undo } from "../../document";
 import { pageToDto } from "../../document/convert";
 import { loadFeed } from "../../document/workingSet";

@@ -2,7 +2,7 @@
 // the save path will not persist as shown. Each case drives the real entry point.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
 import { doc } from "./model";
 import { depthOf } from "./tree";

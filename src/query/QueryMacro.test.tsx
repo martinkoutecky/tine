@@ -8,7 +8,7 @@ import { Block, CollapseSurfaceContext } from "../render/BlockView";
 import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";

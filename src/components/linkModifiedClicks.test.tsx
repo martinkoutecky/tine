@@ -5,7 +5,7 @@ import type { JSX } from "solid-js";
 import { initParser } from "../render/parse";
 import { renderInlines } from "../render/inline";
 import { resetStore } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { current } from "../navigation";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, setFavorites } from "../ui";

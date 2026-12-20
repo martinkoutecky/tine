@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./actions/carry";
 import { journalTitle, localDayKey } from "./journal";
 import { loadedDayDestination } from "./navigation/routeTypes";

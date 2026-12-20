@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { RootRecoveryNotice } from "./RootRecoveryNotice";
 import { setRootRecoveryOffers, refreshRootRecovery } from "../rootRecoveryState";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetStore } from "../document";
 

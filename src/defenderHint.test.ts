@@ -1,6 +1,6 @@
 import { renderEnglish } from "./i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { setToasts, toasts, dismissToast } from "./toasts";
 import {
   DEFENDER_HINT_ACTION,

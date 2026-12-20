@@ -16,7 +16,7 @@ import { graphMeta, setJournalTemplate } from "../graphSession";
 import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
 import { loadedDayDestination, type PageTarget } from "../navigation/leaf";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";

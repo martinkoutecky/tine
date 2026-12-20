@@ -66,7 +66,7 @@ async function loadUpdate(opts: {
 
   const getAppBoolMock = vi.fn(opts.settingsRead ?? (async () => opts.autoUpdates ?? true));
   const setAppBoolMock = vi.fn(async () => { if (opts.settingsWriteFails) throw new Error("settings write failed"); });
-  vi.doMock("./backend", () => ({
+  vi.doMock("./interface/backend", () => ({
     isTauri: isTauriMock,
     backend: () => ({
       getAppBool: getAppBoolMock,
@@ -349,7 +349,7 @@ describe("update checks", () => {
     const settings = await import("./prefs/updateSettings");
     if (stage === "network") updaterCheckMock.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
     else {
-      const { backend } = await import("./backend");
+      const { backend } = await import("./interface/backend");
       vi.mocked(backend().appArchitecture).mockImplementationOnce(() => new Promise<string>((r) => { resolve = r as (value: unknown) => void; }));
     }
     const pending = update.checkForUpdate();

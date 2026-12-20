@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { initParser } from "../../render/parse";
 import type { BlockDto, QueryExportBatch } from "../../ipc.gen";
 import type { ExportNode } from "../../render/export/exportText";

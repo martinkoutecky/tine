@@ -2,9 +2,14 @@ import fs from "node:fs";
 
 const source = fs.readFileSync(new URL("../src-tauri/src/commands.rs", import.meta.url), "utf8");
 const start = source.indexOf("pub(crate) fn tine_open_devtools");
-const end = source.slice(start + 1).search(/\n#\[(?:tauri|tine_interface)::command\]/);
+const braceStart = start < 0 ? -1 : source.indexOf("{", start);
+let end = -1;
+for (let i = braceStart, depth = 0; braceStart >= 0 && i < source.length; i++) {
+  if (source[i] === "{") depth++;
+  else if (source[i] === "}" && --depth === 0) { end = i + 1; break; }
+}
 if (start < 0 || end < 0) throw new Error("could not locate tine_open_devtools");
-const body = source.slice(start, start + 1 + end);
+const body = source.slice(start, end);
 
 const attach = body.indexOf("connect_attach");
 const open = body.lastIndexOf("window.open_devtools()");

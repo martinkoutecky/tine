@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { cutBlocks } from "./actions/cut";
 import {
   copyBlockOutline,

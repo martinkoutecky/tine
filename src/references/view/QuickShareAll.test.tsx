@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { QuickShareAll } from "./QuickShareAll";
 import { invalidateBinding } from "../../binding";
 import * as documentLayer from "../../document";

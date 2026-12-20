@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { EmojiText } from "../render/emoji";
 import { pushToast } from "../toasts";

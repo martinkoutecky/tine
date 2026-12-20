@@ -9,7 +9,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { current } from "../navigation";
 import { pageByName } from "../document";
 import { readFileSync } from "node:fs";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initHoverPreviewSettings } from "../prefs/hoverPreviewSettings";
 
 vi.mock("../inputCapability", async (original) => ({

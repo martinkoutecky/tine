@@ -1,6 +1,6 @@
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyGraphAnswers } from "../graphAnswers";
 import { doc, setDoc } from "../document/model";

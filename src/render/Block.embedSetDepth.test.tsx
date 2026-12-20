@@ -4,7 +4,7 @@ import { flushChangeKeys } from "../changeKeys";
 // folds (D-20261030-EMB). Harness shared with Block.embedCollapse.test.tsx.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "./parse";
 import { blockProperty, resetStore, undo } from "../document";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";

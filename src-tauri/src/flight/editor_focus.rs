@@ -106,7 +106,7 @@ mod tests {
     fn missed_reaches_the_existing_export() {
         let missed = serde_json::from_value(valid()).unwrap();
         diagnostic_frontend_event(
-            "editor_focus_missed".into(),
+            DiagnosticFrontendKind::EditorFocusMissed,
             None,
             None,
             None,

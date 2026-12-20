@@ -4,7 +4,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 // native picker/IO promises are parked, not a substitute text-insertion helper.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "./parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

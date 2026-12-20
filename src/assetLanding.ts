@@ -4,7 +4,7 @@ import { msg } from "./i18n";
 // completed write from inserting a reference or reclaiming focus in a new editor.
 // Both checks are O(1); a stale binding rejects, while a stale editor reports a
 // stored but uninserted asset through reportStaleAsset.
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { errorFamily } from "./errorFamily";
 import { ownedWhen, writeOwned } from "./owned";
 import { captureBinding, bindingCurrent, type Binding } from "./binding";

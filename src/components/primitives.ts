@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { reportUiFailure } from "../uiFailure";
 
 /** Open one link, reporting the existing fixed UI failure on rejection. Settings

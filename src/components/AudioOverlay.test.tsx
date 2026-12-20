@@ -1,7 +1,7 @@
 import { localTarget, mediaSource } from "../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { audioPlayer, setAudioPlayer } from "../ui";
 import { AudioOverlay } from "./AudioOverlay";
 import { installKeybindings } from "../actions/keybindings";

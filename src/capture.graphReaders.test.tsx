@@ -1,5 +1,5 @@
 import { afterAll, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import type { GraphMeta } from "./types";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { mountCapture } from "./tests/captureApp";

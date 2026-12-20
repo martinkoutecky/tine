@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 const debug = vi.hoisted(() => vi.fn());
-vi.mock("./backend", () => ({ backend: () => ({ graphBindingGeneration: () => 1 }) }));
+vi.mock("./interface/backend", () => ({ backend: () => ({ graphBindingGeneration: () => 1 }) }));
 vi.mock("./debug", () => ({ dbg: debug }));
 import { reportUiFailure } from "./uiFailure";
 import { setToasts, toasts } from "./toasts";

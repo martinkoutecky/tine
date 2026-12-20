@@ -166,7 +166,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   "openPdf", "readHighlights", "onGraphChanged", "onGraphChangedBulk", "onGraphWatchStatus", "onGraphRescanComplete", "rescanGraphNow", "onGraphConfigChanged", "onCustomCssChanged", "onAssetChanged", "onOwnerFlushRequest", "ownerFlushAnswer", "getBackupKeep", "gitAutocommitStatus", "gitSyncNotice", "getCaptureEnterFiles", "getLinkFirstMatch",
   "getWatchMode", "listBackups", "orphanDrafts", "loadSession", "loadWorkspaces", "localClock", "gpuEnv", "getSmoothScroll",
   "getAppBool", "getAppString", "listSpellcheckDictionaries", "getSpellcheckLanguages", "debugInfo",
-  "diagnosticReport", "defenderHint", "appArchitecture", "watcherLatencyRecent", "takeDataHomeFallbackNotice",
+  "diagnosticReport", "defenderHint", "appArchitecture", "watcherLatencyRecent", "takeDataHomeFallbackNotice", "takeIdentifierMigrationNotice",
   // Quick share reads and in-memory controls: prepare keeps a payload in memory,
   // discard and cancel drop one.
   "quickShareList", "quickSharePrepare", "quickShareDiscard", "quickShareFind", "quickShareConnectStatus",

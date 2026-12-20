@@ -1,4 +1,4 @@
-import type { Backend } from "../../backendInterface";
+import type { Backend } from "../../interface";
 import { msg } from "../../i18n";
 import { graphOwner, readOwned, type Owner } from "../../owned";
 import type { PdfState } from "../../ipc.gen";

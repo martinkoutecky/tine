@@ -3,7 +3,7 @@ import { msg } from "../i18n";
  * to Rust's query publisher, the single answerer for that default. Preferences
  * use the shared revision/queued-write door; failed writes roll back and toast. */
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "../prefs";
 import { preferenceRevision, preferenceReadCurrent, seedPreference, writePreference } from "../prefs/state";
 import { readOwned, revisionOwner } from "../owned";

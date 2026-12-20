@@ -1,5 +1,5 @@
 import { render } from "solid-js/web";
-import { backend } from "../../src/backend";
+import { backend } from "../../src/interface";
 import { emptyPage, setRaw, node } from "../../src/document";
 import { selectBlock } from "../../src/actions";
 import { installKeybindings } from "../../src/actions/keybindings";

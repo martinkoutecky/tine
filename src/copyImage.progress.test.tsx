@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Toasts } from "./components/Toasts";
 import { copyImageFromSrc } from "./copyImage";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { setToasts } from "./toasts";
 
 let dispose: (() => void) | undefined;

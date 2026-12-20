@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { Backend } from "../backend";
+import type { Backend } from "../interface/backend";
 import { closeSettings, openSettings } from "../ui";
 import { primeQuickShareGate, resetQuickShareGateForTest } from "../quickShareGate";
 
@@ -8,8 +8,8 @@ const sharingBackend = vi.hoisted(() => ({
   quickShareList: vi.fn(async () => ({ account: null, shares: [], error: null })),
 }));
 
-vi.mock("../backend", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../backend")>();
+vi.mock("../interface/backend", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../interface/backend")>();
   return { ...actual, backend: () => sharingBackend as unknown as Backend, isTauri: () => false };
 });
 

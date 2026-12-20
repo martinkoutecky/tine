@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { captureBinding } from "./binding";
 import { importCaptureToOrigin, type AssetEditorToken } from "./assetLanding";
 import { setGraphMeta } from "./graphSession";

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { closeExportModal, exportModal } from "../../ui";
 import type { RefGroup } from "../../types";
 import { ReferenceExportChooser } from "./ReferenceExportChooser";

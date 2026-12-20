@@ -1,5 +1,5 @@
 import { createRoot, createEffect, on } from "solid-js";
-import { backend, isTauri } from "./backend";
+import { backend, isTauri } from "./interface";
 import { openShareReceipt } from "./document";
 import { graphMeta } from "./graphSession";
 import { msg } from "./i18n";

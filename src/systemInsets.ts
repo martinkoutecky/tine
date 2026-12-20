@@ -1,4 +1,4 @@
-import { isTauri } from "./backend";
+import { isTauri } from "./interface";
 import type { AppPlatform } from "./ipc.gen";
 import { platformKind } from "./nativeChrome";
 

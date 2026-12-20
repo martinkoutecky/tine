@@ -6,7 +6,7 @@
 // Not a test file itself.
 
 import { vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { pageToDto } from "../convert";
 import { pageByName } from "../model";
 import { baseRevFor } from "./wiring";

@@ -8,7 +8,7 @@ import { writeClipboardText } from "./clipboard";
 import { ensureBlockId } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { pushToast } from "../toasts";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { ownedWhen, readOwned, writeOwned } from "../owned";
 import { blockLink, graphLink, pageLink } from "../navigation";
 

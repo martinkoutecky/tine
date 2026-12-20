@@ -7,7 +7,7 @@ import { editorIn } from "../../tests/editorDriver";
 // occurrence selected; Open source goes to the referenced block or page.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { initParser } from "../../render/parse";
 import { resetStore, setRaw, undo } from "../../document";
 import { loadSingle } from "../../document/workingSet";

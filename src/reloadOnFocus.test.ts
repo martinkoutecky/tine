@@ -3,7 +3,7 @@
 // applied, coalesces and throttles, and never blocks typing while it runs (K22,
 // SPEC-storage §6.1: the save guard, not an input barrier, protects stale bytes).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { REFRESH_NOTICE_DELAY_MS, refreshingFromDisk, refreshOnReturnToWindow, rescanGraphNowFromSettings, resetFocusRescanThrottle, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { setToasts, toasts } from "./toasts";
 import { setGraphTransitioning } from "./ui";

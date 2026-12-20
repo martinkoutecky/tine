@@ -5,6 +5,6 @@ import { beforeAll } from "vitest";
 // answer after a tick sees it, as when the mock was imported statically.
 beforeAll(async () => {
   // Import after test modules register their own mocks.
-  const { loadBrowserMock } = await import("./browserMock");
+  const { loadBrowserMock } = await import("./interface/browserMock");
   await loadBrowserMock();
 });

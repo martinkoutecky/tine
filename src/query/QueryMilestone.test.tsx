@@ -8,7 +8,7 @@ import { toggleTaskAtSource } from '../render/SourceTaskCheckbox';
 import { collapseQueryResults } from './QueryCollapse';
 import { QueryResultsSelection } from './QueryResultsSelection';
 import { closeExportModal, exportModal } from '../ui';
-import { backend } from '../backend';
+import { backend } from '../interface/backend';
 import { QueryBuilder } from './QueryBuilderView';
 import { computeSheetExport } from '../sheet/staticExport';
 import type { BlockDto, QueryHit } from '../types';

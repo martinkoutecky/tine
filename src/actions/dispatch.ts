@@ -4,7 +4,7 @@
  * the sheet, and the pointer and focus listeners that retire a blank-space selection or remember an outline hit for
  * the next Select All. `installDispatch` registers them on every Tine window and returns their disposer. */
 import { imeOwnsKey, shortcutKey } from "./shortcutKey";
-import { isTauri } from "../backend";
+import { isTauri } from "../interface";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder } from "../document";

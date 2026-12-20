@@ -5,7 +5,7 @@ import { Sidebar } from "../navigation/Sidebar";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { closeSettings, openSettings, setLeftSidebarOpen, sidebarOpen } from "../ui";
 import { commandDefaults, installKeybindings, paletteCommands } from "../actions/keybindings";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { MAIN_WINDOW_ID, mainWindow, registerWindow, setActiveWindowId } from "../windowRealm";
 import { setActiveLocale } from "../i18n";

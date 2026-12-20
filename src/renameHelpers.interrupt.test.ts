@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { renameOrMergePage } from "./graph";
 import { flushAll, loadFeed, resetStore } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";

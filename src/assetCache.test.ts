@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setToasts, toasts } from "./toasts";
 
 const backendMock = vi.hoisted(() => ({ readAsset: vi.fn() } as { readAsset: ReturnType<typeof vi.fn>; graphBindingGeneration?: () => number }));
-vi.mock("./backend", () => ({ backend: () => backendMock }));
+vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
 import { __assetCacheStatsForTests, acquireAssetBlob, acquireCachedAssetBlob, acquireIconAssetBlob, assetVersion, refreshAsset, clearAssetBlobCache, seedAssetBlob } from "./assetCache";
 

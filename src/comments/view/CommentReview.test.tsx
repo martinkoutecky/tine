@@ -6,7 +6,7 @@ import { Block } from "../../render/BlockView";
 import { initParser, blockRegions } from "../../render/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, pageByName, resetStore, setRaw } from "../../document";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { createCommentIndex } from "../commentIndex";
 import { setDoc } from "../../document/model";

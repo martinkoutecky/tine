@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
-import { mockBackend } from "../mock";
+import { mockBackend } from "../interface/mock";
 import { pageIdentityKey } from "../pageIdentity";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";

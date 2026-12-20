@@ -3,7 +3,7 @@ import { isPackageId, isPackageVersion } from "../packageIdentity";
 import { schemaGuards } from "../schemaGuards";
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "../prefs";
-import { backend, type PluginRegistryCacheLoad } from "../backend";
+import { backend, type PluginRegistryCacheLoad } from "../interface";
 import { ownedWhen, writeOwned } from "../owned";
 import {
   isSupportedPluginApiVersion,

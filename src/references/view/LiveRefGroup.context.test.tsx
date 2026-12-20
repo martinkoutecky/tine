@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../../render/parse";
 import { isDirty, pageByName, resetStore } from "../../document";
 import { bindTestHost } from "../../document/host/wiring.test.support";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { loadSingle } from "../../document/workingSet";
 import { doc, setDoc } from "../../document/model";
 import type { BlockDto, PageDto, PageRead } from "../../types";

@@ -7,7 +7,7 @@ import { clearOnBindingInvalidated } from "./binding";
 import type { ChangeSummary } from "./changeSummary";
 import { graphEpoch } from "./graphSession";
 import { pageIdentityKey } from "./pageIdentity";
-import { refreshReadsIdle } from "./refreshReads";
+import { refreshReadsIdle } from "./interface";
 
 export const [refreshEverything, setRefreshEverything] = createSignal(false);
 const [tick, setTick] = createSignal(0);

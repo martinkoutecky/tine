@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID } from "./prefs/lsShim";
 import {
   THEME_GALLERY_STYLE_ID,
@@ -241,7 +241,7 @@ describe("theme gallery style layer", () => {
 describe("a registry refresh before the saved theme is read", () => {
   it("does not overwrite the saved theme", async () => {
     vi.resetModules();
-    const { backend: fresh } = await import("./backend");
+    const { backend: fresh } = await import("./interface/backend");
     const gallery = await import("./prefs/themeGallery");
     const saved = JSON.stringify({ style: "", colors: "", typography: "" });
     const get = vi.spyOn(fresh(), "getAppString").mockResolvedValue(saved);

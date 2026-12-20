@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { changeWorkflow, workflow, setWorkflow, changeShowBrackets, pruneSidebarBlocks, setRightSidebar, rightSidebar, toggleWideMode, wideMode, setFavorites, favorites, toggleFavorite, refreshJournalConflicts, setShortcutOverride, setShortcutOverrides, shortcutOverrides } from "./ui";
 import { toasts, setToasts } from "./toasts";

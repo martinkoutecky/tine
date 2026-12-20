@@ -7,7 +7,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { ContextMenu } from "../actions/ContextMenu";
 import { Block } from "../render/BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockRegions, initParser, editBlock } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

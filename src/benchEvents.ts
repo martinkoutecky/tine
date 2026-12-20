@@ -1,4 +1,4 @@
-import type { Commands } from "./ipc.gen";
+import { invokeNative } from "./interface";
 
 // Bench-only events for the storage A/B harness (`tine_base::bench_events`,
 // `docs/bench-storage-ab.md` on the og-storage-perf-ab branch).
@@ -11,7 +11,7 @@ let unavailable = false;
 export function benchEvent(ev: "unfreeze"): void {
   if (unavailable || !(globalThis as { __TINE_BENCH_EVENTS__?: boolean }).__TINE_BENCH_EVENTS__) return;
   const t = Date.now();
-  void import("@tauri-apps/api/core").then((m) => m.invoke<Commands["bench_event"]["result"]>("bench_event", { ev, t } satisfies Commands["bench_event"]["args"])).catch(() => {
+  void invokeNative("bench_event", { ev, t }).catch(() => {
     unavailable = true;
   });
 }

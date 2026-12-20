@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { browserPlatform } from "./browserPlatform";
+import { browserPlatform } from "./interface/browserPlatform";
 
 it.each([
   ["Android Windows", "", true, false, true, false],

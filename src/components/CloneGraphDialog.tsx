@@ -1,5 +1,5 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { chooseNewGraphParent, loadGraphPath } from "../graph";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { registerModalLayer } from "../actions";

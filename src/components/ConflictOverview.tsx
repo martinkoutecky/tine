@@ -1,6 +1,6 @@
 import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
 import { fromFile as file } from "../names";

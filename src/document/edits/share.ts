@@ -1,4 +1,4 @@
-import { backend, type TypedCall } from "../../backend";
+import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
 import { graphMeta } from "../../graphSession";

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";

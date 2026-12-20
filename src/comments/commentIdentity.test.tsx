@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { RefBlocks } from "../render/RefBlocks";
 import { CommentNameSetting } from "./view/CommentNameSetting";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { commentRaw, replyRaw } from "./comments";
 import { createComment, submitReply } from "./commentActions";
 import { AUTHOR_TINTS, authorTint, commentAuthorName, isOwnAuthor, normalizeAuthorName, resetCommentAuthorNameForTests, initCommentIdentity } from "./commentIdentity";

@@ -1,7 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount, type Accessor, type JSX } from "solid-js";
 import { DialogActions } from "../../components/DialogActions";
 import { msg, t } from "../../i18n";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { blockProperty } from "../../document";
 import { SHARE_PROPERTY } from "../../exportsPage";
 import { bindingOwner, graphOwner, latestOwner, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "../../owned";

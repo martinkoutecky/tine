@@ -2,7 +2,7 @@
 // loaded document ONCE for the whole candidate list, not once per id. The work
 // counter is the number of times `doc.byId` is enumerated during the command.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "./document";
 import { buildClipboardPayload, deleteBlock, loadFeed, pasteClipboardPayload, redo, resetStore, undo } from "./document";

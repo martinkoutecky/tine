@@ -1,6 +1,6 @@
 // Block and page embeds ({{embed ((uuid))}} / {{embed [[page]]}}), split out of Macro.tsx (size ratchet).
 import { For, Show, createSignal, useContext, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
@@ -20,7 +20,7 @@ import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
 import type { RefGroup } from "../types";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { t } from "../i18n";
 import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";

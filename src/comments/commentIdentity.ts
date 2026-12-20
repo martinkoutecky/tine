@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "../prefs";
 import { loadPreference, seedPreference, writePreference } from "../prefs/state";
 

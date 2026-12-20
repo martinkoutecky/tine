@@ -16,7 +16,7 @@ import { createSignal } from "solid-js";
 import type { JSX } from "solid-js";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";

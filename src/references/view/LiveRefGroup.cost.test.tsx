@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal, For } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { ensurePageLoaded, resetStore } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";

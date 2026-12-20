@@ -1,7 +1,7 @@
 import { msg } from "./i18n";
 import { batch as batchUpdates } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphOwner, readOwned } from "./owned";
 import { graphEpoch } from "./graphSession";
 import { changed } from "./changeKeys";

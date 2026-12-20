@@ -5,7 +5,7 @@
 // refused `page_inventory` read and raise "Couldn't refresh the page list" in
 // the capture window.
 import { beforeAll, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { canonicalDisplay } from "./names";
 import { allPageNames, resolvedTarget } from "./pageIndex";
 import { toasts } from "./toasts";

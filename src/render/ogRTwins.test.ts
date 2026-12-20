@@ -1,5 +1,5 @@
 import { beforeAll, expect, it, vi } from "vitest";
-import { loadBrowserCore } from "../browserCore";
+import { loadBrowserCore } from "../interface/browserCore";
 import { facetsOf, clearSeededFacets } from "./facets";
 import { clearParseCache, parseCacheStats, initParser } from "./parse";
 import { loadSingle } from "../document/workingSet";

@@ -5,7 +5,7 @@ import "../../src/styles/theme.css";
 import "../../src/styles/app.css";
 import "../../src/styles/query.css";
 import { render } from "solid-js/web";
-import { backend } from "../../src/backend";
+import { backend } from "../../src/interface";
 import { initParser } from "../../src/render/parse";
 import { setDoc, doc } from "../../src/document/model";
 import { current } from "../../src/navigation";

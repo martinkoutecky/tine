@@ -1,12 +1,12 @@
 import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, type JSX } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { answerCurrent, changed, floor, tick, type Stamp } from "../../changeKeys";
 import type { QueryResult } from "../../query";
 import { referenceKey } from "../referenceKeys";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
-import { isPublishedExport } from "../../publishedBackend";
-import { readOr } from "../../resourceRead";
+import { isPublishedExport } from "../../interface";
+import { readOr } from "../../interface";
 import { PageRef } from "../../render";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { setActiveLocale, t } from "../i18n";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { PageConflictResolution } from "./ConflictResolution";
 import { DiffRowView } from "./DiffRows";
 import { QuerySentence } from "../query/querySheetParts";

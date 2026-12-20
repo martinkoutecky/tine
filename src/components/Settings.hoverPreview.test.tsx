@@ -6,7 +6,7 @@ afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });
 it("GH #824: Editor exposes one searchable numeric hover delay and persists valid seconds", async () => {
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const { Settings } = await import("../prefs/view/Settings");
   const ui = await import("../ui");
   const saved = vi.spyOn(backend(), "setAppString").mockResolvedValue();
@@ -44,7 +44,7 @@ it("GH #824: Editor exposes one searchable numeric hover delay and persists vali
 
 it("GH #824: restores valid values, defaults malformed storage, and rolls back a failed save", async () => {
   vi.resetModules();
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const prefs = await import("../prefs/hoverPreviewSettings");
   const read = vi.spyOn(backend(), "getAppString");
   for (const [stored, expected] of [["0", 0], ["0.75", 0.75], ["1e30", 1e30], ["", 1], ["NaN", 1], ["Infinity", 1], ["-1", 1]] as const) {

@@ -2,7 +2,7 @@
 // (og-1.0.0 components/right_sidebar.cljs `x-menu-content`).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { endEdit } from "../editorController";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";

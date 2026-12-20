@@ -18,7 +18,7 @@ vi.mock("../editor/cm6Setting", async original => {
 });
 
 import { Block, SurfaceContext } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, noteSurfaceFocused, startEditing } from "../editorController";

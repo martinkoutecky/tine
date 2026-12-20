@@ -10,7 +10,7 @@ import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "..
 import { invalidateUndoForPage, clearUndoHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
 import { ownedWhen, type Owner } from "../owned";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { removeDeletedFileFromNavigation, removeDeletedPageFromNavigation, rightSidebar } from "../ui";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "../editorController";

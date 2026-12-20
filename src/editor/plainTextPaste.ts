@@ -1,4 +1,4 @@
-import { browserPlatform } from "../browserPlatform";
+import { browserPlatform } from "../interface";
 import { readClipboardText, imeOwnsKey, shortcutKey } from "../actions";
 import { graphOwner, readOwned } from "../owned";
 import { msg } from "../i18n";

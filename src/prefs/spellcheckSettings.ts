@@ -13,7 +13,7 @@ import { msg } from "../i18n";
 // hunspell dictionary installed; a missing one is silently ignored.)
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { latestOwner, readOwned } from "../owned";
 import { loadPreference, writePreference } from "./preferenceWrites";

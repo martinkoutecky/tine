@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import {
   MAX_CONTENT_WIDTH,
   MIN_CONTENT_WIDTH,

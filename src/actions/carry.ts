@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { holdsDayDestination, journalFeedDestination, selectedJournalDay, type DayDestination } from "../navigation/leaf";
 import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "../document";
 import { msg, t } from "../i18n";

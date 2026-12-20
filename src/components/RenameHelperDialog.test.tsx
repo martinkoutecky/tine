@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { renameOrMergePage } from "../graph";
 import { resetStore } from "../document";
 import { initParser } from "../render/parse";

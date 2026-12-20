@@ -10,7 +10,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
 import { installTouchMedia, setTouchInput } from "../tests/touchMediaTestkit";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { submitReply } from "../comments/commentActions";
 import type { BlockDto } from "../types";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore } from "./document";
 import { mainRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { buildPersistedSession, restoreSession } from "./navigation/session";

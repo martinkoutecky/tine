@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { captureBinding } from "./binding";
 import { applyConfigDerivedState, applyGraphConfigChange } from "./graph";
 import { graphEpoch, graphMeta, setGraphMeta } from "./graphSession";

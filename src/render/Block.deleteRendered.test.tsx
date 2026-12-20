@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { PageView } from "../components/Page";
 import { deleteBlock, mergeWithNext, mergeWithPrev, pageByName } from "../document";

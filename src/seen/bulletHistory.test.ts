@@ -5,7 +5,7 @@ const identity = vi.hoisted(() => ({ value: "0:1" }));
 vi.mock("../uiFailure", () => ({ reportUiFailure }));
 vi.mock("../binding", () => ({ bindingIdentity: () => identity.value }));
 vi.mock("../debug", () => ({ dbg: vi.fn() }));
-vi.mock("../backend", () => ({ backend: () => ({}) }));
+vi.mock("../interface/backend", () => ({ backend: () => ({}) }));
 vi.mock("../document", () => ({ node: () => null, seenPageSnapshot: () => null }));
 vi.mock("../inputCapability", () => ({ touchPrimary: () => false }));
 vi.mock("../owned", () => ({ graphOwner: () => () => true, readOwned: () => Promise.resolve({ kind: "stale" }) }));

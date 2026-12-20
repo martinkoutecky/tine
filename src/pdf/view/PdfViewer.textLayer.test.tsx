@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { activatePdfOwnership, currentPdfOwnership } from "../pdfOwnership";
 import { PdfViewer as OwnedPdfViewer } from "./PdfViewer";
 

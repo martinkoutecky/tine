@@ -4,7 +4,7 @@ import { msg } from "../i18n";
 // remembered preferences (`getAppString`/`setAppString`; "" means no override).
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "./index";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pushToast } from "../toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "../owned";
 

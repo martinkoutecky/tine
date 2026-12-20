@@ -19,7 +19,7 @@ vi.mock("./model", async original => {
 });
 
 import { createComputed, createRoot } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import type { PageRead } from "../types";
 import { applyGraphChange, applyGraphChangesBulk } from "./external";

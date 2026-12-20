@@ -1,5 +1,5 @@
 import type { JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
 import { filePathUrl, resolveFileTarget, type AnchorDecision, type LocalFileRoute } from "../names";
 import { bindingOwner } from "../owned";

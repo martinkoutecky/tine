@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { initParser } from "../render/parse";
 import { journalClock, journalTitle } from "../journal";

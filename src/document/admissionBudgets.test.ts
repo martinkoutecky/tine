@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { bindingOwner } from "../owned";
 import { initParser } from "../render/parse";
 import { parseBody } from "../render/facets";

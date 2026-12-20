@@ -6,7 +6,7 @@
 // window re-read, and is installed with the editor kept on its block.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { clearHeldExternalChanges, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import { applyGraphChange, deliverPendingChanges, ensurePageLoaded, installExternalChangeUiHandler, installPageIdentityNavigation, loadFeed, onHostPageReady, pageByName, pinPageWhileDrafting, rekeyPageIdentityByPath, resetStore, setRaw, withBlockMoving } from "./index";

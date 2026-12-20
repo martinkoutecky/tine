@@ -20,7 +20,7 @@ import { editingId, startEditing, takeCaretFor } from "./editorController";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./render/export/exportText";
 import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./text/properties";
 import { setCopyStripCollapsed } from "./prefs/copySettings";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { isConflicted, installAliasDraftRouteHandler, readUnsavedReport } from "./document";
 import { baseRevFor, resolveConflict, unpublishedPages } from "./document/host/wiring";
 import { STALE_VERSION } from "./document/host/protocol";

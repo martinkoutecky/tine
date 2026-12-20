@@ -13,7 +13,7 @@ import {
 import { DialogActions } from "../components/DialogActions";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { placeSheetTop } from "../render/popoverFit";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import {
   builderRoot,
   filterLabel,
@@ -52,7 +52,7 @@ import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { QueryLivePreview } from "./QueryLivePreview";
-import { readLatestOr } from "../resourceRead";
+import { readLatestOr } from "../interface";
 import { activeWindow, newResizeObserver, queryAllWindows, registeredWindows, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
 

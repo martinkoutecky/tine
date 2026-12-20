@@ -9,7 +9,7 @@ import { setRaw } from "./edits/blocks";
 import { withBlockMoving } from "./edits/moves";
 import { flushPage, isConflicted, isDirty } from "./host/wiring";
 import { bindTestHost } from "./host/wiring.test.support";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { PageDto } from "../types";
 
 const day = (i: number): PageDto => ({ name: `Day${i}`, title: `Day${i}`, kind: "journal", format: "md",

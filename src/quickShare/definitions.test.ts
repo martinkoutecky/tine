@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { clearSeededFacets } from "../render/facets";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as documentLayer from "../document";
 import { flushAll, resetStore } from "../document";
 import { invalidateBinding } from "../binding";

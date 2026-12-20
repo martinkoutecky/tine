@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import blocks from "../crates/tine-core/tests/fixtures/block-facets.json";
 import outline from "../crates/tine-outline/tests/fixtures/ops/m1.json";
-import { loadBrowserCore } from "./browserCore";
+import { loadBrowserCore } from "./interface/browserCore";
 import { initParser } from "./render/parse";
 import * as parser from "./render/wasm/lsdoc_wasm.js";
 

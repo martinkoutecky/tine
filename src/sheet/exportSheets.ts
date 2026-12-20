@@ -2,7 +2,7 @@
 // which blocks are sheets, compute each with the app's own sheet code, and hand
 // the data back for the publisher to lay out. Every in-app export path (publish,
 // query publish, print/PDF) calls this one function, so a path cannot forget it.
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { journalClock } from "../journal";
 import { graphOwner, readOwned } from "../owned";
 import { workflow } from "../ui";

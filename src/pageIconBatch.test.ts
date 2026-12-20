@@ -3,7 +3,7 @@ import { flushChangeKeys } from "./changeKeys";
 // (right sidebar restored at launch) must not ask the backend for icons and
 // raise an error toast for the backend's no-graph refusal.
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { pageIcon, pageIconOwnerPath } from "./pageIconBatch";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { setToasts, toasts } from "./toasts";

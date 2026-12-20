@@ -8,7 +8,7 @@ import type { JSX } from "solid-js";
 // Welcome renders in jsdom; WindowControls is stubbed (the real one calls
 // getCurrentWindow()). osDrawsWindowControls is togglable via a hoisted mock.
 const { drawsMock } = vi.hoisted(() => ({ drawsMock: vi.fn(() => false) }));
-vi.mock("../backend", () => ({ isTauri: () => true }));
+vi.mock("../interface/backend", () => ({ isTauri: () => true }));
 vi.mock("./WindowChrome", () => ({ WindowControls: () => null }));
 vi.mock("../nativeChrome", () => ({ osDrawsWindowControls: drawsMock }));
 vi.mock("../graph", () => ({ switchGraph: async () => {}, createNewGraph: async () => {} }));

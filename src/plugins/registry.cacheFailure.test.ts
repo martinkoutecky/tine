@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { toasts, setToasts } from "../toasts";
 import { loadSafetyReport, type RegistryPlugin, type RegistryVersion } from "./registry";
 

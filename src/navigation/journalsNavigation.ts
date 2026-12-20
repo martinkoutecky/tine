@@ -1,7 +1,7 @@
 import { journalClock } from "../journal";
 import { open, whereOf, type Where } from "./open";
 import { focusedRouter as current, openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage } from "../document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "../owned";
 import { reportUiFailure } from "../uiFailure";

@@ -17,7 +17,7 @@ import {
   QuickShareError,
 } from "./quickShare";
 import limits from "../../docs/contracts/quick-share-limits.json";
-import { loadBrowserCore } from "../browserCore";
+import { loadBrowserCore } from "../interface/browserCore";
 import { replacePublishedPermalink, setQuickSharePrefix } from "../publishedPermalink";
 
 const FIXTURES = new URL("../../tests/fixtures/quick-share/g2/", import.meta.url);

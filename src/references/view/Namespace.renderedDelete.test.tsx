@@ -21,7 +21,7 @@ const backendMock = vi.hoisted(() => ({
     ] },
   })),
 }));
-vi.mock("../../backend", async (orig) => ({ ...(await orig() as object), backend: () => backendMock }));
+vi.mock("../../interface/backend", async (orig) => ({ ...(await orig() as object), backend: () => backendMock }));
 
 import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";

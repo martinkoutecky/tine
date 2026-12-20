@@ -2,7 +2,7 @@ import { fromRow } from "./names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
 import type { GraphFolderPickResult, PreparedGraphFolder } from "./ipc.gen";
-import type { Backend, LoadGraphResult } from "./backendInterface";
+import type { Backend, LoadGraphResult } from "./interface/backend";
 import type { GraphMeta } from "./ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
@@ -122,7 +122,7 @@ async function loadHarness(
   const resetFrozen: boolean[] = [];
   const resetStore = vi.fn(() => { resetFrozen.push(frozen); });
 
-  vi.doMock("./backend", () => ({ backend: () => api }));
+  vi.doMock("./interface/backend", () => ({ backend: () => api }));
   if (mobile.namePrompt) vi.doUnmock("./graphNamePrompt");
   else vi.doMock("./graphNamePrompt", () => ({ askGraphName: async (_suggestion: string, create: (name: string) => Promise<string | null>) => {
     try { return await create("notes"); } catch { return null; }

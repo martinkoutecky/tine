@@ -6,7 +6,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../render/parse';
 import { applyGraphChange, resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { backend } from '../backend';
+import { backend } from '../interface/backend';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { SheetTable } from '../sheet/SheetTable';

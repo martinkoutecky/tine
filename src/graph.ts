@@ -7,7 +7,7 @@ import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./re
 import { askAliasDialog } from "./renameAliasDialog";
 import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit, type MovedDayNotes } from "./renameHelpers";
 import { refreshRootRecovery } from "./rootRecoveryState";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { CustomCssChange, GraphConfigChange } from "./ipc.gen";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
@@ -42,7 +42,7 @@ import { maybeShowGuideAnnouncement } from "./guide";
 import { editingId, endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
-import { isPublishedExport } from "./publishedBackend";
+import { isPublishedExport } from "./interface";
 import { clearWorkspaces } from "./workspaces";
 import { reportUiFailure } from "./uiFailure";
 import { reportGraphOpenFailure } from "./graphOpenFailure";

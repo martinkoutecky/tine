@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AndroidRootClosePhase, createAndroidRootCloseCoordinator } from "./navigation/androidBack";
 import { createSafeCloseCoordinator, type SafeCloseDeps } from "./navigation/safeClose";
-import type { DiscardReason } from "./backend";
+import type { DiscardReason } from "./interface/backend";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

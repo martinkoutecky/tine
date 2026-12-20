@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { CreatePageRefusal, flushPage, pageByName, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openSwitcher } from "../ui";

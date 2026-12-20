@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockProperty, resetStore, undo, redo } from "../document";
 import { setDoc } from "../document/model";
 import { openCalmQuery } from "../tests/calmQueryActions";

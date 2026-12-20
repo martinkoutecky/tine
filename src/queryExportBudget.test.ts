@@ -4,7 +4,7 @@ vi.mock("./toasts", () => ({ pushToast: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.resetModules(); });
 const tick = () => new Promise((r) => setTimeout(r, 0));
 it("delegates the absent override to Rust and remembers a device limit", async () => {
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   vi.spyOn(backend(), "getAppString").mockResolvedValue("");
   const set = vi.spyOn(backend(), "setAppString").mockResolvedValue(undefined);
   const budget = await import("./query/queryExportBudget");
@@ -16,7 +16,7 @@ it("delegates the absent override to Rust and remembers a device limit", async (
 });
 it("keeps the user's newer choice when startup finishes late and rolls back a refused save", async () => {
   let resolve!: (n: string) => void;
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   vi.spyOn(backend(), "getAppString").mockReturnValue(new Promise((r) => { resolve = r; }));
   const set = vi.spyOn(backend(), "setAppString").mockResolvedValue(undefined);
   const budget = await import("./query/queryExportBudget");

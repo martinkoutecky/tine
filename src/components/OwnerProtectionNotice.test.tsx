@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setGraphMeta, bumpGraphEpoch } from "../graphSession";
 import { invalidateBinding } from "../binding";
 import type { GraphMeta } from "../types";

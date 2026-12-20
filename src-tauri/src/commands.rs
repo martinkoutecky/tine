@@ -568,11 +568,23 @@ mod graph_wide_command_boundary_tests {
             let signature = format!("pub(crate) async fn {name}(");
             let start = source.find(&signature).expect("command stays async");
             let tail = &source[start..];
-            let end = ["\n#[tauri::command]", "\n#[tine_interface::command]"]
-                .into_iter()
-                .filter_map(|attribute| tail.find(attribute))
-                .min()
-                .unwrap_or(tail.len());
+            let open = tail.find('{').expect("command body starts");
+            let mut depth = 0usize;
+            let end = tail.as_bytes()[open..]
+                .iter()
+                .enumerate()
+                .find_map(|(offset, byte)| {
+                    if *byte == b'{' {
+                        depth += 1;
+                    } else if *byte == b'}' {
+                        depth -= 1;
+                        if depth == 0 {
+                            return Some(open + offset + 1);
+                        }
+                    }
+                    None
+                })
+                .expect("command body closes");
             assert!(
                 tail[..end].contains("tauri::async_runtime::spawn_blocking")
                     || tail[..end].contains("off_ui_graph_read("),

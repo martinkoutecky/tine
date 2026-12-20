@@ -8,7 +8,7 @@ import { fromRow } from "./names";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { blockPositionRef, blockRef, ensureBlockId, flushAll, isDirty, resetStore } from "./document";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { expectNoPageWrites, spyPageWrites } from "./pageWrites.test.support";

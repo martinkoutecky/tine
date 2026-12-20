@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { dbg } from "./debug";
 
 // Whether this backend offers quick share links: every native build does; the

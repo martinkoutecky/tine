@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { PdfAreaImage } from "./PdfAreaImage";
 import { clearAssetBlobCache, refreshAsset } from "../../assetCache";
 import { setToasts, toasts } from "../../toasts";

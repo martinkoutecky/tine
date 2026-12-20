@@ -3,7 +3,7 @@ import { splitPagePreamble } from "../text";
 import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "./queryResultIdentity";
 import { authored } from "../names";
 import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";

@@ -5,17 +5,17 @@
  * one importer of the core chunk (`browserCoreAssets` in vite.config.ts). */
 import { loadBrowserCore } from "./browserCore";
 import type { GraphRead } from "./publishedGraphRpc";
-import type { BrowserGraph } from "./render/wasm-core/lsdoc_wasm";
+import type { BrowserGraph } from "../render/wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
-import type { GraphAnswersChange } from "./graphAnswers";
-import type { PageDto } from "./types";
-import type { Commands, ResolvedWire } from "./ipc.gen";
-import type { PageRefusal } from "./ipc.gen";
+import type { GraphAnswersChange } from "../graphAnswers";
+import type { PageDto } from "../types";
+import type { Commands, ResolvedWire } from "../ipc.gen";
+import type { PageRefusal } from "../ipc.gen";
 
-const BASE_DIR = "./mock/graph/";
-const FLAGS_DIR = "./mock/flags/";
-const BASE = import.meta.glob<string>("./mock/graph/**/*", { query: "?raw", import: "default", eager: true });
-const FLAGS = import.meta.glob<string>("./mock/flags/**/*", { query: "?raw", import: "default", eager: true });
+const BASE_DIR = "../mock/graph/";
+const FLAGS_DIR = "../mock/flags/";
+const BASE = import.meta.glob<string>("../mock/graph/**/*", { query: "?raw", import: "default", eager: true });
+const FLAGS = import.meta.glob<string>("../mock/flags/**/*", { query: "?raw", import: "default", eager: true });
 
 /** The graph files (graph-relative path to text) a page URL's flags select:
  * `src/mock/graph/`, each `src/mock/flags/<flag>/` whose flag the URL names,

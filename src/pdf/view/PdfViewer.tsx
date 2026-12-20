@@ -5,7 +5,7 @@ import * as pdfjs from "pdfjs-dist";
 import { sanitizeOutlineItems, type PdfOutlineItem } from "./pdfOutline";
 import { PdfViewerView } from "./pdfViewerView";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { captureBinding } from "../../binding";
 import { bindingOwner, graphOwner, latestOwner, writeOwned } from "../../owned";
 import { requestBlockReferences } from "../../ui";

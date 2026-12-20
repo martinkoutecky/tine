@@ -2,8 +2,8 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import type { PageInventoryEntryWire } from "../../ipc.gen";
 const mode = vi.hoisted(() => ({ published: false }));
 const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntryWire[] }));
-vi.mock("../../publishedBackend", () => ({ isPublishedExport: () => mode.published }));
-vi.mock("../../backend", () => ({ backend: () => ({
+vi.mock("../../interface/publishedBackend", () => ({ isPublishedExport: () => mode.published }));
+vi.mock("../../interface/backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
   pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));

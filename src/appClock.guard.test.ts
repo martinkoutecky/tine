@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
-const EXEMPT = new Set(["journal.ts", "mock.ts", "publishedBackend.ts"]);
+const EXEMPT = new Set(["journal.ts", "interface/mock.ts", "interface/publishedBackend.ts"]);
 
 function productFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

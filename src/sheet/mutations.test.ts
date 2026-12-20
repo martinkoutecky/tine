@@ -28,7 +28,7 @@ import {
 import { parseDelimitedText } from "./tsv";
 import { setToasts, toasts } from "../toasts";
 import { observeMatrixDimensions } from "./matrix";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { writeClipboardText } from "../actions/clipboard";
 import { outlineMaxDepth, outlineDepth } from "../text/outline";
 

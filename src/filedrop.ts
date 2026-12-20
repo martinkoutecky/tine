@@ -6,11 +6,11 @@ import { msg } from "./i18n";
 // `![](../assets/…)` media form, like the picker/paste paths).
 
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { assetFileName, assetMarkdown } from "./media";
 import { matrixGridNode, delimitedCellCount, parseDelimitedText, type DelimitedKind } from "./sheet";
 import { formatForBlock, insertOutlineAfter, pageByName, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
-import { browserPlatform } from "./browserPlatform";
+import { browserPlatform } from "./interface";
 import { interfaceZoom } from "./prefs/state";
 import { pushToast } from "./toasts";
 import { reportStaleAsset } from "./assetLanding";

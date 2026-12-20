@@ -1,6 +1,6 @@
 import { msg, t } from "../../i18n";
 import { createSignal } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { errorFamily } from "../../errorFamily";
 import { flushPage, isConflicted, isDirty, trackAssetWrite } from "../../document";
 import { bindingOwner, latestOwner, readOwned, serializeOwned, writeOwned, type Owner } from "../../owned";

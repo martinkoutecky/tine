@@ -4,7 +4,7 @@
 // their 3.2 s auto-dismiss.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initDebug, resetDebugForTests } from "../debug";
 import { pushToast, setToasts, toasts } from "../toasts";
 import { Toasts } from "./Toasts";

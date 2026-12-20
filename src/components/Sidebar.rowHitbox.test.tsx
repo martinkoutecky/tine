@@ -18,7 +18,7 @@
 // which element is under a given pixel is in scripts/check-sidebar-row-hitbox.mjs.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetTabsToJournals } from "../navigation/router";
 import {
   closeContextMenu,

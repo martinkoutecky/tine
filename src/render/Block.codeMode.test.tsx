@@ -8,7 +8,7 @@ import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import { Block } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 installBlockEditorLifecycle();
 afterEach(() => {

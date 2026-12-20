@@ -5,8 +5,8 @@ import { renderBlocks } from "../render/body";
 import { renderRawHtml, renderSanitizedHtml } from "../render/rawHtml";
 import { QuickShareFailure, QuickShareBanner } from "./viewer";
 import { QuickShareError } from "./quickShare";
-import { BrowserCoreLoadError } from "../browserCoreError";
-import { QUICK_SHARE_SNAPSHOT } from "../publishedBackend";
+import { BrowserCoreLoadError } from "../interface/browserCoreError";
+import { QUICK_SHARE_SNAPSHOT } from "../interface/publishedBackend";
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); document.querySelector('meta[name="tine-published"]')?.remove(); });

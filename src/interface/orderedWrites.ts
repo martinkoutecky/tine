@@ -1,4 +1,4 @@
-import { COMMAND_POLICY } from "./ipc.gen";
+import { COMMAND_POLICY } from "../ipc.gen";
 
 /** An ordered lane: `lane(cmd, issue)` for one call, `lane.joined` to join a
  *  batch. */

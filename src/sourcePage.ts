@@ -1,5 +1,5 @@
 import { msg } from "./i18n";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { admitRead, ensurePageLoaded, loadedPage, reportPageLoadRefusal } from "./document";
 import { graphOwner } from "./owned";
 import { pushToast } from "./toasts";

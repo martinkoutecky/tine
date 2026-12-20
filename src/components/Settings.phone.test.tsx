@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
 import { PageView } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { closeSettings, openSettings, settingsOpen } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetStore } from "../document";

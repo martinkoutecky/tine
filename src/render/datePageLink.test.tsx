@@ -1,7 +1,7 @@
-import { mockBackend } from "../mock";
+import { mockBackend } from "../interface/mock";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { InlineText, PageRef } from "./inline";

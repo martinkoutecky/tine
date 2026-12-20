@@ -6,7 +6,7 @@
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { renameOrMergePage, renameOutcomeMessage } from "./graph";
 import { render, renderEnglish, setActiveLocale } from "./i18n";
 import { renameRefusalMessage } from "./renameRefusal";

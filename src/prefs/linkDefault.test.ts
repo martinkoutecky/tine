@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initLinkDefault, linkAutocompletePolicy, migrateLinkAutocompletePolicy, setLinkAutocompletePolicy } from "./linkDefault";
 
 afterEach(() => vi.restoreAllMocks());

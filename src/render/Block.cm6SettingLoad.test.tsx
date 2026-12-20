@@ -9,7 +9,7 @@ vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME:
 vi.unmock("../editor/cm6Setting");
 
 import { Block, SurfaceContext } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../editorController";

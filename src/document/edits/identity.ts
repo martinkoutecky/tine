@@ -6,7 +6,7 @@ import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
 import { blockWritable } from "./properties";
 import { isConflicted, markDirty, settleWithWitness } from "../host/wiring";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../render/parse";
 

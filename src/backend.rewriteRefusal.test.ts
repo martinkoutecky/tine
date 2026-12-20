@@ -45,7 +45,7 @@ it.each([
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   const failure = { refused: { kind: "unindexed" as const, file: "pages/unreadable.md" } };
   invoke.mockRejectedValue(failure);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const api = backend();
   const request = command === "rename_offer" ? api.renameOffer(from, to)
     : command === "rename_page" ? api.renamePage(from, to, "rename-page")
@@ -63,7 +63,7 @@ it.each([
 it("hands the window's unsent keys to the rename command unchanged", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockResolvedValue({ outcome: "renamed", touched: [], renamed: [] });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   await backend().renamePage("Old", "New", "rename-page", undefined, undefined, ["pages/a.md"], undefined, ["pages/a.md", "pages/b.md\u00002"]);
   const [command, args] = invoke.mock.calls.find(([called]) => called === "rename_page")!;
   expect(command).toBe("rename_page");

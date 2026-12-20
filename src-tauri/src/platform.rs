@@ -602,7 +602,7 @@ fn linux_copy_image(bytes: &[u8]) -> Result<(), String> {
 
 /// Starting the clipboard tool (PATH search, exec, writing the image to its
 /// stdin) runs on the blocking pool, off the UI thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn copy_image_to_clipboard(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,

@@ -1,13 +1,13 @@
 import { t } from "../i18n";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { createKeyedGroupCollapse } from "../references";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { fromRow } from "../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "../references";
 import { blockExternalId } from "../document";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";

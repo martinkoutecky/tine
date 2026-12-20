@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createMemo, createRoot } from "solid-js";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setGraphConfigProblem } from "../graphConfig";
 import { deletePage, pageEditable, propertyHomeEditable, resetStore, tryFreezeGraphRewrite } from "./index";
 import { pageWritable } from "./edits/properties";

@@ -5,7 +5,7 @@
 // recovery panel must list it ("Saving") and a reload must not replace it.
 
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { pageByName } from "../model";

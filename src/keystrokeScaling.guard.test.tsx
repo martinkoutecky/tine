@@ -15,7 +15,7 @@ import "./keystrokeProbe.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { resetStore } from "./document";
 import { setDoc, doc } from "./document/model";

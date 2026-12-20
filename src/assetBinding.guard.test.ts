@@ -17,37 +17,55 @@ const commands = [
 ];
 
 it("all asset writes and OS handoffs require an intent-time binding generation", () => {
-  const backend = source("src/backend.ts");
+  const backend = source("src/interface/backend.ts");
   // Every Tauri command file, not just commands.rs: a command split into its own
   // module (pdf_crop_rollback.rs) must not escape the binding rule.
   const rustDir = process.env.OG_SOURCE_DIR ? `${process.env.OG_SOURCE_DIR}/src-tauri/src` : "src-tauri/src";
-  // Matched per file so a file's last command cannot swallow the next file.
-  const commandBodies = readdirSync(rustDir).filter((file) => file.endsWith(".rs"))
-    .flatMap((file) => [...source(`src-tauri/src/${file}`)
-      .matchAll(/#\[(?:tauri|tine_interface)::command\]\s*pub\(crate\) (?:async )?fn (\w+)\([\s\S]*?(?=#\[(?:tauri|tine_interface)::command\]|#\[cfg\(test\)\]|$)/g)]);
-  const assetCommands = commandBodies.filter((match) =>
-    /asset|pdf|highlight|^import_native_capture$/.test(match[1])
-    || /tine_ops::(?:pdf_graph|assets)::|import_asset_from_path|asset_handoff_target/.test(match[0]))
-    .map((match) => match[1]).filter((name) =>
+  const generated = source("src/ipc.gen.ts");
+  const commandsBlock = generated.split("export interface Commands {\n")[1]!.split("\n}\n")[0]!;
+  const registeredNames = [...commandsBlock.matchAll(/^  (\w+):/gm)].map((match) => match[1]);
+  const rustSources = readdirSync(rustDir).filter((file) => file.endsWith(".rs"))
+    .map((file) => source(`src-tauri/src/${file}`));
+  const commandBodies: [string, string][] = [];
+  for (const name of registeredNames) {
+    const re = new RegExp(`^pub\\(crate\\) (?:async )?fn ${name}\\s*[<(]`, "m");
+    for (const text of rustSources) {
+      const match = re.exec(text);
+      if (!match) continue;
+      const open = text.indexOf("{", match.index);
+      for (let i = open, depth = 0; open >= 0 && i < text.length; i++) {
+        if (text[i] === "{") depth++;
+        else if (text[i] === "}" && --depth === 0) {
+          commandBodies.push([name, text.slice(match.index, i + 1)]);
+          break;
+        }
+      }
+      break;
+    }
+  }
+  const assetCommands = commandBodies.filter(([name, body]) =>
+    /asset|pdf|highlight|^import_native_capture$/.test(name)
+    || /tine_ops::(?:pdf_graph|assets)::|import_asset_from_path|asset_handoff_target/.test(body))
+    .map(([name]) => name).filter((name) =>
       // approve_external_assets runs before a graph is bound: it names its root explicitly.
       !/^(?:read_|stream_|list_|asset_trash_stats|detect_|approve_external_assets$)/.test(name));
   expect(assetCommands.sort()).toEqual([...commands, ...captureCommands].sort());
-  const generated = source("src/ipc.gen.ts").split("export type ByHandCommand")[0];
+  const typedBlock = generated.split("export type ByHandCommand")[0];
   for (const name of [...commands, ...captureCommands]) {
-    const typeArgument = new RegExp(`^  ${name}:`, "m").test(generated) ? "" : "<[^>]+>";
+    const typeArgument = new RegExp(`^  ${name}:`, "m").test(typedBlock) ? "" : "<[^>]+>";
     expect(backend, `${name} must use the fail-closed assetCall boundary`).toMatch(
       new RegExp(`this\\.assetCall${typeArgument}\\("${name}"`),
     );
   }
   for (const name of captureCommands) {
-    const body = commandBodies.find((match) => match[1] === name)?.[0];
+    const body = commandBodies.find(([cmd]) => cmd === name)?.[1];
     expect(body, `${name} must resolve only the bound capture graph`).toMatch(
       /capture_asset_slot\(&state, window\.label\(\), binding_generation\)\?/,
     );
     expect(body, `${name} must not take generic graph access`).not.toMatch(/GraphContext|slot_for_context/);
   }
   for (const name of commands) {
-    const body = commandBodies.find((match) => match[1] === name)?.[0];
+    const body = commandBodies.find(([cmd]) => cmd === name)?.[1];
     expect(body, `${name} must use GraphContext's stale-binding refusal`).toMatch(/state: GraphContext<'_>/);
     expect(body).toMatch(/slot_for_context\(&state\)\?/);
   }

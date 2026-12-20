@@ -2,7 +2,7 @@ import { settings } from "./settingDefinitions";
 import { msg, type Msg } from "../../i18n";
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { readFileBool } from "..";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { pushToast } from "../../toasts";
 import type { TrayStatus } from "../../ipc.gen";
 import { writePreference, loadPreference } from "../state";

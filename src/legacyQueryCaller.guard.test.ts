@@ -9,7 +9,7 @@ describe("Rule 3: one query answerer", () => {
       expect(source, `${file} still calls a legacy query answerer (Rule 3)`)
         .not.toMatch(/\.run(?:Advanced)?Query\s*\(/);
     }
-    const backend = readFileSync(resolve("src/backend.ts"), "utf8");
+    const backend = readFileSync(resolve("src/interface/backend.ts"), "utf8");
     expect(backend).not.toMatch(/invoke\s*\(\s*["']run_(?:advanced_)?query["']/);
     const commands = readFileSync(resolve("src-tauri/src/commands.rs"), "utf8");
     expect(commands).not.toMatch(/(?:pub\s+)?async\s+fn\s+run_(?:advanced_)?query\b/);

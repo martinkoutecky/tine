@@ -3,8 +3,8 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 
 const viewerMode = { quickShare: false };
-vi.mock("../publishedBackend", async (orig) => {
-  const actual = await orig<typeof import("../publishedBackend")>();
+vi.mock("../interface/publishedBackend", async (orig) => {
+  const actual = await orig<typeof import("../interface/publishedBackend")>();
   return { ...actual, isQuickShareViewer: () => viewerMode.quickShare };
 });
 

@@ -1,5 +1,5 @@
 import { graphScopedSignal } from "./binding";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingOwner, readOwned } from "./owned";
 import type { Orphan } from "./ipc.gen";
 

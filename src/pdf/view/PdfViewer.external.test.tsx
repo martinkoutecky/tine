@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { authorizeExternalPdf, takeExternalPdfSource } from "../externalPdfSource";
 import { invalidateBinding } from "../../binding";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";

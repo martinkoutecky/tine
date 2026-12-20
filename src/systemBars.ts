@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 
 /** Computed styles normally serialize sRGB as rgb()/rgba(). Only opaque
  * colours can replace the native fallback without guessing a backdrop. */

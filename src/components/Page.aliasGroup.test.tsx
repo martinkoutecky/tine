@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { PageView } from "./Page";
 import { RightSidebar } from "../navigation/RightSidebar";
 import { applySidebarSession } from "../ui";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";

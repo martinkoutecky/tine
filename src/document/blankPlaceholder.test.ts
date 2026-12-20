@@ -6,10 +6,10 @@
 // save writes.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { loadBrowserCore } from "../browserCore";
-import { backend } from "../backend";
-import { graphReads } from "../graphForwards";
-import { openMockGraph } from "../mockGraph";
+import { loadBrowserCore } from "../interface/browserCore";
+import { backend } from "../interface/backend";
+import { graphReads } from "../interface/graphForwards";
+import { openMockGraph } from "../interface/mockGraph";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "./host/wiring.test.support";
 import { localDayKey } from "../journal";

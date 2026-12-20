@@ -1,7 +1,7 @@
-import type { PageMail } from "./ipc.gen";
-import type { PageRefusal, PublishedRevision } from "./ipc.gen";
+import type { PageMail } from "../ipc.gen";
+import type { PageRefusal, PublishedRevision } from "../ipc.gen";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
-import type { Backend } from "./backendInterface";
+import type { Backend } from "./backend";
 
 /** The graph a mock page host writes: the browser core's memory graph (`mockGraph.ts`). */
 export type PageHostGraph = Pick<MockGraph, "current" | "reset">;
@@ -51,7 +51,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   return {
     async createWrittenPage(name) {
       const session = graph.current();
-      const { applyGraphAnswers } = await import("./graphAnswers");
+      const { applyGraphAnswers } = await import("../graphAnswers");
       const [page, change] = await session.createWrittenPage(name);
       if (session.retired) throw new RetiredGraph();
       if (change) applyGraphAnswers(change);

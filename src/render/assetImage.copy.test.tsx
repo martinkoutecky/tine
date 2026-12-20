@@ -9,7 +9,7 @@ import { AstBody } from "./body";
 import { Lightbox } from "../components/Toasts";
 import { setLightbox } from "../ui";
 import { setToasts, toasts } from "../toasts";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { assetNameForBlobUrl, clearAssetBlobCache, refreshAsset, seedAssetBlob } from "../assetCache";
 

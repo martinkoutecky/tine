@@ -1,6 +1,6 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { GraphAnswersChange } from "../graphAnswers";
 import { initParser } from "../render/parse";
 import { applyGraphChangesBulk } from "../document/external";

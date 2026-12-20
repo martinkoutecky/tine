@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { setToasts, toasts } from "../toasts";
 
 // GH #367: a labeled link into `assets/` (`[image](./assets/quick-capture.png)`)

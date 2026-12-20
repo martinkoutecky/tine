@@ -5,7 +5,7 @@ import { maybeEditorIn } from "./tests/editorDriver";
 // field contents), reached the way a user reaches it: the palette entry or a
 // chord the user bound in Settings.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";

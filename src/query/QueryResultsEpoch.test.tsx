@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { applyGraphChange, blockProperty, insertEmptyChildBlock, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { adoptResults, beginResultsChange, captureResultsTicket, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";

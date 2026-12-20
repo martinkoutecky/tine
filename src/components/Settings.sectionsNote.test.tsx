@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { type GraphMeta } from "../types";
 
 afterEach(() => { closeSettings(); setGraphMeta(null); vi.restoreAllMocks(); document.body.innerHTML = ""; });

@@ -1,4 +1,4 @@
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, moveDayBlocks, loadedPage, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
 import { msg } from "./i18n";
 import { bindingOwner, readOwned, writeOwned, type Owner } from "./owned";

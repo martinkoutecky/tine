@@ -1,4 +1,4 @@
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
 import { ensurePageLoaded } from "../workingSet";

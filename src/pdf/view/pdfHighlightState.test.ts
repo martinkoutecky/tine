@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { activatePdfOwnership, drainPdfWork, resetPdfOwnershipForTest } from "../pdfOwnership";
 import type { Highlight } from "../../ipc.gen";
 import {

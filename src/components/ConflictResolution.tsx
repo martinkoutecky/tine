@@ -22,7 +22,7 @@ import { showRewriteRefusal } from "../renameRefusal";
 // transaction guarded by the diff's `base_rev`, which stages the replaced bytes
 // (the copy, or the marker file) in the recoverable trash in the same commit.
 import { Show, For, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { errorFamily } from "../errorFamily";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { pushToast } from "../toasts";
@@ -32,7 +32,7 @@ import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import {
   DiffRowView,
   collectRows,

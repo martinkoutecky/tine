@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
 import { setToasts, toasts, toUiText } from "./toasts";
 import { renderEnglish } from "./i18n";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore } from "./document";
 import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./navigation/panes";
 import { mainRouter } from "./navigation/panes";

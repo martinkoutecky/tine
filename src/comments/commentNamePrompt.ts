@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "../prefs";
 import { bindingOwner, readOwned } from "../owned";
 import { clearOnBindingInvalidated, graphScopedSignal } from "../binding";

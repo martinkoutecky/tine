@@ -5,7 +5,7 @@
 import { shortcutKey } from "./shortcutKey";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { ShortcutBinding } from "../ipc.gen";
-import { browserPlatform } from "../browserPlatform";
+import { browserPlatform } from "../interface";
 import { isElementNode } from "../windowRealm";
 
 export function textFieldOf(target: EventTarget | null): Element | null {

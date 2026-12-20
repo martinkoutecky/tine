@@ -13,7 +13,7 @@ import { msg } from "../i18n";
 // fallback (a paste has no %assetname, so an empty stem falls back to a stamp).
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileString } from "./index";
 import { loadPreference, writePreference } from "./preferenceWrites";
 

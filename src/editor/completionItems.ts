@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { changed } from "../changeKeys";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, readOwned } from "../owned";

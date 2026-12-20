@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Suspense } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { QuickShareSettings } from "./QuickShareSettings";
 import { Settings } from "../../prefs/view/Settings";
 import { closeSettings, openSettings } from "../../ui";

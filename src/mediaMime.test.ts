@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as wasm from "./render/wasm/lsdoc_wasm";
 import fixtures from "../crates/tine-base/tests/fixtures/media-mime.json";
 import { acquireAssetBlob, acquireLocalImageBlob, clearAssetBlobCache, seedAssetBlob } from "./assetCache";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 
 afterEach(() => { clearAssetBlobCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

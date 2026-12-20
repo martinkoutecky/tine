@@ -59,7 +59,7 @@ try {
     // image asset, and (late-image) asset reads held until the edit is made.
     await page.evaluate(async (png) => {
       (await import("/src/editor/cm6Setting.ts")).setCm6EditorEnabled(false);
-      const { backend } = await import("/src/backend.ts");
+      const { backend } = await import("/src/interface/index.ts");
       const api = backend();
       await api.saveAsset("gh745.png", new Uint8Array(png));
       const read = api.readAsset.bind(api);

@@ -4,7 +4,7 @@
 // is the view's own: no file is written. Harness shared with Block.embedHierarchy.test.tsx.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";

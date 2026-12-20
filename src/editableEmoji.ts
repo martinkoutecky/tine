@@ -1,5 +1,5 @@
-import { browserPlatform } from "./browserPlatform";
-import { isPublishedExport } from "./publishedBackend";
+import { browserPlatform } from "./interface";
+import { isPublishedExport } from "./interface";
 
 /** `published` is a query export opened in an ordinary browser (Stage 2): its
  *  bundle ships no Twemoji SVGs, so display and editing both use the browser's

@@ -1,7 +1,7 @@
 // A failed known-graph list must not read as "you have no other graphs" (master c5279d1865).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { GraphSwitcher } from "../navigation/Sidebar";
 
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });

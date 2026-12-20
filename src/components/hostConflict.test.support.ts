@@ -2,7 +2,7 @@
 // holds (open, conflicted) without typing into it. Not a test file itself.
 
 import { vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../editorController";
 import { pageByName } from "../document";
 import { baseRevFor, hostHolds, isSaving } from "../document/host/wiring";

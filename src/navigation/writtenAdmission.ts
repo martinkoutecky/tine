@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath } from "../document";
 import { t } from "../i18n";
 import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../names";

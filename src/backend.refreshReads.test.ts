@@ -12,8 +12,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); invoke.mockReset(); 
 
 async function tauriBackend() {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-  const { backend } = await import("./backend");
-  const reads = await import("./refreshReads");
+  const { backend } = await import("./interface/backend");
+  const reads = await import("./interface/refreshReads");
   const b = backend();
   await b.startupGraphPath(); // the native bridge has loaded
   return { b, reads };
@@ -44,7 +44,7 @@ it("counts a refresh read until it answers or fails, and not a page load", async
 });
 
 it("every counted command is one the native backend issues", () => {
-  const source = ["./backend.ts", "./ipc.gen.ts"]
+  const source = ["./interface/backend.ts", "./ipc.gen.ts"]
     .map(file => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
   for (const cmd of COMMAND_POLICY.refreshRead) expect(source).toMatch(new RegExp(`this\\.call(?:<.*?>)?\\("${cmd}"`));
 });

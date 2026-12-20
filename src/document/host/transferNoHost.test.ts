@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { beginPageHeaderEdit, carryUnfinished, isDirty, loadFeed, moveBlockFeed, pageByName, resetStore, setRaw } from "..";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { doc, setDoc } from "../model";
 import { loadSingle } from "../workingSet";
 import { moveBlocksRelative } from "../edits/moves";

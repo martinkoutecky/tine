@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { revokedThemeVersions } from "../prefs/themes/manager";
 import { PluginRuntime } from "./runtime";
 import { pluginManager } from "./manager";

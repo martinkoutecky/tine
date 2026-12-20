@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ConflictBar } from "./ConflictBar";
 import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../document";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { endEdit } from "../editorController";
 import { current } from "../navigation";
 import type { PageTarget } from "../navigation/leaf";

@@ -6,7 +6,7 @@ import { msg, t, render as renderMessage } from "../i18n";
 import { youtubePlayerForTarget, registerYoutubePlayer, recordYoutubePlayback, unregisterYoutubePlayer, type YoutubePlayer } from "../youtubePlayer";
 import { ExternalLink } from "./ExternalLink";
 import { mainWindow } from "../windowRealm";
-import { isQuickShareViewer } from "../publishedBackend";
+import { isQuickShareViewer } from "../interface";
 import { ShareMedia } from "../quickShare/ShareMedia";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../youtubeTimestamp";
 import { mediaHttpUrl } from "../names";

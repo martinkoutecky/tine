@@ -15,7 +15,7 @@ vi.mock("./inputCapability", async (importOriginal) => ({
   touchCapable: () => true,
 }));
 import { App } from "./App";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { pageByName, resetStore } from "./document";
 import { endEdit, editingId, startEditing } from "./editorController";

@@ -5,7 +5,7 @@ const backendMock = vi.hoisted(() => ({
   debugInfo: vi.fn(async () => ({ enabled: true, path: "/tmp/tine-debug.log" })),
   debugLog: vi.fn(async () => {}),
 }));
-vi.mock("./backend", () => ({ backend: () => backendMock }));
+vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
 import { initDebug } from "./debug";
 

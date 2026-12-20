@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { render } from "solid-js/web";
 import { Settings } from "../prefs/view/Settings";
 import { closeSettings, openSettings } from "../ui";

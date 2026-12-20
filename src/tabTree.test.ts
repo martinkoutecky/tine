@@ -8,7 +8,7 @@ import {
   moveTabOutOfGroup, moveTabSubtree, normalizeTabTree, removeTabPromoting, settleTabTree, tabDepths,
   type TreeTab,
 } from "./navigation/tabTree";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 
 const tt = (id: string, parent: string | null = null, extra: Partial<TreeTab> = {}): TreeTab =>
   ({ id, parent, pinned: false, collapsed: false, ...extra });

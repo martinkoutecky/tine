@@ -17,8 +17,8 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async (name, listener) =
 }) }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main" }) }));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () => ({ listen: async () => () => {} }) }));
-vi.mock("./backend", async (importOriginal) => {
-  const real = await importOriginal<typeof import("./backend")>();
+vi.mock("./interface/backend", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./interface/backend")>();
   return { ...real, isTauri: () => desktopApp.on ?? real.isTauri() };
 });
 import { MAIN_WINDOW_ID, registerWindow } from "./windowRealm";
@@ -42,7 +42,7 @@ import { current as currentRouter } from "./navigation";
 import type { PaneSnapshot } from "./navigation/router";
 import type { GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { clearClipboardPayload, peekClipboardPayload } from "./document";
 import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "./document/clipboardSlot";
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createResource, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { FailureBoundary } from "./FailureBoundary";
-import { markCommandSlow, resetSlowBackendStateForTests } from "../slowBackend";
+import { markCommandSlow, resetSlowBackendStateForTests } from "../interface/slowBackend";
 import { setToasts, toasts } from "../toasts";
 import { setActiveLocale, t } from "../i18n";
 

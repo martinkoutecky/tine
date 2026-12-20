@@ -11,7 +11,7 @@ const native = vi.hoisted(() => ({
   destroyed: undefined as ((event: { payload: string }) => void) | undefined,
   label: 0,
 }));
-vi.mock("./backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("./backend")>()), isTauri: () => true }));
+vi.mock("./interface/backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("./interface/backend")>()), isTauri: () => true }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (cmd: string, args: unknown) => {
     native.calls.push({ cmd, args });

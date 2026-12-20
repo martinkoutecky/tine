@@ -6,7 +6,7 @@ pub const NATIVE_INTEGRATIONS_PLUGIN: &str = "native-integrations";
 #[cfg(feature = "ts")]
 mod command_types;
 #[cfg(feature = "ts")]
-pub use command_types::{render_ipc, CommandSig, EventSig};
+pub use command_types::{render_ipc, CommandSig, EventSig, ExtraType};
 
 pub mod config_problem;
 pub mod graph_change_wire;

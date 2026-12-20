@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner } from "../owned";
 import { admitRead, ensurePageLoaded, loadedPage } from "../document";
 import type { RefGroup } from "../types";

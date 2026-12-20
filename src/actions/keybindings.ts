@@ -30,7 +30,7 @@ import {
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
 import { customCssDisabled, setCustomCssDisabled, KNOBS, setKnob, styleKnobValues } from "../prefs/themes";
-import { isTauri } from "../backend";
+import { isTauri } from "../interface";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";

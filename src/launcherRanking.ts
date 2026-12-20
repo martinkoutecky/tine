@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import type { ObjectiveMatchClass, WindowEvents } from "./ipc.gen";
 import { writePreference, seedPreference, preferenceChangedElsewhere, preferenceRevision, preferenceReadCurrent } from "./prefs/state";
 import { pushToast } from "./toasts";

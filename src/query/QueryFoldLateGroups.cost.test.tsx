@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { selectBlock } from "../actions";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

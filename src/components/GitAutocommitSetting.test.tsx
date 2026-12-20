@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { GitAutocommitSetting } from "../prefs/view/GitAutocommitSetting";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { GitStatus, LastAttempt, SyncStatus } from "../ipc.gen";
 import { gitStatus, lastGitAttempt } from "../tests/gitStatus";
 import { setGraphMeta } from "../graphSession";

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
-import { loadBrowserCore } from "../browserCore";
+import { backend } from "../interface/backend";
+import { loadBrowserCore } from "../interface/browserCore";
 import { ContextMenu } from "../actions/ContextMenu";
 import { flushPage, resetStore, undo } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";

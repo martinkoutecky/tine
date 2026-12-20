@@ -5,7 +5,7 @@ import { initParser } from "../../render/parse";
 import { closeExportModal, openExportModal, openExportNodesModal } from "../../ui";
 import { resetStore } from "../../document";
 import { setDoc } from "../../document/model";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { clearTransientLayersForTest } from "../../actions/transientLayers";
 
 const { ready, uuid, nested } = vi.hoisted(() => ({ready:new Set<string>(), uuid:"12345678-1234-1234-1234-123456789abc",nested:"22345678-1234-1234-1234-123456789abc"}));

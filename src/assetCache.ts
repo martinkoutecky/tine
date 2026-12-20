@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { dbg } from "./debug";
 import { errorFamily, type ErrorFamily } from "./errorFamily";
 import { graphOwner } from "./owned";

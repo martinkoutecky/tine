@@ -5,7 +5,7 @@ import { allowLocalFileImages } from "../prefs/state";
 import { acquireLocalImageBlob } from "../assetCache";
 import { activateDeferredAnchor } from "./ExternalLink";
 import type { SpanDomAttrs } from "./spans";
-import { isQuickShareViewer } from "../publishedBackend";
+import { isQuickShareViewer } from "../interface";
 import { ShareMedia, shareHtml } from "../quickShare/ShareMedia";
 
 // Video-embed hosts (youtube/vimeo/loom/bilibili) that reject an embed when it

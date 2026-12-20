@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
 import { changed, pageChangeKey } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { adoptsPathRead } from "../names";
 import type { Route } from "./routeTypes";
 import type { PageRead, PageReadSource } from "../types";

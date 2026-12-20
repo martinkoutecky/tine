@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { LinkedReferences } from "../references/view/LinkedReferences";
 import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { resetReferenceSectionState } from "../references/referenceSectionState";

@@ -7,7 +7,7 @@ const env = vi.hoisted(() => ({
   get: vi.fn(),
   set: vi.fn(),
 }));
-vi.mock("../backend", () => ({ backend: () => ({
+vi.mock("../interface/backend", () => ({ backend: () => ({
   getAppString: env.get,
   setAppString: env.set,
   setUiLocale: async () => {},

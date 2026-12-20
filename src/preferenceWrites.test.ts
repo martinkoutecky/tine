@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { toasts, setToasts } from "./toasts";
 import { assetNameFormat, setAssetNameFormat, initAssetSettings } from "./prefs/assetSettings";
 import { launcherRankingEnabled, setLauncherRankingEnabled } from "./launcherRanking";

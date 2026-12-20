@@ -12,7 +12,7 @@ import { endEdit, startEditing } from "../editorController";
 import { closeContextMenu } from "../ui";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 let dispose: (() => void) | undefined;
 beforeAll(() => initParser());

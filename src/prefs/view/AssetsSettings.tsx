@@ -3,7 +3,7 @@ import { settings } from "./settingDefinitions";
 import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
-import { backend } from "../../backend";
+import { backend } from "../../interface";
 import { flushAll } from "../../document";
 import { captureBinding, graphScopedSignal, refuseStaleWrite } from "../../binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../../owned";

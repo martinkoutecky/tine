@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding } from "./binding";
 import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";

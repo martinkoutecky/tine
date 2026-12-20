@@ -9,7 +9,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); 
 
 async function tauriBackend() {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   return backend();
 }
 
@@ -100,7 +100,7 @@ it("exposes commands past the slow threshold to the UI until they settle (GH #33
     : Promise.resolve(null));
   const backend = await tauriBackend();
   await backend.startupGraphPath();
-  const { slowBackendState } = await import("./slowBackend");
+  const { slowBackendState } = await import("./interface/slowBackend");
   vi.useFakeTimers();
   const pending = backend.inspectGraphAccess("/g");
   expect(slowBackendState().count).toBe(0);
@@ -141,7 +141,7 @@ it("puts a failed command's text in the opt-in debug log only when debug logging
   });
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, addEventListener: () => {}, setInterval: () => 0 });
   vi.stubGlobal("navigator", { userAgent: "test" });
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   await expect(backend().startupGraphPath()).rejects.toThrow("missing-graph-binding");
   expect(invoke.mock.calls.some(([cmd]) => cmd === "debug_log")).toBe(false);
   const { initDebug } = await import("./debug");

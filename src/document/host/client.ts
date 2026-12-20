@@ -9,7 +9,7 @@
 //
 // Wired by `wiring.ts` (step 3b P2b): the only page persistence of the window.
 
-import type { AliasOpenRefusal } from "../../backendInterface";
+import type { AliasOpenRefusal } from "../../interface";
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";

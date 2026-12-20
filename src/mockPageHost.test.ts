@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PageMail } from "./ipc.gen";
-import { RetiredGraph, type MockGraphSession } from "./mockGraph";
-import { mockPageHost, type PageHostGraph } from "./mockPageHost";
+import { RetiredGraph, type MockGraphSession } from "./interface/mockGraph";
+import { mockPageHost, type PageHostGraph } from "./interface/mockPageHost";
 import type { PageDto } from "./types";
 import type { PageWire, ResolvedWire } from "./ipc.gen";
 import { wireBlockFixture } from "./tests/wireFixtures";

@@ -11,7 +11,7 @@ import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { Block, SurfaceContext } from '../render/BlockView';
 import { DatePicker } from '../components/DatePicker';
 import { QueryWorkspace, type QueryWorkspaceDependencies } from './QueryWorkspace';
-import { backend } from '../backend';
+import { backend } from '../interface/backend';
 import { closeDatePicker, datePicker } from '../ui';
 import { setToasts } from '../toasts';
 import type { BlockDto, QueryExecution } from '../types';

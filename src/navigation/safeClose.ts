@@ -158,4 +158,4 @@ export function createSafeCloseCoordinator(deps: SafeCloseDeps): SafeCloseCoordi
 }
 import { advanceRevision, readOwned, revisionOwner, writeOwned } from "../owned";
 import { dbg } from "../debug";
-import type { DiscardReason } from "../backend";
+import type { DiscardReason } from "../interface";

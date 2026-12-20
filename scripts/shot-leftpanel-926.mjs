@@ -29,7 +29,7 @@ try {
     await page.evaluate(async () => {
       const { openPage } = await import("/src/navigation/router.ts");
       const { seedFavorites } = await import("/src/favorites.ts");
-      const { backend } = await import("/src/backend.ts");
+      const { backend } = await import("/src/interface/index.ts");
       const { setToasts } = await import("/src/toasts.ts");
       const { setRecentPages, setLeftSidebarOpen } = await import("/src/ui.ts");
       setLeftSidebarOpen(true);

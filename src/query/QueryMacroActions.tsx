@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import { makeQueryRoute, open } from "../navigation";
 import { sourcePrintDialect, type ParsedQuery } from "./index";

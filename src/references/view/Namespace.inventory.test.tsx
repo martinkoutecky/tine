@@ -33,7 +33,7 @@ const backendMock = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../backend", () => ({ backend: () => backendMock }));
+vi.mock("../../interface/backend", () => ({ backend: () => backendMock }));
 
 import { NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, namespaceTreeFor } from "./Namespace";
 import type { NamespaceNode } from "../../names";

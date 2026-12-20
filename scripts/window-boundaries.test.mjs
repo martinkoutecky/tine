@@ -441,3 +441,29 @@ test("src/names is entered through its index only, by every import form", () => 
     "names-index-only: src/deep-type.ts -> src/names/selection.ts",
   ]);
 });
+
+test("src/interface is entered through its index only, and @tauri-apps/api/core stays inside interface/ipc.gen", () => {
+  const iface = {
+    "src/interface/index.ts": 'export { backend } from "./backend";\n',
+    "src/interface/backend.ts": 'import { invoke } from "@tauri-apps/api/core";\nexport const backend = () => invoke;\nexport type Backend = unknown;\n',
+    "src/interface/wasmBytes.ts": "export const base64ToBytes = () => new Uint8Array();\n",
+    "src/interface/mock.ts": "export const mock = 1;\n",
+    "src/ipc.gen.ts": 'export const k = () => import("@tauri-apps/api/core");\n',
+    "src/render/parse.ts": 'import { base64ToBytes } from "../interface/wasmBytes";\nexport const p = base64ToBytes;\n',
+    "src/consumer.ts": 'import { backend } from "./interface";\nexport const z = backend;\n',
+    "src/deep.test.ts": 'import { mock } from "./interface/mock";\nimport { invoke } from "@tauri-apps/api/core";\nexport const t = [mock, invoke];\n',
+  };
+  assert.deepEqual(violations(iface), []);
+  assert.deepEqual(violations({
+    ...iface,
+    "src/deep-type.ts": 'import type { Backend } from "./interface/backend";\nexport type B = Backend;\n',
+    "src/deep-mock.ts": 'export const lazy = () => import("./interface/mock");\n',
+    "src/deep-wasm.ts": 'import { base64ToBytes } from "./interface/wasmBytes";\nexport const w = base64ToBytes;\n',
+    "src/raw-invoke.ts": 'import { invoke } from "@tauri-apps/api/core";\nexport const run = invoke;\n',
+  }), [
+    "interface-index-only: src/deep-mock.ts -> src/interface/mock.ts",
+    "interface-index-only: src/deep-type.ts -> src/interface/backend.ts",
+    "interface-wasm-bytes-only: src/deep-wasm.ts -> src/interface/wasmBytes.ts",
+    "tauri-core-interface-only: src/raw-invoke.ts -> @tauri-apps/api/core",
+  ]);
+});

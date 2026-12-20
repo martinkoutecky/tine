@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";

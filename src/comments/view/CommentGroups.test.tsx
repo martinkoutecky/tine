@@ -9,7 +9,7 @@ import { commentChildOf } from "../commentChildren";
 import { groupCommentEntries } from "../commentGroups";
 import { editorIn } from "../../tests/editorDriver";
 import { startEditing } from "../../editorController";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { installKeybindings } from "../../actions/keybindings";
 import { editingId, endEdit } from "../../editorController";
 import { createComment } from "../commentActions";

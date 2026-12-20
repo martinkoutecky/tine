@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { Backend } from "../backend";
+import type { Backend } from "../interface/backend";
 import { closeSettings, openSettings } from "../ui";
 import { conflictPolicyAlwaysAsk, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 
@@ -13,8 +13,8 @@ const fake = vi.hoisted(() => ({
   quickShareList: vi.fn(async () => { throw { kind: "disabled" }; }),
 }));
 
-vi.mock("../backend", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../backend")>();
+vi.mock("../interface/backend", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../interface/backend")>();
   return { ...actual, backend: () => fake as unknown as Backend, isTauri: () => false };
 });
 

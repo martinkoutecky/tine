@@ -10,7 +10,7 @@ const native = vi.hoisted(() => ({
   openExternal: vi.fn(async () => {}),
   relaunch: vi.fn(async () => {}),
 }));
-vi.mock("../backend", () => ({
+vi.mock("../interface/backend", () => ({
   isTauri: () => true,
   backend: () => ({
     gpuEnv: async () => ({ packaged: false, flatpak: false, portable: false }),

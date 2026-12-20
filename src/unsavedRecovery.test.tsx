@@ -7,7 +7,7 @@
 // waits for publication in vain until a retry publishes.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { initParser } from "./render/parse";
 import { flushPage, loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";

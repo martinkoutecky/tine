@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ readAsset: vi.fn() }));
-vi.mock("./backend", () => ({ backend: () => mock }));
+vi.mock("./interface/backend", () => ({ backend: () => mock }));
 import { acquireAssetBlob, acquireIconAssetBlob, clearAssetBlobCache } from "./assetCache";
 
 // GH #346 review r2: an icon read (1 MiB limit) that starts first must not

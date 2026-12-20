@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageInventoryEntryWire } from "../ipc.gen";
 const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntryWire[] }));
-vi.mock("../backend", () => ({ backend: () => ({
+vi.mock("../interface/backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
   pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));

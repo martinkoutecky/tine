@@ -7,7 +7,7 @@ const files = {
 };
 
 const holder = vi.hoisted(() => ({ api: null as unknown }));
-vi.mock("./backend", () => ({ backend: () => holder.api }));
+vi.mock("./interface/backend", () => ({ backend: () => holder.api }));
 
 async function load(source: Record<string, string> = files) {
   await (await import("./render/parse")).initParser();

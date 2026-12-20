@@ -2,7 +2,7 @@
 // count shows an icon with the tooltip, never a bare " ·".
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { BlockDto, RefGroup } from "../types";
 import { ReferenceSection } from "../references/view/LinkedReferences";
 import { StaleReferenceCount } from "../references/view/StaleReferenceCount";

@@ -6,7 +6,7 @@ const backendMock = vi.hoisted(() => ({
   pageInventory: vi.fn(),
 }));
 
-vi.mock("./backend", () => ({ backend: () => backendMock }));
+vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
 const page = (name: string): PageEntry => ({
   name,

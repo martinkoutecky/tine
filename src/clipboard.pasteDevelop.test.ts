@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload, type ClipboardPayloadData } from "./document";
 import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, lookupOutlinePasteIds } from "./document";

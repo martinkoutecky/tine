@@ -16,7 +16,7 @@ import { graphConfig, graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames } from "../pageIndex";
 import { SidebarTitle } from "../render/SidebarTitle";
@@ -28,7 +28,7 @@ import { graphRowMenuActions } from "../components/graphRowMenu";
 import { favoriteCount } from "../favorites";
 import { registerTransientLayer, writeClipboardText } from "../actions";
 import { canRevealInFileManager } from "../nativeChrome";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { queryAllWindows } from "../windowRealm";
 

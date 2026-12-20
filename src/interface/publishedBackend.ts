@@ -2,14 +2,15 @@
  * Graph reads use the native wire adapters over one memory graph. The browser
  * owns publication identity, session state, assets and handoff policy.
  */
-import { filePref } from "./prefs";
-import type { Backend } from "./backendInterface";
+import { filePref } from "../prefs";
+import type { Backend } from "./backend";
 import { graphIdentity, graphReads } from "./graphForwards";
+import { QueryPrintRefusedError } from "./queryPrintRefusal";
 import type { GraphRead } from "./publishedGraphRpc";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
-import { setQuickSharePrefix } from "./publishedPermalink";
-import { readBounded } from "./publishedSnapshot";
-import { loadQuickShare } from "./quickShare/quickShare";
+import { setQuickSharePrefix } from "../publishedPermalink";
+import { readBounded } from "../publishedSnapshot";
+import { loadQuickShare } from "../quickShare/quickShare";
 
 /** `<meta name="tine-published" content="snapshot.json">` in the exported shell. */
 export const PUBLISHED_META_NAME = "tine-published";
@@ -60,34 +61,8 @@ export function loadPublishedGraph(url = publishedSnapshotUrl() ?? "snapshot.jso
 
 // ---- the backend --------------------------------------------------------------
 
-/** Methods declared optional on `Backend`; a published export leaves them
- *  absent so the browser fallbacks in `backend.ts` take over. */
-export const OPTIONAL_METHODS = new Set([
-  "pdfAssetSource", // Native asset IPC only; published PDFs use the browser byte loader.
-  "readExternalPdf", // Outside files require an explicit desktop host link open.
-  "ownerProtectionStatus",
-  "retryOwnerProtection",
-  // Device-local graph relocation/recovery has no namespace in a published site.
-  "orphanDrafts",
-  "recoverOrphanDrafts",
-  "deleteOldBackups",
-  // A publication renames no journal file, so Settings shows no migration panel.
-  "listJournalFilenameMigrations",
-  "applyJournalFilenameMigrations",
-  "loadDrafts",
-  "storeDraft",
-  "retireDraft",
-  // GH #181: external Tine links need the native URL handler; a published guide has none.
-  "tineLinks",
-  // CLI slice 2: only a native window answers its graph owner's flush requests.
-  "onOwnerFlushRequest",
-  "onOwnerPageRenamed",
-  "ownerFlushAnswer",
-  // GX4 S2/S4: change subscriptions. A snapshot never changes, so readers fall
-  // back to the publication key; refusing them blanked every query and board.
-  "registerUnlinkedReference",
-  "registerQuerySubscription",
-]);
+import { OPTIONAL_METHODS } from "./optionalMethods";
+export { OPTIONAL_METHODS } from "./optionalMethods";
 
 /** Build the browser publication backend. Its graph is opened once for all reads. */
 export function publishedBackend(load: () => Promise<{ name: string; read: GraphRead }> = loadPublishedGraph): Backend {
@@ -111,9 +86,14 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
   const graphRead: GraphRead = async (call, queryLocation) => (await load()).read(call, queryLocation);
 
   const loadNames = async () => {
-    const [{ initParser }, namesMod] = await Promise.all([import("./render/parse"), import("./names")]);
+    const [{ initParser }, namesMod] = await Promise.all([import("../render/parse"), import("../names")]);
     await initParser();
     return namesMod;
+  };
+
+  const writeClipboardText = async (text: string) => {
+    const { writeClipboardTextStrict } = await import("../actions");
+    await writeClipboardTextStrict(text);
   };
 
   const answered = {
@@ -160,14 +140,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       const url = (await loadNames()).publishedAssetUrl(name);
       if (url) await answered.openExternal(url);
     },
-    async writeText(text) {
-      const { writeClipboardTextStrict } = await import("./actions");
-      await writeClipboardTextStrict(text);
-    },
-    async writeRich(text) {
-      const { writeClipboardTextStrict } = await import("./actions");
-      await writeClipboardTextStrict(text);
-    },
+    writeText: writeClipboardText,
+    writeRich: writeClipboardText,
     async confirm(message, _options) {
       return window.confirm(message);
     },
@@ -288,7 +262,6 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return false;
     },
     async printQuery(): ReturnType<Backend["printQuery"]> {
-      const { QueryPrintRefusedError } = await import("./backend");
       throw new QueryPrintRefusedError("not_applicable", null);
     },
     async takeIdentifierMigrationNotice() {

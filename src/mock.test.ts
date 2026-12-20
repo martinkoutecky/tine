@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { mockBackend, mockRefusalMessage } from "./mock";
-import { mockFileTimes, mockGraphFiles } from "./mockGraph";
+import { mockBackend, mockRefusalMessage } from "./interface/mock";
+import { mockFileTimes, mockGraphFiles } from "./interface/mockGraph";
 import type { PageMail } from "./ipc.gen";
 import type { PageDto } from "./types";
 

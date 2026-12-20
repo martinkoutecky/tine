@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { bindingOwner, readOwned, serializeDurable, writeOwned, type Owned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";

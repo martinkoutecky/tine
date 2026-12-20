@@ -7,7 +7,7 @@ import { editingId, editingOwner, endEdit } from "../editorController";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { applySidebarSession, setRightSidebar, rightSidebarOpen } from "../ui";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "./parse";

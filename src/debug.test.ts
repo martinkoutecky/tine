@@ -9,7 +9,7 @@ const debugLog = vi.fn(async () => {});
 const watcherLatencyRecent = vi.fn(async () => [{ seq: 1, reconcile_ms: 7 }]);
 let previousExitUnclean = false;
 let debugEnabled = false;
-vi.mock("./backend", () => ({
+vi.mock("./interface/backend", () => ({
   backend: () => ({ diagnosticFrontendEvent, debugLog, watcherLatencyRecent, debugInfo: async () => ({ enabled: debugEnabled, path: "/log", previousExitUnclean }) }),
 }));
 const pushToast = vi.fn();

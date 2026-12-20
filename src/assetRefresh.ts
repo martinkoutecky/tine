@@ -11,7 +11,7 @@ import { isPdfTarget, mediaMime } from "./media";
 // The focus listener installs lazily on first use.
 
 import { batch } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { captureBinding } from "./binding";
 import { invalidateAsset, refreshAsset, refreshIconAssets } from "./assetCache";
 import { ownedWhen, readOwnedResource } from "./owned";

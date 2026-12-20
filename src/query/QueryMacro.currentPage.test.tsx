@@ -6,7 +6,7 @@ import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
@@ -22,7 +22,7 @@ import { journalTitle } from "../journal";
 import { closeQueryExport, queryExportRequest } from "../ui";
 import { OpeningText } from "../render/OpeningText";
 import { AstBody } from "../render/body";
-import { PublishedQueryLimitError } from "../publishedGraphRpc";
+import { PublishedQueryLimitError } from "../interface/publishedGraphRpc";
 
 // GH #301 (approved): a query whose text explicitly carries `<% current page %>`
 // binds that marker to the FOCUSED pane's route page and re-runs when that page

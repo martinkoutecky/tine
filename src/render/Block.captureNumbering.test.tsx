@@ -3,7 +3,7 @@ import { mountCapture } from "../tests/captureApp";
 import { parserReady } from "./parse";
 import initWasm from "./wasm/lsdoc_wasm.js";
 import { WASM_B64 } from "./wasm/lsdoc_wasm_bytes";
-import { base64ToBytes } from "./wasmBytes";
+import { base64ToBytes } from "../interface/wasmBytes";
 
 vi.mock("./parse", async (original) => ({
   ...await original<typeof import("./parse")>(),

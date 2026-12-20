@@ -5,7 +5,7 @@
 // fake of the native host (one file); the backend is stubbed. Synthetic content.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { render } from "solid-js/web";
-import { backend, type Backend } from "../backend";
+import { backend, type Backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, pageByName, resetStore, setRaw } from "../document";
 import { doc } from "../document/model";

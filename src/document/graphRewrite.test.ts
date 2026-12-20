@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { doc, setDoc } from "./model";
 import { deletePage, resetStore } from "./workingSet";
 import { activatePageInstance } from "./instance";

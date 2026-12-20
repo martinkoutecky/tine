@@ -8,8 +8,8 @@
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEffect, createRoot, on } from "solid-js";
-import { backend } from "../../backend";
-import { refreshReadsInFlight, trackRefreshRead } from "../../refreshReads";
+import { backend } from "../../interface/backend";
+import { refreshReadsInFlight, trackRefreshRead } from "../../interface/refreshReads";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { loadRoutedPage } from "../workingSet";

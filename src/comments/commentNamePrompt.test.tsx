@@ -11,7 +11,7 @@ import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { CommentNamePrompt } from "./view/CommentNamePrompt";
 import { CommentComposer } from "./view/CommentParts";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { openSelectedComment } from "./commentActions";
 import { commentAuthorName, resetCommentAuthorNameForTests } from "./commentIdentity";
 import { probeGraphGit, resetCommentNamePromptForTests, shouldAskCommentName, initCommentNamePrompt } from "./commentNamePrompt";

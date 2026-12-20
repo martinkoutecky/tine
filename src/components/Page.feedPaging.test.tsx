@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { extendFeedForScroll } from "../document";

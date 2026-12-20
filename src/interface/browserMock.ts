@@ -2,18 +2,19 @@
  * import, only outside Tauri and outside a published export, and only in a
  * build that carries it (the dev server, the tests and `npm run build:mock`).
  * The desktop production bundle contains neither the mock nor the core. */
-import type { Backend } from "./backendInterface";
+import type { Backend } from "./backend";
+import { OPTIONAL_METHODS } from "./optionalMethods";
 
-/** Backend members the browser mock leaves absent: optional native-only
- * surfaces, so the browser fallbacks in `backend.ts` take over, and a
- * capability's surface (journal filename migration) is not shown. */
-export const MOCK_ABSENT_METHODS = new Set([
-  "orphanDrafts", "recoverOrphanDrafts", "tineLinks", "ownerProtectionStatus", "retryOwnerProtection",
-  "registerUnlinkedReference", "registerQuerySubscription", "pdfAssetSource", "readExternalPdf",
-  "onOwnerFlushRequest", "onOwnerPageRenamed", "ownerFlushAnswer", "onGraphChangedBulk", "onGraphWatchStatus",
-  "onGraphRescanComplete", "rescanGraphNow", "deleteOldBackups", "diagnosticTimingEvent",
-  "listJournalFilenameMigrations", "applyJournalFilenameMigrations",
+/** Additional optional desktop hooks the browser mock omits beyond the shared native-only set. */
+const MOCK_EXTRA_ABSENT_METHODS = new Set([
+  "onGraphChangedBulk", "onGraphWatchStatus", "onGraphRescanComplete",
+  "rescanGraphNow", "diagnosticTimingEvent",
 ]);
+
+/** Whether the browser mock leaves `property` absent so client fallbacks take over. */
+export function isMockAbsentMethod(name: string): boolean {
+  return OPTIONAL_METHODS.has(name) || MOCK_EXTRA_ABSENT_METHODS.has(name);
+}
 
 /** Whether this build carries the browser mock: a compile-time answer, so a
  * production build drops the mock's import and everything behind it. */
@@ -47,7 +48,7 @@ export function browserMockBackend(): Backend {
     get(target, property) {
       if (typeof property !== "string") return undefined;
       if (property in target) return target[property];
-      if (property === "then" || MOCK_ABSENT_METHODS.has(property)) return undefined;
+      if (property === "then" || isMockAbsentMethod(property)) return undefined;
       const ready = loaded();
       if (ready) return ready[property];
       // The one synchronous member: the mock binds one graph for its lifetime.
@@ -60,16 +61,16 @@ export function browserMockBackend(): Backend {
       return Reflect.defineProperty(target, property, { value, writable: true, enumerable: true, configurable: true });
     },
     has(target, property) {
-      return typeof property === "string" && !MOCK_ABSENT_METHODS.has(property) ? true : property in target;
+      return typeof property === "string" && !isMockAbsentMethod(property) ? true : property in target;
     },
     ownKeys(target) {
       const ready = loaded();
-      const keys = ready ? Object.keys(ready).filter(key => !MOCK_ABSENT_METHODS.has(key)) : [];
+      const keys = ready ? Object.keys(ready).filter(key => !isMockAbsentMethod(key)) : [];
       return [...new Set([...keys, ...Reflect.ownKeys(target)])];
     },
     getOwnPropertyDescriptor(target, property) {
       const own = Reflect.getOwnPropertyDescriptor(target, property);
-      if (own || typeof property !== "string" || MOCK_ABSENT_METHODS.has(property)) return own;
+      if (own || typeof property !== "string" || isMockAbsentMethod(property)) return own;
       const ready = loaded();
       return ready && property in ready
         ? { value: ready[property], writable: true, enumerable: true, configurable: true }

@@ -15,7 +15,7 @@ import { msg } from "../i18n";
 import { createSignal } from "solid-js";
 import Lenis from "lenis";
 import { filePref } from "./index";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { readOwned, ownedWhen } from "../owned";
 import { pushToast } from "../toasts";

@@ -12,7 +12,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); invoke.mockReset(); 
 async function setup() {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockResolvedValue(null);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const displayed = await import("./seen/displayed");
   const owned = await import("./owned");
   const b = backend();

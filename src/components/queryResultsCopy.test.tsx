@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
 import { openQueryResultsCopy, uniqueResultRoots } from "../query/queryResultsCopy";
 import { bumpGraphEpoch } from "../graphSession";

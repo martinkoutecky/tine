@@ -17,7 +17,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";

@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { createMemo, createRoot, createSignal } from "solid-js";
 import { type GraphConfig, type GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { pushToast } from "./toasts";
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, advanceRevision, currentRevision, serializeDurable } from "./owned";

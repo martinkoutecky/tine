@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
-import { loadBrowserCore } from "../browserCore";
+import { backend } from "../interface/backend";
+import { loadBrowserCore } from "../interface/browserCore";
 import { Block } from "../render/BlockView";
 import { appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
 import { appendToSelectedJournalDay } from "../document/edits/capture";

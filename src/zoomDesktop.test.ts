@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const nativeZoom = vi.fn(() => Promise.resolve());
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom: nativeZoom }), Webview: class {} }));
-vi.mock("./backend", async original => ({ ...(await original<object>()), isTauri: () => true }));
+vi.mock("./interface/backend", async original => ({ ...(await original<object>()), isTauri: () => true }));
 vi.mock("./platform", () => ({ platformKind: () => Promise.resolve("linux") }));
 
 const { applyAndroidInterfaceZoom, applyZoom, zoomIn, zoomReset } = await import("./prefs/zoom");

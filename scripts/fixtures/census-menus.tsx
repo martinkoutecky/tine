@@ -1,7 +1,7 @@
 // Real menu/reference components with bounded, read-only browser data.
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../src/backend";
+import { backend } from "../../src/interface";
 import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { ContextMenu } from "../../src/actions/ContextMenu";

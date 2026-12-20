@@ -1,9 +1,9 @@
 // Test support for publishedBackend.guard.og.test.ts: the method classes §5 pins.
 // They live outside production because only the guard reads them.
 import { onTestFinished } from "vitest";
-import { loadBrowserCore } from "./browserCore";
-import type { GraphRead } from "./publishedGraphRpc";
-import { OPTIONAL_METHODS, publishedBackend } from "./publishedBackend";
+import { loadBrowserCore } from "./interface/browserCore";
+import type { GraphRead } from "./interface/publishedGraphRpc";
+import { OPTIONAL_METHODS, publishedBackend } from "./interface/publishedBackend";
 
 /** Exercise the publication adapter with the vendored core and synthetic files. */
 export function testPublishedBackend(files: Record<string, string>, name = "Publication", options?: unknown) {

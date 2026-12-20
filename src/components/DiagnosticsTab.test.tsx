@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as reload from "../reloadOnFocus";
 import { DIAGNOSTIC_PREVIEW_LIMIT, DiagnosticsTab, diagnosticReportPreview } from "../prefs/view/DiagnosticsTab";
 import { refreshEverything, setRefreshEverything } from "../changeKeys";

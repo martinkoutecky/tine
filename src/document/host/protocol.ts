@@ -1,5 +1,5 @@
 // Window facade over the page host's commands, and its page-mail event.
-import type { Backend } from "../../backendInterface";
+import type { Backend } from "../../interface";
 import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):

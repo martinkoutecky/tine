@@ -10,7 +10,7 @@ import "../../src/styles/settingsControls.css";
 import "../../src/styles/query.css";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../../src/backend";
+import { backend } from "../../src/interface";
 import { QueryBuilder, type BuilderSession } from "../../src/query/ui";
 import { taskFilter } from "../../src/query/queryBuilder";
 

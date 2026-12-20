@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
 import { initParser } from "./parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

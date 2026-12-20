@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { doc, setDoc } from "./document/model";
 import { ensurePageLoaded, forgetPage, loadSingle, reloadPage, resetStore } from "./document/workingSet";
 import { facetsOf, seededFacetCount } from "./render/facets";

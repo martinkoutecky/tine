@@ -5,12 +5,12 @@ import { switchGraph, createNewGraph, loadGraphPath } from "../graph";
 import { graphMeta, startupOpenFailure, setStartupOpenFailure } from "../graphSession";
 import { writeClipboardText, registerTransientLayer } from "../actions";
 import { pushToast } from "../toasts";
-import { isTauri } from "../backend";
+import { isTauri } from "../interface";
 import { WindowControls } from "./WindowChrome";
 import { osDrawsWindowControls } from "../nativeChrome";
 import { queryAllWindows } from "../windowRealm";
 import { platformKind } from "../platform";
-import { readOr } from "../resourceRead";
+import { readOr } from "../interface";
 import { CloneGraphDialog } from "./CloneGraphDialog";
 import { APP_IOS_DISPLAY_NAME } from "../appIdentity";
 

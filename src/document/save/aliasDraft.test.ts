@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { isConflicted, loadFeed, pageByName, resetStore, setRaw } from "../index";
 import { doc } from "../model";
 import { initParser } from "../../render/parse";

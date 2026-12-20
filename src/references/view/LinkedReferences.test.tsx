@@ -2,7 +2,7 @@ import { fromRow } from "../../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import type { BacklinkFilterContext, BlockDto, Format, RefGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";

@@ -8,7 +8,7 @@ it("pins metadata and every binary range to the original graph binding", async (
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(async (cmd: string) => cmd === "stat_asset" ? { length: 34_000_000, version: "snapshot" }
     : cmd === "read_asset_range" ? new Uint8Array([7, 8]).buffer : null);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const source = await backend().pdfAssetSource!("sub/book.pdf", 268_435_456, 17);
   expect(source.length).toBe(34_000_000);
   expect(await source.read(5, 7)).toEqual(new Uint8Array([7, 8]));
@@ -22,7 +22,7 @@ it("pins metadata and every binary range to the original graph binding", async (
 it("pins an explicit outside-PDF binary read to its captured binding", async () => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockResolvedValue(new Uint8Array([37, 80, 68, 70, 45]).buffer);
-  const { backend } = await import("./backend");
+  const { backend } = await import("./interface/backend");
   const url = "file:///tmp/outside%20paper.pdf";
   expect(await backend().readExternalPdf!(url, 17, "link")).toEqual(new Uint8Array([37, 80, 68, 70, 45]));
   expect(invoke).toHaveBeenCalledWith("read_external_pdf", { url, purpose: "link", bindingGeneration: 17 });

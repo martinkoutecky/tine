@@ -6,7 +6,7 @@ import { msg } from "../i18n";
 // for graphs you trust, since a synced/imported note isn't self-authored.
 
 import { createSignal } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { filePref, readFileBool } from "./index";
 import { loadPreference, writePreference } from "./preferenceWrites";
 

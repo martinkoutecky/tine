@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { flushAll, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";

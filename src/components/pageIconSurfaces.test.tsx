@@ -2,7 +2,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import "../graph";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { initParser } from "../render/parse";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle, reloadPage } from "../document/workingSet";

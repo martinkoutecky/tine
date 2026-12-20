@@ -5,7 +5,7 @@ import { msg, t } from "../i18n";
 // report from another device, naming every path that differs (master 749bfb2b1).
 // The report lists file paths, never file contents; nothing is uploaded.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { writeClipboardText } from "../actions";
 import { reportUiFailure } from "../uiFailure";
 import { dbg } from "../debug";

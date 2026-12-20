@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensurePagePropertyOnKeyPage, flushPage, pageByName, readPageProperty, resetStore } from "..";
 import { setDoc } from "../model";
 import { loadSingle } from "../workingSet";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { bindTestHost, submittedPages } from "../host/wiring.test.support";
 
 afterEach(() => { vi.restoreAllMocks(); resetStore(); });

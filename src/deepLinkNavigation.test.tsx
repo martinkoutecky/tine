@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { openTineLink } from "./navigation/deepLinkNavigation";
 import type { LinkTarget } from "./ipc.gen";
 import { copyTineLink } from "./actions/blockLinkCopy";
@@ -20,8 +20,8 @@ import { setToasts, toasts } from "./toasts";
 import { invalidateBinding } from "./binding";
 import { resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./navigation/panes";
 import { current as currentRouter } from "./navigation";
-import { openMockGraph } from "./mockGraph";
-import { graphReads } from "./graphForwards";
+import { openMockGraph } from "./interface/mockGraph";
+import { graphReads } from "./interface/graphForwards";
 const id = "11111111-1111-4111-8111-111111111111";
 const root = "/fixture";
 const linkTarget = (fields: Partial<LinkTarget> = {}): LinkTarget => ({

@@ -7,7 +7,7 @@ import { msg } from "../i18n";
  * an idempotent disposer and drains again after subscription (cold/warm race). */
 import { ownedWhen, readOwned, writeOwned, readOwnedResource } from "../owned";
 import { filePref, readFileString } from "../prefs";
-import { backend, isTauri } from "../backend";
+import { backend, isTauri } from "../interface";
 import { captureBinding, stillBound } from "../binding";
 import { loadGraphPath } from "../graph";
 import { graphMeta } from "../graphSession";

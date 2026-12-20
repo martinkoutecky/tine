@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Backend } from "./backend";
+import type { Backend } from "./interface/backend";
 
 // Compiled by tsc, never called: L-1 must reject an omitted cap at the TS door.
 function readAssetTypeContract(api: Backend) {
@@ -38,12 +38,10 @@ describe("read_asset size boundary (L-1)", () => {
       'async readAsset(name: IpcPayload<"read_asset">["name"], maxBytes: IpcPayload<"read_asset">["maxBytes"]): Promise<Uint8Array> ' +
       '{ return new Uint8Array(await this.call("read_asset", { name, maxBytes })); }',
     );
-    for (const path of ["src/backendInterface.ts", "src/backend.ts"]) {
-      expect(source(path), RULE).not.toMatch(/\breadAsset\s*\(/);
-    }
+    expect(source("src/interface/backend.ts"), RULE).not.toMatch(/\breadAsset\s*\(/);
     for (const [path, check] of [
-      ["src/mock.ts", "byteLength > maxBytes"],
-      ["src/publishedBackend.ts", "readBounded(response, maxBytes,"],
+      ["src/interface/mock.ts", "byteLength > maxBytes"],
+      ["src/interface/publishedBackend.ts", "readBounded(response, maxBytes,"],
     ]) {
       const methods = source(path).match(/async readAsset\(name, maxBytes\) \{[\s\S]*?\n    \},/g);
       expect(methods, RULE).toHaveLength(1);

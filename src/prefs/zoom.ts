@@ -11,7 +11,7 @@ import { msg } from "../i18n";
 //
 import { createSignal } from "solid-js";
 import { Webview, getCurrentWebview } from "@tauri-apps/api/webview";
-import { isTauri } from "../backend";
+import { isTauri } from "../interface";
 import { platformKind } from "../platform";
 import { pushToast } from "../toasts";
 import { onEachWindow, requestFrame } from "../windowRealm";

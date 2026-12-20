@@ -1,5 +1,5 @@
 import { onCleanup } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { pageByName, node as docNode, formatForBlock, trackAssetWrite } from "../document";
 import { assetEditorIsCurrent, captureAssetEditor, importCaptureToOrigin, reportStaleAsset, type AssetEditorToken } from "../assetLanding";
 import { bindingCurrent } from "../binding";

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { blockProperty, node, pageByName } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { endEdit, startEditing } from "../editorController";

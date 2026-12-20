@@ -1,7 +1,7 @@
 import { fromRow } from "../../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../../backend";
+import { backend } from "../../interface/backend";
 import { clearClipboardPayload } from "../../document";
 import * as cut from "../../actions/cut";
 import { deleteBlock, node, resetStore } from "../../document";

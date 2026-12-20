@@ -4,7 +4,7 @@
 // last edit; then the graphs' git threads commit what is pending (D-20261101-GB)
 // and, when they sync automatically, push. Coming back, automatic sync runs a
 // cycle. Desktop sends nothing: it commits on the cadence and at quit.
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { dbg } from "./debug";
 import { ownedWhen, writeOwned } from "./owned";
 

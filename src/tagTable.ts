@@ -1,10 +1,10 @@
 /** A shown tag table fetches groups; its toggle reads native membership only. */
 import { createEffect, type Accessor } from "solid-js";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { graphOwner, latestOwner, readOwned } from "./owned";
 import { referenceKey, referenceRevision } from "./references";
 import type { RefGroup } from "./types";
-import { readOr } from "./resourceRead";
+import { readOr } from "./interface";
 import { changed } from "./changeKeys";
 import { createGraphResource } from "./graphResource";
 

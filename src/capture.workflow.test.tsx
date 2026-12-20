@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import type { GraphConfigChange, GraphMeta } from "./ipc.gen";
 import { cycleMarkerSmart } from "./text/repeat";
 import { setWorkflow, workflow } from "./ui";

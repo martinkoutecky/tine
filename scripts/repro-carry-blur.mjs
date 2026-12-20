@@ -72,7 +72,7 @@ try {
     await page.evaluate(async ([k, text]) => {
       // The classic editor this repro observes (CodeMirror is the default).
       (await import("/src/editor/cm6Setting.ts")).setCm6EditorEnabled(false);
-      const { backend } = await import("/src/backend.ts");
+      const { backend } = await import("/src/interface/index.ts");
       const api = backend();
       const submit = api.pageSubmit.bind(api);
       globalThis.__cbSubmits = [];

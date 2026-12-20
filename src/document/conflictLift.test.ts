@@ -7,7 +7,7 @@
 // entry point (applyGraphChange) must leave a host-held page to that mail.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExternalChangeUiHandler, isConflicted, pageByName, resetStore, setRaw } from "./index";
 import { doc } from "./model";

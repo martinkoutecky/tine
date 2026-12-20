@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish } from "../i18n";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { bumpGraphEpoch } from "../graphSession";
 import { flushChangeKeys, setRefreshEverything } from "../changeKeys";

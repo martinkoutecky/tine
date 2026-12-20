@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { initParser } from "./parse";
 import { resetStore } from "../document";

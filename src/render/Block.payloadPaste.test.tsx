@@ -2,7 +2,7 @@ import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { startEditing } from "../editorController";

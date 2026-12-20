@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore, setRaw, isDirty } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { installBackgroundFlush } from "./backgroundFlush";

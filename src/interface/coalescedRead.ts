@@ -1,4 +1,4 @@
-import type { Owner } from "./owned";
+import type { Owner } from "../owned";
 
 /** Start a read immediately when idle. While it runs, retain only the newest
  * queued read; superseded callers settle with undefined. This bounds work to

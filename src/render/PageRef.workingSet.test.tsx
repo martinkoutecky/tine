@@ -2,7 +2,7 @@ import { fromRow, writtenDestination } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { batch, For } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../document";
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";

@@ -22,7 +22,7 @@ import {
 } from "./QueryWorkspace";
 import { bumpGraphEpoch, pageInventoryRev } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
 import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../navigation/panes";

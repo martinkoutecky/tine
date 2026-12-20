@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { journalFeedCause, recordFeedReason } from "./journalFeedDiagnostic";
 
 it.each([

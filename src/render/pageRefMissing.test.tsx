@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { installPageIndex, resetPageIndex, refreshPageIndex } from "../pageIndex";
 import { bumpPageInventoryRev } from "../graphSession";
 import type { Served } from "../types";

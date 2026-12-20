@@ -15,7 +15,7 @@ afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });
 it("GH #824: the Reference previews switch sits beside the hover delay, is searchable and writes :ui/enable-tooltip?", async () => {
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const { Settings } = await import("../prefs/view/Settings");
   const ui = await import("../ui");
   const previews = await import("../prefs/hoverPreviewSettings");
@@ -64,7 +64,7 @@ it("GH #824: the Reference previews switch sits beside the hover delay, is searc
 
 it("GH #824: a refused config write restores the switch and says so", async () => {
   vi.resetModules();
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const previews = await import("../prefs/hoverPreviewSettings");
   const { setGraphMeta } = await import("../graphSession");
   const { toasts, setToasts } = await import("../toasts");
@@ -83,7 +83,7 @@ it("GH #824: a refused config write restores the switch and says so", async () =
 it("GH #824: a refused change in Chinese Settings shows no English preference label", async () => {
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  const { backend } = await import("../backend");
+  const { backend } = await import("../interface/backend");
   const { Settings } = await import("../prefs/view/Settings");
   const { Toasts } = await import("./Toasts");
   const { setActiveLocale } = await import("../i18n");

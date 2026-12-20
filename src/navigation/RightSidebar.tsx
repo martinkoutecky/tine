@@ -23,7 +23,7 @@ import { removePageTargetAcrossPanes } from "./panes";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, onHostPageReady, blockRef, blockPositionRef, node as docNode } from "../document";
 import { AliasGroupHeader, LinkedReferences, TaggedPages, UnlinkedReferences } from "../references";
 import { PageTypingTarget } from "../components/Page";

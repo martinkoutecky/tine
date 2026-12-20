@@ -8,7 +8,7 @@
 // the literal path: setRaw -> flushPage -> the host's pageSubmit, answered as
 // page mail after the repaint (STEP3 §4).
 import { afterEach, beforeAll, beforeEach, expect, it, vi, type MockInstance } from "vitest";
-import { backend, type Backend } from "../../backend";
+import { backend, type Backend } from "../../interface/backend";
 import { initParser } from "../../render/parse";
 import { setToasts, toasts } from "../../toasts";
 import { setGraphMeta } from "../../graphSession";

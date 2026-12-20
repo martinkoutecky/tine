@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { setToasts, toasts } from "./toasts";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore } from "./document";
 import { graphMeta, setGraphMeta, setJournalTemplate } from "./graphSession";
 

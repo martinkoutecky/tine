@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { loadRoutedPage } from "./document/workingSet";

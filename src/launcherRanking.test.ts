@@ -12,7 +12,7 @@ import {
   type LauncherRankable,
 } from "./launcherRanking";
 
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 
 const item = (id: string, adaptiveClass: LauncherRankable["adaptiveClass"]): LauncherRankable => ({
   adaptiveIdentity: id,

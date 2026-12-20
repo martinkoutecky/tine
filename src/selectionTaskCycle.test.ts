@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { flushAll, redo, resetStore, undo } from "./document";
 import { cycleSelectionTasks, moveSelection, selectBlock, selectedIds } from "./actions";
 import { doc } from "./document/model";

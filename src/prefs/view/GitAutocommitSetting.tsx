@@ -2,7 +2,7 @@ import { settings } from "./settingDefinitions";
 import { settingDescription } from "./settingsField";
 import { For, Show, createRenderEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../../i18n";
-import { backend, type GitAutocommitStatus } from "../../backend";
+import { backend, type GitAutocommitStatus } from "../../interface";
 import type { Policy } from "../../ipc.gen";
 import { graphMeta } from "../../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../../owned";

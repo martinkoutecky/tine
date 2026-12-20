@@ -2,7 +2,7 @@ import { editorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { startEditing } from "../editorController";
 import { initParser } from "./parse";
 import { resetStore } from "../document";

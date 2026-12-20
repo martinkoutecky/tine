@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "../prefs";
-import { backend, type InstalledPluginRecord } from "../backend";
+import { backend, type InstalledPluginRecord } from "../interface";
 import { setRaw, node as docNode } from "../document";
 import { pushToast } from "../toasts";
 import { msg, rawText, render } from "../i18n";

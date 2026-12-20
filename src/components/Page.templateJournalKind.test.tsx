@@ -8,7 +8,7 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { loadFeed, pageByName, resetStore } from "../document";
 import { loadRoutedPage } from "../document/workingSet";
 import { createPage } from "../document/host/wiring";

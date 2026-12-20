@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { doc } from "../document/model";
 import { loadFeed, pageByName, resetStore, undo } from "../document";

@@ -1,6 +1,6 @@
 import { fromRow } from "./names";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { backend } from "./backend";
+import { backend } from "./interface/backend";
 import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
 import { buildPersistedSession, restoreSession } from "./navigation/session";

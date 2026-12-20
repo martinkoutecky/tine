@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import type { ConflictObject, DiffRow } from "../ipc.gen";
 
 // Master 61ea6600c, ported in meaning: the in-page review sits at the top of

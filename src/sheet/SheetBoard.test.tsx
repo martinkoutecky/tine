@@ -16,7 +16,7 @@ import { setToasts, toasts } from "../toasts";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
 import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { RefGroup } from "../types";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 import { installKeybindings } from "../actions/keybindings";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";

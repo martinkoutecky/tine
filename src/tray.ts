@@ -7,7 +7,7 @@ import { msg } from "./i18n";
 // the persist-then-apply step. Absent on mobile: the native `tray_apply` reports
 // `supported: false` there and the Settings section renders nothing.
 import { filePref } from "./prefs";
-import { backend } from "./backend";
+import { backend } from "./interface";
 import { pushToast } from "./toasts";
 import type { TrayStatus } from "./ipc.gen";
 

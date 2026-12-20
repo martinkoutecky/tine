@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readBounded, validateSnapshot } from "./publishedSnapshot";
 import { testPublishedBackend } from "./publishedBackend.methods.test.support";
 import { parsePublishedPermalinkHash, publishedPermalinkHash } from "./publishedPermalink";
-import type { GraphReply, GraphRequest } from "./publishedGraphRpc";
+import type { GraphReply, GraphRequest } from "./interface/publishedGraphRpc";
 
 const files = {
   "pages/Public.md": "alias:: Alias\n\n- TODO one\n",
@@ -13,7 +13,7 @@ const uuid = "11111111-1111-4111-8111-111111111111";
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([false, true])("reports silent worker loss while opening (Web Locks: %s)", async (webLocks) => {
-  const { openPublishedGraphWorker } = await import("./publishedGraphWorker");
+  const { openPublishedGraphWorker } = await import("./interface/publishedGraphWorker");
   const postMessage = vi.fn();
   const terminate = vi.fn();
   vi.stubGlobal("Worker", class { postMessage = postMessage; terminate = terminate; });
@@ -55,7 +55,7 @@ it("transfers one snapshot, pairs overlapping reads with their answers and drain
   const fetch = vi.fn(async () => Response.json(snapshot));
   vi.stubGlobal("fetch", fetch);
   vi.resetModules();
-  const { loadPublishedGraph } = await import("./publishedBackend");
+  const { loadPublishedGraph } = await import("./interface/publishedBackend");
   const [opened, same] = await Promise.all([loadPublishedGraph(), loadPublishedGraph()]);
   const worker = TestWorker.instance;
   try {
@@ -128,11 +128,11 @@ it("requires source text in a generation-2 document", () => {
 });
 
 it("admits up to 256 distinct live query locations per opened share", async () => {
-  await (await import("./browserCore")).loadBrowserCore();
+  await (await import("./interface/browserCore")).loadBrowserCore();
   const worker = { onmessage: undefined as ((event: { data: GraphRequest }) => Promise<void>) | undefined,
     postMessage: vi.fn<(reply: GraphReply) => void>(), crypto: globalThis.crypto, performance: globalThis.performance };
   vi.stubGlobal("self", worker);
-  await import("./publishedGraph.worker");
+  await import("./interface/publishedGraph.worker");
   let id = 0;
   const request = async (message: Omit<GraphRequest, "id"> & { queryLocation?: string }) => {
     await worker.onmessage!({ data: { ...message, id: ++id } as GraphRequest });
@@ -225,7 +225,7 @@ it("honours the caller's byte cap on an asset, by declared length and by streame
 
 it("refuses an oversized snapshot document before parsing it", async () => {
   vi.resetModules();
-  const { loadPublishedGraph } = await import("./publishedBackend");
+  const { loadPublishedGraph } = await import("./interface/publishedBackend");
   vi.stubGlobal("fetch", vi.fn(async () => respond(new TextEncoder().encode("{}"), { headers: { "content-length": String(1 << 30) } })));
   await expect(loadPublishedGraph("snapshot.json")).rejects.toThrow(/larger than/);
 });

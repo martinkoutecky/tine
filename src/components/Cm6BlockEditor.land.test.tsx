@@ -11,7 +11,7 @@ import { editorIn } from "../tests/editorDriver";
 import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
 import { installKeybindings } from "../actions/keybindings";
 import * as clipboard from "../actions/clipboard";
-import { backend } from "../backend";
+import { backend } from "../interface/backend";
 
 let dispose: (() => void) | undefined;
 beforeEach(() => {

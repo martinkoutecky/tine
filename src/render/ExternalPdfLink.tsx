@@ -1,4 +1,4 @@
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { withFileConsent } from "../fileConsent";
 import { t } from "../i18n";
 import { bindingOwner } from "../owned";

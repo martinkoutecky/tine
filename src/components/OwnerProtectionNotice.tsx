@@ -1,5 +1,5 @@
 import { Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
-import { backend } from "../backend";
+import { backend } from "../interface";
 import { graphMeta, graphEpoch } from "../graphSession";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { writeClipboardText } from "../actions";

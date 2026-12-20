@@ -28,7 +28,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   emit: async () => { if (emitHold) await emitHold; },
 }));
 
-const { backend } = await import("../backend");
+const { backend } = await import("../interface/backend");
 const { activeLocale } = await import("./index");
 const { setUiLanguage, startUiLanguage, uiLanguagePreference } = await import("./preference");
 
