@@ -93,7 +93,7 @@ impl Graph {
     fn settle(&self, cache: Option<&mut Arc<Pages>>, memo: &mut Memo, path: &Path) -> bool {
         match self.authority_in(memo, path) {
             Authority::Disk => return false,
-            Authority::Owner(key, bytes, saved) => {
+            Authority::Owner(key, bytes) => {
                 let at = self.root.join(self.held.spellings().spelling(&key));
                 if at != path {
                     self.retire_row(cache.map(Arc::make_mut), path, true);
@@ -103,7 +103,7 @@ impl Graph {
                         return false;
                     } else {
                         let pages = Arc::make_mut(cache);
-                        match self.owned_row(&key, &bytes, saved.as_deref()) {
+                        match self.owned_row(&key, &bytes, None) {
                             Some(row) => self.put_row(pages, row),
                             None => {
                                 self.retire_row(Some(pages), path, true);
@@ -175,18 +175,21 @@ impl Graph {
             rev,
             anchored: self.derived.vcs_anchored.read().unwrap().contains(&path),
         });
-        let saved = row.as_ref().map(|(_, doc)| Arc::clone(doc));
         self.transition(&[path], || {
             let mut keys = self.held.keys.write().unwrap();
             if keys.contains_key(&key) {
                 return false;
             }
             if let (Some((entry, doc)), Some(disk)) = (row, disk) {
-                let claim = (entry, doc, disk);
-                self.held.claims.lock().unwrap().insert(key.clone(), claim);
+                self.held.references.lock().unwrap().insert(
+                    key.clone(),
+                    HeldDocument {
+                        doc,
+                        claim: Some((entry, disk)),
+                    },
+                );
             }
-            keys.insert(key, current.map(|bytes| Some((bytes, saved))))
-                .is_none()
+            keys.insert(key, current.map(Some)).is_none()
         });
     }
 
@@ -208,7 +211,7 @@ impl Graph {
             if self.held.keys.write().unwrap().remove(key).is_none() {
                 return false;
             }
-            self.held.claims.lock().unwrap().remove(key);
+            self.held.references.lock().unwrap().remove(key);
             let withheld = self.held.withheld.lock().unwrap().remove(key);
             reread.push(path.clone());
             reread.extend(withheld.into_iter().flatten());
@@ -226,7 +229,7 @@ impl Graph {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
                 .map(|(key, _)| key)
                 .collect();
-            self.held.claims.lock().unwrap().clear();
+            self.held.references.lock().unwrap().clear();
             let spellings = std::mem::take(&mut *self.held.spellings.write().unwrap());
             reread.extend(
                 keys.iter()
@@ -276,54 +279,41 @@ impl Graph {
         // Bytes the installed row was already derived from change nothing
         // but the index (an owner's observation of its own save).
         let mut row = None;
-        let mut claim = self.held.claims.lock().unwrap().remove(key);
+        let mut claim = self
+            .held
+            .references
+            .lock()
+            .unwrap()
+            .get_mut(key)
+            .and_then(|held| {
+                let (entry, disk) = held.claim.take()?;
+                Some((entry, Arc::clone(&held.doc), disk))
+            });
         if self.cache_built() && self.cached_rev(&path) != rev {
             row = bytes
                 .as_deref()
                 .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
         }
         let mut guard = self.derived.cache.write().unwrap();
-        let unchanged = self.derived.disk_revs.read().unwrap().get(&path).cloned() == rev;
-        let Some(prev) = self.held.indexed_of(key) else {
-            return Err(());
-        };
-        let saved = bytes.as_deref().and_then(|bytes| {
-            if let Some(cache) = guard.as_ref() {
-                if unchanged {
-                    return self
-                        .cached_page_index_for_path(cache, &path)
-                        .and_then(|slot| cache.get(slot))
-                        .map(|(_, doc)| Arc::clone(doc));
-                }
-                if row.is_none() {
-                    row = self.claimed_row(key, bytes, doc, claim.take());
-                }
-                row.as_ref().map(|(_, doc, _)| Arc::clone(doc))
-            } else {
-                doc.map(|saved| Arc::new(saved.clone()))
-                    .or_else(|| {
-                        claim
-                            .take()
-                            .filter(|(_, _, disk)| rev.as_ref() == Some(&disk.rev))
-                            .map(|(_, doc, _)| doc)
-                    })
-                    .or_else(|| match prev {
-                        Some(Some((prev, saved))) if prev.as_ref() == bytes => saved,
-                        _ => None,
-                    })
-            }
-        });
         {
             let mut keys = self.held.keys.write().unwrap();
             let Some(indexed) = keys.get_mut(key) else {
                 return Err(());
             };
-            *indexed = Some(bytes.clone().map(|bytes| (bytes, saved)));
+            *indexed = Some(bytes.clone());
         }
+        let unchanged = self.derived.disk_revs.read().unwrap().get(&path).cloned() == rev;
         if !unchanged || guard.is_none() {
             let before = self.cache_gen.load(Ordering::Acquire);
             let mut renamed = true;
             if let Some(cache) = guard.as_mut() {
+                // Derived before the lock unless the installed row changed
+                // since (the writer excludes that; this keeps it exact).
+                if row.is_none() {
+                    row = bytes
+                        .as_deref()
+                        .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
+                }
                 match row.take() {
                     Some(row) => {
                         let pages = Arc::make_mut(cache);
@@ -333,6 +323,7 @@ impl Graph {
                             .is_some_and(|(old, _)| {
                                 old.kind == row.0.kind && old.name == row.0.name
                             });
+                        self.held.remember(key, &row.1);
                         self.put_row(pages, row);
                     }
                     // The owner's absence: settled like a transition.
@@ -340,6 +331,16 @@ impl Graph {
                         self.settle(Some(cache), &mut Memo::default(), &path);
                     }
                 }
+            } else if let Some(saved) = doc {
+                let saved = Arc::new(saved.clone());
+                self.held.remember(key, &saved);
+                self.derived
+                    .cold_moves
+                    .lock()
+                    .unwrap()
+                    .ids
+                    .pending
+                    .insert(path.clone(), saved);
             }
             self.move_generation(guard.is_none(), &[&path]);
             // The memos list the page's earlier name: still valid only when
@@ -351,5 +352,17 @@ impl Graph {
         drop(guard);
         self.recent_writes.lock().unwrap().remove(&path);
         Ok(bytes.and_then(|bytes| self.owned_entry(key, &bytes)))
+    }
+}
+
+impl HeldPages {
+    fn remember(&self, key: &str, doc: &Arc<Document>) {
+        self.references.lock().unwrap().insert(
+            key.to_owned(),
+            HeldDocument {
+                doc: Arc::clone(doc),
+                claim: None,
+            },
+        );
     }
 }

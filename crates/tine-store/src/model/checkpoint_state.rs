@@ -99,6 +99,50 @@ pub(crate) struct GraphState<P> {
     derived: DerivedState,
 }
 
+impl GraphState<PagesOut> {
+    /// Off the writer. A restart regenerates positional keys for every page.
+    /// Only answers whose sources keep their keys may cross that boundary.
+    pub(crate) fn prepare_launch_memos(&mut self) {
+        let derived = &mut self.derived;
+        if derived.query_memo.is_none() && derived.derived_cache.is_none() {
+            return;
+        }
+        let mut changed = HashSet::new();
+        for (entry, doc) in self.pages.0.iter() {
+            let mut moved = false;
+            tine_core::projection::visit_doc_runtime_ids(
+                &doc.roots,
+                entry.rel_path_str(),
+                |block, id| {
+                    moved |= block.uuid
+                        != &*id
+                            .hyphenated()
+                            .encode_lower(&mut uuid::Uuid::encode_buffer());
+                },
+            );
+            if moved {
+                changed.insert(tine_core::refs::page_key(&entry.name));
+            }
+        }
+        if changed.is_empty() {
+            return;
+        }
+        if let Some(memo) = &mut derived.query_memo {
+            memo.exclude_sources(&changed);
+        }
+        if let Some(DerivedCacheState(cache)) = &mut derived.derived_cache {
+            cache.results.retain(|_, (answer, _)| {
+                !answer
+                    .groups
+                    .iter()
+                    .any(|g| changed.contains(&tine_core::refs::page_key(&g.page)))
+            });
+            cache.lru.retain(|key| cache.results.contains_key(key));
+            cache.bytes = cache.results.values().map(|(_, bytes)| bytes).sum();
+        }
+    }
+}
+
 impl GraphState<PagesIn> {
     /// A launch diff can retire a missing file only if its old path occurs in
     /// the checkpoint's baseline. Never serve rows the diff cannot observe.

@@ -93,6 +93,14 @@ struct MemoParts {
 /// work happens when it is serialized, off the store writer).
 pub(crate) struct MemoState(Memo);
 
+impl MemoState {
+    pub(crate) fn exclude_sources(&mut self, changed: &HashSet<String>) {
+        self.0
+            .entries
+            .retain(|_, entry| entry.pages.is_disjoint(changed));
+    }
+}
+
 impl QueryMemo {
     /// This memo as it stands, or `None` when nothing was ever memoized.
     pub(crate) fn checkpoint_capture(&self) -> Option<MemoState> {

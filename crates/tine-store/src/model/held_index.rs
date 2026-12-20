@@ -63,7 +63,7 @@ impl Graph {
                 None => Source::Disk,
                 Some(None) => Source::HeldUnindexed,
                 Some(Some(None)) => Source::HeldAbsent,
-                Some(Some(Some((bytes, _)))) => Source::Held(bytes),
+                Some(Some(Some(bytes))) => Source::Held(bytes),
             },
         }
     }

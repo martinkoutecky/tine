@@ -291,6 +291,11 @@ impl Live {
             fs::create_dir_all(graph.join(path).parent().unwrap()).unwrap();
             fs::write(graph.join(path), body).unwrap();
         }
+        Self::resume(dir, checkpoint, watch)
+    }
+
+    fn resume(dir: tempfile::TempDir, checkpoint: bool, watch: crate::WatchMode) -> Self {
+        let graph = dir.path().join("graph");
         let app = dir.path().join("app");
         fs::create_dir_all(&app).unwrap();
         // The root in a non-canonical spelling (as Windows temp dirs come):
@@ -304,7 +309,9 @@ impl Live {
         };
         let store = Arc::new(Store::open(&given, options).unwrap().0);
         // A loaded index: what it holds afterwards was published to it.
-        store.whole_graph_reconciled().unwrap();
+        if !graph.join(".tine-test-pause-load").exists() {
+            store.whole_graph_reconciled().unwrap();
+        }
         let root = store.graph.root.clone();
         let (sender, mail) = mpsc::channel();
         let kinds = Kinds::default();
@@ -2717,3 +2724,6 @@ fn the_host_read_returns_the_held_buffer_not_the_file() {
 
 #[path = "landing.rs"]
 mod landing;
+
+#[path = "rebuild_tests.rs"]
+mod rebuild_tests;

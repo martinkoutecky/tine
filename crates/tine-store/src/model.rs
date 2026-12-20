@@ -41,8 +41,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant,
 };
 use page_parse::{
-    carry_saved_runtime_ids, identify_old_blocks, isolate_page_parse, page_dto, parse_page_content,
-    prime_projections,
+    carry_saved_runtime_ids, identify_old_blocks, isolate_page_parse, keep_ids, page_dto,
+    parse_page_content, prime_projections,
 };
 
 use crate::path_identity::canonical_existing_path;
@@ -3423,11 +3423,7 @@ impl Graph {
 
     fn dto_of(&self, entry: &PageEntry, abs: &Path, content: &str) -> PageDto {
         let mut doc = parse_doc(abs, content);
-        self.with_cached(abs, |row| {
-            if let Some((_, indexed)) = row.filter(|(_, indexed)| **indexed == doc) {
-                carry_saved_runtime_ids(&mut doc.roots, &indexed.roots);
-            }
-        });
+        self.kept_row(abs, &mut doc);
         assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(abs, content);
@@ -4551,9 +4547,7 @@ impl Graph {
                 #[cfg(feature = "test-faults")]
                 crate::cost_counters::old_source_parse();
                 let (mut old, opts) = parse_doc_with_opts(path, source);
-                let cached = self
-                    .with_cached(path, |row| row.map(|(_, cached)| Arc::clone(cached)))
-                    .flatten();
+                let cached = self.kept_doc(path);
                 identify_old_blocks(
                     &mut old,
                     path.strip_prefix(&self.root).ok().and_then(Path::to_str),

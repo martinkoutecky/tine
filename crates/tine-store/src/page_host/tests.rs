@@ -1131,6 +1131,11 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                 {
                     continue;
                 }
+                if relative == "crates/tine-store/src/legacy_graph_writer_guard_tests.rs"
+                    && line.trim() == r#""crates/tine-store/src/page_host/rebuild_tests.rs","#
+                {
+                    continue;
+                }
                 assert!(
                     !line.contains("page_state") && !line.contains("page_host"),
                     "production consumer: {relative}: {line}"

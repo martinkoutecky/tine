@@ -125,6 +125,12 @@ pub(super) fn isolate_page_parse(
     }
 }
 
+pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) {
+    if let Some(reference) = reference.filter(|d| **d == *parsed) {
+        carry_saved_runtime_ids(&mut parsed.roots, &reference.roots);
+    }
+}
+
 /// A committed DTO save publishes parsed content with the live identities of
 /// blocks that survived serialization. Header promotion has already changed
 /// the saved tree, so corresponding nodes have the same structural position.
