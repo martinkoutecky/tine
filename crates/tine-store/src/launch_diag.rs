@@ -272,7 +272,7 @@ struct SaveStats {
 }
 
 /// Timing of one `OneChange::commit`, finished by `DiagRecorder::save`.
-pub(crate) struct SaveTiming {
+pub struct SaveTiming {
     began: Instant,
     publication_wait: Duration,
     writer_wait: Duration,
@@ -280,7 +280,8 @@ pub(crate) struct SaveTiming {
 }
 
 impl SaveTiming {
-    pub(crate) fn start(steps: usize) -> Self {
+    /// Start timing a commit of `steps` steps.
+    pub fn start(steps: usize) -> Self {
         Self {
             began: Instant::now(),
             publication_wait: Duration::ZERO,
@@ -290,12 +291,12 @@ impl SaveTiming {
     }
 
     /// Call right after waiting for earlier reference publication.
-    pub(crate) fn publication_waited(&mut self) {
+    pub fn publication_waited(&mut self) {
         self.publication_wait = self.began.elapsed();
     }
 
     /// Call right after acquiring the writer lock.
-    pub(crate) fn writer_acquired(&mut self) {
+    pub fn writer_acquired(&mut self) {
         self.writer_wait = self.began.elapsed().saturating_sub(self.publication_wait);
     }
 }

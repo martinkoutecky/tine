@@ -105,7 +105,7 @@ impl<'a> crate::host_seam::HostStore<'a> {
 impl Writing<'_> {
     /// Sort `files` by their name bytes in O(n log n), then look up each
     /// path lock. The returned handles borrow this section.
-    pub(crate) fn pages(&self, files: &[FileId]) -> PageLocks<'_> {
+    pub fn pages(&self, files: &[FileId]) -> PageLocks<'_> {
         let graph = &self.store.graph;
         let mut files: Vec<&FileId> = files.iter().collect();
         files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
@@ -119,8 +119,8 @@ impl Writing<'_> {
     }
 
     /// Start a landing: the model's position now decides later whether the
-    /// publication still has to move the generation. O(1).
-    pub(crate) fn landing(&self) -> Landing<'_> {
+    /// publication still has to advance the snapshot. O(1).
+    pub fn landing(&self) -> Landing<'_> {
         Landing::start(self.store)
     }
 
@@ -155,11 +155,6 @@ impl Writing<'_> {
         &self.store.watch
     }
 
-    /// Whether this is a section of `store`. O(1).
-    pub(crate) fn is_of(&self, store: &Store) -> bool {
-        std::ptr::eq(self.store, store)
-    }
-
     /// The graph revision naming everything this section did so far.
     pub fn rev(&self) -> GraphRev {
         self.publish_retired();
@@ -179,25 +174,27 @@ impl Writing<'_> {
 }
 
 /// Page locks named inside a write section, in the store's one order.
-pub(crate) struct PageLocks<'w> {
+pub struct PageLocks<'w> {
     locks: Vec<Arc<Mutex<()>>>,
     section: PhantomData<&'w ()>,
 }
 
 impl PageLocks<'_> {
     /// Wait for every lock, in order. Panics on a poisoned lock.
-    pub(crate) fn lock(&self) -> Vec<MutexGuard<'_, ()>> {
-        self.locks.iter().map(|lock| lock.lock().unwrap()).collect()
+    pub fn lock(&self) -> impl Sized + '_ {
+        self.locks
+            .iter()
+            .map(|lock| lock.lock().unwrap())
+            .collect::<Vec<_>>()
     }
 
     /// Wait for every lock in order, trying every 10 ms until `deadline`.
     /// If a lock is busy at the deadline, release the acquired locks and
     /// return `None`.
-    pub(crate) fn lock_by(&self, deadline: Instant) -> Option<Vec<MutexGuard<'_, ()>>> {
-        self.locks
-            .iter()
+    pub fn lock_by(&self, deadline: Instant) -> Option<impl Sized + '_> {
+        (self.locks.iter())
             .map(|lock| lock_by(lock, deadline))
-            .collect()
+            .collect::<Option<Vec<_>>>()
     }
 }
 

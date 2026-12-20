@@ -95,3 +95,7 @@ required-features = ["test-faults"]
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
+
+[[test]]
+name = "write_door_guard"
+path = "tests/write_door_guard.rs"

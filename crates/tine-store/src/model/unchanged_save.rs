@@ -65,7 +65,7 @@ pub(super) fn parser_unwind<T>(prepare: impl FnOnce() -> io::Result<T>) -> io::R
 
 /// The bytes a page whose content is `candidate` at `path` (`owner` is its
 /// graph-relative path, giving its blocks a fresh read's runtime ids) would
-/// publish if loaded and saved with no edit, or that save's refusal: the
+/// publish if read and saved with no edit, or that save's refusal: the
 /// content firewalls of [`guarded_save`] (a VCS-marker refusal is
 /// `PermissionDenied`, as the save's read-only refusals are) around
 /// [`save_content`], whose preparation (runtime ids, projections, the page
@@ -79,7 +79,7 @@ pub(super) fn parser_unwind<T>(prepare: impl FnOnce() -> io::Result<T>) -> io::R
 /// of what it rendered (Markdown layout retention's fallback and header
 /// promotion render and parse again); per-block projections. Everything
 /// [`save_content`] does.
-pub(crate) fn unchanged_save(
+pub fn unchanged_save(
     path: &Path,
     owner: Option<&str>,
     candidate: &str,

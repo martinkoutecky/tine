@@ -634,7 +634,7 @@ fn durable_transition_inventory_names_crash_proofs() {
         (
             "crates/tine-store/src/transaction.rs",
             "fn undo<'b>",
-            "FaultPoint::AbortAfterUndoWithdraw",
+            "AbortAfterUndoWithdraw",
         ),
         (
             "crates/tine-store/src/restore.rs",

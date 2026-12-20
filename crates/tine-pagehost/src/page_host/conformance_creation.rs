@@ -1,7 +1,6 @@
 //! L8-02's extra production refusal: independently witnessed physical owners,
 //! a saveFail successor, and unchanged buffers, drafts and graph files.
 use super::*;
-use tine_store::WriteEngine;
 
 impl<F: ConformanceIo> Driver<F> {
     pub(super) fn creating_owner_predicate(&self) -> Option<String> {
@@ -31,7 +30,8 @@ impl<F: ConformanceIo> Driver<F> {
             .order
             .partner(&job.page)
             .map(|key| tine_names::FileId::from(format!("pages/{key}")));
-        let result = match store.host_seam().check_creating_owner(
+        let result = match tine_store::check_creating_owner(
+            &store,
             &page,
             job.bytes.as_deref(),
             None,

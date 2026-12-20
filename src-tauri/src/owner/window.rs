@@ -50,9 +50,10 @@ impl CurrentPageRequests {
         store: &tine_store::Store,
         send: impl FnOnce(u64, String) -> Result<(), tauri::Error>,
     ) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let graph_id = store.ensure_link_identity().map_err(|cause| {
-            tine_owner::verbs::internal(super::debug_log, Diag::WriteFailed, cause)
-        })?;
+        let graph_id =
+            tine_store::link_identity::ensure_link_identity(&store).map_err(|cause| {
+                tine_owner::verbs::internal(super::debug_log, Diag::WriteFailed, cause)
+            })?;
         let id = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = mpsc::sync_channel(1);
         self.0.lock().unwrap().insert(id, answer);
@@ -234,7 +235,7 @@ mod current_page_tests {
         assert!(error.message.contains("Couldn't save graph link identity"));
         assert!(!temp.path().join("logseq/tine-graph-id").exists());
         assert!(requests.0.lock().unwrap().is_empty());
-        let identity = store.ensure_link_identity().unwrap();
+        let identity = tine_store::link_identity::ensure_link_identity(&store).unwrap();
         let payload = requests
             .ask_current_page(&store, |id, graph_id| {
                 assert_eq!(graph_id, identity);

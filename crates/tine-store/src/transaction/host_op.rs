@@ -58,7 +58,7 @@ pub struct HostOp {
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external
     /// editor changed a page or `config.edn` since the plan). In memory only.
-    pub(crate) view: Option<(crate::GraphRev, Arc<tine_config::Config>)>,
+    pub(crate) view: crate::host_seam::HostView,
     /// What the planner knows of each page it serialized (`PagePlan::plan`
     /// of a `save_page` step), in `pages` order. The host never reads it:
     /// a writer that checks what its bytes mean takes it before `apply`
@@ -70,14 +70,12 @@ pub struct HostOp {
 impl HostOp {
     /// Snapshot of the view and effective config that planned this operation.
     pub fn view(&self) -> crate::host_seam::HostView {
-        crate::host_seam::HostView(self.view.clone())
+        self.view.clone()
     }
 
     /// Advance this operation's expected graph revision after a spelling step.
     pub fn advance_view(&mut self, rev: crate::GraphRev) {
-        if let Some((view, _)) = &mut self.view {
-            *view = rev;
-        }
+        self.view.advance(rev);
     }
 
     /// Planned creation preconditions for `page`, if any.

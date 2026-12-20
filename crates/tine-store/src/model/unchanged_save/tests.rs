@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::test_host_writer::HostWriter;
-use crate::transaction::WriteEngine;
 use crate::{EditKind, SaveBase, Store};
 use tine_names::PageId;
 use tine_text::doc::{page_parse_calls, serialization_calls};
@@ -151,9 +150,7 @@ fn real_refusal(rel: &str, old: &[u8]) -> Option<Refused> {
     let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
     let id = PageId::from(good.as_str());
     let doc = store.page(&id).unwrap().doc;
-    let out = store
-        .host_seam()
-        .serialize_host_input(&id.file(), &doc, Some(old));
+    let out = crate::serialize_host_input(&store, &id.file(), &doc, Some(old));
     store.close();
     let _ = fs::remove_dir_all(&dir);
     match out {

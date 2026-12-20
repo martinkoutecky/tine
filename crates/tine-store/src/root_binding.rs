@@ -42,6 +42,15 @@ impl BoundDirectory {
         }
     }
 
+    /// An approved external assets folder, vouched for by the graph root's witness.
+    pub(crate) fn assets(root: PathBuf, binding: Arc<RootBinding>) -> Self {
+        Self {
+            root,
+            binding,
+            label: "approved assets root",
+        }
+    }
+
     /// Bind the root identity witness for host physical writes.
     pub fn binding(&self) -> &RootBinding {
         &self.binding

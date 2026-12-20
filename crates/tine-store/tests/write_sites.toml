@@ -73,7 +73,7 @@ note = "Takes a WriteTarget. Store::create_graph derives the seed directory from
 mutations = "fs::create_dir_all=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "remove_graph_file"
 domain = "primitive"
 guard = ""
@@ -83,7 +83,7 @@ note = "Takes a WriteTarget. Transaction undo checks its resolved trash path. As
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "remove_graph_dir"
 domain = "primitive"
 guard = ""
@@ -615,7 +615,7 @@ mutations = ".sync_all=1"
 
 [[site]]
 file = "crates/tine-store/src/link_identity.rs"
-fn = "Store::ensure_link_identity"
+fn = "ensure_link_identity"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
@@ -644,8 +644,8 @@ note = "Withdraw conflict copy uses ensure_write_target with the root witness an
 mutations = ".create_folder_of=1, directory_durability::sync_directory_entry=1, move_file_noreplace=2"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
-fn = "Graph::withdraw_file_to_conflict_if_matching_file"
+file = "crates/tine-store/src/write_door.rs"
+fn = "Door::withdraw_matching_file"
 domain = "graph"
 guard = "crates/tine-store/src/model.rs#Graph::withdraw_file_to_conflict_if"
 test = "crates/tine-store/tests/transaction.rs#third_party_write_during_a_stream_create_undo_stays_live"
@@ -654,7 +654,17 @@ note = "Withdraw conflict copy uses the shared root witness and bounded durable 
 mutations = ".withdraw_file_to_conflict_if=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/write_door.rs"
+fn = "Door::create_folder_of"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Write door forwarding wrapper over Graph::create_folder_of; takes a checked WriteTarget."
+mutations = ".create_folder_of=1"
+
+[[site]]
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "atomic_copy_file_new"
 domain = "primitive"
 guard = ""
@@ -664,7 +674,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "PreparedWrite::prepare=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "atomic_copy_new"
 domain = "primitive"
 guard = ""
@@ -674,7 +684,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "PreparedWrite::prepare=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "atomic_write"
 domain = "primitive"
 guard = ""
@@ -684,7 +694,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "atomic_file::atomic_write=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "atomic_write_new"
 domain = "primitive"
 guard = ""
@@ -694,7 +704,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "atomic_file::atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "replace_if"
 domain = "primitive"
 guard = ""
@@ -704,7 +714,7 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".publish_if=1, PreparedWrite::prepare=1, atomic_file::sync_target_directory=1"
 
 [[site]]
-file = "crates/tine-store/src/model.rs"
+file = "crates/tine-store/src/model/write_rules.rs"
 fn = "move_file_noreplace"
 domain = "primitive"
 guard = ""
@@ -1141,7 +1151,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = ".publish=1, directory_durability::sync_directory_entry=1, fs::remove_file=1, model::remove_graph_file=1, remove_graph_file=1"
+mutations = ".publish=1, directory_durability::sync_directory_entry=1, fs::remove_file=1, remove_graph_file=2"
 
 [[site]]
 file = "crates/tine-store/src/transaction.rs"
@@ -1161,7 +1171,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = "atomic_file::atomic_write=1, move_file_noreplace=1, sync_move_dirs=1"
+mutations = "atomic_file::atomic_write=1, atomic_write_new=1, move_file_noreplace=1, sync_move_dirs=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction.rs"
@@ -1227,7 +1237,7 @@ mutations = ".create_folder_of=1, move_file_noreplace=3, sync_move_dirs=3"
 file = "crates/tine-store/src/transaction/move_file.rs"
 fn = "PagePlan::complete_case_move"
 domain = "graph"
-guard = "crates/tine-store/src/model/write_target.rs#Store::own_target"
+guard = "crates/tine-store/src/write_door.rs#Door::own_target"
 test = "crates/tine-store/src/transaction/move_file.rs#a_launch_keeps_a_temporary_entry_in_trash_when_its_name_is_taken"
 oracle = false
 note = "GS1 launch completion, under the store writer before any host page is registered: a temporary entry moves no-replace to its destination only when no listed entry spells that name (exactly or folded), then is published synchronously; otherwise it moves no-replace into page trash. Every target is checked first; nothing is overwritten."
@@ -1235,13 +1245,13 @@ mutations = ".create_folder_of=1, .publish=1, move_file_noreplace=2, sync_move_d
 
 [[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
-fn = "Writing::complete_case_moves"
+fn = "complete_case_moves"
 domain = "graph"
-guard = "crates/tine-store/src/model/write_target.rs#Store::own_target"
+guard = "crates/tine-store/src/write_door.rs#Door::own_target"
 test = "crates/tine-store/src/transaction/move_file.rs#a_launch_finishes_a_case_move_left_at_its_temporary_entry"
 oracle = false
 note = "GS1: removes only empty folders under logseq/.tine-respell after launch completion (remove_dir refuses a non-empty folder), each checked as a write target."
-mutations = "model::remove_graph_dir=1"
+mutations = "remove_graph_dir=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
@@ -2253,13 +2263,3 @@ test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_insid
 oracle = false
 note = "Takes a WriteTarget and creates its folder under the bound that target was checked under, with the graph's root witness. Target policy belongs to the check that made the target."
 mutations = "directory_durability::create_dir_all_durable=1"
-
-[[site]]
-file = "crates/tine-store/src/model/write_target.rs"
-fn = "Store::create_folder_of"
-domain = "primitive"
-guard = ""
-test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_inside_its_bound"
-oracle = false
-note = "Forwards the write engine's WriteTarget to Graph::create_folder_of."
-mutations = ".create_folder_of=1"

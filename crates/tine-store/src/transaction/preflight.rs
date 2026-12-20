@@ -7,38 +7,29 @@ impl<'a> PagePlan<'a> {
     pub(super) fn path(&self, file: &FileId) -> Result<WriteTarget, Why> {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::save_path_resolution();
-        let path = self
-            .store
-            .path_for_os_handoff(file, false)
-            .map_err(|error| match error {
-                StoreError::InvalidTarget(message) => Why::Refused(Refusal::InvalidTarget(message)),
-                StoreError::Io(error)
-                    if crate::model::is_trash_rel(file.as_str())
-                        && error.kind() == io::ErrorKind::NotADirectory =>
-                {
-                    let target = self.store.graph.root.join(file.as_str());
-                    failed_trash_dir(error.into(), target.parent().unwrap_or(&target))
-                }
-                StoreError::Io(error) => Why::Failed(error.into()),
-                other => Why::Refused(Refusal::InvalidTarget(format!("{other:?}"))),
-            })?;
-        self.store
-            .write_target(file, &path)
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::InvalidInput => {
-                    Why::Refused(Refusal::InvalidTarget(error.to_string()))
-                }
-                // Uninspectable now (REG-WIN-WRITE-TARGET-TRANSIENT): a failure, not outside.
-                _ => Why::Failed(error.into()),
-            })
+        self.door().target(file).map_err(|error| match error {
+            StoreError::InvalidTarget(message) => Why::Refused(Refusal::InvalidTarget(message)),
+            StoreError::Io(error)
+                if crate::write_door::is_trash_rel(file.as_str())
+                    && error.kind() == io::ErrorKind::NotADirectory =>
+            {
+                let target = self.door().path(file.as_str());
+                failed_trash_dir(error.into(), target.parent().unwrap_or(&target))
+            }
+            StoreError::Io(error) => Why::Failed(error.into()),
+            other => Why::Refused(Refusal::InvalidTarget(format!("{other:?}"))),
+        })
     }
 
     pub(super) fn preflight_names(
         &self,
         section: &Writing<'_>,
     ) -> Result<Vec<FileId>, (usize, Why)> {
-        debug_assert!(section.is_of(self.store), "another store's write section");
-        if self.store.is_closed() {
+        debug_assert!(
+            std::ptr::eq(section.store(), self.store),
+            "another store's write section"
+        );
+        if self.door().is_closed() {
             return Err((0, Why::Refused(Refusal::Closed)));
         }
         if let Some(TxOutcome::NotCommitted { why, .. }) = self
@@ -81,7 +72,10 @@ impl<'a> PagePlan<'a> {
         &mut self,
         section: &Writing<'_>,
     ) -> Result<Vec<Prepared>, (usize, Why)> {
-        debug_assert!(section.is_of(self.store), "another store's write section");
+        debug_assert!(
+            std::ptr::eq(section.store(), self.store),
+            "another store's write section"
+        );
         let mut allocated = HashSet::new();
         let mut prepared = Vec::new();
         let mut titles = validation::TitleIndexes::default();
@@ -224,9 +218,9 @@ impl<'a> PagePlan<'a> {
                     }
                     SaveBase::CreateNew => None,
                 };
-                let path = self.path(&file)?;
+                let _ = self.path(&file)?;
                 let (new, parsed) = self.serialize_page_at(
-                    &path,
+                    &file,
                     doc,
                     old.as_deref(),
                     *markers == Markers::Resolve,
@@ -237,7 +231,7 @@ impl<'a> PagePlan<'a> {
                     old,
                     new: Some(new),
                     opaque_rev: None,
-                    parsed: Some((path.into_path(), parsed)),
+                    parsed: Some(parsed),
                 })
             }
             Step::Create { file, content } => {
@@ -248,7 +242,7 @@ impl<'a> PagePlan<'a> {
                 self.path(file)?;
                 self.raw_create_slot(file)?;
                 if file.as_str() == "logseq/config.edn" {
-                    validate_config_content(self.store, content)?;
+                    validate_config_content(self.door(), content)?;
                 }
                 if self.page(file) {
                     validate_page_content(&file, content)?;
@@ -286,7 +280,7 @@ impl<'a> PagePlan<'a> {
                     .map_err(|_| Why::Refused(Refusal::InvalidTarget(first.clone())))?;
                 if *area == Area::Trash
                     || (*area == Area::Meta
-                        && (crate::model::is_trash_rel(file.as_str())
+                        && (crate::write_door::is_trash_rel(file.as_str())
                             || file.as_str().contains("/.tine-")))
                 {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
@@ -346,7 +340,7 @@ impl<'a> PagePlan<'a> {
                 }
                 let old = self.stage(file, expected)?;
                 if file.as_str() == "logseq/config.edn" {
-                    validate_config_bytes(self.store, bytes)?;
+                    validate_config_bytes(self.door(), bytes)?;
                 }
                 Ok(Prepared {
                     src: file.clone(),
@@ -565,7 +559,7 @@ impl PagePlan<'_> {
     /// Every page save, whatever its base: Guide-ephemeral, page target and
     /// nesting depth.
     pub(crate) fn page_save_target(&self, file: &FileId, doc: &PageDto) -> Result<(), Why> {
-        page_save_target(doc, || self.page(file), file)
+        crate::write_door::page_save_target(doc, || self.page(file), file)
     }
 
     /// Create-only: a `CreateNew` save, and the page host's open of a path
@@ -582,112 +576,106 @@ impl PagePlan<'_> {
     }
 }
 
-impl crate::host_seam::HostStore<'_> {
-    /// Check whether creating `page` with `bytes` collides with an existing owner.
-    /// Returns `Ok(Some(occupant))` for a journal-proposal claimant, `Ok(None)` when free,
-    /// or `Err(Why)` (including `Refusal::Twin` / `Refusal::UnreadableOwner`) for page claims.
-    pub fn check_creating_owner(
-        &self,
-        page: &PageId,
-        bytes: Option<&[u8]>,
-        proposal: Option<&crate::host_seam::DayProposal>,
-        name: Option<Option<&str>>,
-        source: Option<&FileId>,
-    ) -> Result<Option<String>, Why> {
-        if let Some(proposal) = proposal {
-            use crate::store::page_read::{DayDepth, DayPath};
-            let fail = |e: io::Error| Why::Failed(e.into());
-            return match self.0.journal_day_path(proposal.day, DayDepth::Read) {
-                Ok(DayPath::Proposed(path)) if path == proposal.path && path == *page => Ok(None),
-                Ok(DayPath::File(path)) if path != *page => Ok(Some(path.to_string())),
-                Ok(_) => Err(fail(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    page.to_string(),
-                ))),
-                Err(crate::StoreError::Io(error)) => Err(Why::Failed(error)),
-                Err(crate::StoreError::Closed) => Err(fail(io::Error::new(
-                    io::ErrorKind::BrokenPipe,
-                    "store closed",
-                ))),
-                Err(crate::StoreError::InvalidTarget(m) | crate::StoreError::PageSource(m)) => {
-                    Err(fail(io::Error::new(io::ErrorKind::InvalidInput, m)))
-                }
-                Err(error) => Err(fail(io::Error::other(format!("{error:?}")))),
-            };
-        }
-        let target = self.0.graph.root.join(page.as_str());
-        let text = std::str::from_utf8(bytes.unwrap_or_default()).unwrap_or("");
-        let proposed = self.0.graph.entry_for_path_in(&target, Some(text));
-        let effective = name.unwrap_or_else(|| proposed.as_ref().map(|e| e.name.as_str()));
-        self.0
-            .page_plan(None)
-            .check_page_claim(&page.file(), effective, source, ClaimStage::HostSave)
-            .map(|()| None)
-    }
-
-    /// Check admission or open preconditions for `file`.
-    /// When `for_open` is true, runs page-open creation checks and returns `Ok(false)`.
-    pub fn check_admission(
-        &self,
-        file: &FileId,
-        name: Option<&str>,
-        source: Option<&FileId>,
-        for_open: bool,
-    ) -> Result<bool, Why> {
-        let tx = self.0.page_plan(None);
-        if for_open {
-            if !tx.page(file) {
-                return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
+/// Check whether creating `page` with `bytes` collides with an existing owner.
+/// Returns `Ok(Some(occupant))` for a journal-proposal claimant, `Ok(None)` when free,
+/// or `Err(Why)` (including `Refusal::Twin` / `Refusal::UnreadableOwner`) for page claims.
+pub fn check_creating_owner(
+    store: &Store,
+    page: &PageId,
+    bytes: Option<&[u8]>,
+    proposal: Option<&crate::host_seam::DayProposal>,
+    name: Option<Option<&str>>,
+    source: Option<&FileId>,
+) -> Result<Option<String>, Why> {
+    let door = store.write_door();
+    if let Some(proposal) = proposal {
+        use crate::write_door::DayPath;
+        let fail = |e: io::Error| Why::Failed(e.into());
+        return match door.day_owner(proposal.day) {
+            Ok(DayPath::Proposed(path)) if path == proposal.path && path == *page => Ok(None),
+            Ok(DayPath::File(path)) if path != *page => Ok(Some(path.to_string())),
+            Ok(_) => Err(fail(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                page.to_string(),
+            ))),
+            Err(crate::StoreError::Io(error)) => Err(Why::Failed(error)),
+            Err(crate::StoreError::Closed) => Err(fail(io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                "store closed",
+            ))),
+            Err(crate::StoreError::InvalidTarget(m) | crate::StoreError::PageSource(m)) => {
+                Err(fail(io::Error::new(io::ErrorKind::InvalidInput, m)))
             }
-            if let Err(why) = tx.absent(file) {
-                return if matches!(why, Why::Conflict { .. }) {
-                    Ok(false)
-                } else {
-                    Err(why)
-                };
-            }
-            return match tx.page_create_checks(file, name.unwrap_or_default()) {
-                Ok(()) | Err(Why::Conflict { .. }) => Ok(false),
-                Err(why) => Err(why),
-            };
-        }
-        if let Some(source) = source {
-            let absent = tx.available_move_destination(source, file)?;
-            tx.twin(file, Some(source), absent)?;
-            Ok(absent)
-        } else if let Some(name) = name {
-            tx.page_create_checks(file, name).map(|()| false)
-        } else {
-            tx.raw_create_slot(file).map(|()| false)
-        }
+            Err(error) => Err(fail(io::Error::other(format!("{error:?}")))),
+        };
     }
+    let text = std::str::from_utf8(bytes.unwrap_or_default()).unwrap_or("");
+    let proposed = door.claimed_entry(&page.file(), Some(text));
+    let effective = name.unwrap_or_else(|| proposed.as_ref().map(|e| e.name.as_str()));
+    (store.page_plan(None))
+        .check_page_claim(&page.file(), effective, source, ClaimStage::HostSave)
+        .map(|()| None)
+}
 
-    /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
-    pub fn serialize_host_input(
-        &self,
-        file: &FileId,
-        doc: &PageDto,
-        old: Option<&[u8]>,
-    ) -> Result<(Vec<u8>, Document), Why> {
-        let tx = self.0.page_plan(None);
-        tx.page_save_target(file, doc)?;
-        let path = tx.path(file).map(WriteTarget::into_path).or_else(|why| {
-            let moved = |e: io::Error| {
-                e.get_ref()
-                    .is_some_and(|i| i.is::<tine_files::root_binding::GraphRootMoved>())
-            };
-            if self.0.graph.root_binding.check().is_err_and(moved) {
-                Ok(self.0.graph.root.join(file.as_str()))
+/// Check admission or open preconditions for `file`.
+/// When `for_open` is true, runs page-open creation checks and returns `Ok(false)`.
+pub fn check_admission(
+    store: &Store,
+    file: &FileId,
+    name: Option<&str>,
+    source: Option<&FileId>,
+    for_open: bool,
+) -> Result<bool, Why> {
+    let tx = store.page_plan(None);
+    if for_open {
+        if !tx.page(file) {
+            return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
+        }
+        if let Err(why) = tx.absent(file) {
+            return if matches!(why, Why::Conflict { .. }) {
+                Ok(false)
             } else {
                 Err(why)
-            }
-        })?;
-        tx.serialize_page_at(&path, doc, old, false)
+            };
+        }
+        return match tx.page_create_checks(file, name.unwrap_or_default()) {
+            Ok(()) | Err(Why::Conflict { .. }) => Ok(false),
+            Err(why) => Err(why),
+        };
+    }
+    if let Some(source) = source {
+        let absent = tx.available_move_destination(source, file)?;
+        tx.twin(file, Some(source), absent)?;
+        Ok(absent)
+    } else if let Some(name) = name {
+        tx.page_create_checks(file, name).map(|()| false)
+    } else {
+        tx.raw_create_slot(file).map(|()| false)
     }
 }
 
+/// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
+pub fn serialize_host_input(
+    store: &Store,
+    file: &FileId,
+    doc: &PageDto,
+    old: Option<&[u8]>,
+) -> Result<(Vec<u8>, Document), Why> {
+    let door = store.write_door();
+    let tx = store.page_plan(None);
+    tx.page_save_target(file, doc)?;
+    tx.path(file).map(|_| ()).or_else(|why| {
+        let moved = |e: io::Error| {
+            e.get_ref()
+                .is_some_and(|i| i.is::<tine_files::root_binding::GraphRootMoved>())
+        };
+        door.check_root().is_err_and(moved).then_some(()).ok_or(why)
+    })?;
+    tx.serialize_page_at(file, doc, old, false)
+}
+
 impl PagePlan<'_> {
-    /// Serialize `doc` at `path` over `old`, the bytes it replaces (None
+    /// Serialize `doc` for `file` over `old`, the bytes it replaces (None
     /// creates), with every content firewall: `guarded_save`'s (parse
     /// validation of both sides, VCS markers unless `resolving` them, the
     /// refusal R-VCS-MARKERS), and the page-header and Org round-trip
@@ -695,59 +683,11 @@ impl PagePlan<'_> {
     /// page bytes for a save.
     fn serialize_page_at(
         &self,
-        path: &Path,
+        file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
         resolving: bool,
     ) -> Result<(Vec<u8>, Document), Why> {
-        serialize_page_at(&self.store.graph, path, doc, old, resolving)
+        self.door().serialize_page(file, doc, old, resolving)
     }
-}
-
-/// Whether a page save of `doc` is admitted at `file` (`is_page`: the file
-/// is a page path): a Guide page is ephemeral. The one answer for the desktop's
-/// page saves and a memory graph's ([`crate::WholeGraph::submit_page`]).
-pub(crate) fn page_save_target(
-    doc: &PageDto,
-    is_page: impl FnOnce() -> bool,
-    file: &FileId,
-) -> Result<(), Why> {
-    if doc.guide {
-        return Err(Why::Refused(Refusal::InvalidTarget(
-            "Guide pages are ephemeral".into(),
-        )));
-    }
-    if !is_page() {
-        return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
-    }
-    Ok(())
-}
-
-/// The bytes `doc` becomes at `path` of `graph` over `old`
-/// ([`PagePlan::serialize_page_at`]): the one page serializer, for the
-/// desktop's saves and a memory graph's.
-pub(crate) fn serialize_page_at(
-    graph: &crate::model::Graph,
-    path: &Path,
-    doc: &PageDto,
-    old: Option<&[u8]>,
-    resolving: bool,
-) -> Result<(Vec<u8>, Document), Why> {
-    use crate::model::unchanged_save::{guarded_save, Guard};
-    let prepare = |text: Option<&str>| graph.prepare_page_bytes(doc, path, text);
-    guarded_save(old, path, resolving, prepare).map_err(|guard| match guard {
-        Guard::Content(error) => content_refusal(error),
-        Guard::Markers(why) => Why::Refused(Refusal::ReadOnly(why)),
-        Guard::Prepare(error) => {
-            if error.kind() == io::ErrorKind::PermissionDenied
-                || error
-                    .get_ref()
-                    .is_some_and(|inner| inner.is::<crate::model::ParserPanicked>())
-            {
-                Why::Refused(Refusal::ReadOnly(error.to_string()))
-            } else {
-                Why::Failed(error.into())
-            }
-        }
-    })
 }

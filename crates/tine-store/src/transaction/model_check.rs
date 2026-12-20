@@ -8,7 +8,7 @@
 //! from disk: the step's staged bytes and the writer's reading of them.
 
 use super::*;
-use crate::model::unchanged_save::unchanged_save;
+use crate::write_door::unchanged_save;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_names::cm_check::{self, Content as Observed, Expect};
@@ -43,16 +43,6 @@ pub struct RenameCheck {
     pub observed: Option<Arc<Observed>>,
     /// For the merge survivor: the source's old reading (Lean `mergeContent`).
     pub source: Option<Arc<Observed>>,
-}
-
-/// Which promise a refused step breaks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub enum Guarantee {
-    /// The new file does not read as the plan intends, or is at the wrong
-    /// path: a writer bug.
-    P2,
-    /// Tine's own save of the new bytes would rewrite them.
-    P3,
 }
 
 /// The bytes of the merge survivor and of each changed or moved file, checked
@@ -183,7 +173,7 @@ pub(super) fn writer_bug(step: &Step, prepared: &mut Prepared) {
     if !matches!(step, Step::Rewrite { .. } | Step::Move { .. }) {
         return;
     }
-    let sentinel = crate::model::TEST_RENAME_WRITER_BUG_SENTINEL;
+    let sentinel = crate::write_door::TEST_RENAME_WRITER_BUG_SENTINEL;
     if let Some(text) = prepared
         .new
         .as_ref()

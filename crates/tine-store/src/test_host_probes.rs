@@ -111,7 +111,7 @@ pub fn host_op(
         policy,
         moves: Vec::new(),
         publications: None,
-        view: None,
+        view: crate::host_seam::HostView::unplanned(),
         saved: Vec::new(),
     }
 }
@@ -285,7 +285,9 @@ pub fn transaction_withdraw_exact(
         .graph
         .transaction_withdraw_exact(file, source, expected, tag)?
     {
-        crate::model::Withdrawal::Exact(payload) => Ok(Some(payload)),
+        crate::model::Withdrawal::Exact(payload) => {
+            Ok(Some(store.graph.root.join(payload.as_str())))
+        }
         _ => Ok(None),
     }
 }
@@ -858,10 +860,7 @@ pub fn serialize_host_input_for_test(
     doc: &tine_core::model::PageDto,
     on_disk: Option<&[u8]>,
 ) -> Result<Vec<u8>, Why> {
-    store
-        .host_seam()
-        .serialize_host_input(file, doc, on_disk)
-        .map(|(bytes, _)| bytes)
+    crate::serialize_host_input(store, file, doc, on_disk).map(|(bytes, _)| bytes)
 }
 
 pub fn view_query_memo_len(view: &WholeGraph) -> usize {

@@ -1023,6 +1023,42 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "restore::RestoreReport.recovery",
             "recovery locations to user",
         ),
+        (
+            "model::atomic_copy_new",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "model::move_file_noreplace",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "model::read_parse_bytes_observed",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "model::unchanged_save",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "model::validate_parse_bytes_for_path",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "store::FileRev::from_file",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "store::Landing::observed",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "write_door::Door::path",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "write_door::Door::spelled_destination",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
     ];
     let allowed: BTreeSet<String> = allowed
         .iter()
@@ -1146,23 +1182,57 @@ fn consumer_reach() -> BTreeSet<String> {
     let workspace = store.parent().unwrap().parent().unwrap();
     let mut roots = vec![
         // The outcome mapper reads store results on behalf of its consumers.
-        store.join("src/io_error.rs"),
-        workspace.join("crates/tine-graph-features/src/lib.rs"),
-        workspace.join("crates/tine-pagehost/src/lib.rs"),
-        workspace.join("crates/tine-interface/src/lib.rs"),
-        workspace.join("crates/tine-ops/src/lib.rs"),
-        workspace.join("crates/tine-owner/src/lib.rs"),
-        workspace.join("crates/tine-render/src/lib.rs"),
-        workspace.join("src-tauri/src/lib.rs"),
-        workspace.join("src-tauri/src/main.rs"),
-        workspace.join("crates/lsdoc-wasm/src/lib.rs"),
+        (store.join("src/io_error.rs"), store.join("src")),
+        // The write engine is the door's one caller (finish plan 17a).
+        (
+            store.join("src/transaction.rs"),
+            store.join("src/transaction"),
+        ),
+        (
+            workspace.join("crates/tine-graph-features/src/lib.rs"),
+            workspace.join("crates/tine-graph-features/src"),
+        ),
+        (
+            workspace.join("crates/tine-pagehost/src/lib.rs"),
+            workspace.join("crates/tine-pagehost/src"),
+        ),
+        (
+            workspace.join("crates/tine-interface/src/lib.rs"),
+            workspace.join("crates/tine-interface/src"),
+        ),
+        (
+            workspace.join("crates/tine-ops/src/lib.rs"),
+            workspace.join("crates/tine-ops/src"),
+        ),
+        (
+            workspace.join("crates/tine-owner/src/lib.rs"),
+            workspace.join("crates/tine-owner/src"),
+        ),
+        (
+            workspace.join("crates/tine-render/src/lib.rs"),
+            workspace.join("crates/tine-render/src"),
+        ),
+        (
+            workspace.join("src-tauri/src/lib.rs"),
+            workspace.join("src-tauri/src"),
+        ),
+        (
+            workspace.join("src-tauri/src/main.rs"),
+            workspace.join("src-tauri/src"),
+        ),
+        (
+            workspace.join("crates/lsdoc-wasm/src/lib.rs"),
+            workspace.join("crates/lsdoc-wasm/src"),
+        ),
     ];
     for e in std::fs::read_dir(store.join("src/bin")).unwrap() {
-        roots.push(e.unwrap().path());
+        let p = e.unwrap().path();
+        let d = p.parent().unwrap().to_path_buf();
+        roots.push((p, d));
     }
     let mut reach = Reach::default();
-    for root in roots {
-        let (modules, _) = walk_from(&root, root.parent().unwrap());
+    for (root, dir) in roots {
+        let (modules, _) = walk_from(&root, &dir);
         for m in modules {
             for item in &m.items {
                 // Nested modules are walked as their own entries.

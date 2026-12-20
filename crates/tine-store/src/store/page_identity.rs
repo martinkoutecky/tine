@@ -1,6 +1,8 @@
 //! Store page identity and validated OS path handoff.
 
 use super::*;
+use crate::model::WriteTarget;
+use std::io;
 
 impl Store {
     /// Whether the page file `file` may carry a VCS anchor line (`<<<<<<< ` or
@@ -90,6 +92,11 @@ impl Store {
                     .map_or_else(|| to.clone(), |page| page.file()),
             )),
         }
+    }
+
+    /// Check a file or a related path with [`Graph::write_target`].
+    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
+        self.graph.write_target(file, path)
     }
 
     /// `file`'s OS path with its parent resolved and its requested leaf kept,

@@ -42,8 +42,10 @@ mod template_names;
 pub(crate) mod unchanged_save;
 #[cfg(test)]
 use calendar_days::doc_has_content;
+pub(crate) mod write_rules;
 pub(crate) mod write_target;
-use write_target::path_uses_managed_alias;
+pub(crate) use write_rules::*;
+use write_target::write_target_contained;
 pub(crate) use write_target::{canonical_existing_ancestor, checked_write_target, WriteTarget};
 pub(crate) mod shape_stats;
 mod transaction_publish;
@@ -258,20 +260,9 @@ pub(crate) fn unreadable_error(
     Some(error)
 }
 
-pub(crate) fn read_parse_bytes(path: &Path) -> io::Result<Vec<u8>> {
-    read_parse_bytes_observed(path).map(|(bytes, _)| bytes)
-}
-
 #[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     pub(crate) static READ_PARSE_BYTES_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// [`read_parse_bytes`] with the open file's metadata, taken before its
-/// bytes are read (GH #623: an own-write stamp without another open).
-pub(crate) fn read_parse_bytes_observed(path: &Path) -> io::Result<(Vec<u8>, fs::Metadata)> {
-    let mut input = fs::File::open(path)?;
-    read_parse_open_file(&mut input)
 }
 
 /// Bounded parse-input read of an already-opened page file.
@@ -311,10 +302,6 @@ fn read_parse_reader(input: &mut (impl Read + ?Sized), len: u64) -> io::Result<V
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::full_read();
     Ok(bytes)
-}
-
-pub(crate) fn validate_parse_bytes_for_path(bytes: &[u8], path: &Path) -> io::Result<()> {
-    validate_parse_text(bytes, path).map(|_| ())
 }
 
 /// The parse-input checks of `bytes` as the file at `path`, and its text.
@@ -2008,13 +1995,6 @@ fn visit_document_referenced_names(
     }
 }
 
-pub(crate) enum Withdrawal {
-    Exact(PathBuf),
-    ExternalLive,
-    ExternalRecovery(PathBuf),
-    Missing,
-}
-
 struct PageCacheIndex {
     by_path: std::collections::HashMap<PathBuf, usize>,
     /// Cached paths by folded leaf ([`entry_identity::fold_leaf`]): the
@@ -2627,13 +2607,20 @@ impl From<io::Error> for CheckedOpenError {
 }
 
 impl Graph {
+    /// Whether `path` is inside the root by the write-target rule: no mint, so
+    /// no witness (a layout or a read asks; a write takes a [`WriteTarget`]).
+    fn holds(&self, path: &Path) -> bool {
+        matches!(
+            write_target_contained(&self.root, path, false, true),
+            Ok(true)
+        )
+    }
+
     fn directory_stays_managed(&self, raw: &str) -> bool {
         if matches!(self.source, FileSource::Memory(_)) {
             return true;
         }
-        let candidate = self.root.join(raw);
-        path_stays_within_root(&self.root, &candidate)
-            && !path_uses_managed_alias(&self.root, &candidate)
+        self.holds(&self.root.join(raw))
     }
 
     fn require_directories<const N: usize>(&self, dirs: [(&str, &str); N]) -> io::Result<()> {
@@ -2822,11 +2809,24 @@ impl Graph {
     /// from `ensure_write_target` means approving external assets cannot widen a
     /// page/config/publish write into the same directory.
     pub(crate) fn ensure_asset_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
-        if self.assets_root == self.root.join("assets") {
+        if !self.assets_external() {
             return self.ensure_write_target(target);
         }
-        self.root_binding.check()?;
-        checked_write_target(&self.assets_root, target, "approved assets root", None)
+        let label = "approved assets root";
+        checked_write_target(&self.assets_root, target, label, Some(&self.root_binding))
+    }
+
+    /// Whether assets live in an approved folder outside the graph root.
+    pub(crate) fn assets_external(&self) -> bool {
+        self.assets_root != self.root.join("assets")
+    }
+
+    /// The bound directory [`Self::ensure_asset_write_target`] checks under.
+    pub(crate) fn assets_bound(&self) -> crate::BoundDirectory {
+        if !self.assets_external() {
+            return self.bound_directory();
+        }
+        crate::BoundDirectory::assets(self.assets_root.clone(), self.root_binding.clone())
     }
 
     /// Durably create the folder holding `target`, with every missing folder
@@ -3050,7 +3050,7 @@ impl Graph {
             return None;
         }
         let abs = self.root.join(tail);
-        if !path_stays_within_root(&self.root, &abs) || path_uses_managed_alias(&self.root, &abs) {
+        if !self.holds(&abs) {
             return None;
         }
         graph_text_eligible(&self.root, &abs, &self.current_config()).then_some(abs)
@@ -3849,32 +3849,7 @@ impl Graph {
         })
     }
 
-    pub(crate) fn withdraw_file_to_conflict_if_matching_file(
-        &self,
-        file: &FileId,
-        path: &Path,
-        expected: &Path,
-        reason: &str,
-    ) -> io::Result<Withdrawal> {
-        self.withdraw_file_to_conflict_if(file, path, reason, |staged| {
-            let mut left = fs::File::open(staged)?;
-            let mut right = fs::File::open(expected)?;
-            let mut l = [0u8; 64 * 1024];
-            let mut r = [0u8; 64 * 1024];
-            loop {
-                let ln = left.read(&mut l)?;
-                let rn = right.read(&mut r)?;
-                if ln != rn || l[..ln] != r[..rn] {
-                    return Ok(false);
-                }
-                if ln == 0 {
-                    return Ok(true);
-                }
-            }
-        })
-    }
-
-    fn withdraw_file_to_conflict_if(
+    pub(crate) fn withdraw_file_to_conflict_if(
         &self,
         file: &FileId,
         path: &Path,
@@ -3929,11 +3904,11 @@ impl Graph {
             ),
         })?;
         if equal {
-            return Ok(Withdrawal::Exact(staged.into_path()));
+            return Ok(Withdrawal::Exact(copy));
         }
         match restore() {
             Ok(()) => Ok(Withdrawal::ExternalLive),
-            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(staged.into_path())),
+            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(copy)),
             Err(error) => Err(io::Error::new(
                 error.kind(),
                 format!("restore failed: {error}; recovery: {}", staged.display()),
@@ -4526,8 +4501,6 @@ pub(crate) enum TrashEntryKind {
     Other,
 }
 
-/// Single trash destination owner (D-20261218-TRL): flat OG Logseq `logseq/.recycle/`.
-pub(crate) const TRASH_REL: &str = "logseq/.recycle";
 pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
 const LEGACY_TRASH_BUCKETS: [&str; 5] = ["assets", "pages", "journals", "conflicts", "other"];
 const LEGACY_ASSET_EXTS: &[&str] = &[
@@ -4548,33 +4521,8 @@ pub(crate) fn trash_roots(root: &Path) -> [(PathBuf, bool); 2] {
     ]
 }
 
-pub(crate) fn is_trash_rel(rel: &str) -> bool {
-    rel.starts_with("logseq/.recycle/")
-        || rel == "logseq/.recycle"
-        || rel.starts_with("logseq/.tine-trash/")
-        || rel == "logseq/.tine-trash"
-}
-
 pub(crate) fn trash_payload(rel: &str, prefix: &str) -> String {
     tine_files::atomic_file::prefixed_name(prefix, &rel.replace(['/', '\\'], "_"))
-}
-
-pub(crate) fn trash_file(rel: &str, tag: &str) -> FileId {
-    // The flat name drops the folder, so a file outside `assets/` whose flat name starts with `assets_` would
-    // read as a trashed asset and be purged; it gets a tag instead, so it is kept as a recovery copy
-    // (review 6403f86fe F1).
-    let outside_assets = !rel.starts_with("assets/") && !rel.starts_with("assets\\");
-    let tag = if tag.is_empty() && outside_assets && trash_payload(rel, "").starts_with("assets_") {
-        "file"
-    } else {
-        tag
-    };
-    let prefix = if tag.is_empty() {
-        format!("{}__", trash_stamp())
-    } else {
-        format!("{}__{tag}__", trash_stamp())
-    };
-    FileId::from(format!("{TRASH_REL}/{}", trash_payload(rel, &prefix)))
 }
 
 /// Resolve a host custody payload under `root`:
@@ -4688,114 +4636,12 @@ fn legacy_name_is_asset(name: &str) -> bool {
             .is_some_and(|e| LEGACY_ASSET_EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-pub(crate) fn trash_stamp() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::UNIX_EPOCH;
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let ms = tine_base::clock::system_now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
-    format!("{ms}-{}", SEQ.fetch_add(1, Ordering::Relaxed))
-}
-
-/// Atomically move one file without ever replacing an existing destination.
-/// Platform-native no-replace rename semantics ensure the source name and inode
-/// cannot be swapped between a check and an unlink.
-pub(crate) fn move_file_noreplace(src: &Path, dest: &WriteTarget) -> io::Result<()> {
-    tine_files::no_replace::move_file_noreplace(src, dest)
-}
-
-pub(crate) fn remove_graph_file(path: &WriteTarget) -> io::Result<()> {
-    fs::remove_file(path)
-}
-
-pub(crate) fn remove_graph_dir(path: &WriteTarget) -> io::Result<()> {
-    fs::remove_dir(path)
-}
-
 pub(crate) fn create_graph_dir(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir(path)
 }
 
 pub(crate) fn create_graph_dir_all(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir_all(path)
-}
-
-/// Atomically publish a newly-created file without clobbering a destination that
-/// appeared after the caller's collision check. The payload is fsynced in a
-/// same-directory temp, then atomically renamed into the final name only if absent.
-pub(crate) fn atomic_write_new(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
-    tine_files::atomic_file::atomic_write_new(path, bytes)
-}
-
-/// Atomic write: write to a temp file in the same directory, then rename. The
-/// temp name is unique per write (pid + sequence) so two concurrent writers to
-/// the same path (e.g. an autosave and a highlight/rename rewrite) can't truncate
-/// each other's temp; the rename is still atomic. The temp is removed if the
-/// write fails, so a unique name never leaks an orphan behind.
-pub(crate) fn atomic_write(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
-    tine_files::atomic_file::atomic_write(path, bytes)
-}
-
-/// Replace `path` with `bytes` only while it still holds `old`: the temp is
-/// synced, `after_temp_sync` runs (a fault point), then the comparison and
-/// the rename (`PreparedWrite::publish_if`), then the directory sync, whose
-/// failure follows a completed rename (`is_directory_sync_failure`). A
-/// changed file is the caller's `changed(absent)` error.
-pub(crate) fn replace_if(
-    path: &WriteTarget,
-    bytes: &[u8],
-    old: &[u8],
-    after_temp_sync: impl FnOnce() -> io::Result<()>,
-    changed: impl FnOnce(bool) -> io::Error,
-) -> io::Result<()> {
-    use tine_files::atomic_file::{Mode, PreparedWrite, Published, Source, TempTag};
-    let mut prepared =
-        PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
-    after_temp_sync()?;
-    match prepared.publish_if(Some(old), || Ok(()))? {
-        // `Kept`: the bytes are at `path`, the displaced version beside it.
-        Published::Done | Published::Kept { .. } => tine_files::atomic_file::sync_target_directory(
-            path.parent().unwrap_or_else(|| Path::new(".")),
-        ),
-        Published::Changed { absent } => Err(changed(absent)),
-    }
-}
-
-/// Copy into a newly-created destination without replacing a path that appeared
-/// concurrently (temp tag `.restore`). Used by restore after the previous live
-/// inode has been moved to recovery: a sync writer that recreates the live name
-/// wins and the restore aborts instead of clobbering it.
-pub(crate) fn atomic_copy_new(src: &Path, dst: &WriteTarget) -> io::Result<()> {
-    use tine_files::atomic_file::{Mode, PreparedWrite, Source};
-    let input = fs::File::open(src)?;
-    PreparedWrite::prepare(
-        dst,
-        Source::File(&input, u64::MAX),
-        Mode::Default,
-        tine_files::atomic_file::TempTag::Restore,
-    )?
-    .publish_and_sync(true)
-}
-
-/// Copy from an already-open source capability into a new destination while
-/// enforcing a byte ceiling during the stream (temp tag `.capture`, [`tine_files::atomic_file::TempTag::Capture`]). This is
-/// the native-capture path: it avoids reopening an attacker-replaceable
-/// pathname and avoids whole-value Android/IPC/base64 amplification.
-pub(crate) fn atomic_copy_file_new(
-    input: &mut fs::File,
-    dst: &WriteTarget,
-    max_bytes: u64,
-) -> io::Result<()> {
-    use tine_files::atomic_file::{Mode, PreparedWrite, Source};
-    PreparedWrite::prepare(
-        dst,
-        Source::File(input, max_bytes),
-        Mode::Default,
-        tine_files::atomic_file::TempTag::Capture,
-    )?
-    .publish_and_sync(true)
 }
 
 #[cfg(test)]
@@ -5627,10 +5473,8 @@ mod tests {
     fn save_model_id(store: &crate::Store, id: &tine_names::PageId, doc: &PageDto) {
         let path = store.graph.root.join(id.as_str());
         let old = fs::read(&path).unwrap();
-        let (bytes, parsed) = store
-            .host_seam()
-            .serialize_host_input(&id.file(), doc, Some(&old))
-            .unwrap();
+        let (bytes, parsed) =
+            crate::serialize_host_input(&store, &id.file(), doc, Some(&old)).unwrap();
         fs::write(&path, &bytes).unwrap();
         let stamp = crate::watch::Stamp::of_path(&path);
         let writing = store.writing();
@@ -11360,7 +11204,7 @@ mod fail_read_rollback_tests {
             )
             .unwrap()
         {
-            Withdrawal::Exact(staged) => staged,
+            Withdrawal::Exact(staged) => graph.root.join(staged.as_str()),
             _ => panic!("the bytes match"),
         };
         let synced = tine_files::directory_durability::take_synced_directories();

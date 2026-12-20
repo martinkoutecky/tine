@@ -74,7 +74,7 @@ pub struct RestoreFailed {
 }
 
 struct Recovery {
-    binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
+    bound: crate::BoundDirectory,
     root_target: WriteTarget,
     root: Dir,
     dir: Dir,
@@ -184,7 +184,8 @@ impl Store {
                 done,
             ));
         }
-        if let Err(error) = self.graph.root_binding.check() {
+        let (graph_bound, assets_bound) = (self.graph.bound_directory(), self.graph.assets_bound());
+        if let Err(error) = graph_bound.check() {
             return Err(fail("restore", error, done));
         }
         // The recorded scope decides what a whole-graph restore may write and
@@ -262,7 +263,7 @@ impl Store {
             ),
             ("config", root_path.join("logseq/config.edn")),
         ] {
-            if let Err(error) = ensure_target_within_root(&root_path, &path) {
+            if let Err(error) = graph_bound.write_target(&path) {
                 return Err(fail(&format!("unsafe live {label} path"), error, done));
             }
         }
@@ -302,28 +303,17 @@ impl Store {
             std::process::id(),
             RECOVERY_SEQ.fetch_add(1, Ordering::Relaxed)
         );
-        let reserve_area = |target, parent| {
-            reserve(
-                target,
-                parent,
-                &recovery_id,
-                self.graph.root_binding.clone(),
-            )
+        let reserve_area = |bound: crate::BoundDirectory, root: &Path, parent| {
+            let target = bound.write_target(root)?;
+            reserve(target, parent, &recovery_id, bound)
         };
-        let graph = match self
-            .graph
-            .ensure_write_target(&root_path)
-            .and_then(|target| reserve_area(target, Path::new(crate::model::TRASH_REL)))
+        let graph = match reserve_area(graph_bound, &root_path, Path::new(crate::model::TRASH_REL))
         {
             Ok(value) => value,
             Err(error) => return Err(fail("couldn't create restore recovery area", error, done)),
         };
         done.recovery.push(graph.path.to_path_buf());
-        let assets = match self
-            .graph
-            .ensure_asset_write_target(&assets_path)
-            .and_then(|target| reserve_area(target, Path::new(ASSET_RECOVERY)))
-        {
+        let assets = match reserve_area(assets_bound, &assets_path, Path::new(ASSET_RECOVERY)) {
             Ok(value) => value,
             Err(error) => {
                 return Err(fail(
@@ -677,7 +667,7 @@ mod destination_tests {
             target,
             Path::new(ASSET_RECOVERY),
             "restore",
-            store.graph.root_binding.clone(),
+            store.graph.bound_directory(),
         );
         assert!(result.is_err());
         assert_eq!(names(&assets), ["old.edn"]);
@@ -788,7 +778,7 @@ mod destination_tests {
             root_target,
             Path::new("logseq/.tine-trash"),
             "test-prefix",
-            store.graph.root_binding.clone(),
+            store.graph.bound_directory(),
         )
         .unwrap();
         let restored: HashSet<PathBuf> =
@@ -879,23 +869,6 @@ mod destination_tests {
     }
 }
 
-fn ensure_target_within_root(root: &Path, target: &Path) -> io::Result<()> {
-    let canonical_root = tine_files::path_identity::canonical_existing_path(root)?;
-    let (existing, canonical_existing) = crate::model::canonical_existing_ancestor(root, target)?;
-    let expected = existing
-        .strip_prefix(root)
-        .map(|rel| canonical_root.join(rel))
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "target is outside graph root"))?;
-    if canonical_existing == expected {
-        Ok(())
-    } else {
-        Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "target escapes graph root",
-        ))
-    }
-}
-
 /// Create the recovery root `<parent_rel>/<id>` and make its entry, and every
 /// ancestor entry up to `root_target`, durable before any file is retired into
 /// it. Scenario: power loss after restore published the replacement bytes —
@@ -906,9 +879,9 @@ fn reserve(
     root_target: WriteTarget,
     parent_rel: &Path,
     id: &str,
-    binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
+    bound: crate::BoundDirectory,
 ) -> io::Result<Recovery> {
-    binding.check()?;
+    bound.check()?;
     let root = Dir::open_ambient_dir(&root_target, ambient_authority())?;
     let parent = real_parent(&root, parent_rel, Some(&root_target))?;
     let parent_target = root_target.below(parent_rel);
@@ -923,7 +896,7 @@ fn reserve(
     }
     let dir = parent.open_dir(id)?;
     Ok(Recovery {
-        binding,
+        bound,
         root_target,
         root,
         dir,
@@ -971,7 +944,7 @@ fn real_parent(root: &Dir, rel: &Path, create: Option<&WriteTarget>) -> io::Resu
 }
 
 fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Result<bool> {
-    recovery.binding.check()?;
+    recovery.bound.check()?;
     let name = live
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing live file name"))?;
@@ -984,7 +957,9 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
     match live_parent.symlink_metadata(name) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Ok(meta) if meta.file_type().is_symlink() => {
-            ensure_target_within_root(&recovery.root_target, &recovery.root_target.join(live))?;
+            recovery
+                .bound
+                .write_target(&recovery.root_target.join(live))?;
         }
         Ok(meta) if meta.is_file() => {}
         Ok(_) => {
@@ -1048,7 +1023,7 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
 }
 
 fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
-    recovery.binding.check()?;
+    recovery.bound.check()?;
     real_parent(
         &recovery.root,
         live.parent().unwrap_or(Path::new("")),

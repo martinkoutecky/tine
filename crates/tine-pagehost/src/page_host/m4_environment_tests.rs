@@ -568,7 +568,8 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             );
             let incoming = dir.path().join("pages/incoming.md");
             fs::write(&incoming, INPUT).unwrap();
-            let rename_admission = store.host_seam().check_admission(
+            let rename_admission = tine_store::check_admission(
+                &store,
                 &id,
                 None,
                 Some(&tine_names::FileId::from("pages/incoming.md".to_owned())),
@@ -681,10 +682,7 @@ fn sb1_c8_native_unicode_self_alias_rename_keeps_bytes() {
             .0;
         {
             let _writer = store.host_seam().writing(false);
-            store
-                .host_seam()
-                .check_admission(&to, None, Some(&from), false)
-                .unwrap();
+            tine_store::check_admission(&store, &to, None, Some(&from), false).unwrap();
             let (moved, result) =
                 tine_store::test_host_probes::respell_entry(&store, &from, &to, OLD);
             assert!(

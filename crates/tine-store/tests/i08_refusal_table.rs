@@ -60,10 +60,15 @@ fn assert_table(actual: &BTreeMap<String, usize>, expected: &BTreeMap<String, us
 fn all_production_refusals_have_scenarios() {
     let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    // The whole `transaction` module: a refusal moved into a `transaction/` child
-    // file must stay counted, or splitting the file would silently empty the table.
+    // The whole `transaction` module plus `page_save.rs` (where the refusal
+    // vocabulary and page serializer moved in finish-17a): a refusal moved out
+    // of `transaction.rs` must stay counted, or splitting the file would silently
+    // empty the table.
     let mut transaction =
         fs::read_to_string(root.join("crates/tine-store/src/transaction.rs")).unwrap();
+    transaction.push('\n');
+    transaction
+        .push_str(&fs::read_to_string(root.join("crates/tine-store/src/page_save.rs")).unwrap());
     let mut children: Vec<_> = fs::read_dir(root.join("crates/tine-store/src/transaction"))
         .map(|dir| dir.map(|entry| entry.unwrap().path()).collect())
         .unwrap_or_default();

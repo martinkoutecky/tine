@@ -1,17 +1,9 @@
 //! Read-dependent safety checks at the Store writer boundary.
 use super::*;
+use crate::write_door::config_write_failure;
 #[cfg(any(test, feature = "test-faults"))]
-use crate::store::faults::inject_external_delete;
-use crate::store::faults::{fault, FaultPoint};
+use crate::write_door::inject_external_delete;
 use crate::PlanView;
-
-/// The refusal of every page write while `config`'s read has a problem
-/// (`ConfigUnreadable`): the graph's settings are unknown, so no write may
-/// assume the defaults. The desktop transaction's admission and a memory
-/// graph's submit ([`crate::WholeGraph::submit_page`]) both ask here.
-pub(crate) fn config_write_failure(config: &crate::ConfigState) -> Option<Why> {
-    (config.problem.clone()).map(|problem| Why::Refused(Refusal::ConfigUnreadable(problem)))
-}
 
 impl PagePlan<'_> {
     // Initial parsing can need the writer; wait before commit acquires it.
@@ -27,7 +19,7 @@ impl PagePlan<'_> {
         }) {
             // Build the view's asset index before the writer is held, so
             // the check under it is a lookup (cost-model audit row 9a).
-            self.store.warm_asset_refs();
+            self.door().warm_asset_refs();
         }
     }
     pub(super) fn config_write_failure(&self) -> Option<TxOutcome> {
@@ -36,7 +28,7 @@ impl PagePlan<'_> {
             why,
             rollback: Rollback::default(),
             publication_errors: Vec::new(),
-            graph_rev: self.store.changes.rev(),
+            graph_rev: self.door().rev(),
         })
     }
     /// The [`Transaction::expect_view`] precondition, in the write section: a
@@ -44,12 +36,12 @@ impl PagePlan<'_> {
     /// (in-scope scenario: an external editor or sync service changes a
     /// referrer or `config.edn` between plan and commit; the caller replans).
     pub(super) fn stale_view(&self, _section: &Writing<'_>) -> Option<TxOutcome> {
-        if self.store.view_current(&self.view) {
+        if self.door().view_current(&self.view) {
             return None;
         }
-        let current = self.store.changes.rev();
+        let current = self.door().rev();
         let file = FileId::from("logseq/config.edn".to_owned());
-        let disk = FileRev::from_file(&self.store.graph.root.join(file.as_str())).ok();
+        let disk = FileRev::from_file(&self.door().path(file.as_str())).ok();
         Some(TxOutcome::NotCommitted {
             step: 0,
             why: Why::Conflict { file, disk },
@@ -100,10 +92,10 @@ impl PagePlan<'_> {
         index: usize,
     ) -> Result<PathBuf, Why> {
         let path = self.path(file)?;
-        if fault(self.store, FaultPoint::Stage2ConfigExternal) {
+        if fault!(self.store, Stage2ConfigExternal) {
             atomic_write(&path, b"{:external true :start-of-week 1}\n").map_err(failed)?;
         }
-        if fault(self.store, FaultPoint::Stage2ValidSidecar) {
+        if fault!(self.store, Stage2ValidSidecar) {
             let external = b"{:highlights [] :foreign \"external\"}";
             let result = if old.is_some() {
                 atomic_write(&path, external)
@@ -112,9 +104,7 @@ impl PagePlan<'_> {
             };
             result.map_err(failed)?;
         }
-        if fault(self.store, FaultPoint::Stage2Mismatch)
-            || fault(self.store, FaultPoint::Stage2MismatchAt(index))
-        {
+        if fault!(self.store, Stage2Mismatch) || fault!(self.store, Stage2MismatchAt(index)) {
             let result = if old.is_some() {
                 atomic_write(&path, b"external stage-2")
             } else {
@@ -122,7 +112,7 @@ impl PagePlan<'_> {
             };
             result.map_err(failed)?;
         }
-        if fault(self.store, FaultPoint::Stage2ExternalDelete) {
+        if fault!(self.store, Stage2ExternalDelete) {
             #[cfg(any(test, feature = "test-faults"))]
             inject_external_delete(&path).map_err(failed)?;
         }
@@ -140,7 +130,7 @@ impl PagePlan<'_> {
     ) -> Result<(), Why> {
         let path = self.stage2_faults(file, old, index)?;
         match if self.page(file) {
-            crate::model::read_parse_bytes(&path)
+            io_helpers::read_parse_bytes(&path)
         } else {
             fs::read(path)
         } {

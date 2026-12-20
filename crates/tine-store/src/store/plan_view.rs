@@ -31,6 +31,14 @@ impl super::Store {
 }
 
 impl PlanView {
+    /// The planning context a commit can expect: this view's revision and config.
+    pub fn planned_in(&self) -> crate::host_seam::HostView {
+        crate::host_seam::HostView(Some((
+            self.rev(),
+            std::sync::Arc::clone(&self.config.config),
+        )))
+    }
+
     /// The newest publication of `store` (the store this view came from), no
     /// walk: its revision is at or after this view's. For a replan or a check
     /// within the operation that walked. O(1).

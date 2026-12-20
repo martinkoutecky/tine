@@ -231,6 +231,11 @@ export function readWriterSiteCounts(root) {
     baseline[to] = (baseline[to] ?? 0) + (baseline[from] ?? 0);
     baseline[from] = 0;
   }
+  // finish-17a moved the four existing low-level file-writer helpers whole out of
+  // model.rs into model/write_rules.rs for the write door. Transfer their allowance;
+  // neither the total nor the persisted formats grow.
+  baseline["crates/tine-store/src/model.rs"] -= 4;
+  baseline["crates/tine-store/src/model/write_rules.rs"] = 4;
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, writerSiteCounts(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }

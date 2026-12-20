@@ -1,8 +1,8 @@
 //! Final disk observation and cache publication after apply/undo.
 //! Plan and undo records are indexed once; each file inspects only its records.
 use super::*;
-use crate::store::faults::{fault, FaultPoint};
-use crate::store::{Landing, Origin};
+use crate::write_door::{read_parse_bytes_observed, Landing};
+use crate::Origin;
 use std::collections::HashMap;
 use tine_base::io_error::IoError;
 
@@ -55,7 +55,7 @@ impl PagePlan<'_> {
                 Ok(path) => path,
                 Err(error) => {
                     publication_errors.push((id.clone(), publication_path_error(&error)));
-                    self.store.graph.invalidate_cache();
+                    landing.forget_index();
                     continue;
                 }
             };
@@ -68,7 +68,7 @@ impl PagePlan<'_> {
                     Ok(None) => true,
                     Err(error) => {
                         publication_errors.push((id.clone(), error.into()));
-                        self.store.graph.invalidate_cache();
+                        landing.forget_index();
                         continue;
                     }
                 }
@@ -83,13 +83,13 @@ impl PagePlan<'_> {
             // regular file matches it, so a symlinked page takes the full
             // stamp as before.
             let mut stamped = None;
-            let now = match if fault(self.store, FaultPoint::PublicationReadIo) {
+            let now = match if fault!(self.store, PublicationReadIo) {
                 Err(io::Error::other("injected publication read error"))
             } else if missing_spelling {
                 Err(io::Error::from(io::ErrorKind::NotFound))
             } else if self.page(&id) {
-                crate::model::read_parse_bytes_observed(&path).map(|(bytes, metadata)| {
-                    stamped = crate::watch::Stamp::from_metadata(&metadata);
+                read_parse_bytes_observed(&path).map(|(bytes, metadata)| {
+                    stamped = crate::host_seam::Stamp::from_metadata(&metadata);
                     bytes
                 })
             } else {
@@ -99,7 +99,7 @@ impl PagePlan<'_> {
                 Err(error) if error.kind() == io::ErrorKind::NotFound => None,
                 Err(error) => {
                     publication_errors.push((id.clone(), error.into()));
-                    self.store.graph.invalidate_cache();
+                    landing.forget_index();
                     continue;
                 }
             };

@@ -24,8 +24,22 @@ pub use crate::{
 };
 
 /// Snapshot of the view and effective config that planned a `HostOp`.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct HostView(pub(crate) Option<(GraphRev, Arc<Config>)>);
+
+impl HostView {
+    /// No planning context: a commit that expects it is always admitted.
+    pub fn unplanned() -> Self {
+        Self(None)
+    }
+
+    /// Move the expected graph revision to `rev`; nothing when unplanned.
+    pub fn advance(&mut self, rev: GraphRev) {
+        if let Some((view, _)) = &mut self.0 {
+            *view = rev;
+        }
+    }
+}
 
 /// Borrowed host-facing facade over a [`Store`].
 pub struct HostStore<'a>(pub(crate) &'a Store);
