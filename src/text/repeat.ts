@@ -4,7 +4,7 @@
 // occurrence and resets the marker to the workflow's open state. Pure + tested.
 
 import { leadingMarker, nextMarker, cycleMarker, setMarker, type Workflow } from "./marker";
-import { matchLeadingMarker, taskCheckboxState } from "../markers";
+import { WORKFLOW_CHAIN, chainStep, matchLeadingMarker, taskCheckboxState } from "../markers";
 import { applyMarkerTransition } from "../logbook";
 import { blockRegions, editBlock } from "./parse";
 import type { TimestampPoint } from "./ast";
@@ -95,7 +95,7 @@ export function rollRepeat(raw: string, workflow: Workflow, format: Format): str
     })});
     rolled = true;
   }
-  return rolled ? setMarker(next, workflow === "now" ? "LATER" : "TODO") : null;
+  return rolled ? setMarker(next, WORKFLOW_CHAIN[workflow][0]) : null;
 }
 
 /** Toggle a task's checkbox the way OG's `check`/`uncheck` do: an OPEN task →
@@ -104,22 +104,21 @@ export function rollRepeat(raw: string, workflow: Workflow, format: Format): str
  *  `now` workflow). Returns the new raw, or null if the block has no checkbox
  *  (no leading marker, or a CANCELED/CANCELLED one). Only line 0's marker word
  *  is rewritten; the rest of the block (properties, SCHEDULED/DEADLINE) is kept. */
+/** A label click swaps a workflow chain's first two steps (see toggleMarkerLabel); null when it does nothing. */
+function labelToggleTarget(marker: string | null | undefined): string | null {
+  const step = chainStep(marker);
+  return step && step.at < 2 ? step.chain[1 - step.at] : null;
+}
 /** Whether a marker label click does anything (see toggleMarkerLabel). */
 export function markerLabelClickable(marker: string | null | undefined): boolean {
-  return marker === "TODO" || marker === "DOING" || marker === "LATER" || marker === "NOW";
+  return labelToggleTarget(marker) !== null;
 }
 
 /** Logseq's marker-label click is deliberately separate from its keyboard
  * cycle: TODO <-> DOING and LATER <-> NOW. DONE and all other markers are not
  * clickable, so a stray label click can never remove completion state. */
 export function toggleMarkerLabel(raw: string, time?: MarkerTimeOptions): string | null {
-  const current = leadingMarker(raw);
-  const target =
-    current === "TODO" ? "DOING" :
-    current === "DOING" ? "TODO" :
-    current === "LATER" ? "NOW" :
-    current === "NOW" ? "LATER" :
-    null;
+  const target = labelToggleTarget(leadingMarker(raw));
   if (!target) return null;
   const next = setMarker(raw, target);
   return time ? applyMarkerTransition(raw, next, time.format, time.enabled, time.withSeconds) : next;
@@ -132,7 +131,7 @@ export function toggleTaskDone(raw: string, workflow: Workflow, format: Format, 
 
   if (state === true) {
     // DONE → open marker (uncheck).
-    const next = setMarker(raw, workflow === "now" ? "LATER" : "TODO");
+    const next = setMarker(raw, WORKFLOW_CHAIN[workflow][0]);
     return time ? applyMarkerTransition(raw, next, time.format, time.enabled, time.withSeconds) : next;
   }
   // OPEN → DONE (check). A repeater rolls forward instead of closing.

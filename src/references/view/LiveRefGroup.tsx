@@ -654,8 +654,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const liveRoots = () => ready() ? groupedIds().filter(liveRow) : [];
   const scope: OutlineScope = {
     get roots() { return liveRoots(); },
-    collapsed: (id, stored) => props.surface === "preview" ? stored
-      : contextRootIds().has(id) ? false : folded(foldCopies(id)),
+    collapsed: (id) => contextRootIds().has(id) ? false : folded(foldCopies(id)),
     navOnly: true,
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   };

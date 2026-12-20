@@ -623,6 +623,7 @@ function Capture() {
     disposeKeys = installKeybindings();
     onCleanup(() => disposeKeys());
     loadPref();
+    void initPinyinMatchingSetting();
     // Mirror the main window's spellcheck pref in this separate webview context.
     void initSpellcheckSettings();
     void initRefCompletionSettings();

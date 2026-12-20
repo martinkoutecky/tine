@@ -10,6 +10,14 @@ export const MARKERS = TASK_MARKERS[0];
  *  not carried forward). `done` chip styling keys off this too. */
 export const DONE_MARKERS: readonly string[] = TASK_MARKERS[1];
 
+/** Each workflow's chain, as OG's cycle-marker-state: the cycle steps along it, a state board shows it first. */
+export const WORKFLOW_CHAIN: Readonly<Record<"todo" | "now", readonly string[]>> = { todo: ["TODO", "DOING", "DONE"], now: ["LATER", "NOW", "DONE"] };
+/** The chain a marker stands in and its step, or null outside both chains. */
+export function chainStep(marker: string | null | undefined): { chain: readonly string[]; at: number } | null {
+  for (const chain of Object.values(WORKFLOW_CHAIN)) if (chain.includes(marker ?? "")) return { chain, at: chain.indexOf(marker!) };
+  return null;
+}
+
 /** "Open" (unfinished) task markers = all markers minus the closed ones. Used by
  *  "carry unfinished tasks" and any open-task scan. */
 export const OPEN_MARKERS: ReadonlySet<string> = new Set(

@@ -4,7 +4,7 @@
 //   (none) -> LATER (":now" workflow) or TODO (":todo" workflow)
 // Bound to mod+enter (Ctrl+Enter on Linux/Windows) in the editor, like OG.
 
-import { headerSpliceable, matchLeadingMarker } from "../markers";
+import { WORKFLOW_CHAIN, chainStep, headerSpliceable, matchLeadingMarker } from "../markers";
 
 export type Workflow = "now" | "todo";
 
@@ -13,20 +13,9 @@ export type Workflow = "now" | "todo";
 export { leadingMarker } from "../markers";
 
 export function nextMarker(marker: string | null, workflow: Workflow): string | null {
-  switch (marker) {
-    case "TODO":
-      return "DOING";
-    case "DOING":
-      return "DONE";
-    case "LATER":
-      return "NOW";
-    case "NOW":
-      return "DONE";
-    case "DONE":
-      return null;
-    default:
-      return workflow === "now" ? "LATER" : "TODO";
-  }
+  if (marker === "DONE") return null;
+  const step = chainStep(marker);
+  return step ? step.chain[step.at + 1] : WORKFLOW_CHAIN[workflow][0];
 }
 
 /** Cycle the marker on `raw`; returns the new raw and the caret delta (change

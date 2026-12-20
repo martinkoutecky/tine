@@ -4,10 +4,10 @@
 // block-selection state + ops (copy/cut/delete/indent/move) already exist in the
 // store and are keyboard-wired; this only adds the pointer entry point.
 
-import { selectBlock, extendSelectionTo } from "./selection";
+import { extendSelectionTo } from "./selection";
 import { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./edgeAutoscroll";
 import { documentOf, onEachWindow } from "../windowRealm";
-import { rowHostOf } from "./embedRowHost";
+import { rowHostOf, rowPosition, rowPositionOf, selectAtPosition } from "./embedRowHost";
 
 // Interactive chrome whose drags mean something else (bullet = reorder handle,
 // links/buttons/chips = clicks). A text-selection drag must not start on these.
@@ -75,7 +75,7 @@ export function installBlockSelectionDrag(): () => void {
     const over = start && startRow?.contains(overRow) ? start.id : rowHostOf(overRow)?.id ?? overId;
     if (!converting) {
       converting = true;
-      selectBlock(start?.id ?? startId, start?.scope ?? null, start?.surface); // exits editing (commits via blur), anchor = focus = start
+      selectAtPosition(rowPositionOf(startRow) ?? rowPosition(undefined, startId, null)); // exits editing (commits via blur), anchor = focus = start
     }
     extendSelectionTo(over);
     doc.getSelection()?.removeAllRanges(); // drop the half-formed text highlight

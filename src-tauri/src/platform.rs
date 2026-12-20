@@ -1013,8 +1013,8 @@ pub(crate) enum ExternalOpen {
     DeepLink,
 }
 
-/// The parsed URL decides, in any spelling the parser reads (another case,
-/// white space before the scheme or inside it), as og-1.0.0
+/// The parsed URL decides, in another case or after leading white space
+/// (a `tine:` link keeps its literal prefix check), as og-1.0.0
 /// `electron/window.cljs:128-133` tests the parsed protocol; the OS receives
 /// only its serialisation, never the authored text.
 ///

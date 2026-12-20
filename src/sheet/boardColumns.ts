@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { MARKERS } from "../markers";
+import { MARKERS, WORKFLOW_CHAIN } from "../markers";
 import { fieldIdentity, schemaByIdentity, type FieldSpec } from "./config";
 import type { FormulaClock } from "./formula";
 import { groupKeysForBlock, isFieldId, isFormulaField, type FieldId } from "./fields";
@@ -88,7 +88,7 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
     for (const key of keys) if (key !== null && !listed.has(key)) { listed.add(key); order.push(key); }
     order.push(null);
   } else if (groupBy === "state") {
-    const standard = opts.workflow === "todo" ? ["TODO", "DOING", "DONE"] : ["LATER", "NOW", "DONE"];
+    const standard = WORKFLOW_CHAIN[opts.workflow === "todo" ? "todo" : "now"];
     order = [
       ...standard,
       ...MARKERS.filter((m) => !standard.includes(m) && keys.includes(m)),

@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { backend } from "./interface";
 import { bindingOwner, readOwned, serializeDurable, writeOwned, type Owned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
+import { defaultWorkspaceSession } from "./workspaceDefault";
 import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
 
 const { flush: flushSession, schedule: scheduleSessionSave } = installWorkspacePersistence();
@@ -58,25 +59,6 @@ async function enqueue<T>(operation: (scope: WorkspaceOperation) => Promise<T>):
 
 function cloneSession(session: PersistedSession): PersistedSession {
   return JSON.parse(JSON.stringify(session)) as PersistedSession;
-}
-
-export function defaultWorkspaceSession(): PersistedSession {
-  const pane = {
-    tabs: [{ history: [{ kind: "journals" as const }], pos: 0, pinned: false }],
-    activeIndex: 0,
-    scrolls: [null],
-  };
-  return {
-    ...pane,
-    leftSidebar: true,
-    rightSidebar: false,
-    rightSidebarItems: [],
-    favoritesSectionExpanded: true,
-    recentSectionExpanded: true,
-    layout: { kind: "pane", paneId: "main", ...pane },
-    focusedPaneId: "main",
-    recentPages: [],
-  };
 }
 
 function normalizeName(name: string): string {
