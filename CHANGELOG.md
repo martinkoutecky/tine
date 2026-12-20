@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL. Web and mail links written in another case or with white space before or inside the scheme (`HTTP://…`, ` https://…`, `http:example.com`, `MAILTO:…`) open, as in Logseq; a `FILE:///…` link opens like `file:///…` (directly inside the graph, after the outside-file prompt outside it); and the prompt for another app's link shows the URL that app receives.
+- Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL. Web and mail links written in another case or with white space before the scheme (`HTTP://…`, ` https://…`, `http:example.com`, `MAILTO:…`) open, as in Logseq; a `FILE:///…` link opens like `file:///…` (directly inside the graph, after the outside-file prompt outside it); and the prompt for another app's link shows the URL that app receives.
 - Renaming a page used as a property key to a key Logseq's parser cannot read back (such as `a(b`, `x,y`, `#x`, or `End` in an Org file) leaves that key unchanged, as adding such a property already refuses it.
 - `tine export query` now accepts only hyphenated block UUIDs (bare or wrapped as `((UUID))`), matching block links and references, and keeps the typed case.
 - Pasting Org outlines now keeps `:PROPERTIES:` drawers, `:LOGBOOK:` / planning lines, and column-0 body lines attached to their headline instead of splitting them into separate blocks.
