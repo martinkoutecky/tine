@@ -87,7 +87,7 @@ mod og_b_door2_reference_tests;
 mod outside_roots_tests;
 #[cfg(test)]
 mod upcoming_query_tests;
-pub use model::{not_utf8, PARSE_INPUT_MAX_BYTES};
+pub use model::PARSE_INPUT_MAX_BYTES;
 #[cfg(all(test, feature = "test-faults"))]
 mod atomic_file_store_tests;
 mod launch_diag;
@@ -144,8 +144,9 @@ pub use store::{
     query_rename_macros, Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Depth,
     FacetPolicy, FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
     InventoryScope, IrAnswer, IrRequest, Listing, LoadError, OpenError, OpenOptions, Origin,
-    PageRead, PageReadSource, PageRefusal, PlanView, QueryError, SaveBase, SearchRequest, Served,
-    Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
+    PageRead, PageReadSource, PageRefusal, PlanView, Purpose, QueryError, SaveBase, SearchRequest,
+    Served, Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode,
+    WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};

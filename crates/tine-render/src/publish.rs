@@ -2,7 +2,7 @@
 //! The export itself is `publish_query` (live app, static site, query export).
 
 use std::io;
-use tine_store::Store;
+use tine_store::{Purpose, Store};
 
 use crate::render::{self, RenderGraph, SheetInput};
 
@@ -45,8 +45,8 @@ fn page_keys<'a>(
 /// Sheet inputs bounded by the `render_sheets` limits. Names select a print
 /// (Print or no scope) and cost O(named pages + what they embed), read fresh.
 /// Live and Query reject any name list, even empty, with `InvalidInput`.
-/// Without names, copy the corpus from one `selection_view` and resolve any
-/// publication boundary on that view.
+/// Without names, copy the corpus from the view the export reads and resolve
+/// any publication boundary on that view.
 pub fn sheet_export_inputs(
     store: &Store,
     pages: Option<&[String]>,
@@ -84,7 +84,13 @@ pub fn sheet_export_inputs(
         graph.include_comments = include_comments;
         return Ok(render::sheet_inputs(&corpus, Some(&graph), None));
     }
-    let whole = crate::publish_query::selection_view(store)?;
+    // The view the export these sheets feed reads (index T6): every byte for a live export.
+    let whole = match scope {
+        Some(SheetScope::Live { .. }) => store
+            .view(Purpose::Export)
+            .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?,
+        _ => (*crate::publish_query::selection_view(store)?).clone(),
+    };
     let mut corpus = whole.corpus(None, true);
     // Page order comes from directory enumeration, which differs by platform;
     // hand sheets over by page name so the handoff and its MAX_SHEETS cut are stable.

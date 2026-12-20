@@ -975,7 +975,9 @@ class __tine_raw_BrowserGraph {
      * Serializes over the file's current text with the store's one page
      * serializer (the desktop page host's bytes), then replaces the file
      * (`WholeGraph::submit_page`). Answers `{"written": {path, text,
-     * version, answers, pages}}` (the key's new version, and the payloads
+     * version, exact, answers, pages}}` (the key's new version; `exact` false
+     * when the bytes parse to another outline than the DTO, K09, so the
+     * caller must take the page; and the payloads
      * `replace_files` answers), or `{"refused": PageRefusal}` (the desktop
      * host's refusal shape; a stale version is `not-admitted`). Writes
      * nothing on a refusal.
@@ -3377,7 +3379,7 @@ export { initSync, __wbg_init as default };
 
 // Tine crash-recovery: rebuild a FRESH wasm instance from the retained compiled module,
 // bypassing the init()/initSync() `wasm !== undefined` early-return. Used by
-// src/render/parse.ts to recover from a parser trap (poisoned instance). Same-module
+// src/text/parse.ts to recover from a parser trap (poisoned instance). Same-module
 // scope gives it access to wasmModule / __wbg_get_imports / __wbg_finalize_init.
 // Every fresh instance starts a new generation: a class handle (pointer into one instance's
 // memory) belongs to the generation it was made in, and is refused afterwards.

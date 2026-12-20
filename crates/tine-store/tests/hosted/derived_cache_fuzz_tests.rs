@@ -298,7 +298,7 @@ fn run_checkpoint_seed(seed: u64) -> usize {
         .0;
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let reconciled = store.whole_graph_reconciled().unwrap();
+        let reconciled = store.view(tine_store::Purpose::Lookup).unwrap();
         let outcome = store.diagnostics()["checkpoint"]["load"]["outcome"]
             .as_str()
             .unwrap_or("none")
@@ -351,7 +351,7 @@ fn run_checkpoint_seed(seed: u64) -> usize {
                 other => panic!("seed {seed} cycle {cycle}: save failed: {other:?}"),
             }
         }
-        fingerprint(&store.whole_graph_reconciled().unwrap());
+        fingerprint(&store.view(tine_store::Purpose::Lookup).unwrap());
         let written = store.write_checkpoint_now();
         assert!(
             matches!(written, Some(CheckpointWrite::Written { .. })),

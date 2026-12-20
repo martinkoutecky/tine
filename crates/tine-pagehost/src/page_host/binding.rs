@@ -332,12 +332,14 @@ pub struct PublishedRevision {
     pub(crate) rev: Option<FileRev>,
 }
 
-/// Derived data a request carries (R8): its serialized bytes, the Document
-/// they were serialized from (runtime block ids) and its edit kinds.
+/// Derived data a request carries (R8): its serialized bytes, their parse
+/// with the runtime block ids of the Document they were serialized from (none
+/// when the parse reshaped it, K09: the window is then mailed the page) and
+/// its edit kinds.
 struct Handoff {
     session: u64,
     bytes: Text,
-    document: Document,
+    document: Option<Document>,
     kinds: Vec<EditKind>,
 }
 
@@ -345,7 +347,8 @@ struct Handoff {
 pub(super) struct MailFacts {
     pub notice: Notice,
     /// False when the mail's page is exactly the state the window submitted
-    /// (R3), or for a notice-only mail: the text is not sent again.
+    /// (R3: the bytes it took, parsed to the submitted outline, K09), or for
+    /// a notice-only mail: the text is not sent again.
     pub content: bool,
     pub refused: Option<Refusal>,
     /// The key's current spelling, to parse its bytes as that file.
@@ -547,7 +550,9 @@ impl Book {
                         continue;
                     };
                     if answer.took {
-                        answered.insert((page.clone(), answer.id), handoff.bytes.clone());
+                        if handoff.document.is_some() {
+                            answered.insert((page.clone(), answer.id), handoff.bytes.clone());
+                        }
                         for kind in &handoff.kinds {
                             self.took([page.clone()], *kind);
                         }
@@ -585,7 +590,7 @@ impl Book {
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
                         writer_session: handoff.as_ref().map(|h| h.session),
-                        own: Some((*version, handoff.map(|h| h.document))),
+                        own: Some((*version, handoff.and_then(|h| h.document))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }

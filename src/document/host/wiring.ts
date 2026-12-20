@@ -165,7 +165,7 @@ const documentPort: DocumentPort = {
       speculation.set(name, dto ?? { ...emptyPage(name, page?.kind ?? "page"), rev: null });
       return;
     }
-    installPageContent(name, dto, client?.pathOf(name));
+    installPageContent(name, dto, client?.pathOf(name), content.kind === "page" && !!content.own);
   },
   holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
@@ -309,7 +309,7 @@ function watch(): void {
         if (held && held.name === name && held.client === c) return;
         held?.release();
         held = null;
-        if (name && c && pageWritable(name)) held = { name, client: c, release: c.acquire(name) };
+        if (name && c && pageWritable(name)) held = { name, client: c, release: c.acquire(name, { pin: "editor" }) };
       });
     });
     createEffect(on(() => isBlockMoving(), (moving) => { if (!moving) releaseHolds(); }, { defer: true }));

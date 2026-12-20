@@ -240,7 +240,7 @@ fn a_query_run_uses_the_request_day_even_when_the_clock_differs() {
     let temp = tempfile::tempdir().unwrap();
     fixture(temp.path());
     let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     let tomorrow = TODAY.add_days(1);
     let (query, view) = parse_query_input(
         "any(direct_refs, day > today)",

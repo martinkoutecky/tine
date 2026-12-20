@@ -102,14 +102,15 @@ function openSession(files: Map<string, string>, session: number) {
     createWrittenPage: (name: Commands["create_written_page"]["args"]["name"]) =>
       use<[Commands["create_written_page"]["result"], GraphAnswersChange | null]>(
         graph => JSON.parse(graph.create_written_page_json(name))),
-    /** Submit at the file's current version: its new version, or the desktop host's refusal. */
-    submit: (key: string, dto: PageDto, proposalDay?: number) => use((graph): { version: number } | { refused: PageRefusal } => {
+    /** Submit at the file's current version: its new version and whether the bytes parse to the submitted outline
+     * (K09; otherwise the window must take the page), or the desktop host's refusal. */
+    submit: (key: string, dto: PageDto, proposalDay?: number) => use((graph): { version: number; exact: boolean } | { refused: PageRefusal } => {
       if (proposalDay !== undefined) {
         const answer: Commands["journal_day"]["result"] = JSON.parse(graph.get_page_by_path_json("", BigInt(proposalDay)));
         if (!answer.journal!.proposed || answer.page?.id !== key) return { refused: { reason: "not-admitted" } };
       }
       const answer = JSON.parse(graph.submit_page_json(key, JSON.stringify(dto), graph.version(key)));
-      return "written" in answer ? { version: answer.written.version } : answer;
+      return "written" in answer ? { version: answer.written.version, exact: answer.written.exact } : answer;
     }),
     /** Whether the core deleted the file at `version` (a stale version or read-only file deletes nothing). */
     deleteFile: (path: string, version: number) =>

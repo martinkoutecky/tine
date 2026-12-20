@@ -83,7 +83,8 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         if ("refused" in took) return took.refused;
         if (!s.retired) dayProposals.delete(key);
         const rev = revision(s, took.version);
-        return await send(s, key, { version: took.version, conflict: false, risk: false, text: { kind: "unchanged", rev } }, id, true)
+        const page = took.exact ? { version: took.version, conflict: false, risk: false, text: { kind: "unchanged" as const, rev } } : await view(s, key);
+        return await send(s, key, page, id, true)
           ? null : NOT_ADMITTED;
       });
     },

@@ -129,7 +129,8 @@ fn marker_entry(store: &Store, file: &FileId) -> io::Result<Option<VcsMarkerConf
     if !tine_text::vcs_markers::has_vcs_anchor(&bytes) {
         return Ok(None);
     }
-    let text = std::str::from_utf8(&bytes).map_err(|_| tine_store::not_utf8())?;
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| store_error(tine_store::StoreError::Undecodable))?;
     let markers = vcs_conflict_markers(text, format(file));
     if markers.is_empty() {
         return Ok(None);

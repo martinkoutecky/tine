@@ -286,7 +286,7 @@ fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageD
             id.as_str(),
             id.file(),
             Some(Arc::from(bytes.as_slice())),
-            Some(Some(&parsed)),
+            Some(parsed.as_ref()),
             stamp,
             None,
         )

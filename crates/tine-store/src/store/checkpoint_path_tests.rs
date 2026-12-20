@@ -11,7 +11,7 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
     )
     .unwrap();
     let store = open_cp(root.path(), &root.path().join("launch.bin"));
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     {
         let _writer = store.writer.lock().unwrap();
         // Retired/late paths are named at publication time. Such a notice is
@@ -51,7 +51,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     )
     .unwrap();
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     let read = store
         .page_named(&tine_names::persisted_page("Survey test"))
         .unwrap()
@@ -65,7 +65,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     fs::create_dir_all(root.path().join("pages/shared-elias")).unwrap();
     fs::rename(root.path().join(old_path), root.path().join(new_path)).unwrap();
     let store = open_cp(root.path(), &cp);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     {
         let target = view.resolve(&tine_names::persisted_page("Survey test"));
@@ -135,7 +135,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     fs::create_dir_all(root.path().join("pages/sub")).unwrap();
     fs::rename(&missing, root.path().join("pages/sub/A.md")).unwrap();
     let store = open_cp(root.path(), &cp);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "decode");
     {
         let target = view.resolve(&tine_names::persisted_page("A"));
@@ -205,7 +205,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         )
         .unwrap();
         let store = open_cp(root.path(), &cp);
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         assert_eq!(load_outcome(&store), "decode", "{site}");
         {
             let target = view.resolve(&tine_names::persisted_page("A"));
@@ -223,7 +223,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         ));
         store.close();
         let store = open_cp(root.path(), &cp);
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         assert_eq!(
             load_outcome(&store),
             "loaded",
@@ -237,7 +237,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
 fn a_sync_style_move_while_running_retires_the_old_path() {
     let root = graph();
     let store = open_cp(root.path(), &root.path().join("launch.bin"));
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     fs::create_dir_all(root.path().join("pages/sub")).unwrap();
     fs::copy(
         root.path().join("pages/A.md"),

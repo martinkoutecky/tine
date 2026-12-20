@@ -360,7 +360,7 @@ impl Graph {
     /// identities are kept, and only when its content is exactly what
     /// `bytes` parse to; its content never reaches the row (REVIEW-3a4 #5,
     /// E126). With none, the bytes are ones the owner did not save, and
-    /// [`kept_outline`] answers whether `row`, the page's current row
+    /// [`keep_ids`] answers whether `row`, the page's current row
     /// document if the caller has it, keeps its ids. One parse, and one id
     /// assignment. Takes no cache lock. `Ok(None)` when the path is no
     /// cacheable page; `Err` when it is one and these bytes give no row,
@@ -381,17 +381,7 @@ impl Graph {
         let _ = self.name_from(&mut entry, content);
         let (doc, disk) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (mut doc, disk) = parse_page_unkeyed(&entry, content);
-            match saved {
-                None => {
-                    if let Some(row) = kept_outline(row, &doc) {
-                        return (row, disk);
-                    }
-                }
-                Some(saved) if *saved == doc => {
-                    carry_saved_runtime_ids(&mut doc.roots, &saved.roots);
-                }
-                Some(_) => {}
-            }
+            keep_ids(&mut doc, saved.or(row.map(|row| &**row)));
             key_page(&mut doc, &entry);
             (Arc::new(doc), disk)
         }))

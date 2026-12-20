@@ -557,7 +557,7 @@ fn a_checkpoint_launch_contains_a_bad_page_created_while_closed() {
             ..Default::default()
         };
         let store = Arc::new(Store::open(&root, options()).unwrap().0);
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(
             matches!(
                 store.write_checkpoint_now(),
@@ -603,7 +603,7 @@ fn a_checkpoint_launch_whose_diff_panics_with_no_page_to_blame_fails_and_recover
         ..Default::default()
     };
     let store = Store::open(&root, options()).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })

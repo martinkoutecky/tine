@@ -237,7 +237,7 @@ fn a_print_during_the_launch_diff_shows_the_text_changed_while_closed() {
     };
     fs::write(root.join("pages/Alpha.md"), "- stale checkpoint words\n").unwrap();
     let store = open();
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         store.write_checkpoint_now(),
         Some(tine_store::CheckpointWrite::Written { .. })

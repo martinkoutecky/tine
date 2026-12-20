@@ -77,7 +77,7 @@ fn a_fold_rebuilds_nothing_and_survives_a_warm_relaunch() {
     let cp = dir.path().join("graph.bin");
     let store = open(root.path(), &cp);
     let store = std::sync::Arc::new(store);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     // A session's derived state: backlinks answers and the alias list.
     let unaffected = view.backlinks("U").unwrap();
     assert_eq!(backlink_raws(&view, "T").len(), 2);
@@ -129,7 +129,7 @@ fn a_fold_rebuilds_nothing_and_survives_a_warm_relaunch() {
     // diff rereads A, so the fold is not lost.
     fs::write(root.path().join("pages/B.md"), "- other [[T]] [[U]]\n").unwrap();
     let warm = open(root.path(), &cp);
-    let view = warm.whole_graph_reconciled().unwrap();
+    let view = warm.view(tine_store::Purpose::Lookup).unwrap();
     assert_eq!(
         warm.diagnostics()["checkpoint"]["load"]["outcome"].as_str(),
         Some("loaded")

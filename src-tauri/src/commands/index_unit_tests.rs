@@ -443,7 +443,7 @@ mod harness {
             ..Default::default()
         };
         let store = Store::open(&root, opts).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(
             matches!(
                 store.write_checkpoint_now(),
@@ -527,7 +527,7 @@ mod harness {
         // N2 amendment: release the launch-diff hold BEFORE the race holds.
         std::fs::remove_file(&diff_hold).unwrap();
         slot.store
-            .whole_graph_reconciled()
+            .view(tine_store::Purpose::Lookup)
             .expect("reconciled after launch-diff release");
 
         let mut final_answers: Vec<(Value, Value, bool, Value)> = Vec::new();
@@ -628,7 +628,7 @@ mod harness {
         );
 
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
 
         for (i, (res, pending_rx, counters)) in held_out.into_iter().enumerate() {
             let name = template_names[i];
@@ -686,7 +686,7 @@ mod harness {
         assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        let ready_view = slot.store.whole_graph_reconciled().unwrap();
+        let ready_view = slot.store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(
             view_templates(&ready_view, Some("Daily")).is_empty(),
             "A3: precondition failed: Ready view must leave stray Daily out"
@@ -745,7 +745,7 @@ mod harness {
         assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
 
         let (res, pending_rx, counters) = held_out.pop().unwrap();
         let (held_val, then_val) = match (res, pending_rx) {
@@ -783,7 +783,7 @@ mod harness {
         let root = tmp.path().join("graph");
         copy_tree(src_graph, &root);
         let (app, window, slot) = open_bound(&root, None);
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(
             matches!(slot.store.is_graph_ready(), Ok(true)),
             "A5_{label}: precondition failed: graph not ready"
@@ -857,7 +857,7 @@ mod harness {
         let delta = CounterSnap::now().delta(before);
 
         std::fs::remove_file(&diff_hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
         let (held_val, then_val) = match held_ans {
             Some(v) => (
                 v,
@@ -905,7 +905,7 @@ mod harness {
         assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
         let (res, pending_rx, counters) = out.pop().unwrap();
         let (held_val, then_val) = match (res, pending_rx) {
             (Some((v, _, _)), None) => (
@@ -965,7 +965,7 @@ mod harness {
         #[cfg(unix)]
         std::fs::set_permissions(&alt, std::fs::Permissions::from_mode(0o644)).unwrap();
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
         let (res, pending_rx, counters) = out.pop().unwrap();
         let (held_val, then_val) = match (res, pending_rx) {
             (Some((v, _, _)), None) => (
@@ -1020,7 +1020,7 @@ mod harness {
         // Retitle away from the day title before releasing Ready.
         std::fs::write(&page, "title:: Ordinary Now\n\n- no longer day\n").unwrap();
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
 
         let (res, pending_rx, counters) = out.pop().unwrap();
         let (held_val, then_val) = match (res, pending_rx) {
@@ -1109,7 +1109,7 @@ mod harness {
         assert!(matches!(slot2.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        slot2.store.whole_graph_reconciled().unwrap();
+        slot2.store.view(tine_store::Purpose::Lookup).unwrap();
         let (res2, pending_rx2, delta2) = out2.pop().unwrap();
         let (held2, then2) = match (res2, pending_rx2) {
             (Some((v, _, _)), None) => (
@@ -1197,7 +1197,7 @@ mod harness {
             ..Default::default()
         };
         let s1 = Store::open(&root, opts).unwrap().0;
-        s1.whole_graph_reconciled().unwrap();
+        s1.view(tine_store::Purpose::Lookup).unwrap();
         assert!(matches!(
             s1.write_checkpoint_now(),
             Some(CheckpointWrite::Written { .. })
@@ -1271,7 +1271,7 @@ mod harness {
             ..Default::default()
         };
         let s1 = Store::open(&root, opts).unwrap().0;
-        s1.whole_graph_reconciled().unwrap();
+        s1.view(tine_store::Purpose::Lookup).unwrap();
         assert!(matches!(
             s1.write_checkpoint_now(),
             Some(CheckpointWrite::Written { .. })
@@ -1357,7 +1357,7 @@ mod harness {
         let bgen = slot.binding_generation;
 
         // Exact graph_view error string for this failed load.
-        let expected_err = match super::super::graph_view(&slot, Publication::Ready) {
+        let expected_err = match super::super::graph_view(&slot, tine_store::Purpose::Lookup) {
             Err(e) => e,
             Ok(_) => panic!("graph_view must fail on Failed load"),
         };
@@ -1451,7 +1451,7 @@ mod harness {
                 ..Default::default()
             };
             let store = Arc::new(Store::open(&root, opts).unwrap().0);
-            store.whole_graph_reconciled().unwrap();
+            store.view(tine_store::Purpose::Lookup).unwrap();
             let host = PageHost::start_for_tests(&store, &data).unwrap();
             let before_files = list_dir_files(&root, "pages");
             let src_bytes = std::fs::read(root.join("journals/stray-note.md")).unwrap();
@@ -1532,7 +1532,7 @@ mod harness {
                 ..Default::default()
             };
             let store = Arc::new(Store::open(&root, opts).unwrap().0);
-            store.whole_graph_reconciled().unwrap();
+            store.view(tine_store::Purpose::Lookup).unwrap();
             let host = Arc::new(PageHost::start_for_tests(&store, &data).unwrap());
             let before_files = list_dir_files(&root, "pages");
             let src_bytes = std::fs::read(root.join("journals/stray-note.md")).unwrap();
@@ -1649,7 +1649,7 @@ mod harness {
                 ..Default::default()
             };
             let store = Arc::new(Store::open(&root, opts).unwrap().0);
-            store.whole_graph_reconciled().unwrap();
+            store.view(tine_store::Purpose::Lookup).unwrap();
             let host = Arc::new(PageHost::start_for_tests(&store, &data).unwrap());
             let before_pages = list_dir_files(&root, "pages");
             let before_notes = list_dir_files(&root, "notes");
@@ -1767,7 +1767,7 @@ mod harness {
                 .unwrap()
                 .0,
             );
-            store.whole_graph_reconciled().unwrap();
+            store.view(tine_store::Purpose::Lookup).unwrap();
             let host = PageHost::start_for_tests(&store, &data).unwrap();
             let before_files = list_dir_files(&root, "pages");
             let src_sha = sha256_hex(&std::fs::read(root.join("journals/stray-note.md")).unwrap());
@@ -1829,7 +1829,7 @@ mod harness {
                 .unwrap()
                 .0,
             );
-            store.whole_graph_reconciled().unwrap();
+            store.view(tine_store::Purpose::Lookup).unwrap();
             let host = PageHost::start_for_tests(&store, &data).unwrap();
 
             for (cid, target) in [
@@ -1934,7 +1934,7 @@ mod harness {
             assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
             std::fs::remove_file(&hold).unwrap();
-            slot.store.whole_graph_reconciled().unwrap();
+            slot.store.view(tine_store::Purpose::Lookup).unwrap();
             let (res, pending_rx, delta) = out.pop().unwrap();
             let (held_val, then_val) = match (res, pending_rx) {
                 (Some((v, _, _)), None) => (
@@ -2003,7 +2003,7 @@ mod harness {
         assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        slot.store.whole_graph_reconciled().unwrap();
+        slot.store.view(tine_store::Purpose::Lookup).unwrap();
 
         // First drain all held receivers so no background held ask overlaps post-Ready counters.
         let mut drained = Vec::with_capacity(held_out.len());
@@ -2121,7 +2121,7 @@ mod harness {
             assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
             std::fs::remove_file(&fhold).unwrap();
-            slot.store.whole_graph_reconciled().unwrap();
+            slot.store.view(tine_store::Purpose::Lookup).unwrap();
             for (i, (res, pending_rx, counters_held)) in held_out.into_iter().enumerate() {
                 let (day, kind, is_unclaimed) = fpairs[i];
                 let (held_val, then_val) = match (res, pending_rx) {
@@ -2221,7 +2221,7 @@ mod harness {
         assert!(matches!(store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
 
         // Drain all held receivers before measuring post-Ready counters.
         let mut drained = Vec::with_capacity(held_out.len());
@@ -2298,7 +2298,7 @@ mod harness {
             )
             .unwrap()
             .0;
-            let view = store.whole_graph_reconciled().unwrap();
+            let view = store.view(tine_store::Purpose::Lookup).unwrap();
             let all = view.templates();
             let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
             for t in &all {
@@ -2346,7 +2346,7 @@ mod harness {
             assert!(matches!(slot.store.is_graph_ready(), Ok(false)));
 
             std::fs::remove_file(&hold).unwrap();
-            slot.store.whole_graph_reconciled().unwrap();
+            slot.store.view(tine_store::Purpose::Lookup).unwrap();
 
             for (i, (res, pending_rx, counters)) in held_out.into_iter().enumerate() {
                 let name = &unique_tpls[i];
@@ -2411,7 +2411,7 @@ mod harness {
         assert!(matches!(slot2.store.is_graph_ready(), Ok(false)));
 
         std::fs::remove_file(&hold).unwrap();
-        slot2.store.whole_graph_reconciled().unwrap();
+        slot2.store.view(tine_store::Purpose::Lookup).unwrap();
         for (i, (res, pending_rx, counters)) in held_out2.into_iter().enumerate() {
             let (ref title, kind, unclaimed) = day_asks[i];
             let (held_val, then_val) = match (res, pending_rx) {
@@ -2635,7 +2635,7 @@ mod harness {
                     build_synthetic_500(&root);
                 }
                 let (_app, window, slot) = open_bound(&root, None);
-                slot.store.whole_graph_reconciled().unwrap();
+                slot.store.view(tine_store::Purpose::Lookup).unwrap();
                 assert!(matches!(slot.store.is_graph_ready(), Ok(true)));
                 let bgen = slot.binding_generation;
 
@@ -2689,7 +2689,7 @@ mod harness {
                     v.to_string().contains("cold launch daily row"),
                     "unexpected Daily body: {v}"
                 );
-                slot.store.whole_graph_reconciled().unwrap();
+                slot.store.view(tine_store::Purpose::Lookup).unwrap();
                 assert!(matches!(slot.store.is_graph_ready(), Ok(true)));
                 let ns = t0.elapsed().as_nanos() as u64;
                 let delta = CounterSnap::now().delta(before);
@@ -2739,7 +2739,7 @@ mod harness {
                         .unwrap();
                 }
                 let (_app, window, slot) = open_bound(&root, None);
-                slot.store.whole_graph_reconciled().unwrap();
+                slot.store.view(tine_store::Purpose::Lookup).unwrap();
                 let bgen = slot.binding_generation;
 
                 settle_counters(80);
@@ -2788,7 +2788,7 @@ mod harness {
                 .unwrap()
                 .0;
                 if !is_before {
-                    store.whole_graph_reconciled().unwrap();
+                    store.view(tine_store::Purpose::Lookup).unwrap();
                 } else {
                     // Warm listing once outside timed loop for stable per-iter counts.
                     let _ = store
@@ -2837,7 +2837,7 @@ mod harness {
                     .unwrap()
                     .0,
                 );
-                store.whole_graph_reconciled().unwrap();
+                store.view(tine_store::Purpose::Lookup).unwrap();
                 let host = PageHost::start_for_tests(&store, &data).unwrap();
 
                 settle_counters(80);

@@ -159,6 +159,20 @@ pub struct OpenOptions {
     pub launch_checkpoint: Option<PathBuf>,
 }
 
+/// What a whole-graph read is for, which decides the view it takes
+/// ([`Store::view`]; a read that decides a write takes [`Store::plan_view`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// Shown in the window: the launch checkpoint once served (ADR 0070).
+    Show,
+    /// A lookup, count or inventory a stale answer would make wrong: after
+    /// the launch diff, never the served checkpoint (a cold-start link, GH #181).
+    Lookup,
+    /// An export of the graph's bytes: every graph-text file hashed first
+    /// ([`Depth::Bytes`]), so a rewrite that kept its stamps is seen (HF9pAI).
+    Export,
+}
+
 /// How deep a [`Store::refresh`] looks at the graph on disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Depth {
@@ -2131,7 +2145,14 @@ impl Store {
             .flatten()
     }
 
-    /// Wait without a timeout for the initial parse (or close), then acquire
+    /// The view a read shown in the window takes: [`Self::view`] for [`Purpose::Show`].
+    pub fn whole_graph(&self) -> Result<WholeGraph, LoadError> {
+        self.view(Purpose::Show)
+    }
+
+    /// The view a read takes for `purpose` (index T6: the one answer; a read
+    /// that decides a write takes [`Self::plan_view`]).
+    /// Waits without a timeout for the initial parse (or close), then acquires
     /// the current stable publication. Acquisition and clone are O(1) after
     /// the wait; a held view never waits for later writes and its answers do
     /// not change. After a failed parse,
@@ -2146,23 +2167,12 @@ impl Store {
     /// A launch checkpoint (ADR 0070) is served before Ready, while the launch
     /// diff reconciles edits made while closed; an operation acting on the
     /// whole graph's answers waits for Ready first (`refresh`,
-    /// [`Store::plan_view`] and [`Store::whole_graph_reconciled`] do).
-    pub fn whole_graph(&self) -> Result<WholeGraph, LoadError> {
-        self.whole_graph_when(true)
-    }
-
-    /// [`Self::whole_graph`] that never serves the launch checkpoint before
-    /// the launch diff, since an external edit made while Tine was closed may
-    /// have added a reference the checkpoint lacks. A destructive plan reads
-    /// [`Self::plan_view`] instead, whose walk also waits for it. A
-    /// one-shot lookup that found nothing in a served checkpoint asks again
-    /// here (a cold-start `tine://` link, GH #181): the edit may have added
-    /// its target.
-    pub fn whole_graph_reconciled(&self) -> Result<WholeGraph, LoadError> {
-        self.whole_graph_when(false)
-    }
-
-    fn whole_graph_when(&self, serve_loaded: bool) -> Result<WholeGraph, LoadError> {
+    /// [`Store::plan_view`] and [`Purpose::Lookup`] do).
+    pub fn view(&self, purpose: Purpose) -> Result<WholeGraph, LoadError> {
+        if purpose == Purpose::Export {
+            self.refresh(Depth::Bytes)?;
+        }
+        let serve_loaded = purpose == Purpose::Show;
         let mut status = self.load.status.lock().unwrap();
         while matches!(*status, LoadStatus::Loading)
             && !(serve_loaded && self.load.serving.load(Ordering::Acquire))

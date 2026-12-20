@@ -146,7 +146,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
                 .unwrap()
                 .0;
             let live = store.whole_graph().unwrap();
-            let cold = fresh.whole_graph_reconciled().unwrap();
+            let cold = fresh.view(tine_store::Purpose::Lookup).unwrap();
             let claim = |view: &tine_store::WholeGraph, name: &str| {
                 let target = view.resolve(&tine_names::persisted_page(name));
                 if let Some(id) = target.claimant() {

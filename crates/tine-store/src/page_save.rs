@@ -151,7 +151,7 @@ pub(crate) fn serialize_page_at(
     doc: &PageDto,
     old: Option<&[u8]>,
     resolving: bool,
-) -> Result<(Vec<u8>, Document), Why> {
+) -> Result<(Vec<u8>, (Document, bool)), Why> {
     use crate::model::unchanged_save::{guarded_save, Guard};
     let prepare = |text: Option<&str>| graph.prepare_page_bytes(doc, path, text);
     guarded_save(old, path, resolving, prepare).map_err(|guard| match guard {

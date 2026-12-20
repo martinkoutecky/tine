@@ -343,7 +343,7 @@ pub fn read_journal_file(store: &Store, name: &str) -> io::Result<String> {
     let (bytes, _) = store
         .read(&id, Some(tine_store::PARSE_INPUT_MAX_BYTES))
         .map_err(store_error)?;
-    String::from_utf8(bytes).map_err(|_| tine_store::not_utf8())
+    String::from_utf8(bytes).map_err(|_| store_error(StoreError::Undecodable))
 }
 
 /// [`read_journal_file`] over a view built editable from files (the browser
@@ -353,7 +353,7 @@ pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<Strin
     journal_name(name)?;
     let rel = format!("{}/{name}", view.config().config.journals_dir);
     let bytes = view.file_bytes(&rel, Some(tine_store::PARSE_INPUT_MAX_BYTES))?;
-    String::from_utf8(bytes).map_err(|_| tine_store::not_utf8())
+    String::from_utf8(bytes).map_err(|_| store_error(StoreError::Undecodable))
 }
 
 /// Trash one top-level journal with a revision guard, retrying an external

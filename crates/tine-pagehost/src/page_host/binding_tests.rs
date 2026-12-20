@@ -73,11 +73,11 @@ impl Unit {
         let handoff = Handoff {
             session: self.book.session,
             bytes: text(bytes),
-            document: Document {
+            document: Some(Document {
                 pre_block: Some(mark.into()),
                 roots: vec![],
                 org: false,
-            },
+            }),
             kinds: vec![EditKind::SaveBlock],
         };
         self.book.pending.insert((key.clone(), id), handoff);
@@ -339,7 +339,7 @@ impl Live {
         };
         let store = Arc::new(Store::open(&given, options).unwrap().0);
         // A loaded index: what it holds afterwards was published to it.
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         let root = probes::root(&store);
         let (sender, mail) = mpsc::channel();
         let kinds = Kinds::default();
@@ -727,7 +727,7 @@ fn indexed_row(live: &Live, rel: &str, text: &str, case: &str) -> Vec<tine_core:
 /// an editor's structural save, bytes it did not save that hold the same
 /// outline (any line terminator, a final terminator added or removed) keep
 /// the index row's runtime ids, as the desktop's reconciliation of an
-/// unheld page and a memory graph's raw write do (`Graph::kept_outline`).
+/// unheld page and a memory graph's raw write do (`page_parse::keep_ids`).
 #[test]
 fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
     use tine_store::test_host_probes::memory_owner_cases::{
@@ -804,7 +804,7 @@ fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
 /// after the structural save, rewritten with the same outline while closed,
 /// and opened again. The reopening hold retires the disk row into a claim and
 /// publishes the bytes it did not save; the claim's document is the page's
-/// current row, so [`kept_outline`](crate::model::page_parse) keeps its ids.
+/// current row, so `page_parse::keep_ids` keeps its ids.
 #[test]
 fn a_reopened_page_rewritten_with_the_same_outline_keeps_runtime_ids() {
     use tine_store::test_host_probes::memory_owner_cases::{edits, equivalents, pages};
@@ -3302,7 +3302,7 @@ fn the_kinds_sink_runs_outside_the_store_writer() {
     let app = dir.path().join("app");
     fs::create_dir_all(&app).unwrap();
     let store = Arc::new(Store::open(&graph, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let free = Arc::new(Mutex::new(Vec::new()));
     let (sink_store, seen) = (Arc::downgrade(&store), free.clone());
     let kinds = move |_: &str, _: &[EditKind]| {
@@ -3371,7 +3371,7 @@ fn a_driver_panic_mid_delivery_leaves_the_store_writable_and_closable() {
     let app = dir.path().join("app");
     fs::create_dir_all(&app).unwrap();
     let store = Arc::new(Store::open(&graph, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     type Poison = Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>;
     let poison: Poison = Default::default();
     let sink_poison = poison.clone();
@@ -3593,3 +3593,6 @@ fn walkdir_names(dir: &std::path::Path) -> Vec<String> {
     names.sort();
     names
 }
+
+#[path = "landing_develop.rs"]
+mod landing_develop;

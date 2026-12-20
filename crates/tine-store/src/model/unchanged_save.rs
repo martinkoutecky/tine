@@ -123,13 +123,15 @@ pub fn unchanged_save(
 /// their terminators (`line_endings`). The bytes re-parse to `doc`, except a
 /// document that cannot round-trip (blocks after an unterminated fence): it
 /// gets the whole-page serializer's meaning. Returns the bytes and their parse
-/// with `doc`'s runtime ids. `path` is the caller's resolved and locked path
+/// and whether the parse kept the submitted outline and ids (K09). The CLI
+/// needs even a changed parse to explain a refusal. A window needs the changed
+/// page. `path` is the caller's resolved and locked path
 /// (M2: never re-resolved here); it names only the format.
 pub(super) fn save_content(
     mut doc: Document,
     path: &Path,
     base: Option<(&str, &Document, &doc::SerializeOpts)>,
-) -> io::Result<(String, Document)> {
+) -> io::Result<(String, (Document, bool))> {
     let old = base.map(|(_, old, _)| old);
     let dto_is_org = Format::from_path(path).is_org();
     if let Some(existing_doc) = old {
@@ -160,6 +162,6 @@ pub(super) fn save_content(
                 "org file is read-only (does not round-trip)",
             ),
         })?;
-    carry_saved_runtime_ids(&mut parsed.roots, &doc.roots);
-    Ok((content, parsed))
+    let exact = keep_ids(&mut parsed, Some(&doc));
+    Ok((content, (parsed, exact)))
 }

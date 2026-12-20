@@ -37,7 +37,7 @@ fn cold_bytes(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Store) {
     )
     .unwrap()
     .0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     (root, store)
 }
 

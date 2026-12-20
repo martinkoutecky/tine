@@ -63,8 +63,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    carry_saved_runtime_ids, identify_old_blocks, isolate_page_parse, kept_outline, key_page,
-    page_dto, parse_page_content, parse_page_unkeyed, prime_projections,
+    identify_old_blocks, isolate_page_parse, keep_ids, key_page, page_dto, parse_page_content,
+    parse_page_unkeyed, prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -135,9 +135,9 @@ impl std::fmt::Display for NotUtf8 {
 }
 impl std::error::Error for NotUtf8 {}
 
-/// [`NotUtf8`] as the `io::Error` the read paths return; feature readers outside
-/// the store build theirs here too.
-pub fn not_utf8() -> io::Error {
+/// [`NotUtf8`] as the `io::Error` the read paths return; readers outside the
+/// store get it from `io_error::store_error(StoreError::Undecodable)`.
+pub(crate) fn not_utf8() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, NotUtf8)
 }
 
@@ -3342,7 +3342,7 @@ impl Graph {
                     "page path is no longer eligible",
                 )
             })?;
-        Ok((Self::dto_of(&entry, content), entry.date_key))
+        Ok((self.dto_of(&entry, content), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3360,7 +3360,7 @@ impl Graph {
         };
         Ok(self
             .entry_for_path_in(abs, Some(&content))
-            .map(|entry| (Self::dto_of(&entry, &content), entry.date_key)))
+            .map(|entry| (self.dto_of(&entry, &content), entry.date_key)))
     }
 
     pub(crate) fn page_dto_and_day(
@@ -3380,14 +3380,20 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (Self::dto_of(&entry, content), entry.date_key)
+            (self.dto_of(&entry, content), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
     }
 
-    pub(crate) fn dto_of(entry: &PageEntry, content: &str) -> PageDto {
-        let (doc, observed) = parse_page_content(entry, content);
+    /// `content` read as the page file `entry`'s: the cached row's runtime
+    /// ids for the row's outline ([`keep_ids`], K09), else positional, so a
+    /// reader (the window's open and page mail, a page read) names each
+    /// block as the index does.
+    pub(crate) fn dto_of(&self, entry: &PageEntry, content: &str) -> PageDto {
+        let (mut doc, observed) = parse_page_unkeyed(entry, content);
+        self.kept_row(&entry.path, &mut doc);
+        key_page(&mut doc, entry);
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(&entry.path, content);
         dto.rev = Some(observed.rev);
@@ -4064,25 +4070,19 @@ impl Graph {
             panic!("injected external sync parser panic");
         }
         let (mut newdoc, _) = parse_page(Format::from_path(path), content, false);
-        match self.kept_row(path, &newdoc) {
-            None => {
-                #[cfg(any(test, feature = "test-faults"))]
-                crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
-                // A builder can install between the look above and this
-                // bump; if it did, continue to cache_upsert below. Otherwise
-                // the generation moves under the lock install_built takes, so
-                // its pre-write candidate cannot be installed afterward.
-                if self.cold_reconcile_bump(path) {
-                    return None;
-                }
+        // The same outline in other bytes (line endings, a final line break,
+        // a column-0 continuation line) keeps the row's ids under these bytes'
+        // revision and anchor, so a later hold of the page reuses it.
+        if self.kept_row(path, &mut newdoc).is_none() {
+            #[cfg(any(test, feature = "test-faults"))]
+            crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
+            // A builder can install between the look above and this
+            // bump; if it did, continue to cache_upsert below. Otherwise
+            // the generation moves under the lock install_built takes, so
+            // its pre-write candidate cannot be installed afterward.
+            if self.cold_reconcile_bump(path) {
+                return None;
             }
-            // The same outline in other bytes (line endings, a final line
-            // break, a column-0 continuation line): the row keeps its ids
-            // and takes these bytes' revision and anchor, so a later hold
-            // of the page reuses it (its claim matches) instead of
-            // reparsing positionally.
-            Some(Some(kept)) => newdoc = Document::clone(&kept),
-            Some(_) => {}
         }
         newdoc.roots.shrink_to_fit();
         let anchored = tine_text::vcs_markers::has_vcs_anchor(content.as_bytes());
@@ -4121,7 +4121,7 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-    ) -> io::Result<(Vec<u8>, Document)> {
+    ) -> io::Result<(Vec<u8>, (Document, bool))> {
         unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing))
             .map(|(content, doc)| (content.into_bytes(), doc))
     }
@@ -4138,7 +4138,7 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-    ) -> io::Result<(String, Document)> {
+    ) -> io::Result<(String, (Document, bool))> {
         // (A new journal's `path` was named by `path_for` using the graph's
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)

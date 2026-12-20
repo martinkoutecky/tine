@@ -342,7 +342,7 @@ impl<'a> Door<'a> {
         doc: &PageDto,
         old: Option<&[u8]>,
         resolving: bool,
-    ) -> Result<(Vec<u8>, Document), Why> {
+    ) -> Result<(Vec<u8>, (Document, bool)), Why> {
         let path = self.0.graph.root.join(file.as_str());
         crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, resolving)
     }

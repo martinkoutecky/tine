@@ -119,7 +119,7 @@ fn a_submitted_page_holds_each_runtime_id_once() {
             view.submit_page(&id, &dto, true).unwrap();
             let after = view.page(&id).unwrap();
             assert_distinct(&case, &before, &after);
-            let (bytes, _) = view.submit_page(&id, &after, true).unwrap();
+            let (bytes, ..) = view.submit_page(&id, &after, true).unwrap();
             assert_each_once(&case, std::str::from_utf8(&bytes).unwrap());
         }
     }
@@ -193,7 +193,7 @@ fn id_map(case: &str, page: &PageDto) -> BTreeMap<String, String> {
 /// write of outline-equivalent bytes (the submitted bytes, any line
 /// terminator, a final terminator added or removed) publishes no page change,
 /// so it keeps every block's runtime id, as the desktop's reconciliation
-/// does (`Graph::kept_outline`), and takes the new bytes' revision and time.
+/// does (`page_parse::keep_ids`), and takes the new bytes' revision and time.
 /// An edit through the ids the submit gave then writes the block it names.
 /// Markdown and Org; prepend a root, insert a child, append after
 /// reparenting; the original first block carries an authored id.
@@ -209,7 +209,7 @@ fn a_raw_write_of_the_same_outline_keeps_runtime_ids() {
                 let id = PageId::from(rel);
                 let mut dto = view.page(&id).unwrap();
                 apply(&mut dto);
-                let (submitted, _) = view.submit_page(&id, &dto, true).unwrap();
+                let (submitted, ..) = view.submit_page(&id, &dto, true).unwrap();
                 let held = view.page(&id).unwrap();
                 let case = format!("{rel} ({base}) {edit}");
                 let kept = id_map(&case, &held);
@@ -239,7 +239,7 @@ fn a_raw_write_of_the_same_outline_keeps_runtime_ids() {
                 let mut edited = held.clone();
                 let alpha = find(&mut edited.blocks, "alpha");
                 alpha.raw = alpha.raw.replacen("alpha", "alpha-edited", 1);
-                let (bytes, _) = view.submit_page(&id, &edited, true).unwrap();
+                let (bytes, ..) = view.submit_page(&id, &edited, true).unwrap();
                 let text = String::from_utf8(bytes).unwrap();
                 assert_each_once(&case, &text.replace("alpha-edited", "alpha"));
                 let mut labels = Vec::new();

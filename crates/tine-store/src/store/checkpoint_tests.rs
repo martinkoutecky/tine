@@ -88,7 +88,7 @@ fn a_moved_block_keeps_its_exact_owner_across_warm_launch() {
     .unwrap();
     let store = open_cp(root.path(), &cp);
     store
-        .whole_graph_reconciled()
+        .view(crate::Purpose::Lookup)
         .unwrap()
         .graph
         .block_owner_page(id, true);
@@ -111,7 +111,7 @@ fn a_moved_block_keeps_its_exact_owner_across_warm_launch() {
     ));
     store.close();
     let loaded = open_cp(root.path(), &cp);
-    let view = loaded.whole_graph_reconciled().unwrap();
+    let view = loaded.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&loaded), "loaded");
     assert_eq!(parse_passes(&loaded), 0);
     assert_eq!(
@@ -134,7 +134,7 @@ fn a_moved_block_keeps_its_exact_owner_across_warm_launch() {
 /// Open, reach Ready, write the checkpoint, close.
 fn write_checkpoint(root: &Path, cp: &Path) {
     let store = open_cp(root, cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     let outcome = store.write_checkpoint_now();
     assert!(
         matches!(outcome, Some(CheckpointWrite::Written { .. })),
@@ -183,7 +183,7 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
     )
     .unwrap();
     let legacy = open_cp(root.path(), &cp);
-    let legacy_view = legacy.whole_graph_reconciled().unwrap();
+    let legacy_view = legacy.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(
         legacy_view
             .resolve(&tine_names::persisted_journal("26-11-02"))
@@ -206,7 +206,7 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
     fs::write(&cp, bytes).unwrap();
 
     let identities = |store: &Store| {
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         for day in [
             Day::from_ordinal(261102).unwrap(),
             Day::from_ordinal(261103).unwrap(),
@@ -255,7 +255,7 @@ fn pre_ecmascript_editor_trim_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&20_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     let read = store.page(&PageId::from("pages/Trim.md")).unwrap();
@@ -284,7 +284,7 @@ fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
     fs::write(&cp, bytes).unwrap();
 
     let store = open_cp(root.path(), &cp);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(
         parse_passes(&store) > 0,
@@ -322,7 +322,7 @@ fn pre_native_header_checkpoints_rebuild_once_then_load() {
     fs::write(&cp, bytes).unwrap();
 
     let rebuilt = open_cp(root.path(), &cp);
-    rebuilt.whole_graph_reconciled().unwrap();
+    rebuilt.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&rebuilt), "format");
     assert_eq!(
         parse_passes(&rebuilt),
@@ -330,7 +330,7 @@ fn pre_native_header_checkpoints_rebuild_once_then_load() {
         "rebuild parses the one page once"
     );
     let check_header = |store: &Store| {
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         let (_, doc) = view
             .graph
             .pages
@@ -361,12 +361,12 @@ fn pre_native_header_checkpoints_rebuild_once_then_load() {
     );
     assert_eq!(
         rebuilt
-            .whole_graph_reconciled()
+            .view(crate::Purpose::Lookup)
             .unwrap()
             .graph
             .block_index_image(),
         fresh
-            .whole_graph_reconciled()
+            .view(crate::Purpose::Lookup)
             .unwrap()
             .graph
             .block_index_image()
@@ -379,7 +379,7 @@ fn pre_native_header_checkpoints_rebuild_once_then_load() {
     rebuilt.close();
 
     let loaded = open_cp(root.path(), &cp);
-    loaded.whole_graph_reconciled().unwrap();
+    loaded.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&loaded), "loaded");
     assert_eq!(parse_passes(&loaded), 0, "the rebuild happens only once");
     check_header(&loaded);
@@ -409,7 +409,7 @@ fn pre_shared_planning_line_checkpoints_are_rebuilt() {
     fs::write(&cp, bytes).unwrap();
 
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0);
     let blocks = graph.blocks(&[id.to_owned()], true).unwrap();
@@ -440,7 +440,7 @@ fn pre_reference_only_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&21_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     let absent: Vec<String> = graph
         .inventory(crate::InventoryScope::All)
@@ -472,7 +472,7 @@ fn pre_preamble_reference_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&22_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     let linked = graph.backlinks("Target").unwrap();
@@ -501,7 +501,7 @@ fn literal_reference_query_checkpoints_are_rebuilt() {
     let cp = root.path().join("launch.bin");
     let written = open_cp(root.path(), &cp);
     written
-        .whole_graph_reconciled()
+        .view(crate::Purpose::Lookup)
         .unwrap()
         .query("[[ML]]", crate::QueryDialect::Simple)
         .unwrap();
@@ -514,7 +514,7 @@ fn literal_reference_query_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&23_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     let crate::QueryResult::Simple(groups) =
@@ -543,7 +543,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     fs::write(root.path().join("pages/%E9.md"), "- escape\n").unwrap();
     let cp = root.path().join("launch.bin");
     let written = open_cp(root.path(), &cp);
-    written.whole_graph_reconciled().unwrap();
+    written.view(crate::Purpose::Lookup).unwrap();
     assert!(matches!(
         written.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })
@@ -553,7 +553,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&24_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
@@ -631,7 +631,7 @@ fn gh699_old_property_extraction_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&14_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     assert!(!view
@@ -663,7 +663,7 @@ fn pre_escaped_plain_property_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&33_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(
         parse_passes(&store) > 0,
@@ -689,7 +689,7 @@ fn pre_document_grammar_property_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&34_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(
         parse_passes(&store) > 0,
@@ -720,7 +720,7 @@ fn pre_top_level_property_member_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&35_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(
         parse_passes(&store) > 0,
@@ -751,7 +751,7 @@ fn pre_header_boundary_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&37_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old page properties must rebuild");
     assert!(graph
@@ -781,7 +781,7 @@ fn pre_opening_text_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&38_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old references must rebuild");
     assert_eq!(graph.backlinks("Opening X").unwrap().len(), 1);
@@ -807,7 +807,7 @@ fn pre_whole_value_property_parse_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&36_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(
         parse_passes(&store) > 0,
@@ -830,7 +830,7 @@ fn pre_priority_reference_checkpoints_are_rebuilt() {
     bytes[8..12].copy_from_slice(&15_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     assert_eq!(graph.backlinks("c").unwrap().len(), 1);
@@ -849,7 +849,7 @@ fn pre_headline_tag_checkpoints_rebuild_org_page_references() {
     bytes[8..12].copy_from_slice(&9_u32.to_le_bytes());
     fs::write(&cp, bytes).unwrap();
     let store = open_cp(root.path(), &cp);
-    let graph = store.whole_graph_reconciled().unwrap();
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     assert_eq!(graph.backlinks("plugins").unwrap().len(), 1);
     store.close();
@@ -871,7 +871,7 @@ fn configured_page_property_references_survive_a_warm_checkpoint() {
     .unwrap();
     let written = open_cp(root.path(), &cp);
     let check = |store: &Store| {
-        let graph = store.whole_graph_reconciled().unwrap();
+        let graph = store.view(crate::Purpose::Lookup).unwrap();
         let crate::QueryResult::Simple(groups) = graph
             .query("[[Target]]", crate::QueryDialect::Simple)
             .unwrap()
@@ -892,7 +892,7 @@ fn configured_page_property_references_survive_a_warm_checkpoint() {
     check(&loaded);
     // This query was never memoized before close: the loaded header projection
     // itself must retain the configured reference meaning.
-    let graph = loaded.whole_graph_reconciled().unwrap();
+    let graph = loaded.view(crate::Purpose::Lookup).unwrap();
     let crate::QueryResult::Simple(groups) = graph
         .query("[[Other]]", crate::QueryDialect::Simple)
         .unwrap()
@@ -920,7 +920,7 @@ fn publisher(store: &Store) -> Publisher {
 
 /// Everything a checkpoint would hold, generation number zeroed, as bytes.
 fn captured(store: &Store) -> Vec<u8> {
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     let (body, _) = publisher(store)
         .capture()
         .map_err(|e| e.to_string())
@@ -939,7 +939,7 @@ fn uuids(store: &Store) -> Vec<(String, Vec<String>)> {
             walk(&block.children, out);
         }
     }
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     let mut pages: Vec<_> = view
         .graph
         .pages
@@ -955,7 +955,7 @@ fn uuids(store: &Store) -> Vec<(String, Vec<String>)> {
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     let mut pages: Vec<String> = view
         .graph
         .backlinks_bounded(name, RESULT_BRIDGE_MAX_ROWS, RESULT_BRIDGE_MAX_BYTES)
@@ -975,7 +975,7 @@ fn a_loaded_checkpoint_equals_a_fresh_build() {
     let written = open_cp(root.path(), &cp);
     let before = captured(&written);
     let before_index = written
-        .whole_graph_reconciled()
+        .view(crate::Purpose::Lookup)
         .unwrap()
         .graph
         .block_index_image();
@@ -992,7 +992,7 @@ fn a_loaded_checkpoint_equals_a_fresh_build() {
     let fresh = Store::open(root.path(), Default::default()).unwrap().0;
     let built = captured(&fresh);
     let after_index = loaded
-        .whole_graph_reconciled()
+        .view(crate::Purpose::Lookup)
         .unwrap()
         .graph
         .block_index_image();
@@ -1000,7 +1000,7 @@ fn a_loaded_checkpoint_equals_a_fresh_build() {
     assert_eq!(
         after_index,
         fresh
-            .whole_graph_reconciled()
+            .view(crate::Purpose::Lookup)
             .unwrap()
             .graph
             .block_index_image()
@@ -1029,7 +1029,7 @@ fn a_loaded_checkpoint_equals_a_fresh_build() {
 /// Build every lazily built part of the current generation (ADR 0070: the
 /// checkpoint writes them in whatever state they are in).
 fn warm(store: &Store) {
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     let graph = &view.graph;
     graph.block_owner_page("x", true);
     graph.referenced_page_names();
@@ -1043,7 +1043,7 @@ fn warm(store: &Store) {
 /// What the warm parts answer: backlinks (derived memo) and queries (query
 /// memo, query index), as page + first line.
 fn answers(store: &Store) -> Vec<String> {
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(crate::Purpose::Lookup).unwrap();
     let graph = &view.graph;
     let show = |label: &str, groups: &[tine_core::RefGroup]| {
         let rows: Vec<String> = groups
@@ -1105,8 +1105,11 @@ fn a_warm_checkpoint_loads_warm_and_answers_as_a_fresh_build() {
     written.close();
 
     let loaded = open_cp(root.path(), &cp);
-    let (blocks, referenced, query_index, derived, queries) =
-        loaded.whole_graph_reconciled().unwrap().graph.warm_parts();
+    let (blocks, referenced, query_index, derived, queries) = loaded
+        .view(crate::Purpose::Lookup)
+        .unwrap()
+        .graph
+        .warm_parts();
     assert!(
         blocks && referenced && query_index,
         "lazy indexes load built"
@@ -1170,7 +1173,7 @@ fn a_served_checkpoint_is_readable_before_ready_and_destructive_reads_wait() {
     assert!(!view.graph.pages.is_empty());
     let waiter = {
         let store = Arc::clone(&store);
-        std::thread::spawn(move || store.whole_graph_reconciled().map(|view| view.rev()))
+        std::thread::spawn(move || store.view(crate::Purpose::Lookup).map(|view| view.rev()))
     };
     std::thread::sleep(Duration::from_millis(200));
     assert!(
@@ -1287,7 +1290,7 @@ fn an_unusable_checkpoint_falls_back_to_a_full_build() {
         write_checkpoint(root.path(), &cp);
         damage(&cp, root.path());
         let store = open_cp(root.path(), &cp);
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         assert_eq!(load_outcome(&store), token, "{case}");
         assert!(
             parse_passes(&store) >= 1,
@@ -1306,7 +1309,7 @@ fn an_unusable_checkpoint_falls_back_to_a_full_build() {
         ));
         store.close();
         let reopened = open_cp(root.path(), &cp);
-        reopened.whole_graph_reconciled().unwrap();
+        reopened.view(crate::Purpose::Lookup).unwrap();
         assert_eq!(load_outcome(&reopened), "loaded", "{case}: replaced");
     }
 }
@@ -1342,8 +1345,8 @@ fn offline_block_moves_deletions_and_duplicates_match_the_whole_fresh_index() {
     .unwrap();
     let warm = open_cp(root.path(), &cp);
     let fresh = Store::open(root.path(), Default::default()).unwrap().0;
-    let warm_view = warm.whole_graph_reconciled().unwrap();
-    let fresh_view = fresh.whole_graph_reconciled().unwrap();
+    let warm_view = warm.view(crate::Purpose::Lookup).unwrap();
+    let fresh_view = fresh.view(crate::Purpose::Lookup).unwrap();
     let actual = warm_view.graph.block_index_image();
     assert_eq!(load_outcome(&warm), "loaded");
     assert_eq!(warm_view.graph.block_index_full_builds(), 0);
@@ -1505,7 +1508,7 @@ fn rescan_replaces_the_checkpoint() {
     write_checkpoint(root.path(), &cp);
     unseen_rewrite(root.path(), &cp, "pages/A.md", "- links [[Two]]\n", false);
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     store.refresh(crate::Depth::Rebuild).unwrap();
     // The Rescan's request is answered; wait for it through a second one.
     assert!(matches!(
@@ -1529,7 +1532,7 @@ fn a_killed_write_leaves_the_previous_checkpoint_usable() {
         tine_files::atomic_file::temp_path(&cp, 1, tine_files::atomic_file::TempTag::Replace);
     fs::write(&temp, b"TINECKPT partial").unwrap();
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
 }
 
@@ -1539,7 +1542,7 @@ fn the_idle_publisher_writes_after_an_edit() {
     let dir = tempfile::tempdir().unwrap();
     let cp = dir.path().join("graph.bin");
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     // A cold launch's first checkpoint is prompt (FIRST_IDLE), not IDLE.
     let deadline = std::time::Instant::now() + FIRST_IDLE * 4;
     while !cp.exists() && std::time::Instant::now() < deadline {
@@ -1599,14 +1602,14 @@ fn a_launch_served_from_a_checkpoint_keeps_the_ordinary_cadence() {
     let dir = tempfile::tempdir().unwrap();
     let cp = dir.path().join("graph.bin");
     let written = open_cp(root.path(), &cp);
-    written.whole_graph_reconciled().unwrap();
+    written.view(crate::Purpose::Lookup).unwrap();
     assert!(matches!(
         written.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })
     ));
     written.close();
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     let signal = store.changes.checkpoint.get().expect("publisher running");
     assert!(
@@ -1709,7 +1712,7 @@ fn the_anchor_flags_round_trip_and_follow_edits_made_while_closed() {
     write_checkpoint(root.path(), &cp);
 
     let loaded = open_cp(root.path(), &cp);
-    loaded.whole_graph_reconciled().unwrap();
+    loaded.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&loaded), "loaded");
     assert_eq!(state(&loaded, "pages/Marked.md"), Some(true));
     assert_eq!(state(&loaded, "pages/A.md"), Some(false));
@@ -1728,7 +1731,7 @@ fn the_anchor_flags_round_trip_and_follow_edits_made_while_closed() {
         set_mtime(&root.path().join(rel), old());
     }
     let reloaded = open_cp(root.path(), &cp);
-    reloaded.whole_graph_reconciled().unwrap();
+    reloaded.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&reloaded), "loaded");
     assert_eq!(state(&reloaded, "pages/Marked.md"), Some(false));
     assert_eq!(state(&reloaded, "pages/A.md"), Some(true));
@@ -1976,7 +1979,7 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
             let dir = tempfile::tempdir().unwrap();
             let cp = dir.path().join("graph.bin");
             let written = open_cp(root.path(), &cp);
-            written.whole_graph_reconciled().unwrap();
+            written.view(crate::Purpose::Lookup).unwrap();
             if warm_first {
                 warm(&written);
             }
@@ -1990,7 +1993,7 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
             set_mtime(&path, old());
 
             let store = open_cp(root.path(), &cp);
-            store.whole_graph_reconciled().unwrap();
+            store.view(crate::Purpose::Lookup).unwrap();
             let fresh = Store::open(root.path(), Default::default()).unwrap().0;
             assert_eq!(
                 load_outcome(&store),
@@ -2062,7 +2065,7 @@ fn a_launch_diff_that_leaves_a_path_racy_runs_one_follow_up_diff() {
 
     // Control: nothing racy at launch, nothing scheduled.
     let quiet = open_notify(root.path(), &cp);
-    quiet.whole_graph_reconciled().unwrap();
+    quiet.view(crate::Purpose::Lookup).unwrap();
     assert!(quiet
         .watch
         .core_for_load()
@@ -2076,7 +2079,7 @@ fn a_launch_diff_that_leaves_a_path_racy_runs_one_follow_up_diff() {
     let a = root.path().join("pages/A.md");
     fs::write(&a, "- links [[Two]]\n").unwrap();
     let store = open_notify(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     assert_eq!(backlink_pages(&store, "Two"), vec!["A".to_owned()]);
     // The launch diff scheduled the follow-up. Timing is judged against that
@@ -2167,10 +2170,13 @@ fn a_read_only_session_that_builds_a_lazy_index_is_checkpointed() {
     write_checkpoint(root.path(), &cp);
 
     let session = open_cp(root.path(), &cp);
-    session.whole_graph_reconciled().unwrap();
+    session.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&session), "loaded");
-    let (blocks, referenced, query_index, derived, queries) =
-        session.whole_graph_reconciled().unwrap().graph.warm_parts();
+    let (blocks, referenced, query_index, derived, queries) = session
+        .view(crate::Purpose::Lookup)
+        .unwrap()
+        .graph
+        .warm_parts();
     assert!(blocks && !(referenced || query_index) && derived == 0 && queries == 0);
     fast(&session);
     std::thread::sleep(Duration::from_millis(300));
@@ -2210,10 +2216,13 @@ fn a_read_only_session_that_builds_a_lazy_index_is_checkpointed() {
     session.close();
 
     let next = open_cp(root.path(), &cp);
-    next.whole_graph_reconciled().unwrap();
+    next.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&next), "loaded");
-    let (blocks, referenced, query_index, derived, queries) =
-        next.whole_graph_reconciled().unwrap().graph.warm_parts();
+    let (blocks, referenced, query_index, derived, queries) = next
+        .view(crate::Purpose::Lookup)
+        .unwrap()
+        .graph
+        .warm_parts();
     assert!(
         blocks && referenced && query_index && derived > 0 && queries > 0,
         "the next launch serves the lazily built state without rebuilding it"
@@ -2330,7 +2339,7 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     let cp = dir.path().join("graph.bin");
     write_checkpoint(root.path(), &cp);
     let store = open_cp(root.path(), &cp);
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     let snapshot = store.changes.snapshot.read().unwrap().clone().unwrap();
     let mut restored = 0;
@@ -2349,7 +2358,7 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     let day = "journals/2026_01_02.md";
     fs::write(root.path().join(day), "- day [[B]] edited after launch\n").unwrap();
     store.refresh(Depth::Stamps).unwrap();
-    store.whole_graph_reconciled().unwrap();
+    store.view(crate::Purpose::Lookup).unwrap();
     let snapshot = store.changes.snapshot.read().unwrap().clone().unwrap();
     assert!(
         snapshot.names.unreadable().is_empty(),

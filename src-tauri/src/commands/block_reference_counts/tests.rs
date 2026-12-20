@@ -31,7 +31,7 @@ fn first_block_ref_counts_include_offline_reference_changes() {
     };
     let cold = Store::open(&root, options()).unwrap().0;
     assert_eq!(
-        cold.whole_graph_reconciled()
+        cold.view(tine_store::Purpose::Lookup)
             .unwrap()
             .block_ref_counts()
             .get(REMOVED),

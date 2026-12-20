@@ -33,7 +33,7 @@ fn namespace_identity_membership_in_print_and_publish() {
         .unwrap();
     }
     let store = Store::open(root.path(), Default::default()).unwrap().0;
-    let whole = store.whole_graph_reconciled().unwrap();
+    let whole = store.view(tine_store::Purpose::Lookup).unwrap();
     let corpus = whole.corpus(None, true);
     for keyed in [false, true] {
         let mut graph = RenderGraph::new(&corpus, &whole, &store, None);
@@ -141,7 +141,7 @@ fn namespace_lookup_visits_only_matching_names() {
         )
         .unwrap();
         let store = Store::open(root.path(), Default::default()).unwrap().0;
-        let whole = store.whole_graph_reconciled().unwrap();
+        let whole = store.view(tine_store::Purpose::Lookup).unwrap();
         let corpus = Corpus::default();
         let graph = RenderGraph::for_pages(&corpus, &whole, &store, None);
         lookups::PAGE_PROBES.with(|probes| probes.set(0));

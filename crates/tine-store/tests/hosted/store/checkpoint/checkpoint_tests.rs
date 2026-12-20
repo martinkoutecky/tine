@@ -101,7 +101,7 @@ fn a_warm_launch_resolves_every_runtime_block_id_of_the_loaded_pages() {
             .0,
         );
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         let id = PageId::from("pages/A.md".to_owned());
         let mut read = store.page(&id).unwrap();
         let mut typed = read.doc.blocks[0].clone();
@@ -120,7 +120,7 @@ fn a_warm_launch_resolves_every_runtime_block_id_of_the_loaded_pages() {
                 &read.doc,
             )
             .unwrap();
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         let _ = view.blocks(&["nested-persisted-id".into()], true).unwrap();
         let _ = view.backlinks("T").unwrap();
         drop(view);
@@ -133,7 +133,7 @@ fn a_warm_launch_resolves_every_runtime_block_id_of_the_loaded_pages() {
     }
 
     let store = open_cp(root.path(), &cp);
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     assert!(
         probes::view_warm_parts(&view).0,

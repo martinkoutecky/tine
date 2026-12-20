@@ -374,7 +374,7 @@ mod tests {
         };
         std::fs::write(temp.path().join("pages/Old.md"), "- old\n").unwrap();
         let store = open();
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         assert!(matches!(
             store.write_checkpoint_now(),
             Some(tine_store::CheckpointWrite::Written { .. })
@@ -393,7 +393,7 @@ mod tests {
             std::fs::remove_file(&pause).unwrap();
         });
         let found = run_graph_search_sequenced(
-            &store.whole_graph_reconciled().unwrap(),
+            &store.view(tine_store::Purpose::Lookup).unwrap(),
             &SearchLanes::default(),
             "Freshpage".into(),
             10,
@@ -443,7 +443,7 @@ mod tests {
         for i in 0..50 {
             let lane = format!("query-workspace:{i}");
             let result = run_graph_search_sequenced(
-                &store.whole_graph_reconciled().unwrap(),
+                &store.view(tine_store::Purpose::Lookup).unwrap(),
                 &lanes,
                 "needle".into(),
                 10,
@@ -527,7 +527,7 @@ mod tests {
         std::fs::write(root.join("pages/Keyboard Alpha.md"), "- Body\n").unwrap();
         let store = Store::open(&root, Default::default()).unwrap().0;
         let lanes = SearchLanes::default();
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         let run = |text: &str, seq: u64, inner: &dyn Fn()| {
             run_graph_search_after_scope(
                 &view,

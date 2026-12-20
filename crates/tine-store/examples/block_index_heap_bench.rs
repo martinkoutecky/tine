@@ -46,7 +46,7 @@ fn main() {
     let root = std::env::args().nth(1).expect("graph copy");
     let (store, _, _) =
         tine_store::Store::open(std::path::Path::new(&root), Default::default()).unwrap();
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let pages = view.corpus(None, false).pages.len();
     TRACK.set(true);
     let mut measurement = (0, 0, 0, 0);

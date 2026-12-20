@@ -184,7 +184,7 @@ fn an_edit_saved_while_a_checkpoint_is_served_is_reconciled() {
     let dir = tempfile::tempdir().unwrap();
     let cp = dir.path().join("graph.bin");
     let first = open(root.path(), Some(&cp));
-    first.whole_graph_reconciled().unwrap();
+    first.view(tine_store::Purpose::Lookup).unwrap();
     assert!(matches!(
         first.write_checkpoint_now(),
         Some(CheckpointWrite::Written { .. })
@@ -219,7 +219,7 @@ fn an_edit_saved_while_a_checkpoint_is_served_is_reconciled() {
         "edited while closed",
         "a served read parses disk, not the checkpoint"
     );
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     assert_holds(&store, root.path(), "P2", "edited while served");
     assert_holds(&store, root.path(), "P1", "edited while closed");
     assert!(matches!(
@@ -228,7 +228,7 @@ fn an_edit_saved_while_a_checkpoint_is_served_is_reconciled() {
     ));
     store.close();
     let warm = open(root.path(), Some(&cp));
-    warm.whole_graph_reconciled().unwrap();
+    warm.view(tine_store::Purpose::Lookup).unwrap();
     assert_holds(&warm, root.path(), "P2", "edited while served");
     assert_holds(&warm, root.path(), "P1", "edited while closed");
     warm.close();

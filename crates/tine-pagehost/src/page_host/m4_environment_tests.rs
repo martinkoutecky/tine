@@ -548,7 +548,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             .unwrap()
             .0;
         let store = std::sync::Arc::new(store);
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         let id = tine_names::FileId::from(to.clone());
         let admission = tine_engine::test_host_probes::page_create_checks(&store, &id, proposed);
         if aliases {
@@ -739,7 +739,7 @@ fn m4_c8_native_case_insensitive_volume_admission_refuses_collision() {
     let store = tine_store::Store::open(dir.path(), Default::default())
         .unwrap()
         .0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let result = tine_engine::test_host_probes::page_create_checks(
         &store,
         &tine_names::FileId::from("pages/Foo.md".to_owned()),

@@ -75,7 +75,7 @@ pub(crate) fn fresh_named_pages(
 ) -> io::Result<Option<(WholeGraph, Corpus)>> {
     let load = |store: &Store| {
         store
-            .whole_graph_reconciled()
+            .view(tine_store::Purpose::Lookup)
             .map_err(|error| io::Error::other(format!("graph load failed: {error:?}")))
     };
     let mut names: Vec<&String> = names.iter().collect();

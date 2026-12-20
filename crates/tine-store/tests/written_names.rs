@@ -264,7 +264,7 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
             ("pages/Nov 9th, 2026%2FChild.md", "- Journal-title child\n"),
         ],
     );
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     for spelling in [
         "Nov 9th, 2026",
         "Nov 9th, 2026/",
@@ -347,7 +347,7 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
             ("journals/2026_12_18.md", "- Dec 18 entry\n"),
         ],
     );
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let d18 = Day::from_ordinal(20261218).unwrap();
     let d19 = Day::from_ordinal(20261219).unwrap();
 
@@ -434,7 +434,7 @@ fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
             ),
         ],
     );
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let d02 = Day::from_ordinal(20261102).unwrap();
 
     // Card 2: journals/2026_11_02.md wins day 20261102 and stays in the journal feed
@@ -470,7 +470,7 @@ fn cli_journal_argument_matches_written_on_crossed_formats() {
             ("journals/2026_11_04.md", "- November 4\n"),
         ],
     );
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let fmt = view.config().config.journal_format();
     let d_apr11 = Day::from_ordinal(20260411).unwrap();
     let d_nov4 = Day::from_ordinal(20261104).unwrap();
@@ -520,7 +520,7 @@ fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats(
         let mar5_body = format!("- March fifth entry\n  created-at:: {march_5_noon_ms}\n");
         let may3_body = format!("- May third entry\n  created-at:: {may_3_noon_ms}\n");
         let (_dir, store) = graph(config, &[(mar5_file, &mar5_body), (may3_file, &may3_body)]);
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         let tine_store::IrAnswer::Registry(registry) = view
             .query_ir(
                 tine_store::IrRequest::Registry,
@@ -619,7 +619,7 @@ fn custom_title_format_created_at_between_parses_prints_and_runs() {
             ("journals/2026_02_01.md", &feb1_body),
         ],
     );
-    let view = store.whole_graph_reconciled().unwrap();
+    let view = store.view(tine_store::Purpose::Lookup).unwrap();
     let fmt = view.config().config.journal_format();
     let tine_store::IrAnswer::Registry(registry) = view
         .query_ir(

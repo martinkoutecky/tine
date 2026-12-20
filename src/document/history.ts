@@ -1,7 +1,7 @@
 import { msg } from "../i18n";
 import { FeedPage, Node, doc, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
-import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
+import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import type { Route } from "../navigation/leaf";
 import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
 import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
@@ -67,12 +67,7 @@ const bumpHistory = () => setHistoryRev((n) => n + 1);
 /** The tag of the entry the ordinary Undo would take back next, or null. */
 export function undoTopTag(): string | null {
   historyRev();
-  if (!pageOnlyHistoryMode) return tagOf(undoStack[undoStack.length - 1]);
-  const page = activeHistoryPage();
-  for (let i = undoStack.length - 1; i >= 0; i--) {
-    if (!page || entryTouchesPage(undoStack[i], page)) return tagOf(undoStack[i]);
-  }
-  return null;
+  return tagOf(undoStack[historyIndex(undoStack)]);
 }
 
 // Session-scoped and global by default, matching OG's transient app-state flag
@@ -156,22 +151,18 @@ function activeHistoryPage(): string | null {
   return route?.kind === "page" ? route.name : null;
 }
 
-/** Remove the newest matching entry in place while retaining every other entry
- * in its original order. This transcribes OG's filtered stack removal at
+/** The newest matching inverse, also used to protect the next replay across
+ * a change of keys. This transcribes OG's filtered stack selection at
  * `src/main/frontend/modules/editor/undo_redo.cljs:81-106,132-156`
  * (OG commit 6e7afa8eb). */
-function popNewestEntryForPage(stack: UndoEntry[], page: string): UndoEntry | undefined {
-  for (let i = stack.length - 1; i >= 0; i--) {
-    if (entryTouchesPage(stack[i], page)) return stack.splice(i, 1)[0];
-  }
-  return undefined;
+function historyIndex(stack: UndoEntry[], page = pageOnlyHistoryMode ? activeHistoryPage() : null): number {
+  for (let i = stack.length - 1; i >= 0; i--) if (!page || entryTouchesPage(stack[i], page)) return i;
+  return -1;
 }
 
 function popHistoryEntry(stack: UndoEntry[]): UndoEntry | undefined {
-  if (!stack.length) return undefined;
-  if (!pageOnlyHistoryMode) return stack.pop();
-  const page = activeHistoryPage();
-  return page ? popNewestEntryForPage(stack, page) : stack.pop();
+  const i = historyIndex(stack);
+  return i < 0 ? undefined : i === stack.length - 1 ? stack.pop() : stack.splice(i, 1)[0];
 }
 
 /** Drop undo/redo entries that reference `name`. Called when a page's on-disk
@@ -189,6 +180,26 @@ export function invalidateUndoForPage(name: string) {
   redoStack = redoStack.filter((e) => !entryTouchesPage(e, name));
   lastUndoTag = null; // don't coalesce a later edit onto a now-dropped entry
   bumpHistory();
+}
+
+/** Before installing a reshape of our own submission, make the first inverse
+ * in each direction restore the previous tree. Earlier raw entries can then
+ * run against their original keys. Never revive history from an eviction. */
+export function reshapeHistory(name: string) {
+  const old = pageInstanceGeneration(name), next = activatePageInstance(name);
+  for (const stack of [undoStack, redoStack]) {
+    for (let i = stack.length - 1, protect = 1; i >= 0; i--) {
+      const e = stack[i];
+      if (e.instances[name] !== old) continue;
+      if (protect && e.kind === "raw" && doc.byId[e.id]?.page === name && e.reexposeHeader === undefined) {
+        const snap = snapEntry([name], e.preservedIds);
+        stack[i] = { ...snap, context: e.context, nodes: { ...snap.nodes, [e.id]: { ...snap.nodes[e.id], raw: e.raw } } };
+        protect = 0;
+      } else if (e.kind === "snap") protect = 0;
+      e.instances[name] = next;
+    }
+  }
+  lastUndoTag = null;
 }
 
 /** The page-instance generations an entry is recorded against. An entry

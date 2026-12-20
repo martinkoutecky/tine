@@ -1470,7 +1470,7 @@ mod tests {
         fs::create_dir(root.path().join("pages")).unwrap();
         fs::write(root.path().join("pages/A.md"), "- present\n").unwrap();
         let store = Store::open(root.path(), Default::default()).unwrap().0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         store.watch.stop_background_for_test();
         {
             let _writer = store.writing();

@@ -23,7 +23,7 @@ impl<F: ConformanceIo> Driver<F> {
         let store = tine_store::Store::open(root.path(), Default::default())
             .unwrap()
             .0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(tine_store::Purpose::Lookup).unwrap();
         let page = tine_names::PageId::from(format!("pages/{}", job.page));
         let source = self
             .host

@@ -742,7 +742,7 @@ mod tests {
         )
         .unwrap()
         .0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         store.watch.stop_background_for_test();
         assert_eq!(store.whole_graph().unwrap().unreadable_files().len(), 1);
         if repair {
@@ -1033,7 +1033,7 @@ mod tests {
         let store = crate::Store::open(dir.path(), Default::default())
             .unwrap()
             .0;
-        store.whole_graph_reconciled().unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         store.watch.stop_background_for_test();
         // Losing files are parsed for physical safety now. Their parse errors
         // remain isolated when the file later becomes the opening claimant.
@@ -1067,7 +1067,7 @@ mod tests {
         let fresh = crate::Store::open(dir.path(), Default::default())
             .unwrap()
             .0;
-        let cold = fresh.whole_graph_reconciled().unwrap();
+        let cold = fresh.view(crate::Purpose::Lookup).unwrap();
         let cold_unreadable: Vec<_> = cold
             .unreadable_files()
             .iter()

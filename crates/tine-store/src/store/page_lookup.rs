@@ -194,7 +194,7 @@ mod tests {
             fs::write(root.path().join(file), text).unwrap();
         }
         let store = Store::open(root.path(), Default::default()).unwrap().0;
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         let corpus = view.corpus(None, false);
         for name in [
             "Twin",
@@ -298,7 +298,7 @@ mod tests {
         )
         .unwrap();
         store.refresh(crate::Depth::Stamps).unwrap();
-        let view = store.whole_graph_reconciled().unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         let corpus = view.corpus(None, false);
         for name in ["Retitled", "Shown Title", "old file name"] {
             let key = tine_names::page_key(name);

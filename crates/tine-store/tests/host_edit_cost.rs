@@ -91,7 +91,7 @@ fn authored_id_spellings_survive_guarded_saves_byte_exactly() {
         }
     }
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let host = crate::test_host_writer::HostWriter::start(&store);
     for (path, source) in fixtures {
         let page = PageId::from(path.as_str());

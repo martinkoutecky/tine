@@ -139,7 +139,9 @@ export class BrowserGraph {
      * Serializes over the file's current text with the store's one page
      * serializer (the desktop page host's bytes), then replaces the file
      * (`WholeGraph::submit_page`). Answers `{"written": {path, text,
-     * version, answers, pages}}` (the key's new version, and the payloads
+     * version, exact, answers, pages}}` (the key's new version; `exact` false
+     * when the bytes parse to another outline than the DTO, K09, so the
+     * caller must take the page; and the payloads
      * `replace_files` answers), or `{"refused": PageRefusal}` (the desktop
      * host's refusal shape; a stale version is `not-admitted`). Writes
      * nothing on a refusal.

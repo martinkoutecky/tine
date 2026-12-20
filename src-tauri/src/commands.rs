@@ -21,7 +21,7 @@ use tine_names::{PageId, PageKind};
 use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
 use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
-use tine_store::{Served, StoreError, WholeGraph};
+use tine_store::{Purpose, Served, StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
 #[cfg(test)]
 mod browser_core_fixture_tests;
@@ -49,7 +49,7 @@ fn store_error(error: StoreError) -> String {
         StoreError::InvalidTarget(_) | StoreError::PageSource(_) | StoreError::StreamSymlink(_) => {
             "invalid page path".into()
         }
-        StoreError::Undecodable => tine_store::not_utf8().to_string(),
+        StoreError::Undecodable => "stream did not contain valid UTF-8".into(),
         StoreError::Unparseable(reason) => reason,
         StoreError::TooLarge { .. } => "asset-too-large".into(),
         StoreError::Io(error) => error.to_string(),
@@ -341,8 +341,9 @@ pub(crate) async fn resolve_page<R: tauri::Runtime>(
             .absent_day_before_view(&page_address(&name, journal))
         {
             Some(id) => Ok(ResolvedWire::Absent { id: id.to_string() }),
-            None => graph_view(&slot, Publication::Served)
-                .map(|view| resolve_name(&view, &name, journal)),
+            None => {
+                graph_view(&slot, Purpose::Show).map(|view| resolve_name(&view, &name, journal))
+            }
         }
     })
     .await
@@ -531,7 +532,8 @@ mod graph_wide_command_boundary_tests {
             let door = source
                 .find("pub(crate) fn graph_view(")
                 .map(|start| start..start + source[start..].find("\n\u{7d}\n").unwrap());
-            for (at, _) in source.match_indices(".whole_graph") {
+            let reads = source.match_indices(".whole_graph");
+            for (at, _) in reads.chain(source.match_indices(".view(")) {
                 assert!(
                     door.as_ref().is_some_and(|door| door.contains(&at)),
                     "a window command takes its graph view through graph_view: {}",
@@ -541,10 +543,10 @@ mod graph_wide_command_boundary_tests {
         }
         assert_eq!(
             production(include_str!("commands.rs"))
-                .matches(".whole_graph")
+                .matches(".view(")
                 .count(),
-            2,
-            "graph_view takes both publications"
+            1,
+            "graph_view takes the caller's purpose"
         );
     }
 
@@ -667,7 +669,7 @@ pub(crate) async fn run_graph_search(
 ) -> Result<Served<tine_core::query_plan::QueryExecution>, String> {
     let slot = slot_for_context(&state)?;
     // A final on-screen answer needs pages added while Tine was closed.
-    off_ui_slot_read(slot, Publication::Ready, move |slot, view| {
+    off_ui_slot_read(slot, Purpose::Lookup, move |slot, view| {
         graph_search::run_graph_search_sequenced(
             &view,
             &slot.block_search_lanes,
@@ -903,7 +905,7 @@ pub(crate) async fn search(
     state: GraphContext<'_>,
 ) -> Result<Vec<RefGroup>, String> {
     let slot = slot_for_context(&state)?;
-    off_ui_slot_read(slot, Publication::Served, move |slot, view| {
+    off_ui_slot_read(slot, Purpose::Show, move |slot, view| {
         graph_search::find_blocks_sequenced(
             &view,
             &slot.block_search_lanes,
@@ -930,7 +932,7 @@ pub(crate) async fn quick_switch(
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = slot_for_context(&state)?;
     // Completions are final on screen: not from the launch checkpoint.
-    off_ui_slot_read(slot, Publication::Ready, move |_, view| {
+    off_ui_slot_read(slot, Purpose::Lookup, move |_, view| {
         let entries = match (editor_page_name, editor_block_id, editor_original_raw) {
             (Some(page), Some(id), Some(original)) => view.complete_page_names(
                 &query,
@@ -961,7 +963,7 @@ fn capture_quick_switch_for(
     limit: usize,
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = capture_quick_switch_slot(state, caller, binding_generation)?;
-    let view = graph_view(&slot, Publication::Served)?;
+    let view = graph_view(&slot, Purpose::Show)?;
     Ok(capture_completion(&view, query, limit, false))
 }
 
@@ -978,7 +980,7 @@ pub(crate) async fn capture_quick_switch(
     state: State<'_, AppState>,
 ) -> Result<Vec<CompletionPageEntry>, String> {
     let slot = capture_quick_switch_slot(&state, window.label(), binding_generation)?;
-    off_ui_slot_read(slot, Publication::Served, move |_, view| {
+    off_ui_slot_read(slot, Purpose::Show, move |_, view| {
         Ok(capture_completion(
             &view,
             &query,
@@ -1155,23 +1157,12 @@ mod capture_quick_switch_tests {
     }
 }
 
-/// Which publication a window read takes while a launch checkpoint is served (ADR 0070).
-#[derive(Clone, Copy)]
-pub(crate) enum Publication {
-    /// What the store serves now: the launch checkpoint once served, else the loaded graph.
-    Served,
-    /// After the launch diff (`Store::whole_graph_reconciled`).
-    Ready,
-}
-
 /// The one place a window command takes a graph view, and its load error's text.
 /// Blocks until that publication exists: call it off the UI thread.
-pub(crate) fn graph_view(slot: &GraphSlot, at: Publication) -> Result<WholeGraph, String> {
-    match at {
-        Publication::Served => slot.store.whole_graph(),
-        Publication::Ready => slot.store.whole_graph_reconciled(),
-    }
-    .map_err(|e| format!("graph load failed: {e:?}"))
+pub(crate) fn graph_view(slot: &GraphSlot, at: Purpose) -> Result<WholeGraph, String> {
+    slot.store
+        .view(at)
+        .map_err(|e| format!("graph load failed: {e:?}"))
 }
 
 /// A read of `slot`'s graph on the blocking pool, through `graph_view`. The view
@@ -1179,7 +1170,7 @@ pub(crate) fn graph_view(slot: &GraphSlot, at: Publication) -> Result<WholeGraph
 /// command runs on the main thread and would freeze the webview for that wait.
 pub(crate) async fn off_ui_slot_read<T: Send + 'static>(
     slot: Arc<GraphSlot>,
-    at: Publication,
+    at: Purpose,
     read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     crate::state::off_ui(move || read(&slot, graph_view(&slot, at)?)).await
@@ -1190,7 +1181,7 @@ pub(crate) async fn off_ui_graph_read<T: Send + 'static, R: tauri::Runtime>(
     state: &GraphContext<'_, R>,
     read: impl FnOnce(&GraphSlot, WholeGraph) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    off_ui_slot_read(slot_for_context(state)?, Publication::Served, read).await
+    off_ui_slot_read(slot_for_context(state)?, Purpose::Show, read).await
 }
 
 #[cfg(test)]

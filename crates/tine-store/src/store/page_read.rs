@@ -608,7 +608,7 @@ impl Store {
                     .graph
                     .load_observed_content(entry, text, true)
                     .map(Some),
-                (false, Some(text)) => Ok(Some((Graph::dto_of(entry, text), entry.date_key))),
+                (false, Some(text)) => Ok(Some((self.graph.dto_of(entry, text), entry.date_key))),
                 (true, None) => self.graph.load_observed_page(entry).map(Some),
                 (false, None) => self.graph.load_by_validated_path(path),
             }

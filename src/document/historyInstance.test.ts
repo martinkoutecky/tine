@@ -5,7 +5,8 @@
 // base-revision guard accepts. These tests drive the real undo()/redo() entry points.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { deleteBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { installPageContent } from "./workingSet";
 import { doc } from "./model";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";
@@ -96,5 +97,33 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
     undo(); // Journal is still the same instance
     expect(raws("Journal")).toEqual(["j"]);
     expect(raws("P")).toEqual(["external"]);
+  });
+
+  it("own reshape after deleting a transient page header preserves both header and earlier raw undo (R4-N1)", () => {
+    const p: PageDto & { id: string; rev: string } = {
+      id: "pages/P.md", name: "P", title: "P", kind: "page", format: "md", pre_block: "tags:: a", rev: "r1-P",
+      blocks: [block("alpha"), block("beta")],
+    };
+    loadFeed([p]);
+    setRaw(pageByName("P")!.roots[0], "alpha\n- child");
+    const headerId = beginPageHeaderEdit("P")!;
+    expect(headerId).toBeTruthy();
+    setRaw(headerId, "");
+    finishPageHeaderEdit(headerId);
+    expect(doc.byId[headerId]).toBeUndefined();
+    const reshaped: PageDto = {
+      name: "P", title: "P", kind: "page", format: "md", pre_block: null, rev: "r2-P",
+      blocks: [
+        { id: "new-0", raw: "alpha", collapsed: false, children: [{ id: "new-0-0", raw: "child", collapsed: false, children: [] }] },
+        { id: "new-1", raw: "beta", collapsed: false, children: [] },
+      ],
+    };
+    installPageContent("P", reshaped, undefined, true);
+    expect(undo()).toBe(true);
+    expect(toasts()).toEqual([]);
+    expect(doc.byId[headerId]?.raw).toBe("tags:: a");
+    expect(undo()).toBe(true);
+    expect(toasts()).toEqual([]);
+    expect(raws("P")).toEqual(["alpha", "beta"]);
   });
 });

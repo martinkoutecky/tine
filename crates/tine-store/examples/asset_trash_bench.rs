@@ -60,7 +60,7 @@ fn main() {
     let root = PathBuf::from(std::env::args().nth(1).expect("graph copy"));
     let opened = Instant::now();
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     let open_ms = ms(opened.elapsed());
     let writer = test_host_writer::HostWriter::start(&store);
     let edited = "pages/PrintTarget2.md";

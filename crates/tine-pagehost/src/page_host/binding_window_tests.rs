@@ -60,7 +60,7 @@ fn fresh(live: &Live) -> Value {
         }
     }
     let cold = Store::open(copy.path(), Default::default()).unwrap().0;
-    cold.whole_graph_reconciled().unwrap();
+    cold.view(tine_store::Purpose::Lookup).unwrap();
     let value = image(&cold);
     cold.close();
     value

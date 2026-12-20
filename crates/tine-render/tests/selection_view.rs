@@ -24,7 +24,7 @@ fn graph() -> (tempfile::TempDir, PathBuf, Store) {
         ..Default::default()
     };
     let store = Store::open(&root, options).unwrap().0;
-    store.whole_graph_reconciled().unwrap();
+    store.view(tine_store::Purpose::Lookup).unwrap();
     store.stop_watcher_for_tests();
     (tmp, root, store)
 }
