@@ -3,7 +3,7 @@ import type { QuoteBlock, Inline } from "../text/ast";
 import { describe, expect, it } from "vitest";
 import { concealedSpans, glyphDecorations } from "./cm6Preview";
 import { cm6PreviewCases } from "../tests/cm6PreviewCases";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 
 describe("experimental CM6 preview from lsdoc", () => {
   it("uses the first plain by identity and splits only at the first soft break", () => {

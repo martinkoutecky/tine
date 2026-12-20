@@ -1,7 +1,7 @@
 import { beforeAll, describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { initParser } from "./text/parse";
-import { clearSeededFacets, facetsOf } from "./render/facets";
+import { clearSeededFacets, facetsOf } from "./text/facets";
 import { MARKERS, OPEN_MARKERS, DONE_MARKERS, matchLeadingMarker, leadingMarker, taskCheckboxState } from "./markers";
 import { cycleMarker, leadingMarker as leadingMarkerViaEditor, setMarker } from "./text/marker";
 import { setPriority } from "./text/format";

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { renderBlocks } from "./body";
 import { initParser } from "../text/parse";
-import { parseBody } from "./facets";
+import { parseBody } from "../text/facets";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";
 
 function renderedProperty(key: string, value: string): { key: string | null; value: string | null } {

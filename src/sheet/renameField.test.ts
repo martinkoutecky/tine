@@ -1,7 +1,7 @@
 import { sheetConfig } from "./config";
 import { AGGREGATE_FNS, isAggregateFn } from "./aggregate";
 import { initParser } from "../text/parse";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 beforeAll(initParser);
 import { beforeAll, describe, expect, it } from "vitest";
 import { astToExpr, parseFormula } from "./formula";

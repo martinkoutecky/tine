@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 import { planSheetFieldRename, renameCanonicalPropertyKey, rewriteSchemaValueLosslessly } from "./renameField";
 
 // All of the planner's authored-spelling comparisons must stay behind the

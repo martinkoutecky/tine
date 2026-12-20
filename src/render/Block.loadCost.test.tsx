@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DEV, For, batch, createRoot } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { facetsOf, seedFacets } from "./facets";
+import { facetsOf, seedFacets } from "../text/facets";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
 import { bigPageRaws } from "../interface/mockScrollFixtures";

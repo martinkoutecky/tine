@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { Block } from "./BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { blockRegions, initParser } from "../text/parse";
-import { facetsOf } from "./facets";
+import { facetsOf } from "../text/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";

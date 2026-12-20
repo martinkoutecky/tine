@@ -4,7 +4,7 @@ import { CommentQuoteHeader } from "./CommentParts";
 import { blockWritable, formatForBlock, node } from "../../document";
 import { ownSelectionSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../../actions";
 import { anchorQuote, quoteSelectorOf } from "../comments";
-import { facetsOf } from "../../render/facets";
+import { facetsOf } from "../../text";
 import { appendThreadForPassage } from "../commentActions";
 import { t } from "../../i18n";
 import { passageKey } from "../commentGroups";

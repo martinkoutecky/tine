@@ -9,7 +9,7 @@ import { isCommentBlock } from "../comments";
 // exports as `{view: "error"}` and Rust falls back to the plain outline plus a note.
 import { journalClock } from "../journal";
 import { isQuerySheetFace, queryBlockFace } from "../query";
-import { facetsFromDto } from "../render/facets";
+import { facetsFromDto } from "../text";
 import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
 import { formatForPage } from "../document";
 import { blockBackgroundColor } from "../blockColors";

@@ -5,7 +5,7 @@
 // toast, and the page stays exactly as it was: no change, no undo entry, no write.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { clearSeededFacets } from "../../render/facets";
+import { clearSeededFacets } from "../../text/facets";
 import {
   beginPageHeaderEdit, canIndentBlock, indentBlock, insertOutlineBefore, isDirty, moveBlockFeed,
   moveBlocksRelative, moveItem, resetStore, undo,

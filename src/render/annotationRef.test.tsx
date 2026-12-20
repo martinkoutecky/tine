@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { openPdf, layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdf/pdfNavigation";
+import { pdfNavigationIntent, resetPdfNavigationForTest } from "../navigation/pdfNavigation";
 import type { PdfRoute } from "../navigation/routeTypes";
 import { setDoc } from "../document/model";
 import { AnnotationBody } from "./AnnotationBody";

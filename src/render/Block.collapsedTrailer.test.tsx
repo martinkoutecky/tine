@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { rawWithCollapsed } from "../document/edits/properties";
 import { splitProps, BUILTIN_HIDE } from "../text/properties";
-import { facetsOf } from "./facets";
+import { facetsOf } from "../text/facets";
 import { Block } from "./BlockView";
 
 beforeAll(() => initParser());

@@ -1096,7 +1096,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
     const { endEdit } = await import("./editorController");
-    const { facetsOf } = await import("./render/facets");
+    const { facetsOf } = await import("./text/facets");
 
     const mountAnnotationAndFind = async (raw: string, query: string, mode: "read" | "edit", format: "md" | "org") => {
       resetStore();

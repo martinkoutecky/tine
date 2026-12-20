@@ -9,7 +9,7 @@ import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";

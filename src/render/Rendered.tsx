@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { Show, Switch, Match, useContext, type JSX } from "solid-js";
 import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode } from "../document";
 import { authoredBlockLine } from "./block";
-import { renderedProperties, type Facets } from "./facets";
+import { renderedProperties, type Facets } from "../text";
 import { blockDirAttr } from "./textDirection";
 import { AstBody } from "./body";
 import { codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";

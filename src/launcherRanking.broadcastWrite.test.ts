@@ -31,10 +31,10 @@ vi.mock("./interface/backend", () => ({ backend: () => ({
 async function twoWindows() {
   vi.resetModules();
   bus.listeners.clear(); bus.stored = false; bus.heldTrue = null; bus.broadcasts = 0;
-  const main = await import("./launcherRanking");
+  const main = await import("./prefs/launcherRanking");
   await main.initPinyinMatchingSetting();
   vi.resetModules();
-  const other = await import("./launcherRanking");
+  const other = await import("./prefs/launcherRanking");
   await other.initPinyinMatchingSetting();
   return { main, other };
 }

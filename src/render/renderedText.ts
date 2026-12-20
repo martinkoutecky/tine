@@ -17,7 +17,7 @@ import { calloutParts } from "./previewItems";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { typographic } from "./typography";
 import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
-import { isAnnotationProperties } from "./facets";
+import { isAnnotationProperties } from "../text";
 import { formatMacroLiteral } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "../text/ast";
 

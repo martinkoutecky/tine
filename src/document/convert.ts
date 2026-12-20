@@ -1,7 +1,7 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
 import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
-import { facetsFromDto } from "../render/facets";
-import { acquireSeededFacets } from "../render/seededFacets";
+import { facetsFromDto } from "../text";
+import { acquireSeededFacets } from "../text";
 import { trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../render/spans";

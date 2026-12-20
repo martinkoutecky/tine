@@ -7,7 +7,7 @@ import { RefBlocks } from "./RefBlocks";
 import { Block } from "./BlockView";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdf/pdfOwnership";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { pdfNavigationIntent } from "../pdf/pdfNavigation";
+import { pdfNavigationIntent } from "../navigation/pdfNavigation";
 import { setDoc } from "../document/model";
 import { ensurePageLoaded, resetStore } from "../document";
 import { setGraphEpoch } from "../graphSession";

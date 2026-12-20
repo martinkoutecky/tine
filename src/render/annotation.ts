@@ -5,7 +5,7 @@
 
 import { readPageProperty, pageHeaderProperties } from "../document";
 import type { BlockDto, Format } from "../types";
-import { facetsOf, isAnnotationProperties } from "./facets";
+import { facetsOf, isAnnotationProperties } from "../text";
 import { pdf_asset_file } from "./wasm/lsdoc_wasm.js";
 
 /** True for a PDF highlight (annotation) block. */

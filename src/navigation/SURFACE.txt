@@ -38,6 +38,7 @@ firstPaneId
 flushSession
 focusPane
 focusedPaneId
+focusedSurfaceOwner  # why: moved with focusedSurface.ts to its owner, named by App.tsx, guide.ts, references; batch-unit-finish-18b
 followChangedIdentity  # why: move config.edn home and favorites when a file's title:: changes its page identity; batch-unit-wnavigation
 followLinkUnderCaret  # why: follow link under caret from keyboard commands; batch/unit-wnavigation-home
 goHome  # why: navigate to configured home page or journals feed; batch/unit-wnavigation-home
@@ -73,6 +74,7 @@ pageTargetFromFeedPage
 pageTargetFromRoute
 paneRouter
 parsePersistedSession  # why: validate parked workspaces; batch-navigation
+pdfNavigationIntent  # why: moved with pdfNavigation.ts to its owner, named by pdf; batch-unit-finish-18b
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
 readingScrollerSelector  # why: find reading panes for code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home

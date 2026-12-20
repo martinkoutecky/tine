@@ -6,7 +6,7 @@ import { sheetClickOffset, sheetCellMenu } from "./interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode } from "../document";
 import { authoredBlockExcerpt } from "../render/block";
-import { effectiveHeadingLevel, facetsOf } from "../render/facets";
+import { effectiveHeadingLevel, facetsOf } from "../text";
 import { sheetConfig } from "./config";
 import {
   buildMatrixWindow,

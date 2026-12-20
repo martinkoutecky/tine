@@ -4,7 +4,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { initParser } from "./text/parse";
-import { clearSeededFacets } from "./render/facets";
+import { clearSeededFacets } from "./text/facets";
 import { resetStore, loadFeed, restoreTodayJournalInFeed, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, setCollapsed, storedFold, collapsibleDescendantIds, visibleOrder, setRaw, undo, redo, moveBlockFeed, moveBlocksRelative, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
 import { markDirty } from "./document/host/wiring";
 import { copyIn, selectBlock, selectedIds, setFolds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, indentSelection, selectionMarkdown } from "./actions";

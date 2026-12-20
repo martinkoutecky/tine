@@ -1,6 +1,6 @@
 import { node, formatForBlock } from "../document";
 import { resolvedOf } from "./comments";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text";
 
 /** Call with the outermost root: a reply's own handwritten flag has no effect. */
 export function threadResolved(root: string): boolean {

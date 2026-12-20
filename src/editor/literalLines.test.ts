@@ -5,7 +5,7 @@
 // 244-248); og keeps literal content byte-identical instead.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 import { node as docNode, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";
 import { setBlockProperty, rawWithHeading } from "../document/edits/properties";

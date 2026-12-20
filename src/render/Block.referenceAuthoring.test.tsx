@@ -18,7 +18,7 @@ import { preloadCm6Editor } from "../editor/EditorGate";
 import { isConflicted } from "../document/host/wiring";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "../components/hostConflict.test.support";
-import { setPinyinMatchingEnabled } from "../launcherRanking";
+import { setPinyinMatchingEnabled } from "../prefs/launcherRanking";
 import { setActiveLocale } from "../i18n";
 import { expectOrderedIn } from "../testOrder.test.support";
 

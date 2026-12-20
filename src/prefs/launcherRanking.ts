@@ -1,11 +1,11 @@
 import { createSignal } from "solid-js";
-import { backend } from "./interface";
-import type { ObjectiveMatchClass, WindowEvents } from "./ipc.gen";
-import { writePreference, seedPreference, preferenceChangedElsewhere, preferenceRevision, preferenceReadCurrent } from "./prefs/state";
-import { pushToast } from "./toasts";
-import { latestOwner, readOwned, revisionOwner, writeOwned } from "./owned";
-import { activeLocale, msg } from "./i18n";
-import { filePref, pref, readFileBool, readFileString, setPref, updatePref } from "./prefs";
+import { backend } from "../interface";
+import type { ObjectiveMatchClass, WindowEvents } from "../ipc.gen";
+import { writePreference, seedPreference, preferenceChangedElsewhere, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
+import { pushToast } from "../toasts";
+import { latestOwner, readOwned, revisionOwner, writeOwned } from "../owned";
+import { activeLocale, msg } from "../i18n";
+import { filePref, pref, readFileBool, readFileString, setPref, updatePref } from "./index";
 
 const PINYIN_KEY = "pinyin-page-matching";
 const pinyinWindow = crypto.randomUUID();
@@ -22,7 +22,7 @@ function listenForPinyinChanges(): Promise<void> {
   })();
 }
 /** Default follows Chinese UI or primary system language; reset uses this too. */
-export function pinyinDefault(ui = activeLocale(), system = typeof navigator === "undefined" ? "" : navigator.language): boolean {
+export function pinyinDefault(ui = activeLocale(), system = typeof navigator === "undefined" ? "" : navigator.language ?? ""): boolean {
   return ui.toLowerCase().startsWith("zh") || system.toLowerCase().startsWith("zh");
 }
 const [pinyinEnabled, applyPinyinEnabled] = createSignal(pinyinDefault());

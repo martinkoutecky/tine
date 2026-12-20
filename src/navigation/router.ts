@@ -19,7 +19,7 @@ import { renderedBlocks } from "../lazyObserve";
 import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
-import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
+import { retirePdfNavigationIntent } from "./pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
 import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "./routeTypes";
 import { mainWindow } from "../windowRealm";

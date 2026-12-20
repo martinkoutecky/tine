@@ -22,7 +22,7 @@ import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
 import { isQuarantined, parsedPropertiesOf, parserReady } from "../text/parse";
-import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
+import { parseBody, renderedProperties, stripPlanningLines } from "../text";
 import { createNearBlockMount } from "../actions";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "./beginQuery";

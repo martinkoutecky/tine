@@ -4,7 +4,7 @@ import { resetStore } from "./document";
 import { setDoc } from "./document/model";
 import { countFindHosts, createPendingFindHosts } from "./inpageFindHosts";
 import { initParser } from "./text/parse";
-import * as facets from "./render/facets";
+import * as facets from "./text/facets";
 
 beforeAll(initParser);
 afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });

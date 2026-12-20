@@ -7,7 +7,7 @@
 // asserted on the DTO (a page-header property line outside pre_block).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { clearSeededFacets } from "../../render/facets";
+import { clearSeededFacets } from "../../text/facets";
 import { beginPageHeaderEdit, deleteBlock, finishPageHeaderEdit, flushPage, insertOutlineBefore, isDirty, moveItem, readPageProperties, resetStore, setRaw, splitBlock } from "..";
 import { markDirty } from "../host/wiring";
 import { doc, setDoc } from "../model";

@@ -82,8 +82,8 @@ vi.mock("solid-js/store", async (importOriginal) => {
     }) as typeof actual.createStore,
   };
 });
-vi.mock("../../render/facets", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../render/facets")>();
+vi.mock("../../text/facets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../text/facets")>();
   return { ...actual, facetsOf: (...args: Parameters<typeof actual.facetsOf>) => { facetCalls.count++; return actual.facetsOf(...args); } };
 });
 

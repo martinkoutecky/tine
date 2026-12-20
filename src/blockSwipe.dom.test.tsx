@@ -10,7 +10,7 @@ import { rowPosition } from "./actions/embedRowHost";
 import { wireBlockSwipe } from "./actions/blockSwipeWiring";
 import { outlineMaxDepth } from "./text/outlineDepth.test.support";
 import { initParser } from "./text/parse";
-import { clearSeededFacets } from "./render/facets";
+import { clearSeededFacets } from "./text/facets";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
 import { resetStore, undo } from "./document";

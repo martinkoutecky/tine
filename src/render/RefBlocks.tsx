@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import type { BlockDto, Format } from "../types";
 import { pageProperties } from "./block";
-import { effectiveHeadingLevel, facetsFromDto, renderedProperties } from "./facets";
+import { effectiveHeadingLevel, facetsFromDto, renderedProperties } from "../text";
 import { taskCheckboxState } from "../markers";
 import { OpeningText } from "./OpeningText";
 import { AstBody } from "./body";

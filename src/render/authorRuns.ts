@@ -3,7 +3,7 @@ import { blockIsOpaqueSheetView, node } from "../document";
 import { authorOf, quoteSelectorOf } from "../comments";
 import { authorKey } from "../comments";
 import type { CommentIndex } from "../comments";
-import { facetsOf, parseBody } from "./facets";
+import { facetsOf, parseBody } from "../text";
 import type { Block, Inline, ListItem } from "../text/ast";
 
 /** What a row's renderer knows, in O(1), about the rows drawn next to it. `prev`/`next` are the

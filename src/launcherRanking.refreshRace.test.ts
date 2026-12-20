@@ -17,7 +17,7 @@ vi.mock("./interface/backend", () => ({ backend: () => ({
 // GH #151 re-review F1: a hidden Capture refreshing on show must not be
 // overwritten by an older in-flight read that settles last.
 it("a newer preference refresh retires an earlier delayed read", async () => {
-  const capture = await import("./launcherRanking");
+  const capture = await import("./prefs/launcherRanking");
   await capture.initPinyinMatchingSetting();
   bus.reads = [];
   const older = capture.initPinyinMatchingSetting();

@@ -69,7 +69,7 @@ import {
   resetPinyinMatchingSetting,
   resetLauncherRanking,
   setLauncherRankingEnabled,
-} from "../../launcherRanking";
+} from "../launcherRanking";
 import { JOURNAL_TITLE_FORMATS } from "../journalTitleFormats";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../../owned";
 import { readOr } from "../../interface";

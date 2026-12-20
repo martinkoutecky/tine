@@ -3,7 +3,7 @@ import {
   anchorQuote, authorOf, commentRaw, isCommentBlock, isCommentPresentationKey, normalizeQuoteText,
   quoteSelectorFor, quoteSelectorOf, QUOTE_CONTEXT_MAX,
 } from "./comments";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "../text/facets";
 import { blockRegions } from "../text/parse";
 
 const sliceOf = (raw: string, anchor: ReturnType<typeof anchorQuote>) =>

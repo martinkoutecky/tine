@@ -8,7 +8,7 @@ import {
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
 import { literalBlockLine } from "./block";
-import { facetsOf } from "./facets";
+import { facetsOf } from "../text";
 import { blockRegions } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";

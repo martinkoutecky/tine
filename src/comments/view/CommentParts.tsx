@@ -24,7 +24,7 @@ import type { CommentChildren } from "../commentChildren";
 import { consumeReplyFocus, replyFocusRequest } from "../commentReplyFocus";
 import { commentDraftState } from "../commentDraftState";
 import { threadResolved } from "../commentResolution";
-import { facetsOf } from "../../render/facets";
+import { facetsOf } from "../../text";
 
 /** Whether the block under `parentId` belongs to a comment's thread: some
  * ancestor (from `parentId` up) is a comment. O(depth) facet lookups. */

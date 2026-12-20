@@ -8,7 +8,7 @@ import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, d
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { isEditingId, editingOwner, editingSurface } from "../editorController";
-import { effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "./facets";
+import { effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";

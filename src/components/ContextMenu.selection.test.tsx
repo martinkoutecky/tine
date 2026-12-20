@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { ContextMenu } from "../actions/ContextMenu";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { clearSeededFacets } from "../render/facets";
+import { clearSeededFacets } from "../text/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { resetStore, pageByName, undo, pasteClipboardPayload, setBlockProperty, blockProperty, loadFeed } from "../document";

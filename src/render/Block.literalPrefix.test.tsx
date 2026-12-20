@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Block } from "./BlockView";
 import { blockProperty, node, pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { clearSeededFacets } from "./facets";
+import { clearSeededFacets } from "../text/facets";
 import { endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";

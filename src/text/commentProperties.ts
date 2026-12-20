@@ -1,5 +1,5 @@
 import { quoteSelectorOf } from "../comments/comments";
-import { facetsOf } from "../render/facets";
+import { facetsOf } from "./facets";
 import type { Format } from "./ast";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type HidePolicy } from "./properties";
 

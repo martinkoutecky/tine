@@ -1,6 +1,6 @@
 import type { Format } from "./types";
 import { blockRegions, type BlockIdentityFacts } from "./text/parse";
-import { knownIdentityAbsent } from "./render/facets";
+import { knownIdentityAbsent } from "./text";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

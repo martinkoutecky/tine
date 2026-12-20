@@ -54,7 +54,7 @@ import {
   type JSX,
 } from "solid-js";
 import { backend } from "../interface";
-import { pinyinMatchingEnabled } from "../launcherRanking";
+import { pinyinMatchingEnabled } from "../prefs/state";
 import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "./index";
 import { fitPopoverToViewport } from "../render/popoverFit";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";

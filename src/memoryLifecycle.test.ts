@@ -3,7 +3,7 @@ import { createComputed, createRoot, createSignal } from "solid-js";
 import { backend } from "./interface/backend";
 import { doc, setDoc } from "./document/model";
 import { ensurePageLoaded, forgetPage, loadSingle, reloadPage, resetStore } from "./document/workingSet";
-import { facetsOf, seededFacetCount } from "./render/facets";
+import { facetsOf, seededFacetCount } from "./text/facets";
 import { parseBlock, parseCacheStats } from "./text/parse";
 import { resolveBlockBatched, resolutionCacheStats } from "./resolveBatch";
 import { changed, changeKeyCount, flushChangeKeys, stageChangeKeys } from "./changeKeys";

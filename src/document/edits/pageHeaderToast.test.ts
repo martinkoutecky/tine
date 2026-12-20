@@ -4,7 +4,7 @@
 // each, driven through the real save path (pageToDto -> host -> admission).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { clearSeededFacets } from "../../render/facets";
+import { clearSeededFacets } from "../../text/facets";
 import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, insertEmptyChildBlock, readPageProperties, resetStore, setBlockProperty, setPageProperty, setRaw } from "..";
 import { markDirty } from "../host/wiring";
 import { doc, setDoc } from "../model";

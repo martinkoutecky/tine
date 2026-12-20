@@ -21,7 +21,7 @@ import * as parser from "./text/parse";
 import { doc, setDoc } from "./document/model";
 import { blockExternalId } from "./document";
 import { loadSingle, resetStore } from "./document/workingSet";
-import { clearSeededFacets } from "./render/facets";
+import { clearSeededFacets } from "./text/facets";
 
 const authoredId = "92500000-0000-4000-8000-000000000001";
 const currentPage = () => snapshot("11111111-1111-4111-8111-111111111111");

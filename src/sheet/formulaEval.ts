@@ -1,7 +1,7 @@
 import { createMemo, getOwner, mapArray, runWithOwner, type Accessor } from "solid-js";
 import { changedAny, pageChangeKey } from "../changeKeys";
 import { formatForBlock, type Node as StoreNode } from "../document";
-import { facetsFromDto, facetsOf } from "../render/facets";
+import { facetsFromDto, facetsOf } from "../text";
 import { evaluate, parseFormula, type Ast, type FormulaClock, type FormulaValue, type ParseResult } from "./formula";
 import {
   errorValue,

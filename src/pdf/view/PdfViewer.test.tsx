@@ -4,7 +4,7 @@ import { Show, createEffect, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { makePdfRoute } from "../../navigation/router";
 import type { PdfRoute } from "../../navigation/routeTypes";
-import { publishPdfNavigationIntent } from "../pdfNavigation";
+import { publishPdfNavigationIntent } from "../../navigation/pdfNavigation";
 import { backend } from "../../interface/backend";
 import { PUBLISHED_META_NAME } from "../../interface/publishedBackend";
 import { setToasts, toasts } from "../../toasts";

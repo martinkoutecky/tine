@@ -29,7 +29,7 @@ import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner
 import type { QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
 import { backend, invokeNative } from "./interface";
-import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./launcherRanking";
+import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./prefs/state";
 import { startUiLanguage } from "./i18n/preference";
 import { reportUiFailure } from "./uiFailure";
 import { latestOwner, ownedWhen, readOwned, readOwnedResource, type Owner } from "./owned";

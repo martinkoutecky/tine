@@ -14,7 +14,7 @@ import { blockProperty, pageByName, readPageProperty, resetStore } from "../docu
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
-import { clearSeededFacets } from "./facets";
+import { clearSeededFacets } from "../text/facets";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
