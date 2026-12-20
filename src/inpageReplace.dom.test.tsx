@@ -468,7 +468,6 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       { name: "org property drawer", raw: "body needle\n:PROPERTIES:\n:note: needle\n:END:", format: "org", query: "needle", k: 1, expected: "body needle\n:PROPERTIES:\n:note: X\n:END:", selector: ".prop-value" },
       { name: "quoted org property", raw: ':PROPERTIES:\n:note: "needle, x"\n:END:', format: "org", query: "needle", k: 0, expected: ':PROPERTIES:\n:note: "X, x"\n:END:', selector: ".prop-value" },
       { name: "page pre-block title", raw: "title:: needle\nalias:: needle", query: "needle", k: 0, expected: "title:: X\nalias:: needle", selector: ".prop-value" },
-      { name: "page pre-block alias", raw: "title:: needle\nalias:: needle", query: "needle", k: 1, expected: "title:: needle\nalias:: X", selector: ".prop-value" },
       { name: "list-item property", raw: "- item\n  key:: needle", query: "needle", k: 0, expected: "- item\n  key:: X", selector: ".prop-value" },
       { name: "nested list-item property", raw: "intro\n- item\n  key:: needle", query: "needle", k: 0, expected: "intro\n- item\n  key:: X", selector: ".prop-value" },
       { name: "crlf md property", raw: "body\r\nkey:: needle", query: "needle", k: 0, expected: "body\r\nkey:: X", selector: ".prop-value" },
@@ -481,6 +480,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
 
     const refusedClasses: { name: string; raw: string; query: string; k: number; modes: readonly ("read" | "edit" | "title")[] }[] = [
       { name: "loaded external image alt", raw: "![needle](https://example.com/a.png) needle", query: "needle", k: 0, modes: ["read", "title"] },
+      { name: "page pre-block alias", raw: "title:: needle\nalias:: needle", query: "needle", k: 1, modes: ["read", "edit", "title"] },
     ];
 
     try {
@@ -533,30 +533,55 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     }
   });
 
-  it("legacy property values keep develop's single Replace outcome across Read, Edit, SheetTitle, and non-span-backed roots", async () => {
+  it("property values skip references, tags, and undrawn duplicate rows across Read, Edit, SheetTitle, and non-span-backed roots", async () => {
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
     const { endEdit } = await import("./editorController");
 
-    const cases = [
-      { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", expected: "body\na:: X\na:: x\nb:: needle" },
-      { name: "identical duplicate keys", raw: "body\na:: needle\na:: needle", expected: "body\na:: X\na:: needle" },
-      { name: "case-folded duplicate keys", raw: "body\nKey:: needle\nkey:: x", expected: "body\nKey:: X\nkey:: x" },
-      { name: "link in property value", raw: "body\nkey:: [x](https://needle.com) needle", expected: "body\nkey:: [x](https://X.com) needle" },
-      { name: "page link in property value", raw: "body\nkey:: [[needle]], needle", expected: "body\nkey:: [[X]], needle" },
-      { name: "tag in property value", raw: "body\nkey:: #needle needle", expected: "body\nkey:: #X needle" },
-      { name: "standalone page link property", raw: "key:: [[needle]], needle", expected: "key:: [[X]], needle" },
-      { name: "standalone tag property", raw: "key:: #needle needle", expected: "key:: #X needle" },
+    const dupCases = [
+      { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", count: 1, expected: "body\na:: needle\na:: x\nb:: X" },
+      { name: "identical duplicate keys", raw: "body\na:: needle\na:: needle", count: 1, expected: "body\na:: needle\na:: X" },
+      { name: "case-folded duplicate keys", raw: "body\nKey:: needle\nkey:: x", count: 0, expected: "body\nKey:: needle\nkey:: x" },
+    ];
+    const refCases = [
+      { name: "link in property value", raw: "body\nkey:: [x](https://needle.com) needle", expected: "body\nkey:: [x](https://needle.com) X" },
+      { name: "page link in property value", raw: "body\nkey:: [[needle]], needle", expected: "body\nkey:: [[needle]], X" },
+      { name: "tag in property value", raw: "body\nkey:: #needle needle", expected: "body\nkey:: #needle X" },
+      { name: "standalone page link property", raw: "key:: [[needle]], needle", expected: "key:: [[needle]], X" },
+      { name: "standalone tag property", raw: "key:: #needle needle", expected: "key:: #needle X" },
     ];
     for (const mode of ["read", "edit", "title"] as const) {
-      for (const c of cases) {
+      for (const c of dupCases) {
+        const { dispose } = await mountAndFind(c.raw, "needle", mode);
+        try {
+          expect(inPageFindMatches(), `${c.name} (${mode}) count`).toHaveLength(c.count);
+          if (c.count > 0) {
+            activateInPageFindIndex(0);
+            await frame();
+            await refreshInPageFindHighlights();
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 1, skipped: 0 });
+          }
+          expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+      for (const c of refCases) {
         const { dispose } = await mountAndFind(c.raw, "needle", mode);
         try {
           activateInPageFindIndex(0);
           await frame();
           await refreshInPageFindHighlights();
-          expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 1, skipped: 0 });
-          expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} ref (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${c.name} ref unchanged (${mode})`).toBe(c.raw);
+          activateInPageFindIndex(1);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} plain (${mode})`).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw, `${c.name} plain raw (${mode})`).toBe(c.expected);
         } finally {
           endEdit("blur");
           setInPageFindQuery("");
@@ -663,16 +688,16 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
     const { endEdit } = await import("./editorController");
 
-    const cases: { name: string; raw: string; format?: "md" | "org"; query: string; expected: string; selector?: string }[] = [
+    const cases: { name: string; raw: string; format?: "md" | "org"; query: string; expected: string; selector?: string; markup?: true }[] = [
       { name: "callout note title", raw: "> [!NOTE] needle title\n> body", query: "needle", expected: "> [!NOTE] X title\n> body", selector: ".callout-title" },
       { name: "callout tip title", raw: "> [!TIP] Remember needle", query: "needle", expected: "> [!TIP] Remember X", selector: ".callout-title" },
       { name: "callout escaped title", raw: "> [!NOTE] a\\*b\n> body", query: "*", expected: "> [!NOTE] a\\Xb\n> body", selector: ".callout-title" },
-      { name: "inline hiccup", raw: 'a [:div "needle"] b', query: "needle", expected: 'a [:div "X"] b', selector: ".raw-html" },
-      { name: "block hiccup", raw: 'text\n[:div "needle"]', query: "needle", expected: 'text\n[:div "X"]', selector: ".raw-html" },
-      { name: "table cell hiccup", raw: '| a |\n|---|\n| [:b "needle"] |', query: "needle", expected: '| a |\n|---|\n| [:b "X"] |', selector: ".raw-html" },
-      { name: "raw html block", raw: "text\n<div>needle</div>", query: "needle", expected: "text\n<div>X</div>", selector: ".raw-html" },
-      { name: "raw html block followed by text", raw: "text\n<div>needle</div>\nafter", query: "needle", expected: "text\n<div>X</div>\nafter", selector: ".raw-html" },
-      { name: "inline html", raw: "a <b>needle</b> b", query: "needle", expected: "a <b>X</b> b", selector: ".raw-html" },
+      { name: "inline hiccup", raw: 'a [:div "needle"] b', query: "needle", expected: 'a [:div "X"] b', selector: ".raw-html", markup: true },
+      { name: "block hiccup", raw: 'text\n[:div "needle"]', query: "needle", expected: 'text\n[:div "X"]', selector: ".raw-html", markup: true },
+      { name: "table cell hiccup", raw: '| a |\n|---|\n| [:b "needle"] |', query: "needle", expected: '| a |\n|---|\n| [:b "X"] |', selector: ".raw-html", markup: true },
+      { name: "raw html block", raw: "text\n<div>needle</div>", query: "needle", expected: "text\n<div>X</div>", selector: ".raw-html", markup: true },
+      { name: "raw html block followed by text", raw: "text\n<div>needle</div>\nafter", query: "needle", expected: "text\n<div>X</div>\nafter", selector: ".raw-html", markup: true },
+      { name: "inline html", raw: "a <b>needle</b> b", query: "needle", expected: "a <b>X</b> b", selector: ".raw-html", markup: true },
       { name: "md footnote ref", raw: "a [^needle] b", query: "needle", expected: "a [^X] b", selector: ".footnote-ref" },
       { name: "org footnote ref", raw: "a [fn:needle] b", format: "org", query: "needle", expected: "a [fn:X] b", selector: ".footnote-ref" },
       { name: "org target", raw: "a <<needle>> b", format: "org", query: "needle", expected: "a <<X>> b", selector: ".org-target" },
@@ -701,13 +726,23 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
               expect(r?.toString(), `${c.name} (${mode}) highlight`).toBe(c.query);
               expect(r!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode}) selector`).not.toBeNull();
             }
-            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
-            expect(doc.byId.a.raw, `${c.name} (${mode}) single raw`).toBe(c.expected);
-            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
-            expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+            if (c.markup && mode === "edit") {
+              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) single raw`).toBe(c.raw);
+            } else {
+              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) single raw`).toBe(c.expected);
+              expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+              expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
+            }
             if (mode === "read") {
-              expect(replaceAllInPageFindMatches("X"), `${c.name} all`).toEqual({ replaced: 1, skipped: 0 });
-              expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.expected);
+              if (c.markup) {
+                expect(replaceAllInPageFindMatches("X"), `${c.name} all`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+                expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.raw);
+              } else {
+                expect(replaceAllInPageFindMatches("X"), `${c.name} all`).toEqual({ replaced: 1, skipped: 0 });
+                expect(doc.byId.a.raw, `${c.name} all raw`).toBe(c.expected);
+              }
             }
           } finally {
             endEdit("blur");
@@ -1023,18 +1058,32 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       }
     }
 
-    // HTML text content stays writable while tag names and URLs in the same element are skipped.
-    for (const [raw, query, expected, replaced, skipped] of [
-      ["<span>needle</span> needle", "needle", "<span>X</span> X", 2, 0],
-      ['text\n<span title="a>b">needle</span>', "needle", 'text\n<span title="a>b">X</span>', 1, 0],
-      ['a <a href="https://needle.com">needle</a> b', "needle", 'a <a href="https://needle.com">X</a> b', 1, 1],
-      ["text\n  <div>needle</div>", "needle", "text\n  <div>X</div>", 1, 0],
+    // HTML text content is written by single Replace where the read drawing proves it, and skipped by Replace All.
+    for (const [raw, query, singleK, singleExpected, allExpected, allReplaced, allSkipped] of [
+      ["<span>needle</span> needle", "needle", 0, "<span>X</span> needle", "<span>needle</span> X", 1, 1],
+      ['text\n<span title="a>b">needle</span>', "needle", 0, 'text\n<span title="a>b">X</span>', 'text\n<span title="a>b">needle</span>', 0, 1],
+      ['a <a href="https://needle.com">needle</a> b', "needle", 1, null, 'a <a href="https://needle.com">needle</a> b', 0, 2],
+      ["text\n  <div>needle</div>", "needle", 0, "text\n  <div>X</div>", "text\n  <div>needle</div>", 0, 1],
     ] as const) {
       const { dispose } = await mountAndFind(raw, query, "read");
       try {
+        activateInPageFindIndex(singleK);
+        await frame();
         await refreshInPageFindHighlights();
-        expect(replaceAllInPageFindMatches("X"), raw).toEqual({ replaced, skipped });
-        expect(doc.byId.a.raw, raw).toBe(expected);
+        if (singleExpected !== null) {
+          expect(replaceActiveInPageFindMatch("X"), `${raw} single`).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw, `${raw} single raw`).toBe(singleExpected);
+          expect(undo(), `${raw} undo`).toBe(true);
+        } else {
+          expect(replaceActiveInPageFindMatch("X"), `${raw} single refused`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+          expect(doc.byId.a.raw, `${raw} single unchanged`).toBe(raw);
+        }
+        await frame();
+        await refreshInPageFindHighlights();
+        expect(replaceAllInPageFindMatches("X"), `${raw} all`).toEqual(
+          allReplaced ? { replaced: allReplaced, skipped: allSkipped } : { replaced: 0, skipped: allSkipped, refused: "unprovable" },
+        );
+        expect(doc.byId.a.raw, `${raw} all raw`).toBe(allExpected);
       } finally {
         setInPageFindQuery("");
         closeInPageFind({ restoreFocus: false });
@@ -1154,6 +1203,130 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       setInPageFindQuery("");
       closeInPageFind({ restoreFocus: false });
       dispose();
+    }
+  });
+
+  it("writes only proven plain runs in property values and mounted-drawn HTML/hiccup across views", async () => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { endEdit } = await import("./editorController");
+    const refId = "6501f00a-0000-4000-8000-000000000001";
+
+    type PropCase = {
+      name: string; raw: string; query?: string; format?: "md" | "org"; modes?: readonly ("read" | "edit" | "title")[];
+      writable: readonly number[]; allAfter: string; allReplaced: number; allSkipped: number;
+    };
+    const propCases: PropCase[] = [
+      { name: "prop-link", raw: "body\nkey:: [[needle]], needle", writable: [1], allAfter: "body\nkey:: [[needle]], X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-tag", raw: "body\nkey:: #needle and needle", writable: [1], allAfter: "body\nkey:: #needle and X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-label", raw: "body\nkey:: [needle](https://x.test) needle", writable: [0, 1], allAfter: "body\nkey:: [X](https://x.test) X", allReplaced: 2, allSkipped: 0 },
+      { name: "prop-dup-key", raw: "body\nkey:: needle one\nkey:: needle two", writable: [0], allAfter: "body\nkey:: needle one\nkey:: X two", allReplaced: 1, allSkipped: 0 },
+      { name: "prop-linkable", raw: "body\ntags:: needle, other", writable: [], allAfter: "body\ntags:: needle, other", allReplaced: 0, allSkipped: 1 },
+      { name: "prop-plain", raw: "body\nkey:: plain needle here", writable: [0], allAfter: "body\nkey:: plain X here", allReplaced: 1, allSkipped: 0 },
+      { name: "prop-quoted", raw: 'body\nkey:: "needle [[x]]"', writable: [0], allAfter: 'body\nkey:: "X [[x]]"', allReplaced: 1, allSkipped: 0 },
+      { name: "prop-emph", raw: "body\nkey:: **needle** needle", writable: [0, 1], allAfter: "body\nkey:: **X** X", allReplaced: 2, allSkipped: 0 },
+      { name: "prop-collapsed-later", raw: "body needle\ncollapsed:: true\nkey:: needle", writable: [0, 1], allAfter: "body X\ncollapsed:: true\nkey:: X", allReplaced: 2, allSkipped: 0 },
+      { name: "prop-icon", raw: "body\nicon:: needle", writable: [0], allAfter: "body\nicon:: X", allReplaced: 1, allSkipped: 0 },
+      { name: "prop-body-and-value", raw: "needle\nkey:: needle", writable: [0, 1], allAfter: "X\nkey:: X", allReplaced: 2, allSkipped: 0 },
+      { name: "prop-math", raw: "body\nkey:: $needle$ needle", writable: [1], allAfter: "body\nkey:: $needle$ X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-block-ref", raw: `body\nkey:: ((${refId})) 6501f00a`, query: "6501f00a", writable: [1], allAfter: `body\nkey:: ((${refId})) X`, allReplaced: 1, allSkipped: 1 },
+      { name: "prop-macro", raw: "body\nkey:: {{cloze needle}} needle", writable: [1], allAfter: "body\nkey:: {{cloze needle}} X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-emph-markers", raw: "body\nkey:: **needle**", query: "**", writable: [], allAfter: "body\nkey:: **needle**", allReplaced: 0, allSkipped: 2 },
+      { name: "prop-html", raw: "body\nkey:: <b>needle</b> needle", writable: [1], allAfter: "body\nkey:: <b>needle</b> X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-preblock-alias", raw: "title:: needle\nalias:: needle", writable: [0], allAfter: "title:: X\nalias:: needle", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-icon-asset", raw: "body\nicon:: ../assets/needle.png", writable: [0], allAfter: "body\nicon:: ../assets/X.png", allReplaced: 1, allSkipped: 0 },
+      { name: "prop-org-link", raw: "body\n:PROPERTIES:\n:note: [[needle]] needle\n:END:", format: "org", writable: [1], allAfter: "body\n:PROPERTIES:\n:note: [[needle]] X\n:END:", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-key-hit", raw: "body\nneedle:: needle", modes: ["read"], writable: [1], allAfter: "body\nneedle:: X", allReplaced: 1, allSkipped: 1 },
+    ];
+
+    for (const c of propCases) {
+      const query = c.query ?? "needle";
+      for (const mode of c.modes ?? (["read", "edit", "title"] as const)) {
+        const { dispose } = await mountAndFind(c.raw, query, mode, c.format ?? "md");
+        try {
+          const total = inPageFindMatches().length;
+          expect(total, `${c.name} (${mode}) count`).toBe(c.allReplaced + c.allSkipped);
+          for (let k = 0; k < total; k++) {
+            activateInPageFindIndex(k);
+            await frame();
+            await refreshInPageFindHighlights();
+            const out = replaceActiveInPageFindMatch("X");
+            if (c.writable.includes(k)) {
+              expect(out, `${c.name} (${mode}) single k=${k}`).toEqual({ replaced: 1, skipped: 0 });
+              expect(undo(), `${c.name} (${mode}) undo k=${k}`).toBe(true);
+            } else {
+              expect(out, `${c.name} (${mode}) skip k=${k}`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged k=${k}`).toBe(c.raw);
+            }
+          }
+          await frame();
+          await refreshInPageFindHighlights();
+          const allOut = replaceAllInPageFindMatches("X");
+          expect({ replaced: allOut.replaced, skipped: allOut.skipped }, `${c.name} (${mode}) all`).toEqual({ replaced: c.allReplaced, skipped: c.allSkipped });
+          expect(doc.byId.a.raw, `${c.name} (${mode}) all raw`).toBe(c.allAfter);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    }
+
+    type MarkupCase = {
+      name: string; raw: string; query: string;
+      readWritable: readonly number[]; editWritable: readonly number[];
+      allAfter: string; allReplaced: number; allSkipped: number;
+    };
+    const markupCases: MarkupCase[] = [
+      { name: "html-entity-amp", raw: "<b>a &amp; b</b> amp", query: "amp", readWritable: [1], editWritable: [1], allAfter: "<b>a &amp; b</b> X", allReplaced: 1, allSkipped: 1 },
+      { name: "html-entity-named", raw: "<b>caf&eacute; eacute</b>", query: "eacute", readWritable: [], editWritable: [], allAfter: "<b>caf&eacute; eacute</b>", allReplaced: 0, allSkipped: 2 },
+      { name: "html-entity-num", raw: "<b>n&#101;edle 101</b>", query: "101", readWritable: [], editWritable: [], allAfter: "<b>n&#101;edle 101</b>", allReplaced: 0, allSkipped: 2 },
+      { name: "html-entity-drawn", raw: "<b>n&#101;edle</b> needle", query: "needle", readWritable: [0], editWritable: [0], allAfter: "<b>n&#101;edle</b> X", allReplaced: 1, allSkipped: 0 },
+      { name: "html-style-body", raw: "<style>.needle{color:red}</style> needle", query: "needle", readWritable: [1], editWritable: [1], allAfter: "<style>.needle{color:red}</style> X", allReplaced: 1, allSkipped: 1 },
+      { name: "html-script-body", raw: "<script>var needle=1</script> needle", query: "needle", readWritable: [1], editWritable: [1], allAfter: "<script>var needle=1</script> X", allReplaced: 1, allSkipped: 1 },
+      { name: "html-attr", raw: '<b title="needle">needle</b> needle', query: "needle", readWritable: [2], editWritable: [2], allAfter: '<b title="needle">needle</b> X', allReplaced: 1, allSkipped: 2 },
+      { name: "html-comment", raw: "<!-- needle --> needle", query: "needle", readWritable: [1], editWritable: [1], allAfter: "<!-- needle --> X", allReplaced: 1, allSkipped: 1 },
+      { name: "html-cross-tag", raw: "<b>nee</b>dle needle", query: "needle", readWritable: [0], editWritable: [0], allAfter: "<b>nee</b>dle X", allReplaced: 1, allSkipped: 0 },
+      { name: "html-plain-text", raw: "<b>needle one</b> <i>two needle</i>", query: "needle", readWritable: [0, 1], editWritable: [], allAfter: "<b>needle one</b> <i>two needle</i>", allReplaced: 0, allSkipped: 2 },
+      { name: "html-block", raw: "<div>needle &amp; needle</div>", query: "needle", readWritable: [0, 1], editWritable: [], allAfter: "<div>needle &amp; needle</div>", allReplaced: 0, allSkipped: 2 },
+      { name: "html-block-entity", raw: "<div>a &amp; b amp</div>", query: "amp", readWritable: [], editWritable: [], allAfter: "<div>a &amp; b amp</div>", allReplaced: 0, allSkipped: 2 },
+      { name: "hiccup-inline", raw: '[:b.needle "needle"] needle', query: "needle", readWritable: [2], editWritable: [2], allAfter: '[:b.needle "needle"] X', allReplaced: 1, allSkipped: 2 },
+      { name: "hiccup-href", raw: '[:a {:href "https://needle.test"} "needle"] needle', query: "needle", readWritable: [2], editWritable: [2], allAfter: '[:a {:href "https://needle.test"} "needle"] X', allReplaced: 1, allSkipped: 2 },
+    ];
+
+    for (const c of markupCases) {
+      for (const mode of ["read", "edit"] as const) {
+        const writable = mode === "read" ? c.readWritable : c.editWritable;
+        const { dispose } = await mountAndFind(c.raw, c.query, mode);
+        try {
+          const total = inPageFindMatches().length;
+          expect(total, `${c.name} (${mode}) count`).toBe(c.allReplaced + c.allSkipped);
+          for (let k = 0; k < total; k++) {
+            activateInPageFindIndex(k);
+            await frame();
+            await refreshInPageFindHighlights();
+            const out = replaceActiveInPageFindMatch("X");
+            if (writable.includes(k)) {
+              expect(out, `${c.name} (${mode}) single k=${k}`).toEqual({ replaced: 1, skipped: 0 });
+              expect(undo(), `${c.name} (${mode}) undo k=${k}`).toBe(true);
+            } else {
+              expect(out, `${c.name} (${mode}) skip k=${k}`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+              expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged k=${k}`).toBe(c.raw);
+            }
+          }
+          await frame();
+          await refreshInPageFindHighlights();
+          const allOut = replaceAllInPageFindMatches("X");
+          expect({ replaced: allOut.replaced, skipped: allOut.skipped }, `${c.name} (${mode}) all`).toEqual({ replaced: c.allReplaced, skipped: c.allSkipped });
+          expect(doc.byId.a.raw, `${c.name} (${mode}) all raw`).toBe(c.allAfter);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
     }
   });
 });

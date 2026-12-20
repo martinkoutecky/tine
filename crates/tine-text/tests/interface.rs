@@ -123,7 +123,7 @@ const READER_FILES: &[&str] = &[
     "src/render/previewItems.ts",
     "src/render/export/exportMarkup.ts",
     "src/text/queryMacro.ts",
-    "src/editor/nearestLink.ts",
+    "src/actions/nearestLink.ts",
 ];
 
 fn hits(relative: &str, text: &str, spellings: &[String]) -> Vec<String> {

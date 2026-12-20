@@ -108,7 +108,9 @@ pub(crate) type SharedQueryCache = RefCell<QueryCache>;
 use crate::render::RenderGraph;
 use tine_core::query::QueryRows;
 use tine_query::ir::ExecutionContext;
-use tine_query::wire_parse::{anchored_view, parse_query_pair, QueryTextDialect};
+use tine_query::wire_parse::{
+    anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
+};
 use tine_store::{IrAnswer, IrRequest};
 
 impl RenderGraph<'_> {
@@ -153,7 +155,7 @@ impl RenderGraph<'_> {
             .filter(|(key, _)| key.starts_with("tine."))
             .cloned()
             .collect();
-        let execution = current_page.and_then(|page| substitute_current_page(source, page));
+        let execution = current_page.map(|page| bind_current_page(source, page));
         let parsed = parse_query_pair(
             execution.as_deref().unwrap_or(source),
             dialect,
@@ -197,29 +199,4 @@ impl RenderGraph<'_> {
         };
         Some((parsed, bounded))
     }
-}
-
-pub(crate) fn substitute_current_page(argument: &str, page: &str) -> Option<String> {
-    let mut changed = false;
-    let mut out = String::new();
-    let mut rest = argument;
-    while let Some(start) = rest.find("<%") {
-        let Some(end) = rest[start..].find("%>") else {
-            break;
-        };
-        let inner = &rest[start + 2..start + end];
-        if inner.trim().eq_ignore_ascii_case("current page") {
-            out.push_str(&rest[..start]);
-            out.push_str(&format!("[[{page}]]"));
-            changed = true;
-        } else {
-            out.push_str(&rest[..start + end + 2]);
-        }
-        rest = &rest[start + end + 2..];
-    }
-    if !changed {
-        return None;
-    }
-    out.push_str(rest);
-    Some(out)
 }

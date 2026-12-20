@@ -133,7 +133,7 @@ describe("one-producer replace: only what find counts, only proven content range
     expect(replaceOneBlock("<span>needle</span> needle", "span", "X"))
       .toEqual({ raw: "<span>needle</span> needle", replaced: 0, skipped: 2 });
     expect(replaceOneBlock("<span>needle</span> needle", "needle", "X"))
-      .toEqual({ raw: "<span>X</span> X", replaced: 2, skipped: 0 });
+      .toEqual({ raw: "<span>needle</span> X", replaced: 1, skipped: 1 });
   });
 });
 

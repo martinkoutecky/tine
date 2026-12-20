@@ -1,7 +1,6 @@
 import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../parse";
 import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
-import { embedBlockTarget } from "../../embedTarget";
 import type { Block, Format, Inline, ListItem, Span } from "../ast";
 import type { ExportNode, MaxDepth } from "./exportText";
 import { isCommentPresentationKey } from "../../comments/comments";
@@ -84,10 +83,6 @@ export function exportPreviewTargets(nodes: ExportNode[], onError: (error: unkno
     if (node.k === "macro") {
       const { name, args } = node;
       macros.set(exportMacroKey(name, args), { name, args });
-      if (name.toLowerCase() === "embed") {
-        const uuid = embedBlockTarget(exportMacroArg(args));
-        if (uuid) refs.add(uuid);
-      }
     }
   };
   function addBlock(raw: string, format: Format) {

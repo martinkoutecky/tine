@@ -70,7 +70,6 @@ deliverPendingChanges  # why: returning to the window replays pending external c
 demoJournalPage
 depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
-dtoSubtreeMarkdown
 emptyPage
 ensureBlockId
 ensureEmptyBlock

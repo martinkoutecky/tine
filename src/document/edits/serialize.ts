@@ -4,7 +4,6 @@ import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBloc
 import { pageInstanceGeneration } from "../instance";
 import { stampCutSource } from "../host/wiring";
 import { dashedOutlineBlockLines, type ExportNode } from "../../render/export";
-import { type BlockDto } from "../../types";
 import { threadRootsOf } from "../commentThreads";
 
 /** Serialize a block (and, normally, its subtree) to Logseq markdown.
@@ -119,14 +118,6 @@ export function exportNodesFor(ids: string[], retainCheckedDescendants = false):
   return roots
     .map(id => toNode(id, true))
     .filter((x): x is ExportNode => x != null);
-}
-
-/** Serialize a fetched BlockDto subtree to Logseq markdown (for pages not in the
- *  working set, e.g. copy-page-as-markdown). */
-export function dtoSubtreeMarkdown(b: BlockDto, level = 0): string {
-  const out = [...dashedOutlineBlockLines(b.raw, level)];
-  for (const c of b.children) out.push(dtoSubtreeMarkdown(c, level + 1));
-  return out.join("\n");
 }
 
 function selectionRoots(ids: string[], selected: ReadonlySet<string>): string[] {

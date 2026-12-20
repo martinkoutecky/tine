@@ -31,7 +31,6 @@ deletePage
 deleteSelection
 demoJournalPage
 depthOf
-dtoSubtreeMarkdown
 emptyPage
 ensureBlockId
 ensureEmptyBlock
