@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { pageIdentityKey } from "../pageIdentity";
 
 /** Session-only section and group disclosure state for reference panels.
  * Reads and writes cost O(1) per page; reset on graph switch so identical page
@@ -6,7 +7,7 @@ import { createSignal } from "solid-js";
 export type ReferenceSection = "linked" | "unlinked" | "hierarchy" | "tagged";
 const sections = new Map<string, boolean>();
 const groups = new Map<string, Set<string>>();
-const key = (section: ReferenceSection, page: string) => `${section}\0${page}`;
+const key = (section: ReferenceSection, page: string) => `${section}\0${pageIdentityKey(page)}`;
 
 /** Return an explicit disclosure choice, or undefined for the section default. */
 export function sectionOverride(section: ReferenceSection, page: string): boolean | undefined {

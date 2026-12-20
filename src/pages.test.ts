@@ -17,8 +17,8 @@ describe("pageListLabels", () => {
 
   it("adds the parent sub-path for colliding display names", () => {
     const pages = [page("foo", "pages/client-a/foo.md"), page("foo", "pages/client-b/foo.md")];
-    expect(pageListLabels(pages)(pages[0])).toBe("foo — client-a/");
-    expect(pageListLabels(pages)(pages[1])).toBe("foo — client-b/");
+    expect(pageListLabels(pages)(pages[0])).toBe("foo — pages/client-a/");
+    expect(pageListLabels(pages)(pages[1])).toBe("foo — pages/client-b/");
   });
 
   it("falls back to the full path when the parent sub-path is still ambiguous", () => {
@@ -69,7 +69,7 @@ describe("pageListLabels scales with the list, not with list x rows", () => {
     const pages = [...list(5_000), page("p0", "pages/other/p0.md")];
     const label = pageListLabels(pages);
     expect(label(pages[0])).toBe("p0 — pages/");
-    expect(label(pages[pages.length - 1])).toBe("p0 — other/");
+    expect(label(pages[pages.length - 1])).toBe("p0 — pages/other/");
     expect(label(pages[1])).toBe("p1");
   });
 

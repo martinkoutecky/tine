@@ -579,7 +579,11 @@ fn store::WholeGraph::backlinks
 fn store::WholeGraph::explicit_referrers
 fn store::WholeGraph::unlinked_references
 
-## WholeGraph: Block refs (ceiling: 5)
+## WholeGraph: Block refs (ceiling: 6)
+# finish-15 (APP-deep-holds-id, 5 -> 6): `blocks` returns a logical `RefGroup`
+# by page name, which cannot distinguish two physical files sharing a name or
+# journal day; `block_file` returns the owning physical `PageId` directly.
+fn store::WholeGraph::block_file
 fn store::WholeGraph::block_ref_counts
 # CLI slice 2 (review 5 B1): a write by `id::` must know the id names one page's
 # block; the block-id index is a hint and keeps no duplicates.

@@ -3115,6 +3115,14 @@ impl WholeGraph {
         }
     }
 
+    /// The physical file holding block `id` (a runtime id or a persisted
+    /// `id::`, exact spelling), from this view's exact block index: the first
+    /// in page order. One keyed lookup; no page is read.
+    pub fn block_file(&self, id: &str) -> Option<PageId> {
+        let (_, (entry, _)) = self.graph.block_owner_page(id, false)?;
+        entry.rel_path.clone()
+    }
+
     /// The pages holding a block whose authored `id::` matches `needle`, at
     /// most two: one means the id names one page's block, two means it is
     /// duplicated across pages.

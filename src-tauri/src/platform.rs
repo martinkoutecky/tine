@@ -1023,24 +1023,13 @@ pub(crate) fn graph_relative_target(
 pub(crate) enum ExternalOpen {
     /// A `file:` link naming a local path: the OS default application opens it.
     LocalPath(std::path::PathBuf),
-    /// http(s) or mailto: the URL opener handles it.
-    Url,
-    /// Another app's scheme (`zotero:`, `obsidian:`, `shortcuts:` …) that the
-    /// user confirmed for this click (GH #503): the URL opener hands it to the
-    /// OS, which picks the registered app.
-    CustomScheme,
-}
-
-/// The RFC 3986 scheme of `url`, lowercased, or `None` when it has none. A
-/// single letter is a Windows drive (`C:\notes`), not a scheme.
-pub(crate) fn url_scheme(url: &str) -> Option<String> {
-    let (scheme, _) = url.split_once(':')?;
-    let mut chars = scheme.chars();
-    let first = chars.next()?;
-    (scheme.len() > 1
-        && first.is_ascii_alphabetic()
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
-    .then(|| scheme.to_ascii_lowercase())
+    /// http(s), mailto, or another app's scheme (`zotero:`, `obsidian:`,
+    /// `shortcuts:` …) that the user confirmed for this click (GH #503). The
+    /// URL opener hands this text to the OS: the parsed and serialised URL,
+    /// never the authored one.
+    Url(String),
+    /// A `tine:` link: this app's own deep-link door receives it.
+    DeepLink,
 }
 
 /// `file:` (og-1.0.0 `electron/window.cljs` `open-default-app!` hands it to
@@ -1063,31 +1052,47 @@ pub(crate) fn external_open_plan(
     url: &str,
     confirmed_scheme: Option<&str>,
 ) -> Result<ExternalOpen, String> {
+    const NOT_LOCAL: &str = "that file link does not name a local file";
+    const UNSUPPORTED: &str = "unsupported url scheme";
     if url.starts_with("file:") {
-        let path = file_url_to_path(url)
-            .ok_or_else(|| "that file link does not name a local file".to_string())?;
-        return Ok(ExternalOpen::LocalPath(path));
+        return file_url_to_path(url)
+            .map(ExternalOpen::LocalPath)
+            .ok_or_else(|| NOT_LOCAL.to_string());
     }
-    // `FILE:` (any case but the literal) never reaches the URL opener, even
-    // when confirmed: it would bypass the outside-file consent (tine#985).
-    if url_scheme(url).as_deref() == Some("file") {
-        return Err("that file link does not name a local file".into());
+    if url
+        .get(..5)
+        .is_some_and(|p| p.eq_ignore_ascii_case("tine:"))
+    {
+        return Ok(ExternalOpen::DeepLink);
     }
-    if url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:") {
-        return Ok(ExternalOpen::Url);
+    // What the OS receives is this parsed URL, never the authored text, and
+    // only under the scheme that was checked (og-1.0.0
+    // `electron/window.cljs:128-133` tests the parsed protocol the same way).
+    let parsed = tauri::Url::parse(url).map_err(|_| UNSUPPORTED)?;
+    let scheme = parsed.scheme();
+    let web = matches!(scheme, "http" | "https" | "mailto");
+    // Develop's spellings: the scheme opens the text with no byte skipped,
+    // and a web or mail address has its literal prefix.
+    let plain = url.as_bytes().get(scheme.len()) == Some(&b':');
+    let literal =
+        url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:");
+    match scheme {
+        _ if !(plain && (literal || !web)) => Err(UNSUPPORTED.into()),
+        // A `file` scheme off the local-path route never reaches the URL
+        // opener, even when confirmed: it would bypass the outside-file
+        // consent (tine#985).
+        "file" => Err(NOT_LOCAL.into()),
+        // Which schemes open, and under what consent, is the link owner's
+        // one policy (the refused list, the confirmation of a custom scheme).
+        _ => {
+            tine_names::link::browser_handoff(url, confirmed_scheme, false, None, true)?;
+            if web || confirmed_scheme.is_some_and(|c| c.eq_ignore_ascii_case(scheme)) {
+                Ok(ExternalOpen::Url(parsed.into()))
+            } else {
+                Err(UNSUPPORTED.into())
+            }
+        }
     }
-    let Some(scheme) = url_scheme(url) else {
-        return Err("unsupported url scheme".into());
-    };
-    // The refused schemes (external-link-schemes.json) run code or carry
-    // inline content in whatever receives them (I-22); core answers membership.
-    if tine_names::link::refused_scheme(&scheme) || scheme == "tine" {
-        return Err(format!("{scheme}: links are never opened"));
-    }
-    if confirmed_scheme.map(str::to_ascii_lowercase).as_deref() != Some(scheme.as_str()) {
-        return Err(format!("opening a {scheme}: link needs your confirmation"));
-    }
-    Ok(ExternalOpen::CustomScheme)
 }
 
 /// Open a web/mail URL, a local `file:` link, or a user-confirmed custom-scheme
@@ -1106,33 +1111,36 @@ pub(crate) async fn open_external(
     show: Option<u64>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
-    if url.starts_with("tine:") {
-        crate::deep_links::receive_url(&app, url);
-        return Ok(());
-    }
-    if let ExternalOpen::LocalPath(path) = external_open_plan(&url, confirmed_scheme.as_deref())? {
-        #[cfg(not(desktop))]
-        {
-            let _ = (path, purpose, show, state);
-            return Err("opening local files is available on desktop only".into());
+    // From here `url` is the checked text of the plan, not the caller's.
+    let url = match external_open_plan(&url, confirmed_scheme.as_deref())? {
+        ExternalOpen::Url(checked) => checked,
+        ExternalOpen::DeepLink => {
+            crate::deep_links::receive_url(&app, url);
+            return Ok(());
         }
-        #[cfg(desktop)]
-        {
-            let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
-            let caller = crate::outside_file::Caller::of(&state, purpose, show)?;
-            return crate::state::off_ui(move || {
-                crate::outside_file::open_local(
-                    &caller.binding(),
-                    &path,
-                    purpose,
-                    &mut crate::outside_file::Fs,
-                    open_page_source,
-                )
-            })
-            .await;
+        ExternalOpen::LocalPath(path) => {
+            #[cfg(not(desktop))]
+            {
+                let _ = (path, purpose, show, state);
+                return Err("opening local files is available on desktop only".into());
+            }
+            #[cfg(desktop)]
+            {
+                let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
+                let caller = crate::outside_file::Caller::of(&state, purpose, show)?;
+                return crate::state::off_ui(move || {
+                    crate::outside_file::open_local(
+                        &caller.binding(),
+                        &path,
+                        purpose,
+                        &mut crate::outside_file::Fs,
+                        open_page_source,
+                    )
+                })
+                .await;
+            }
         }
-    }
-    let _ = (purpose, show, state);
+    };
     tauri::async_runtime::spawn_blocking(move || {
         // Linux/macOS: spawn the desktop-session URL opener directly (Linux needs
         // the env-scrubbed browser policy; see opener_command_env).
@@ -1669,7 +1677,7 @@ mod tests {
 
 #[cfg(test)]
 mod file_url_tests {
-    use super::{external_open_plan, file_url_to_path, url_scheme, ExternalOpen};
+    use super::{external_open_plan, file_url_to_path, ExternalOpen};
 
     /// The three shapes GH #444 reported, plus the ordinary POSIX one. On
     /// Windows all four resolve to a real local path; elsewhere the drive-letter
@@ -1720,18 +1728,21 @@ mod file_url_tests {
 
     #[test]
     fn web_and_mail_links_keep_their_own_route_and_everything_else_stays_refused() {
-        assert_eq!(
-            external_open_plan("https://example.com/a", None),
-            Ok(ExternalOpen::Url)
-        );
-        assert_eq!(
-            external_open_plan("http://example.com/a", None),
-            Ok(ExternalOpen::Url)
-        );
-        assert_eq!(
-            external_open_plan("mailto:a@example.com", None),
-            Ok(ExternalOpen::Url)
-        );
+        // The opener receives the parsed URL, not the authored text.
+        for (url, handed) in [
+            ("https://example.com/a", "https://example.com/a"),
+            ("http://example.com/a b", "http://example.com/a%20b"),
+            ("https://EXAMPLE.com", "https://example.com/"),
+            ("mailto:a@example.com", "mailto:a@example.com"),
+        ] {
+            assert_eq!(
+                external_open_plan(url, None),
+                Ok(ExternalOpen::Url(handed.into())),
+                "{url}"
+            );
+        }
+        // A web prefix that does not parse is handed to nothing.
+        assert!(external_open_plan("https://", None).is_err());
         // Stricter than OG, which hands every unknown scheme to the OS: without
         // the user's confirmation nothing else opens.
         for url in [
@@ -1761,9 +1772,11 @@ mod file_url_tests {
             // The shared list's key name is no refused scheme.
             ("refused://item", "refused"),
         ] {
-            assert_eq!(
-                external_open_plan(url, Some(scheme)),
-                Ok(ExternalOpen::CustomScheme),
+            assert!(
+                matches!(
+                    external_open_plan(url, Some(scheme)),
+                    Ok(ExternalOpen::Url(handed)) if handed.eq_ignore_ascii_case(url)
+                ),
                 "{url}"
             );
         }
@@ -1776,23 +1789,92 @@ mod file_url_tests {
             "data:text/html,x",
             "blob:https://x/y",
             "about:blank",
-            "tine://today",
         ] {
-            let scheme = url_scheme(url).expect("a scheme");
+            let scheme = url.split(':').next().unwrap().to_ascii_lowercase();
             assert!(
                 external_open_plan(url, Some(&scheme)).is_err(),
                 "{url} must never open"
             );
         }
+        // A `tine:` link goes to this app's own door, confirmed or not,
+        // including spellings the URL parser refuses (the window shows
+        // "Unsupported Tine link").
+        for url in [
+            "tine://today",
+            "TINE://today",
+            "tine://[bad",
+            "tine://a b/x",
+            "tine://x:99999/",
+        ] {
+            assert_eq!(
+                external_open_plan(url, Some("tine")),
+                Ok(ExternalOpen::DeepLink),
+                "{url}"
+            );
+        }
         // A Windows drive path or a bare word is not a scheme.
-        assert_eq!(url_scheme("C:\\notes\\a.txt"), None);
-        assert_eq!(url_scheme("notes/a.txt"), None);
-        assert_eq!(url_scheme("-x:y"), None);
+        for url in ["C:\\notes\\a.txt", "notes/a.txt", "-x:y"] {
+            assert!(external_open_plan(url, None).is_err(), "{url}");
+        }
         // http(s), mailto and file keep their routes whatever is confirmed.
-        assert_eq!(
+        assert!(matches!(
             external_open_plan("https://example.com", Some("zotero")),
-            Ok(ExternalOpen::Url)
-        );
+            Ok(ExternalOpen::Url(_))
+        ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn url_handoff_passes_parsed_text_to_opener() {
+        let sink = tempfile::tempdir().unwrap();
+        let tool = sink.path().join("xdg-open");
+        let got = sink.path().join("got");
+        let written = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+                "sh",
+            ])
+            .arg(format!(
+                "#!/bin/sh\nprintf '%s' \"$1\" > {0}/tmp\n/bin/mv {0}/tmp {0}/got\n",
+                sink.path().display()
+            ))
+            .arg(&tool)
+            .status()
+            .unwrap();
+        assert!(written.success(), "could not write stand-in xdg-open");
+        let old_path = std::env::var_os("PATH").unwrap_or_default();
+        let mut path = vec![sink.path().to_path_buf()];
+        path.extend(std::env::split_paths(&old_path));
+        let test_path = std::env::join_paths(path).unwrap();
+
+        for (authored, confirmed, want) in [
+            ("https://EXAMPLE.com/a b", None, "https://example.com/a%20b"),
+            (
+                "zotero://select/items/A B",
+                Some("zotero"),
+                "zotero://select/items/A%20B",
+            ),
+        ] {
+            let ExternalOpen::Url(handed) = external_open_plan(authored, confirmed).unwrap() else {
+                panic!("expected ExternalOpen::Url for {authored}");
+            };
+            assert_eq!(handed, want);
+            let _ = std::fs::remove_file(&got);
+            let mut cmd = super::opener_command_env("xdg-open", super::OpenerEnvPolicy::Browser);
+            cmd.env("PATH", &test_path).arg(&handed);
+            super::spawn_reaped(&mut cmd).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while !got.exists() {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "stand-in xdg-open never ran for {authored}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            let received = String::from_utf8(std::fs::read(&got).unwrap()).unwrap();
+            assert_eq!(received, want, "opener argument for {authored}");
+        }
     }
 
     #[test]

@@ -124,7 +124,7 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
     expect(core).toContain('include!(concat!(env!("OUT_DIR"), "/refused_schemes.rs"))');
     expect(rs).not.toMatch(/NEVER_OPENED_SCHEMES: &\[&str\] = &\[/);
     expect(rs).not.toContain("external_link_schemes.rs");
-    expect(rs).toContain("tine_names::link::refused_scheme(&scheme)");
+    expect(rs).toContain("tine_names::link::browser_handoff(");
     expect(schemes.refused.length).toBeGreaterThan(0);
     expect(schemes.refused.every(refusedLinkScheme)).toBe(true);
   });

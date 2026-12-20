@@ -7,11 +7,9 @@ export { allPages, allPageNames } from "./pageIndex";
  * accents and compare runs of digits as numbers. Equal names keep their input order in a stable sort. */
 export { comparePageListNames } from "../crates/tine-render/assets/page-list-names.mjs";
 
+/** The folder a page's file is in, as the graph has it (whatever the configured directories are). */
 function parentPathLabel(p: PageEntry): string {
-  const root = p.kind === "journal" ? "journals/" : "pages/";
-  const rel = p.path.startsWith(root) ? p.path.slice(root.length) : p.path;
-  const slash = rel.lastIndexOf("/");
-  return slash >= 0 ? `${rel.slice(0, slash)}/` : root;
+  return p.path.slice(0, p.path.lastIndexOf("/") + 1);
 }
 
 /** Disambiguating labels for a whole page list, in ONE pass over it: O(pages) to

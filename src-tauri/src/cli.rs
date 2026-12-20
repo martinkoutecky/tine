@@ -7,6 +7,7 @@
 //! Query export uses the shared Store-owned query leaf publisher, with explicit
 //! `--force` replacement preserving the previous output in recovery.
 
+use crate::deep_links::is_tine_link;
 use clap::{ArgAction, Args, Parser, Subcommand};
 #[cfg(any(windows, test))]
 use std::ffi::OsString;
@@ -637,9 +638,9 @@ fn query_export_args(args: &QueryExportArgs) -> Result<tine_owner::query_export:
             .strip_prefix("((")
             .and_then(|value| value.strip_suffix("))"))
             .unwrap_or(raw);
-        let uuid = uuid::Uuid::parse_str(uuid)
-            .map_err(|_| "expected a block UUID, bare or wrapped as ((UUID))".to_owned())?
-            .to_string();
+        let uuid = tine_text::authored::AuthoredId::parse(uuid)
+            .map(|id| id.as_str().to_owned())
+            .ok_or("expected a block UUID, bare or wrapped as ((UUID))")?;
         Source::Uuid { uuid }
     } else if let Some(query) = &args.query {
         Source::Inline {
@@ -936,7 +937,7 @@ fn parse_as(name: &str, argv: &[std::ffi::OsString]) -> Result<Cli, clap::Error>
 /// The GUI request in `argv`, with a relative graph resolved against `cwd`
 /// (the sender's, for a forwarded launch). Unparseable argv only focuses.
 pub(crate) fn launch_request(argv: &[String], cwd: &Path) -> LaunchRequest {
-    if let Some(url) = argv.iter().skip(1).find(|arg| arg.starts_with("tine:")) {
+    if let Some(url) = argv.iter().skip(1).find(|arg| is_tine_link(arg)) {
         return LaunchRequest::Link(url.clone());
     }
     let Ok(cli) = Cli::try_parse_from(argv) else {

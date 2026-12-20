@@ -836,6 +836,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::authored_id_pages(&self, &tine_text::authored::IdOperand) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::backlink_filter_context(&self, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::backlinks(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::block_file(&self, &str) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::block_ref_counts(&self) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
 pub fn tine_store::store::WholeGraph::block_referrers(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::blocks(&self, &[alloc::string::String], bool) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, tine_store::store::QueryError>
@@ -1911,6 +1912,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::authored_id_pages(&self, &tine_text::authored::IdOperand) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_store::store::WholeGraph::backlink_filter_context(&self, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::backlinks(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::block_file(&self, &str) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::block_ref_counts(&self) -> alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>
 pub fn tine_store::store::WholeGraph::block_referrers(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::blocks(&self, &[alloc::string::String], bool) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, tine_store::store::QueryError>

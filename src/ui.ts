@@ -11,6 +11,7 @@ import type { PageKind } from "./types";
 import type { OwnedPluginBlockSnapshot } from "./plugins";
 import type { OwnedOccurrence } from "./references";
 import { backend, isTauri } from "./interface";
+import { pageIdentityKey } from "./pageIdentity";
 import { setFocusFullscreen } from "./actions/focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
@@ -737,12 +738,12 @@ export function sidebarSurface(item: SidebarItem): `sidebar:${string}` {
   return item.written ? `sidebar:written:${item.name}` : `sidebar:page:${item.pageKind}:${item.name}`;
 }
 
-/** Pages and their reviews keep separate slots for each selected spelling. */
+/** One slot per page (the names owner's key), as OG keeps one card per page (`state.cljs` `sidebar-add-block!`). */
 export function sidebarItemKey(item: SidebarItem): string {
   if (item.kind === "block") return `block:${item.uuid}`;
   if (item.kind === "query" && item.scope === "graph") return "query:graph";
-  if (item.kind === "page" && item.written) return `written:${item.name}`;
-  return `${item.kind}:${item.pageKind}:${item.kind === "page" ? item.name : item.page}`;
+  if (item.kind === "page" && item.written) return `written:${pageIdentityKey(item.name)}`;
+  return `${item.kind}:${item.pageKind}:${pageIdentityKey(item.kind === "page" ? item.name : item.page)}`;
 }
 
 function sameBlockPos(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {

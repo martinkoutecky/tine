@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL.
+- `tine export query` now accepts only hyphenated block UUIDs (bare or wrapped as `((UUID))`), matching block links and references, and keeps the typed case.
+- The right sidebar keeps one card per page across case spellings.
 - Pasting Org outlines now keeps `:PROPERTIES:` drawers, `:LOGBOOK:` / planning lines, and column-0 body lines attached to their headline instead of splitting them into separate blocks.
 - Property-key validation in the properties panel and page-property writer now follows Logseq's property-name rule (allowing keys such as `a+b` and `a'b`, refusing `#tag`, `a;b`, `a/b/c`, `a/2`, and refusing `end` or spaces in Org), and prepending a page property or folding a CRLF block preserves CRLF line endings.
 - Folding a Markdown block ending in a blockquote now writes `collapsed:: true` before the quote so the fold takes effect, and folding a block with no property group writes `collapsed:: true` after its title line.

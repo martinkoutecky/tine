@@ -4,6 +4,7 @@
 // just applies the result to the textarea. Unit-testable.
 
 import { headerSpliceable, headerTokens } from "../markers";
+import { anchorDecision, mediaHttpUrl } from "../names";
 import { parseBlock, parserReady } from "../render/parse";
 
 export interface Edit {
@@ -128,14 +129,13 @@ export function insertLink(text: string, start: number, end: number, format: "md
   return { text: next, start: start + 1, end: start + 1 }; // caret in []
 }
 
-// A single bare URL (one token, known scheme, no whitespace). Used by the
-// "paste a URL over a selection → link the selection" behavior (#23). We key on
-// an explicit scheme — `http(s)://` and `mailto:` cover the real cases — and
-// deliberately exclude scheme-less `www.…` (ambiguous, and OG's autolinker
-// keys on a scheme too). Trim before calling.
-const PASTE_URL_RE = /^(?:https?:\/\/|mailto:)\S+$/i;
+// A single bare URL: one token that the link owner admits as a web address
+// (a host after `http(s)://`, as OG's `url?`) or routes to mail. Used by "paste
+// a URL over a selection → link the selection" (#23). Scheme-less `www.…` is
+// excluded (ambiguous, and OG's autolinker keys on a scheme too). Trims first.
 export function isPasteableUrl(text: string): boolean {
-  return PASTE_URL_RE.test(text.trim());
+  const url = text.trim();
+  return /^[a-z]\S*:\S+$/i.test(url) && (mediaHttpUrl(url) !== undefined || anchorDecision(url) === "mail");
 }
 
 /** Wrap a selection as a link around a pasted `url`. Format-aware: markdown

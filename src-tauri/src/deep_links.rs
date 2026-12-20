@@ -63,8 +63,14 @@ fn queue(app: &tauri::AppHandle, label: &str, delivery: Delivery) {
         .push(delivery);
     let _ = app.emit_to(label, TINE_LINK_PENDING, ());
 }
+/// Whether `url` is a Tine link: the opener's one plan answers, so a launch
+/// argument, a URL the OS delivers and a clicked link agree. The window's
+/// address grammar decides the rest.
+pub(crate) fn is_tine_link(url: &str) -> bool {
+    crate::platform::external_open_plan(url, None) == Ok(crate::platform::ExternalOpen::DeepLink)
+}
 pub(crate) fn receive_url(app: &tauri::AppHandle, url: String) {
-    if !url.starts_with("tine:") {
+    if !is_tine_link(&url) {
         return;
     }
     let state = app.state::<AppState>();
@@ -159,16 +165,6 @@ fn validate(request: &LinkRequest) -> Result<(), String> {
     }
     Ok(())
 }
-fn page_holds_block(blocks: &[tine_core::model::BlockDto], wanted: &str) -> bool {
-    blocks.iter().any(|block| {
-        block.id == wanted
-            || block
-                .properties
-                .iter()
-                .any(|(key, value)| key == "id" && value == wanted)
-            || page_holds_block(&block.children, wanted)
-    })
-}
 fn target_in_store(
     store: &Store,
     root: &str,
@@ -206,27 +202,13 @@ fn target_in_view(
         block: None,
         error: None,
     };
-    let (id, others, block) = if let Some(id) = &request.block {
-        let Some(group) = view
-            .blocks(&[id.clone()], false)
-            .map_err(|e| format!("{e:?}"))?
-            .into_iter()
-            .next()
-            .flatten()
-        else {
+    let id = if let Some(id) = &request.block {
+        // The block index names the one physical file holding the id, so a
+        // same-name page or a duplicate journal day is never opened instead.
+        let Some(file) = view.block_file(id) else {
             return Ok(None);
         };
-        let address = match group.kind {
-            PageKind::Page => tine_names::persisted_page(&group.page),
-            PageKind::Journal => tine_names::persisted_journal(&group.page),
-        };
-        let resolved = view.resolve(&address);
-        let Some(claimant) = resolved.claimant() else {
-            return Ok(None);
-        };
-        let file = claimant.clone();
-        let others = resolved.alternates().to_vec();
-        (file, others, Some(id.clone()))
+        file
     } else if let Some(name) = &request.page {
         // The file the written name opens (a claimant or an alias owner); never a creation.
         let Some(file) = view
@@ -237,34 +219,15 @@ fn target_in_view(
         else {
             return Ok(None);
         };
-        (file, Vec::new(), None)
+        file
     } else {
         return Ok(Some(target));
     };
-    // The physical block index names only the logical page. Same-name pages (and duplicate
-    // journal days) are separate physical files, and the block belongs to ONE of
-    // them: keep that file, not whichever the page resolver prefers.
-    let page = match &block {
-        None => store.page(&id).map_err(|e| format!("{e:?}"))?,
-        Some(wanted) => {
-            let mut owner = None;
-            for candidate in std::iter::once(&id).chain(others.iter()) {
-                let read = store.page(candidate).map_err(|e| format!("{e:?}"))?;
-                if page_holds_block(&read.doc.blocks, wanted) {
-                    owner = Some(read);
-                    break;
-                }
-            }
-            let Some(owner) = owner else {
-                return Ok(None);
-            };
-            owner
-        }
-    };
+    let page = store.page(&id).map_err(|e| format!("{e:?}"))?;
     target.page_kind = Some(page.doc.kind);
     target.name = Some(page.doc.name);
     target.path = Some(page.id.as_str().into());
-    target.block = block;
+    target.block = request.block.clone();
     Ok(Some(target))
 }
 

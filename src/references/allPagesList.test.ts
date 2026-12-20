@@ -40,7 +40,7 @@ describe("All Pages list", () => {
 
   it("disambiguates two pages with one name by folder, and keeps both rows", () => {
     const rows = buildAllPagesRows([page("Same", "pages/a/Same.md"), page("Same", "pages/b/Same.md")], "", TITLE);
-    expect(rows.map((row) => row.label)).toEqual(["Same — a/", "Same — b/"]);
+    expect(rows.map((row) => row.label)).toEqual(["Same — pages/a/", "Same — pages/b/"]);
   });
 
   it("the first click on a column picks its natural direction and the second flips it", () => {

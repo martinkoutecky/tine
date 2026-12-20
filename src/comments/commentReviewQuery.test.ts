@@ -42,7 +42,7 @@ describe("the review query text", () => {
 describe("the review item in the sidebar", () => {
   it("has one slot per scope and the page scope follows its page", () => {
     expect(sidebarItemKey(review())).toBe("query:graph");
-    expect(sidebarItemKey(review({ scope: "page", page: "Notes", pageKind: "page" }))).toBe("query:page:Notes");
+    expect(sidebarItemKey(review({ scope: "page", page: "Notes", pageKind: "page" }))).toBe("query:page:notes");
     expect(sidebarItemKey(review({ author: "Ada" }))).toBe(sidebarItemKey(review()));
   });
 
@@ -50,10 +50,10 @@ describe("the review item in the sidebar", () => {
     setRightSidebar([{ kind: "page", name: "Other", pageKind: "page" }, review({ author: "Ada", collapsed: true })]);
     openCommentReviewInSidebar("graph");
     expect(rightSidebarOpen()).toBe(true);
-    expect(rightSidebar().map(sidebarItemKey)).toEqual(["query:graph", "page:page:Other"]);
+    expect(rightSidebar().map(sidebarItemKey)).toEqual(["query:graph", "page:page:other"]);
     expect(rightSidebar()[0]).toMatchObject({ author: "Ada", collapsed: false });
     openCommentReviewInSidebar("page", { name: "Notes", pageKind: "page", path: "pages/Notes.md" });
-    expect(rightSidebar().map(sidebarItemKey)).toEqual(["query:page:Notes", "query:graph", "page:page:Other"]);
+    expect(rightSidebar().map(sidebarItemKey)).toEqual(["query:page:notes", "query:graph", "page:page:other"]);
   });
 
   it("sets and clears the author filter in place", () => {
