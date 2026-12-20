@@ -25,6 +25,7 @@ tine-names = { path = "../tine-names" }
 serde = { workspace = true }
 
 [dev-dependencies]
+tine-testhost = { path = "../tine-testhost", features = ["host"] }
 tine-config = { path = "../tine-config" }
 tine-guide = { path = "../tine-guide" }
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }

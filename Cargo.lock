@@ -5165,6 +5165,7 @@ dependencies = [
  "tine-query",
  "tine-render",
  "tine-store",
+ "tine-testhost",
  "tine-text",
  "tokio",
  "ts-rs",
@@ -5272,6 +5273,7 @@ dependencies = [
  "tine-query",
  "tine-render",
  "tine-store",
+ "tine-testhost",
  "tine-text",
  "ts-rs",
 ]
@@ -5371,6 +5373,7 @@ dependencies = [
  "tine-query",
  "tine-render",
  "tine-store",
+ "tine-testhost",
  "tine-text",
  "ts-rs",
  "uuid",
@@ -5445,6 +5448,7 @@ dependencies = [
  "tine-pagehost",
  "tine-query",
  "tine-store",
+ "tine-testhost",
  "tine-text",
  "ts-rs",
  "unicode-casefold",
@@ -5536,6 +5540,7 @@ dependencies = [
  "tine-query",
  "tine-render",
  "tine-store",
+ "tine-testhost",
  "tine-text",
  "ts-rs",
  "unicode-casefold",
@@ -5544,6 +5549,18 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "zstd",
+]
+
+[[package]]
+name = "tine-testhost"
+version = "0.10.0-beta.3"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "tine-core",
+ "tine-names",
+ "tine-pagehost",
+ "tine-store",
 ]
 
 [[package]]

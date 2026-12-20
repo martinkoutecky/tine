@@ -11,12 +11,10 @@ mod region_edit_regressions;
 
 #[path = "../src/test_host.rs"]
 mod test_host;
-#[path = "../../tine-store/src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 #[path = "../../test-support/temp_dir.rs"]
 mod test_support;
 use test_host::test_host;
-use tine_store as store_crate;
 
 // Cost probes hold the exclusive lock because their counters are process-wide.
 static INTEGRATION_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());

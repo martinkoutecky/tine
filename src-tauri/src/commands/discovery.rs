@@ -42,10 +42,7 @@ pub(crate) fn inventory_delta_wire(
 }
 
 #[cfg(test)]
-#[path = "../../../crates/tine-store/src/test_host_writer.rs"]
-mod test_host_writer;
-#[cfg(test)]
-use tine_store as store_crate;
+use tine_testhost as test_host_writer;
 
 #[cfg(test)]
 mod inventory_adapter_tests {

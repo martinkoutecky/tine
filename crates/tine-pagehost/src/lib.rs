@@ -34,15 +34,12 @@ pub mod sync_diff;
 mod test_cfg;
 mod text_merge;
 #[cfg(test)]
-use tine_store as store_crate;
-#[cfg(test)]
 use tine_store::Store;
 #[cfg(test)]
 #[path = "../../tine-store/tests/conformance_fixture.rs"]
 mod conformance_f3;
 #[cfg(test)]
-#[path = "../../tine-store/src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 #[cfg(test)]
 mod test_transactions {
     pub(crate) use super::conformance_f3;

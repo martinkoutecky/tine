@@ -318,7 +318,7 @@ impl QueryMemo {
             .is_none_or(|memo| memo.entries.is_empty())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn cached(&self, key: &str) -> Option<Answer> {
         let memo = self.inner.read().unwrap();
         memo.as_ref()?

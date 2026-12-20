@@ -198,7 +198,7 @@ pub(crate) enum DiffTrigger {
     /// (storage spec §5.4).
     RacyFollowUp,
     /// Test-only direct reconcile.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     Test,
 }
 
@@ -214,7 +214,7 @@ impl DiffTrigger {
             Self::Poll => "poll_cycle",
             Self::Launch => "launch_diff",
             Self::RacyFollowUp => "racy_follow_up",
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-faults"))]
             Self::Test => "test",
         }
     }

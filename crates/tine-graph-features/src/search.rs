@@ -171,10 +171,39 @@ pub fn run_graph_search_sequenced(
         page_view,
         block_view,
         transliteration,
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-faults"))]
         || {},
     )
     .map(|answer| view.served(answer))
+}
+
+/// Test door: a scoped search that runs `after_scope` between resolving its
+/// scope and searching, for a test that writes through a page host meanwhile.
+#[cfg(feature = "test-faults")]
+pub fn scoped_search_after_scope(
+    view: &WholeGraph,
+    lanes: &SearchLanes,
+    source: String,
+    limits: (usize, usize),
+    scope: Scope,
+    after_scope: impl FnOnce(),
+) -> Result<QueryExecution, QueryError> {
+    run_graph_search_after_scope(
+        view,
+        lanes,
+        source,
+        limits.0,
+        limits.1,
+        None,
+        None,
+        false,
+        Some(scope),
+        None,
+        None,
+        None,
+        false,
+        after_scope,
+    )
 }
 
 fn run_graph_search_after_scope(
@@ -191,7 +220,7 @@ fn run_graph_search_after_scope(
     page_view: Option<ViewSettings>,
     block_view: Option<ViewSettings>,
     transliteration: bool,
-    #[cfg(test)] after_scope: impl FnOnce(),
+    #[cfg(any(test, feature = "test-faults"))] after_scope: impl FnOnce(),
 ) -> Result<QueryExecution, QueryError> {
     let lease = lanes.begin_sequenced(lane, lane_seq);
     let within = scope.map(|scope| match scope.path {
@@ -218,7 +247,7 @@ fn run_graph_search_after_scope(
         page_view,
         block_view,
     };
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     after_scope();
     let execution = match view.search(&request, &Cancel(Arc::clone(&lease.flag))) {
         Ok(execution) => execution,
@@ -308,31 +337,9 @@ fn validate_source(query: &str) -> Result<(), QueryError> {
     })
 }
 
-/// Test helper over the `WholeGraph::query` test oracle (the legacy advanced
-/// bridge). Production queries run through `query_ir`.
-#[cfg(test)]
-fn run_advanced_query_after_scope(
-    store: &Store,
-    query: &str,
-    after_scope: impl FnOnce(),
-) -> Result<tine_core::query::AdvancedResult, String> {
-    validate_source(query).map_err(tine_interface::query_error_wire::query_error)?;
-    let view = store.whole_graph().map_err(|error| format!("{error:?}"))?;
-    after_scope();
-    match view
-        .query(query, tine_store::QueryDialect::Advanced)
-        .map_err(tine_interface::query_error_wire::query_error)?
-    {
-        tine_store::QueryResult::Advanced(result) => Ok(result),
-        tine_store::QueryResult::Simple(_) => unreachable!(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_host_writer::HostWriter;
-    use tine_store::SaveBase;
 
     #[test]
     fn search_scope_accepts_an_omitted_path_like_an_explicit_null() {
@@ -407,104 +414,6 @@ mod tests {
             hits.contains("Freshpage"),
             "the page made while closed is found: {hits}"
         );
-    }
-
-    #[test]
-    fn search_and_advanced_scope_keep_one_generation_during_write() {
-        let root = crate::test_support::fresh_dir("tine-d3-search-scope-");
-        std::fs::create_dir_all(root.join("pages")).unwrap();
-        std::fs::write(root.join("pages/Scope.md"), "- TODO oldtoken\n").unwrap();
-        let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
-        let host = HostWriter::start(&store);
-        let lanes = SearchLanes::default();
-        let scope = Scope {
-            name: "Scope".into(),
-            kind: PageKind::Page,
-            path: None,
-        };
-        let scoped = run_graph_search_after_scope(
-            &store.whole_graph_reconciled().unwrap(),
-            &lanes,
-            "oldtoken".into(),
-            10,
-            10,
-            None,
-            None,
-            false,
-            Some(scope),
-            None,
-            None,
-            None,
-            false,
-            || {
-                let reader = Arc::clone(&store);
-                let writer = host.clone();
-                std::thread::spawn(move || {
-                    let id = PageId::from("pages/Scope.md");
-                    let read = reader.page(&id).unwrap();
-                    let mut doc = read.doc;
-                    doc.blocks[0].raw = "DONE newtoken".into();
-                    writer
-                        .save(
-                            tine_store::EditKind::ReplacePage,
-                            &id,
-                            SaveBase::Existing(read.rev),
-                            &doc,
-                        )
-                        .unwrap();
-                })
-                .join()
-                .unwrap();
-            },
-        )
-        .unwrap_or_else(|_| panic!("scoped search failed"));
-        assert!(
-            !scoped.hits.is_empty(),
-            "search must read the resolved generation"
-        );
-
-        let id = PageId::from("pages/Scope.md");
-        let read = store.page(&id).unwrap();
-        let mut doc = read.doc;
-        doc.blocks[0].raw = "TODO oldtoken".into();
-        host.save(
-            tine_store::EditKind::ReplacePage,
-            &id,
-            SaveBase::Existing(read.rev),
-            &doc,
-        )
-        .unwrap();
-        let advanced = run_advanced_query_after_scope(
-            &store,
-            r#"[:find (pull ?b [*]) :where (task ?b #{"TODO"})]"#,
-            || {
-                let reader = Arc::clone(&store);
-                let writer = host.clone();
-                std::thread::spawn(move || {
-                    let id = PageId::from("pages/Scope.md");
-                    let read = reader.page(&id).unwrap();
-                    let mut doc = read.doc;
-                    doc.blocks[0].raw = "DONE newtoken".into();
-                    writer
-                        .save(
-                            tine_store::EditKind::ReplacePage,
-                            &id,
-                            SaveBase::Existing(read.rev),
-                            &doc,
-                        )
-                        .unwrap();
-                })
-                .join()
-                .unwrap();
-            },
-        )
-        .unwrap_or_else(|_| panic!("advanced query failed"));
-        assert!(
-            !advanced.groups.is_empty(),
-            "advanced query must read the resolved generation"
-        );
-        store.close();
-        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

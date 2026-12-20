@@ -39,7 +39,4 @@ mod test_support;
 #[cfg(test)]
 use test_host::test_host;
 #[cfg(test)]
-use tine_store as store_crate;
-#[cfg(test)]
-#[path = "../../tine-store/src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;

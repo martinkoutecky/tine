@@ -600,6 +600,7 @@ pub(crate) const CASE_MOVE_DIR: &str = "logseq/.tine-respell";
 #[cfg(test)]
 mod spelling_tests {
     use super::*;
+    use crate::test_host_probes as probes;
 
     #[test]
     fn a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source() {
@@ -608,8 +609,8 @@ mod spelling_tests {
         let src = dir.path().join("pages/old.md");
         fs::write(&src, b"- body\n").unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        let src = store.graph.root.join("pages/old.md");
-        let dst = store.graph.root.join("pages/Old.md");
+        let src = probes::root(&store).join("pages/old.md");
+        let dst = probes::root(&store).join("pages/Old.md");
         let tx = store.page_plan(None);
         let mut undo = Undo {
             kind: UndoKind::Rename,
@@ -622,18 +623,18 @@ mod spelling_tests {
             created: false,
             moved: false,
         };
-        crate::model::write_target::with_folding_alias(&dst, &src, || {
+        probes::with_folding_alias(&dst, &src, || {
             assert_eq!(
-                crate::model::canonical_existing_ancestor(&store.graph.root, &dst)
+                probes::canonical_existing_ancestor(&probes::root(&store), &dst)
                     .unwrap()
                     .1,
                 src
             );
             assert!(
-                store.graph.ensure_write_target(&dst).is_err(),
+                probes::ensure_write_target(&store, &dst).is_err(),
                 "ordinary containment must stay strict"
             );
-            let src_target = store.graph.ensure_write_target(&src).unwrap();
+            let src_target = probes::ensure_write_target(&store, &src).unwrap();
             store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
             tx.publish_move(&mut undo, &src_target, &dst).unwrap();
         });
@@ -668,15 +669,15 @@ mod spelling_tests {
         }
         // The store's canonical root, as production passes it: on Windows the
         // tempdir path can be an 8.3 short name (`RUNNER~1`) outside the binding.
-        let src = store.graph.root.join(from.as_str());
-        let src_target = store.graph.ensure_write_target(&src).unwrap();
-        let dst = store.graph.root.join(to.as_str());
+        let src = probes::root(&store).join(from.as_str());
+        let src_target = probes::ensure_write_target(&store, &src).unwrap();
+        let dst = probes::root(&store).join(to.as_str());
         let published = tx.publish_move(&mut undo, &src_target, &dst);
         assert!(
             undo.created,
             "the provider returned success from rename_replace; publish_move: {published:?}"
         );
-        let temporary = store.graph.root.join("logseq/.tine-respell/pages/Old.md");
+        let temporary = probes::root(&store).join("logseq/.tine-respell/pages/Old.md");
         assert!(!temporary.exists());
         // Exercise the same post-call observation used by respell_entry.
         if temp_fails {
@@ -713,7 +714,7 @@ mod spelling_tests {
         fs::create_dir(dir.path().join("pages")).unwrap();
         fs::write(dir.path().join("pages/old.md"), b"- body\n").unwrap();
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
-        let root = &store.graph.root;
+        let root = &probes::root(&store);
         let elsewhere = root.join("elsewhere");
         fs::create_dir(&elsewhere).unwrap();
         fs::create_dir_all(root.join("logseq")).unwrap();
@@ -732,7 +733,7 @@ mod spelling_tests {
             created: false,
             moved: false,
         };
-        let src_target = store.graph.ensure_write_target(&src).unwrap();
+        let src_target = probes::ensure_write_target(&store, &src).unwrap();
         let result = store
             .page_plan(None)
             .respell_through_temporary(&undo, &src_target, &dst);
@@ -740,28 +741,6 @@ mod spelling_tests {
         assert!(fs::read_dir(elsewhere).unwrap().next().is_none());
         assert_eq!(fs::read(src).unwrap(), b"- body\n");
         store.close();
-    }
-
-    fn launched(files: &[(&str, &str)]) -> (tempfile::TempDir, std::sync::Arc<tine_store::Store>) {
-        let dir = tempfile::tempdir().unwrap();
-        for (path, text) in files {
-            let path = dir.path().join(path);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-        }
-        let store = std::sync::Arc::new(
-            tine_store::Store::open(dir.path(), Default::default())
-                .unwrap()
-                .0,
-        );
-        // Establish the pre-recovery snapshot before launch moves the entry.
-        // Recovery must publish into that view; racing initial loading made
-        // snapshot_knows depend on whether the first snapshot existed yet.
-        store.whole_graph().unwrap();
-        let app_data = tempfile::tempdir().unwrap();
-        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-        drop(host);
-        (dir, store)
     }
 
     fn listed(dir: &Path) -> Vec<String> {
@@ -796,7 +775,7 @@ mod spelling_tests {
             ..Default::default()
         };
         let store = Store::open(&root, options).unwrap().0;
-        crate::complete_case_moves(&store.writing());
+        crate::complete_case_moves(&store.host_seam().writing(false));
         assert!(
             fs::read_dir(&ext).unwrap().next().is_none(),
             "nothing is written in the approved folder"
@@ -813,35 +792,6 @@ mod spelling_tests {
         store.close();
     }
 
-    /// GS1: a process stopped between the two halves left the page at its
-    /// temporary entry; the next host launch finishes the move and indexes it.
-    #[test]
-    fn a_launch_finishes_a_case_move_left_at_its_temporary_entry() {
-        let (dir, store) = launched(&[
-            ("pages/Ref.md", "- [[Old]]\n"),
-            ("logseq/.tine-respell/pages/Old.md", "- body\n"),
-        ]);
-        assert_eq!(listed(&dir.path().join("pages")), ["Old.md", "Ref.md"]);
-        assert_eq!(
-            fs::read(dir.path().join("pages/Old.md")).unwrap(),
-            b"- body\n"
-        );
-        assert!(!dir.path().join("logseq/.tine-respell").exists());
-        // The move published before the first complete view is deferred into
-        // it (first_view.rs); wait for that view, as a reader would.
-        store.whole_graph().unwrap();
-        assert!(tine_store::test_host_probes::snapshot_knows(
-            &store,
-            &tine_store::test_host_probes::root(&store).join("pages/Old.md")
-        ));
-        assert_eq!(
-            tine_store::test_host_probes::storage_diag_snapshot(&store)
-                ["caseMovesFinishedAtLaunch"]["completed"],
-            1
-        );
-        store.close();
-    }
-
     #[test]
     fn case_move_completion_indexes_a_held_destination() {
         let dir = tempfile::tempdir().unwrap();
@@ -854,9 +804,12 @@ mod spelling_tests {
         store.whole_graph().unwrap();
         let spelling = "pages/Moved.md";
         {
-            let writer = store.writing();
-            store.graph.hold_unhosted(spelling);
-            assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
+            let writer = store.host_seam().writing(false);
+            probes::hold_unhosted(&store, spelling);
+            assert!(!probes::snapshot_knows(
+                &store,
+                &probes::root(&store).join(spelling)
+            ));
             crate::complete_case_moves(&writer);
         }
         let view = store.whole_graph().unwrap();
@@ -867,94 +820,6 @@ mod spelling_tests {
         store.close();
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn recovering_a_literal_backslash_name_leaves_the_nested_journal_alone() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        fs::create_dir_all(root.join("journals/a")).unwrap();
-        fs::create_dir_all(root.join(CASE_MOVE_DIR).join("journals")).unwrap();
-        let staged = root.join(CASE_MOVE_DIR).join(r"journals/a\b.md");
-        let nested = "journals/a/b.md";
-        fs::write(&staged, b"- recovered\n").unwrap();
-        fs::write(root.join(nested), b"- nested\n").unwrap();
-        let store =
-            std::sync::Arc::new(tine_store::Store::open(root, Default::default()).unwrap().0);
-        store.whole_graph().unwrap();
-        let subscription = store.subscribe();
-        let app_data = tempfile::tempdir().unwrap();
-        let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-
-        assert_eq!(
-            fs::read(root.join(r"journals/a\b.md")).unwrap(),
-            b"- recovered\n"
-        );
-        assert!(!staged.exists());
-        assert_eq!(fs::read(root.join(nested)).unwrap(), b"- nested\n");
-        fs::write(root.join(r"journals/a\b.md"), b"- external\n").unwrap();
-        store.refresh(tine_store::Depth::Stamps).unwrap();
-        while let Some(change) = subscription.try_recv().unwrap() {
-            assert!(
-                change.files.iter().all(|(id, _, _)| id.as_str() != nested),
-                "unexpected nested journal change: {:?}",
-                change.files
-            );
-        }
-
-        let page = PageId::from(nested);
-        use tine_store::transaction::WriteEngine as _;
-        let mut save = store.page_plan(Some(tine_store::EditKind::ReplacePage));
-        save.replace_page_bytes(
-            &page,
-            tine_store::FileRev::from_bytes(b"- nested\n"),
-            b"- edited\n".to_vec(),
-        );
-        host.apply(save.plan().unwrap()).unwrap();
-        assert_eq!(fs::read(root.join(nested)).unwrap(), b"- edited\n");
-
-        let moved = "journals/moved.md";
-        let mut movement = store.page_plan(Some(tine_store::EditKind::RenamePage));
-        movement.move_file(
-            &page.file(),
-            tine_store::FileRev::from_bytes(b"- edited\n"),
-            &FileId::from(moved.to_owned()),
-            None,
-        );
-        host.apply(movement.plan().unwrap()).unwrap();
-        assert_eq!(fs::read(root.join(moved)).unwrap(), b"- edited\n");
-        assert!(!root.join(nested).exists());
-        assert_eq!(
-            fs::read(root.join(r"journals/a\b.md")).unwrap(),
-            b"- external\n"
-        );
-        assert_eq!(listed(&root.join("journals")), ["a", r"a\b.md", "moved.md"]);
-        store.close();
-    }
-
-    /// A launch never writes over a listed file: when the destination name
-    /// (or its case fold) is taken, the temporary entry goes to page trash.
-    #[test]
-    fn a_launch_keeps_a_temporary_entry_in_trash_when_its_name_is_taken() {
-        for taken in ["Old.md", "old.md"] {
-            let (dir, store) = launched(&[
-                (&format!("pages/{taken}"), "- other\n"),
-                ("logseq/.tine-respell/pages/Old.md", "- body\n"),
-            ]);
-            assert_eq!(listed(&dir.path().join("pages")), [taken]);
-            assert_eq!(
-                fs::read(dir.path().join("pages").join(taken)).unwrap(),
-                b"- other\n"
-            );
-            let trash = dir.path().join("logseq/.recycle");
-            let kept = listed(&trash);
-            assert_eq!(kept.len(), 1, "{kept:?}");
-            assert!(kept[0].ends_with("__respell__pages_Old.md"), "{kept:?}");
-            assert_eq!(fs::read(trash.join(&kept[0])).unwrap(), b"- body\n");
-            assert!(!dir.path().join("logseq/.tine-respell").exists());
-            store.close();
-        }
-    }
-
     #[test]
     fn spelling_retains_verified_old_bytes_before_any_rewrite() {
         let dir = tempfile::tempdir().unwrap();
@@ -963,7 +828,7 @@ mod spelling_tests {
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
         let from = PageId::from("pages/old.md");
         {
-            let writing = store.writing();
+            let writing = store.host_seam().writing(false);
             assert!(crate::retain_spelling_inputs(
                 &writing,
                 &[],
@@ -1008,13 +873,13 @@ mod spelling_tests {
         .unwrap()
         .0;
         store.whole_graph().unwrap();
-        let root = &store.graph.root;
+        let root = &probes::root(&store);
         let src = root.join("pages/old.md");
         let dst = root.join("pages/Old.md");
-        assert!(store.snapshot_knows(&src));
+        assert!(probes::snapshot_knows(&store, &src));
         {
-            let writer = store.writing();
-            let lock = store.graph.page_lock(&src);
+            let writer = store.host_seam().writing(false);
+            let lock = store.host_seam().page_lock(&PageId::from("pages/old.md"));
             let _guard = lock.lock().unwrap();
             // Fixture for the byte-preserving entry syscall: on Linux the
             // two spellings are distinct, so respell admission itself skips.
@@ -1029,8 +894,8 @@ mod spelling_tests {
                 )
                 .unwrap();
         }
-        assert!(store.snapshot_knows(&dst));
-        assert!(!store.snapshot_knows(&src));
+        assert!(probes::snapshot_knows(&store, &dst));
+        assert!(!probes::snapshot_knows(&store, &src));
         store.close();
     }
 
@@ -1089,8 +954,8 @@ mod spelling_tests {
             let target = format!("pages/{to}.md");
             fs::write(dir.path().join(&source), b"- body\n").unwrap();
             let store = Store::open(dir.path(), Default::default()).unwrap().0;
-            let src = store.graph.root.join(&source);
-            let dst = store.graph.root.join(&target);
+            let src = probes::root(&store).join(&source);
+            let dst = probes::root(&store).join(&target);
             let tx = store.page_plan(None);
             // Linux fixture for an actual folding resolver: the unlisted
             // destination resolves to the source, independently of page_key.
@@ -1109,8 +974,8 @@ mod spelling_tests {
                 created: false,
                 moved: false,
             };
-            let src_target = store.graph.ensure_write_target(&src).unwrap();
-            crate::model::write_target::with_folding_alias(&dst, &src, || {
+            let src_target = probes::ensure_write_target(&store, &src).unwrap();
+            probes::with_folding_alias(&dst, &src, || {
                 store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
                 tx.publish_move(&mut undo, &src_target, &dst).unwrap();
             });

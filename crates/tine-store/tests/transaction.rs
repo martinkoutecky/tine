@@ -234,6 +234,7 @@ fn public_asset_move_rewrites_links_and_preserves_its_read_only_page_dependency(
 
 #[test]
 fn l9_all_transaction_entry_paths_refuse_a_detached_graph() {
+    let _integration = crate::integration_lock();
     for replaced in [false, true] {
         if replaced && cfg!(target_os = "android") {
             continue; // Approved vanish-only fallback pending FUSE device proof.

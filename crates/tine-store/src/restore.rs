@@ -552,6 +552,7 @@ mod config_directory_tests {
 #[cfg(test)]
 mod destination_tests {
     use super::*;
+    use crate::test_host_probes as probes;
     use std::fs;
 
     #[cfg(not(target_os = "android"))]
@@ -633,7 +634,7 @@ mod destination_tests {
         let (base, root) = graph("asset-admission");
         let store = open(&root);
         let assets = fs::canonicalize(root.join("assets")).unwrap();
-        let error = crate::model::write_target::deny_target_after(&assets, 0, || {
+        let error = probes::deny_target_after(&assets, 0, || {
             store.restore(
                 crate::EditKind::ReplacePage,
                 vec![RestoreFile {
@@ -661,13 +662,13 @@ mod destination_tests {
         let store = open(&root);
         store.stop_watcher_for_tests();
         let assets = fs::canonicalize(root.join("assets")).unwrap();
-        let target = store.graph.ensure_asset_write_target(&assets).unwrap();
+        let target = probes::ensure_asset_write_target(&store, &assets).unwrap();
         fs::rename(&root, base.join("moved")).unwrap();
         let result = reserve(
             target,
             Path::new(ASSET_RECOVERY),
             "restore",
-            store.graph.bound_directory(),
+            probes::bound_directory(&store),
         );
         assert!(result.is_err());
         assert_eq!(names(&assets), ["old.edn"]);
@@ -707,7 +708,7 @@ mod destination_tests {
     fn a_pair_aliasing_only_at_the_assets_target_refuses_before_mutation() {
         let (base, root) = graph("alias-mixed");
         let store = open(&root);
-        let target = store.graph.assets_path();
+        let target = probes::assets_path(&store);
         let result = tine_files::destination_alias::with_case_probe(
             |dir: &Path| {
                 matches!(
@@ -741,7 +742,7 @@ mod destination_tests {
         use tine_files::destination_alias::NamePolicy;
         let (base, root) = graph("alias-exact");
         let store = open(&root);
-        let target = store.graph.assets_path();
+        let target = probes::assets_path(&store);
         if NamePolicy::probe(&target) == NamePolicy::FoldCaseAndUnicode
             || NamePolicy::probe(&root.join("pages")) == NamePolicy::FoldCaseAndUnicode
         {
@@ -773,12 +774,12 @@ mod destination_tests {
         fs::create_dir_all(root.join("pages/Folder")).unwrap();
         fs::write(root.join("pages/Folder/a.md"), b"- a\n").unwrap();
         fs::write(root.join("pages/Folder/b.md"), b"- b\n").unwrap();
-        let root_target = store.graph.ensure_write_target(&store.graph.root).unwrap();
+        let root_target = probes::ensure_write_target(&store, &probes::root(&store)).unwrap();
         let recovery = reserve(
             root_target,
             Path::new("logseq/.tine-trash"),
             "test-prefix",
-            store.graph.bound_directory(),
+            probes::bound_directory(&store),
         )
         .unwrap();
         let restored: HashSet<PathBuf> =
@@ -827,7 +828,7 @@ mod destination_tests {
         .expect_err("dir-prefix twin on folding volume must refuse");
         assert_eq!(err.cause.kind, io::ErrorKind::InvalidInput);
         assert!(err.done.recovery.is_empty());
-        assert!(!crate::model::trash_root(&root).exists());
+        assert!(!probes::trash_root(&root).exists());
         assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
 
         let err_folding = tine_files::destination_alias::with_case_probe(
@@ -846,7 +847,7 @@ mod destination_tests {
         .expect_err("file-vs-dir collision on folding volume must refuse");
         assert_eq!(err_folding.cause.kind, io::ErrorKind::InvalidInput);
         assert!(err_folding.done.recovery.is_empty());
-        assert!(!crate::model::trash_root(&root).exists());
+        assert!(!probes::trash_root(&root).exists());
 
         let err_exact = store
             .restore(
@@ -860,7 +861,7 @@ mod destination_tests {
             .expect_err("exact file-vs-dir collision must refuse before retiring live files");
         assert_eq!(err_exact.cause.kind, io::ErrorKind::InvalidInput);
         assert!(err_exact.done.recovery.is_empty());
-        assert!(!crate::model::trash_root(&root).exists());
+        assert!(!probes::trash_root(&root).exists());
         assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
 
         store.close();

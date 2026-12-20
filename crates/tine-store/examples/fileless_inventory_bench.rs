@@ -2,9 +2,7 @@
 //! Run only on the generated disposable realistic-10k graph.
 use std::sync::Arc;
 use std::time::Instant;
-use tine_store as store_crate;
-#[path = "../src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
 
 fn main() {
     let root = std::env::args().nth(1).expect("generated graph root");

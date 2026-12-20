@@ -124,7 +124,7 @@ fn thread_locals_that_own_a_thread_drop_it_off_the_loader_lock() {
     assert!(
         files
             .iter()
-            .any(|(p, _)| p.ends_with("test_host_writer.rs")),
+            .any(|(p, _)| p.ends_with("tine-testhost/src/test_host.rs")),
         "scan found the sources"
     );
     // Struct names are resolved within one crate: two crates may each have a `Session`.
@@ -143,7 +143,7 @@ fn thread_locals_that_own_a_thread_drop_it_off_the_loader_lock() {
             .cloned()
             .collect();
         let owning = thread_owning(&in_crate.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>());
-        if name == "crates/tine-store" {
+        if name == "crates/tine-testhost" {
             assert!(
                 owning.contains("HostWriter"),
                 "derivation reaches the test host: {owning:?}"

@@ -31,9 +31,10 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
 #[path = "../src/test_cfg.rs"]
 pub(crate) mod test_cfg;
 
-use tine_store as store_crate;
-#[path = "../src/test_host_writer.rs"]
-mod test_host_writer;
+use tine_testhost as test_host_writer;
+#[path = "hosted/test_fixture_io.rs"]
+mod test_fixture_io;
+mod test_transactions;
 
 // Process-wide allocation probes must also exclude libtest's own thread and
 // output bookkeeping, which runs outside integration_lock.
@@ -346,3 +347,37 @@ mod og_b_store_move;
 mod own_test_binary;
 
 mod disabled_doctests;
+
+// Tests that left the unit build for a page host or the write engine keep their module paths.
+#[path = "hosted/block_pages_work_tests.rs"]
+mod block_pages_work_tests;
+#[path = "hosted/derived_cache_fuzz_tests.rs"]
+mod derived_cache_fuzz_tests;
+#[path = "hosted/graph_tests.rs"]
+mod graph_tests;
+#[path = "hosted/io_error.rs"]
+mod io_error;
+#[path = "hosted/issue137_investigation_tests.rs"]
+mod issue137_investigation_tests;
+#[path = "hosted/journal_reference_tests.rs"]
+mod journal_reference_tests;
+#[path = "hosted/link_identity.rs"]
+mod link_identity;
+#[path = "hosted/model.rs"]
+mod model;
+#[path = "hosted/no_replace_tests.rs"]
+mod no_replace_tests;
+#[path = "hosted/page_backlinks.rs"]
+mod page_backlinks;
+#[path = "hosted/query_plan.rs"]
+mod query_plan;
+#[path = "hosted/resolve_blocks_work_tests.rs"]
+mod resolve_blocks_work_tests;
+#[path = "hosted/search_edit_tests.rs"]
+mod search_edit_tests;
+#[path = "hosted/store.rs"]
+mod store;
+#[path = "hosted/transaction.rs"]
+mod transaction;
+#[path = "hosted/watch.rs"]
+mod watch;

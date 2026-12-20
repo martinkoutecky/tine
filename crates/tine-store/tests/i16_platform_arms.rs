@@ -109,6 +109,9 @@ fn family_errors(file: &str, source: &str) -> (usize, Vec<String>) {
                 j += if bytes[i + j] == b'\\' { 2 } else { 1 };
             }
             i += j + 1;
+        } else if rest.starts_with("r\"") {
+            // A raw string has no escapes: `r"\\?\"` ends at its second quote.
+            i += rest[2..].find('"').unwrap() + 3;
         } else if rest.starts_with("r#\"") {
             i += rest.find("\"#").unwrap() + 2;
         } else if rest.len() > 2 && bytes[i] == b'\'' && bytes[i + 2] == b'\'' {

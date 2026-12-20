@@ -26,6 +26,7 @@ sha2 = "0.10"
 uuid = { workspace = true }
 
 [dev-dependencies]
+tine-testhost = { path = "../tine-testhost", features = ["host"] }
 libc = "0.2"
 proc-macro2 = "1"
 quote = "1"

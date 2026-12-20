@@ -68,8 +68,6 @@ mod test_support;
 
 #[cfg(test)]
 mod cm_conformance_tests;
-#[cfg(test)]
-mod derived_cache_fuzz_tests;
 pub use edit_kind::EditKind;
 pub use tine_outline::edit_kind;
 #[cfg(test)]
@@ -77,11 +75,7 @@ mod gh221_malformed_html_tests;
 #[cfg(test)]
 mod graph_tests;
 #[cfg(test)]
-mod issue137_investigation_tests;
-#[cfg(test)]
 mod journal_format_cost_tests;
-#[cfg(test)]
-mod journal_reference_tests;
 #[cfg(test)]
 mod kalem_parity_tests;
 #[cfg(test)]
@@ -103,8 +97,6 @@ pub mod feature_refusal;
 pub mod host_seam;
 pub mod io_error;
 pub mod link_identity;
-#[cfg(test)]
-mod no_replace_tests;
 mod page_backlinks;
 pub mod page_save;
 pub mod parsed_text;
@@ -131,14 +123,8 @@ pub mod test_binary;
 mod test_cfg;
 #[cfg(test)]
 mod test_config_client;
-#[cfg(test)]
-mod test_fixture_io;
 #[cfg(any(test, feature = "test-faults"))]
 pub mod test_host_probes;
-#[cfg(test)]
-mod test_host_writer_ext;
-#[cfg(test)]
-use test_host_writer_ext as test_host_writer;
 #[cfg(test)]
 mod thread_local_hosts_guard;
 pub mod transaction;
@@ -174,6 +160,3 @@ pub use transaction::{
 mod block_pages_work_tests;
 #[cfg(test)]
 mod resolve_blocks_work_tests;
-
-#[cfg(test)]
-mod test_transactions;

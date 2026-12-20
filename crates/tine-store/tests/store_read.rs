@@ -319,6 +319,7 @@ fn an_oversized_config_hides_pages_on_desktop_open() {
 
 #[test]
 fn an_oversized_config_hides_pages_on_browser_open() {
+    let _integration = crate::integration_lock();
     let pages = |config: Vec<u8>| {
         let (browser, _) = tine_store::WholeGraph::from_files(
             vec![

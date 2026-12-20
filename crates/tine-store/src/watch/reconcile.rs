@@ -66,7 +66,7 @@ fn empty_errors_do_not_visit_prior_stamps() {
 }
 
 impl Core {
-    pub(super) fn reconcile(
+    pub(crate) fn reconcile(
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
@@ -718,7 +718,6 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transaction::WriteEngine;
     use tine_names::PageKind;
 
     #[cfg(unix)]
@@ -979,50 +978,6 @@ mod tests {
     }
 
     #[test]
-    fn restore_retires_read_uncertainty_and_terminal_refusals() {
-        for terminal in [false, true] {
-            let (dir, store) = open();
-            fs::create_dir(dir.path().join("assets")).unwrap();
-            store.watch.stop_background_for_test();
-            let core = store.watch.core_for_load();
-            let path = dir.path().join("pages/P0.md");
-            fs::write(&path, b"\xff").unwrap();
-            if terminal {
-                age(&path);
-            }
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
-            assert!(store.referenced_assets().is_err());
-            if terminal {
-                assert!(core.read_refusals.lock().unwrap().contains_key(&path));
-            } else {
-                assert!(store.graph.unsettled_read_paths().contains(&path));
-            }
-            store
-                .restore(
-                    crate::EditKind::SaveBlock,
-                    vec![crate::RestoreFile {
-                        area: crate::Area::Pages,
-                        rel: "Restored.md".into(),
-                        bytes: b"- restored\n".to_vec(),
-                    }],
-                    None,
-                )
-                .unwrap();
-            assert!(
-                store.referenced_assets().is_ok(),
-                "restore left the inventory refused"
-            );
-            assert!(store.graph.unsettled_read_paths().is_empty());
-            assert!(core.read_refusals.lock().unwrap().is_empty());
-            core.reconcile(None, false, true, DiffTrigger::Test)
-                .unwrap();
-            assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
-            store.close();
-        }
-    }
-
-    #[test]
     fn stamps_retries_an_unchanged_denied_open_but_not_invalid_content() {
         let (dir, store) = open();
         store.watch.stop_background_for_test();
@@ -1054,105 +1009,6 @@ mod tests {
             "stamps reread invalid content"
         );
         store.close();
-    }
-
-    #[test]
-    fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
-        for valid in [false, true] {
-            let (dir, store) = open();
-            fs::create_dir(dir.path().join("assets")).unwrap();
-            store.watch.stop_background_for_test();
-            let core = store.watch.core_for_load();
-            let path = dir.path().join("pages/P0.md");
-            if valid {
-                fs::write(&path, "title:: Before\nicon:: 📚\n\n- original\n").unwrap();
-                store.refresh(crate::Depth::Bytes).unwrap();
-                // Populate the previous generation's lazy icon index, too.
-                store.whole_graph().unwrap().page_icons(&["Before".into()]);
-                fs::write(
-                    &path,
-                    "title:: Delivered\nicon:: 🚀\n\n- delivered before restore\n",
-                )
-                .unwrap();
-                store
-                    .graph
-                    .fail_sync_read_once
-                    .store(true, Ordering::Release);
-            } else {
-                fs::write(&path, b"\xff").unwrap();
-            }
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
-            assert!(store.referenced_assets().is_err());
-            let files = (0..20)
-                .map(|n| crate::RestoreFile {
-                    area: crate::Area::Pages,
-                    rel: format!("P{n}.md"),
-                    bytes: fs::read(dir.path().join(format!("pages/P{n}.md"))).unwrap(),
-                })
-                .collect();
-            // Restore writes the exact same complete file set. The file-feed
-            // byte diff is empty, but its old read uncertainty still must be
-            // replaced by an authoritative parse, including a real refusal.
-            store
-                .restore(crate::EditKind::SaveBlock, files, None)
-                .unwrap();
-            assert!(store.graph.unsettled_read_paths().is_empty());
-            assert_eq!(store.referenced_assets().is_ok(), valid);
-            assert_eq!(
-                store.whole_graph().unwrap().unreadable_files().is_empty(),
-                valid
-            );
-            if valid {
-                let copy = tempfile::tempdir().unwrap();
-                for area in ["pages", "logseq"] {
-                    fs::create_dir(copy.path().join(area)).unwrap();
-                    for entry in fs::read_dir(dir.path().join(area)).unwrap() {
-                        let entry = entry.unwrap();
-                        if !entry.file_type().unwrap().is_file() {
-                            continue;
-                        }
-                        fs::copy(entry.path(), copy.path().join(area).join(entry.file_name()))
-                            .unwrap();
-                    }
-                }
-                let fresh = crate::Store::open(copy.path(), Default::default())
-                    .unwrap()
-                    .0;
-                let live = store.whole_graph().unwrap();
-                let cold = fresh.whole_graph_reconciled().unwrap();
-                let claim = |view: &crate::WholeGraph, name: &str| {
-                    let target = view.resolve(&tine_names::persisted_page(name));
-                    if let Some(id) = target.claimant() {
-                        (true, id.clone(), target.alternates().to_vec())
-                    } else if let Some(proposal) = target.proposal() {
-                        (false, proposal.path().clone(), Vec::new())
-                    } else {
-                        panic!("unexpected alias")
-                    }
-                };
-                for name in ["Before", "Delivered", "P0"] {
-                    assert_eq!(claim(&live, name), claim(&cold, name), "resolve {name}");
-                }
-                let inventory = |view: &crate::WholeGraph| {
-                    view.inventory(crate::InventoryScope::All)
-                        .0
-                        .iter()
-                        .map(|entry| (entry.name.clone(), claim(view, &entry.name)))
-                        .collect::<Vec<_>>()
-                };
-                assert_eq!(inventory(&live), inventory(&cold));
-                let names = ["Before".into(), "Delivered".into(), "P0".into()];
-                assert_eq!(live.page_icons(&names), cold.page_icons(&names));
-                assert_eq!(live.page_icons(&names).get("Delivered").unwrap(), "🚀");
-                fresh.close();
-                assert_eq!(
-                    store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
-                    "delivered before restore"
-                );
-            }
-            store.close();
-        }
     }
 
     #[test]
@@ -1327,60 +1183,6 @@ mod tests {
             .any(|(id, _)| id.as_str() == "pages/P0.md"));
         assert!(core.snapshot.lock().unwrap().contains_key(&path));
         store.close();
-    }
-
-    #[test]
-    fn gh543_r1_save_racing_append_or_truncation_remains_a_conflict() {
-        use tine_store::test_host_probes as probes;
-        for external in ["- original\n- external append\n", "- cut\n"] {
-            let dir = tempfile::tempdir().unwrap();
-            fs::create_dir_all(dir.path().join("pages")).unwrap();
-            fs::create_dir_all(dir.path().join("journals")).unwrap();
-            fs::create_dir_all(dir.path().join("logseq")).unwrap();
-            for i in 0..4 {
-                fs::write(dir.path().join(format!("pages/P{i}.md")), "- original\n").unwrap();
-            }
-            let store = Arc::new(
-                tine_store::Store::open(
-                    dir.path(),
-                    tine_store::OpenOptions {
-                        watch: tine_store::WatchMode::Poll,
-                        ..Default::default()
-                    },
-                )
-                .unwrap()
-                .0,
-            );
-            store.whole_graph().unwrap();
-            let host_writer = crate::test_host_writer::HostWriter::start(&store);
-            store.stop_watcher_for_tests();
-            let path = dir.path().join("pages/P0.md");
-            let id = PageId::from("pages/P0.md");
-            let mut read = store.page(&id).unwrap();
-            read.doc.blocks[0].raw = "unsaved typing".into();
-            let delivering = path.clone();
-            probes::set_read_parse_bytes_hook(Some(Box::new(move || {
-                fs::write(delivering, external).unwrap()
-            })));
-            let outcome = host_writer.save(
-                tine_store::EditKind::SaveBlock,
-                &id,
-                tine_store::SaveBase::Existing(read.rev),
-                &read.doc,
-            );
-            assert!(
-                matches!(
-                    outcome,
-                    Err(crate::test_host_writer::SaveRefused::Planned(
-                        tine_store::Why::Conflict { disk: Some(_), .. }
-                    ))
-                ),
-                "external delivery during save staging must use the conflict flow: {outcome:?}"
-            );
-            assert_eq!(fs::read_to_string(&path).unwrap(), external);
-            assert_eq!(read.doc.blocks[0].raw, "unsaved typing");
-            store.close();
-        }
     }
 
     #[test]
@@ -1691,100 +1493,6 @@ mod tests {
         store.close();
         assert_eq!(files, 0,
             "I-13/I-25: focus metadata enumeration must not block page reads/saves; exemplar watch/reconcile.rs");
-    }
-
-    #[test]
-    fn focus_observation_retries_an_intervening_save_and_keeps_external_changes() {
-        use tine_store::test_host_probes as probes;
-        use tine_store::transaction::WriteEngine as _;
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("pages")).unwrap();
-        fs::create_dir_all(dir.path().join("journals")).unwrap();
-        fs::create_dir_all(dir.path().join("logseq")).unwrap();
-        fs::write(dir.path().join("logseq/config.edn"), "{}\n").unwrap();
-        for i in 0..4 {
-            fs::write(dir.path().join(format!("pages/P{i}.md")), "- original\n").unwrap();
-        }
-        let store = Arc::new(
-            tine_store::Store::open(
-                dir.path(),
-                tine_store::OpenOptions {
-                    watch: tine_store::WatchMode::Poll,
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-            .0,
-        );
-        store.whole_graph().unwrap();
-        let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        store.stop_watcher_for_tests();
-        let pause: probes::TestPause =
-            Arc::new((Mutex::new((false, false)), std::sync::Condvar::new()));
-        probes::set_full_walk_pause(&store, Some(Arc::clone(&pause)));
-        let reader = Arc::clone(&store);
-        let scan = std::thread::spawn(move || reader.refresh(tine_store::Depth::Stamps).unwrap());
-        let (state, ready) = &*pause;
-        let mut waiting = state.lock().unwrap();
-        while !waiting.0 {
-            let (next, timed) = ready
-                .wait_timeout(waiting, Duration::from_secs(10))
-                .unwrap();
-            assert!(!timed.timed_out(), "full observation was not reached");
-            waiting = next;
-        }
-        drop(waiting);
-        // This is a lock/work assertion, not a wall-clock response threshold.
-        let available = probes::writer_try_lock_ok(&store);
-        if !available {
-            state.lock().unwrap().1 = true;
-            ready.notify_all();
-            scan.join().unwrap();
-            store.close();
-            panic!("the full observation held the page/save writer");
-        }
-        let id = PageId::from("pages/P0.md");
-        let mut read = store.page(&id).unwrap();
-        read.doc.blocks[0].raw = "saved during observation".into();
-        assert!(matches!(
-            host_writer.save(
-                tine_store::EditKind::SaveBlock,
-                &id,
-                tine_store::SaveBase::Existing(read.rev),
-                &read.doc
-            ),
-            Ok(_)
-        ));
-        // A concurrent config publication changes eligibility as well as the
-        // generation. Its writer must not wait for a directory-read guard.
-        let config = dir.path().join("logseq/config.edn");
-        let tx = store
-            .transaction(Some(tine_store::EditKind::ReplacePage))
-            .replace(
-                &FileId::from("logseq/config.edn".to_owned()),
-                probes::file_rev_from_file(&config).unwrap(),
-                b"{:hidden [\"pages/P2.md\"]}\n".to_vec(),
-            );
-        assert!(matches!(
-            tx.commit(),
-            tine_store::TxOutcome::Committed { .. }
-        ));
-        // Include changes delivered after the stale directory observation.
-        fs::write(dir.path().join("pages/New.md"), "- late external\n").unwrap();
-        fs::remove_file(dir.path().join("pages/P1.md")).unwrap();
-        probes::set_full_walk_pause(&store, None);
-        state.lock().unwrap().1 = true;
-        ready.notify_all();
-        scan.join().unwrap();
-        assert_eq!(
-            store.page(&id).unwrap().doc.blocks[0].raw,
-            "saved during observation"
-        );
-        let graph = store.whole_graph().unwrap();
-        assert!((graph.resolve(&tine_names::persisted_page("New"))).is_existing());
-        assert!((graph.resolve(&tine_names::persisted_page("P1"))).is_absent());
-        assert!((graph.resolve(&tine_names::persisted_page("P2"))).is_absent());
-        store.close();
     }
 
     #[test]

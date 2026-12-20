@@ -381,7 +381,7 @@ fn probe_lstat(path: &Path) -> io::Result<fs::Metadata> {
     });
     #[cfg(test)]
     probe_fault(path, ProbeStep::Lstat)?;
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(source) = FOLDING_ALIAS.with(|alias| {
         alias
             .borrow()
@@ -401,7 +401,7 @@ fn probe_canonical(path: &Path) -> io::Result<PathBuf> {
     });
     #[cfg(test)]
     probe_fault(path, ProbeStep::Canonical)?;
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-faults"))]
     if let Some(source) = FOLDING_ALIAS.with(|alias| {
         alias
             .borrow()
@@ -422,7 +422,7 @@ fn probe_canonical(path: &Path) -> io::Result<PathBuf> {
     canonical_existing_path(path)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     static FOLDING_ALIAS: std::cell::RefCell<Option<(PathBuf, PathBuf)>> = const { std::cell::RefCell::new(None) };
 }
@@ -440,7 +440,7 @@ pub(crate) fn deny_target_after<T>(path: &Path, skip: usize, run: impl FnOnce() 
 
 /// Supply the canonical answer of a folding volume without creating a second
 /// directory entry on Linux. Always remove the seam, including on unwind.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-faults"))]
 pub(crate) fn with_folding_alias<T>(asked: &Path, source: &Path, run: impl FnOnce() -> T) -> T {
     struct Clear;
     impl Drop for Clear {

@@ -177,7 +177,7 @@ fn run(pages: usize) -> Vec<(&'static str, u64)> {
 #[test]
 fn an_alias_edit_costs_the_edit_not_the_graph() {
     let _integration_guard = crate::test_transactions::exclusive_integration_lock();
-    if crate::test_binary::isolated_cost_case(concat!(
+    if tine_store::test_binary::isolated_cost_case(concat!(
         module_path!(),
         "::an_alias_edit_costs_the_edit_not_the_graph"
     )) {
