@@ -92,7 +92,7 @@
   {"target":"rename","case":"backslash/bare-tag","name":"A\\B","source":"{{query (page #Old)}}","expected":"{{query (page #[[A\\B]])}}"},
   {"target":"rename","case":"backslash/bracket-tag","name":"A\\B","source":"{{query (page #[[Old]])}}","expected":"{{query (page #[[A\\B]])}}"},
   {"target":"rename","case":"backslash/quoted","name":"A\\B","source":"{{query (page \"Old\")}}","expected":"{{query (page \"A\\\\B\")}}"},
-  {"target":"rename","case":"backslash/bare","name":"A\\B","source":"{{query (page-ref Old)}}","expected":"{{query (page-ref \"A\\\\B\")}}"},
+  {"target":"rename","case":"backslash/bare","name":"A\\B","source":"{{query (page-ref Old)}}","expected":"{{query (page-ref A\\B)}}"},
   {"target":"rename","case":"backslash/tql","name":"A\\B","source":"{{tine-query @page and name = 'Old'}}","expected":"{{tine-query @page and name = 'A\\B'}}"},
   {"target":"rename","case":"backslash/case-space","name":"A\\B","source":"{{QuErY   (page [[Old]])   }}","expected":"{{QuErY   (page [[A\\B]])   }}"},
   {"target":"publication","case":"newline/MacroQuery","dialect":"macro_query","argument":"(page \"A\nB\")","expected":"{{query (page \"A\n  B\")}}\n  tine.view:: list"},

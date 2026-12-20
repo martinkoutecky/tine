@@ -3,11 +3,10 @@
 //! unsupported EDN refuses the form. Reading does no I/O or graph work.
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 mod equality;
 use equality::FormKey;
 mod javascript;
-mod write;
-pub use write::{quote, to_string};
 
 #[cfg(feature = "test-faults")]
 mod observation;
@@ -321,13 +320,6 @@ pub fn read_query_map(input: &str) -> Result<Form, Option<&str>> {
 
 pub fn forms(input: &str, mode: Mode, date_token: &dyn Fn(&str) -> bool) -> Option<Vec<Form>> {
     read_forms(input, mode, false, date_token)
-}
-
-/// One simple-query form read at byte `at`, its spans into `input`; `Err` is where reading stopped.
-pub fn macro_form_at(input: &str, at: usize) -> Result<Form, usize> {
-    let mut reader = Reader::new(input, QUERY_BYTES, Mode::Macro).ok_or(at)?;
-    reader.i = at;
-    reader.form(0).ok_or(reader.i)
 }
 
 pub fn query_macro_forms(input: &str, date_token: &dyn Fn(&str) -> bool) -> Option<Vec<Form>> {
@@ -866,18 +858,6 @@ impl<'a> Reader<'a> {
                 Kind::Atom
             }
             b'#' if self.s[start..].starts_with(b"#<") => return None,
-            b'#' if self.mode == Mode::Macro => {
-                // OG's pre-transform reads ` #x` as `#tag x`, a page reference
-                // (`query_dsl.cljs:466-468`): an opaque atom, as `[[x]]` is.
-                self.i += 1;
-                if self.s[self.i..].starts_with(b"[[") {
-                    self.i += self.src[self.i..].find("]]")? + 2;
-                } else {
-                    self.token(false, false);
-                }
-                leaf = Some(Edn::Symbol(self.src[start..self.i].into()));
-                Kind::Atom
-            }
             b'#' => {
                 // Upstream reads a tag and an object, then refuses a tag that is not
                 // a symbol or that has no reader.
@@ -1413,6 +1393,99 @@ pub fn string_end(source: &str, at: usize) -> Option<usize> {
 fn starts_numeric(tok: &str) -> bool {
     let digits = tok.strip_prefix(['+', '-']).unwrap_or(tok);
     digits.as_bytes().first().is_some_and(u8::is_ascii_digit)
+}
+
+/// Pretty-ish EDN writer. Logseq reads regardless of formatting; we emit a
+/// compact, stable form.
+pub fn to_string(e: &Edn) -> String {
+    let mut out = String::new();
+    write_edn(e, &mut out);
+    out
+}
+
+fn write_seq(open: &str, items: &[Edn], close: char, out: &mut String) {
+    out.push_str(open);
+    for (i, it) in items.iter().enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        write_edn(it, out);
+    }
+    out.push(close);
+}
+
+/// Quote one string without constructing an EDN tree.
+pub fn quote(text: &str) -> String {
+    let mut out = String::new();
+    write_string(text, &mut out);
+    out
+}
+
+fn write_string(s: &str, out: &mut String) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+}
+
+fn write_edn(e: &Edn, out: &mut String) {
+    match e {
+        Edn::Nil => out.push_str("nil"),
+        Edn::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Edn::Int(i) => {
+            let _ = write!(out, "{i}");
+        }
+        Edn::Float(f) if f.is_nan() => out.push_str("##NaN"),
+        Edn::Float(f) if *f == f64::INFINITY => out.push_str("##Inf"),
+        Edn::Float(f) if *f == f64::NEG_INFINITY => out.push_str("##-Inf"),
+        Edn::Float(f) => {
+            let _ = write!(out, "{f}");
+        }
+        Edn::Str(s) => write_string(s, out),
+        Edn::Utf16(units) => {
+            out.push('"');
+            for unit in units {
+                write!(out, "\\u{unit:04x}").unwrap();
+            }
+            out.push('"');
+        }
+        Edn::Keyword(k) => {
+            out.push(':');
+            out.push_str(k);
+        }
+        Edn::Symbol(raw) => out.push_str(raw),
+        Edn::Set(items) => write_seq("#{", items, '}', out),
+        Edn::Vec(items) => write_seq("[", items, ']', out),
+        Edn::List(items) => write_seq("(", items, ')', out),
+        Edn::Map(pairs) => {
+            out.push('{');
+            for (i, (k, v)) in pairs.iter().enumerate() {
+                if i > 0 {
+                    out.push(' ');
+                }
+                write_edn(k, out);
+                out.push(' ');
+                write_edn(v, out);
+            }
+            out.push('}');
+        }
+        Edn::Tagged(tag, value) => {
+            out.push('#');
+            out.push_str(tag);
+            out.push(' ');
+            write_edn(value, out);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -21,11 +21,11 @@ pub use members::{merge_members, release_alias_line, AliasLineEdit, TagUnion};
 #[cfg(test)]
 pub(crate) use query::test_query_macros::TestQueryMacros;
 pub use query::{QueryMacroPages, QueryMacros};
-pub(crate) use spelling::propose_query_macro;
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
-    member_spelling, propose, reads_reference, reference_spelling, retained_inner, tag_for,
-    FileLabel, ProposedEdit, SiteKind, SiteRefusal, SiteSpec, TagForm,
+    member_spelling, propose, propose_query_macro, reads_reference, reference_spelling,
+    retained_inner, tag_for, FileLabel, ProposedEdit, QueryTokenEdit, SiteKind, SiteRefusal,
+    SiteSpec, TagForm,
 };
 
 /// Single-owner rename substitution map: maps old page keys to new display

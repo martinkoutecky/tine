@@ -227,13 +227,12 @@ impl<'a> Rename<'a> {
             .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
         let legal = crate::rename::propose_query_macro(
             &q.argument,
-            &q.name,
             &q.argument,
             0,
             &tokens,
             &self.substitution,
-            self.queries,
-            days,
+            |native, to| self.queries.respell_operand(&q.name, native, to),
+            |candidate| self.queries.check_argument(&q.name, candidate, days),
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));

@@ -344,3 +344,60 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
         let _ = fs::remove_dir_all(&root);
     }
 }
+
+fn assert_adjacent_collection_token_stays_whole(
+    other_file: &str,
+    other_title: &str,
+    from: &str,
+    to: &str,
+    token: &str,
+) {
+    let _integration_guard = crate::integration_lock();
+    let from_file = format!("pages/{from}.md");
+    for (clause, open, close) in [
+        ("tags", '[', ']'),
+        ("tags", '(', ')'),
+        ("page-tags", '[', ']'),
+        ("page-tags", '(', ')'),
+    ] {
+        let probe_before = format!("- [[{from}]] {{{{query ({clause} {open}{token}{close})}}}}\n");
+        let probe_want = format!("- [[{to}]] {{{{query ({clause} {open}{token}{close})}}}}\n");
+        let (root, store) = fixture(&[
+            (other_file, other_title),
+            (&from_file, "- target\n"),
+            ("pages/Probe.md", &probe_before),
+        ]);
+        hosted(&store, |host| {
+            pages::rename_or_merge_page(&store, host, from, to, None, None, &[])
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("pages/Probe.md")).unwrap(),
+            probe_want,
+            "{clause} {open}{token}{close} when renaming {from} -> {to}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn query_collection_colon_token_stays_whole_on_rename() {
+    assert_adjacent_collection_token_stays_whole(
+        "pages/1_30.md",
+        "title:: 1:30\n\n- whole\n",
+        "30",
+        "45",
+        "1:30",
+    );
+}
+
+#[test]
+fn query_collection_hash_token_stays_whole_on_rename() {
+    assert_adjacent_collection_token_stays_whole(
+        "pages/1#Old.md",
+        "- whole\n",
+        "Old",
+        "New",
+        "1#Old",
+    );
+}

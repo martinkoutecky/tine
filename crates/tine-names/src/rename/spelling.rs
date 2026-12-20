@@ -300,7 +300,8 @@ fn replace_in(base: &str, slot: &Range<usize>, replacement: &str) -> String {
 }
 
 /// One proposed edit inside a query macro's argument.
-pub(crate) struct QueryTokenEdit {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueryTokenEdit {
     /// Minimal byte range in the block's raw text to replace.
     pub range: Range<usize>,
     /// Original parsed page name.
@@ -312,23 +313,18 @@ pub(crate) struct QueryTokenEdit {
 }
 
 /// Propose and validate all page-name token edits for one query macro together
-/// (O7: a macro's tokens follow together or it keeps its bytes) through
-/// `queries`: transport check (`check_argument`) and read-back through the
-/// query reader (`page_names`, which uses `edn::macro_form_at` for collections)
-/// confirming every member reads back with the renamed names in place.
+/// (O7: a macro's tokens follow together or it keeps its bytes).
 ///
 /// Returns `Ok(edits)` when the spliced candidate argument validates, or
 /// `Err(ranges)` listing the unrealized token ranges when validation fails.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn propose_query_macro(
+pub fn propose_query_macro(
     raw: &str,
-    macro_name: &str,
     argument: &str,
     argument_start: usize,
     tokens: &[(Range<usize>, String)],
     substitution: &Substitution<'_>,
-    queries: &dyn super::QueryMacros,
-    days: &tine_config::date::JournalFormat,
+    mut respell: impl FnMut(&str, &str) -> String,
+    validate: impl FnOnce(&str) -> bool,
 ) -> Result<Vec<QueryTokenEdit>, Vec<Range<usize>>> {
     let mut local = Vec::new();
     for (range, name) in tokens {
@@ -336,7 +332,7 @@ pub(crate) fn propose_query_macro(
             continue;
         };
         let token = &raw[range.clone()];
-        let spelled = queries.respell_operand(macro_name, token, &to);
+        let spelled = respell(token, &to);
         let (edit_range, replacement) =
             if let Some(at) = token.find(name.as_str()).filter(|_| !name.is_empty()) {
                 let prefix = &token[..at];
@@ -369,25 +365,7 @@ pub(crate) fn propose_query_macro(
             &edit.replacement,
         );
     }
-    let valid = queries.check_argument(macro_name, &candidate, days) && {
-        let wrapped = format!("{{{{{macro_name} {candidate}}}}}");
-        let empty = tine_text::block_regions::BlockRegions::default();
-        let read_back = queries.page_names(&wrapped, &empty, false, days);
-        read_back.len() == 1
-            && read_back[0].argument == candidate
-            && read_back[0].names.len() == tokens.len()
-            && read_back[0]
-                .names
-                .iter()
-                .zip(tokens.iter())
-                .all(|((_, got), (_, orig))| {
-                    let want = substitution
-                        .map_site(orig)
-                        .unwrap_or(std::borrow::Cow::Borrowed(orig.as_str()));
-                    got.as_str() == want.as_ref()
-                })
-    };
-    if valid {
+    if validate(&candidate) {
         Ok(local)
     } else {
         Err(local.into_iter().map(|edit| edit.range).collect())

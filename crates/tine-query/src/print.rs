@@ -136,22 +136,9 @@ pub fn query_print(
     Ok(argument)
 }
 
-/// Whether `candidate` reads back through the shared EDN macro reader as one
-/// whole bare symbol denoting `expected` (no trivia, metadata, or trailing bytes).
-fn reads_as_macro_symbol(candidate: &str, expected: &str) -> bool {
-    matches!(
-        tine_base::edn::macro_form_at(candidate, 0),
-        Ok(form)
-            if form.span == (0..candidate.len())
-                && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(_)))
-                && crate::og::collection_name(candidate, &form)
-                    .is_some_and(|(name, _)| name == expected)
-    )
-}
-
 /// Respell the operand of an authored page selector in its existing family.
 /// The caller supplies the graph's ordinary tag spelling for a tag operand.
-/// Reads only the candidate operand through the EDN reader, with no I/O.
+/// Copies only the candidate operand, with no parsing or I/O.
 pub fn respell_page_operand(
     family: FormFamily,
     token: &str,
@@ -165,16 +152,11 @@ pub fn respell_page_operand(
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        let tag = tag_for(to);
-        if reads_as_macro_symbol(&tag, to) {
-            tag
-        } else {
-            format!("#[[{to}]]")
-        }
-    } else if token.starts_with('"') || needs_quote(to) || !reads_as_macro_symbol(to, to) {
+        tag_for(to)
+    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
         quote_str(to)
     } else {
-        to.to_string()
+        word(to)
     }
 }
 

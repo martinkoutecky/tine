@@ -1021,13 +1021,12 @@ fn block_edits(
         let macro_name = &query.name;
         match propose_query_macro(
             raw,
-            macro_name,
             &query.argument,
             query.argument_start,
             &query.names,
             &renames.substitution,
-            renames.queries,
-            days,
+            |token, to| renames.queries.respell_operand(macro_name, token, to),
+            |candidate| renames.queries.check_argument(macro_name, candidate, days),
         ) {
             Ok(query_edits) => {
                 for edit in query_edits {
