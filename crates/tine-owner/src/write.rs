@@ -9,18 +9,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_base::property_key::normalized_property_key_eq;
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::{HostExpected, Input};
 use tine_names::{PageId, Target};
 use tine_pagehost::{ApplyRefusal, HostReadError};
-use tine_store::{
-    feature_refusal, EditKind, HostExpected, Input, Refusal, SaveBase, StoreError, WholeGraph, Why,
-};
+use tine_store::{feature_refusal, EditKind, Refusal, SaveBase, StoreError, WholeGraph, Why};
 use tine_text::authored::IdOperand;
 use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
@@ -603,8 +602,8 @@ pub(crate) fn write_page_in_turn(
             continue;
         }
         let Some(new_bytes) = op.pages.iter().find_map(|(_, effect, _)| match effect {
-            tine_store::HostEffect::Write(new) => Some(new.clone()),
-            tine_store::HostEffect::Delete => None,
+            tine_engine::HostEffect::Write(new) => Some(new.clone()),
+            tine_engine::HostEffect::Delete => None,
         }) else {
             return Err(internal(
                 slot.log(),

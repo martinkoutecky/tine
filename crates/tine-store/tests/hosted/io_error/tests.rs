@@ -2,11 +2,13 @@
 //! library build of the store, in the integration target, under the module path they had.
 use std::io;
 use tine_base::io_error::IoError;
+use tine_engine::io_error::{commit_retry, tx_error};
+use tine_engine::Rollback;
+use tine_engine::TxOutcome;
 use tine_names::FileId;
 use tine_store::io_error::*;
-use tine_store::TxOutcome;
+use tine_store::Store;
 use tine_store::Why;
-use tine_store::{Rollback, Store};
 
 #[test]
 fn rollback_failure_keeps_recovery_family_and_locations() {

@@ -7,9 +7,9 @@ use super::*;
 use crate::state::GraphSlot;
 use std::collections::HashMap;
 use std::{path::Path, sync::atomic::Ordering, sync::mpsc, time::Duration};
+use tine_engine::WriteEngine;
 use tine_names::{FileId, PageId};
 use tine_pagehost::conflicts;
-use tine_store::WriteEngine;
 use tine_store::{ChangeKind, OpenOptions, SaveBase, Store, WatchMode};
 
 const COPY: &str = "pages/Desk.sync-conflict-20260929-101010-ABCDEFG.md";

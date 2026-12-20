@@ -145,7 +145,7 @@ fn rev(root: &Path, rel: &str) -> tine_store::FileRev {
     tine_store::test_host_probes::file_rev_from_file(&root.join(rel)).unwrap()
 }
 
-fn commit(store: &std::sync::Arc<tine_store::Store>, tx: tine_store::PagePlan<'_>, what: &str) {
+fn commit(store: &std::sync::Arc<tine_store::Store>, tx: tine_engine::PagePlan<'_>, what: &str) {
     let op = tx
         .plan()
         .unwrap_or_else(|why| panic!("{what}: not planned: {why:?}"));
@@ -219,7 +219,7 @@ fn markdown_files(root: &Path, dir: &str, out: &mut Vec<String>) {
 /// through the store's guarded save, move and trash. Returns the step images
 /// (for the base comparison) and the mismatches.
 fn incremental_run(root: &Path) -> (String, Vec<String>) {
-    use tine_store::transaction::WriteEngine as _;
+    use tine_engine::transaction::WriteEngine as _;
     let store = tine_store::Store::open(root, Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
     let (target, editor) = tine_store::test_host_probes::pick_pages(&store.whole_graph().unwrap());
@@ -240,7 +240,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     tx.create(
         &tine_names::PageId::from(probe_rel.to_owned()).file(),
-        tine_store::Content::Bytes(
+        tine_engine::Content::Bytes(
             format!(
                 "alias:: 探针别名\n\n- probe [[孤独测试]] [[{target}]] #gj5tag\n  gj5key:: [[孤独测试]]\n- TODO second [[GJ5 Other]]\n"
             )
@@ -262,7 +262,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     });
     step("edit a block");
 
-    let map = std::sync::Arc::new(tine_store::RenameMap(vec![(
+    let map = std::sync::Arc::new(tine_engine::RenameMap(vec![(
         target.clone(),
         renamed.clone(),
     )]));
@@ -288,7 +288,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
                 rev(root, rel),
                 Some(&text),
                 &map,
-                tine_store::TitleRebind::Keep,
+                tine_engine::TitleRebind::Keep,
             );
         }
     }
@@ -305,7 +305,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     tx.trash(
         &tine_names::PageId::from(to.clone()).file(),
         rev(root, &to),
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     commit(&store, tx, "delete renamed page");
     step("delete the renamed page");
@@ -314,7 +314,7 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     tx.trash(
         &tine_names::PageId::from(probe_rel.to_owned()).file(),
         rev(root, probe_rel),
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     commit(&store, tx, "delete probe");
     step("delete the last owner of a Han alias");
@@ -414,7 +414,7 @@ fn random_alias_edits_equal_a_fresh_build() {
             .unwrap();
             live.push(rel);
         }
-        use tine_store::transaction::WriteEngine as _;
+        use tine_engine::transaction::WriteEngine as _;
         let store = tine_store::Store::open(root, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let mut rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
@@ -476,7 +476,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.create(
                         &tine_names::PageId::from(rel.clone()).file(),
-                        tine_store::Content::Bytes(
+                        tine_engine::Content::Bytes(
                             format!("title:: {claimed}\naliases:: {alias}\n\n- twin\n")
                                 .into_bytes(),
                         ),
@@ -520,7 +520,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                     let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));
                     tx.create(
                         &tine_names::PageId::from(rel.clone()).file(),
-                        tine_store::Content::Bytes(
+                        tine_engine::Content::Bytes(
                             format!("aliases:: {alias}\n\n- created\n").into_bytes(),
                         ),
                     );
@@ -548,7 +548,7 @@ fn random_alias_edits_equal_a_fresh_build() {
                     tx.trash(
                         &tine_names::PageId::from(target.clone()).file(),
                         rev(root, &target),
-                        tine_store::TrashIf::Any,
+                        tine_engine::TrashIf::Any,
                     );
                     commit(&store, tx, "delete");
                     live.retain(|rel| *rel != target);

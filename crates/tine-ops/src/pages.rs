@@ -8,8 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 use tine_base::format::Format;
+use tine_engine::WriteEngine;
 use tine_names::{page_title::page_title_from_header, refs, FileId, PageId, PageKind, Target};
-use tine_store::{parsed_text::text_file, query_rename_macros as qm, WriteEngine};
+use tine_store::{parsed_text::text_file, query_rename_macros as qm};
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
 pub use rename_plan::{RenameBlocked, RenameChoice, RenamedPage};
@@ -53,8 +54,9 @@ impl RenamePlan {
         Ok((single, input))
     }
 }
+use tine_engine::{Input, RenameMap, TitleRebind};
 use tine_pagehost::PageHost;
-use tine_store::{Area, FileRev, Input, LoadError, RenameMap, Store, StoreError, TitleRebind};
+use tine_store::{Area, FileRev, LoadError, Store, StoreError};
 
 /// A page read or OS source selection failed at the load, identity, or file step.
 #[derive(Debug)]
@@ -100,9 +102,10 @@ pub fn source_path_for_os_handoff(
         })
 }
 
+use tine_engine::io_error::tx_error;
 use tine_pagehost::host_write::{self, Attempt};
 use tine_store::feature_refusal::{busy, rename_refusal};
-use tine_store::io_error::{load_error, store_error, tx_error, MergeRefused};
+use tine_store::io_error::{load_error, store_error, MergeRefused};
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
     io::Error::new(kind, message)
@@ -632,7 +635,7 @@ enum RenameTransaction<'s> {
         home: SettingsStep,
     },
     Writes {
-        tx: tine_store::PagePlan<'s>,
+        tx: tine_engine::PagePlan<'s>,
         /// Without the home page: `config.edn` is written after the pages.
         report: RenameReport,
         /// A merge's `(source, survivor)`.
@@ -920,21 +923,21 @@ fn rename_transaction<'s>(
         let rewrite = match carried.remove(&id).filter(|_| rewrite) {
             Some((old, mut proposal)) => {
                 observed = proposal.observed.take();
-                tine_store::MoveRewrite::Prepared {
+                tine_engine::MoveRewrite::Prepared {
                     renames: Arc::clone(&map),
                     old,
                     proposal,
                     format: name_format,
                 }
             }
-            None if rewrite => tine_store::MoveRewrite::Rewrite(Arc::clone(&map)),
-            None => tine_store::MoveRewrite::Verbatim,
+            None if rewrite => tine_engine::MoveRewrite::Rewrite(Arc::clone(&map)),
+            None => tine_engine::MoveRewrite::Verbatim,
         };
         tx.move_file(&id.file(), rev, to, rewrite);
         tx.check(&id.file(), check(&id, observed));
     }
     if let (Some((src, _)), Some(survivor)) = (&merge, merged) {
-        tx.trash(&src.file(), survivor.src_rev, tine_store::TrashIf::Any);
+        tx.trash(&src.file(), survivor.src_rev, tine_engine::TrashIf::Any);
     }
     rename_plan::report_rewritten_names(&mut renamed, rewritten_names.into_inner(), old, &lookup);
     Ok(RenameTransaction::Writes {
@@ -1128,7 +1131,7 @@ fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<
     debug_assert!(store.as_page(src).is_none());
     let tx = store
         .transaction(None)
-        .trash(src, rev, tine_store::TrashIf::Any);
+        .trash(src, rev, tine_engine::TrashIf::Any);
     tx_error(tx.commit()).map(drop)
 }
 
@@ -1183,7 +1186,7 @@ fn merge_pages_checked(
             survivor.proposal.trace.clone(),
         );
         // A merge that renames nothing: the model's empty plan.
-        let plan = Arc::new(tine_store::CheckPlan {
+        let plan = Arc::new(tine_engine::CheckPlan {
             old: None,
             destination: String::new(),
             days: config.config.journal_format(),
@@ -1193,7 +1196,7 @@ fn merge_pages_checked(
             &dst,
             survivor_check(&plan, &survivor.proposal.observed, String::new()),
         );
-        tx.trash(&src, survivor.src_rev.clone(), tine_store::TrashIf::Any);
+        tx.trash(&src, survivor.src_rev.clone(), tine_engine::TrashIf::Any);
         tx
     };
     // One host operation (DESIGN §3.1): the survivor's write, then the

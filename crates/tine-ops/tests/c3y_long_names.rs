@@ -6,15 +6,16 @@
 //! ENAMETOOLONG, so the import, delete, marker resolution or create refused.
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use crate::test_host_writer::HostWriter;
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::Content;
 use tine_names::{PageId, PageKind};
 use tine_ops::assets;
 use tine_ops::pages;
-use tine_store::{Content, EditKind, SaveBase, Store};
+use tine_store::{EditKind, SaveBase, Store};
 
 const NAME_MAX: usize = 255;
 

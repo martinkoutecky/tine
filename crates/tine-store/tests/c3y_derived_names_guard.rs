@@ -93,6 +93,7 @@ fn c3y_every_derived_file_name_goes_through_atomic_file() {
     let root = root.as_path();
     let mut files = Vec::new();
     sources(&root.join("tine-store/src"), &mut files);
+    sources(&root.join("tine-engine/src"), &mut files);
     sources(&root.join("tine-files/src"), &mut files);
     assert!(
         files.len() > 20,

@@ -127,10 +127,10 @@ mod test_config_client;
 pub mod test_host_probes;
 #[cfg(test)]
 mod thread_local_hosts_guard;
-pub mod transaction;
 mod transliteration;
 mod watch;
 pub mod write_door;
+pub use page_save::{Guarantee, Refusal, Why};
 #[cfg(not(target_arch = "wasm32"))]
 pub use publish::{DestinationOccupied, PublishDest, PublishFailed, PublishReceipt, SiteWriter};
 #[cfg(not(target_arch = "wasm32"))]
@@ -149,13 +149,6 @@ pub use store::{
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};
-pub use transaction::{
-    check_admission, check_creating_owner, complete_case_moves,
-    host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input, Saved as HostSaved},
-    respell_page, retain_spelling_inputs, serialize_host_input, CheckPlan, Content, Guarantee,
-    MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck, RenameMap, RewriteEffect, Rollback,
-    StepResult, TitleRebind, Transaction, TrashIf, TxOutcome, Why, WriteEngine,
-};
 #[cfg(test)]
 mod block_pages_work_tests;
 #[cfg(test)]

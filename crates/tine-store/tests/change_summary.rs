@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use tine_core::model::{BlockDto, PageDto, RefGroup};
+use tine_engine::transaction::WriteEngine;
 use tine_names::{page_key, PageId};
-use tine_store::transaction::WriteEngine;
 use tine_store::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 
 const PERSISTED: &str = "00000000-0000-4000-8000-000000000001";
@@ -437,7 +437,7 @@ pub(super) fn fixture(blocks: usize) -> (tempfile::TempDir, std::sync::Arc<Store
 
 pub(super) fn apply_published(
     store: &std::sync::Arc<Store>,
-    tx: tine_store::PagePlan<'_>,
+    tx: tine_engine::PagePlan<'_>,
 ) -> Value {
     let subscription = store.subscribe();
     let op = tx.plan().expect("planned");
@@ -1034,7 +1034,7 @@ fn change_summary_random_reader_oracle() {
                         tx.trash(
                             &from.file(),
                             store.page(&from).unwrap().rev,
-                            tine_store::TrashIf::Any,
+                            tine_engine::TrashIf::Any,
                         );
                     }
                     apply_published(&store, tx)

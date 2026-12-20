@@ -36,7 +36,7 @@
 # parameter: it needs a directory and starts the watcher, writer and checkpoint that a page list
 # has no use for; the view's questions are the existing WholeGraph ones. Used by exports (no
 # temporary build graph and no re-read config).
-## Lifecycle (ceiling: 34)
+## Lifecycle (ceiling: 35)
 struct root_binding::BoundDirectory
 fn root_binding::BoundDirectory::new
 fn root_binding::BoundDirectory::root
@@ -78,7 +78,10 @@ struct store::Store
 struct store::GraphAccessInspection
 struct store::OpenOptions
 # og-surface step 1: surface the old scan never saw (H1, a file outside its hand list).
-fn link_identity::ensure_link_identity
+# finish-17a split: `ensure_link_identity` moved to `tine-engine`; `NAME` and `decode` are
+# public so the engine shares the one identity file name and decoder with the store.
+const link_identity::NAME
+fn link_identity::decode
 fn link_identity::Store::read_link_identity_at
 enum link_identity::LinkProbe
 struct link_identity::LinkInspection
@@ -296,106 +299,13 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 150)
-# finish-17a (75 -> 150): the write engine becomes its own crate (`tine-engine`),
-# so what it asks the store must be public through `write_door` and the narrowed
-# host seam; today it reaches the same store internals without asking. After the
-# split the engine's 81 public items leave `tine-store`, returning the store
-# surface near its starting size. `tests/write_door_guard.rs` fences `write_door`
-# to the engine as its one caller. No new concept is added.
-# The three existing write verbs share one trait so the engine names no host
-# above it. The trait adds no operation.
-trait transaction::WriteEngine
-# GS-FIX: commit cannot validate a mixed host/non-page pull without writing.
-# validate runs its read-only preflight before the first host publication;
-# commit still repeats the checks under its own locks at publication time.
-fn transaction::OneChange::validate
-enum transaction::Content
+## Transaction steps (ceiling: 100)
+# finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
+# left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
+# vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
+# by `crates/tine-engine/tests/write_door_guard.rs`). No new concept is added.
 enum page_save::Refusal
-enum transaction::StepResult
-enum transaction::TxOutcome
 enum page_save::Why
-# og-surface: trash and orphan-asset trash are one step with a condition.
-enum transaction::TrashIf
-enum transaction::TitleRebind
-enum transaction::RewriteEffect
-# Card hIIbC8 (39 -> 40): a rename's moved page carried its reference proposal
-# to preflight only through a second walk. Not a sibling method (rule 3): the
-# existing `PagePlan::move_file` keeps its one door and its `renames` parameter
-# widens to this type (`Option<&RenameMap>` converts), adding the planner's
-# already-made proposal. `rewrite_refs_prepared` cannot carry it: a Rewrite step
-# on the moved file refuses as RepeatedFile and breaks the move's crash order.
-enum transaction::MoveRewrite
-field transaction::Rollback.kept_external
-field transaction::Rollback.undo_failed
-fn transaction::Store::transaction
-fn transaction::OneChange::commit
-# DESIGN §3.1c C1/C5: no existing step plans without publishing; commit publishes.
-# Replaces Store::page_bytes with commit's full preflight and staged effects.
-fn transaction::PagePlan::plan
-fn transaction::Transaction::create
-fn transaction::Transaction::create_unique
-# Read-only revision dependency for a later step; avoids mutating sidecars to force a guard.
-fn transaction::Transaction::expect
-# A-W1 (B2): a rename commits only in the view and config it was planned in.
-# `expect` guards one file's revision; a planning context is the whole
-# graph's revision plus the config the plan read, which no file revision names.
-fn transaction::Transaction::expect_view
-fn transaction::Transaction::move_file
-fn transaction::Transaction::replace
-# GH #623: the rename planner asks the transaction whether a reference rewrite
-# changes a file; the transaction keeps the result for preflight. One door for a
-# moved page's title rebind too (og-surface row 6).
-fn transaction::PagePlan::rewrite_refs
-# R5/RO: reuse caller-computed pure referrer text; stage still checks exact bytes/format.
-fn transaction::PagePlan::rewrite_refs_prepared
-fn transaction::PagePlan::save_page
-# host-only-writer P3 W8 (28 -> 29): a VCS-marker resolution run as a host operation
-# must stage the marker bytes' conflict-trash copy before the operation, with no
-# transaction to commit. `Transaction::trash` moves an existing file (removing it);
-# no item writes a given byte copy into the conflict trash and keeps the source, and
-# a mode parameter on `trash` would give one step two opposite effects.
-fn transaction::Store::stage_marker_copy
-fn transaction::Transaction::trash
-struct transaction::RenameMap
-struct transaction::Rollback
-struct transaction::Transaction
-# A separate type makes commit and validate available after exactly one file step.
-struct transaction::OneChange
-# S4 / Q-B(ii): the page builder has no public commit; the non-page
-# builder cannot name page saves or rewrites and checks dynamic file targets.
-struct transaction::PagePlan
-fn transaction::Store::page_plan
-fn transaction::PagePlan::create
-fn transaction::PagePlan::move_file
-fn transaction::PagePlan::trash
-fn transaction::PagePlan::expect_view
-# ADR 0078 §4 (git pull, s3.7): a pulled page lands as the upstream blob's exact
-# bytes over the H bytes it was planned from. `create` is no-replace by contract,
-# `save_page` serializes a PageDto (not the blob's bytes), and `Transaction::replace`
-# refuses pages; a mode on `create` would give one step two guards.
-fn transaction::PagePlan::replace_page_bytes
-# CM step 2 P2/P3 (40 -> 53): a rename's or merge's every changed file is
-# checked on its final bytes against the conceptual model before any write
-# (R-RENAME-CHECK). No existing step carries the rename the model checks
-# against: `rewrite_refs_prepared` carries pure text and `move_file` a
-# reference proposal, neither the plan, the file's old page name nor the
-# writer's reading. One `check` attaches to the step already queued for the
-# file (rewrite, move or survivor save) instead of widening three doors' parameters;
-# the plan and the per-step check are plain carriers graph-features builds,
-# and `Guarantee` names the promise in the `ModelCheck` refusal.
-fn transaction::PagePlan::check
-struct transaction::CheckPlan
-field transaction::CheckPlan.old
-field transaction::CheckPlan.destination
-field transaction::CheckPlan.days
-field transaction::CheckPlan.names
-struct transaction::RenameCheck
-field transaction::RenameCheck.plan
-field transaction::RenameCheck.page
-field transaction::RenameCheck.fixed
-field transaction::RenameCheck.observed
-field transaction::RenameCheck.source
 enum page_save::Guarantee
 # Write door surface for the write engine (fenced by tests/write_door_guard.rs).
 const model::TRASH_REL
@@ -478,10 +388,8 @@ struct write_door::Door
 fn io_error::store_error
 fn io_error::load_error
 fn io_error::config_unreadable
-fn io_error::tx_error
 fn io_error::why_error
 fn io_error::after_partial
-fn io_error::commit_retry
 enum io_error::IncompleteTransaction
 enum io_error::RealizationError
 struct io_error::ConfigUnreadable
@@ -713,33 +621,13 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 92)
+## Page host (ceiling: 65)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
-# D-20261219-HMU). This section budgets the narrow store-to-host seam (host_seam::HostStore,
-# Writing, BoundDirectory write targets, Stamp, HostOp carriers, flat recycle trash helpers,
-# and FeatureRefusal). Ceiling dropped 101 -> 92 with zero re-exports left in tine-store.
+# D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
+# (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
+# (host_seam::HostStore, Writing, BoundDirectory write targets, Stamp, flat recycle trash helpers,
+# and FeatureRefusal).
 enum store::PageRefusal
-enum transaction::Input
-struct transaction::HostOp
-field transaction::HostOp.unsent
-field transaction::HostOp.separate_case_entries
-field transaction::HostOp.pages
-field transaction::HostOp.journal_create
-field transaction::HostOp.moves
-field transaction::HostOp.publications
-field transaction::HostOp.policy
-field transaction::HostOp.kinds
-field transaction::HostOp.saved
-fn transaction::HostOp::advance_view
-fn transaction::HostOp::creation_check
-fn transaction::HostOp::retain_creation_checks
-fn transaction::HostOp::view
-struct transaction::Saved
-field transaction::Saved.name
-field transaction::Saved.kind
-field transaction::Saved.document
-enum transaction::Expected
-enum transaction::Effect
 struct host_seam::HostStore
 struct host_seam::HostView
 fn host_seam::Store::host_seam
@@ -760,9 +648,6 @@ fn model::HostStore::note_page
 fn model::HostStore::page_dto_for_bytes
 fn store::HostStore::try_writing
 fn store::HostStore::writing
-fn transaction::check_admission
-fn transaction::check_creating_owner
-fn transaction::serialize_host_input
 struct store::Writing
 struct store::NoSection
 fn store::NoSection::panic_if_poisoned
@@ -772,9 +657,6 @@ fn store::Writing::publish_retired
 fn store::Writing::rev
 fn model::Writing::hold_current
 fn model::Writing::hold_observed
-fn transaction::complete_case_moves
-fn transaction::respell_page
-fn transaction::retain_spelling_inputs
 fn watch::Writing::attach_forward
 fn watch::Writing::confirm_held
 fn watch::Writing::release
@@ -811,7 +693,7 @@ fn feature_refusal::unsaved_in_app
 fn feature_refusal::unsaved_page
 fn feature_refusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 28)
+## Re-exports (ceiling: 24)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -824,14 +706,9 @@ use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings
 use crate::edit_kind::EditKind
 use crate::model::{not_utf8,PARSE_INPUT_MAX_BYTES}
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
-# finish-17a (18 -> 28): re-exports on the write door (`write_door.rs`) and free functions replacing single-implementor traits.
-use crate::transaction::{check_admission,check_creating_owner,complete_case_moves,host_op::{EffectasHostEffect,ExpectedasHostExpected,HostOp,Input,SavedasHostSaved},respell_page,retain_spelling_inputs,serialize_host_input,CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
-use transaction::crate::write_door::{Guarantee,Refusal,Why}
-# CM step 2 P2/P3 (15 -> 16): the check's carriers live beside the check in
-# transaction/model_check.rs (size ratchet seam); the same items, re-exported by transaction.
-use transaction::model_check::{CheckPlan,RenameCheck}
-use transaction::move_file::{complete_case_moves,respell_page,retain_spelling_inputs}
-use transaction::preflight::{check_admission,check_creating_owner,serialize_host_input}
+# finish-17a split (28 -> 24): transaction re-exports moved to `tine-engine`; `Guarantee`,
+# `Refusal`, `Why` stay re-exported from `page_save`.
+use crate::page_save::{Guarantee,Refusal,Why}
 use write_door::crate::launch_diag::SaveTiming
 use write_door::crate::model::unchanged_save::unchanged_save
 use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new,atomic_write,atomic_write_new,is_trash_rel,move_file_noreplace,read_parse_bytes_observed,remove_graph_dir,remove_graph_file,replace_if,trash_file,trash_stamp,validate_parse_bytes_for_path,Withdrawal,TRASH_REL,}

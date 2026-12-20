@@ -83,6 +83,24 @@ impl<'a> Writing<'a> {
     }
 }
 
+/// Whether `rel` names a path strictly below the graph root (never `""`, `"."`,
+/// `"./"`, `"a/.."`, or an absolute path).
+fn rel_below_root(rel: &str) -> bool {
+    let mut depth = 0usize;
+    for component in std::path::Path::new(rel).components() {
+        match component {
+            std::path::Component::Normal(_) => depth += 1,
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => match depth.checked_sub(1) {
+                Some(d) => depth = d,
+                None => return false,
+            },
+            _ => return false,
+        }
+    }
+    depth > 0
+}
+
 impl<'a> Door<'a> {
     /// The file that is the journal page of `day`, or where it would be made.
     pub fn day_owner(self, day: tine_names::Day) -> Result<DayPath, crate::StoreError> {
@@ -124,11 +142,11 @@ impl<'a> Door<'a> {
     }
 
     /// Where the graph-relative name `rel` is, spelled from the root the
-    /// store opened. A name to read, not a target; `rel` must be non-empty.
+    /// store opened. A name to read, not a target; `rel` must lie strictly below the root.
     pub fn path(self, rel: &str) -> PathBuf {
         assert!(
-            !rel.is_empty(),
-            "Door::path requires a non-empty relative path"
+            rel_below_root(rel),
+            "Door::path requires a relative path below the graph root"
         );
         self.0.graph.root.join(rel)
     }
@@ -177,7 +195,14 @@ impl<'a> Door<'a> {
     }
 
     /// May `rel`, one of Tine's own folders or recovery entries, be written?
+    /// Refuses empty/current-dir paths that would hand out the graph root itself.
     pub fn own_target(self, rel: &str) -> io::Result<WriteTarget> {
+        if !rel_below_root(rel) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "own_target requires a path below the graph root",
+            ));
+        }
         (self.0.graph).ensure_write_target(&self.0.graph.root.join(rel))
     }
 

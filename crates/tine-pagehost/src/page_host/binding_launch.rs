@@ -54,7 +54,7 @@ impl PageHost {
         // finishes first, so a recovered draft resolves its page's spelling.
         {
             let writing = seam.writing(true);
-            tine_store::complete_case_moves(&writing);
+            tine_engine::complete_case_moves(&writing);
         }
         let (bound, storage_diag) = seam.launch_parts();
         let owned = *drafts == DraftOwnership::Owned;

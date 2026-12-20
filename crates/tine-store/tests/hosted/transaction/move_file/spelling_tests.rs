@@ -107,7 +107,7 @@ fn recovering_a_literal_backslash_name_leaves_the_nested_journal_alone() {
     }
 
     let page = PageId::from(nested);
-    use tine_store::transaction::WriteEngine as _;
+    use tine_engine::transaction::WriteEngine as _;
     let mut save = store.page_plan(Some(tine_store::EditKind::ReplacePage));
     save.replace_page_bytes(
         &page,

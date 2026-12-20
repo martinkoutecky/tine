@@ -7,12 +7,10 @@ use std::time::Duration;
 
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::transaction::WriteEngine;
+use tine_engine::{Content, RenameMap, RewriteEffect, StepResult, TitleRebind, TxOutcome};
 use tine_names::{FileId, PageId, PageKind};
-use tine_store::transaction::WriteEngine;
-use tine_store::{
-    Area, Content, FileRev, OpenOptions, Refusal, RenameMap, RewriteEffect, SaveBase, StepResult,
-    Store, TitleRebind, TxOutcome, WatchMode, Why,
-};
+use tine_store::{Area, FileRev, OpenOptions, Refusal, SaveBase, Store, WatchMode, Why};
 
 struct Fixture {
     root: PathBuf,
@@ -113,7 +111,7 @@ fn committed(outcome: TxOutcome) -> Vec<StepResult> {
     }
 }
 
-fn refused(outcome: TxOutcome) -> (Why, tine_store::Rollback) {
+fn refused(outcome: TxOutcome) -> (Why, tine_engine::Rollback) {
     match outcome {
         TxOutcome::NotCommitted { why, rollback, .. } => (why, rollback),
         other => panic!("expected refusal: {other:?}"),
@@ -175,7 +173,7 @@ fn guarded_trash_recovers_bytes_from_the_configured_directory_bucket() {
         let tx = f
             .store
             .transaction(None)
-            .trash(&file, f.rev(&file), tine_store::TrashIf::Any);
+            .trash(&file, f.rev(&file), tine_engine::TrashIf::Any);
         let steps = committed(tx.commit());
         let [StepResult::Trashed { trashed, .. }] = steps.as_slice() else {
             panic!("{directory:?}: {steps:?}");
@@ -269,7 +267,7 @@ fn l9_all_transaction_entry_paths_refuse_a_detached_graph() {
                     None
                 }
                 "trash" => {
-                    plan.trash(&page, rev, tine_store::TrashIf::Any);
+                    plan.trash(&page, rev, tine_engine::TrashIf::Any);
                     None
                 }
                 "asset" => Some(tx.create(
@@ -332,7 +330,8 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
         conserved, fresh, seeds, transaction_recovery, Graph,
     };
     use std::collections::BTreeMap;
-    use tine_store::{EditKind, FaultPoint, TrashIf};
+    use tine_engine::TrashIf;
+    use tine_store::{EditKind, FaultPoint};
     let _guard = crate::test_transactions::integration_lock();
     let mut cases = 0;
     let mut undo_races = 0;
@@ -639,7 +638,7 @@ fn trash_race_moves_the_external_bytes_back() {
     let change = f
         .store
         .transaction(None)
-        .trash(&file, f.rev(&file), tine_store::TrashIf::Any);
+        .trash(&file, f.rev(&file), tine_engine::TrashIf::Any);
     let path = f.root.join("assets/a.bin");
     // Trash creates its bucket between the revision check and the move.
     tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
@@ -780,7 +779,7 @@ fn step_successes_and_noop() {
     let tx = f
         .store
         .transaction(None)
-        .trash(&delete, f.rev(&delete), tine_store::TrashIf::Any);
+        .trash(&delete, f.rev(&delete), tine_engine::TrashIf::Any);
     match &committed(tx.commit())[0] {
         StepResult::Trashed { trashed, .. } => {
             assert!(trashed.as_str().starts_with("logseq/.recycle/"));
@@ -887,7 +886,7 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
     let tx = f
         .store
         .transaction(Some(tine_store::EditKind::ReplacePage))
-        .trash(&config, f.rev(&config), tine_store::TrashIf::Any);
+        .trash(&config, f.rev(&config), tine_engine::TrashIf::Any);
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
@@ -900,7 +899,7 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         Why::Refused(Refusal::RepeatedFile(_))
     ));
     let mut plan = f.store.page_plan(Some(tine_store::EditKind::ReplacePage));
-    tine_store::test_host_probes::plan_create_unique(
+    tine_engine::test_host_probes::plan_create_unique(
         &mut plan,
         Area::Pages,
         "y",
@@ -1033,7 +1032,7 @@ fn raw_page_create_refuses_hostile_input() {
     let tx = f
         .store
         .transaction(None)
-        .trash(&source, rev, tine_store::TrashIf::Any);
+        .trash(&source, rev, tine_engine::TrashIf::Any);
     committed(tx.commit());
     assert!(f.bytes("assets/deep.txt").is_none());
     assert_eq!(f.bytes("pages/Deep.md"), Some(hostile.into_bytes()));
@@ -1086,7 +1085,7 @@ fn stage_one_conflicts_for_guarded_steps() {
     let tx = f
         .store
         .transaction(Some(tine_store::EditKind::ReplacePage))
-        .trash(&x, stale, tine_store::TrashIf::Any);
+        .trash(&x, stale, tine_engine::TrashIf::Any);
     assert!(matches!(refused(tx.commit()).0, Why::Conflict { .. }));
     assert_eq!(f.bytes("pages/A.md").unwrap(), b"- a\n");
     assert_eq!(f.bytes("assets/x.bin").unwrap(), b"x");
@@ -1145,7 +1144,7 @@ fn create_unique_refuses_an_indexed_page_twin() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let f = Fixture::with_watch(WatchMode::Poll, &[("pages/Twin.md", b"- existing\n")]);
     let mut tx = f.store.page_plan(Some(tine_store::EditKind::ReplacePage));
-    tine_store::test_host_probes::plan_create_unique(
+    tine_engine::test_host_probes::plan_create_unique(
         &mut tx,
         Area::Pages,
         "twin",
@@ -1382,7 +1381,7 @@ mod faults {
                     Some(&RenameMap(vec![("A".into(), "Z".into())])),
                 ),
                 5 => tx.move_file(&b, f.rev(&b), &f.id(Area::Assets, "Moved.md"), None),
-                _ => tx.trash(&x, f.rev(&x), tine_store::TrashIf::Any),
+                _ => tx.trash(&x, f.rev(&x), tine_engine::TrashIf::Any),
             };
             f.store.inject_fault(FaultPoint::MidStepIo);
             let (why, rollback) = refused(tx.commit());
@@ -1509,7 +1508,7 @@ mod rename_faults {
     /// file, not bytes, so it compares through `..._if_matching_file`. These
     /// bytes have the same length as `UndoLiveWrite`'s, so only their content
     /// tells the two writers apart.
-    fn failed_stream_create(f: &Fixture) -> tine_store::Rollback {
+    fn failed_stream_create(f: &Fixture) -> tine_engine::Rollback {
         let source = f.root.join("stream-source");
         fs::write(&source, b"internal during undo").unwrap();
         let tx = f
@@ -1610,7 +1609,7 @@ fn unique_asset_name_probe_never_reads_the_occupant() {
         ".mp4",
         Content::Bytes(b"small".to_vec()),
     );
-    let tine_store::TxOutcome::Committed { steps, .. } = tx.commit() else {
+    let tine_engine::TxOutcome::Committed { steps, .. } = tx.commit() else {
         panic!("asset create");
     };
     let saved = match &steps[0] {
@@ -1642,7 +1641,7 @@ fn trash_into_new_directories_syncs_every_created_entry() {
     let tx = f
         .store
         .transaction(None)
-        .trash(&clip, f.rev(&clip), tine_store::TrashIf::Any);
+        .trash(&clip, f.rev(&clip), tine_engine::TrashIf::Any);
     let steps = committed(tx.commit());
     let synced = tine_files::directory_durability::take_synced_directories();
     let StepResult::Trashed { trashed, .. } = &steps[0] else {

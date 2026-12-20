@@ -155,7 +155,7 @@ impl PageHost {
             // registration; other operations retain their entry-first policy.
             let sensitive_case_move = tine_names::file_kind::case_only(&src.file(), &dst.file())
                 && !target.2
-                && tine_store::check_admission(
+                && tine_engine::check_admission(
                     &self.store,
                     &dst.file(),
                     None,
@@ -486,7 +486,7 @@ pub(in crate::page_host) fn creation_refusal(
     creations
         .iter()
         .any(|(file, name, source)| {
-            tine_store::check_admission(store, file, name.as_deref(), source.as_ref(), false)
+            tine_engine::check_admission(store, file, name.as_deref(), source.as_ref(), false)
                 .is_err()
         })
         .then_some(ApplyRefusal::Changed)

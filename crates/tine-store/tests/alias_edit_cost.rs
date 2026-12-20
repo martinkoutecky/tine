@@ -6,10 +6,11 @@
 use std::fs;
 use std::time::Instant;
 use tine_base::cost_counters;
+use tine_engine::transaction::WriteEngine;
+use tine_engine::TrashIf;
 use tine_names::PageId;
 use tine_names::PageKind;
-use tine_store::transaction::WriteEngine;
-use tine_store::{Area, EditKind, SaveBase, Store, TrashIf};
+use tine_store::{Area, EditKind, SaveBase, Store};
 
 /// Every 20th page declares an alias, so the relation is neither empty nor
 /// a rounding error of the graph.

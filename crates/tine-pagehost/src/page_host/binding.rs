@@ -11,12 +11,10 @@ use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
 use std::path::Path;
 use tine_core::model::PageDto;
+use tine_engine::{HostEffect as Effect, HostExpected as Expected, HostOp, Input, WriteEngine};
 use tine_names::{FileId, PageId};
 use tine_store::host_seam::Stamp;
-use tine_store::{
-    EditKind, FileRev, HostEffect as Effect, HostExpected as Expected, HostOp, Input, PageRefusal,
-    Store, Why, WriteEngine,
-};
+use tine_store::{EditKind, FileRev, PageRefusal, Store, Why};
 use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
@@ -1027,7 +1025,7 @@ impl PageHost {
             return Err(PageRefusal::NotAdmitted);
         };
         if !held && proposal.is_none() {
-            tine_store::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
+            tine_engine::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
         }
         self.try_register(&key, &spelling)
             .ok_or(PageRefusal::NotAdmitted)?;
@@ -1138,7 +1136,7 @@ impl PageHost {
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
         let old = source.and_then(|text| text.as_deref());
-        let (bytes, document) = tine_store::serialize_host_input(&self.store, &file, dto, old)?;
+        let (bytes, document) = tine_engine::serialize_host_input(&self.store, &file, dto, old)?;
         let bytes: Text = Some(Arc::from(bytes));
         let handoff = Handoff {
             session,

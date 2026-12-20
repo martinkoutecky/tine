@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
+use tine_engine::transaction::WriteEngine;
 use tine_names::PageKind;
-use tine_store::transaction::WriteEngine;
 
 #[cfg(unix)]
 use tine_store::LoadError;
@@ -353,7 +353,7 @@ fn own_commit_publishes_once_without_external_echo() {
     let mut tx = graph
         .store
         .page_plan(Some(tine_store::EditKind::ReplacePage));
-    tx.create(&id, tine_store::Content::Bytes(b"- own\n".to_vec()));
+    tx.create(&id, tine_engine::Content::Bytes(b"- own\n".to_vec()));
     let op = tx.plan().unwrap();
     crate::test_host_writer::HostWriter::start(&graph.store)
         .apply(op)
@@ -381,11 +381,11 @@ fn own_config_commit_reloads_format_and_sets_config_changed() {
     let id = graph.store.file_id(Area::Meta, "config.edn").unwrap();
     let tx = graph.store.transaction(None).create(
         &id,
-        tine_store::Content::Bytes(b"{:preferred-format :org}\n".to_vec()),
+        tine_engine::Content::Bytes(b"{:preferred-format :org}\n".to_vec()),
     );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     let change = graph.subscription.recv().unwrap();
     assert_eq!(change.origin, Origin::Own);

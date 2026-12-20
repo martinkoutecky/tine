@@ -3,10 +3,11 @@
 //! editor's save.
 
 use std::io;
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
+use tine_engine::Content;
 use tine_names::FileId;
-use tine_store::{Area, Content, FileRev, Store, StoreError};
+use tine_store::{Area, FileRev, Store, StoreError};
 
 use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::store_error;
@@ -50,7 +51,7 @@ pub fn save_graph_stylesheet(
         None => tx.create(&id, Content::Bytes(text.into_bytes())),
     };
     match tx.commit() {
-        tine_store::TxOutcome::Committed { .. } => Ok(next),
+        tine_engine::TxOutcome::Committed { .. } => Ok(next),
         _ => Err(io::Error::other("CSS save refused: the file changed or could not be written. Reload the disk version before retrying.")),
     }
 }

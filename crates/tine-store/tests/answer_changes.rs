@@ -1,8 +1,8 @@
 //! I-12/I-25: every publisher uses the same bounded native answer signal.
 use serde_json::{json, Value};
 use std::fs;
+use tine_engine::transaction::WriteEngine;
 use tine_names::PageId;
-use tine_store::transaction::WriteEngine;
 use tine_store::{Area, EditKind, SaveBase, Store};
 const ONE: &str = "00000000-0000-4000-8000-000000000001";
 const TWO: &str = "00000000-0000-4000-8000-000000000002";
@@ -15,7 +15,7 @@ fn fixture() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     (dir, std::sync::Arc::new(store))
 }
 /// One operation through the page host, the published change as a value.
-fn apply_published(store: &std::sync::Arc<Store>, tx: tine_store::PagePlan<'_>) -> Value {
+fn apply_published(store: &std::sync::Arc<Store>, tx: tine_engine::PagePlan<'_>) -> Value {
     let sub = store.subscribe();
     let op = tx.plan().expect("planned");
     crate::test_host_writer::HostWriter::for_store(store)
@@ -151,7 +151,7 @@ fn create_delete_and_rename_publish_both_answers() {
     tx.trash(
         &renamed,
         store.page(&PageId::from(renamed.as_str())).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     let deleted = apply_published(&store, tx);
     precise(&deleted, &["renamed"]);

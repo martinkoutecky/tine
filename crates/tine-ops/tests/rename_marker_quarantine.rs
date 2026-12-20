@@ -4,10 +4,11 @@
 //! reference) refuses the rename before any write (model r6 O4; r3 #13).
 use std::fs;
 use std::path::PathBuf;
+use tine_engine::WriteEngine;
+use tine_engine::{RenameMap, TitleRebind};
 use tine_names::PageId;
 use tine_ops::pages::{self, RenameOutcome};
-use tine_store::WriteEngine;
-use tine_store::{RenameMap, Store, TitleRebind};
+use tine_store::Store;
 
 fn hosted<T>(
     store: &std::sync::Arc<tine_store::Store>,

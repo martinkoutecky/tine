@@ -58,7 +58,7 @@ pub struct HostOp {
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external
     /// editor changed a page or `config.edn` since the plan). In memory only.
-    pub(crate) view: crate::host_seam::HostView,
+    pub(crate) view: tine_store::host_seam::HostView,
     /// What the planner knows of each page it serialized (`PagePlan::plan`
     /// of a `save_page` step), in `pages` order. The host never reads it:
     /// a writer that checks what its bytes mean takes it before `apply`
@@ -69,7 +69,7 @@ pub struct HostOp {
 
 impl HostOp {
     /// Snapshot of the view and effective config that planned this operation.
-    pub fn view(&self) -> crate::host_seam::HostView {
+    pub fn view(&self) -> tine_store::host_seam::HostView {
         self.view.clone()
     }
 

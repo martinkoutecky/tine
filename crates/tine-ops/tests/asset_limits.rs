@@ -1,10 +1,11 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
+use tine_engine::Content;
 use tine_ops::assets::{
     self, AssetAccessError, ASSET_INGRESS_MAX_BYTES, MAX_PHOTO_BYTES, MAX_RECORDING_BYTES,
 };
-use tine_store::{Content, Store, StoreError};
+use tine_store::{Store, StoreError};
 
 fn boundary_file(path: &Path, len: u64) -> File {
     let mut file = OpenOptions::new()

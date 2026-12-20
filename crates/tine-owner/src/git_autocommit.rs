@@ -68,7 +68,7 @@ pub trait WorkerBinding: Send + Sync {
     /// host runs.
     fn apply_on_host(
         &self,
-        op: tine_store::HostOp,
+        op: tine_engine::HostOp,
     ) -> Result<Result<(), tine_pagehost::ApplyRefusal>, String>;
 }
 

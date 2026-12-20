@@ -6,10 +6,10 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tine_engine::transaction::WriteEngine;
 use tine_names::PageId;
 use tine_names::PageKind;
 use tine_names::Row as InventoryEntry;
-use tine_store::transaction::WriteEngine;
 use tine_store::{EditKind, InventoryScope, SaveBase, Store};
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
@@ -417,7 +417,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
     tx.trash(
         &journal.file(),
         store.page(&journal).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     apply_plan(&store, tx);
     check(&store, "X 2026_22_10", false);
@@ -1092,7 +1092,7 @@ fn a_page_created_or_renamed_still_refetches() {
     store.close();
 }
 
-fn apply_plan(store: &Arc<Store>, tx: tine_store::transaction::PagePlan<'_>) {
+fn apply_plan(store: &Arc<Store>, tx: tine_engine::transaction::PagePlan<'_>) {
     crate::test_host_writer::HostWriter::for_store(store)
         .apply(tx.plan().expect("planned"))
         .expect("applied");
@@ -1124,7 +1124,7 @@ fn the_table_stays_fresh_when_pages_leave_move_or_turn_unreadable() {
     tx.trash(
         &a.file(),
         store.page(&a).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     apply_plan(&store, tx);
     assert!(!names(&store).contains(&"Only A".to_owned()));
@@ -1895,7 +1895,7 @@ fn slash_day_parents_follow_the_displayed_title_and_month_rename() {
     tx.trash(
         &month.file(),
         store.page(&month).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     apply_plan(&store, tx);
     let view = store.whole_graph().unwrap();

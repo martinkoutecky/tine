@@ -5,17 +5,19 @@
 //! graph path, name encoding, or transaction details.
 
 use std::io;
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
+use tine_engine::{Content, Input, TxOutcome};
 use tine_guide::{
     guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
     GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
 };
 use tine_pagehost::PageHost;
-use tine_store::{Area, Content, Input, OpenError, Store, TxOutcome, Why};
+use tine_store::{Area, OpenError, Store, Why};
 
-use tine_store::io_error::{load_error, store_error, tx_error, why_error};
+use tine_engine::io_error::tx_error;
+use tine_store::io_error::{load_error, store_error, why_error};
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -64,7 +66,7 @@ pub fn create_demo_graph(
 
 /// An asset Guide file: no page (`Store::as_page`), so its own guarded
 /// transaction with no host fence. `false` when it already exists.
-fn create_asset_if_absent(tx: tine_store::OneChange<'_>) -> io::Result<bool> {
+fn create_asset_if_absent(tx: tine_engine::OneChange<'_>) -> io::Result<bool> {
     let outcome = tx.commit();
     match &outcome {
         TxOutcome::Committed { .. } => Ok(true),

@@ -65,11 +65,11 @@ fn all_production_refusals_have_scenarios() {
     // of `transaction.rs` must stay counted, or splitting the file would silently
     // empty the table.
     let mut transaction =
-        fs::read_to_string(root.join("crates/tine-store/src/transaction.rs")).unwrap();
+        fs::read_to_string(root.join("crates/tine-engine/src/transaction.rs")).unwrap();
     transaction.push('\n');
     transaction
         .push_str(&fs::read_to_string(root.join("crates/tine-store/src/page_save.rs")).unwrap());
-    let mut children: Vec<_> = fs::read_dir(root.join("crates/tine-store/src/transaction"))
+    let mut children: Vec<_> = fs::read_dir(root.join("crates/tine-engine/src/transaction"))
         .map(|dir| dir.map(|entry| entry.unwrap().path()).collect())
         .unwrap_or_default();
     children.sort();

@@ -1,9 +1,9 @@
 use crate::owner::GIT;
 use std::fs;
 use std::path::Path;
+use tine_engine::WriteEngine;
 use tine_owner::git_autocommit::{commit_now, test_hooks, GitSettings, Outcome, Policy, MESSAGE};
 use tine_owner::git_ignore_setup::prepare_git_ignore;
-use tine_store::WriteEngine;
 
 #[path = "../../../crates/tine-owner/src/git_autocommit_tests/fixture.rs"]
 mod fixtures;
@@ -290,8 +290,9 @@ fn ignore_setup_does_not_write_without_durable_attempt_memory() {
 
 #[test]
 fn root_gitignore_keeps_the_non_page_revision_and_target_guards() {
+    use tine_engine::{Content, TxOutcome};
     use tine_names::FileId;
-    use tine_store::{Content, TxOutcome, Why};
+    use tine_store::Why;
     let f = fixture(&[("pages/a.md", "- a\n")]);
     let store = tine_store::Store::open(&f.work, Default::default())
         .unwrap()

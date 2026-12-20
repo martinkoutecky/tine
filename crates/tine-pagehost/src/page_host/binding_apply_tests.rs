@@ -2,8 +2,8 @@
 //! DESIGN §3.1), against a real Store.
 use super::super::apply::ApplyRefusal;
 use super::*;
+use tine_engine::{HostEffect as Effect, HostExpected as Expected, HostOp};
 use tine_names::PageKind;
-use tine_store::{HostEffect as Effect, HostExpected as Expected, HostOp};
 
 #[test]
 fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() {
@@ -218,7 +218,7 @@ fn page_operation_failures_retain_input_and_fresh_indexes_through_relaunch() {
             "create" => {
                 plan.create(
                     &destination.file(),
-                    tine_store::Content::Bytes(b"- created [[Shared]]\n".to_vec()),
+                    tine_engine::Content::Bytes(b"- created [[Shared]]\n".to_vec()),
                 );
             }
             "replace" => {
@@ -228,7 +228,7 @@ fn page_operation_failures_retain_input_and_fresh_indexes_through_relaunch() {
                 plan.move_file(&source.file(), rev, &destination.file(), None);
             }
             "delete" => {
-                plan.trash(&source.file(), rev, tine_store::TrashIf::Any);
+                plan.trash(&source.file(), rev, tine_engine::TrashIf::Any);
             }
             _ => unreachable!(),
         }
@@ -381,7 +381,7 @@ fn a_window_save_back_to_h_does_not_erase_the_publication_receipt() {
 }
 
 fn op(pages: Vec<(&str, Effect, Expected)>, policy: Input) -> HostOp {
-    tine_store::test_host_probes::host_op(
+    tine_engine::test_host_probes::host_op(
         pages
             .into_iter()
             .map(|(page, effect, expected)| (PageId::from(page), effect, expected))
@@ -1508,7 +1508,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
             moving
                 .moves
                 .push((PageId::from(to.clone()), PageId::from(from.clone())));
-            tine_store::test_host_probes::push_creation_check(
+            tine_engine::test_host_probes::push_creation_check(
                 &mut moving,
                 PageId::from(to.clone()),
                 None,

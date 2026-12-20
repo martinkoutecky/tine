@@ -1,9 +1,9 @@
 //! Typed context for a merge refusal, and the ordinary unchanged save used by
 //! the interface's explicit save-then-rename helper (D-20261116-P3H).
 use super::*;
+use tine_engine::WriteEngine;
 use tine_store::io_error::{store_error, MergeRefused};
 use tine_store::parsed_text::text_file;
-use tine_store::WriteEngine;
 
 /// Pre-write refusals shared by name renames and physical file merges.
 /// The file context and legal next step survive both window and CLI boundaries;

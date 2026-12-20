@@ -239,8 +239,8 @@ fn gh543_r1_save_racing_append_or_truncation_remains_a_conflict() {
 #[test]
 fn focus_observation_retries_an_intervening_save_and_keeps_external_changes() {
     let _integration = crate::integration_lock();
+    use tine_engine::transaction::WriteEngine as _;
     use tine_store::test_host_probes as probes;
-    use tine_store::transaction::WriteEngine as _;
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("pages")).unwrap();
     fs::create_dir_all(dir.path().join("journals")).unwrap();
@@ -311,7 +311,7 @@ fn focus_observation_retries_an_intervening_save_and_keeps_external_changes() {
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     // Include changes delivered after the stale directory observation.
     fs::write(dir.path().join("pages/New.md"), "- late external\n").unwrap();

@@ -5152,6 +5152,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-files",
  "tine-graph-features",
  "tine-guide",
@@ -5236,6 +5237,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tine-engine"
+version = "0.10.0-beta.3"
+dependencies = [
+ "same-file",
+ "tempfile",
+ "tine-base",
+ "tine-config",
+ "tine-core",
+ "tine-files",
+ "tine-names",
+ "tine-pagehost",
+ "tine-store",
+ "tine-text",
+ "uuid",
+]
+
+[[package]]
 name = "tine-files"
 version = "0.10.0-beta.3"
 dependencies = [
@@ -5262,6 +5280,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-files",
  "tine-graph-features",
  "tine-guide",
@@ -5365,6 +5384,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-guide",
  "tine-names",
  "tine-ops",
@@ -5409,6 +5429,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-files",
  "tine-graph-features",
  "tine-interface",
@@ -5443,6 +5464,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-files",
  "tine-names",
  "tine-pagehost",
@@ -5530,6 +5552,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-engine",
  "tine-files",
  "tine-graph-features",
  "tine-interface",
@@ -5558,6 +5581,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tine-core",
+ "tine-engine",
  "tine-names",
  "tine-pagehost",
  "tine-store",

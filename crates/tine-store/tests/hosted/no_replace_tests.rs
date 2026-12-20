@@ -6,9 +6,10 @@
 use std::fs;
 use tine_base::format::Format;
 use tine_core::model::PageDto;
+use tine_engine::transaction::WriteEngine;
+use tine_engine::TxOutcome;
 use tine_files::no_replace::REFUSE_NOREPLACE_FLAG;
-use tine_store::transaction::WriteEngine;
-use tine_store::{Area, EditKind, SaveBase, Store, TxOutcome};
+use tine_store::{Area, EditKind, SaveBase, Store};
 
 struct Refused;
 impl Refused {
@@ -135,7 +136,7 @@ fn gh538_asset_create_and_move_work_where_the_flag_is_refused() {
     let created = store.file_id(Area::Assets, "New.txt").unwrap();
     let tx = store
         .transaction(None)
-        .create(&created, tine_store::Content::Bytes(b"created".to_vec()));
+        .create(&created, tine_engine::Content::Bytes(b"created".to_vec()));
     assert!(
         matches!(tx.commit(), TxOutcome::Committed { .. }),
         "GH #538: creation must succeed on flag-refusing storage"

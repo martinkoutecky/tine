@@ -6,10 +6,10 @@
 use crate::{ApplyRefusal, PageHost};
 use std::borrow::Cow;
 use std::io;
+use tine_engine::{HostOp, Input};
 use tine_names::PageId;
 use tine_store::feature_refusal::{busy, capitalized, feature_refusal, FeatureRefusal};
 use tine_store::io_error::{why_error, CheckRefused, MergeRefused, RealizationError};
-use tine_store::{HostOp, Input};
 
 /// A complete attempt, including rediscovery of participants before any flush.
 /// Only the outer budget consumes a change of scope. An inner host retry keeps
@@ -63,8 +63,8 @@ impl Attempt {
     }
 
     /// Commit exactly one non-page change. Only a clean conflict can retry.
-    pub fn commit(&self, tx: tine_store::OneChange<'_>) -> io::Result<()> {
-        self.check(true, tine_store::io_error::commit_retry(tx.commit())?)
+    pub fn commit(&self, tx: tine_engine::OneChange<'_>) -> io::Result<()> {
+        self.check(true, tine_engine::io_error::commit_retry(tx.commit())?)
     }
 }
 
@@ -121,7 +121,7 @@ pub fn pages<'a>(
 
 /// Preflight conflicts consume the same bounded retry as admission's Changed.
 /// Other Why values keep the refusal mapping of a non-page transaction.
-pub fn plan(tx: tine_store::PagePlan<'_>) -> io::Result<HostOp> {
+pub fn plan(tx: tine_engine::PagePlan<'_>) -> io::Result<HostOp> {
     tx.plan().map_err(|why| match why {
         tine_store::Why::Conflict { .. } => {
             io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Replan)
@@ -481,8 +481,8 @@ mod tests {
 
     #[test]
     fn attempt_commit_retries_staged_non_page_conflict_and_exhausts_cleanly() {
+        use tine_engine::WriteEngine;
         use tine_store::io_error::ATTEMPTS;
-        use tine_store::WriteEngine;
 
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("graph");
@@ -536,8 +536,8 @@ mod tests {
     #[test]
     fn inner_operation_exhaustion_does_not_restart_outer_attempt() {
         use std::sync::Arc;
+        use tine_engine::WriteEngine;
         use tine_store::io_error::ATTEMPTS;
-        use tine_store::WriteEngine;
 
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("graph");
@@ -568,7 +568,7 @@ mod tests {
                 || {
                     inner_plans += 1;
                     let mut tx = store.page_plan(Some(tine_store::EditKind::DeletePage));
-                    tx.trash(&id, stale.clone(), tine_store::TrashIf::Any);
+                    tx.trash(&id, stale.clone(), tine_engine::TrashIf::Any);
                     plan(tx).map(Some)
                 },
             )

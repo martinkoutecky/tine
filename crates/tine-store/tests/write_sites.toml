@@ -113,11 +113,11 @@ note = "Graph site retirement and invalid-stage isolation use the bound recovery
 mutations = ".rename=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "rename_spelling_replace"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
-test = "crates/tine-store/src/transaction/move_file.rs#a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-engine/src/transaction/move_file.rs#a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source"
 oracle = false
 note = "Takes a WriteTarget derived from the checked parent. publish_move checks source identity and requires the destination to be an unlisted same-file folded alias before the atomic rename and directory sync."
 mutations = "atomic_file::rename_replace=1"
@@ -126,7 +126,7 @@ mutations = "atomic_file::rename_replace=1"
 file = "crates/tine-owner/src/git_ignore_setup.rs"
 fn = "append_git_ignore"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/owner/git_settings_tests.rs#root_gitignore_keeps_the_non_page_revision_and_target_guards"
 oracle = false
 note = "D-20261026-GI, D-20261029-GT: fixed root .gitignore only (appends .syncthing.* and logseq/.tine-*, each once per device, in one write), through Store's non-page revision-guarded replace or no-replace create; no raw filesystem mutation or page write. Durable device-local attempt precedes the write; ordinary transaction crash scope applies."
@@ -136,7 +136,7 @@ mutations = ".commit=1, .create=1"
 file = "crates/tine-owner/src/git_pull.rs"
 fn = "plan_pages"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/owner/owner_tests/git_pull_tests.rs#q_git_pull_lands_a_fast_forward"
 oracle = false
 note = "ADR 0078 §4 rev 2 step 2 (s3.7): a pull's pages as one page-host operation planned from H's bytes (replace_page_bytes, no-replace create, trash), Input::Refuse; the host applies it through the audited save path. Renames go through plan_rename (move_file, the receiver's Write effect patched to U's validated bytes)."
@@ -146,7 +146,7 @@ mutations = ".create=1"
 file = "crates/tine-owner/src/git_pull.rs"
 fn = "plan_other"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/owner/owner_tests/git_pull_tests.rs#q_git_pull_lands_a_fast_forward"
 oracle = false
 note = "ADR 0078 §4 rev 2 step 3: plan one non-page pulled file per store transaction (revision-guarded replace from H's bytes, no-replace create, trash), validate before any host publication, then commit in apply; config.edn validates and reloads through the transaction's own config path."
@@ -156,7 +156,7 @@ mutations = ".create=1"
 file = "crates/tine-owner/src/git_pull.rs"
 fn = "apply_pull"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/owner/owner_tests/git_pull_tests.rs#q_git_pull_lands_a_fast_forward"
 oracle = false
 note = "ADR 0078 §4 rev 2 step 3 (SB1-GITSYNC census): commit each non-page transaction plan_other built and validated. The commit is the store's audited transaction path (base-revision guard, temp + fsync + rename, trash for deletions); a refusal after page publications is a late refusal that names partial progress. Index and ref moves are IndexLock::install and Repo::advance."
@@ -247,7 +247,7 @@ mutations = ".graph_sync=1"
 file = "crates/tine-ops/src/config.rs"
 fn = "update"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
@@ -257,7 +257,7 @@ mutations = ".create=1"
 file = "crates/tine-ops/src/custom_css.rs"
 fn = "ensure_custom_css"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
@@ -267,7 +267,7 @@ mutations = ".create=1"
 file = "crates/tine-ops/src/guide.rs"
 fn = "create_if_absent"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
@@ -277,7 +277,7 @@ mutations = ".create=2"
 file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "sidecar_steps"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
@@ -287,7 +287,7 @@ mutations = ".create=1"
 file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "write_pdf_area_image"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
@@ -614,10 +614,10 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = ".sync_all=1"
 
 [[site]]
-file = "crates/tine-store/src/link_identity.rs"
+file = "crates/tine-engine/src/link_identity.rs"
 fn = "ensure_link_identity"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "37-byte link UUID is created through the guarded transaction path; no direct filesystem publication."
@@ -1134,27 +1134,27 @@ note = "Conservative .publish match is in-memory change-feed publication of rows
 mutations = ".publish=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::apply"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
-test = "crates/tine-store/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-engine/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = ".create_folder_of=3, atomic_copy_file_new=1, atomic_copy_new=1, atomic_file::sync_existing=1, atomic_write=1, atomic_write_new=2, fs::remove_file=1, move_file_noreplace=1, remove_graph_file=1, replace_if=1, sync_move_dirs=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::commit_timed"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = ".publish=1, directory_durability::sync_directory_entry=1, fs::remove_file=1, remove_graph_file=2"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::fault_collision"
 domain = "graph"
 guard = "unguarded:A-MUTATION-CONTAINMENT"
@@ -1164,37 +1164,37 @@ note = "Syntactically shipped fault helper has no containment check of its own; 
 mutations = "atomic_file::atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::undo"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = "atomic_file::atomic_write=1, atomic_write_new=1, move_file_noreplace=1, sync_move_dirs=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::write_old_copy"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = ".create_folder_of=1, atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::write_trash_copy"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = ".create_folder_of=1, atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/io_helpers.rs"
+file = "crates/tine-engine/src/transaction/io_helpers.rs"
 fn = "sync_move_dirs"
 domain = "primitive"
 guard = ""
@@ -1204,37 +1204,37 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "directory_durability::sync_directory_entry=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "PagePlan::apply_move"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
-test = "crates/tine-store/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-engine/src/transaction_environment_tests.rs#m3_transaction_apply_and_apply_move_c2_c3_escape_only"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = ".create_folder_of=1, replace_if=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "PagePlan::publish_move"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
 mutations = "move_file_noreplace=1, rename_spelling_replace=1, sync_move_dirs=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "PagePlan::respell_through_temporary"
 domain = "graph"
 guard = "crates/tine-store/src/model.rs#Graph::write_target"
-test = "crates/tine-store/src/transaction/move_file.rs#a_provider_keeping_the_old_case_moves_through_a_temporary_entry"
+test = "crates/tine-engine/src/transaction/move_file.rs#a_provider_keeping_the_old_case_moves_through_a_temporary_entry"
 oracle = false
 note = "When the provider keeps the old case, the graph root bounds the temporary entry and the file ids bound the source and destination. Each no-replace move follows a target check and succeeds before sync_move_dirs runs. The temporary folder is created durably. Bytes are never rewritten. See internal_case_transactions.rs gs1_a_case_move_killed_between_its_halves_finishes_at_the_next_launch."
 mutations = ".create_folder_of=1, move_file_noreplace=3, sync_move_dirs=3"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "PagePlan::complete_case_move"
 domain = "graph"
 guard = "crates/tine-store/src/write_door.rs#Door::own_target"
@@ -1244,7 +1244,7 @@ note = "GS1 launch completion, under the store writer before any host page is re
 mutations = ".create_folder_of=1, .publish=1, move_file_noreplace=2, sync_move_dirs=2"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "complete_case_moves"
 domain = "graph"
 guard = "crates/tine-store/src/write_door.rs#Door::own_target"
@@ -1254,20 +1254,20 @@ note = "GS1: removes only empty folders under logseq/.tine-respell after launch 
 mutations = "remove_graph_dir=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/move_file.rs"
+file = "crates/tine-engine/src/transaction/move_file.rs"
 fn = "PagePlan::publish_respelled_entry"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/transaction/move_file.rs#spelling_entry_publication_updates_unheld_paths_before_reply"
+test = "crates/tine-engine/src/transaction/move_file.rs#spelling_entry_publication_updates_unheld_paths_before_reply"
 oracle = false
 note = "Publishes the final observations of the old and new spellings under the store writer."
 mutations = ".publish=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction/read_checks.rs"
+file = "crates/tine-engine/src/transaction/read_checks.rs"
 fn = "PagePlan::stage2_faults"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
@@ -1467,7 +1467,7 @@ mutations = "directory_durability::sync_directory_entry=1, fs::remove_file=1"
 file = "crates/tine-ops/src/custom_css.rs"
 fn = "save_graph_stylesheet"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/css_files.rs#css_edits_refuse_external_replacement_and_concurrent_creation"
 oracle = false
 note = "Graph CSS uses Store transaction create/replace; delegated PagePlan::path containment. Global CSS writes app data."
@@ -2085,7 +2085,7 @@ mutations = "atomic_file::atomic_write=1"
 
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "PagePlan::restore_old_bytes"
 domain = "graph"
 guard = "crates/tine-store/src/model.rs#Graph::write_target"
@@ -2095,10 +2095,10 @@ note = "Undo rechecks the live graph/approved-assets target after withdrawal bef
 mutations = "atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/transaction.rs"
+file = "crates/tine-engine/src/transaction.rs"
 fn = "Transaction::create"
 domain = "graph"
-guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/host_only_writer.rs#public_transactions_refuse_dynamic_page_effects_before_any_write"
 oracle = false
 note = "Public non-page wrapper queues a shared guarded create; preflight rejects a dynamically resolved page before any mutation."

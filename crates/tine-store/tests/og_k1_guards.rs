@@ -95,6 +95,7 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
         "tine-config/src",
         "tine-query/src",
         "tine-store/src",
+        "tine-engine/src",
     ] {
         scan(&root.join(source), &mut violations);
     }
@@ -123,7 +124,7 @@ fn prefix_guard_rejects_length_only_and_accepts_checked_or_byte_access() {
 #[test]
 fn transaction_unchanged_path_checks_the_same_guard_as_changed_writes() {
     let _integration_guard = crate::integration_lock();
-    let source = include_str!("../src/transaction.rs");
+    let source = include_str!("../../tine-engine/src/transaction.rs");
     let start = source
         .find("Step::Replace { .. } => {\n                let new = plan.new")
         .unwrap();
@@ -132,7 +133,7 @@ fn transaction_unchanged_path_checks_the_same_guard_as_changed_writes() {
         apply.find("self.verify(&plan.src, old, index)?;").unwrap()
             < apply.find("if old == Some(new.as_slice())").unwrap(),
         "I-2/I-12: a Replace step verifies preflight bytes before returning Unchanged; \
-         exemplar Transaction::apply in tine-store/src/transaction.rs"
+         exemplar Transaction::apply in tine-engine/src/transaction.rs"
     );
 }
 

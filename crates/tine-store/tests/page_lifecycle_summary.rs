@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
 use tine_core::model::PageDto;
+use tine_engine::transaction::WriteEngine;
 use tine_names::PageId;
 use tine_query::ir::Query;
-use tine_store::transaction::WriteEngine;
 use tine_store::{Area, EditKind, SaveBase, Store};
 
 const EXTRA_TARGETS: &[&str] = &[
@@ -144,7 +144,7 @@ fn trash(store: &Arc<Store>, path: &str) -> Value {
     tx.trash(
         &from.file(),
         store.page(&from).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     apply_published(store, tx)
 }
@@ -168,7 +168,7 @@ fn own_publications_name_the_written_page() {
     store.whole_graph().unwrap();
     store.stop_watcher_for_tests();
 
-    let assert_keys = |label: &str, plan: tine_store::PagePlan<'_>, keys: &[&str]| {
+    let assert_keys = |label: &str, plan: tine_engine::PagePlan<'_>, keys: &[&str]| {
         let subscription = store.subscribe();
         let operation = plan.plan().expect("planned");
         crate::test_host_writer::HostWriter::for_store(&store)
@@ -227,7 +227,7 @@ fn own_publications_name_the_written_page() {
     trash.trash(
         &id.file(),
         store.page(&id).unwrap().rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     assert_keys("trash a page", trash, &["p2"]);
 

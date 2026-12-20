@@ -4,11 +4,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 use tine_base::clock::Instant;
+use tine_engine::transaction::WriteEngine;
+use tine_engine::{Content, TxOutcome};
 use tine_store::test_host_probes::file_rev_from_file;
-use tine_store::transaction::WriteEngine;
-use tine_store::{
-    Area, ChangeKind, Content, FileRev, OpenOptions, Origin, Store, TxOutcome, WatchMode,
-};
+use tine_store::{Area, ChangeKind, FileRev, OpenOptions, Origin, Store, WatchMode};
 
 /// The graph's stylesheet (`watch::custom_css::CUSTOM_CSS`, private to the store).
 const CUSTOM_CSS: &str = "logseq/custom.css";

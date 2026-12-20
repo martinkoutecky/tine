@@ -65,6 +65,7 @@ tine-guide = { path = "../crates/tine-guide" }
 # The logbook's local timestamp for a command-line marker transition (as the window's Date).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tine-store = { path = "../crates/tine-store" }
+tine-engine = { path = "../crates/tine-engine" }
 tine-names = { path = "../crates/tine-names" }
 tine-ops = { path = "../crates/tine-ops" }
 tine-owner = { path = "../crates/tine-owner" }
@@ -97,6 +98,7 @@ unicode-normalization = "0.1"
 tine-base = { path = "../crates/tine-base", features = ["test-faults"] }
 tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
 tine-store = { path = "../crates/tine-store", features = ["test-faults", "ts"] }
+tine-engine = { path = "../crates/tine-engine", features = ["test-faults"] }
 # The quick-share tests call render test-support helpers.
 tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults", "ts"] }
 tine-ops = { path = "../crates/tine-ops", features = ["test-faults", "ts"] }

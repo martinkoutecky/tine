@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [features]
-test-faults = ["tine-base/test-faults", "tine-store/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-store/test-faults", "tine-engine/test-faults"]
 ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts", "tine-store/ts"]
 
 [dependencies]
@@ -17,6 +17,7 @@ tine-core = { path = "../tine-core" }
 tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
 tine-store = { path = "../tine-store" }
+tine-engine = { path = "../tine-engine" }
 tine-text = { path = "../tine-text" }
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 serde = { workspace = true }
@@ -36,6 +37,7 @@ tempfile = "3"
 tine-pagehost = { path = ".", features = ["test-faults"] }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
+tine-engine = { path = "../tine-engine", features = ["test-faults"] }
 unicode-casefold = "0.2"
 unicode-normalization = "0.1"
 

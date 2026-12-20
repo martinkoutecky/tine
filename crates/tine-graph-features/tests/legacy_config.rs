@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use tine_base::format::Format;
 use tine_config::Config;
@@ -166,7 +166,7 @@ fn set_preferred_format_round_trips() {
         .replace(&id, rev, b"{}\n".to_vec());
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     config::set_preferred_format(&store, Format::Org).unwrap();
     assert_eq!(Config::parse(&content(&dir)).preferred_format, Format::Org);

@@ -29,6 +29,7 @@ tine-ops = { path = "../tine-ops" }
 tine-query = { path = "../tine-query" }
 tine-render = { path = "../tine-render" }
 tine-store = { path = "../tine-store" }
+tine-engine = { path = "../tine-engine" }
 tine-text = { path = "../tine-text" }
 serde = { workspace = true }
 serde_json = { workspace = true }

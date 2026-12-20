@@ -3,12 +3,11 @@
 //! A concurrent creator wins via no-replace publication where the file system
 //! honours the flag. Crash before rename
 //! leaves no identity; crash after rename leaves the complete reusable identity.
-use crate::transaction::WriteEngine;
-use crate::{Area, Content, Store, StoreError, TxOutcome, Why};
+use crate::Store;
 use std::path::Path;
 
 /// The link identity file, in the graph's meta area.
-pub(crate) const NAME: &str = "tine-graph-id";
+pub const NAME: &str = "tine-graph-id";
 
 /// Which external-link question to inspect before opening a known graph.
 pub enum LinkProbe<'a> {
@@ -39,7 +38,7 @@ pub struct LinkInspection {
 }
 
 /// The identity the file's `bytes` hold.
-pub(crate) fn decode(bytes: &[u8]) -> Result<String, String> {
+pub fn decode(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "Graph link identity is not UTF-8")?;
     uuid::Uuid::parse_str(text.trim())
         .map(|id| id.to_string())
@@ -131,39 +130,6 @@ fn read_identity(root: &Path) -> Result<Option<String>, String> {
         return Err("Graph link identity is too large".into());
     }
     decode(&bytes).map(Some)
-}
-
-/// Return or lazily create the graph UUID for Copy link or `tine page current`.
-/// O(128 bytes), plus transaction publication cost on first creation. One
-/// file, 37 bytes independent of page size; no per-edit or transport record.
-/// Disk/layout errors and malformed existing identity are returned unchanged.
-/// Only a clean create collision reads the concurrent winner. Other failed
-/// transactions reject, even when new bytes remain visible on disk.
-pub fn ensure_link_identity(store: &Store) -> Result<String, String> {
-    let file = store
-        .file_id(Area::Meta, NAME)
-        .map_err(|e| format!("{e:?}"))?;
-    match store.read(&file, Some(128)) {
-        Ok((bytes, _)) => return decode(&bytes),
-        Err(StoreError::NotFound(_)) => {}
-        Err(e) => return Err(format!("{e:?}")),
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    let tx = store.transaction(None);
-    let change = tx.create(&file, Content::Bytes(format!("{id}\n").into_bytes()));
-    match change.commit() {
-        TxOutcome::Committed { .. } => Ok(id),
-        TxOutcome::NotCommitted {
-            why: Why::Conflict { disk: Some(_), .. },
-            rollback,
-            publication_errors,
-            ..
-        } if rollback.undo_failed.is_empty() && publication_errors.is_empty() => store
-            .read(&file, Some(128))
-            .map_err(|e| format!("Couldn't read concurrent graph identity: {e:?}"))
-            .and_then(|(bytes, _)| decode(&bytes)),
-        outcome => Err(format!("Couldn't save graph link identity: {outcome:?}")),
-    }
 }
 
 #[cfg(test)]

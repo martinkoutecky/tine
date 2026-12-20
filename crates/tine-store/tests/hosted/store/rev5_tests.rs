@@ -12,12 +12,12 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tine_core::model::PageDto;
 use tine_core::query::QueryExportSpec;
+use tine_engine::transaction::WriteEngine;
 use tine_names::FileId;
 use tine_names::PageId;
 use tine_names::PageKind;
 use tine_store::store::*;
 use tine_store::test_host_probes::TestPause;
-use tine_store::transaction::WriteEngine;
 
 #[test]
 fn replace_detects_external_write_after_temp_sync() {
@@ -35,7 +35,7 @@ fn replace_detects_external_write_after_temp_sync() {
     let tx = store.transaction(None).replace(&id, rev, b"mine".to_vec());
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::NotCommitted {
+        tine_engine::TxOutcome::NotCommitted {
             why: tine_store::Why::Conflict { disk: Some(_), .. },
             ..
         }
@@ -337,10 +337,8 @@ fn create_during_cold_load_is_in_first_complete_view() {
 #[test]
 fn own_page_writes_stay_in_view_with_notify_and_poll() {
     let _integration = crate::integration_lock();
-    use tine_store::{
-        Area, Content, EditKind, OpenOptions, RestoreFile, SaveBase, Store, WatchMode,
-        WriteEngine as _,
-    };
+    use tine_engine::{Content, WriteEngine as _};
+    use tine_store::{Area, EditKind, OpenOptions, RestoreFile, SaveBase, Store, WatchMode};
     for mode in [WatchMode::Notify, WatchMode::Poll] {
         let root = crate::test_support::fresh_dir(&format!("tine-own-view-{mode:?}-"));
         fs::create_dir_all(root.join("pages")).unwrap();
@@ -451,7 +449,8 @@ fn pause_own_publication_ext(store: &tine_store::Store, path: &Path, written: &s
 #[test]
 fn external_write_between_own_save_and_stamp_is_observed() {
     let _integration = crate::integration_lock();
-    use tine_store::{Depth, EditKind, OpenOptions, SaveBase, Store, WatchMode, WriteEngine as _};
+    use tine_engine::WriteEngine as _;
+    use tine_store::{Depth, EditKind, OpenOptions, SaveBase, Store, WatchMode};
     let root = crate::test_support::fresh_dir("tine-save-stamp-race-");
     fs::create_dir_all(root.join("pages")).unwrap();
     let path = root.join("pages/A.md");
@@ -507,9 +506,8 @@ fn external_write_between_own_save_and_stamp_is_observed() {
 #[test]
 fn revert_and_delete_after_own_publication_are_external() {
     let _integration = crate::integration_lock();
-    use tine_store::{
-        ChangeKind, EditKind, OpenOptions, Origin, SaveBase, Store, WatchMode, WriteEngine as _,
-    };
+    use tine_engine::WriteEngine as _;
+    use tine_store::{ChangeKind, EditKind, OpenOptions, Origin, SaveBase, Store, WatchMode};
     let root = crate::test_support::fresh_dir("tine-own-race-");
     fs::create_dir_all(root.join("pages")).unwrap();
     let path = root.join("pages/A.md");
@@ -676,9 +674,8 @@ fn notify_rewatches_recreated_managed_directory() {
 #[test]
 fn failed_save_external_delete_is_external_and_own_trash_stays_own() {
     let _integration = crate::integration_lock();
-    use tine_store::{
-        ChangeKind, Depth, EditKind, Origin, SaveBase, Store, TrashIf, WriteEngine as _,
-    };
+    use tine_engine::{TrashIf, WriteEngine as _};
+    use tine_store::{ChangeKind, Depth, EditKind, Origin, SaveBase, Store};
     let root = crate::test_support::fresh_dir("tine-delete-origin-");
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::write(root.join("pages/A.md"), "- old A\n").unwrap();
@@ -755,14 +752,14 @@ fn streamed_create_uses_recorded_revision_for_own_publication() {
         .transaction(Some(tine_store::EditKind::ReplacePage))
         .create(
             &stream_id,
-            tine_store::Content::Stream {
+            tine_engine::Content::Stream {
                 source: File::open(&source).unwrap(),
                 max_bytes: 1024,
             },
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     let stream_change = changes.try_recv().unwrap().unwrap();
     assert_eq!(stream_change.origin, Origin::Own);
@@ -780,11 +777,11 @@ fn streamed_create_uses_recorded_revision_for_own_publication() {
         .transaction(Some(tine_store::EditKind::ReplacePage))
         .create(
             &bytes_id,
-            tine_store::Content::Bytes(b"byte content".to_vec()),
+            tine_engine::Content::Bytes(b"byte content".to_vec()),
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -802,7 +799,7 @@ fn streamed_create_uses_recorded_revision_for_own_publication() {
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -822,7 +819,7 @@ fn streamed_create_uses_recorded_revision_for_own_publication() {
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -836,11 +833,11 @@ fn streamed_create_uses_recorded_revision_for_own_publication() {
             &moved_id,
             tine_store::test_host_probes::file_rev_from_file(&root.join("assets/moved.bin"))
                 .unwrap(),
-            tine_store::TrashIf::Any,
+            tine_engine::TrashIf::Any,
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -874,7 +871,7 @@ fn own_config_replace_is_not_removed_by_page_inventory_scan() {
         );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -918,7 +915,7 @@ fn raced_approved_external_asset_is_modified_not_removed() {
     let tx = std::thread::spawn(move || {
         let tx = writing
             .transaction(Some(tine_store::EditKind::ReplacePage))
-            .create(&id, tine_store::Content::Bytes(b"own".to_vec()));
+            .create(&id, tine_engine::Content::Bytes(b"own".to_vec()));
         tx.commit()
     });
     wait_hook(&pause);
@@ -926,7 +923,7 @@ fn raced_approved_external_asset_is_modified_not_removed() {
     release_hook(&pause);
     assert!(matches!(
         tx.join().unwrap(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     let own = changes.try_recv().unwrap().unwrap();
     let external = changes.try_recv().unwrap().unwrap();
@@ -950,8 +947,9 @@ fn raced_approved_external_asset_is_modified_not_removed() {
 #[test]
 fn oversized_page_refuses_save_and_every_host_plan_writes_nothing() {
     let _integration = crate::integration_lock();
+    use tine_engine::{TrashIf, WriteEngine as _};
     use tine_store::test_host_probes as probes;
-    use tine_store::{EditKind, Refusal, SaveBase, Store, TrashIf, Why, WriteEngine as _};
+    use tine_store::{EditKind, Refusal, SaveBase, Store, Why};
     let root = crate::test_support::fresh_dir("tine-opaque-page-");
     fs::create_dir_all(root.join("pages")).unwrap();
     let a_path = root.join("pages/A.md");
@@ -1020,7 +1018,7 @@ fn rollback_external_live_bytes_publish_as_external() {
     store.inject_fault(tine_store::FaultPoint::UndoLiveWrite);
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::NotCommitted { .. }
+        tine_engine::TxOutcome::NotCommitted { .. }
     ));
     let found: Vec<_> = std::iter::from_fn(|| changes.try_recv().unwrap()).collect();
     assert!(
@@ -1466,9 +1464,8 @@ fn view_answers(view: &tine_store::WholeGraph) -> Vec<(&'static str, String)> {
 #[test]
 fn whole_graph_view_is_stable_across_external_publication() {
     let _integration = crate::integration_lock();
-    use tine_store::{
-        Content, Depth, EditKind, InventoryScope, SaveBase, Store, TxOutcome, WriteEngine as _,
-    };
+    use tine_engine::{Content, TxOutcome, WriteEngine as _};
+    use tine_store::{Depth, EditKind, InventoryScope, SaveBase, Store};
     let root = crate::test_support::fresh_dir("tine-d3-stability-");
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::write(root.join("pages/Source.md"), "- [[Target]] before\n").unwrap();

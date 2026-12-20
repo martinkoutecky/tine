@@ -3,9 +3,9 @@
 use serde_json::Value;
 use std::fs;
 use std::time::{Duration, Instant, SystemTime};
+use tine_engine::WriteEngine;
 use tine_names::PageId;
 use tine_store::Store;
-use tine_store::WriteEngine;
 
 const SECRET_NAME: &str = "Zyxwvu-Distinctive-Page-Name";
 const SECRET_BODY: &str = "quixotic-planted-body-sentence";
@@ -235,11 +235,11 @@ fn rescan_and_saves_are_recorded() {
     let config = store.file_id(tine_store::Area::Meta, "custom.css").unwrap();
     let tx = store.transaction(None).create(
         &config,
-        tine_store::Content::Bytes(b"/* edited */\n".to_vec()),
+        tine_engine::Content::Bytes(b"/* edited */\n".to_vec()),
     );
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::Committed { .. }
+        tine_engine::TxOutcome::Committed { .. }
     ));
     let saves = store.diagnostics()["saves"].clone();
     assert!(n(&saves["total"]) >= 1);

@@ -165,12 +165,12 @@ pub const tine_pagehost::host_write::Attempt::ROLLBACK: &'static str
 pub const tine_pagehost::host_write::Attempt::SETTINGS: &'static str
 pub const tine_pagehost::host_write::Attempt::SIDECAR: &'static str
 pub fn tine_pagehost::host_write::Attempt::check<T: core::cmp::PartialEq>(&self, T, T) -> std::io::error::Result<()>
-pub fn tine_pagehost::host_write::Attempt::commit(&self, tine_store::transaction::OneChange<'_>) -> std::io::error::Result<()>
+pub fn tine_pagehost::host_write::Attempt::commit(&self, tine_engine::transaction::OneChange<'_>) -> std::io::error::Result<()>
 pub fn tine_pagehost::host_write::Attempt::run<T>(&'static str, impl core::ops::function::FnMut(&Self) -> std::io::error::Result<T>) -> std::io::error::Result<T>
-pub fn tine_pagehost::host_write::operation(&tine_pagehost::PageHost, tine_store::transaction::host_op::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::transaction::host_op::HostOp>>) -> std::io::error::Result<()>
-pub fn tine_pagehost::host_write::operation_with_inputs(&tine_pagehost::PageHost, tine_store::transaction::host_op::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<(tine_store::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>)>>) -> std::io::error::Result<()>
+pub fn tine_pagehost::host_write::operation(&tine_pagehost::PageHost, tine_engine::transaction::host_op::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_engine::transaction::host_op::HostOp>>) -> std::io::error::Result<()>
+pub fn tine_pagehost::host_write::operation_with_inputs(&tine_pagehost::PageHost, tine_engine::transaction::host_op::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<(tine_engine::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>)>>) -> std::io::error::Result<()>
 pub fn tine_pagehost::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
-pub fn tine_pagehost::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::transaction::host_op::HostOp>
+pub fn tine_pagehost::host_write::plan(tine_engine::transaction::PagePlan<'_>) -> std::io::error::Result<tine_engine::transaction::host_op::HostOp>
 pub fn tine_pagehost::host_write::rewrite_check(&std::io::error::Error) -> core::option::Option<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>>
 pub fn tine_pagehost::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
 pub fn tine_pagehost::host_write::spelling_incomplete(&tine_pagehost::ApplyRefusal) -> core::option::Option<&'static str>
@@ -548,8 +548,8 @@ pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_nam
 pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_core::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::window_reloaded(&self) -> tine_pagehost::Reloaded
 impl tine_pagehost::PageHost
-pub fn tine_pagehost::PageHost::apply(&self, tine_store::transaction::host_op::HostOp) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
-pub fn tine_pagehost::PageHost::apply_with_inputs(&self, tine_store::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
+pub fn tine_pagehost::PageHost::apply(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
+pub fn tine_pagehost::PageHost::apply_with_inputs(&self, tine_engine::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
 pub fn tine_pagehost::PageHost::flush_input(&self, &[tine_names::identity::PageId]) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
 pub fn tine_pagehost::PageHost::inputs(&self) -> core::result::Result<tine_pagehost::HostInputs, tine_pagehost::ApplyRefusal>
 impl tine_pagehost::PageHost

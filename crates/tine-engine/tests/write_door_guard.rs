@@ -237,18 +237,116 @@ fn bad_host_seam_uses(file: &Path, text: &str, refused: &mut Vec<String>) {
     }
 }
 
-/// Whether `text` calls `.path("")` to fetch the graph root.
-fn calls_empty_path(text: &str) -> bool {
-    text.match_indices("path").any(|(at, _)| {
-        if !word_at(text, at, 4) || !text[..at].trim_end().ends_with('.') {
-            return false;
+/// Whether `text` calls `.path(..)` or `.own_target(..)` with a root-equivalent
+/// literal (`""`, `"."`, `"./"`) to fetch the graph root (C3033 F3).
+fn calls_root_door_verb(text: &str) -> bool {
+    for verb in ["path", "own_target"] {
+        for (at, _) in text.match_indices(verb) {
+            if !word_at(text, at, verb.len()) || !text[..at].trim_end().ends_with('.') {
+                continue;
+            }
+            let after = text[at + verb.len()..].trim_start();
+            let Some(inner) = after.strip_prefix('(') else {
+                continue;
+            };
+            let arg = inner.trim_start();
+            if ["\"\"", "\".\"", "\"./\""]
+                .iter()
+                .any(|lit| arg.starts_with(lit))
+            {
+                return true;
+            }
         }
-        let after = text[at + 4..].trim_start();
-        after
-            .strip_prefix('(')
-            .is_some_and(|inner| inner.trim_start().starts_with("\"\""))
+    }
+    false
+}
+
+/// Whether `text` calls `.method(` with any white space around the dot/paren.
+fn calls_method(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        word_at(text, at, name.len())
+            && text[..at].trim_end().ends_with('.')
+            && text[at + name.len()..].trim_start().starts_with('(')
     })
 }
+
+/// Whether `text` contains `needle` as a standalone word.
+fn contains_word(text: &str, needle: &str) -> bool {
+    text.match_indices(needle)
+        .any(|(at, _)| word_at(text, at, needle.len()))
+}
+
+/// Whether `text` calls `.method()` with zero arguments.
+fn calls_zero_arg_method(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        word_at(text, at, name.len())
+            && text[..at].trim_end().ends_with('.')
+            && text[at + name.len()..]
+                .trim_start()
+                .strip_prefix('(')
+                .is_some_and(|rest| rest.trim_start().starts_with(')'))
+    })
+}
+
+/// Whether `text` calls `.respelled(..)` on a receiver other than `spellings` or `fs`
+/// (catches `Writing::respelled(&self, key, from, to)` in `tine-pagehost`, C3033 F4).
+fn calls_writing_respelled(text: &str) -> bool {
+    text.match_indices("respelled").any(|(at, _)| {
+        if !word_at(text, at, "respelled".len())
+            || !text[at + "respelled".len()..].trim_start().starts_with('(')
+        {
+            return false;
+        }
+        let before = text[..at].trim_end();
+        let Some(recv) = before.strip_suffix('.') else {
+            return false;
+        };
+        let recv = recv.trim_end();
+        let allowed_recv = |name: &str| {
+            recv.ends_with(name)
+                && recv[..recv.len() - name.len()]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+        };
+        !allowed_recv("spellings") && !allowed_recv("fs")
+    })
+}
+
+/// Engine-only `Landing` / `PageLocks` types and door path/writer items that no
+/// production file outside `tine-engine` and `tine-store` may name (C3033 F4).
+const ENGINE_ONLY_WORDS: &[&str] = &[
+    "Landing",
+    "PageLocks",
+    "forget_index",
+    "moved_paths",
+    "spelled_destination",
+    "spelled_target",
+    "respelled_target",
+    "recheck_target",
+    "temp_target",
+    "own_target",
+    "withdraw_exact",
+    "withdraw_matching_file",
+    "atomic_copy_new",
+    "atomic_copy_file_new",
+    "read_parse_bytes_observed",
+    "validate_parse_bytes_for_path",
+    "unchanged_save",
+    "remove_graph_file",
+    "remove_graph_dir",
+    "replace_if",
+];
+
+/// Engine-only `Landing` / `Writing` method calls forbidden outside `tine-engine`
+/// and `tine-store` (C3033 F4).
+const ENGINE_ONLY_METHODS: &[&str] = &[
+    "landing",
+    "forget_index",
+    "moved_paths",
+    "stamped",
+    "observed",
+];
 
 #[test]
 fn the_engine_names_the_store_only_through_its_door() {
@@ -281,8 +379,11 @@ fn the_engine_names_the_store_only_through_its_door() {
             refused.push(format!("{}: destructures `Store`", file.display()));
         }
         bad_host_seam_uses(&file, &text, &mut refused);
-        if calls_empty_path(&text) {
-            refused.push(format!("{}: calls `.path(\"\")` for root", file.display()));
+        if calls_root_door_verb(&text) {
+            refused.push(format!(
+                "{}: calls `.path`/`.own_target` for root",
+                file.display()
+            ));
         }
         for field in &fields {
             if reads_field(&text, field) {
@@ -320,6 +421,50 @@ fn only_the_engine_opens_the_door() {
         let text = production(&file).replace("pub mod write_door;", "");
         if text.contains("write_door") {
             refused.push(file.display().to_string());
+        }
+        let norm = file.to_string_lossy().replace('\\', "/");
+        if norm.contains("/crates/tine-store/src/") {
+            continue;
+        }
+        // C3033 F4: `Writing`, `Landing`, `PageLocks` and the door's path items
+        // have one caller outside `tine-store`: `tine-engine`. Scan `tine-pagehost`,
+        // `src-tauri`, and every other crate.
+        for word in ENGINE_ONLY_WORDS {
+            if contains_word(&text, word) {
+                refused.push(format!("{}: names engine-only `{word}`", file.display()));
+            }
+        }
+        if text.contains("FileRev::from_file") {
+            refused.push(format!("{}: calls `FileRev::from_file`", file.display()));
+        }
+        for method in ENGINE_ONLY_METHODS {
+            if calls_method(&text, method) {
+                refused.push(format!(
+                    "{}: calls engine-only `.{method}(..)`",
+                    file.display()
+                ));
+            }
+        }
+        for qualified in [
+            "Writing::respelled",
+            "Writing::landing",
+            "Writing::pages",
+            "Writing::store",
+        ] {
+            if text.contains(qualified) {
+                refused.push(format!("{}: calls `{qualified}`", file.display()));
+            }
+        }
+        if norm.contains("/crates/tine-pagehost/src/") {
+            if calls_writing_respelled(&text) {
+                refused.push(format!("{}: calls `Writing::respelled`", file.display()));
+            }
+            if calls_method(&text, "pages") {
+                refused.push(format!("{}: calls `Writing::pages`", file.display()));
+            }
+            if calls_zero_arg_method(&text, "store") {
+                refused.push(format!("{}: calls `Writing::store`", file.display()));
+            }
         }
     }
     assert!(

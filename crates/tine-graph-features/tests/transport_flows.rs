@@ -159,7 +159,7 @@ fn asset_path_import_read_and_trash_summary_keep_one_file_semantics() {
     let name = assets::import_asset(
         &store,
         &name,
-        tine_store::Content::Stream {
+        tine_engine::Content::Stream {
             source: std::fs::File::open(&source).unwrap(),
             max_bytes: u64::MAX,
         },

@@ -192,7 +192,7 @@ pub(super) fn site_exceptions<'a>(
 /// names (its destination is the source's planned identity), each step's
 /// page and whether it keeps its path read from the planning view.
 pub(super) struct StepChecks<'g> {
-    pub(super) plan: Arc<tine_store::CheckPlan>,
+    pub(super) plan: Arc<tine_engine::CheckPlan>,
     graph: &'g tine_store::WholeGraph,
 }
 
@@ -209,7 +209,7 @@ impl<'g> StepChecks<'g> {
             .find(|page| refs::normalize(&page.from) == refs::normalize(old))
             .map(|page| page.to.clone())
             .ok_or_else(|| io::Error::other("rename plan names no destination"))?;
-        let plan = tine_store::CheckPlan {
+        let plan = tine_engine::CheckPlan {
             old: Some(old.to_owned()),
             destination,
             days: days.clone(),
@@ -236,11 +236,11 @@ impl<'g> StepChecks<'g> {
         &self,
         id: &tine_names::PageId,
         observed: Option<Arc<Observed>>,
-    ) -> tine_store::RenameCheck {
+    ) -> tine_engine::RenameCheck {
         let (page, fixed) = self.entry(id);
         let plan = Arc::clone(&self.plan);
         let source = None;
-        tine_store::RenameCheck {
+        tine_engine::RenameCheck {
             plan,
             page,
             fixed,
@@ -253,11 +253,11 @@ impl<'g> StepChecks<'g> {
 /// The model's check of a merge's survivor under `plan`: it keeps its path,
 /// and its expected reading is the merge of the source's and its own.
 pub(super) fn survivor_check(
-    plan: &Arc<tine_store::CheckPlan>,
+    plan: &Arc<tine_engine::CheckPlan>,
     observed: &(Arc<Observed>, Arc<Observed>),
     page: String,
-) -> tine_store::RenameCheck {
-    tine_store::RenameCheck {
+) -> tine_engine::RenameCheck {
+    tine_engine::RenameCheck {
         plan: Arc::clone(plan),
         page,
         fixed: true,

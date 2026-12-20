@@ -11,7 +11,7 @@ use quote::ToTokens;
 use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 
-const CRATES: [&str; 15] = [
+const CRATES: [&str; 16] = [
     "tine-base",
     "tine-files",
     "tine-config",
@@ -22,6 +22,7 @@ const CRATES: [&str; 15] = [
     "tine-text",
     "tine-guide",
     "tine-store",
+    "tine-engine",
     "tine-graph-features",
     "tine-pagehost",
     "tine-interface",

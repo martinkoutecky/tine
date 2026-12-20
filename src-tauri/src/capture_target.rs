@@ -147,7 +147,7 @@ mod tests {
         tine_ops::assets::import_asset_file(
             target.store(),
             name,
-            tine_store::Content::Bytes(b"memo".to_vec()),
+            tine_engine::Content::Bytes(b"memo".to_vec()),
         )
         .unwrap()
     }

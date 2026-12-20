@@ -9,9 +9,9 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_core::model::BlockDto;
 use tine_core::model::PageDto;
+use tine_engine::transaction::WriteEngine;
 use tine_names::PageKind;
 use tine_store::test_host_probes as probes;
-use tine_store::transaction::WriteEngine;
 use tine_store::WholeGraph;
 use tine_text::doc;
 use tine_text::doc::DocBlock;
@@ -46,7 +46,7 @@ fn native_capture_import_streams_with_limit_and_collision_rewind() {
     let stored = tine_ops::assets::import_asset_file(
         &store,
         "voice.m4a",
-        tine_store::Content::Stream {
+        tine_engine::Content::Stream {
             source,
             max_bytes: 32 * 1024 * 1024,
         },
@@ -67,7 +67,7 @@ fn native_capture_import_streams_with_limit_and_collision_rewind() {
     assert!(tine_ops::assets::import_asset_file(
         &store,
         "too-large.m4a",
-        tine_store::Content::Stream {
+        tine_engine::Content::Stream {
             source,
             max_bytes: 4,
         },
@@ -276,7 +276,7 @@ fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageD
     let path = probes::root(store).join(id.as_str());
     let old = fs::read(&path).unwrap();
     let (bytes, parsed) =
-        tine_store::serialize_host_input(&store, &id.file(), doc, Some(&old)).unwrap();
+        tine_engine::serialize_host_input(&store, &id.file(), doc, Some(&old)).unwrap();
     fs::write(&path, &bytes).unwrap();
     let stamp = tine_store::host_seam::Stamp::of_path(&path);
     let writing = store.host_seam().writing(false);
@@ -939,7 +939,7 @@ fn asset_move_rolls_back_destination_when_source_remove_fails() {
     let tx = store.transaction(None).move_file(&from, rev, &to, None);
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::NotCommitted { .. }
+        tine_engine::TxOutcome::NotCommitted { .. }
     ));
     assert_eq!(
         fs::read_to_string(dir.join("assets/Alpha.txt")).unwrap(),
@@ -1228,7 +1228,7 @@ fn import_asset_uses_given_name() {
     let saved = tine_ops::assets::import_asset(
         &store,
         "source_20260626_120000.png",
-        tine_store::Content::Stream {
+        tine_engine::Content::Stream {
             source: fs::File::open(&src).unwrap(),
             max_bytes: u64::MAX,
         },

@@ -35,6 +35,7 @@ mod fs {
     }
 }
 
+use tine_engine::Content;
 use tine_ops::assets;
 use tine_ops::config;
 use tine_ops::guide;
@@ -42,7 +43,7 @@ use tine_ops::pages;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
 use tine_pagehost::{conflicts, journals};
-use tine_store::{Area, Content, FaultPoint, Store};
+use tine_store::{Area, FaultPoint, Store};
 
 fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

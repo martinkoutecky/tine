@@ -10,13 +10,14 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::transaction::WriteEngine;
+use tine_engine::{TrashIf, TxOutcome};
 use tine_names::{Day, FileId, PageId, PageKind};
 use tine_store::test_host_probes as probes;
 use tine_store::test_host_probes::TestPause;
-use tine_store::transaction::WriteEngine;
 use tine_store::{
     ChangeKind, CheckpointWrite, Depth, EditKind, FileRev, InventoryScope, LoadError, OpenOptions,
-    Origin, SaveBase, Store, Subscription, TrashIf, TxOutcome, WatchMode,
+    Origin, SaveBase, Store, Subscription, WatchMode,
 };
 
 fn old() -> SystemTime {

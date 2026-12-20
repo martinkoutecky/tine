@@ -5,12 +5,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
+use tine_engine::io_error::tx_error;
+use tine_engine::Input;
+use tine_engine::WriteEngine;
 use tine_names::{Day, FileId, PageId};
 use tine_pagehost::host_write::{self, Attempt};
 use tine_pagehost::PageHost;
-use tine_store::io_error::{store_error, tx_error, why_error, ConfigUnreadable};
-use tine_store::WriteEngine;
-use tine_store::{Area, FileEntry, Input, Store, StoreError, WholeGraph, Why};
+use tine_store::io_error::{store_error, why_error, ConfigUnreadable};
+use tine_store::{Area, FileEntry, Store, StoreError, WholeGraph, Why};
 
 fn format(store: &Store) -> JournalFormat {
     let config = store.config();
@@ -375,13 +377,13 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
         return Attempt::run(Attempt::JOURNAL_TRASH, |attempt| {
             let rev = read()?;
             let tx = store.transaction(None);
-            attempt.commit(tx.trash(&id, rev, tine_store::TrashIf::Any))
+            attempt.commit(tx.trash(&id, rev, tine_engine::TrashIf::Any))
         });
     };
     let plan = || {
         let rev = read()?;
         let mut tx = store.page_plan(Some(tine_store::EditKind::DeletePage));
-        tx.trash(&id, rev, tine_store::TrashIf::Any);
+        tx.trash(&id, rev, tine_engine::TrashIf::Any);
         host_write::plan(tx).map(Some)
     };
     host_write::operation(

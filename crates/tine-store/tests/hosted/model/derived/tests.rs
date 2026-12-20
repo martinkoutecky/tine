@@ -3,9 +3,9 @@
 use std::fs;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+use tine_engine::transaction::WriteEngine;
 use tine_names::{PageId, PageKind};
 use tine_store::test_host_probes as probes;
-use tine_store::transaction::WriteEngine;
 use tine_store::Store;
 
 fn graph(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<Store>) {

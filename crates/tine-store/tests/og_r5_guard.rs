@@ -33,7 +33,7 @@ fn save_publication_reuses_only_verified_prepared_bytes() {
 #[test]
 fn move_twin_checks_use_the_published_name_answerer() {
     let _integration_guard = crate::integration_lock();
-    let tx = include_str!("../src/transaction.rs");
+    let tx = include_str!("../../tine-engine/src/transaction.rs");
     let twin = tx
         .split("fn twin(")
         .nth(1)

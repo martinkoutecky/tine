@@ -1185,8 +1185,8 @@ fn consumer_reach() -> BTreeSet<String> {
         (store.join("src/io_error.rs"), store.join("src")),
         // The write engine is the door's one caller (finish plan 17a).
         (
-            store.join("src/transaction.rs"),
-            store.join("src/transaction"),
+            workspace.join("crates/tine-engine/src/lib.rs"),
+            workspace.join("crates/tine-engine/src"),
         ),
         (
             workspace.join("crates/tine-graph-features/src/lib.rs"),
@@ -1293,12 +1293,18 @@ fn surface_items_have_a_production_caller_or_are_gated_oracles() {
 /// AST visitor checking whether a non-test production module outside
 /// `tine-pagehost` and `tine-store` names `host_seam`, `HostStore`, or any
 /// `HostStore` method / `host_seam` free function.
+/// `tine-engine` is allowed only the four narrowed value types that
+/// `write_door_guard` admits (`HostView`, `Stamp`, `DayProposal`, `OBSERVED_WAIT`)
+/// and `Door::view_current`, never `HostStore`, `.host_seam()`, or other `HostStore` methods.
 struct HostSeamGuard<'a> {
     host_store_methods: &'a BTreeSet<String>,
     seam_fns: &'a BTreeSet<String>,
+    engine_crate: bool,
     hits: Vec<String>,
     file: String,
 }
+
+const ENGINE_HOST_SEAM_TYPES: &[&str] = &["HostView", "Stamp", "DayProposal", "OBSERVED_WAIT"];
 
 impl HostSeamGuard<'_> {
     fn check_tokens(&mut self, tokens: &proc_macro2::TokenStream) {
@@ -1408,23 +1414,35 @@ impl<'ast> syn::visit::Visit<'ast> for HostSeamGuard<'_> {
     }
     fn visit_expr_method_call(&mut self, i: &'ast syn::ExprMethodCall) {
         let s = i.method.to_string();
-        if s == "host_seam" || self.host_store_methods.contains(&s) {
+        let door_view_current = self.engine_crate && s == "view_current";
+        if s == "host_seam" || (self.host_store_methods.contains(&s) && !door_view_current) {
             self.hits
                 .push(format!("{}: method call `.{s}(..)`", self.file));
         }
         syn::visit::visit_expr_method_call(self, i);
     }
     fn visit_path(&mut self, i: &'ast syn::Path) {
-        for segment in &i.segments {
-            let s = segment.ident.to_string();
-            if s == "host_seam" || s == "HostStore" {
+        let segs: Vec<String> = i.segments.iter().map(|seg| seg.ident.to_string()).collect();
+        for (idx, s) in segs.iter().enumerate() {
+            if s == "HostStore" {
                 self.hits.push(format!("{}: path segment `{s}`", self.file));
+            } else if s == "host_seam" {
+                let allowed_engine_type = self.engine_crate
+                    && segs
+                        .get(idx + 1)
+                        .is_some_and(|next| ENGINE_HOST_SEAM_TYPES.contains(&next.as_str()));
+                if !allowed_engine_type {
+                    self.hits.push(format!("{}: path segment `{s}`", self.file));
+                }
             }
         }
         if i.segments.len() >= 2 {
             if let Some(last) = i.segments.last() {
                 let s = last.ident.to_string();
-                if self.host_store_methods.contains(&s) || self.seam_fns.contains(&s) {
+                let door_view_current = self.engine_crate && s == "view_current";
+                if (self.host_store_methods.contains(&s) && !door_view_current)
+                    || self.seam_fns.contains(&s)
+                {
                     self.hits
                         .push(format!("{}: qualified path `..::{s}`", self.file));
                 }
@@ -1497,12 +1515,15 @@ fn host_seam_is_only_called_by_pagehost() {
             .strip_prefix(workspace)
             .unwrap_or(&root)
             .display()
-            .to_string();
+            .to_string()
+            .replace('\\', "/");
+        let engine_crate = root_label == "crates/tine-engine/src/lib.rs";
         let (modules, _) = walk_from(&root, root.parent().unwrap());
         for m in modules {
             let mut guard = HostSeamGuard {
                 host_store_methods: &host_store_methods,
                 seam_fns: &seam_fns,
+                engine_crate,
                 hits: Vec::new(),
                 file: format!("{root_label}::{}", m.key),
             };

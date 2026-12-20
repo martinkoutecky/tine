@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 use tine_base::clock::Instant;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 use tine_store::{OpenOptions, Store, WatchMode};
 
 fn temp_root(tag: &str) -> PathBuf {
@@ -105,7 +105,7 @@ fn a_streamed_page_create_is_refused_before_any_write() {
         .transaction(Some(tine_store::EditKind::ReplacePage))
         .create(
             &id,
-            tine_store::Content::Stream {
+            tine_engine::Content::Stream {
                 source: fs::File::open(&source).unwrap(),
                 max_bytes: 1024,
             },
@@ -114,7 +114,7 @@ fn a_streamed_page_create_is_refused_before_any_write() {
     assert!(
         matches!(
             &outcome,
-            tine_store::TxOutcome::NotCommitted {
+            tine_engine::TxOutcome::NotCommitted {
                 why: tine_store::Why::Refused(tine_store::Refusal::InvalidTarget(_)),
                 ..
             }

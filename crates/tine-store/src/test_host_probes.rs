@@ -21,10 +21,7 @@ use tine_core::model::BlockDto;
 use tine_names::{FileId, PageId, PageKind};
 
 use crate::host_seam::{Stamp, WriteTarget};
-use crate::{
-    BoundDirectory, FileRev, GraphRev, HostOp, PageReadSource, RenameMap, Store, WholeGraph, Why,
-    WriteEngine,
-};
+use crate::{BoundDirectory, FileRev, GraphRev, PageReadSource, Store, WholeGraph};
 
 pub type TestPause = crate::store::TestPause;
 
@@ -94,26 +91,6 @@ pub fn rev_u64(rev: GraphRev) -> u64 {
 
 pub fn empty_host_view() -> crate::host_seam::HostView {
     crate::host_seam::HostView(None)
-}
-
-pub fn host_op(
-    pages: Vec<(PageId, crate::HostEffect, crate::HostExpected)>,
-    kinds: Vec<crate::EditKind>,
-    policy: crate::Input,
-) -> HostOp {
-    HostOp {
-        separate_case_entries: false,
-        unsent: Default::default(),
-        creation_checks: Vec::new(),
-        journal_create: None,
-        pages,
-        kinds,
-        policy,
-        moves: Vec::new(),
-        publications: None,
-        view: crate::host_seam::HostView::unplanned(),
-        saved: Vec::new(),
-    }
 }
 
 pub fn current_rev(store: &Store) -> GraphRev {
@@ -270,10 +247,6 @@ pub fn count_cached_rows(store: &Store, paths: &[&Path]) -> usize {
     })
 }
 
-pub fn page_create_checks(store: &Store, file: &FileId, name: &str) -> Result<(), Why> {
-    store.page_plan(None).page_create_checks(file, name)
-}
-
 pub fn transaction_withdraw_exact(
     store: &Store,
     file: &FileId,
@@ -359,15 +332,6 @@ pub fn unwalked_plan_view(view: WholeGraph) -> crate::PlanView {
     crate::PlanView(view)
 }
 
-pub fn respell_entry(
-    store: &Store,
-    from: &FileId,
-    to: &FileId,
-    bytes: &[u8],
-) -> (bool, Result<(), Why>) {
-    store.page_plan(None).respell_entry(from, to, bytes)
-}
-
 pub fn view_run_query_bounded(view: &WholeGraph, query: &str) -> (usize, bool, String) {
     let result = view.graph.run_query_bounded(
         query,
@@ -403,26 +367,8 @@ pub fn first_difference(live: &str, other: &str) -> Option<String> {
     ))
 }
 
-pub fn rewrite_for_rename(
-    old: &[u8],
-    path: &Path,
-    map: &RenameMap,
-    format: tine_names::refs::RenameFormat<'_>,
-) -> Result<Vec<u8>, Why> {
-    crate::transaction::validation::rewrite(old, path, map, format).map(|(bytes, _)| bytes)
-}
-
 pub fn stamp_rev(stamp: &Stamp) -> Option<&FileRev> {
     stamp.rev()
-}
-
-pub fn push_creation_check(
-    op: &mut HostOp,
-    page: PageId,
-    name: Option<String>,
-    source: Option<FileId>,
-) {
-    op.creation_checks.push((page, name, source));
 }
 
 pub fn deny_target_after<T>(path: &Path, skip: usize, run: impl FnOnce() -> T) -> T {
@@ -712,16 +658,6 @@ pub fn file_rev_from_file(path: &Path) -> io::Result<FileRev> {
     FileRev::from_file(path)
 }
 
-pub fn plan_create_unique<'a, 'b>(
-    tx: &'a mut crate::PagePlan<'b>,
-    area: crate::Area,
-    stem: &str,
-    ext: &str,
-    content: crate::Content,
-) -> &'a mut crate::PagePlan<'b> {
-    tx.create_unique(area, stem, ext, content)
-}
-
 pub fn contained_retries_left(store: &Store, path: &Path) -> Option<u8> {
     store.graph.contained_retries_left(path)
 }
@@ -865,15 +801,6 @@ pub fn respelled_under_writer(writing: &crate::host_seam::Writing<'_>, key: &str
 
 pub fn no_section_is_poisoned(err: &crate::host_seam::NoSection<'_>) -> bool {
     err.0.is_some()
-}
-
-pub fn serialize_host_input_for_test(
-    store: &Store,
-    file: &FileId,
-    doc: &tine_core::model::PageDto,
-    on_disk: Option<&[u8]>,
-) -> Result<Vec<u8>, Why> {
-    crate::serialize_host_input(store, file, doc, on_disk).map(|(bytes, _)| bytes)
 }
 
 pub fn view_query_memo_len(view: &WholeGraph) -> usize {

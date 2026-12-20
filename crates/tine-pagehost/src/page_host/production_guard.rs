@@ -67,7 +67,7 @@ impl ProductionIo {
         let source = rule
             .and_then(|rule| rule.source.as_ref())
             .or(source.as_ref());
-        match tine_store::check_creating_owner(
+        match tine_engine::check_creating_owner(
             &store,
             &spelling,
             bytes.as_deref(),

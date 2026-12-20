@@ -39,7 +39,7 @@ pub(crate) fn import_asset_from_path(
     tine_ops::assets::import_asset(
         store,
         &chosen,
-        tine_store::Content::Stream {
+        tine_engine::Content::Stream {
             source,
             max_bytes: u64::MAX,
         },
