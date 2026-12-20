@@ -28,9 +28,9 @@ const REQUIRED_SEAMS: Array<{ file: string; component: string }> = [
   { file: "src/query/QueryLivePreview.tsx", component: "QueryLivePreviewContent" },
   { file: "src/plugins/view/PluginsTab.tsx", component: "PluginsTabContent" },
 
-  { file: "src/components/Page.tsx", component: "LinkedReferences" },
-  { file: "src/components/Page.tsx", component: "UnlinkedReferences" },
-  { file: "src/components/Page.tsx", component: "PageConflictPanel" },
+  { file: "src/render/Page.tsx", component: "LinkedReferences" },
+  { file: "src/render/Page.tsx", component: "UnlinkedReferences" },
+  { file: "src/render/Page.tsx", component: "PageConflictPanel" },
   { file: "src/navigation/RightSidebar.tsx", component: "LinkedReferences" },
   { file: "src/navigation/RightSidebar.tsx", component: "UnlinkedReferences" },
 ];
@@ -233,7 +233,7 @@ describe("failure-boundary seams (GH #490/#332)", () => {
         `<${seam.component}> is mounted outside a <FailureBoundary> at ${seam.file}:${mounts.join(", ")}. `
           + "I-20: a surface owns its failure. A throw there can blank unrelated surfaces (solid-js runUpdates discards the effect "
           + "queue and rethrows with no boundary registered). Wrap it, or argue in the packet why this "
-          + "region may take the app down with it. Exemplar: src/components/Page.tsx, Unlinked References.",
+          + "region may take the app down with it. Exemplar: src/render/Page.tsx, Unlinked References.",
       ).toEqual([]);
     });
   }

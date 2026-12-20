@@ -6,13 +6,13 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore, setRaw } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { resetSeenForTests } from "../seen/seenState";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 beforeAll(async () => { await initParser(); });
 

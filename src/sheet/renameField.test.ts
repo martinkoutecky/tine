@@ -1,6 +1,6 @@
 import { sheetConfig } from "./config";
 import { AGGREGATE_FNS, isAggregateFn } from "./aggregate";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { facetsOf } from "../render/facets";
 beforeAll(initParser);
 import { beforeAll, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import {
   rewriteSchemaValueLosslessly,
   type RenameSource,
 } from "./renameField";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 
 function source(id: string, raw: string, format: Format = "md", page = "Sheet"): RenameSource {
   return {

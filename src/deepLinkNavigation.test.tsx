@@ -11,7 +11,7 @@ import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen
 import { resetPageIndex } from "./pageIndex";
 import { journalTitle, journalClock } from "./journal";
 import { editingId } from "./editorController";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { isDirty, resetStore, pageByName } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";

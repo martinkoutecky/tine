@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore, setCollapsed, storedFold } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

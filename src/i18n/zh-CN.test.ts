@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { checkCatalog } from "../../scripts/lib/i18n-catalog.mjs";
 import { msg, render, renderEnglish, setActiveLocale, t } from "./index";
 import { friendlySearchToDsl } from "../query/searchQuery";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 it("explains unavailable storage and backup deletion risk in Chinese recovery text", async () => {
   try {

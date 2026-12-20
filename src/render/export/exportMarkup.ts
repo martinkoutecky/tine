@@ -1,7 +1,7 @@
-import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../parse";
+import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../../text/parse";
 import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
-import type { Block, Format, Inline, ListItem, Span } from "../ast";
+import type { Block, Format, Inline, ListItem, Span } from "../../text/ast";
 import type { ExportNode, MaxDepth } from "./exportText";
 import { isCommentPresentationKey } from "../../comments/comments";
 import { projectExportNodes } from "./exportProjection";

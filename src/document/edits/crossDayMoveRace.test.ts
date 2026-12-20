@@ -3,7 +3,7 @@
 // nudge issued meanwhile must not move blocks that the first already moved, or the
 // target day holds the same block twice (duplicate content, duplicate `id::`).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { appendFeed, loadFeed, moveBlockFeed, pageByName, resetStore, setFeedExtender } from "../index";
 import { moveSelectionItems, selectBlock } from "../../actions";
 import { pageToDto } from "../convert";

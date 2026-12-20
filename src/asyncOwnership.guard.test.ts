@@ -21,12 +21,12 @@ describe("async ownership guard", () => {
     check("src/actions/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
     check("src/actions/blockGestures.ts", "export function beginDrag(", "// --- Click / drag gesture", [/captureBinding\(\)/, /bindingCurrent\(binding\) && dragMoved/]);
     // Every panel write (Field, bool, Remove, AddRow) goes through writeOne: graph session + subject instance.
-    check("src/components/PageProps.tsx", "function writeOne(", "function scopeLabel(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
+    check("src/render/PageProps.tsx", "function writeOne(", "function scopeLabel(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
     check("src/components/WorkspaceSwitcher.tsx", "  const remove = async", "  return (", [/bindingOwner\(\)/, /confirmed\.kind === "stale"/, /writeOwned\(owner, deleteWorkspace/]);
     check("src/workspaces.ts", "function enqueue<", "function cloneSession(", [/bindingOwner\(\)/, /assert\(\)/, /serializeDurable\(operationQueue, owner, run\)/]);
     check("src/guide.ts", "function markGuideAnnounced(", "export function maybeShowGuideAnnouncement", [/if \(!owner\(\)\) return/, /writeOwned\(owner, backend\(\)\.setGuideAnnounced/]);
     check("src/graph.ts", "async function injectCustomCss(", "export async function switchGraph(", [/graphOwner\(\)/, /readOwned\(owner, backend\(\)\.readCustomCss\(\)\)/, /if \(!owner\(\)\) return/]);
-    check("src/components/Page.tsx", "function PageSection(", "  return (\n    <div class=\"page-section\"", [/routeIntentRevision\(\)/, /backendGeneration/, /router\.activeId\(\)/]);
+    check("src/render/Page.tsx", "function PageSection(", "  return (\n    <div class=\"page-section\"", [/routeIntentRevision\(\)/, /backendGeneration/, /router\.activeId\(\)/]);
     check("src/inpageFind.ts", "export async function revealInPageFindMatch(", "\n}\n", [/captureBinding\(\)/, /sameRoute\(paneRouter\(paneId\)\.route\(\), route\)/, /if \(!current\(\)\) return false/]);
     check("src/actions/focusFullscreen.ts", "export function setFocusFullscreen(", "  return task;", [/request !== generation/, /ownsFullscreen/, /tail\.then/]);
     check("src/ui.ts", "export async function enterFocusMode(", "export function toggleTheme", [/setFocusFullscreen\(true\)/, /setFocusFullscreen\(false\)/]);

@@ -22,7 +22,7 @@ import { BUILTIN_HIDE } from "./text/properties";
 import { setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";
 import { setToasts, toasts } from "./toasts";
-import { blockRegions, initParser } from "./render/parse";
+import { blockRegions, initParser } from "./text/parse";
 import type { BlockDto, Format, PageDto } from "./types";
 
 const U = "aaaaaaaa-0000-4000-8000-000000000001";

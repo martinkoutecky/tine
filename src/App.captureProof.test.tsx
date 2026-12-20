@@ -12,7 +12,7 @@ import { bindHost, transferInProgress } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import type { BlockDto, PageRead } from "./types";
 
 type Listener = (event: { payload: unknown }) => Promise<void>;

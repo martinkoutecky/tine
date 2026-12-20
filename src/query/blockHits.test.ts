@@ -4,7 +4,7 @@ import ts from "typescript";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as doc from "../document";
 import * as renderBlock from "../render/block";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { BlockDto, QueryHit, RefGroup } from "../types";
 import { dslBlockHits } from "./blockHits";
 

@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { openOutboundLink } from "./ExternalLink";
-import { FileConsentAsk, fileConsentAsk } from "../fileConsent";
+import { FileConsentAsk, fileConsentAsk } from "./fileConsent";
 import { endCaptureShow } from "../captureShow";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { acquirePdfDocument } from "../pdf/view/pdfDocumentShare";

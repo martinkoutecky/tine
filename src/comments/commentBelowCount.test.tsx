@@ -1,7 +1,7 @@
 // The folded badge's roots follow resolution, membership and structural changes.
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { createRoot, createSignal } from "solid-js";
-import { initParser, blockRegions } from "../render/parse";
+import { initParser, blockRegions } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, setRaw } from "../document";
 import { indentBlock, outdentBlock, deleteBlock } from "../document/edits/blocks";

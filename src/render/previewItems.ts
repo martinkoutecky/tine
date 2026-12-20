@@ -1,6 +1,6 @@
-import { blockRegions, parseBlock, renderPlanningOf } from "./parse";
-import { utf8ToUtf16Cursor } from "./utf16Cursor";
-import type { Block, Inline, ListItem, QuoteBlock } from "./ast";
+import { blockRegions, parseBlock, renderPlanningOf } from "../text/parse";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import type { Block, Inline, ListItem, QuoteBlock } from "../text/ast";
 import { typographicSegments } from "./typography";
 
 /** Preview excludes the lead by identity. Only the read view needs the title and body. */

@@ -6,7 +6,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { computeFormulaResults, createFormulaResultsMemo, createFormulaFilterMemo, filterFormulaRows, formulaResultKey } from "./formulaEval";
 import { localDayKey, resyncCurrentDayForTest, setCurrentDayKeyForTest } from "../journal";
 

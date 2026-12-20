@@ -1,6 +1,6 @@
-import { settings, Field, Toggle } from "../prefs/settingsForm";
+import { settings, Field, Toggle } from "../settingsForm";
 import type { JSX } from "solid-js";
-import { conflictPolicyAlwaysAsk, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
+import { conflictPolicyAlwaysAsk, setConflictPolicyAlwaysAsk } from "../../conflictPolicy";
 /** Settings → Backups & recovery: hold even clean external changes for review
  *  (src/conflictPolicy.ts; Guide "Files, external edits, and backups"). */
 export function AlwaysAskSetting(): JSX.Element {

@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockRef, blockPositionRef, ensureBlockId, flushAll, isDirty, pageByName, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle } from "../document/workingSet";
@@ -18,7 +18,7 @@ import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery 
 import { current, open } from "../navigation";
 import { mainPaneRouter } from "../navigation/router";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { openAsLoaded } from "./hostConflict.test.support";
 
 const page: PageDto = {

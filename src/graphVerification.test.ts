@@ -3,7 +3,7 @@ import {
   compareGraphVerificationManifests,
   parseGraphVerificationManifest,
   type GraphVerificationManifest,
-} from "./graphVerification";
+} from "./prefs/graphVerification";
 
 const digest = (character: string) => character.repeat(64);
 const manifest = (files: GraphVerificationManifest["files"], complete = true): GraphVerificationManifest => ({

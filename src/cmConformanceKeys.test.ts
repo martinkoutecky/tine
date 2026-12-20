@@ -24,7 +24,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { pageIdentityKey } from "./pageIdentity";
 import { keyOf } from "./seen/displayed";
 import { orderAcItems } from "./editor/autocomplete";

@@ -14,7 +14,7 @@ vi.mock("./inputCapability", async (importOriginal) => ({
 }));
 import { checkSurfaceBudgets } from "../scripts/lib/ui-census-budget.mjs";
 import { App } from "./App";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { resetMobileNavigationAtBottomForTests } from "./prefs/navSettings";
 import { isMobilePlatform } from "./nativeChrome";
 import { registerFocusedEditorCommandBridge } from "./actions/editorCommandBridge";

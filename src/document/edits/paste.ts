@@ -13,7 +13,7 @@ import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
 import { backend } from "../../interface";
 import { pushToast } from "../../toasts";
-import { pasteIds } from "../../render/parse";
+import { pasteIds } from "../../text/parse";
 import type { OutlineNode } from "../../text";
 import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 

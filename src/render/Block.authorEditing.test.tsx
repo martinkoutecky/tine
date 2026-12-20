@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { Block } from "./BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
-import { blockRegions, initParser } from "./parse";
+import { blockRegions, initParser } from "../text/parse";
 import { facetsOf } from "./facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

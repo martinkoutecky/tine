@@ -6,7 +6,7 @@
 // in-memory host has no storage firewall; the shapes the store refuses are
 // asserted on the DTO (a page-header property line outside pre_block).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../render/facets";
 import { beginPageHeaderEdit, deleteBlock, finishPageHeaderEdit, flushPage, insertOutlineBefore, isDirty, moveItem, readPageProperties, resetStore, setRaw, splitBlock } from "..";
 import { markDirty } from "../host/wiring";

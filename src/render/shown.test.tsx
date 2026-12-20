@@ -1,7 +1,7 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text/properties";
 import { setGraphMeta } from "../graphSession";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, ShownText } from "./shown";
 import { createRangeIn } from "../windowRealm";
 import { editorProjection, encodeSpanMap } from "./spans";

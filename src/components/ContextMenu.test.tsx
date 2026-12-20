@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, pageByName, readPageProperty, resetStore, setPageProperty } from "../document";
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { editingId, endEdit } from "../editorController";

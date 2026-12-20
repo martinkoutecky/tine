@@ -3,7 +3,7 @@
 // puts on it (vision §3.7).
 
 import type { JSX } from "solid-js";
-import type { Inline, Span } from "./ast";
+import type { Inline, Span } from "../text/ast";
 import type { QuotedRange } from "./quoteHighlight";
 import { EmojiText } from "./emoji";
 import { typographic, typographicSegments } from "./typography";

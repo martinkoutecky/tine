@@ -3,7 +3,7 @@ import { openCommentThread } from "../tests/commentEntry";
 import { render } from "solid-js/web";
 import { BlockList } from "./BlockList";
 import { Block, SurfaceContext } from "./BlockView";
-import { blockRegions, initParser } from "./parse";
+import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, setRaw, setCollapsed, setBlockProperty, deleteBlock, undo } from "../document";

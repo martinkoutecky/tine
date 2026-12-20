@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { isDirty, node as docNode, pageByName, resetStore, setRaw, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { RefBlocks } from "./RefBlocks";
 import { current } from "../navigation";
 import type { BlockDto, PageRead } from "../types";

@@ -9,7 +9,7 @@ import { createComputed, createEffect, createRoot, createSignal, on, untrack } f
 import { backend } from "../../interface";
 import type { AliasOpenRefusal } from "../../interface";
 import { captureTransferRollback } from "../history";
-import { benchEvent } from "../../benchEvents";
+import { benchEvent } from "../benchEvents";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";

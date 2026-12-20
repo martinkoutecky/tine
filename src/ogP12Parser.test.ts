@@ -1,4 +1,4 @@
-import { blockRegions, editBlock } from "./render/parse";
+import { blockRegions, editBlock } from "./text/parse";
 import { expect, it } from "vitest";
 import { readPropertyValue, pagePropertyEntries } from "./text/properties";
 import { isPropertyLine } from "./render/block";

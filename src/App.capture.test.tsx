@@ -13,7 +13,7 @@ import { mainPaneRouter } from "./navigation/router";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta, PageDto } from "./types";
 
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { current as currentRouter } from "./navigation";
 beforeAll(() => initParser());
 

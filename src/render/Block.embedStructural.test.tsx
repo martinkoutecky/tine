@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { clearSeededFacets } from "./facets";
 import { installKeybindings } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore, setCollapsed, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { loadSingle, loadFeed } from "../document/workingSet";

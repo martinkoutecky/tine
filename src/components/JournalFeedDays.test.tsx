@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { JournalFeedDays } from "./JournalFeedDays";
-import { initParser } from "../render/parse";
+import { JournalFeedDays } from "../render/JournalFeedDays";
+import { initParser } from "../text/parse";
 import { loadFeed, node, loadedPage, resetStore } from "../document";
 import { backend } from "../interface/backend";
 import type { PageRead } from "../types";

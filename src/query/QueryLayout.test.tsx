@@ -9,8 +9,8 @@ import type { PageRow } from "./queryIr";
 import { QueryPageRows, QueryStatisticsSummary } from "./QueryResultParts";
 import { LONG_CELL_CHARS, longCellClass } from "../render/TableWrap";
 import { renderBlocks } from "../render/body";
-import { initParser } from "../render/parse";
-import type { Block } from "../render/ast";
+import { initParser } from "../text/parse";
+import type { Block } from "../text/ast";
 
 beforeAll(initParser);
 afterEach(() => { document.body.innerHTML = ""; });

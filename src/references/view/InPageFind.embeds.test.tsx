@@ -5,12 +5,12 @@ import { ensurePageLoaded, pageByName, resetStore } from "../../document";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { mainPaneRouter, resetTabsToJournals } from "../../navigation/router";
 import { backendReadsQueries, blockRunResult } from "../../tests/queryReadingsTestkit";
 import type { BlockDto, PageRead } from "../../types";
 import { InPageFind } from "./InPageFind";
-import { PageView } from "../../components/Page";
+import { PageView } from "../../render/Page";
 
 // A real viewport admission without jsdom's eager fallback. Only the selected
 // hosts approach the viewport; source groups stay distant until explicitly scrolled.

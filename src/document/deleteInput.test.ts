@@ -1,7 +1,7 @@
 // Audit L9-06: refuse input at the store boundary while deletion is in flight,
 // then resume tracking ordinary edits when deletion does not apply.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { applyGraphChange, beginPageHeaderEdit, blockPageReadOnly, blockWritable, deletePage, flushAll, insertOutlineChildren, isDirty, pageByName, pasteClipboardPayload, readUnsavedReport, resetStore, setBlockProperty, setPageProperty, setRaw } from "./index";
 import { pageWritable } from "./edits/properties";

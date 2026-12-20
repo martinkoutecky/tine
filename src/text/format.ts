@@ -5,7 +5,7 @@
 
 import { headerSpliceable, headerTokens } from "../markers";
 import { anchorDecision, mediaHttpUrl } from "../names";
-import { parseBlock, parserReady } from "../render/parse";
+import { parseBlock, parserReady } from "./parse";
 
 export interface Edit {
   text: string;

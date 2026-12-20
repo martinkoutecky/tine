@@ -8,7 +8,7 @@ import { openCommentThread, showThread } from "../../tests/commentEntry";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, endEdit, startEditing } from "../../editorController";
-import { blockRegions, initParser } from "../../render/parse";
+import { blockRegions, initParser } from "../../text/parse";
 import { nextVisible, node as docNode, prevVisible, resetStore, visibleOrder } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { pageByName } from "../../document/model";

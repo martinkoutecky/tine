@@ -10,7 +10,7 @@ const dispatchAdapters = new Set(["src/editor/ClassicBlockEditor.tsx", "src/edit
 
 it("keeps editor typing and keyboard composition rules behind their owners", () => {
   const violations: string[] = [];
-  const files = ts.sys.readDirectory("src", [".ts", ".tsx"], ["**/*.test.*", "tests/**", "render/wasm*/**"]);
+  const files = ts.sys.readDirectory("src", [".ts", ".tsx"], ["**/*.test.*", "tests/**", "render/wasm*/**", "interface/wasm-core/**"]);
   for (const file of files) {
     const source = ts.sys.readFile(file)!;
     if (file !== "src/actions/shortcutKey.ts" && /\.keyCode\s*[!=]==?\s*229\b/.test(source)) violations.push(`${file}: legacy composition key`);

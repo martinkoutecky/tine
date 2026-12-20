@@ -10,7 +10,7 @@ import {
   utf8ByteToUtf16Offset,
 } from "./spans";
 import { PlainRuns } from "./shown";
-import { parseBlock } from "./parse";
+import { parseBlock } from "../text/parse";
 
 /** The span of the block's top node and of its first plain run. */
 function readSpans(raw: string): { top: number[] | undefined; plain: number[] | undefined } {
@@ -188,7 +188,7 @@ describe("beyondFinalGlyph (GH #465)", () => {
 });
 
 it("leaves a zero-hit plain alone", () => {
-  const maps: (import("./ast").SpanMap | undefined)[] = [undefined, [], [[0, 5, 3]]];
+  const maps: (import("../text/ast").SpanMap | undefined)[] = [undefined, [], [[0, 5, 3]]];
   for (const inner of maps) {
     expect(glyphCopyAttrs("abc", [0, 3], inner, [])).toEqual(plainSpanAttrs([0, 3], inner));
   }

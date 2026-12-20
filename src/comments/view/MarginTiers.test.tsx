@@ -6,7 +6,7 @@ import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentSurface } from "./CommentSurface";
 import { CommentResolutionScope } from "./CommentResolutionScope";
-import { blockRegions, initParser } from "../../render/parse";
+import { blockRegions, initParser } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { flushPage, node, resetStore, setCollapsed, setRaw } from "../../document";
 import { commentTier } from "../margin";

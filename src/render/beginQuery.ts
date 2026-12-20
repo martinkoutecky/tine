@@ -1,4 +1,4 @@
-import type { Block as AstBlock, Format } from "./ast";
+import type { Block as AstBlock, Format } from "../text/ast";
 import { parseBody } from "./facets";
 import { query_edn_json } from "./wasm/lsdoc_wasm.js";
 import { BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";

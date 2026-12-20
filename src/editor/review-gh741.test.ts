@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from "vitest";
-import { initParser, blockRegions } from "../render/parse";
+import { initParser, blockRegions } from "../text/parse";
 import { BUILTIN_HIDE, splitProps, joinProps } from "../text/properties";
 import { propertyEditorSession } from "../render/propertySession";
 

@@ -5,7 +5,7 @@
 // write (the submitted page), reached through the palette command.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { flushAll, resetStore, undo } from "./document";

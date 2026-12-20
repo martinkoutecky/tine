@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import type { Inline } from "./ast";
-import { initParser } from "./parse";
+import type { Inline } from "../text/ast";
+import { initParser } from "../text/parse";
 import { queryItems } from "./queryItems";
 import * as wasm from "./wasm/lsdoc_wasm.js";
 

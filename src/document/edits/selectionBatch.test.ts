@@ -21,7 +21,7 @@ vi.mock("../model", async (importOriginal) => {
   return { ...actual, setDoc, editPages, writeWholePages };
 });
 
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { createRoot, createComputed } from "solid-js";
 import {
   isDirty, loadFeed, redo, resetStore, undo,

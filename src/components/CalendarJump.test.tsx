@@ -22,7 +22,7 @@ import { mockBackend } from "../interface/mock";
 import { current } from "../navigation";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });

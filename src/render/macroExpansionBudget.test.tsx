@@ -8,10 +8,10 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
-import { MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSIONS } from "./expansionBudget";
+import { MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSIONS } from "../text/expansionBudget";
 
 beforeAll(async () => {
   await initParser();

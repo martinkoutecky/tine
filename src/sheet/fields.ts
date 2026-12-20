@@ -2,7 +2,7 @@ import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
 import { facetsFromDto, facetsOf, parseBody, type Facets } from "../render/facets";
-import { visibleTagsOf } from "../render/parse";
+import { visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { leadingMarker } from "../markers";

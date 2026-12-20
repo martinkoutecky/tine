@@ -21,8 +21,8 @@ import {
   queryMacroExtentAtSpan,
   queryMacroExtents,
 } from "./queryMacro";
-import { parseBlock } from "../render/parse";
-import type { Inline } from "../render/ast";
+import { parseBlock } from "./parse";
+import type { Inline } from "./ast";
 
 /** The spans of the macro nodes in `raw`'s parsed tree, in order. */
 function macroSpans(raw: string): [number, number][] {

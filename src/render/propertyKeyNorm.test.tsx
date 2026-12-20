@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { renderBlocks } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { parseBody } from "./facets";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";
 

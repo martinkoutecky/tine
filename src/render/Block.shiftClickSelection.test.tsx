@@ -6,7 +6,7 @@ import { editingId, endEdit } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { clearSelection, hasSelection, selectedIds, selectionMarkdown } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../actions/keybindings";
 import type { PageDto } from "../types";

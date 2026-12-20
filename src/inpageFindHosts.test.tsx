@@ -3,7 +3,7 @@ import { createRoot } from "solid-js";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
 import { countFindHosts, createPendingFindHosts } from "./inpageFindHosts";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import * as facets from "./render/facets";
 
 beforeAll(initParser);

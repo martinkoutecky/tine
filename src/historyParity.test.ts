@@ -16,7 +16,7 @@ import {
 import { rightSidebar, rightSidebarOpen, setRightSidebar, setRightSidebarOpen } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import type { BlockDto, PageDto } from "./types";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 
 type HistoryStoreApi = typeof historyStoreModule & {
   toggleUndoRedoMode(): "Page only" | "Global";

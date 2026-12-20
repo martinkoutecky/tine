@@ -1,12 +1,12 @@
 /** A shown tag table fetches groups; its toggle reads native membership only. */
 import { createEffect, type Accessor } from "solid-js";
-import { backend } from "./interface";
-import { graphOwner, latestOwner, readOwned } from "./owned";
-import { referenceKey, referenceRevision } from "./references";
-import type { RefGroup } from "./types";
-import { readOr } from "./interface";
-import { changed } from "./changeKeys";
-import { createGraphResource } from "./graphResource";
+import { backend } from "../interface";
+import { graphOwner, latestOwner, readOwned } from "../owned";
+import { referenceKey, referenceRevision } from "../references";
+import type { RefGroup } from "../types";
+import { readOr } from "../interface";
+import { changed } from "../changeKeys";
+import { createGraphResource } from "../graphResource";
 
 /** One boolean IPC per target/membership revision, with graph-owned adoption.
  *  Body-only edits do not refresh this resource; no query or rows are loaded. */

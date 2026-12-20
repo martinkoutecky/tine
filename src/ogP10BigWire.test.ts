@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { blockRegions, initParser } from "./render/parse";
+import { blockRegions, initParser } from "./text/parse";
 
 it("the hosted Big fixture carries the same identity absence as native parser projections", async () => {
   await initParser();

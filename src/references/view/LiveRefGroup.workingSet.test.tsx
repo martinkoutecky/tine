@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { ensurePageLoaded, pageByName, resetStore } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import type { PageDto, RefGroup } from "../../types";
 import { ReferenceSection } from "./LinkedReferences";
 

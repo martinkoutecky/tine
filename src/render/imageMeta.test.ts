@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseImageMetaBrace } from "./imageMeta";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 beforeAll(initParser);
 

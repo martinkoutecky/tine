@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
 
 // Beta 0.9.0-beta.5 bench regression: opening a large page parsed twice the bodies

@@ -25,7 +25,7 @@ it("only the suffix serializer relocates nested positions", () => {
   ]) expect(view + extra).toMatch(bypass);
   expect(view.match(/\bqueryMacroExtents\(/g)).toHaveLength(1);
   expect(view.match(/\bquery_suffix_json\(/g)).toHaveLength(1);
-  const generic = read("../render/parse.ts");
+  const generic = read("./parse.ts");
   const overlay = /\b(?:queryItems|query_suffix_json|query_macro_extents_json|queryMacroExtents)\b/;
   expect(generic).not.toMatch(overlay);
   expect(generic + "queryItems(raw)(inline)").toMatch(overlay);

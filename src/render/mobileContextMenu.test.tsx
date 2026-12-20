@@ -10,7 +10,7 @@ import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { AstBody } from "./body";
 import { PageRef } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 beforeAll(async () => initParser());
 

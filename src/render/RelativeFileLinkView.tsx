@@ -3,7 +3,7 @@ import { backend } from "../interface";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
 import { filePathUrl, resolveFileTarget, type AnchorDecision, type LocalFileRoute } from "../names";
 import { bindingOwner } from "../owned";
-import { withFileConsent } from "../fileConsent";
+import { withFileConsent } from "./fileConsent";
 import { graphMeta } from "../graphSession";
 import type { SpanDomAttrs } from "./spans";
 

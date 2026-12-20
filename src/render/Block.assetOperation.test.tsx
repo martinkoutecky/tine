@@ -5,7 +5,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

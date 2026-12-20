@@ -6,7 +6,7 @@ import { resolvedBlockRefSync } from "../resolveBatch";
 import { resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 beforeAll(async () => {
   await initParser();

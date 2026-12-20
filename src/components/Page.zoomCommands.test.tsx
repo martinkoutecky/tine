@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { runGlobalCommand } from "../actions/keybindings";
 import { setGraphMeta } from "../graphSession";

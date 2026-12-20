@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
 import { ExternalPdfLink } from "./ExternalPdfLink";

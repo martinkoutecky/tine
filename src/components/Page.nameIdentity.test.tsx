@@ -15,7 +15,7 @@ import { applySidebarSession } from "../ui";
 import { setToasts } from "../toasts";
 import type { PageRead, Served } from "../types";
 import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { RightSidebar } from "../navigation/RightSidebar";
 
 const page = (name: string, id: string, raw: string, kind: PageRead["kind"] = "page"): PageRead => ({

@@ -1,6 +1,6 @@
 import { untrack } from "solid-js";
 import { graphScopedSignal } from "../../binding";
-import { blockFoldState } from "../../render/parse";
+import { blockFoldState } from "../../text/parse";
 import { doc, formatForBlock } from "../model";
 
 // GH #619 Q8: a query block has ONE fold state, the bullet's `collapsed::`, and

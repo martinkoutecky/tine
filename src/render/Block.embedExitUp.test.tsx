@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../editorController";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { installKeybindings } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore, node } from "../document";
 import { selectedIds, indentSelection, outdentSelection } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";

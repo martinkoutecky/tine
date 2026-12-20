@@ -2,7 +2,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { EmbedMacro } from "../render/EmbedMacro";
 import { QueryMacro } from "../query/QueryMacro";
 import { LinkedReferences } from "../references/view/LinkedReferences";

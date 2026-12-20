@@ -6,7 +6,7 @@
 
 import { cleanInline, expandExportNodes } from "./exportMarkup";
 import { renderedBlockText, type RenderedTextOptions } from "../renderedText";
-import type { Format } from "../ast";
+import type { Format } from "../../text/ast";
 import { projectExportNodes, exportCommentLabel, exportSourceRaw } from "./exportProjection";
 
 // dashes  = Logseq outline: `\t`×level + "- " + text (paste back into Logseq).

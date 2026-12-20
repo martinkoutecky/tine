@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { block_reference_names, linkable_property_names, page_alias_spellings } from "./wasm/lsdoc_wasm.js";
 
 describe("parser-owned linkable property values", () => {

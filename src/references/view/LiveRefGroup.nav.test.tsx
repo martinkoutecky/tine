@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { editingId, editingSurface } from "../../editorController";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { pageByName, resetStore } from "../../document";
 import { doc } from "../../document/model";
 import type { PageRead } from "../../types";

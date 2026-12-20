@@ -1,5 +1,5 @@
 import { createMemo, For, Show, useContext, type JSX } from "solid-js";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 import { propertyKeyNorm, propertyValueFace } from "./block";
 import { graphConfig } from "../graphSession";
 import { InlineText, PageRef } from "./inline";

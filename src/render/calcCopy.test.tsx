@@ -2,7 +2,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { CalcBlock } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { For } from "solid-js";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

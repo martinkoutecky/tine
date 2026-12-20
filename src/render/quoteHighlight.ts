@@ -10,7 +10,7 @@ import type { CommentChildren } from "../comments";
 import { createCommentChildren } from "../comments";
 import { facetsOf } from "./facets";
 import { utf8ByteLength } from "./spans";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 
 /** A quoted passage: byte range [start, end) of the parent's raw text, and the
  * comment that quotes it. */

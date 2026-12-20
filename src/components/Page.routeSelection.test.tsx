@@ -11,7 +11,7 @@ import { PaneContext } from "../navigation";
 import { endEdit, noteSurfaceFocused } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "../navigation/RightSidebar";

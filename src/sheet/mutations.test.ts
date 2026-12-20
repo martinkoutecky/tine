@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, blockIsGridView, blockSubtreeMarkdown, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";

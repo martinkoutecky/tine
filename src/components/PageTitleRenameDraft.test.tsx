@@ -5,14 +5,14 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { reloadPageIfStillSafe } from "../document/workingSet";
 import { endEdit } from "../editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageRead } from "../types";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {

@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { createSignal } from "solid-js";
-import { syncSystemBarAppearance } from "../systemBars";
+import { syncSystemBarAppearance } from "./systemBars";
 import { pushToast } from "../toasts";
 import { pref, setPref, type PrefValue } from "./index";
 

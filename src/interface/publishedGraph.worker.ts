@@ -3,7 +3,7 @@ import { loadBrowserCore } from "./browserCore";
 import type { GraphReply, GraphRequest } from "./publishedGraphRpc";
 import { validateSnapshot } from "../publishedSnapshot";
 import { decodeShareDocument, QuickShareError } from "../quickShare/quickShare";
-import type { BrowserGraph } from "../render/wasm-core/lsdoc_wasm";
+import type { BrowserGraph } from "./wasm-core/lsdoc_wasm";
 import limits from "../../docs/contracts/quick-share-limits.json";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;

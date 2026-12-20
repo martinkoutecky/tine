@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockSummary } from "../render/block";
 
 beforeAll(initParser);

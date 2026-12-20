@@ -1,7 +1,7 @@
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { Block } from "../render/BlockView";
 import { startEditing, endEdit } from "../editorController";
 import { loadSingle, resetStore } from "../document/workingSet";

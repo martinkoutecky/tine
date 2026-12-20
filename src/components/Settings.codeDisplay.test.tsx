@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { codeWrapping, changeCodeWrapping, initCodeDisplay } from "../codeDisplay";
 import { closeSettings, openSettings } from "../ui";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";

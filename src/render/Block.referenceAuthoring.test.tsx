@@ -8,7 +8,7 @@ import { startEditing } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, freshId } from "../document/model";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { block_reference_names } from "./wasm/lsdoc_wasm.js";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { BlockDto, PageDto, PageRead } from "../types";

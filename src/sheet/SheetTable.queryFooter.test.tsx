@@ -7,7 +7,7 @@ import { backend } from "../interface/backend";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { ContextMenu } from "../actions/ContextMenu";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";
 import type { ViewSettings, QueryStatistics } from "../query";

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 
@@ -12,7 +12,7 @@ vi.mock("../owned", async (original) => ({
   latestOwner: () => { throw new Error("owner lookup failed"); },
 }));
 
-import { TagPageTable } from "./Page";
+import { TagPageTable } from "../render/Page";
 
 beforeAll(initParser);
 afterEach(() => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { SheetCellCtx } from "../actions";
 import { containingGridCell, gridEntry, gridNeighbour, type GridMove } from "./gridNeighbour";
 

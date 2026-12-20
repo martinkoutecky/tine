@@ -7,7 +7,7 @@ import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
 import type { PageInventoryEntryWire } from "../ipc.gen";
-import { PageView } from "../components/Page";
+import { PageView } from "./Page";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";

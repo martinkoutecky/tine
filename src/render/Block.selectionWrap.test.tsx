@@ -3,7 +3,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, startEditing } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

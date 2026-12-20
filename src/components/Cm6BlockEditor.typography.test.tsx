@@ -5,7 +5,7 @@ import { glyphDecorations, glyphWork } from "../editor/cm6Preview";
 import { GlyphWidget, PreviewWidget } from "../editor/cm6PreviewWidget";
 import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { startEditing, endEdit } from "../editorController";

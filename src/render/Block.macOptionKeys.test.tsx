@@ -8,7 +8,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { maybeEditorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { blockIsGridView, emptyPage, pageByName, resetStore } from "../document";
 import { selectBlock, topSelected, cellSel } from "../actions";
 import { loadSingle } from "../document/workingSet";

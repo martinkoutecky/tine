@@ -13,11 +13,11 @@ import { loadFeed, pageByName, resetStore } from "../document";
 import { loadRoutedPage } from "../document/workingSet";
 import { createPage } from "../document/host/wiring";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { journalClock, journalTitle } from "../journal";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import type { PageDto, PageRead } from "../types";
 import { recentPages, rightSidebar, setRightSidebar } from "../ui";
 

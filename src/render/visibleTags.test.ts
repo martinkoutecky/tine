@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseBlock, visibleTagsOf } from "./parse";
+import { parseBlock, visibleTagsOf } from "../text/parse";
 
 const blockLines: readonly (readonly [string, string, string?, (readonly string[])?])[] = [
   ["plain", "Plain text"],

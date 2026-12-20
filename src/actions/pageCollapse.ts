@@ -1,6 +1,6 @@
-import { pageRoots, setCollapsedTrees } from "./document";
-import { current as currentRouter, resolveRouteBlock } from "./navigation";
-import { journalClock } from "./journal";
+import { pageRoots, setCollapsedTrees } from "../document";
+import { current as currentRouter, resolveRouteBlock } from "../navigation";
+import { journalClock } from "../journal";
 
 function currentRoots(): string[] {
   const route = currentRouter().route();

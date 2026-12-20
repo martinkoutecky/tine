@@ -7,7 +7,7 @@ import { graphEpoch, graphMeta, setGraphMeta } from "./graphSession";
 import { favorites, seedFavorites } from "./favorites";
 import { workflow } from "./ui";
 import type { GraphMeta } from "./types";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { linkTargetName } from "./render/pageRefs";
 
 beforeAll(() => initParser());

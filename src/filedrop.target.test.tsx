@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadFeed, loadRoutedPage, pageByName, resetStore } from "./document";
 import { dropPointCss, installFileDrop } from "./filedrop";
 import { setToasts, toasts } from "./toasts";

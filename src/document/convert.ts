@@ -3,7 +3,7 @@ import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPa
 import { facetsFromDto } from "../render/facets";
 import { acquireSeededFacets } from "../render/seededFacets";
 import { trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../render/spans";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
 import { rawWithCollapsed } from "./edits/properties";

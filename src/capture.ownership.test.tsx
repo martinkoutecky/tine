@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   captureApi: null as null | { enterFiles: () => boolean },
 }));
 
-vi.mock("./render/parse", () => ({ initParser: async () => {} }));
+vi.mock("./text/parse", () => ({ initParser: async () => {} }));
 vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
 vi.mock("./render", () => ({
   Block: () => null,
@@ -76,7 +76,7 @@ describe("capture preference request ownership", () => {
     const open = vi.spyOn(backend(), "openExternal").mockResolvedValue();
     // The scheme rule is core's (wasm): a link is only clickable once the
     // parser is ready, so ready it here past this file's no-op parser mock.
-    const { initParser } = await vi.importActual<typeof import("./render/parse")>("./render/parse");
+    const { initParser } = await vi.importActual<typeof import("./text/parse")>("./text/parse");
     await initParser();
     const { initLinkSchemeSettings } = await import("./prefs/linkSchemeSettings");
     await initLinkSchemeSettings();

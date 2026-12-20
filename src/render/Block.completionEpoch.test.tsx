@@ -6,7 +6,7 @@ import { startEditing } from "../editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { bumpGraphEpoch } from "../graphSession";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";
 import type { CompletionPageEntry } from "../ipc.gen";

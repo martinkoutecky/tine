@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { InlineText } from "./inline";
 import { rawHtmlPresentation } from "./htmlSanitize";
 

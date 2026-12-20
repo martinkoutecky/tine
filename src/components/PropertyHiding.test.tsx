@@ -1,16 +1,16 @@
 import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageDto, PageRead } from "../types";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, blockProperty } from "../document";
 import { clearSeededFacets } from "../render/facets";
 import { closePageProps, openBlockProps } from "../ui";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../render/PageProps";
 import { PropertyRows } from "../render/PropertyRows";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
 import { mainPaneRouter } from "../navigation/router";
 

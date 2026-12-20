@@ -5,7 +5,7 @@
 // submit on the disk state the banner showed.
 import { afterEach, beforeAll, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 import { backend, type Backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { setToasts, toasts } from "../../toasts";
 import { startEditing } from "../../editorController";
 import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, isConflicted, isDirty, loadFeed, pageByName,

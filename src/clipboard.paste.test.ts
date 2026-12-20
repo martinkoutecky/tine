@@ -9,7 +9,7 @@ import { historyPageOnlyMode } from "./document/history";
 import { loadSingle } from "./document/workingSet";
 import { doc, setDoc } from "./document/model";
 import { startEditing } from "./editorController";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import type { BlockDto, Format, PageDto } from "./types";
 import { graphEpoch, setGraphEpoch, setGraphMeta } from "./graphSession";
 import { setGraphTransitioning } from "./ui";

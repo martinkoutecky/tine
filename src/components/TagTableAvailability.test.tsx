@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary, setChangeSummaryBaseline } from "../changeSummary";
-import { TagTableToggle } from "./Page";
+import { TagTableToggle } from "../render/Page";
 import { resetStore } from "../document";
 
 let dispose: (() => void) | undefined;

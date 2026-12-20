@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { setToasts, toasts } from "../toasts";
 

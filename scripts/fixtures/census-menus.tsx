@@ -2,7 +2,7 @@
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../src/interface";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { setDoc } from "../../src/document/model";
 import { ContextMenu } from "../../src/actions/ContextMenu";
 import { LinkedReferences } from "../../src/references/view/LinkedReferences";

@@ -6,7 +6,7 @@ import { ensurePageLoaded } from "../document/workingSet";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
 import { editingId, endEdit } from "../editorController";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { Block } from "../render/BlockView";

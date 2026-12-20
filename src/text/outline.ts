@@ -1,5 +1,5 @@
-import { outlineMaxDepth as kernelOutlineMaxDepth, pasteOutline, pastedPlainBlocks } from "../render/parse";
-import type { Format } from "../render/ast";
+import { outlineMaxDepth as kernelOutlineMaxDepth, pasteOutline, pastedPlainBlocks } from "./parse";
+import type { Format } from "./ast";
 
 export interface OutlineNode {
   key?: string;

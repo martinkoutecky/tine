@@ -3,7 +3,7 @@
 // footer, and one-undo atomicity for the empty-journal append path.
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { appendToTodayJournal, ensurePageLoaded, insertOutlineAfter, resetStore, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node } from "../document/model";

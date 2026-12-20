@@ -1,8 +1,8 @@
 import { decodeAggregateSegment } from "./aggregate";
 import { isSheetBuiltinField, parseAuthoredFields, sheetConfig, visitFieldSchema, type FieldSpec } from "./config";
 import { astToExpr, decodeFormulaExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast } from "./formula";
-import { blockRegions } from "../render/parse";
-import type { Format } from "../render/ast";
+import { blockRegions } from "../text/parse";
+import type { Format } from "../text/ast";
 
 const PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const FORMULA_LITERAL_NAMES = new Set(["true", "false", "null"]);

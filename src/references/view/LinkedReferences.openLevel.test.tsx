@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { buildClipboardPayload, resetStore } from "../../document";
 import { expandBlockSelection, hasSelection, selectedIds } from "../../actions";
 import { endEdit } from "../../editorController";

@@ -10,7 +10,7 @@ vi.mock("./interface/backend", () => ({ backend: () => holder.api }));
 
 async function fixture(files: Record<string, string>) {
   vi.resetModules();
-  await (await import("./render/parse")).initParser();
+  await (await import("./text/parse")).initParser();
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const api = testPublishedBackend(files);
   holder.api = api;

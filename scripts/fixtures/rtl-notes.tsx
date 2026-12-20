@@ -1,7 +1,7 @@
 // GH #823: a mixed Persian, Arabic, Hebrew and English page for scripts/shot-rtl-notes.mjs. Invented text only.
 import { render } from "solid-js/web";
 import { For } from "solid-js";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { pageByName } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";

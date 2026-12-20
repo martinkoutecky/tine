@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { ReferenceDisclosure } from "./ReferenceDisclosure";
+import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 // The left sidebar's Favorites list (family 22): one flat run of rows in
 // pre-order, indented by depth. The visible index IS `data-row-index`, so a
 // drop found by elementFromPoint needs no translation, and a label row and a
@@ -11,7 +11,7 @@ import { readOr } from "../interface";
 import { authoredBlockExcerpt } from "../render/block";
 import { formatForPage } from "../document";
 import { openBlockRefContextMenu } from "../ui";
-import { linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, whereOf, type Where } from ".";
 import { fromRow } from "../names";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,

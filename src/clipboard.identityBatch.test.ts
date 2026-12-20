@@ -7,7 +7,7 @@ import { copyBlockOutline } from "./actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "./document";
 import { buildClipboardPayload, deleteBlock, loadFeed, pasteClipboardPayload, redo, resetStore, undo } from "./document";
 import { doc, hasLoadedIdentityCollision, loadedHolders } from "./document/model";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { setGraphMeta } from "./graphSession";
 import type { BlockDto, PageDto } from "./types";

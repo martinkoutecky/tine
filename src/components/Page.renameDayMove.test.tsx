@@ -9,12 +9,12 @@ import { setGraphMeta } from "../graphSession";
 import { resetTabsToJournals } from "../navigation";
 import { mainPaneRouter } from "../navigation/router";
 import { renameHelperRequest } from "../renameHelperDialogs";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import type { DayMoveOffer, GraphMeta, PageDto, PageRead } from "../types";
 import { closeContextMenu, openPageContextMenu } from "../ui";
 import { ContextMenu } from "../actions/ContextMenu";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 const DAY = "Nov 18th, 2026";
 const DAY_PATH = "journals/2026_11_18.md";

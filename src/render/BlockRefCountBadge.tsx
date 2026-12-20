@@ -6,7 +6,7 @@ import { Show, type JSX } from "solid-js";
 import { open, whereOf } from "../navigation";
 import { blockRefCount } from "../references";
 import { t } from "../i18n";
-import { parserReady } from "./parse";
+import { parserReady } from "../text/parse";
 
 export function BlockRefCountBadge(props: { id: string; hidden?: boolean; open: boolean; toggle: () => void }): JSX.Element {
   return (

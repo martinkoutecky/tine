@@ -5,7 +5,7 @@
 
 import { quoteSelectorOf, resolvedOf, type QuoteSelector } from "./comments";
 import { facetsOf } from "../render/facets";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 
 export interface CommentChild { readonly id: string; readonly selector: QuoteSelector; readonly resolved: boolean }
 export interface CommentChildren {

@@ -40,7 +40,7 @@ import { eventToBindingString, bindingAlternatives, imeOwnsKey, registerModalLay
 import { ShortcutsSettingsPane } from "../../actions/views";
 import { Field, Toggle, settingLabel, settingAttributes, settingDescription, settingHint } from "./settingsField";
 import { TraySettings } from "./TraySettings";
-import { AlwaysAskSetting } from "../../components/AlwaysAskSetting";
+import { AlwaysAskSetting } from "./AlwaysAskSetting";
 import { QueryExportLimitSetting } from "../../query/QueryExportLimitSetting";
 import { SeenSettings } from "./SeenSettings";
 import { GraphPublish } from "../../references/settingsViews";
@@ -70,7 +70,7 @@ import {
   resetLauncherRanking,
   setLauncherRankingEnabled,
 } from "../../launcherRanking";
-import { JOURNAL_TITLE_FORMATS } from "../../journalTitleFormats";
+import { JOURNAL_TITLE_FORMATS } from "../journalTitleFormats";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../../owned";
 import { readOr } from "../../interface";
 import { activeWindow, listen } from "../../windowRealm";

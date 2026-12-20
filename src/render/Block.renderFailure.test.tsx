@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { For, createMemo, createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, setRaw } from "../document";
 import { doc } from "../document/model";

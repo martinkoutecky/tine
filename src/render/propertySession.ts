@@ -2,7 +2,7 @@
 // facets together until raw/format changes; never seed a fabricated render AST.
 // O(block bytes), one visible-buffer parse when extending an accepted drawer.
 // Other mutations, other surfaces and rendering after edit exit read raw normally.
-import { blockRegions, type BlockIdentityFacts } from "./parse";
+import { blockRegions, type BlockIdentityFacts } from "../text/parse";
 import { facetsOf, type Facets } from "./facets";
 import { own_numbered } from "./wasm/lsdoc_wasm.js";
 import { existingBlockId } from "../document";

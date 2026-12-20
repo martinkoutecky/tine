@@ -1,7 +1,7 @@
 // GH #240 (master 6eea5b70c): a bullet drag and the context-menu heading row act
 // on the active selection, as one transaction.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../render/facets";
 import {
   flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, redo, resetStore,

@@ -11,7 +11,7 @@ import { extendSelectionTo, indentSelection, outdentSelection, selectBlock, sele
 import { loadSingle } from "./workingSet";
 import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import type { BlockDto, Format } from "../types";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";
 import { trailingVisibleEmptyLeaf } from "./tree";
 import { expectOrderedIn } from "../testOrder.test.support";

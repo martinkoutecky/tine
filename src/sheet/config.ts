@@ -1,5 +1,5 @@
 import { facetsOf } from "../render/facets";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 import { decodeAggregateSegment, isAggregateFn, type AggregateFn } from "./aggregate";
 import type { FieldId } from "./fields";
 import { propertyKeyIdentities } from "../text";

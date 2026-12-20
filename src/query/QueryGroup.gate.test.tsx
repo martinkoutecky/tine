@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { BlockDto, RefGroup } from "../types";
 import { QueryGroup, QueryGroups } from "./QueryGroup";
 

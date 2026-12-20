@@ -19,7 +19,7 @@ import { depthOf, nextVisible, prevVisible, OutlineScope } from "../tree";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
-import { parserReady, removalRefs, soleBlockMacro } from "../../render/parse";
+import { parserReady, removalRefs, soleBlockMacro } from "../../text/parse";
 import { outlineIdentityClaims, type PasteIdLookup } from "./paste";
 
 let referenceEditSeq = 0;

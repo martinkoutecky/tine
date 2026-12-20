@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { blockProperty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "./facets";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { setAutoPairing, setTypographyMode } from "../ui";

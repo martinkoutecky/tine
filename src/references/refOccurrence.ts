@@ -20,11 +20,11 @@ import { startEditing } from "../editorController";
 import { occurrenceSelection } from "./view/ReferenceEvidence";
 import { pushToast } from "../toasts";
 import { utf8ByteToUtf16Offset } from "../render/spans";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
-import { blockRegions, parserReady } from "../render/parse";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import { blockRegions, parserReady } from "../text/parse";
 import { isRenderHiddenProp } from "../render/block";
 import { hideKeys, splitProps } from "../text";
-import type { Format, Span } from "../render/ast";
+import type { Format, Span } from "../text/ast";
 
 export interface RefOccurrence {
   /** The block whose text contains the occurrence. */

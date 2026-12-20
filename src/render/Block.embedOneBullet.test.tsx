@@ -12,7 +12,7 @@ import { backend } from "../interface/backend";
 import { loadBrowserCore } from "../interface/browserCore";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { blockProperty, loadFeed, pageByName, resetStore, setCollapsed, undo } from "../document";
 import { selectedIds } from "../actions";
 import { doc } from "../document/model";

@@ -2,7 +2,7 @@ import { existsSync, writeFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
 import { deletePage, pageByName, resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";

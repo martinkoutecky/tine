@@ -1,6 +1,6 @@
 import { render } from "solid-js/web";
 import { For, Show } from "solid-js";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { node, pageByName } from "../../src/document/model";
 import { editingId, startEditing } from "../../src/editorController";

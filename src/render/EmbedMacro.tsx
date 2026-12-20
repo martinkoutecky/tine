@@ -22,7 +22,7 @@ import type { RefGroup } from "../types";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../interface";
 import { t } from "../i18n";
-import type { Span } from "./ast";
+import type { Span } from "../text/ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget, PaneContext } from "../navigation";
 import { authored, fromFile as file, fromRow, presentPageRead } from "../names";

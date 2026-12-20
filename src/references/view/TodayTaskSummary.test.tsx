@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { setDoc, type FeedPage } from "../../document/model";
 import { TodayTaskSummary, summarizePageTasks } from "./TodayTaskSummary";

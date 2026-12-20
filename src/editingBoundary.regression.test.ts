@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, resetStore, setBlockProperty, setCollapsed, splitBlock, storedFold } from "./document";
 import { markDirty } from "./document/host/wiring";
 import { clearSelection, deleteSelection, moveSelection, selectBlock, selectedIds } from "./actions";

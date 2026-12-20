@@ -6,7 +6,7 @@
 // conflict (step 3b) and tells the window by page mail; the window's watcher
 // entry point (applyGraphChange) must leave a host-held page to that mail.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExternalChangeUiHandler, isConflicted, pageByName, resetStore, setRaw } from "./index";

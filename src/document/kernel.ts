@@ -10,7 +10,7 @@ import type { EditKinds } from "../editKind";
 import type { EditKind } from "../ipc.gen";
 import type { PageDto } from "../types";
 import type { OutlineNode } from "../text";
-import { outlineApply, outlineReads } from "../render/parse";
+import { outlineApply, outlineReads } from "../text/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
 import { doc, editPages, keySource, keysUsed, loadedPage, pageReadOnly, writeRaw, type DocState } from "./model";

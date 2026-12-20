@@ -42,7 +42,7 @@ vi.mock("../../editorController", async (orig) => ({
   },
 }));
 
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../render/facets";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../../text/properties";
 import { doc, setDoc } from "../model";

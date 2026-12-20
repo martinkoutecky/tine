@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { readPageProperty, resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { closePageProps, openPageProps } from "../ui";
-import { PageProps } from "../components/PageProps";
+import { PageProps } from "./PageProps";
 
 function load() {
   setDoc({

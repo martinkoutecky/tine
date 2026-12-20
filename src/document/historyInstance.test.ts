@@ -4,7 +4,7 @@
 // restore pre-eviction content and save it under the fresh baseline, which the
 // base-revision guard accepts. These tests drive the real undo()/redo() entry points.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { deleteBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
 import { doc } from "./model";
 import { setToasts, toasts } from "../toasts";

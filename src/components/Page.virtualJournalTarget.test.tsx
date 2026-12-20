@@ -3,11 +3,11 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { appendFeed, loadFeed, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { installPageContent } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { journalClock, journalTitle } from "../journal";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { graphEpoch } from "../graphSession";
 import type { PageRead } from "../types";
 

@@ -1,6 +1,6 @@
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { Block } from "../../src/render/BlockView";
 import { pluginManager } from "../../src/plugins/manager";

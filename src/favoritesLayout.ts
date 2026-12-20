@@ -15,7 +15,7 @@
 import type { BlockDto, Format, PageKind } from "./types";
 import { writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
-import { parseBlock } from "./render/parse";
+import { parseBlock } from "./text/parse";
 import { reference_target_name } from "./render/wasm/lsdoc_wasm.js";
 import { FAVORITES_MARKER } from "./tineKeys";
 

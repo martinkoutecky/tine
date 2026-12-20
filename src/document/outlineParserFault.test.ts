@@ -40,7 +40,7 @@ vi.mock("../render/wasm/lsdoc_wasm.js", async (importOriginal) => {
   };
 });
 
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { exitMultilineBlock, indentBlock, isDirty, pageByName, resetStore, setRaw, splitBlock, undo, undoTopTag } from ".";
 import { doc } from "./model";
 import { loadSingle } from "./workingSet";

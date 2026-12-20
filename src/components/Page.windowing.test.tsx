@@ -13,7 +13,7 @@ import { resetNearObserverForTests } from "../lazyObserve";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";
 import { installKeybindings } from "../actions/keybindings";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import * as blockIdentity from "../blockIdentity";
 import * as documentApi from "../document";
 import { setDoc } from "../document/model";

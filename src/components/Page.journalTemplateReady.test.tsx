@@ -11,10 +11,10 @@ import { graphEpoch, setGraphMeta } from "../graphSession";
 import { journalClock, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
 import { createPaneRouter, mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { PaneContext } from "../navigation/paneContext";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import type { GraphMeta, JournalDayAnswer, JournalFeedPage, PageRead, TemplateDto } from "../types";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { bindFileHost } from "./fileHost.test.support";
 
 function makeDeferred<T>() {

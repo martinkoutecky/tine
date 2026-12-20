@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { ensurePageLoaded, pageByName, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { PageDto, RefGroup } from "../types";

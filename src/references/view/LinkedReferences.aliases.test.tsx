@@ -4,7 +4,7 @@ import { backend } from "../../interface/backend";
 import { patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { readPageProperty, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";

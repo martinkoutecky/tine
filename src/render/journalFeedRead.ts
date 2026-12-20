@@ -1,8 +1,8 @@
-import { backend } from "./interface";
-import { readOwned, type Owner } from "./owned";
-import { localDayKey } from "./journal";
-import { reportUnreadableFiles } from "./uiFailure";
-import type { JournalFeedPage } from "./types";
+import { backend } from "../interface";
+import { readOwned, type Owner } from "../owned";
+import { localDayKey } from "../journal";
+import { reportUnreadableFiles } from "../uiFailure";
+import type { JournalFeedPage } from "../types";
 
 /** Read an older feed window. Reference completion can replace a file-only
  * cursor while IPC waits; reread from that authoritative cursor once, keeping

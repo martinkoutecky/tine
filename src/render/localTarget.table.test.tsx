@@ -9,12 +9,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import table from "../../fixtures/local-target-cases.json";
 import { InlineText } from "./inline";
-import { initParser, parseBlock } from "./parse";
+import { initParser, parseBlock } from "../text/parse";
 import {
   filePathUrl, linkDestination, localTarget, resolveFileTarget,
   type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin,
 } from "../names";
-import type { Inline } from "./ast";
+import type { Inline } from "../text/ast";
 import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
 import * as outbound from "./ExternalLink";

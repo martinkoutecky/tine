@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyRows } from "./PropertyRows";
 

@@ -5,7 +5,7 @@
 // derived from the outline at render time, with a device-local display policy.
 
 import { nextVisible, prevVisible, node as docNode, type OutlineScope } from "../document";
-import type { Format } from "../render/ast";
+import type { Format } from "../text/ast";
 import { commentsInPopup } from "./commentMarginPref";
 import { datedThreadRoot, commentThreadVisibleOrder } from "../document";
 export { isCommentId, threadRootOf } from "../document";

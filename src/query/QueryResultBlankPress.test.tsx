@@ -9,7 +9,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";

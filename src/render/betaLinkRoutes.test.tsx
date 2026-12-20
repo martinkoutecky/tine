@@ -7,7 +7,7 @@ import * as panes from "../navigation/panes";
 import * as navigation from "../navigation";
 import { AstBody } from "./body";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 beforeAll(initParser);
 afterEach(() => {

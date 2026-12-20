@@ -6,7 +6,7 @@ import { bumpPageInventoryRev } from "../graphSession";
 import type { Served } from "../types";
 import type { PageInventoryWire, ResolvedWire } from "../ipc.gen";
 import { PageRef } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { open } from "../navigation";
 vi.mock("../navigation", async (original) => ({ ...await original<typeof import("../navigation")>(), open: vi.fn() }));
 beforeAll(() => initParser());

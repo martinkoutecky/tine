@@ -1,4 +1,4 @@
-import type { Inline } from "./ast";
+import type { Inline } from "../text/ast";
 import { linkDestination } from "../names";
 
 /** Read a label from parsed inline nodes in O(nodes and text), using full

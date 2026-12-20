@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseBlock } from "./render/parse";
+import { parseBlock } from "./text/parse";
 import { anchorDecision, linkScheme, localTarget, previewResourceDecision, rememberableLinkScheme } from "./names";
 import { mediaMime } from "./media";
 

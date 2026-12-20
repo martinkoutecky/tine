@@ -3,7 +3,7 @@ import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { HelpPopup } from "../actions/views";
 import { InPageFind } from "../references/view/InPageFind";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../render/PageProps";
 import { installKeybindings } from "../actions/keybindings";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindOpen, inPageFindQuery, openInPageFind } from "../inpageFind";
 import { closeHelpPopup, closePageProps, helpPopupOpen, openPageProps, pagePropsPanel, toggleHelpPopup } from "../ui";
@@ -13,7 +13,7 @@ import { loadSingle } from "../document/workingSet";
 import { focusPane, resetPaneLayoutToSingle } from "../navigation/panes";
 import type { PaneSnapshot } from "../navigation/router";
 import { PAGE_PROP_SPECS } from "../text/properties";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

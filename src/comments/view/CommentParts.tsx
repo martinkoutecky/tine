@@ -19,7 +19,7 @@ import { linkMouseDown } from "../../navigation";
 import { commentMarginHidden } from "../commentMarginPref";
 import { openContextMenu } from "../../ui";
 import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../../render/quoteHighlight";
-import type { Format } from "../../render/ast";
+import type { Format } from "../../text/ast";
 import type { CommentChildren } from "../commentChildren";
 import { consumeReplyFocus, replyFocusRequest } from "../commentReplyFocus";
 import { commentDraftState } from "../commentDraftState";

@@ -1,7 +1,7 @@
-import { parserReady, type BlockRegions } from "./render/parse";
+import { parserReady, type BlockRegions } from "./text/parse";
 import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./render/wasm/lsdoc_wasm.js";
 import { TASK_MARKERS } from "./render/wasm/lsdoc_wasm_bytes";
-import { utf8ToUtf16Cursor } from "./render/utf16Cursor";
+import { utf8ToUtf16Cursor } from "./text/utf16Cursor";
 import { reportUiFailure } from "./uiFailure";
 
 export const MARKERS = TASK_MARKERS[0];

@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { closeExportModal, openExportNodesModal } from "../../ui";
 import { clearTransientLayersForTest } from "../../actions/transientLayers";

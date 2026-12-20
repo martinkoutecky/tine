@@ -4,7 +4,7 @@
 // can animate a toggle and nothing else.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore, setRaw, node as docNode } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { Block } from "../render/BlockView";

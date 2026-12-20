@@ -5,7 +5,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { closeContextMenu, openPageContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { closeInPageFind, inPageFindOpen } from "../inpageFind";
 
 beforeAll(initParser);

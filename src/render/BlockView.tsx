@@ -14,7 +14,7 @@ import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
 import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
-import { parserReady } from "./parse";
+import { parserReady } from "../text/parse";
 import { BlockReferences } from "./BlockReferences";
 import { propertyEditorSession } from "./propertySession";
 import { blockListProps } from "./BlockList";

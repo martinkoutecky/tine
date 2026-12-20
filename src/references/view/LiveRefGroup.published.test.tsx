@@ -6,7 +6,7 @@ import { blockWritable, isDirty, node, resetStore } from "../../document";
 import { editingId, endEdit } from "../../editorController";
 import { bumpGraphEpoch } from "../../graphSession";
 import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { LiveRefGroup } from "./LiveRefGroup";
 
 const UUID = "58900000-0000-4000-8000-0000000000e1";

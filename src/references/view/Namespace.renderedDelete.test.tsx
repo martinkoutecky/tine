@@ -23,7 +23,7 @@ const backendMock = vi.hoisted(() => ({
 }));
 vi.mock("../../interface/backend", async (orig) => ({ ...(await orig() as object), backend: () => backendMock }));
 
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { doc, setDoc } from "../../document/model";
 import { installKeybindings } from "../../actions/keybindings";

@@ -13,7 +13,7 @@ import { journalClock, setCurrentDayKeyForTest } from "../journal";
 import { openMockGraph } from "../interface/mockGraph";
 import { graphOwner } from "../owned";
 import { bothFamilies } from "./queryTwin";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { Served } from "../types";
 import { QueryMacro } from "./QueryMacro";

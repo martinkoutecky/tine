@@ -159,7 +159,7 @@ function walk(dir: string, out: SourceEntry[]): void {
         entry.name === "fixtures" ||
         entry.name === "mock" ||
         p === "src/render/wasm" ||
-        p === "src/render/wasm-core"
+        p === "src/interface/wasm-core"
       ) {
         continue;
       }

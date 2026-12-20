@@ -7,7 +7,7 @@ import { applyGraphChangesBulk, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setConflictPolicyAlwaysAsk } from "../conflictPolicy";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 import "../App"; // Use the application's removal/navigation/feed handler.
 import { localDayKey } from "../journal";
 import { setChangeSummaryBaseline } from "../changeSummary";

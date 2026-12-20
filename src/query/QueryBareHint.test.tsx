@@ -14,7 +14,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { setToasts } from "../toasts";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore, undo } from "../document";

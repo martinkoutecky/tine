@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 vi.hoisted(() => { (globalThis as { __TINE_PLATFORM__?: string }).__TINE_PLATFORM__ = "android"; });
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";

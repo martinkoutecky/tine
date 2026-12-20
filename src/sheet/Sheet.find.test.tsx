@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it } from "vitest";
 import { cellSel } from "../actions";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
 import { revealFindSheetBlock } from "./find";

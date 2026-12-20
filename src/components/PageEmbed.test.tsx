@@ -2,7 +2,7 @@ import { loadSingle } from "../document/workingSet";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import type { BlockDto } from "../types";
 import { EmbedMacro } from "../render/EmbedMacro";
 import { KNOBS, setKnob } from "../prefs/styleKnobs";

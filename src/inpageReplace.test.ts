@@ -3,7 +3,7 @@
 // the entry points write through setRaw inside one withUndoUnit and the page
 // host's ordinary save. UI-INPAGE-FIND-REPLACE-208.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
 import type { GraphChange } from "./graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";

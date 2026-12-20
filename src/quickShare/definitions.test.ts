@@ -4,7 +4,7 @@
 // the whole definition when the share itself appended it to the Exports page (D-20261026-QSD).
 // Asserted on the bytes that reach the (fake) disk through the document layer's normal save.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../render/facets";
 import { backend } from "../interface/backend";
 import * as documentLayer from "../document";

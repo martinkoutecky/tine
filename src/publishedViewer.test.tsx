@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 it("opens only the published graph before claims arrive on startup and hash change", async () => {
   vi.resetModules();
   const { render } = await import("solid-js/web");
-  await (await import("./render/parse")).initParser();
+  await (await import("./text/parse")).initParser();
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const { setQuickSharePrefix } = await import("./publishedPermalink");
   const pub = testPublishedBackend({

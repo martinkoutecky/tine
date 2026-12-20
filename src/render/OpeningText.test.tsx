@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { openingSegments } from "../text/properties";
 import { OpeningText } from "./OpeningText";
 import { OPENING_DRAWER_CASES, OPENING_SHAPE_CASES, expectOpeningShape, shownLines } from "../tests/openingClickCases";

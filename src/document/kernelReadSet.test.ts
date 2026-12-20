@@ -10,7 +10,7 @@ vi.mock("./model", async (orig) => ({
   keySource: () => ({ prefix: "n", next: 0 }),
 }));
 
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { outlineChange, outlineMarshal, type OutlineVerb } from "./kernel";
 import { doc, setDoc } from "./model";
 import { loadFeed, resetStore } from "./workingSet";

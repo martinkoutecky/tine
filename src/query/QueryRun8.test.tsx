@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
 import { doc, editPages, setDoc } from "../document/model";
 import { adoptResults, beginResultsChange, captureResultsTicket, installResultsPendingGate } from "../queryResultsEpoch";

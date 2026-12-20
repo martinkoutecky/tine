@@ -26,7 +26,7 @@ import { detectMacro } from "../../render";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { DEFAULT_JOURNAL_SECTIONS_PAGE, locateSectionsPages, sectionItems, seedSectionsPage, type SectionItem } from "../../journalSections";
 import type { Format } from "../../types";
-import { soleBlockMacro } from "../../render/parse";
+import { soleBlockMacro } from "../../text/parse";
 import { createGraphResource } from "../../graphResource";
 import { QueryLocationContext, queryBlockLocation } from "../../render/queryLocation";
 

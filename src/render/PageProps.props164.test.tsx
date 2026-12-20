@@ -7,13 +7,13 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { PageProps } from "../components/PageProps";
+import { PageProps } from "./PageProps";
 import { closePageProps, openBlockProps, openPageProps } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { blockProperty, pageByName, readPageProperty, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { clearSeededFacets } from "./facets";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

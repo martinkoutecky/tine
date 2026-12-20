@@ -3,7 +3,7 @@
 // Fail-before: 6 of 9 failed on f3265afa2 (evidence/r2-batch/queries/review-queries-run8.md).
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
-import { initParser } from '../render/parse';
+import { initParser } from '../text/parse';
 import { applyGraphChange, resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { backend } from '../interface/backend';

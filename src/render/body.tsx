@@ -13,7 +13,7 @@ import { Dynamic } from "solid-js/web";
 import { renderInlines, renderRawHtml, renderSanitizedHtml, MathView, CopyButton } from "./inline";
 import { inlineLabel } from "./inlineLabel";
 import { EmojiText } from "./emoji";
-import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "./ast";
+import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "../text/ast";
 import { hiccupToHtml } from "./hiccup";
 import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { evalCalc } from "../text";
@@ -21,7 +21,7 @@ import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../docum
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
-import { isQuarantined, parsedPropertiesOf, parserReady } from "./parse";
+import { isQuarantined, parsedPropertiesOf, parserReady } from "../text/parse";
 import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
 import { createNearBlockMount } from "../actions";
 import { BeginQuery } from "../query/BeginQuery";

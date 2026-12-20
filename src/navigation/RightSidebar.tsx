@@ -9,7 +9,7 @@ import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "..
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
-import { replaceSidebarItem } from "../sidebarReplace";
+import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
 import { mobileDrawerMode } from "./viewportClass";
@@ -26,7 +26,7 @@ import { PageIcon } from "../render/PageIcon";
 import { backend } from "../interface";
 import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, onHostPageReady, blockRef, blockPositionRef, node as docNode } from "../document";
 import { AliasGroupHeader, LinkedReferences, TaggedPages, UnlinkedReferences } from "../references";
-import { PageTypingTarget } from "../components/Page";
+import { PageTypingTarget } from "../render/Page";
 import { endEditForSurface } from "../editorController";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { documentOf, isHTMLElementNode, mainWindow } from "../windowRealm";

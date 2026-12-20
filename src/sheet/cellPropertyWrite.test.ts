@@ -1,6 +1,6 @@
 // Sheet cells write the first authored property line and preserve its key spelling.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import * as parser from "../render/parse";
+import * as parser from "../text/parse";
 import { resetStore, setBlockProperty, withUndoUnit } from "../document";
 import { undoTopTag } from "../document/history";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";

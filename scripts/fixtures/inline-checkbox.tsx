@@ -1,5 +1,5 @@
 import { render } from "solid-js/web";
-import { initParser } from "../../src/render/parse";
+import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { Block } from "../../src/render/BlockView";
 import "../../src/styles/inter.css";

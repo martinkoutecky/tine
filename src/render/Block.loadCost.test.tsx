@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DEV, For, batch, createRoot } from "solid-js";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { facetsOf, seedFacets } from "./facets";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBlock } from "../render/parse";
+import { parseBlock } from "../text/parse";
 import {
   adoptsPathRead, authored, externalReloadPath, filters, fromFile, fromRow,
   guideNameFor, hasTagMember, highlight, highlightAssetOrName,

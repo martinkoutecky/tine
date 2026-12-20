@@ -8,7 +8,7 @@ import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { installMainViewportLayout } from "../navigation/leaf";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { flushAll, isDirty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";

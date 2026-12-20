@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../interface/backend";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";

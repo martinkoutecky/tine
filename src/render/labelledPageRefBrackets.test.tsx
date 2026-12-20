@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText, PageRef } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 

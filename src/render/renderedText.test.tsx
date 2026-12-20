@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { renderedBlockText, type RenderedTextOptions } from "./renderedText";
 import { exportOutline } from "./export/exportText";
 

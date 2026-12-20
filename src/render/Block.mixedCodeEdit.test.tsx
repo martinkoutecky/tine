@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import byteCases from "../../tests/fixtures/mixed-code-edit.json";
 import { SheetCellContext } from "../sheet/context";
 import { Block } from "./BlockView";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { endEdit, startEditing } from "../editorController";
 import { node, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";

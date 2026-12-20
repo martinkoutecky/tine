@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 class OffscreenObserver {
   static current: OffscreenObserver;

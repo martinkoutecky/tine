@@ -8,7 +8,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { closeContextMenu, openContextMenu, openPageContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { linkAuxClick, whereOf } from "../navigation";
 import { isMobilePlatform } from "../nativeChrome";

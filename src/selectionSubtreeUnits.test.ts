@@ -17,7 +17,7 @@ vi.mock("./document/tree", async original => {
     selectionOrder: (...args: Parameters<typeof tree.selectionOrder>) => { if (args[0]) counts.orders++; return tree.selectionOrder(...args); },
   };
 });
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { resetStore, undo, type OutlineScope } from "./document";
 import { clearSelection, deleteSelection, expandBlockSelection, extendSelectionTo, isSelected, moveSelection, selectBlock, selectedIds, selectionMarkdown, singleSelectedId, topSelected } from "./actions";

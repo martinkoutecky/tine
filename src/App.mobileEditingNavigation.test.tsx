@@ -16,7 +16,7 @@ vi.mock("./inputCapability", async (importOriginal) => ({
 }));
 import { App } from "./App";
 import { backend } from "./interface/backend";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { pageByName, resetStore } from "./document";
 import { endEdit, editingId, startEditing } from "./editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";

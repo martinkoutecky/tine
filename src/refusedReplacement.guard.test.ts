@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 
 const RULE = "I-2/I-20 (GH #254 family, og J1): a page load's refusal must be consumed — bind it, branch on it, or return it; " +
   "never discard it, and compare loadFeed's status instead of testing its truthiness. " +
-  "Exemplar: src/document/edits/capture.ts (admitPageFile) and src/components/Page.tsx (loadFeed).";
+  "Exemplar: src/document/edits/capture.ts (admitPageFile) and src/render/Page.tsx (loadFeed).";
 
 /** Doors whose result says whether the requested file took its name slot. */
 const DOORS = new Set(["ensurePageLoaded", "loadRoutedPage", "loadSingle", "loadFeed", "appendFeed", "restoreTodayJournalInFeed", "admitPageFile", "upsertUnlessDirty"]);

@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from "vitest";
-import { initParser, parseBlock, soleBlockMacro } from "./parse";
+import { initParser, parseBlock, soleBlockMacro } from "../text/parse";
 
 beforeAll(() => initParser());
 

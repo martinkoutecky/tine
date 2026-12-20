@@ -1,7 +1,7 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import { loadBrowserCore } from "../interface/browserCore";
 import { facetsOf, clearSeededFacets } from "./facets";
-import { clearParseCache, parseCacheStats, initParser } from "./parse";
+import { clearParseCache, parseCacheStats, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, orderedListMarker } from "../document";
 import type { PageDto } from "../types";

@@ -38,7 +38,7 @@ export function listenForOutlinePrint(): () => void {
   const owner = {};
   printOwners.add(owner);
   if (!printWindow && typeof window !== "undefined") {
-    // Printing is the main window's (src/print.ts prints from a frame in main).
+    // Printing is the main window's (src/pdf/print.ts prints from a frame in main).
     printWindow = mainWindow;
     mainWindow.addEventListener("beforeprint", beforePrint);
     mainWindow.addEventListener("afterprint", afterPrint);

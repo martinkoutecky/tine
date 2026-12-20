@@ -1,7 +1,7 @@
 import { render } from "solid-js/web";
-import { PageView } from "../../../src/components/Page";
+import { PageView } from "../../../src/render/Page";
 import { backend } from "../../../src/interface";
-import { initParser } from "../../../src/render/parse";
+import { initParser } from "../../../src/text/parse";
 import { journalTitle, localDayKey } from "../../../src/journal";
 import { ensureLsShimStyle, ensureThemeStyle } from "../../../src/prefs/themes";
 import { MARKERS } from "../../../src/markers";

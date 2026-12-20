@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { codeLanguageCaret } from "./codeFence";
 import { codeSourceCaret } from "../text";
 import { codeLanguageChange, codeLanguageInput } from "./typingRules";
-import { parseBlock } from "../render/parse";
+import { parseBlock } from "../text/parse";
 import { FORMATS, OPENERS, codeRaw, literalOf, needsSeparator } from "./codeLanguageOpeners.test.support";
 
 describe("codeLanguageInput", () => {

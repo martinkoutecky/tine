@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from "vitest";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { linkDestination } from "../names";
 
 beforeAll(initParser);

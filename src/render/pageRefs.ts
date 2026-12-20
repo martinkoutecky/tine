@@ -7,7 +7,7 @@ import { reference_target_name } from "./wasm/lsdoc_wasm.js";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import type { GraphConfig } from "../types";
 import { parseBody } from "./facets";
-import type { Block, Format, Inline, ListItem } from "./ast";
+import type { Block, Format, Inline, ListItem } from "../text/ast";
 
 let legacyFileNames = GRAPH_CONFIG_DEFAULTS.file_name_format === "legacy";
 

@@ -34,7 +34,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { isDirty, pageByName, resetStore, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import { editorIn } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

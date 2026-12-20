@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { bindingOwner } from "../owned";
 import { doc, pageByName } from "./model";
 import { admitRead } from "./readAdmission";

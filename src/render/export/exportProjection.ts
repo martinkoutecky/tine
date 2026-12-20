@@ -2,7 +2,7 @@
 // identity; carry thread membership down the already-required O(blocks) walk.
 // No I/O, document edits, ancestor scans or per-edit work.
 import { COMMENT_QUOTE_KEY, isCommentBlock, isCommentPresentationKey, authorOf, commentDateOf } from "../../comments/comments";
-import { blockRegions, editBlock } from "../parse";
+import { blockRegions, editBlock } from "../../text/parse";
 import { t } from "../../i18n/index";
 import type { ExportNode, MaxDepth } from "./exportText";
 

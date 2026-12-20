@@ -1,5 +1,5 @@
 import { For, Show, createMemo, type JSX } from "solid-js";
-import type { Format } from "./ast";
+import type { Format } from "../text/ast";
 import { PropertyKey } from "./PropertyKey";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";

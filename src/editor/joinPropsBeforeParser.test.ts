@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from "vitest";
 describe("an editor commit before the parser is ready", () => {
   it("splits and joins without the wasm", async () => {
     vi.resetModules();
-    const parse = await import("../render/parse");
+    const parse = await import("../text/parse");
     const { splitProps, joinProps, BUILTIN_HIDE } = await import("../text/properties");
     expect(parse.parserReady()).toBe(false);
     const raw = "hello\nid:: 6501b0f0-0000-4000-8000-000000000000";

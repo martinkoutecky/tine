@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { ensurePageLoaded, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { doc } from "../document/model";
 import { journalClock, journalTitle, localDayKey } from "../journal";
@@ -13,7 +13,7 @@ import { resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
-import { PageView } from "./Page";
+import { PageView } from "../render/Page";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {

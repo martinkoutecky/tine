@@ -10,7 +10,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { beginDrag, dragId, dropInd } from "../actions/blockGestures";
 import { Block, SurfaceContext } from "./BlockView";
 import type { BlockDto } from "../types";
-import { blockRegions } from "./parse";
+import { blockRegions } from "../text/parse";
 import { closeContextMenu, contextMenu } from "../ui";
 
 const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto => ({

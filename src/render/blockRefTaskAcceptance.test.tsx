@@ -5,7 +5,7 @@ import { backend } from "../interface/backend";
 import { resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { MARKERS } from "../markers";
 import { parseBody } from "./facets";
 import * as navigation from "../navigation";

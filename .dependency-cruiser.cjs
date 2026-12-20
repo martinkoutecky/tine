@@ -119,7 +119,7 @@ module.exports = {
       name: "actions-carry-only",
       comment: "Only Page enters carry directly outside actions so Page tests do not pull keybindings",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/components/Page\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/render/Page\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/carry\\.ts$" },
     },
     {
@@ -270,7 +270,7 @@ module.exports = {
       comment: "src/text is entered through src/text/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/text/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/text/", pathNot: "^src/text/index\\.ts$" },
+      to: { path: "^src/text/", pathNot: "^src/text/(?:index|parse|ast|utf16Cursor|expansionBudget)\\.ts$" },
     },
     {
       name: "render-index-only",
@@ -315,16 +315,16 @@ module.exports = {
     },
     {
       name: "interface-index-only",
-      comment: "src/interface is entered through src/interface/index.ts only (render/parse enters the zero-import wasmBytes leaf directly to keep parse -> interface -> publishedBackend -> parse cycle-free; tests and test setup excepted)",
+      comment: "src/interface is entered through src/interface/index.ts only (text/parse enters the zero-import wasmBytes leaf directly to keep parse -> interface -> publishedBackend -> parse cycle-free; tests and test setup excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/interface/", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/interface/", pathNot: "^src/interface/(?:index|wasmBytes)\\.ts$" },
     },
     {
       name: "interface-wasm-bytes-only",
-      comment: "Only src/render/parse.ts enters the zero-import wasmBytes leaf directly so parse stays below publishedBackend/backend",
+      comment: "Only src/text/parse.ts enters the zero-import wasmBytes leaf directly so parse stays below publishedBackend/backend",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/interface/", "^src/render/parse\\.ts$", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/interface/", "^src/text/parse\\.ts$", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/interface/wasmBytes\\.ts$" },
     },
     {

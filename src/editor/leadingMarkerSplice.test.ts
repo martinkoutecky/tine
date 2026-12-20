@@ -2,7 +2,7 @@
 // `-  TODO buy milk` keeps the extra space in the block raw) must be rewritten
 // at its recognized offsets by every marker edit, never sliced from index 0.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";
 import { setWorkflow } from "../ui";

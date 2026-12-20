@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
 import { startEditing, endEdit, editingId } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { readSchedule, resetStore } from "../document";
 import { closeDatePicker, datePicker, openDatePicker } from "../ui";

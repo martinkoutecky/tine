@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from ".";
 import { setDoc, type Node, type FeedPage } from "./model";
 import { visibleData, visibleOrder } from "./tree";

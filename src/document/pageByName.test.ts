@@ -2,7 +2,7 @@ import { createComputed, createRoot } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { ensurePageLoaded, loadFeed, loadedPage, pageByName, pageEditable, resetStore } from "./index";
 import { readPageIconProperty } from "../pageIconBatch";
-import * as parser from "../render/parse";
+import * as parser from "../text/parse";
 import type { PageDto } from "../types";
 
 const page = (name: string): PageDto & { id: string } => ({

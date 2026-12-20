@@ -6,7 +6,7 @@ import { DatePicker } from "../components/DatePicker";
 import { startEditing, endEdit } from "../editorController";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalTitle, localCalendarDate, setJournalTitleFormat } from "../journal";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { readSchedule, resetStore, node, setRaw } from "../document";
 import { closeDatePicker, datePicker } from "../ui";

@@ -4,7 +4,7 @@ import * as resultActions from "../query/QueryResultTask";
 import * as navigation from "../navigation";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import type { RefGroup } from "../types";

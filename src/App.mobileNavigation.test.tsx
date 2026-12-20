@@ -18,7 +18,7 @@ async function mount(platform: "android" | "ios" | "desktop", bottom: boolean) {
   globalThis.__TINE_PLATFORM__ = platform;
   stubPointer(platform !== "desktop");
   const { render } = await import("solid-js/web");
-  const { initParser } = await import("./render/parse");
+  const { initParser } = await import("./text/parse");
   await initParser();
   const nav = await import("./prefs/navSettings");
   nav.resetMobileNavigationAtBottomForTests(bottom);

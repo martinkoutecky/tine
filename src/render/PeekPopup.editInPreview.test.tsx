@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
 import { ensurePageLoaded, isDirty, node, pageByName, resetStore } from "../document";
 import { deleteSelection, isSelected, selectedIds } from "../actions";

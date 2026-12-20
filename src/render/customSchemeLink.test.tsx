@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { setToasts, toasts } from "../toasts";
 import { linkScheme } from "../names";

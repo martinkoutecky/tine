@@ -8,9 +8,9 @@
  *  Costs one cached parse, plus up to two more when no literal covers the range; callers invoke it
  *  only once a typography trigger has completed. Before the parser is ready, or for a quarantined
  *  block, the range counts as literal (the edit refuses rather than rewrites). */
-import { blockRegions, parserReady } from "../render/parse";
-import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
-import type { Format } from "../render/ast";
+import { blockRegions, parserReady } from "./parse";
+import { utf8ToUtf16Cursor } from "./utf16Cursor";
+import type { Format } from "./ast";
 
 const CLOSERS: Record<Format, readonly string[]> = { md: ["`", "``"], org: ["~", "="] };
 

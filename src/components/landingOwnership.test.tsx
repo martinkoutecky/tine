@@ -14,7 +14,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { invalidateBinding } from "../binding";
 import { setGraphMeta } from "../graphSession";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { startEditing } from "../editorController";
 import { Block } from "../render/BlockView";
 import { Settings } from "../prefs/view/Settings";

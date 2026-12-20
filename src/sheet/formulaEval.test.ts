@@ -2,7 +2,7 @@ import { createComputed, createMemo, createRoot, createSignal } from "solid-js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cellView } from "./cellPresentation";
 import { boardCardChips } from "./boardColumns";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { type FeedPage, type Node } from "../document/model";
 import { setDoc } from "../document/model";

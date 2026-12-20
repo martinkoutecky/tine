@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { setDoc } from "../document/model";
 import { requestBlockReferences, setBlockReferencesRequest } from "../ui";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { Block } from "./BlockView";
 
 vi.mock("../references/view/LiveRefGroup", () => ({

@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import type { GraphAnswersChange } from "../graphAnswers";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { applyGraphChangesBulk } from "../document/external";
 import { ensurePageLoaded, resetStore } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";

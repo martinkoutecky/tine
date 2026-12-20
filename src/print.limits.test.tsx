@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { exportPagePdf, preparePrintHtml } from "./print";
+import { exportPagePdf, preparePrintHtml } from "./pdf/print";
 import { backend } from "./interface/backend";
 import * as documentStore from "./document";
 import { setToasts, toasts } from "./toasts";

@@ -2,7 +2,7 @@
 // `:property/separated-by-commas` key is a page link, on a page header and in block rows.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyRows } from "./PropertyRows";
 import { setGraphMeta } from "../graphSession";

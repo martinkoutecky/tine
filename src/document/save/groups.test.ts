@@ -16,7 +16,7 @@ import { carryUnfinished } from "../edits/carry";
 import { journalTitle, localDayKey } from "../../journal";
 import { loadedDayDestination } from "../../navigation/routeTypes";
 import { setToasts, toasts } from "../../toasts";
-import { initParser } from "../../render/parse";
+import { initParser } from "../../text/parse";
 import { startEditing } from "../../editorController";
 import { bindTestHost, mailPage, type TestHost } from "../host/wiring.test.support";
 import type { EditKinds } from "../../editKind";

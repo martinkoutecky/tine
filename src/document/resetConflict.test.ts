@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { loadSingle, resetStore } from "./workingSet";
 import { flushPage, isConflicted, markDirty } from "./host/wiring";

@@ -4,7 +4,7 @@ import { editorIn } from "../tests/editorDriver";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { startEditing, endEdit } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { Block } from "./BlockView";
 
 beforeAll(() => initParser());

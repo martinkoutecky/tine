@@ -5,7 +5,7 @@
  * one importer of the core chunk (`browserCoreAssets` in vite.config.ts). */
 import { loadBrowserCore } from "./browserCore";
 import type { GraphRead } from "./publishedGraphRpc";
-import type { BrowserGraph } from "../render/wasm-core/lsdoc_wasm";
+import type { BrowserGraph } from "./wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
 import type { GraphAnswersChange } from "../graphAnswers";
 import type { PageDto } from "../types";

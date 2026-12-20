@@ -17,7 +17,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
 import { facetsOf } from "../render/facets";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setWorkflow } from "../ui";
 import type { BlockDto } from "../ipc.gen";
 import type { CellView } from "./cellPresentation";

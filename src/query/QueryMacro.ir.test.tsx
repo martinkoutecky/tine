@@ -24,7 +24,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { backend, QueryPrintRefusedError } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, redo, resetStore, setRaw, undo } from "../document";

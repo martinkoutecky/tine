@@ -49,7 +49,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { isDirty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import { editorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

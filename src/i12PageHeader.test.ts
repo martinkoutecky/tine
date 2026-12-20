@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { resetStore, setRaw } from "./document";
 import { doc } from "./document/model";
 import { loadSingle } from "./document/workingSet";

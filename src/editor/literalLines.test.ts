@@ -4,7 +4,7 @@
 // with SCHEDULED/DEADLINE and its writers scan code text (util/property.cljs
 // 244-248); og keeps literal content byte-identical instead.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { facetsOf } from "../render/facets";
 import { node as docNode, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";

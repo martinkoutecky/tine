@@ -16,7 +16,7 @@ writeFileSync(`${out}/popup-fixture.tsx`, `
 import { render } from "solid-js/web";
 import "/src/styles/theme.css";
 import "/src/styles/app.css";
-import { initParser } from "/src/render/parse";
+import { initParser } from "/src/text/parse";
 import { loadSingle } from "/src/document/workingSet";
 import { startEditing } from "/src/editorController";
 import { Block } from "/src/render";

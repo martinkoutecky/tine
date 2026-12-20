@@ -17,7 +17,7 @@ vi.mock("../debug", async (importOriginal) => ({
 }));
 
 import { EDITOR_FOCUS_MISS_INTERVAL_MS, endEdit, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, startEditing } from "../editorController";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";

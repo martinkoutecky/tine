@@ -25,13 +25,13 @@ describe("source ownership helpers", () => {
     expect(declaresArrayConstant(F, /^RAW_HTML_TAGS$/, `const RAW_HTML_TAGS = policy.tags;`)).toBe(false);
   });
   it("callsImported follows the import under any alias and honours `within`", () => {
-    const src = `import { soleBlockMacro as sole } from "../render/parse";
+    const src = `import { soleBlockMacro as sole } from "../text/parse";
       export function detectMacro(raw: string) { return sole(raw, "md"); }
       export function other() { return 1; }`;
-    expect(callsImported(F, "soleBlockMacro", "src/render/parse", undefined, src)).toBe(true);
-    expect(callsImported(F, "soleBlockMacro", "src/render/parse", "detectMacro", src)).toBe(true);
-    expect(callsImported(F, "soleBlockMacro", "src/render/parse", "other", src)).toBe(false);
+    expect(callsImported(F, "soleBlockMacro", "src/text/parse", undefined, src)).toBe(true);
+    expect(callsImported(F, "soleBlockMacro", "src/text/parse", "detectMacro", src)).toBe(true);
+    expect(callsImported(F, "soleBlockMacro", "src/text/parse", "other", src)).toBe(false);
     expect(callsImported(F, "soleBlockMacro", "src/render/other", undefined, src)).toBe(false);
-    expect(callsImported(F, "soleBlockMacro", "src/render/parse", undefined, `import { soleBlockMacro } from "../render/parse";`)).toBe(false);
+    expect(callsImported(F, "soleBlockMacro", "src/text/parse", undefined, `import { soleBlockMacro } from "../text/parse";`)).toBe(false);
   });
 });

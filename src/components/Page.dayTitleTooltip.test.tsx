@@ -2,11 +2,11 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { journalClock, journalTitle } from "../journal";
 import { resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
-import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import type { PageRead } from "../types";
 
 beforeAll(initParser);

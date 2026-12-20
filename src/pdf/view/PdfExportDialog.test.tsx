@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PdfExportDialog } from "./PdfExportDialog";
 import { openPdfExport, closePdfExport, pdfExportPage } from "../../ui";
-import { exportPagePdf } from "../../print";
+import { exportPagePdf } from "../print";
 
-vi.mock("../../print", () => ({ exportPagePdf: vi.fn(), DEFAULT_PRINT_OPTS: { include_comments: true } }));
+vi.mock("../print", () => ({ exportPagePdf: vi.fn(), DEFAULT_PRINT_OPTS: { include_comments: true } }));
 
 let teardown: (() => void) | undefined;
 afterEach(() => { teardown?.(); teardown = undefined; closePdfExport(); document.body.innerHTML = ""; localStorage.clear(); vi.mocked(exportPagePdf).mockClear(); });

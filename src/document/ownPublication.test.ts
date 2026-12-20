@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
 import { backend } from "../interface/backend";
 import type { GraphAnswersChange } from "../graphAnswers";
-import { initParser } from "../render/parse";
+import { initParser } from "../text/parse";
 import { setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 import { ensurePageLoaded, loadFeed, pinPageWhileDrafting, resetStore } from "./workingSet";

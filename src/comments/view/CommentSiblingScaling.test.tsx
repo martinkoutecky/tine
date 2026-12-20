@@ -15,7 +15,7 @@ import { BlockList } from "../../render/BlockList";
 import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentResolutionScope } from "./CommentResolutionScope";
-import { blockRegions, initParser } from "../../render/parse";
+import { blockRegions, initParser } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { insertEmptyChildBlock, resetStore } from "../../document";
 import { setDoc } from "../../document/model";

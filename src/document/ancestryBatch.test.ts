@@ -10,7 +10,7 @@ import { referenceExportAtDepth, referenceExportCandidates } from "../render/exp
 import { DEFAULT_EXPORT_OPTIONS, exportOutline } from "../render/export/exportText";
 import { doc, setDoc } from "./model";
 import * as model from "./model";
-import { blockRegions } from "../render/parse";
+import { blockRegions } from "../text/parse";
 import type { BlockDto, Format } from "../types";
 
 const subscriptions = vi.hoisted(() => ({ releases: [] as ReturnType<typeof vi.fn>[], detached: [] as boolean[] }));

@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { pageByName } from "../document";
 import { AstBody } from "./body";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { installKeybindings } from "../actions/keybindings";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../actions/transientLayers";
 import { ContextMenu } from "../actions/ContextMenu";

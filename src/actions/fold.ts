@@ -3,7 +3,7 @@ import { createStore } from "solid-js/store";
 import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
-import { blockFoldState } from "../render/parse";
+import { blockFoldState } from "../text/parse";
 
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;

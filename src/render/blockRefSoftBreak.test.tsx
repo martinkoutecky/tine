@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
-import { initParser, parseBlock } from "./parse";
+import { initParser, parseBlock } from "../text/parse";
 import { visibleBody } from "./block";
 import { parseBody } from "./facets";
 

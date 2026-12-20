@@ -7,7 +7,7 @@ import { resetCellSelectionForTests } from "../sheet/selection";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { blockRegions, initParser } from "../render/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { editorIn } from "../tests/editorDriver";
 import type { BlockDto } from "../types";
 

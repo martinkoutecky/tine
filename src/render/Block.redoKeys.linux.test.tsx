@@ -6,7 +6,7 @@ vi.hoisted(() => Object.defineProperty(navigator, "platform", { configurable: tr
 import { render } from "solid-js/web";
 import { editorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

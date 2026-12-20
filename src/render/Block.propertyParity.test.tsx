@@ -2,7 +2,7 @@ import { backend } from "../interface/backend";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
-import { initParser } from "./parse";
+import { initParser } from "../text/parse";
 
 import { setDoc } from "../document/model";
 import { loadSingle } from "../document/workingSet";

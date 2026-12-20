@@ -14,7 +14,7 @@ import { captureContentHeight } from "./captureFit";
 // persistence engine's saves are no-ops here).
 import { render } from "solid-js/web";
 import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid-js";
-import { initParser } from "./render/parse";
+import { initParser } from "./text/parse";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
