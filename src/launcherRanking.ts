@@ -67,7 +67,6 @@ export function setPinyinMatchingEnabled(value: boolean): void {
 export function resetPinyinMatchingSetting(): void {
   setPinyinMatchingEnabled(pinyinDefault());
 }
-void initPinyinMatchingSetting();
 
 const RANKING = filePref("adaptive-launcher-ranking");
 const VERSION = 1;
@@ -203,5 +202,3 @@ export function rankLauncherItems<T extends LauncherRankable>(
 export function resetLauncherRanking(root: string): void {
   if (root) setPref("launcherRanking", {}, root);
 }
-
-void initLauncherRankingSetting();

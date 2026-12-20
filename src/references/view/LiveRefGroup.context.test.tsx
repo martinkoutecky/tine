@@ -2,7 +2,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
-import { isDirty, pageByName, resetStore } from "../../document";
+import { isDirty, pageByName, resetStore, visibleOrder } from "../../document";
+import { clearSelection, copyIn, fileView, installBlockSelectionDrag, rowPositionOf, selectedIds, setFolds } from "../../actions";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { backend } from "../../interface/backend";
 import { loadSingle } from "../../document/workingSet";
@@ -301,6 +302,101 @@ describe("LiveRefGroup reference context", () => {
       expect(root.textContent).not.toContain("Child body");
       expect(doc.byId["ref-root"].collapsed).toBe(true);
     } finally {
+      dispose();
+    }
+  });
+
+  it("aligns preview OutlineScope.collapsed with context roots and read-only session folds", async () => {
+    const leaf = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
+    // Case B: surface="preview" with showBreadcrumb and a collapsed ancestor expanded as context root.
+    const hit: BlockDto = { ...leaf("hit-1", "Hit [[Target]]"), breadcrumb: ["Parent"] };
+    const ctxPage: PageDto = {
+      name: "PreviewContext", title: "PreviewContext", kind: "page", pre_block: null,
+      blocks: [{ id: "par-1", raw: "Parent", collapsed: true, children: [hit, leaf("sib-1", "Sibling")] }],
+    };
+    loadSingle(ctxPage);
+    let view = mount(() => (
+      <LiveRefGroup page={ctxPage.name} kind="page" blocks={[hit]} surface="preview" showBreadcrumb eager />
+    ));
+    try {
+      await expect.poll(() => view.root.textContent).toContain("Hit");
+      const crumb = [...view.root.querySelectorAll<HTMLElement>(".ref-crumb")].find((c) => c.textContent === "Parent");
+      expect(crumb).toBeDefined();
+      crumb!.click();
+      await expect.poll(() =>
+        [...view.root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
+      ).toEqual(["par-1", "hit-1", "sib-1"]);
+      const ctxScope = rowPositionOf(view.root.querySelector('[data-block-id="par-1"]'))?.scope;
+      expect(ctxScope).toBeTruthy();
+      expect(ctxScope!.collapsed?.("par-1", true)).toBe(false);
+      expect(visibleOrder(ctxScope!)).toEqual(["par-1", "hit-1", "sib-1"]);
+    } finally {
+      view.dispose();
+    }
+
+    // Case C: surface="preview" on a read-only page where a stored-collapsed block is expanded via session fold.
+    resetStore();
+    const roRoot: BlockDto = { id: "ro-r1", raw: "RO root", collapsed: true, children: [leaf("ro-c1", "RO child")] };
+    const roPage: PageDto = {
+      name: "PreviewReadOnly", title: "PreviewReadOnly", kind: "page", pre_block: null, read_only: true,
+      blocks: [roRoot],
+    };
+    loadSingle(roPage);
+    view = mount(() => <LiveRefGroup page={roPage.name} kind="page" blocks={[roRoot]} surface="preview" eager />);
+    try {
+      await expect.poll(() =>
+        [...view.root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
+      ).toEqual(["ro-r1"]);
+      setFolds([copyIn(fileView, "ro-r1")], false, "collapse");
+      await expect.poll(() =>
+        [...view.root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
+      ).toEqual(["ro-r1", "ro-c1"]);
+      const roScope = rowPositionOf(view.root.querySelector('[data-block-id="ro-r1"]'))?.scope;
+      expect(roScope).toBeTruthy();
+      expect(roScope!.collapsed?.("ro-r1", true)).toBe(false);
+      expect(visibleOrder(roScope!)).toEqual(["ro-r1", "ro-c1"]);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("drag selection in a result group selects only drawn rows between start and end", async () => {
+    const leaf = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
+    const hitA = leaf("hit-a", "Hit A [[Target]]");
+    const unseenX = leaf("unseen-x", "Unseen between A and Y");
+    const hitY = leaf("hit-y", "Hit Y [[Target]]");
+    const page: PageDto = {
+      name: "DragResults", title: "DragResults", kind: "page", pre_block: null,
+      blocks: [hitA, unseenX, hitY],
+    };
+    loadSingle(page);
+    const { root, dispose } = mount(() => (
+      <div data-pane-id="main">
+        <LiveRefGroup page={page.name} kind="page" blocks={[hitY, hitA]} surface="ref" eager />
+      </div>
+    ));
+    const uninstall = installBlockSelectionDrag();
+    try {
+      await expect.poll(() =>
+        [...root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
+      ).toEqual(["hit-y", "hit-a"]);
+      const rowY = root.querySelector<HTMLElement>('[data-block-id="hit-y"] .block-content-wrapper')!;
+      const rowA = root.querySelector<HTMLElement>('[data-block-id="hit-a"] .block-content-wrapper')!;
+      Object.defineProperty(document, "elementFromPoint", {
+        configurable: true,
+        value: (_x: number, y: number) => (y < 50 ? rowY : rowA),
+      });
+      for (const [fromEl, fromY, toY] of [[rowA, 80, 20], [rowY, 20, 80]] as const) {
+        clearSelection();
+        fromEl.dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, clientX: 50, clientY: fromY }));
+        document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: 50, clientY: toY, buttons: 1 }));
+        document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 50, clientY: toY }));
+        expect(selectedIds()).toEqual(["hit-y", "hit-a"]);
+      }
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+      clearSelection();
+      uninstall();
       dispose();
     }
   });

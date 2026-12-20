@@ -170,6 +170,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   // GH #893: the author mark is a faint tint behind the row's own text. Comments, replies and the
   // bulletless host of a whole-block embed keep their own presentation; the source block tints itself.
   const authorTinted = () => author() !== null && !bulletless() && !blockEmbedHost() && !authorMarksHidden();
+  const authorChip = () => <Show when={showsAuthor() && !bulletless()}><AuthorChip author={author()} menuOf={props.id} /></Show>;
   let mainEl: HTMLDivElement | undefined; const expandThread = () => { setFolds([copy()], false, "collapse-descendants"); };
   const commentPresentation = createMemo(() => hasCommentIdentity() ? {
     quote: <CommentQuoteHeader parentId={node().parent} selector={groupedQuote() || !bulletless() ? null : commentSelector()} />,
@@ -280,17 +281,15 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
                   macro={macro}
                   owner={instanceId}
                   outlineScope={outlineScope}
-                  refCountBadge={<>
-                    <Show when={showsAuthor() && !bulletless()}>
-                      <AuthorChip author={author()} menuOf={props.id} />
-                    </Show>
-                    <BlockRefCountBadge id={props.id} hidden={props.hideRefCount} open={showRefs()} toggle={() => setShowRefs((v) => !v)} />
-                  </>}
+                  refCountBadge={[
+                    authorChip(),
+                    <BlockRefCountBadge id={props.id} hidden={props.hideRefCount} open={showRefs()} toggle={() => setShowRefs((v) => !v)} />,
+                  ]}
                 />}
               </QuoteHighlightProvider>
             }
           >
-            <div class="authored-editor"><Show when={showsAuthor() && !bulletless()}><AuthorChip author={author()} menuOf={props.id} /></Show><Editor id={props.id} propertySession={propertySession} /></div>
+            <div class="authored-editor">{/* @once */ authorChip()}<Editor id={props.id} propertySession={propertySession} /></div>
           </Show>
         </div>
         <Show when={node().children.length > 0}><MarginMarker parentId={props.id} comments={marginComments()} source={commentChildren} coverage={quoteCoverage()} />

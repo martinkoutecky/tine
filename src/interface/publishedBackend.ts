@@ -11,6 +11,7 @@ import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "../publishedPermalink";
 import { readBounded } from "../publishedSnapshot";
 import { loadQuickShare } from "../quickShare/quickShare";
+import { defaultWorkspaceSession } from "../workspaceDefault";
 
 /** `<meta name="tine-published" content="snapshot.json">` in the exported shell. */
 export const PUBLISHED_META_NAME = "tine-published";
@@ -70,13 +71,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
   const appStrings = new Map<string, string>();
   let session: string | null = null;
   let workspaces = JSON.stringify({ version: 1, activeId: "published", workspaces: [{
-    id: "published", name: "Published", blob: {
-      tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0,
-      leftSidebar: true, rightSidebar: false, rightSidebarItems: [],
-      favoritesSectionExpanded: true, recentSectionExpanded: true,
-      layout: { kind: "pane", paneId: "main", tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 },
-      focusedPaneId: "main", recentPages: [],
-    },
+    id: "published", name: "Published", blob: defaultWorkspaceSession(),
   }] });
   let notices = '{"dismissed":[]}';
   let smoothScroll = filePref("smooth_scroll").defaultValue;

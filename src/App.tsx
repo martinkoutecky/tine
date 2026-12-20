@@ -1,3 +1,4 @@
+import { initLauncherRankingSetting, initPinyinMatchingSetting } from "./launcherRanking";
 import { Rich } from "./i18n/Rich";
 import type { AppPlatform, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
@@ -823,6 +824,7 @@ export function App(): JSX.Element {
   onMount(() => void initPasteSettings());
   onMount(initHoverPreviewSettings);
   onMount(() => void initNavSettings());
+  onMount(() => { void initPinyinMatchingSetting(); void initLauncherRankingSetting(); });
   onMount(() => void initToolbarChoice());
   onMount(() => { initCommentIdentity(); initCommentNamePrompt(); });
   // tine#841: learn once per opened graph whether it sits in git, so the first
