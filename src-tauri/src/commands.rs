@@ -568,15 +568,15 @@ mod graph_wide_command_boundary_tests {
             let signature = format!("pub(crate) async fn {name}(");
             let start = source.find(&signature).expect("command stays async");
             let tail = &source[start..];
-            let open = tail.find('{').expect("command body starts");
+            let open = tail.find('\u{7b}').expect("command body starts");
             let mut depth = 0usize;
             let end = tail.as_bytes()[open..]
                 .iter()
                 .enumerate()
                 .find_map(|(offset, byte)| {
-                    if *byte == b'{' {
+                    if *byte == b'\x7b' {
                         depth += 1;
-                    } else if *byte == b'}' {
+                    } else if *byte == b'\x7d' {
                         depth -= 1;
                         if depth == 0 {
                             return Some(open + offset + 1);
