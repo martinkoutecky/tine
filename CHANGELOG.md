@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+
+- Editing or toggling a block from a result row after reopening a page or saving an Org heading that splits into a new sibling no longer modifies another block; shifted Org siblings wait until the page is reopened.
+
 ## [0.9.3] - 2026-11-26
 
 ### Fixed

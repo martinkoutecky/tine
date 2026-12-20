@@ -3366,7 +3366,6 @@ impl Graph {
         }
         // A failed read must not fall through to a stale cached DTO.
         let content = read?;
-        let rev = Some(content_rev(&content));
         // Serve from the cache if it's ALREADY built, but never trigger a build
         // here: a cold-cache `with_pages` would synchronously parse the entire
         // graph just to return one page, making first paint scale with graph size
@@ -3378,18 +3377,13 @@ impl Graph {
         if cache_ready {
             if let Some(mut dto) = self.peek_cached_page(entry) {
                 dto.read_only = read_only_org(&entry.path, &content);
-                dto.rev = rev;
+                dto.rev = Some(content_rev(&content));
                 return Ok(dto);
             }
         }
         // Cache miss: parse the bytes we already read (propagate the original read
         // error if it failed).
-        let mut doc = parse_doc(&entry.path, &content);
-        assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
-        let mut dto = page_dto(entry, &doc);
-        dto.read_only = read_only_org(&entry.path, &content);
-        dto.rev = rev;
-        Ok(dto)
+        Ok(self.dto_of(entry, &entry.path, &content))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3405,7 +3399,7 @@ impl Graph {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e),
         };
-        Ok(Some(Self::dto_of(&entry, abs, &content)))
+        Ok(Some(self.dto_of(&entry, abs, &content)))
     }
 
     /// The DTO of `bytes` as the page file at `abs`, as a read of that file
@@ -3424,11 +3418,16 @@ impl Graph {
         let Some(entry) = self.page_entry_in(abs, Some(content)) else {
             return Ok(None);
         };
-        Ok(Some(Self::dto_of(&entry, abs, content)))
+        Ok(Some(self.dto_of(&entry, abs, content)))
     }
 
-    fn dto_of(entry: &PageEntry, abs: &Path, content: &str) -> PageDto {
+    fn dto_of(&self, entry: &PageEntry, abs: &Path, content: &str) -> PageDto {
         let mut doc = parse_doc(abs, content);
+        self.with_cached(abs, |row| {
+            if let Some((_, indexed)) = row.filter(|(_, indexed)| **indexed == doc) {
+                carry_saved_runtime_ids(&mut doc.roots, &indexed.roots);
+            }
+        });
         assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(abs, content);

@@ -128,9 +128,14 @@ pub(super) fn isolate_page_parse(
 /// A committed DTO save publishes parsed content with the live identities of
 /// blocks that survived serialization. Header promotion has already changed
 /// the saved tree, so corresponding nodes have the same structural position.
-/// When a parser changes the tree shape, leave that subtree's parsed ids alone.
+/// A split can shift every following position. Give the group independent
+/// runtime keys until a read can hand its indexed outline to the window.
 pub(super) fn carry_saved_runtime_ids(parsed: &mut [DocBlock], saved: &[DocBlock]) {
     if parsed.len() != saved.len() {
+        for block in parsed {
+            block.uuid = uuid::Uuid::new_v4().to_string();
+            carry_saved_runtime_ids(&mut block.children, &[]);
+        }
         return;
     }
     for (parsed, saved) in parsed.iter_mut().zip(saved) {
