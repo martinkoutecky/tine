@@ -99,14 +99,6 @@ pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> b
     true
 }
 
-impl Graph {
-    /// [`keep_ids`] against the cached row of the page file at `path`
-    /// (taking the cache's read lock): `None` when no cache is built.
-    pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
-        self.with_cached(path, |row| keep_ids(parsed, row.map(|(_, d)| &**d)))
-    }
-}
-
 /// Validate every projection a page's readers need: block bodies and the
 /// pre-blocks' page properties and prose. Publication, DTO reads and save-base
 /// validation share this answer inside their page-level panic boundaries.

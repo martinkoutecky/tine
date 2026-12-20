@@ -176,7 +176,9 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 48 (first-root title and formatted file-link labels): `- title::` first-root
 // pages claim that title on cold open, and formatted file-link labels no longer
 // count as page references. Rebuild older caches from the files.
-pub(crate) const FORMAT: u32 = 48;
+// 49 (launch-compatible memo answers): drop checkpointed query and backlink
+// answers whose source pages no longer match positional launch block keys.
+pub(crate) const FORMAT: u32 = 49;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";
@@ -1115,7 +1117,8 @@ impl Publisher {
         (self.write_captured(body, config_key), held)
     }
 
-    fn write_captured(&self, body: Body<PagesOut>, config_key: [u8; 32]) -> CheckpointWrite {
+    fn write_captured(&self, mut body: Body<PagesOut>, config_key: [u8; 32]) -> CheckpointWrite {
+        body.graph.prepare_launch_memos();
         let (bytes, raw_bytes) = match encode(&self.graph.root, config_key, &body) {
             Ok(encoded) => encoded,
             Err(error) => return CheckpointWrite::Failed(error),

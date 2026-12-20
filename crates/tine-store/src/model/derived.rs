@@ -100,10 +100,14 @@ pub(crate) struct HeldPages {
     /// Per held key, the paths withheld as `Unknown` with it a candidate:
     /// its release rereads them (REVIEW-3a4 #3). Lock order keys → this.
     withheld: Mutex<HashMap<String, BTreeSet<PathBuf>>>,
-    /// Per held key, the disk row its hold retired (R1), until the owner's
-    /// first publication: reused when those bytes are the row's, so the
-    /// claim parses nothing again (GH #623). Bounded by the held keys.
-    claims: Mutex<HashMap<String, Row>>,
+    /// One identity reference per held key. A claim also has its original
+    /// observations until first publication, for reuse without parsing.
+    references: Mutex<HashMap<String, HeldDocument>>,
+}
+
+struct HeldDocument {
+    doc: Arc<Document>,
+    claim: Option<(PageEntry, DiskObs)>,
 }
 
 impl HeldPages {
@@ -360,8 +364,7 @@ impl Graph {
     /// identities are kept, and only when its content is exactly what
     /// `bytes` parse to; its content never reaches the row (REVIEW-3a4 #5,
     /// E126). With none, the bytes are ones the owner did not save, and
-    /// [`keep_ids`] answers whether `row`, the page's current row
-    /// document if the caller has it, keeps its ids. One parse, and one id
+    /// the held reference supplies identity evidence. One parse and one id
     /// assignment. Takes no cache lock. `Ok(None)` when the path is no
     /// cacheable page; `Err` when it is one and these bytes give no row,
     /// which the caller lists unreadable.
@@ -370,7 +373,6 @@ impl Graph {
         key: &str,
         bytes: &[u8],
         saved: Option<&Document>,
-        row: Option<&Arc<Document>>,
     ) -> io::Result<Option<Row>> {
         let Some(mut entry) = self.owned_listing(key) else {
             return Ok(None);
@@ -381,7 +383,7 @@ impl Graph {
         let _ = self.name_from(&mut entry, content);
         let (doc, disk) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (mut doc, disk) = parse_page_unkeyed(&entry, content);
-            keep_ids(&mut doc, saved.or(row.map(|row| &**row)));
+            self.keep_owner_ids(key, &entry, &mut doc, saved);
             key_page(&mut doc, &entry);
             (Arc::new(doc), disk)
         }))
@@ -433,8 +435,8 @@ impl Graph {
                 }
             }
             Source::Held(bytes) => {
-                let row = (self.held_key(&winner.path))
-                    .map(|key| self.owned_row(&key, &bytes, None, None));
+                let row =
+                    (self.held_key(&winner.path)).map(|key| self.owned_row(&key, &bytes, None));
                 let mut cache = self.derived.cache.write().unwrap();
                 match (row, cache.pages.as_mut()) {
                     (Some(Ok(Some(row))), Some(pages)) => {
@@ -792,7 +794,7 @@ impl Graph {
     /// its discovery failures for the installed generation.
     pub(super) fn install_built(
         &self,
-        built: PageCacheBuild,
+        mut built: PageCacheBuild,
         (expected_gen, held_epoch): (u64, u64),
         replace: bool,
         observed: Option<&HashMap<PathBuf, crate::watch::Stamp>>,
@@ -820,20 +822,19 @@ impl Graph {
                 .published()
                 .into_iter()
                 .map(|(key, bytes)| {
-                    let row = self
-                        .owned_row(&key, &bytes, None, None)
-                        .unwrap_or_else(|error| {
-                            let rel = self.held.spellings().spelling(&key).to_string();
-                            if contained::is_parser_panic(&error) {
-                                owned_failures.push(rel.clone());
-                            }
-                            owned_unreadable.push((rel, error.to_string()));
-                            None
-                        });
+                    let row = self.owned_row(&key, &bytes, None).unwrap_or_else(|error| {
+                        let rel = self.held.spellings().spelling(&key).to_string();
+                        if contained::is_parser_panic(&error) {
+                            owned_failures.push(rel.clone());
+                        }
+                        owned_unreadable.push((rel, error.to_string()));
+                        None
+                    });
                     Owned { row, key, bytes }
                 })
                 .collect();
         }
+        let references = self.rebuild_ids(&mut built.pages, &owned);
         // The launch pass observed every file's stamp before reading it; an
         // on-demand build did not, and stats each page here, as it does an
         // owner's row (E109).
@@ -996,7 +997,8 @@ impl Graph {
         let old_revs = std::mem::replace(&mut *self.derived.disk_revs.write().unwrap(), revs);
         let old_anchors =
             std::mem::replace(&mut *self.derived.vcs_anchored.write().unwrap(), anchored);
-        self.forget_cold_moves();
+        let _held = std::mem::replace(&mut *self.held.references.lock().unwrap(), references);
+        let _gap = self.forget_cold_moves();
         if replace {
             // The cache and its listing are visible at the new generation together.
             self.cache_gen.fetch_add(1, Ordering::Release);
@@ -1034,7 +1036,16 @@ impl Graph {
         use crate::store::checkpoint::Fallback;
         if built {
             Some(Fallback::CacheBuilt)
-        } else if !self.held.is_empty() {
+        } else if !self.held.is_empty()
+            || !self
+                .derived
+                .cold_moves
+                .lock()
+                .unwrap()
+                .ids
+                .pending
+                .is_empty()
+        {
             Some(Fallback::PageHeld)
         } else {
             None
@@ -1124,6 +1135,9 @@ impl Graph {
     pub(crate) fn invalidate_cache(&self) {
         let mut guard = self.derived.cache.write().unwrap();
         let retired = std::mem::take(&mut *guard);
+        if let Some(pages) = retired.pages.as_ref() {
+            self.derived.cold_moves.lock().unwrap().ids.previous = Some(Arc::clone(pages));
+        }
         *self.derived.observed_mtimes.write().unwrap() = Arc::new(SharedMap::new());
         self.derived.page_index_failures.write().unwrap().clear();
         self.derived.index_retired.write().unwrap().clear();
@@ -1304,6 +1318,14 @@ impl Graph {
                     self.retire_row(&mut guard, &path, true);
                 }
             }
+        } else if matches!(self.authority(&path), Authority::Disk) {
+            self.derived
+                .cold_moves
+                .lock()
+                .unwrap()
+                .ids
+                .pending
+                .insert(path.clone(), Arc::new(doc));
         }
         // Bump AFTER publishing the new content (and revision), still under
         // the cache write lock: a reader that observes the new generation

@@ -164,7 +164,7 @@ impl Graph {
                     {
                         return (false, renamed);
                     } else {
-                        match self.owned_row(&key, &bytes, None, None) {
+                        match self.owned_row(&key, &bytes, None) {
                             Ok(Some(row)) => self.put_row(Arc::make_mut(pages), row),
                             Ok(None) => {
                                 self.retire_row(cache, path, true);
@@ -235,7 +235,14 @@ impl Graph {
                 return None;
             }
             if let Some(claim) = claim {
-                self.held.claims.lock().unwrap().insert(key.clone(), claim);
+                let (entry, doc, disk) = claim;
+                self.held.references.lock().unwrap().insert(
+                    key.clone(),
+                    HeldDocument {
+                        doc,
+                        claim: Some((entry, disk)),
+                    },
+                );
             }
             keys.insert(key, current.map(Some));
             Some(vec![path])
@@ -258,7 +265,7 @@ impl Graph {
         let mut reread = Vec::new();
         self.transition(|| {
             self.held.keys.write().unwrap().remove(key)?;
-            self.held.claims.lock().unwrap().remove(key);
+            self.held.references.lock().unwrap().remove(key);
             let withheld = self.held.withheld.lock().unwrap().remove(key);
             reread.push(path.clone());
             reread.extend(withheld.into_iter().flatten());
@@ -276,7 +283,7 @@ impl Graph {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
                 .map(|(key, _)| key)
                 .collect();
-            self.held.claims.lock().unwrap().clear();
+            self.held.references.lock().unwrap().clear();
             let spellings = std::mem::take(&mut *self.held.spellings.write().unwrap());
             reread.extend(
                 keys.iter()
@@ -330,13 +337,19 @@ impl Graph {
         // but the index (an owner's observation of its own save).
         let mut row = None;
         let mut named = None;
-        let mut claim = self.held.claims.lock().unwrap().remove(key);
-        if self.cache_built() && self.cached_rev(&path) != rev {
-            let current =
-                (self.with_cached(&path, |row| row.map(|(_, doc)| Arc::clone(doc)))).flatten();
-            row = (bytes.as_deref()).and_then(|bytes| {
-                self.claimed_row(key, bytes, doc, claim.take(), current.as_ref())
+        let mut claim = self
+            .held
+            .references
+            .lock()
+            .unwrap()
+            .get_mut(key)
+            .and_then(|held| {
+                let (entry, disk) = held.claim.take()?;
+                Some((entry, Arc::clone(&held.doc), disk))
             });
+        if self.cache_built() && self.cached_rev(&path) != rev {
+            row = (bytes.as_deref())
+                .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
         }
         let mut guard = self.derived.cache.write().unwrap();
         #[cfg(any(test, feature = "test-faults"))]
@@ -366,12 +379,8 @@ impl Graph {
                 // Derived before the lock unless the installed row changed
                 // since (the writer excludes that; this keeps it exact).
                 if row.is_none() {
-                    let slot = self.cached_page_index_for_path(cache, &path);
-                    let current = slot.and_then(|slot| cache.get(slot)).map(|(_, doc)| doc);
-                    let current = current.cloned();
-                    row = (bytes.as_deref()).and_then(|bytes| {
-                        self.claimed_row(key, bytes, doc, claim.take(), current.as_ref())
-                    });
+                    row = (bytes.as_deref())
+                        .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
                 }
                 match row.take() {
                     Some(row) => {
@@ -383,6 +392,7 @@ impl Graph {
                             .is_some_and(|(old, _)| {
                                 old.kind == row.0.kind && old.name == row.0.name
                             });
+                        self.held.remember(key, &row.1);
                         self.put_row(pages, row);
                     }
                     // The owner's absence: settled like a transition.
@@ -390,6 +400,16 @@ impl Graph {
                         self.settle(&mut guard, self.authority(&path), &path, before);
                     }
                 }
+            } else if let Some(saved) = doc {
+                let saved = Arc::new(saved.clone());
+                self.held.remember(key, &saved);
+                self.derived
+                    .cold_moves
+                    .lock()
+                    .unwrap()
+                    .ids
+                    .pending
+                    .insert(path.clone(), saved);
             }
             self.move_generation(guard.pages.is_none(), &[&path]);
             // The memos list the page's earlier name: still valid only when
@@ -403,5 +423,17 @@ impl Graph {
         // A derived row's entry is these bytes' naming: not named again.
         let named = named.or_else(|| row.map(|(entry, _, _)| entry));
         Ok(bytes.and_then(|bytes| named.or_else(|| self.owned_entry(key, &bytes))))
+    }
+}
+
+impl HeldPages {
+    fn remember(&self, key: &str, doc: &Arc<Document>) {
+        self.references.lock().unwrap().insert(
+            key.to_owned(),
+            HeldDocument {
+                doc: Arc::clone(doc),
+                claim: None,
+            },
+        );
     }
 }
