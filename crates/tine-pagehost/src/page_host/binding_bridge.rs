@@ -117,7 +117,7 @@ pub(super) fn index(
     let own = publication
         .own
         .as_ref()
-        .map(|(_, document)| document.as_ref());
+        .map(|(_, document)| document.as_deref());
     match writing.land_held(
         &publication.key,
         FileId::from(publication.spelling.clone()),
@@ -133,6 +133,7 @@ pub(super) fn index(
 
 fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageMail {
     let seam = store.host_seam();
+    let own = facts.submitted.as_deref();
     let page = mail.page.map(|page| MailPage {
         version: page.version,
         conflict: page.conflict,
@@ -144,7 +145,7 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
             },
             None => MailText::NoFile,
             Some(bytes) => match tine_base::bench_events::mail_parse(&facts.spelling, || {
-                seam.page_dto_for_bytes(&PageId::from(facts.spelling.as_str()), bytes)
+                seam.page_dto_for_bytes(&PageId::from(facts.spelling.as_str()), bytes, own)
             }) {
                 Ok(Some(dto)) => MailText::Page { dto: Box::new(dto) },
                 Ok(None) => MailText::Unreadable {

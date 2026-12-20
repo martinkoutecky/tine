@@ -9,7 +9,7 @@ fn save_publication_reuses_only_verified_prepared_bytes() {
         .split_once(".filter(|h| h.bytes == *bytes);")
         .expect("I-4/I-15: a prepared parse must match the published bytes");
     assert!(version.contains(".and_then(|v| v.remove(version))"));
-    assert!(verified.contains("own: Some((*version, handoff.and_then(|h| h.document)))"));
+    assert!(verified.contains("own: Some((*version, handoff.map(|h| h.document)))"));
     assert!(verified.contains("writer_session: handoff.as_ref().map(|h| h.session)"));
     let model = include_str!("../src/model/transaction_publish.rs");
     let publish = model

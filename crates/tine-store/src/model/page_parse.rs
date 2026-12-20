@@ -79,8 +79,8 @@ pub(super) fn key_page(doc: &mut Document, e: &PageEntry) {
 /// `reference`'s, when the parse holds its outline (the equality, ids aside,
 /// a publication's page delta compares), so an id never moves to another
 /// block and the publication reports no change of the page; otherwise none,
-/// and [`key_page`] gives the blocks their positional ids. The reference is
-/// the document saved as these bytes (an own save, the serializer's pair) or
+/// and the caller keys the new tree (own reshapes use a new namespace).
+/// The reference is the submitted document (the serializer's pair) or
 /// the page's row (a raw or external write, an owner adopting bytes it did not
 /// save, the desktop's reconciliation). Bytes that differ only in line
 /// terminators, a final terminator or anything else the parse normalizes keep

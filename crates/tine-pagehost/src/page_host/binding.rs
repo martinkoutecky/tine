@@ -332,14 +332,12 @@ pub struct PublishedRevision {
     pub(crate) rev: Option<FileRev>,
 }
 
-/// Derived data a request carries (R8): its serialized bytes, their parse
-/// with the runtime block ids of the Document they were serialized from (none
-/// when the parse reshaped it, K09: the window is then mailed the page) and
-/// its edit kinds.
+/// One keyed parse per submission, shared by early mail and publication.
 struct Handoff {
     session: u64,
     bytes: Text,
-    document: Option<Document>,
+    document: Arc<Document>,
+    exact: bool,
     kinds: Vec<EditKind>,
 }
 
@@ -350,6 +348,7 @@ pub(super) struct MailFacts {
     /// (R3: the bytes it took, parsed to the submitted outline, K09), or for
     /// a notice-only mail: the text is not sent again.
     pub content: bool,
+    pub submitted: Option<Arc<Document>>,
     pub refused: Option<Refusal>,
     /// The key's current spelling, to parse its bytes as that file.
     pub spelling: String,
@@ -378,7 +377,7 @@ pub(super) struct Publication {
     pub bytes: Text,
     /// An own save's host version (the index watermark it reaches, §4.4)
     /// and the Document its bytes were serialized from (R8), if it matched.
-    pub own: Option<(u64, Option<Document>)>,
+    pub own: Option<(u64, Option<Arc<Document>>)>,
     pub writer_session: Option<u64>,
     /// The pre-read stamp of the read these bytes came from, if the host's
     /// I/O took one (`BindingIo::take_stamp`, GH #623).
@@ -550,7 +549,7 @@ impl Book {
                         continue;
                     };
                     if answer.took {
-                        if handoff.document.is_some() {
+                        if handoff.exact {
                             answered.insert((page.clone(), answer.id), handoff.bytes.clone());
                         }
                         for kind in &handoff.kinds {
@@ -590,7 +589,7 @@ impl Book {
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
                         writer_session: handoff.as_ref().map(|h| h.session),
-                        own: Some((*version, handoff.and_then(|h| h.document))),
+                        own: Some((*version, handoff.map(|h| h.document))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }
@@ -681,6 +680,10 @@ impl Book {
                 }
                 _ => false,
             };
+            let submitted = mail.page.as_ref().and_then(|s| {
+                let h = self.versions.get(&page)?.get(&s.version)?;
+                (!exact && h.bytes == s.buf).then(|| h.document.clone())
+            });
             let refused = mail
                 .answer
                 .as_ref()
@@ -691,6 +694,7 @@ impl Book {
                 MailFacts {
                     notice: Notice::default(),
                     content: !exact,
+                    submitted,
                     refused,
                     spelling: String::new(),
                     binding: BindingNotice::default(),
@@ -726,6 +730,7 @@ impl Book {
                     MailFacts {
                         notice: Notice::default(),
                         content: false,
+                        submitted: None,
                         refused: None,
                         spelling: String::new(),
                         binding: BindingNotice::default(),
@@ -1141,12 +1146,13 @@ impl PageHost {
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
         let old = source.and_then(|text| text.as_deref());
-        let (bytes, document) = tine_engine::serialize_host_input(&self.store, &file, dto, old)?;
-        let bytes: Text = Some(Arc::from(bytes));
+        let (raw, (doc, exact)) = tine_engine::serialize_host_input(&self.store, &file, dto, old)?;
+        let bytes: Text = Some(Arc::from(raw));
         let handoff = Handoff {
             session,
             bytes: bytes.clone(),
-            document,
+            document: Arc::new(doc),
+            exact,
             kinds: kinds.to_vec(),
         };
         Ok((bytes, handoff))

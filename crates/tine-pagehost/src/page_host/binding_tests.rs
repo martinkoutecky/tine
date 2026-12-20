@@ -73,7 +73,8 @@ impl Unit {
         let handoff = Handoff {
             session: self.book.session,
             bytes: text(bytes),
-            document: Some(Document {
+            exact: true,
+            document: Arc::new(Document {
                 pre_block: Some(mark.into()),
                 roots: vec![],
                 org: false,
@@ -416,7 +417,7 @@ impl Live {
     fn dto(&self, rel: &str, body: &str) -> PageDto {
         self.store
             .host_seam()
-            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes())
+            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes(), None)
             .unwrap()
             .unwrap()
     }
@@ -1745,7 +1746,11 @@ fn a3_page_mail_names_the_page_from_its_buffer() {
     let live = Live::new(&[("pages/p.md", "title:: Disk\n\n- one\n")]);
     let seam = live.store.host_seam();
     let dto = seam
-        .page_dto_for_bytes(&PageId::from("pages/p.md"), b"title:: Mine\n\n- mine\n")
+        .page_dto_for_bytes(
+            &PageId::from("pages/p.md"),
+            b"title:: Mine\n\n- mine\n",
+            None,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -1754,7 +1759,11 @@ fn a3_page_mail_names_the_page_from_its_buffer() {
         "A3"
     );
     let dto = seam
-        .page_dto_for_bytes(&PageId::from("pages/gone.md"), b"title:: Fresh\n\n- x\n")
+        .page_dto_for_bytes(
+            &PageId::from("pages/gone.md"),
+            b"title:: Fresh\n\n- x\n",
+            None,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(dto.name, "Fresh", "A3");

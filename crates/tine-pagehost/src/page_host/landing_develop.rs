@@ -19,6 +19,7 @@ fn landing(rel: &str, split: bool, replacement: &str) {
     }
     .into();
     window.blocks.insert(1, new);
+    let before_keys: Vec<_> = window.blocks.iter().map(|b| b.id.clone()).collect();
     let write = |dto: &PageDto, v| {
         let id = live.id();
         live.host
@@ -69,6 +70,20 @@ fn landing(rel: &str, split: bool, replacement: &str) {
     let row = || probes::with_page_block_dtos(&live.store, &live.root.join(rel));
     let target = || row().into_iter().find(|b| b.raw == "TODO beta").unwrap().id;
     let id = target();
+    if split {
+        assert!(
+            row().iter().all(|b| !before_keys.contains(&b.id)),
+            "a picker can stamp the held tree"
+        );
+        assert!(
+            window.blocks.iter().all(|b| !before_keys.contains(&b.id)),
+            "a selection can delete a new sibling"
+        );
+        assert_eq!(
+            row().iter().map(|b| &b.id).collect::<Vec<_>>(),
+            window.blocks.iter().map(|b| &b.id).collect::<Vec<_>>()
+        );
+    }
     window.blocks.iter_mut().find(|b| b.id == id).unwrap().raw = replacement.into();
     write(&window, version);
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -160,7 +175,8 @@ fn reshape_waits_for_the_previous_save_job() {
         Handoff {
             session: u.book.session,
             bytes: reshaped.clone(),
-            document: None,
+            document: Arc::default(),
+            exact: false,
             kinds: vec![EditKind::SaveBlock],
         },
     );

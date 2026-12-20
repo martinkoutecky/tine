@@ -16,7 +16,7 @@ fn image(store: &Store) -> Value {
             let id = PageId::from(rel.to_string_lossy().replace('\\', "/"));
             let dto = store
                 .host_seam()
-                .page_dto_for_bytes(&id, &fs::read(&path).unwrap())
+                .page_dto_for_bytes(&id, &fs::read(&path).unwrap(), None)
                 .unwrap()
                 .unwrap();
             json!({"path": rel.to_string_lossy(), "dto": dto})

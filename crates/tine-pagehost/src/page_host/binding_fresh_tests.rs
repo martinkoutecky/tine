@@ -1125,7 +1125,7 @@ fn a_store_retitle_moves_the_live_page_list() {
     let save = |rel: &str, base: tine_store::SaveBase, body: &str| {
         let dto = store
             .host_seam()
-            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes())
+            .page_dto_for_bytes(&PageId::from(rel), body.as_bytes(), None)
             .unwrap()
             .unwrap();
         host_writer.save(EditKind::SaveBlock, &PageId::from(rel), base, &dto)

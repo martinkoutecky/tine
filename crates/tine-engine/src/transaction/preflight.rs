@@ -660,7 +660,7 @@ pub fn serialize_host_input(
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
-) -> Result<(Vec<u8>, Option<Document>), Why> {
+) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
     tx.page_save_target(file, doc)?;
@@ -671,8 +671,7 @@ pub fn serialize_host_input(
         };
         door.check_root().is_err_and(moved).then_some(()).ok_or(why)
     })?;
-    let (bytes, (parsed, exact)) = tx.serialize_page_at(file, doc, old, false)?;
-    Ok((bytes, exact.then_some(parsed)))
+    tx.serialize_page_at(file, doc, old, false)
 }
 
 impl PagePlan<'_> {

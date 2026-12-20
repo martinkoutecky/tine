@@ -531,7 +531,7 @@ impl Store {
         let (read, source) = match self.graph.source(path) {
             crate::model::Source::Disk => return Ok(None),
             crate::model::Source::Held(bytes) => (
-                page_dto(|| self.graph.page_dto_and_day(path, &bytes)),
+                page_dto(|| self.graph.page_dto_and_day(path, &bytes, None)),
                 PageReadSource::HeldBytes,
             ),
             crate::model::Source::HeldAbsent => {
@@ -603,14 +603,12 @@ impl Store {
             ) {
                 panic!("deterministic test page parser panic");
             }
+            let g = &self.graph;
             match (canonical, text) {
-                (true, Some(text)) => self
-                    .graph
-                    .load_observed_content(entry, text, true)
-                    .map(Some),
-                (false, Some(text)) => Ok(Some((self.graph.dto_of(entry, text), entry.date_key))),
-                (true, None) => self.graph.load_observed_page(entry).map(Some),
-                (false, None) => self.graph.load_by_validated_path(path),
+                (true, Some(text)) => g.load_observed_content(entry, text, true).map(Some),
+                (false, Some(text)) => Ok(Some((g.dto_of(entry, text, None), entry.date_key))),
+                (true, None) => g.load_observed_page(entry).map(Some),
+                (false, None) => g.load_by_validated_path(path),
             }
         })
     }
@@ -627,7 +625,7 @@ impl Store {
         let (id, path) = self.page_spot(id)?;
         (self.graph.page_entry_in(&path, Some("")))
             .ok_or_else(|| StoreError::InvalidTarget(id.as_str().to_owned()))?;
-        let (doc, day) = page_dto(|| self.graph.page_dto_and_day(&path, bytes))?;
+        let (doc, day) = page_dto(|| self.graph.page_dto_and_day(&path, bytes, None))?;
         self.page_read(id, doc, PageReadSource::Disk, day)
     }
 

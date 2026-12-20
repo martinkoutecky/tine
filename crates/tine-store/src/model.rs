@@ -508,10 +508,11 @@ impl crate::host_seam::HostStore<'_> {
         &self,
         page: &tine_names::PageId,
         bytes: &[u8],
+        submitted: Option<&Document>,
     ) -> io::Result<Option<PageDto>> {
         self.0
             .graph
-            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes)
+            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes, submitted)
             .map(|read| read.map(|(doc, _)| doc))
     }
 
@@ -3342,7 +3343,7 @@ impl Graph {
                     "page path is no longer eligible",
                 )
             })?;
-        Ok((self.dto_of(&entry, content), entry.date_key))
+        Ok((self.dto_of(&entry, content, None), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3360,13 +3361,14 @@ impl Graph {
         };
         Ok(self
             .entry_for_path_in(abs, Some(&content))
-            .map(|entry| (self.dto_of(&entry, &content), entry.date_key)))
+            .map(|entry| (self.dto_of(&entry, &content, None), entry.date_key)))
     }
 
     pub(crate) fn page_dto_and_day(
         &self,
         abs: &Path,
         bytes: &[u8],
+        submitted: Option<&Document>,
     ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
@@ -3380,22 +3382,24 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (self.dto_of(&entry, content), entry.date_key)
+            (self.dto_of(&entry, content, submitted), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
     }
 
-    /// `content` read as the page file `entry`'s: the cached row's runtime
-    /// ids for the row's outline ([`keep_ids`], K09), else positional, so a
-    /// reader (the window's open and page mail, a page read) names each
-    /// block as the index does.
-    pub(crate) fn dto_of(&self, entry: &PageEntry, content: &str) -> PageDto {
-        let (mut doc, observed) = parse_page_unkeyed(entry, content);
-        self.kept_row(&entry.path, &mut doc);
-        key_page(&mut doc, entry);
-        let mut dto = page_dto(entry, &doc);
-        dto.read_only = read_only_org(&entry.path, content);
+    /// An own answer may precede publication. Its matching handoff takes
+    /// precedence over the row, just as in `owned_row`.
+    pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
+        let (mut doc, observed) = parse_page_unkeyed(e, text);
+        if own.is_some() {
+            keep_ids(&mut doc, own);
+        } else {
+            self.kept_row(&e.path, &mut doc);
+        }
+        key_page(&mut doc, e);
+        let mut dto = page_dto(e, &doc);
+        dto.read_only = read_only_org(&e.path, text);
         dto.rev = Some(observed.rev);
         dto
     }
@@ -4143,6 +4147,7 @@ impl Graph {
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)
         let format = Format::from_path(path);
+        let rel = path.strip_prefix(&self.root).ok();
         let doc = tine_core::projection::page_dto_document(page, format.is_org());
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
@@ -4153,20 +4158,31 @@ impl Graph {
                 .flatten();
             identify_old_blocks(
                 &mut old,
-                path.strip_prefix(&self.root).ok().and_then(Path::to_str),
+                rel.and_then(Path::to_str),
                 cached.as_deref(),
                 &doc,
             );
             prime_projections(&old);
             (old, opts.unwrap_or_default())
         });
-        unchanged_save::save_content(
+        let (content, (mut parsed, exact)) = unchanged_save::save_content(
             doc,
             path,
             existing
                 .zip(old.as_ref())
                 .map(|(source, (old, opts))| (source, old, opts)),
-        )
+        )?;
+        if !exact {
+            // A reshape has no proven correspondence, even for equal-length
+            // groups. Namespace the new positions by the keyed input and
+            // output, so a reviewed retry names the same parsed blocks.
+            use sha2::{Digest, Sha256};
+            let mut scope = Sha256::new();
+            serde_json::to_writer(&mut scope, &(rel, &page.blocks))?;
+            scope.update(content.as_bytes());
+            assign_doc_runtime_ids(&mut parsed.roots, &format!("\0{:x}", scope.finalize()));
+        }
+        Ok((content, (parsed, exact)))
     }
 }
 

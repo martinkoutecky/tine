@@ -6,7 +6,7 @@ import type { Route } from "../navigation/leaf";
 import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
 import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
 import { unwrap } from "solid-js/store";
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import { purgePageNodes } from "./convert";
 import { invalidateAllMatrixDimensions } from "../sheet/matrix";
 import { pageWritable } from "./edits/properties";
@@ -22,6 +22,8 @@ import { applyOutlineChange, outlineChange } from "./kernel";
 // `pages: null` means every loaded page.
 interface SnapEntry {
   kind: "snap";
+  /** After restoring the input tree of a reshape, replay its next typing step. */
+  replay?: RawEntry;
   pages: string[] | null; // affected page names (null = whole working set)
   pageObjs: FeedPage[]; // snapshot of those pages' FeedPage objects
   nodes: Record<string, Node>; // snapshot of nodes living on those pages
@@ -151,18 +153,13 @@ function activeHistoryPage(): string | null {
   return route?.kind === "page" ? route.name : null;
 }
 
-/** The newest matching inverse, also used to protect the next replay across
- * a change of keys. This transcribes OG's filtered stack selection at
+/** The newest matching inverse. This transcribes OG's filtered stack selection at
  * `src/main/frontend/modules/editor/undo_redo.cljs:81-106,132-156`
  * (OG commit 6e7afa8eb). */
-function historyIndex(stack: UndoEntry[], page = pageOnlyHistoryMode ? activeHistoryPage() : null): number {
+function historyIndex(stack: UndoEntry[]): number {
+  const page = pageOnlyHistoryMode ? activeHistoryPage() : null;
   for (let i = stack.length - 1; i >= 0; i--) if (!page || entryTouchesPage(stack[i], page)) return i;
   return -1;
-}
-
-function popHistoryEntry(stack: UndoEntry[]): UndoEntry | undefined {
-  const i = historyIndex(stack);
-  return i < 0 ? undefined : i === stack.length - 1 ? stack.pop() : stack.splice(i, 1)[0];
 }
 
 /** Drop undo/redo entries that reference `name`. Called when a page's on-disk
@@ -191,11 +188,8 @@ export function reshapeHistory(name: string) {
     for (let i = stack.length - 1, protect = 1; i >= 0; i--) {
       const e = stack[i];
       if (e.instances[name] !== old) continue;
-      if (protect && e.kind === "raw" && doc.byId[e.id]?.page === name && e.reexposeHeader === undefined) {
-        const snap = snapEntry([name], e.preservedIds);
-        stack[i] = { ...snap, context: e.context, nodes: { ...snap.nodes, [e.id]: { ...snap.nodes[e.id], raw: e.raw } } };
-        protect = 0;
-      } else if (e.kind === "snap") protect = 0;
+      if (protect && e.kind === "raw") stack[i] = { ...snapEntry([name], e.preservedIds), context: e.context, replay: e };
+      protect = 0;
       e.instances[name] = next;
     }
   }
@@ -298,7 +292,11 @@ function snapEntry(affected?: string[] | null, preservedIds?: readonly string[])
  *  would miss a page. `tag` resets the typing-coalesce marker. */
 export function pushUndo(tag: string, affected?: string[], preservedIds?: readonly string[]) {
   if (undoSuppressionDepth > 0) return;
-  undoStack.push({ ...snapEntry(affected, preservedIds), tag });
+  recordUndo({ ...snapEntry(affected, preservedIds), tag }, tag);
+}
+
+function recordUndo(entry: UndoEntry, tag: string) {
+  undoStack.push(entry);
   if (undoStack.length > 200) undoStack.shift();
   redoStack = [];
   lastUndoTag = tag;
@@ -343,7 +341,7 @@ export function pushRawUndo(id: string, prevRaw: string) {
   const tag = `type:${id}`;
   if (tag === lastUndoTag) return; // mid-burst: keep the first (pre-burst) raw
   const node = doc.byId[id];
-  undoStack.push({
+  recordUndo({
     kind: "raw",
     id,
     raw: prevRaw,
@@ -351,11 +349,7 @@ export function pushRawUndo(id: string, prevRaw: string) {
     context: captureHistoryContext(),
     instances: captureInstances([node.page]),
     ...(node.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
-  });
-  if (undoStack.length > 200) undoStack.shift();
-  redoStack = [];
-  lastUndoTag = tag;
-  bumpHistory();
+  }, tag);
 }
 
 /** Apply one entry and return its inverse (to push onto the opposite stack). */
@@ -437,9 +431,8 @@ function applyEntry(e: UndoEntry): UndoEntry {
       if (orphaned) return "orphaned";
     });
   }
-  // Multi-page replay is registered as one group by undo/redo immediately after
-  // applyEntry returns; a one-page replay needs only its ordinary dirty bit.
-  if (e.dirty.length === 1) addDirty(e.dirty[0], "replace-page");
+  if (e.replay) applyEntry(e.replay);
+  else if (e.dirty.length === 1) addDirty(e.dirty[0], "replace-page");
   invalidateAllMatrixDimensions();
   return inverse;
 }
@@ -499,60 +492,42 @@ function transferOrder(entry: UndoEntry, inverse: UndoEntry): (readonly [string,
  *  empty, a graph rewrite is frozen, or the entry was recorded against a page
  *  instance that is gone (evicted, reloaded, rebound, forgotten): that page's
  *  history is then dropped with an info toast instead of replayed (GH #305). */
-export function undo(): boolean {
+export function undo(): boolean { return replay("undo"); }
+
+/** Reapply the next edit unless its preserved identities now conflict. */
+export function redo() { replay("redo"); }
+
+function replay(direction: "undo" | "redo"): boolean {
   // A transfer in progress holds its pages' host text apart from the display.
   if (graphRewriteFrozen() || transferInProgress()) return false;
-  const entry = popHistoryEntry(undoStack);
-  if (!entry) return false;
+  const stack = direction === "undo" ? undoStack : redoStack;
+  const i = historyIndex(stack);
+  if (i < 0) return false;
+  const entry = i === stack.length - 1 ? stack.pop()! : stack.splice(i, 1)[0];
   const stale = staleInstances(entry);
   if (stale.length) { discardStaleHistory(stale); return false; }
-  const restoreViewport = entry.kind === "raw" ? captureRawHistoryViewport(entry.id) : undefined;
-  const before = entry.kind === "snap" && entry.dirty.length > 1 ? capturePages(entry.dirty) : null;
-  replaying = true;
-  try {
-    const inverse = applyEntry(entry);
-    if (before) void persistTransfer(before, "replace-page", transferOrder(entry, inverse));
-    redoStack.push(inverse);
-    lastUndoTag = null;
-    bumpHistory();
-    endEdit("undo");
-    restoreEntryContext(entry.context);
-    restoreViewport?.();
-  } finally { replaying = false; }
-  return true;
-}
-
-/** Redo the selected entry unless empty or frozen; a stale-instance entry is
- *  discarded as for undo (GH #305). If it would recreate an id
- *  now present elsewhere, show an error and clear the redo stack. Otherwise
- *  restore its pages and UI context and schedule a save. */
-export function redo() {
-  if (graphRewriteFrozen() || transferInProgress()) return;
-  const entry = popHistoryEntry(redoStack);
-  if (!entry) return;
-  const stale = staleInstances(entry);
-  if (stale.length) { discardStaleHistory(stale); return; }
-  if (entry.preservedIds && hasLoadedIdentityCollision(entry.preservedIds)) {
+  if (direction === "redo" && entry.preservedIds && hasLoadedIdentityCollision(entry.preservedIds)) {
     // The selected prerequisite is already popped. A later redo snapshot cannot
     // remain valid without it, including in page-only mode where the tagged
     // entry may have been selected from the middle of the global stack.
     redoStack = [];
     pushToast(msg("history-redo-skipped-a-block-with-the-same-id"), "error");
-    return;
+    return false;
   }
   const restoreViewport = entry.kind === "raw" ? captureRawHistoryViewport(entry.id) : undefined;
   const before = entry.kind === "snap" && entry.dirty.length > 1 ? capturePages(entry.dirty) : null;
   replaying = true;
   try {
-    const inverse = applyEntry(entry);
+    const inverse = entry.kind === "snap" && entry.replay ? batch(() => applyEntry(entry)) : applyEntry(entry);
     if (before) void persistTransfer(before, "replace-page", transferOrder(entry, inverse));
-    undoStack.push(inverse);
+    (direction === "undo" ? redoStack : undoStack).push(inverse);
     lastUndoTag = null;
     bumpHistory();
-    endEdit("redo");
+    endEdit(direction);
     restoreEntryContext(entry.context);
     restoreViewport?.();
   } finally { replaying = false; }
+  return true;
 }
 
 /** Data replay and opposite-stack insertion are complete before this function is
