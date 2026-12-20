@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::transaction::WriteEngine;
+use tine_engine::RenameMap;
 use tine_names::{PageId, PageKind};
-use tine_store::transaction::WriteEngine;
-use tine_store::{Area, FaultPoint, OpenOptions, RenameMap, SaveBase, Store};
+use tine_store::{Area, FaultPoint, OpenOptions, SaveBase, Store};
 
 fn scratch(label: &str) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-i02-{label}-"));
@@ -94,7 +95,7 @@ fn crash_transaction_worker() {
         "2" => tx.trash(
             &c,
             store.read(&c, None).unwrap().1,
-            tine_store::TrashIf::Any,
+            tine_engine::TrashIf::Any,
         ),
         _ => panic!("unknown crash test case: {boundary}"),
     };
@@ -170,7 +171,7 @@ fn crash_receiver_before_source_worker() {
         SaveBase::Existing(target_rev),
         &page("M target", &format!("target\nid:: {uuid}")),
     );
-    tx.trash(&source.file(), source_rev, tine_store::TrashIf::Any);
+    tx.trash(&source.file(), source_rev, tine_engine::TrashIf::Any);
     let mut op = tx.plan().unwrap();
     op.moves.push((target, source));
     tine_pagehost::host_faults::abort_before(tine_pagehost::host_faults::Phase::TrashMove, 0);
@@ -300,7 +301,7 @@ fn failed_rewritten_move_removes_its_trash_copy_during_rollback() {
     store.inject_fault(FaultPoint::MoveAfterTrashCopyIo);
     assert!(matches!(
         tx.commit(),
-        tine_store::TxOutcome::NotCommitted { .. }
+        tine_engine::TxOutcome::NotCommitted { .. }
     ));
     assert_eq!(fs::read(root.join("assets/Old.md")).unwrap(), old);
     assert!(!root.join("assets/New.md").exists());

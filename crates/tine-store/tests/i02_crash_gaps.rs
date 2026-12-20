@@ -627,12 +627,12 @@ fn durable_transition_inventory_names_crash_proofs() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (file, owner, proof) in [
         (
-            "crates/tine-store/src/transaction.rs",
+            "crates/tine-engine/src/transaction.rs",
             "pub fn commit",
             "AbortAfterStep(index)",
         ),
         (
-            "crates/tine-store/src/transaction.rs",
+            "crates/tine-engine/src/transaction.rs",
             "fn undo<'b>",
             "AbortAfterUndoWithdraw",
         ),

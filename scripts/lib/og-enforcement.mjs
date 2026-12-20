@@ -88,6 +88,14 @@ export function readSizeCounts(root) {
   // Render home (12/19): the render unit moved into crates/tine-render.
   baseline["crates/tine-render/src/render.rs"] = baseline["crates/tine-graph-features/src/render.rs"];
   delete baseline["crates/tine-graph-features/src/render.rs"];
+  // Engine split (finish-17a): the write engine moved into crates/tine-engine.
+  for (const file of Object.keys(baseline)) {
+    const moved = file.match(/^crates\/tine-store\/src\/(transaction\.rs|transaction\/.*)$/);
+    if (moved) {
+      baseline[`crates/tine-engine/src/${moved[1]}`] = baseline[file];
+      delete baseline[file];
+    }
+  }
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, lines(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }
@@ -137,7 +145,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // Not a new format: the graph-text rewrite of a moved page, made crash-durable
   // by 3a40f0ca1 through the audited atomic_write_with_check, which this census
   // did not see until it learned that name (2026-10-02).
-  "crates/tine-store/src/transaction/move_file.rs": { sites: 1, approval: "graph text via the audited save path; 3a40f0ca1 crash-durable rewritten moves" },
+  "crates/tine-engine/src/transaction/move_file.rs": { sites: 1, approval: "graph text via the audited save path; 3a40f0ca1 crash-durable rewritten moves" },
   // Not a new format: rename_replace's one rename gained a Windows arm
   // (MoveFileExW with WRITE_THROUGH, falling back to std's rename; REVIEW-2b F10).
   // Plus the private writer (create_new owner-only temporary + write_all, then fsync + rename) of the two quick
@@ -236,6 +244,15 @@ export function readWriterSiteCounts(root) {
   // neither the total nor the persisted formats grow.
   baseline["crates/tine-store/src/model.rs"] -= 4;
   baseline["crates/tine-store/src/model/write_rules.rs"] = 4;
+  // Engine split (finish-17a): transfer the write engine's baseline writer-site
+  // allowance into crates/tine-engine; neither the total nor persisted formats grow.
+  for (const file of Object.keys(baseline)) {
+    const moved = file.match(/^crates\/tine-store\/src\/(transaction\.rs|transaction\/.*)$/);
+    if (moved) {
+      baseline[`crates/tine-engine/src/${moved[1]}`] = (baseline[`crates/tine-engine/src/${moved[1]}`] ?? 0) + (baseline[file] ?? 0);
+      baseline[file] = 0;
+    }
+  }
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, writerSiteCounts(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }

@@ -1,11 +1,10 @@
 //! DESIGN §3.1c: planning shares commit's preflight and writes nothing.
 use std::fs;
+use tine_engine::transaction::WriteEngine;
+use tine_engine::{Content, HostEffect, HostExpected, TrashIf};
 use tine_names::PageId;
 use tine_pagehost::PageHost;
-use tine_store::transaction::WriteEngine;
-use tine_store::{
-    Area, Content, EditKind, HostEffect, HostExpected, Refusal, SaveBase, Store, TrashIf, Why,
-};
+use tine_store::{Area, EditKind, Refusal, SaveBase, Store, Why};
 
 fn graph() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     let dir = tempfile::tempdir().unwrap();
@@ -209,7 +208,7 @@ fn two_unique_creates_allocate_the_same_names_as_commit() {
     let transaction = || {
         let mut tx = store.page_plan(Some(EditKind::ReplacePage));
         for _ in 0..2 {
-            tine_store::test_host_probes::plan_create_unique(
+            tine_engine::test_host_probes::plan_create_unique(
                 &mut tx,
                 Area::Pages,
                 "A",

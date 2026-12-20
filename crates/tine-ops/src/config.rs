@@ -11,12 +11,13 @@
 
 use std::io;
 use tine_base::format::Format;
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use tine_config::edit::{self, check_root};
 
+use tine_engine::Content;
 use tine_names::FileId;
-use tine_store::{Area, Content, FileRev, Store};
+use tine_store::{Area, FileRev, Store};
 
 use tine_pagehost::host_write::Attempt;
 use tine_store::io_error::{config_unreadable, store_error};

@@ -5,8 +5,9 @@
 //! copy helpers' four fsyncs and two payloads were invisible to these counters.
 use std::fs;
 use tine_base::cost_counters;
-use tine_store::WriteEngine;
-use tine_store::{Area, Content, Store, TxOutcome};
+use tine_engine::WriteEngine;
+use tine_engine::{Content, TxOutcome};
+use tine_store::{Area, Store};
 
 #[test]
 fn a_streamed_create_counts_both_of_its_writes() {

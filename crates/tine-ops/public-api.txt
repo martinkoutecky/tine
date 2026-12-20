@@ -25,8 +25,8 @@ pub const tine_ops::assets::MAX_RECORDING_BYTES: u64
 pub fn tine_ops::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
 pub fn tine_ops::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_ops::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String
-pub fn tine_ops::assets::import_asset(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
-pub fn tine_ops::assets::import_asset_file(&tine_store::store::Store, &str, tine_store::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::assets::import_asset(&tine_store::store::Store, &str, tine_engine::transaction::Content) -> std::io::error::Result<alloc::string::String>
+pub fn tine_ops::assets::import_asset_file(&tine_store::store::Store, &str, tine_engine::transaction::Content) -> std::io::error::Result<alloc::string::String>
 pub fn tine_ops::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::AssetInfo>>
 pub fn tine_ops::assets::path_for_os_handoff(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>
 pub fn tine_ops::assets::path_for_os_open(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>

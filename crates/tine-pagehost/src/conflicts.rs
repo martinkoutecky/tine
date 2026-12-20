@@ -11,7 +11,8 @@
 use crate::host_write::Attempt;
 use std::collections::{BTreeMap, HashMap};
 use std::io;
-use tine_store::io_error::{after_partial, commit_retry, load_error, store_error, why_error};
+use tine_engine::io_error::commit_retry;
+use tine_store::io_error::{after_partial, load_error, store_error, why_error};
 
 use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
@@ -19,11 +20,12 @@ use crate::PageHost;
 use tine_base::format::Format;
 use tine_core::model::{PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
+use tine_engine::Input;
+use tine_engine::WriteEngine;
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
 use tine_store::parsed_text::area_listing;
-use tine_store::WriteEngine;
-use tine_store::{Area, FileRev, Input, SaveBase, Store};
+use tine_store::{Area, FileRev, SaveBase, Store};
 use tine_text::doc::parse_page;
 use tine_text::doc::Document;
 
@@ -771,7 +773,7 @@ fn fold_pair(
             &fold.doc,
         );
         if include_source {
-            tx.trash(conf, fold.conf_rev.clone(), tine_store::TrashIf::Any);
+            tx.trash(conf, fold.conf_rev.clone(), tine_engine::TrashIf::Any);
         }
         tx
     };
@@ -933,7 +935,7 @@ fn folded(
 fn trash_copy(store: &Store, copy: &FileId, rev: FileRev) -> io::Result<Option<()>> {
     let tx = store
         .transaction(None)
-        .trash(copy, rev, tine_store::TrashIf::Any);
+        .trash(copy, rev, tine_engine::TrashIf::Any);
     Ok(commit_retry(tx.commit())?.then_some(()))
 }
 
@@ -963,7 +965,7 @@ pub fn trash_sync_conflict(
             Err(error) => return Err(store_error(error)),
         };
         let tx = store.transaction(None);
-        attempt.commit(tx.trash(&conf, rev, tine_store::TrashIf::Any))
+        attempt.commit(tx.trash(&conf, rev, tine_engine::TrashIf::Any))
     })
 }
 

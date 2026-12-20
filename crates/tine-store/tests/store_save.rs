@@ -4,23 +4,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
+use tine_engine::{Content, TxOutcome};
 use tine_names::{PageId, PageKind};
 use tine_pagehost::host_faults::{abort_before, fail, Phase};
-use tine_store::{
-    Area, Content, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, TxOutcome,
-    Why,
-};
+use tine_store::{Area, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, Why};
 
 type Entry = (PageId, SaveBase, PageDto, Vec<EditKind>);
 
 /// The guarded multi-page plan these tests pin: one `save_page` step per entry,
 /// in input order, handed to the host.
-fn plan_all(store: &Store, entries: &[Entry]) -> Result<tine_store::HostOp, Why> {
+fn plan_all(store: &Store, entries: &[Entry]) -> Result<tine_engine::HostOp, Why> {
     let mut tx = store.page_plan(Some(entries[0].3[0]));
     for (id, base, doc, kinds) in entries {
         tx.save_page(kinds, id, base.clone(), doc);
@@ -1148,7 +1146,7 @@ fn an_unchanged_non_page_replace_makes_the_equal_bytes_durable() {
     let tx = store.transaction(None).replace(&id, rev, b"same".to_vec());
     assert!(matches!(
         tx.commit(),
-        TxOutcome::Committed { steps, .. } if matches!(steps[0], tine_store::StepResult::Unchanged { .. })
+        TxOutcome::Committed { steps, .. } if matches!(steps[0], tine_engine::StepResult::Unchanged { .. })
     ));
     let synced = tine_files::directory_durability::take_synced_directories();
     assert!(

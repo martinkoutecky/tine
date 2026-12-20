@@ -8,7 +8,7 @@ use super::super::retained::OPERATION_WAIT;
 use super::rename::RenameRefusal;
 use super::*;
 use crate::page_host::io::Phase;
-use tine_store::RenameMap;
+use tine_engine::RenameMap;
 
 #[test]
 fn a_flush_handed_to_a_rename_is_told_busy_after_the_bound() {

@@ -1,8 +1,9 @@
 use std::{fs, path::PathBuf};
+use tine_engine::Content;
+use tine_engine::WriteEngine;
 use tine_names::PageKind;
 use tine_ops::assets;
-use tine_store::WriteEngine;
-use tine_store::{Area, Content, EditKind, Store};
+use tine_store::{Area, EditKind, Store};
 fn graph(tag: &str) -> (PathBuf, Store) {
     let root = crate::test_support::fresh_dir(&format!("tine-fail2-{tag}-"));
     fs::create_dir_all(root.join("pages")).unwrap();

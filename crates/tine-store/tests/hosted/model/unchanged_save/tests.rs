@@ -121,7 +121,7 @@ fn pure_refusal(rel: &str, text: &str) -> Option<Refused> {
 /// serializes page bytes for a save) over `old`, given the DTO of a loadable
 /// page of the same format (every refusal below is a verdict on `old`).
 fn real_refusal(rel: &str, old: &[u8]) -> Option<Refused> {
-    use tine_store::transaction::{Refusal, Why};
+    use tine_engine::transaction::{Refusal, Why};
     let dir = crate::test_support::fresh_dir("tine-unchanged-save-");
     fs::create_dir_all(dir.join("pages")).unwrap();
     let ext = Path::new(rel).extension().unwrap().to_str().unwrap();
@@ -135,7 +135,7 @@ fn real_refusal(rel: &str, old: &[u8]) -> Option<Refused> {
     let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
     let id = PageId::from(good.as_str());
     let doc = store.page(&id).unwrap().doc;
-    let out = tine_store::serialize_host_input(&store, &id.file(), &doc, Some(old));
+    let out = tine_engine::serialize_host_input(&store, &id.file(), &doc, Some(old));
     store.close();
     let _ = fs::remove_dir_all(&dir);
     match out {

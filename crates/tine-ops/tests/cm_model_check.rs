@@ -10,9 +10,9 @@
 //! path that skipped its own check cannot pass on another step's.
 use super::*;
 use tine_base::format::Format;
+use tine_engine::WriteEngine;
 use tine_store::io_error::CheckRefused;
 use tine_store::Guarantee;
-use tine_store::WriteEngine;
 
 const BUG: &str = tine_store::model::TEST_RENAME_WRITER_BUG_SENTINEL;
 
@@ -1549,15 +1549,15 @@ fn a_fallback_rewrite_move_is_checked() {
         &src,
         rev,
         &dst,
-        tine_store::MoveRewrite::Rewrite(Arc::new(tine_store::RenameMap(vec![(
+        tine_engine::MoveRewrite::Rewrite(Arc::new(tine_engine::RenameMap(vec![(
             "A".into(),
             "C".into(),
         )]))),
     );
     tx.check(
         &src,
-        tine_store::RenameCheck {
-            plan: Arc::new(tine_store::CheckPlan {
+        tine_engine::RenameCheck {
+            plan: Arc::new(tine_engine::CheckPlan {
                 old: Some("A".into()),
                 destination: "C".into(),
                 days: tine_config::date::JournalFormat::default(),

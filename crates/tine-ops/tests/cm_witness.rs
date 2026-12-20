@@ -4,10 +4,10 @@ use super::*;
 use serde_json::Value;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
+use tine_engine::WriteEngine;
 use tine_names::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
 use tine_store::query_rename_macros;
-use tine_store::WriteEngine;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
 const MATRIX: &str = include_str!("../../tine-names/src/cm_check/witness-fixtures-r6.json");
@@ -406,7 +406,7 @@ fn wrong_output(row: &Value) {
         trace.check_shadow(new).unwrap();
         let id = tine_names::PageId::from(before[1]["path"].as_str().unwrap());
         let (_, rev) = store.read(&id.file(), None).unwrap();
-        let map = Arc::new(tine_store::RenameMap(vec![(
+        let map = Arc::new(tine_engine::RenameMap(vec![(
             row[2].as_str().unwrap().into(),
             row[3].as_str().unwrap().into(),
         )]));

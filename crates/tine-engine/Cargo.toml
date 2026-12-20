@@ -1,0 +1,24 @@
+[package]
+name = "tine-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+test-faults = ["tine-store/test-faults", "tine-base/test-faults", "tine-core/test-faults", "tine-files/test-faults", "tine-names/test-faults"]
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+tine-config = { path = "../tine-config" }
+tine-core = { path = "../tine-core" }
+tine-files = { path = "../tine-files" }
+tine-names = { path = "../tine-names" }
+tine-store = { path = "../tine-store" }
+tine-text = { path = "../tine-text" }
+uuid = { workspace = true }
+same-file = "1.0.6"
+
+[dev-dependencies]
+tempfile = "3"
+tine-store = { path = "../tine-store", features = ["test-faults"] }
+tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"] }

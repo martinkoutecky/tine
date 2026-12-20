@@ -324,6 +324,7 @@ fn production_acquisitions_have_owners() {
     rust_sources(&root.join("crates/tine-base/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-files/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-store/src"), &root, &mut files);
+    rust_sources(&root.join("crates/tine-engine/src"), &root, &mut files);
     rust_sources(
         &root.join("crates/tine-graph-features/src"),
         &root,

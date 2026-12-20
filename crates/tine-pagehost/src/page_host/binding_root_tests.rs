@@ -1,7 +1,7 @@
 use super::*;
 
 fn create_nested(live: &Live) -> Result<(), ApplyRefusal> {
-    live.host.apply(probes::host_op(
+    live.host.apply(tine_engine::test_host_probes::host_op(
         vec![(
             PageId::from("pages/sub/New.md"),
             Effect::Write(Arc::from(&b"- nested input\n"[..])),

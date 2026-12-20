@@ -19,7 +19,7 @@ impl PageHost {
         source: &PageId,
         target: &PageId,
         referrers: &[PageId],
-        map: &tine_store::RenameMap,
+        map: &tine_engine::RenameMap,
         view: &tine_store::WholeGraph,
     ) -> Result<(Vec<PageId>, Vec<PageId>), RenameRefusal> {
         let inputs = self.inputs().map_err(|_| RenameRefusal::Refused)?;
@@ -29,7 +29,7 @@ impl PageHost {
             let path = root.join(id.as_str());
             // This adapter supplies valid fixtures for writer/order proofs.
             // Feature-boundary tests own malformed/marked/unsaved policy.
-            tine_store::test_host_probes::rewrite_for_rename(
+            tine_engine::test_host_probes::rewrite_for_rename(
                 bytes,
                 &path,
                 map,
@@ -159,7 +159,7 @@ fn rename_cost_is_independent_of_registered_keys() {
          key_spelled and operations.rs rename_with's version allocation"
     );
 }
-use tine_store::RenameMap;
+use tine_engine::RenameMap;
 
 fn map(from: &str, to: &str) -> RenameMap {
     RenameMap(vec![(from.into(), to.into())])

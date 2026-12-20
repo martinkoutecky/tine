@@ -583,7 +583,7 @@ pub fn check_creating_owner(
     store: &Store,
     page: &PageId,
     bytes: Option<&[u8]>,
-    proposal: Option<&crate::host_seam::DayProposal>,
+    proposal: Option<&tine_store::host_seam::DayProposal>,
     name: Option<Option<&str>>,
     source: Option<&FileId>,
 ) -> Result<Option<String>, Why> {

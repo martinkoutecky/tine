@@ -1,6 +1,6 @@
 //! Map store outcomes to I/O errors and decide which conflicts can be retried.
 
-use crate::{Refusal, StoreError, TxOutcome, Why};
+use crate::{Refusal, StoreError, Why};
 use std::io;
 use tine_text::text_trace::TraceError;
 
@@ -81,61 +81,6 @@ pub fn config_unreadable(cause: tine_base::io_error::IoError) -> io::Error {
     )
 }
 
-/// Preserve the original transaction refusal and every rollback/publication
-/// failure location so callers can inspect disk before retrying.
-pub fn tx_error(outcome: TxOutcome) -> io::Result<Vec<crate::StepResult>> {
-    match outcome {
-        TxOutcome::Committed { steps, .. } => Ok(steps),
-        TxOutcome::PublicationIncomplete { files, .. } => Err(io::Error::other(IncompleteTransaction::Publication(format!(
-            "disk write applied but final state could not be published for {}; inspect disk before retrying",
-            <[&str]>::join(&files.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ", ")
-        )))),
-        TxOutcome::NotCommitted { why, rollback, publication_errors, .. } => {
-            if !rollback.undo_failed.is_empty() {
-                let failed: Vec<String> = rollback
-                    .undo_failed
-                    .iter()
-                    .map(|(file, error)| {
-                        format!("{} ({:?}: {})", file.as_str(), error.kind, error.message)
-                    })
-                    .collect();
-                let failed = <[String]>::join(&failed, ", ");
-                let recovery: Vec<&str> = rollback
-                    .kept_external
-                    .iter()
-                    .filter_map(|(_, location)| location.as_ref())
-                    .map(|file| file.as_str())
-                    .collect();
-                let recovery = <[&str]>::join(&recovery, ", ");
-                let publication = if publication_errors.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "; publication failed for {}",
-                        <[String]>::join(&publication_errors
-                            .iter()
-                            .map(|(file, error)| format!("{} ({:?}: {})", file.as_str(), error.kind, error.message))
-                            .collect::<Vec<_>>(), ", ")
-                    )
-                };
-                return Err(io::Error::other(IncompleteTransaction::Rollback(format!(
-                    "undo failed for {failed}; recovery: {recovery}{publication}; original: {why:?}; inspect disk before retrying"
-                ))));
-            }
-            if !publication_errors.is_empty() {
-                return Err(io::Error::other(IncompleteTransaction::Publication(format!(
-                    "transaction refused ({why:?}); final state could not be published for {}; inspect disk before retrying",
-                    <[String]>::join(&publication_errors
-                        .iter()
-                        .map(|(file, error)| format!("{} ({:?}: {})", file.as_str(), error.kind, error.message))
-                        .collect::<Vec<_>>(), ", ")
-                ))));
-            }
-            Err(why_error(why))
-        }
-    }
-}
-
 /// A refusal or failure as the caller's I/O error.
 pub fn why_error(why: Why) -> io::Error {
     match why {
@@ -199,26 +144,11 @@ pub fn after_partial(done: &str, error: io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{done}, but {rest}"))
 }
 
-fn is_conflict(outcome: &TxOutcome) -> bool {
-    matches!(outcome, TxOutcome::NotCommitted {
-        why: Why::Conflict { .. }, rollback, publication_errors, ..
-    } if rollback.undo_failed.is_empty() && publication_errors.is_empty())
-}
-
 // Host write attempts on this thread: the bound a test counts.
 #[cfg(any(test, feature = "test-faults"))]
 thread_local! {
     /// Number of retry attempts made on this thread.
     pub static ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// Interpret a commit as success, retryable conflict, or an I/O error.
-pub fn commit_retry(outcome: TxOutcome) -> io::Result<bool> {
-    if is_conflict(&outcome) {
-        Ok(false)
-    } else {
-        tx_error(outcome).map(|_| true)
-    }
 }
 
 /// Convert a graph view load failure to an I/O error.

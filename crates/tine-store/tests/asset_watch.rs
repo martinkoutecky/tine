@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use tine_store::{ChangeKind, OpenOptions, Origin, Store, Subscription, WatchMode};
 
@@ -129,8 +129,9 @@ fn nested_assets_use_the_assets_relative_id_and_temp_names_are_not_assets() {
 #[cfg(unix)]
 #[test]
 fn a_backslash_in_an_external_asset_name_keeps_its_own_id() {
+    use tine_engine::TxOutcome;
     use tine_names::FileId;
-    use tine_store::{Depth, FileRev, Refusal, TxOutcome, Why};
+    use tine_store::{Depth, FileRev, Refusal, Why};
 
     let _integration_guard = crate::integration_lock();
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());

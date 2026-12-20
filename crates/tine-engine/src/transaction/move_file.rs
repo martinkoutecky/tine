@@ -450,7 +450,11 @@ impl PagePlan<'_> {
         let parent = dst.parent().unwrap();
         let leaf = dst.file_name().unwrap();
         let parent_rel = id.as_str().rsplit_once('/').map_or("", |(p, _)| p);
-        let taken = self.door().own_target(parent_rel).is_err()
+        let parent_err = match parent_rel {
+            "" => self.door().check_root().is_err(),
+            rel => self.door().own_target(rel).is_err(),
+        };
+        let taken = parent_err
             || !fs::symlink_metadata(parent).is_ok_and(|meta| meta.is_dir())
             || fs::read_dir(parent)?.flatten().any(|entry| {
                 let name = entry.file_name();
@@ -600,7 +604,7 @@ pub(crate) const CASE_MOVE_DIR: &str = "logseq/.tine-respell";
 #[cfg(test)]
 mod spelling_tests {
     use super::*;
-    use crate::test_host_probes as probes;
+    use tine_store::test_host_probes as probes;
 
     #[test]
     fn a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source() {
@@ -770,7 +774,7 @@ mod spelling_tests {
         }
         std::os::unix::fs::symlink(&ext, root.join("assets")).unwrap();
         fs::write(root.join("logseq/.tine-respell/assets/Old.md"), "- body\n").unwrap();
-        let options = crate::OpenOptions {
+        let options = tine_store::OpenOptions {
             approved_external_assets: Some(ext.clone()),
             ..Default::default()
         };
@@ -865,8 +869,8 @@ mod spelling_tests {
         fs::write(dir.path().join("pages/old.md"), "title:: Old\n- body\n").unwrap();
         let store = Store::open(
             dir.path(),
-            crate::OpenOptions {
-                watch: crate::WatchMode::Poll,
+            tine_store::OpenOptions {
+                watch: tine_store::WatchMode::Poll,
                 ..Default::default()
             },
         )

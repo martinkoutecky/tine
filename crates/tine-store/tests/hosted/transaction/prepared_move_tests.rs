@@ -13,7 +13,7 @@ const PAGE: &str = "title:: Old\n\n- see [[Old]] here\n";
 /// Move `pages/Old.md` to `pages/New.md`, carrying a proposal prepared from
 /// `prepared_from` (or none), and return the published bytes.
 fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
-    use tine_store::transaction::WriteEngine as _;
+    use tine_engine::transaction::WriteEngine as _;
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("pages")).unwrap();
     fs::write(dir.path().join("pages/Old.md"), on_disk).unwrap();
@@ -27,7 +27,7 @@ fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
     let to = store.file_id(tine_store::Area::Pages, "New.md").unwrap();
     let rev = store.read(&from, None).unwrap().1;
     let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
-    let renames = tine_store::RenameMap(vec![("Old".into(), "New".into())]);
+    let renames = tine_engine::RenameMap(vec![("Old".into(), "New".into())]);
     match prepared_from {
         Some(text) => {
             let keyed = std::collections::HashMap::from([(
@@ -44,7 +44,7 @@ fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
                 ),
             )
             .unwrap();
-            let prepared = tine_store::MoveRewrite::Prepared {
+            let prepared = tine_engine::MoveRewrite::Prepared {
                 renames: std::sync::Arc::new(renames),
                 old: text.to_owned(),
                 proposal: p,

@@ -8,7 +8,7 @@
 
 use std::fs;
 use std::path::PathBuf;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
@@ -181,12 +181,12 @@ fn create_unique_of_a_page_is_refused_too() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let (root, store) = graph(&[("pages/Other.md", UNREADABLE_TARGET)]);
     let mut tx = store.page_plan(Some(tine_store::EditKind::CreatePage));
-    tine_store::test_host_probes::plan_create_unique(
+    tine_engine::test_host_probes::plan_create_unique(
         &mut tx,
         tine_store::Area::Pages,
         "Target",
         ".md",
-        tine_store::Content::Bytes(b"- new\n".to_vec()),
+        tine_engine::Content::Bytes(b"- new\n".to_vec()),
     );
     match tx.plan() {
         Err(tine_store::Why::Refused(tine_store::Refusal::UnreadableOwner { file })) => {

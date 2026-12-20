@@ -5,7 +5,7 @@
 
 use std::path::Path;
 use std::sync::Mutex;
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
 
@@ -114,8 +114,9 @@ fn append_git_ignore(
     lines: &[&str],
     git: &'static GitEnvironment,
 ) -> Result<(), String> {
+    use tine_engine::{Content, TxOutcome};
     use tine_names::FileId;
-    use tine_store::{Content, StoreError, TxOutcome};
+    use tine_store::StoreError;
     let id = FileId::from(".gitignore".to_owned());
     let (mut bytes, base) = match store.read(&id, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok((bytes, rev)) => (bytes, Some(rev)),

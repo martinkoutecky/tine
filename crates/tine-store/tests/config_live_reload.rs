@@ -5,12 +5,13 @@
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
+use tine_engine::{Content, TxOutcome};
 use tine_names::FileId;
 use tine_store::{
-    Area, ChangeKind, Content, Depth, EditKind, LoadError, OpenOptions, Origin, Refusal,
-    RestoreFile, Store, Subscription, TxOutcome, WatchMode, Why,
+    Area, ChangeKind, Depth, EditKind, LoadError, OpenOptions, Origin, Refusal, RestoreFile, Store,
+    Subscription, WatchMode, Why,
 };
 
 fn scratch(name: &str) -> PathBuf {

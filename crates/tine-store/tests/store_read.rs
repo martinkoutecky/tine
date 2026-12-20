@@ -1,11 +1,12 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 
 use tine_core::model::PageDto;
+use tine_engine::Content;
 use tine_names::{PageId, PageKind};
-use tine_store::{Area, ChangeKind, Content, OpenOptions, Refusal, Store, StoreError, Why};
+use tine_store::{Area, ChangeKind, OpenOptions, Refusal, Store, StoreError, Why};
 
 struct Fixture(std::path::PathBuf);
 

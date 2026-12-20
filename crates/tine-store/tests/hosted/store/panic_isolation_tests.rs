@@ -8,12 +8,12 @@ use super::load_panic_tests::{
 };
 use std::fs;
 use std::sync::Arc;
+use tine_engine::transaction::WriteEngine;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::test_host_probes as probes;
 use tine_store::test_host_probes::{
     PROBE_BUILDS, TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL,
 };
-use tine_store::transaction::WriteEngine;
 use tine_store::{Depth, EditKind, FileRev, LoadError, SaveBase, Store};
 
 const JOURNAL: &str = "journals/2026_01_05.md";

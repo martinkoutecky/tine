@@ -1,8 +1,8 @@
 //! Tests of `store::asset_inventory::tests` that need a page host or the write engine: they run over the
 //! library build of the store, in the integration target, under the module path they had.
 use std::fs;
+use tine_engine::transaction::WriteEngine;
 use tine_store::test_host_probes as probes;
-use tine_store::transaction::WriteEngine;
 use tine_store::{Area, Store};
 
 #[test]
@@ -63,10 +63,10 @@ fn a_replaced_stray_cannot_authorize_listing_or_trash() {
             let tx = store.transaction(None).trash(
                 &id,
                 rev,
-                tine_store::TrashIf::UnreferencedAsset(&plan),
+                tine_engine::TrashIf::UnreferencedAsset(&plan),
             );
             match tx.commit() {
-                tine_store::TxOutcome::NotCommitted {
+                tine_engine::TxOutcome::NotCommitted {
                     why: tine_store::Why::Failed(error),
                     ..
                 } => Err(format!("{error:?}")),

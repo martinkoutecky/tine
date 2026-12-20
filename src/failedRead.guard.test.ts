@@ -85,6 +85,7 @@ function rustFabricated(source: string): number {
   return [...production.matchAll(/\b(?:read|read_to_string|read_parse_input|read_bounded|read_line|open|metadata|scan_area)\s*\([^;]*?(?:\.ok\(\)|\.unwrap_or_default\(\))/g)].length;
 }
 const RUST_BASELINE: Record<string, number> = {
+  "crates/tine-engine/src/io_error.rs": 0,
   "crates/tine-store/src/io_error.rs": 0,
   "crates/tine-graph-features/src/lib.rs": 0,
   "crates/tine-render/src/lib.rs": 0,
@@ -99,7 +100,7 @@ const RUST_BASELINE: Record<string, number> = {
   "crates/tine-pagehost/src/conflicts.rs": 0,
   "crates/tine-pagehost/src/conflicts/queue.rs": 0,
   "crates/tine-ops/src/graph_verification.rs": 0,
-  "crates/tine-store/src/transaction/read_checks.rs": 0,
+  "crates/tine-engine/src/transaction/read_checks.rs": 0,
   "crates/tine-store/src/model.rs": 6,
   "crates/tine-store/src/model/page_identity.rs": 1,
   "src-tauri/src/commands.rs": 0,
@@ -121,11 +122,11 @@ it("rollback restore failures keep recovery evidence instead of discarding move-
 });
 
 it("I-2: trash asset checks use the latest publication under the writer; exemplar transaction/read_checks.rs", () => {
-  const transaction = readFileSync("crates/tine-store/src/transaction.rs", "utf8");
-  const preflight = readFileSync("crates/tine-store/src/transaction/preflight.rs", "utf8");
-  const checks = readFileSync("crates/tine-store/src/transaction/read_checks.rs", "utf8");
+  const transaction = readFileSync("crates/tine-engine/src/transaction.rs", "utf8");
+  const preflight = readFileSync("crates/tine-engine/src/transaction/preflight.rs", "utf8");
+  const checks = readFileSync("crates/tine-engine/src/transaction/read_checks.rs", "utf8");
   // Commit and plan both run every step's preflight (`prepare_steps`) after taking the writer.
-  const plan = readFileSync("crates/tine-store/src/transaction/plan.rs", "utf8");
+  const plan = readFileSync("crates/tine-engine/src/transaction/plan.rs", "utf8");
   for (const [source, acquisition] of [
     [transaction, "let writing = self.door().section();"],
     [plan, "let writing = self.door().section_by(deadline).ok_or_else(planning_busy)?;"],

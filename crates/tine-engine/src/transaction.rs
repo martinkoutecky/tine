@@ -459,7 +459,7 @@ pub struct PagePlan<'a> {
     spelling_entries:
         std::cell::RefCell<BTreeMap<PathBuf, BTreeMap<std::ffi::OsString, std::ffi::OsString>>>,
     /// The planning context [`Self::expect_view`] requires at commit.
-    view: crate::host_seam::HostView,
+    view: tine_store::host_seam::HostView,
 }
 
 /// Expectations for one guarded non-page change. Adding the change consumes
@@ -501,7 +501,7 @@ impl WriteEngine for Store {
             steps: Vec::new(),
             kinds: kind.into_iter().collect(),
             spelling_entries: Default::default(),
-            view: crate::host_seam::HostView::unplanned(),
+            view: tine_store::host_seam::HostView::unplanned(),
         }
     }
 
@@ -1867,10 +1867,11 @@ impl<'a> PagePlan<'a> {
 mod day_index_tests {
     //! Day listing before the first view, including the private engine commit.
     use super::*;
-    use crate::test_host_probes as probes;
     use std::time::{Duration, SystemTime};
     use tine_files::path_identity::CANONICALIZATIONS;
     use tine_names::Day;
+    use tine_store::test_host_probes as probes;
+    use tine_store::write_door::SaveTiming;
 
     fn day() -> Day {
         Day::from_ordinal(20261214).unwrap()
@@ -1945,7 +1946,7 @@ mod day_index_tests {
                         (Ok(rev), None) => plan.trash(&id, rev, TrashIf::Any),
                         (Err(err), _) => panic!("{err:?}"),
                     };
-                    let result = plan.commit_timed(&mut crate::launch_diag::SaveTiming::start(1));
+                    let result = plan.commit_timed(&mut SaveTiming::start(1));
                     assert!(matches!(result, TxOutcome::Committed { .. }), "{result:?}");
                 }
                 Self::Watcher => {
@@ -2098,7 +2099,7 @@ mod day_index_tests {
             let files = ["pages/held.md", "pages/elsewhere.md"].map(|name| {
                 (
                     FileId::from(name.to_owned()),
-                    crate::ChangeKind::Removed,
+                    tine_store::ChangeKind::Removed,
                     None,
                 )
             });

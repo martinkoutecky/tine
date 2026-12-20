@@ -406,6 +406,7 @@ fn inventory() -> BTreeMap<(String, String), Owner> {
         "crates/tine-base/src",
         "crates/tine-files/src",
         "crates/tine-store/src",
+        "crates/tine-engine/src",
         "crates/tine-graph-features/src",
         "crates/tine-pagehost/src",
         "crates/tine-interface/src",

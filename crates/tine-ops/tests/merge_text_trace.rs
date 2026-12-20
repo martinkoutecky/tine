@@ -1,11 +1,11 @@
 //! Complete-text merge outcomes, through the production host and disk reader.
 use std::{fs, sync::Arc};
 use tine_base::format::Format;
+use tine_engine::WriteEngine;
 use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
-use tine_store::WriteEngine;
 
 #[path = "cm_merge_body.rs"]
 mod body_redesign;
@@ -1328,7 +1328,7 @@ fn merge(
                 .pages
                 .iter()
                 .find_map(|(id, effect, _)| match effect {
-                    tine_store::HostEffect::Write(bytes) if *id == dst_id => {
+                    tine_engine::HostEffect::Write(bytes) if *id == dst_id => {
                         Some(String::from_utf8(bytes.to_vec()).unwrap())
                     }
                     _ => None,
@@ -1686,7 +1686,7 @@ fn invalid_merge_certificate_refuses_before_the_survivor_or_source_changes() {
             store.config().file_name_format,
             trace,
         );
-        tx.trash(&src.file(), src_rev.clone(), tine_store::TrashIf::Any);
+        tx.trash(&src.file(), src_rev.clone(), tine_engine::TrashIf::Any);
         assert!(matches!(
             tx.plan(),
             Err(tine_store::Why::Refused(

@@ -6,9 +6,10 @@
 //! reference allows it, and a set-aside duplicate-day file still protects.
 use std::fs;
 use tine_base::cost_counters;
+use tine_engine::transaction::WriteEngine;
+use tine_engine::{TrashIf, TxOutcome};
 use tine_names::PageId;
-use tine_store::transaction::WriteEngine;
-use tine_store::{Area, EditKind, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why};
+use tine_store::{Area, EditKind, Refusal, SaveBase, Store, Why};
 
 const OLD: std::time::Duration = std::time::Duration::from_secs(3600);
 

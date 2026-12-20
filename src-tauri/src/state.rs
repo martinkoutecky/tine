@@ -787,7 +787,7 @@ pub(crate) fn capture_asset_slot(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_store::WriteEngine;
+    use tine_engine::WriteEngine;
 
     #[test]
     fn off_ui_slow_read_yields_to_its_caller() {
@@ -1003,7 +1003,7 @@ mod tests {
             .file_id(tine_store::Area::Pages, "DuringRefresh.md")
             .unwrap();
         let mut tx = old.store.page_plan(Some(tine_store::EditKind::CreatePage));
-        tx.create(&id, tine_store::Content::Bytes(b"- retained\n".to_vec()));
+        tx.create(&id, tine_engine::Content::Bytes(b"- retained\n".to_vec()));
         assert!(matches!(
             {
                 let app = tempfile::tempdir().unwrap();

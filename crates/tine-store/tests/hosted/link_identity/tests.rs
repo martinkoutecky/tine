@@ -1,6 +1,7 @@
 //! Tests of `link_identity::tests` that need a page host or the write engine: they run over the
 //! library build of the store, in the integration target, under the module path they had.
 use std::path::Path;
+use tine_engine::link_identity::ensure_link_identity;
 use tine_store::link_identity::*;
 use tine_store::Store;
 

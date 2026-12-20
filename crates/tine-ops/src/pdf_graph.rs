@@ -9,13 +9,15 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_base::format::Format;
 use tine_core::model::PageDto;
+use tine_engine::WriteEngine;
+use tine_engine::{Content, Input};
 use tine_names::{FileId, PageId, PageKind};
 use tine_pagehost::PageHost;
-use tine_store::WriteEngine;
-use tine_store::{Area, Content, FileRev, Input, SaveBase, Store, StoreError};
+use tine_store::{Area, FileRev, SaveBase, Store, StoreError};
 
+use tine_engine::io_error::commit_retry;
 use tine_pagehost::host_write::{self, Attempt};
-use tine_store::io_error::{after_partial, commit_retry, load_error, store_error};
+use tine_store::io_error::{after_partial, load_error, store_error};
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
     store.file_id(Area::Assets, rel).map_err(store_error)
@@ -279,7 +281,7 @@ const DELETED_CROP_LEFT: &str =
 /// Post-commit retirement is best effort: the save already succeeded, so a
 /// failed cleanup does not fail it. It does not vanish either (I-9): the fixed
 /// line (I-5: no names) reaches stderr and the host's `--debug` log.
-fn report_cleanup(outcome: tine_store::TxOutcome, line: &'static str) {
+fn report_cleanup(outcome: tine_engine::TxOutcome, line: &'static str) {
     if !matches!(commit_retry(outcome), Ok(true)) {
         tine_base::diag_line::diagnostic_line(line);
     }
@@ -348,7 +350,7 @@ fn rollback_pdf_area_file(
             .1;
         let mut tx = store.transaction(None);
         tx.expect(&sidecar_id, sidecar_rev);
-        let tx = tx.trash(file, crop_rev, tine_store::TrashIf::Any);
+        let tx = tx.trash(file, crop_rev, tine_engine::TrashIf::Any);
         attempt.commit(tx)
     })
 }
@@ -524,12 +526,12 @@ fn annotation_dto(
 
 /// Check the legacy revision before replacing or creating the OG-key sidecar.
 fn sidecar_steps<'a>(
-    mut tx: tine_store::Transaction<'a>,
+    mut tx: tine_engine::Transaction<'a>,
     primary: &FileId,
     current: Option<&(String, FileRev)>,
     next: &str,
     legacy: Option<(&FileId, &(String, FileRev))>,
-) -> tine_store::OneChange<'a> {
+) -> tine_engine::OneChange<'a> {
     if let Some((id, (_, rev))) = legacy {
         tx.expect(id, rev.clone());
     }
@@ -552,7 +554,7 @@ fn retire(
 ) {
     if let (Some(id), Some((_, rev))) = (legacy, old) {
         let tx = store.transaction(None);
-        let change = tx.trash(id, rev.clone(), tine_store::TrashIf::Any);
+        let change = tx.trash(id, rev.clone(), tine_engine::TrashIf::Any);
         report_cleanup(change.commit(), LEGACY_SIDECAR_LEFT);
     }
     let merged_ids: HashSet<&str> = (merged.highlights.iter())
@@ -604,7 +606,7 @@ const PAGE_CHANGED: &str = "highlight annotation page changed repeatedly during 
 const PAGE_UPDATE: &str = "the annotation page update";
 
 fn annotation_steps(
-    tx: &mut tine_store::PagePlan<'_>,
+    tx: &mut tine_engine::PagePlan<'_>,
     annotation: &Annotation,
     doc: &PageDto,
     include_legacy: bool,
@@ -622,7 +624,7 @@ fn annotation_steps(
     tx.save_page(&kinds, &annotation.page, base, doc);
     if include_legacy {
         if let Some((id, _, rev)) = &annotation.legacy {
-            tx.trash(&id.file(), rev.clone(), tine_store::TrashIf::Any);
+            tx.trash(&id.file(), rev.clone(), tine_engine::TrashIf::Any);
         }
     }
 }
@@ -736,7 +738,7 @@ pub fn write_highlights(
             }
             let unchanged = op.pages.iter().all(|(_, effect, expected)| {
                 matches!((effect, expected),
-                    (tine_store::HostEffect::Write(new), tine_store::HostExpected::Bytes(old)) if new == old)
+                    (tine_engine::HostEffect::Write(new), tine_engine::HostExpected::Bytes(old)) if new == old)
             });
             Ok((!unchanged).then_some(op))
         };

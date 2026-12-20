@@ -32,12 +32,13 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 use git2::{Delta, FileMode, ObjectType, Oid};
+use tine_engine::{Content, HostEffect, HostOp, Input, TrashIf, TxOutcome};
 use tine_names::{FileId, PageId};
 use tine_pagehost::ApplyRefusal;
-use tine_store::{Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why};
+use tine_store::{EditKind, FileRev, Why};
 
 use crate::git_autocommit::{self, GitEnvironment, Outcome, Unusable, WorkerBinding};
 use crate::git_run::{LockRefusal, Repo, RUN_LOCK};
@@ -1225,7 +1226,7 @@ fn plan_other<'a>(
     slot: &'a dyn WorkerBinding,
     change: &Change,
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
-) -> Result<tine_store::OneChange<'a>, PullOutcome> {
+) -> Result<tine_engine::OneChange<'a>, PullOutcome> {
     let tx = slot.store().transaction(None);
     Ok(match (&change.old, &change.new) {
         (Some(old), Some(new)) => {

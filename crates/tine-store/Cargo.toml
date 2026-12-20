@@ -66,6 +66,7 @@ tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"]
 tine-ops = { path = "../tine-ops", features = ["test-faults"] }
 # Fault injection for tests/transaction.rs runs in the ordinary workspace test gate.
 tine-store = { path = ".", features = ["test-faults"] }
+tine-engine = { path = "../tine-engine", features = ["test-faults"] }
 pretty_assertions = "1"
 
 [[example]]
@@ -96,7 +97,3 @@ required-features = ["test-faults"]
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
-
-[[test]]
-name = "write_door_guard"
-path = "tests/write_door_guard.rs"

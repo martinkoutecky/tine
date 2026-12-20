@@ -3,11 +3,11 @@
 //! Regression: full-text search reflects a marker toggle once the edited page is
 //! saved back (the path a {{query}}-result edit takes).
 use std::sync::Arc;
+use tine_engine::WriteEngine;
 use tine_interface::journals;
 use tine_names::PageKind;
 use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
-use tine_store::WriteEngine;
 
 fn mk(tag: &str) -> std::path::PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-se-{tag}-"));
@@ -650,7 +650,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
     tx.trash(
         &tine_names::PageId::from("pages/A.md").file(),
         rev,
-        tine_store::TrashIf::Any,
+        tine_engine::TrashIf::Any,
     );
     assert!(matches!(
         {

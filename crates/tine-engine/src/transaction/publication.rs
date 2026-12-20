@@ -89,7 +89,7 @@ impl PagePlan<'_> {
                 Err(io::Error::from(io::ErrorKind::NotFound))
             } else if self.page(&id) {
                 read_parse_bytes_observed(&path).map(|(bytes, metadata)| {
-                    stamped = crate::host_seam::Stamp::from_metadata(&metadata);
+                    stamped = tine_store::host_seam::Stamp::from_metadata(&metadata);
                     bytes
                 })
             } else {

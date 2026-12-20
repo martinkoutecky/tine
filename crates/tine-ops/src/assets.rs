@@ -9,11 +9,13 @@
 use std::io;
 use std::time::UNIX_EPOCH;
 use tine_core::model::{AssetInfo, TrashStats};
-use tine_store::WriteEngine;
-use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
+use tine_engine::WriteEngine;
+use tine_engine::{Content, StepResult};
+use tine_store::{Area, Store, StoreError, TrashKind};
 
+use tine_engine::io_error::tx_error;
 use tine_pagehost::host_write::Attempt;
-use tine_store::io_error::{load_error, store_error, tx_error, AssetReferenced};
+use tine_store::io_error::{load_error, store_error, AssetReferenced};
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];
 const MIB: usize = 1024 * 1024;
@@ -299,7 +301,7 @@ pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
         };
         let plan = store.plan_view().map_err(load_error)?;
         let tx = store.transaction(None);
-        let tx = tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
+        let tx = tx.trash(&id, rev, tine_engine::TrashIf::UnreferencedAsset(&plan));
         attempt.commit(tx)
     });
     match moved {

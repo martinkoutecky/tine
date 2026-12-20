@@ -1,5 +1,6 @@
-use tine_store::WriteEngine;
-use tine_store::{Area, Content, FileRev, Refusal, Store, TrashIf, TxOutcome, Why};
+use tine_engine::WriteEngine;
+use tine_engine::{Content, TrashIf, TxOutcome};
+use tine_store::{Area, FileRev, Refusal, Store, Why};
 
 #[test]
 fn public_transactions_refuse_dynamic_page_effects_before_any_write() {

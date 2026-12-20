@@ -26,16 +26,17 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime};
+use tine_engine::transaction::WriteEngine;
+use tine_engine::RenameMap;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::test_host_probes as probes;
 use tine_store::test_host_probes::{
     TestPause, TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL,
     TEST_TITLE_READ_PANIC_SENTINEL,
 };
-use tine_store::transaction::WriteEngine;
 use tine_store::{
     ChangeKind, CheckpointWrite, Depth, EditKind, FileRev, LoadError, OpenOptions, PageRead,
-    QueryDialect, QueryResult, Refusal, RenameMap, SaveBase, Store, StoreError, WatchMode, Why,
+    QueryDialect, QueryResult, Refusal, SaveBase, Store, StoreError, WatchMode, Why,
 };
 use tine_text::doc::TEST_PROJECTION_PANIC_SENTINEL;
 
@@ -296,8 +297,12 @@ fn an_unreadable_pages_edit_cannot_be_saved_cold_or_warm() {
                 panic!("cold={cold}: unreadable edit admitted: {saved:?}; disk changed={changed}");
             }
         }
-        let submitted =
-            probes::serialize_host_input_for_test(&store, &id.file(), &doc, Some(bad.as_bytes()));
+        let submitted = tine_engine::test_host_probes::serialize_host_input_for_test(
+            &store,
+            &id.file(),
+            &doc,
+            Some(bad.as_bytes()),
+        );
         assert!(matches!(submitted, Err(Why::Refused(Refusal::ReadOnly(_)))));
         assert_eq!(
             fs::read(root.path().join(id.as_str())).unwrap(),

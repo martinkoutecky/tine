@@ -1288,7 +1288,8 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                 if let Some(name) = exported.filter(|_| !test_code) {
                     assert!(
                         CENSUS_CALL_SITES.contains(&relative.as_str())
-                            || relative.starts_with("crates/tine-store/"),
+                            || relative.starts_with("crates/tine-store/")
+                            || relative.starts_with("crates/tine-engine/"),
                         "page host name {name} outside the census-writer call sites \
                          (STEP3 §7; exemplar crates/tine-pagehost/src/conflicts.rs \
                          fold_pair): {relative}: {line}"

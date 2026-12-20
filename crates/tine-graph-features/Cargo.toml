@@ -32,6 +32,7 @@ lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
 tine-render = { path = "../tine-render", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
+tine-engine = { path = "../tine-engine", features = ["test-faults"] }
 tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"] }
 tine-ops = { path = "../tine-ops", features = ["test-faults"] }
 tine-outline = { path = "../tine-outline" }

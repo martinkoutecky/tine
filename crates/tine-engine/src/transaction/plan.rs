@@ -2,7 +2,7 @@
 use super::host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input};
 use super::*;
 
-const PLANNING_WAIT: std::time::Duration = crate::host_seam::OBSERVED_WAIT;
+const PLANNING_WAIT: std::time::Duration = tine_store::host_seam::OBSERVED_WAIT;
 
 /// The writer or a page lock was still held at the planning deadline. One
 /// mapping for every PagePlan caller, including preflights that do not go

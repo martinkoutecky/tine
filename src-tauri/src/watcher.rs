@@ -612,8 +612,8 @@ pub(crate) fn start_slot_events(app: tauri::AppHandle, label: String, slot: &Arc
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_engine::WriteEngine;
     use tine_names::PageKind;
-    use tine_store::WriteEngine;
 
     #[test]
     fn live_config_publications_carry_the_read_problem_and_its_recovery() {

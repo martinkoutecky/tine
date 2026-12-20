@@ -3539,7 +3539,7 @@ fn call21_an_unowned_host_saves_pages_and_writes_no_draft() {
     assert_eq!(live.disk(&key), "- two\n");
     assert!(live.host.drafts_retry().is_err());
     assert!(live.host.draft_status().unavailable.is_some());
-    let mut moving = probes::host_op(
+    let mut moving = tine_engine::test_host_probes::host_op(
         vec![
             (
                 PageId::from("pages/b.md"),

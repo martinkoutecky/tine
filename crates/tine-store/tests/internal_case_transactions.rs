@@ -1,5 +1,5 @@
 use std::fs;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 use tine_store::{Store, Why};
 /// The retained case move on a case-folding volume: a failed step rolls back.
 #[test]
@@ -35,11 +35,11 @@ fn transaction_case_move_failures() {
             &src,
             rev,
             &dst,
-            Some(&tine_store::RenameMap(vec![("old".into(), "Old".into())])),
+            Some(&tine_engine::RenameMap(vec![("old".into(), "Old".into())])),
         );
         assert!(matches!(
             tx.commit(),
-            tine_store::TxOutcome::NotCommitted { .. }
+            tine_engine::TxOutcome::NotCommitted { .. }
         ));
         assert_eq!(
             fs::read_to_string(dir.path().join("assets/old.md")).unwrap(),
@@ -57,7 +57,8 @@ fn transaction_case_move_failures() {
 #[test]
 fn a_competing_destination_before_case_move_is_never_overwritten() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use tine_store::{Area, FaultPoint, TxOutcome};
+    use tine_engine::TxOutcome;
+    use tine_store::{Area, FaultPoint};
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -109,7 +110,8 @@ fn a_competing_destination_before_case_move_is_never_overwritten() {
 #[test]
 fn separately_listed_hardlinked_case_destination_is_not_an_alias_spelling() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use tine_store::{Area, TxOutcome};
+    use tine_engine::TxOutcome;
+    use tine_store::Area;
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -134,7 +136,8 @@ fn separately_listed_hardlinked_case_destination_is_not_an_alias_spelling() {
 #[test]
 fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use tine_store::{Area, TxOutcome};
+    use tine_engine::TxOutcome;
+    use tine_store::Area;
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("assets")).unwrap();
     fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
@@ -159,7 +162,8 @@ fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
 #[test]
 fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use tine_store::{Area, FaultPoint, TxOutcome};
+    use tine_engine::TxOutcome;
+    use tine_store::{Area, FaultPoint};
     // `noop`: the provider keeps the old case, so the move goes through its
     // temporary entry (GS1); with `temp_fails` that second half fails and
     // the entry moves back.
@@ -238,7 +242,8 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
 #[test]
 fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
     let _integration_guard = crate::test_transactions::integration_lock();
-    use tine_store::{Area, FaultPoint, TxOutcome};
+    use tine_engine::TxOutcome;
+    use tine_store::{Area, FaultPoint};
     for alias in [false, true] {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("assets")).unwrap();

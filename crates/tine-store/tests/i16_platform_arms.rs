@@ -462,7 +462,7 @@ fn no_replace_guard_rejects_a_second_owner() {
 #[cfg(windows)]
 #[test]
 fn windows_no_replace_keeps_the_existing_destination() {
-    use tine_store::WriteEngine;
+    use tine_engine::WriteEngine;
     let _integration_guard = crate::integration_lock();
     let root = crate::test_support::fresh_dir("tine-i16-windows-");
     fs::create_dir_all(root.join("pages")).unwrap();

@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::Value;
+use tine_engine::HostOp;
 use tine_names::PageKind;
 use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
@@ -17,7 +18,6 @@ use tine_owner::lease::{Claimed, Lease};
 use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_pagehost::{ApplyRefusal, PageHost};
-use tine_store::HostOp;
 
 use crate::state::GraphSlot;
 

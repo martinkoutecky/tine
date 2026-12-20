@@ -2,8 +2,8 @@
 //! publishes by reparsing the written bytes.
 use std::fs;
 use tine_base::cost_counters;
+use tine_engine::WriteEngine;
 use tine_names::PageId;
-use tine_store::WriteEngine;
 use tine_store::{EditKind, SaveBase, Store};
 
 #[test]

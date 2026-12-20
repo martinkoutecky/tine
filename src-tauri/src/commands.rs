@@ -1461,7 +1461,7 @@ pub(crate) async fn import_native_capture(
         let stored = tine_ops::assets::import_asset_file(
             target.store(),
             &name,
-            tine_store::Content::Stream {
+            tine_engine::Content::Stream {
                 source: capture.into_std(),
                 max_bytes,
             },

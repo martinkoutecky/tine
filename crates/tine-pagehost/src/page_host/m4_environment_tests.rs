@@ -5,7 +5,7 @@ use io::Phase;
 use model_fs::{EnvStep, Fold, ModelFs};
 use production::ProductionIo;
 use std::{fs, io::Write, path::Path, sync::Barrier, thread};
-use tine_store::WriteEngine;
+use tine_engine::WriteEngine;
 
 const PAGE: &str = "pages/a.md";
 const OLD: &[u8] = b"- original\n";
@@ -550,7 +550,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
         let store = std::sync::Arc::new(store);
         store.whole_graph_reconciled().unwrap();
         let id = tine_names::FileId::from(to.clone());
-        let admission = tine_store::test_host_probes::page_create_checks(&store, &id, proposed);
+        let admission = tine_engine::test_host_probes::page_create_checks(&store, &id, proposed);
         if aliases {
             assert!(
                 matches!(
@@ -568,7 +568,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
             );
             let incoming = dir.path().join("pages/incoming.md");
             fs::write(&incoming, INPUT).unwrap();
-            let rename_admission = tine_store::check_admission(
+            let rename_admission = tine_engine::check_admission(
                 &store,
                 &id,
                 None,
@@ -682,9 +682,9 @@ fn sb1_c8_native_unicode_self_alias_rename_keeps_bytes() {
             .0;
         {
             let _writer = store.host_seam().writing(false);
-            tine_store::check_admission(&store, &to, None, Some(&from), false).unwrap();
+            tine_engine::check_admission(&store, &to, None, Some(&from), false).unwrap();
             let (moved, result) =
-                tine_store::test_host_probes::respell_entry(&store, &from, &to, OLD);
+                tine_engine::test_host_probes::respell_entry(&store, &from, &to, OLD);
             assert!(
                 result.is_ok() && moved,
                 "{before:?}/{after:?}: {result:?}, moved={moved}"
@@ -740,7 +740,7 @@ fn m4_c8_native_case_insensitive_volume_admission_refuses_collision() {
         .unwrap()
         .0;
     store.whole_graph_reconciled().unwrap();
-    let result = tine_store::test_host_probes::page_create_checks(
+    let result = tine_engine::test_host_probes::page_create_checks(
         &store,
         &tine_names::FileId::from("pages/Foo.md".to_owned()),
         "Foo",

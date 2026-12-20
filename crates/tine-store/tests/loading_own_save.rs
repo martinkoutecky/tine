@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
-use tine_store::transaction::WriteEngine;
+use tine_engine::transaction::WriteEngine;
 
 use tine_base::format::Format;
 use tine_config::date::JournalDate;

@@ -188,6 +188,7 @@ fn production_crates_write_stderr_only_through_diagnostic_line() {
         "crates/tine-core/src",
         "crates/tine-guide/src",
         "crates/tine-store/src",
+        "crates/tine-engine/src",
         "crates/tine-graph-features/src",
         "crates/tine-pagehost/src",
         "crates/tine-interface/src",
