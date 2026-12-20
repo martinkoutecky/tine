@@ -11,7 +11,6 @@ keepCaretThroughRewrite  # why: DatePicker preserves the editor caret across dat
 pageInsert  # why: journal slash picker formats page-ref insertions with the editor helper; batch-unit-weditor-home
 preloadChosenEditor  # why: the window-start load of the chosen engine; batch-weditor-E4
 prepareTemplateVars  # why: graph template creation prepares template variable context; batch-unit-weditor-home
-recordImeTrace  # why: window debug hook records an IME event trace; batch-unit-weditor-home
 selectionActionLabel  # why: rendered selection toolbar renders formatting button labels; batch-unit-weditor-home
 setCm6EditorEnabled
 trackSelectionToolbarHeight  # why: rendered selection toolbar publishes mobile toolbar height; batch-unit-weditor-home

@@ -148,7 +148,7 @@ module.exports = {
       comment: "src/editor is entered through src/editor/index.ts or its cycle-free leaf (src/editor/leaf.ts); narrow view entries stay locked below (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/editor/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/editor/", pathNot: "^src/editor/(?:index|leaf|ClassicBlockEditor|FormulaEditor)\\.tsx?$" },
+      to: { path: "^src/editor/", pathNot: "^src/editor/(?:index|leaf|ClassicBlockEditor|FormulaEditor|imeTrace)\\.tsx?$" },
     },
     {
       name: "editor-classic-only",
@@ -163,6 +163,13 @@ module.exports = {
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/editor/FormulaEditor\\.tsx$" },
+    },
+    {
+      name: "editor-ime-trace-only",
+      comment: "imeTrace stays out of src/editor/index.ts so debug/backend and non-editor tests do not pull cm6Setting into the CM6 pass; only debug.ts lazy-loads it",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/debug\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/editor/imeTrace\\.ts$" },
     },
     {
       name: "editor-leaf-clean",

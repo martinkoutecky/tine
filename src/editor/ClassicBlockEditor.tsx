@@ -161,7 +161,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive, apply);
     },
   });
-  const { stage, commit } = edit;
+  function stage(text: string): PendingEdit {
+    text = codeLanguageChange(editorValue(), text, pageFmt(), isCalc() || !!codeShown())?.value ?? text;
+    return edit.stage(text);
+  }
+  const commit = (text: string) => stage(text).write();
   /** Taking `from..to` out of the editor and the block, decided but not made: the textarea's counterpart of
    *  the CodeMirror editor's `deleteSelection`. Enter over a selection and a template completion's trigger
    *  removal stage it, ask the kernel about the text it leaves and write it only once it has answered. */
@@ -400,11 +404,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const pasteLiteralText = (text: string) => {
     const start = ref.selectionStart;
-    const raw = ref.value.slice(0, start) + text + ref.value.slice(ref.selectionEnd);
-    const language = codeLanguageChange(ref.value, raw, pageFmt(), isCalc() || !!codeShown());
-    const newRaw = language?.value ?? raw;
-    const pos = language?.caret ?? start + text.length;
+    const newRaw = ref.value.slice(0, start) + text + ref.value.slice(ref.selectionEnd);
     commit(newRaw);
+    const pos = start + text.length;
     queueMicrotask(() => {
       syncTextareaToStore(ref, newRaw, textareaValue(), pos);
       autosize();
@@ -589,15 +591,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const duplicate = compositionEndValue === ref.value;
     compositionEndValue = null;
     if (duplicate) return;
-    const language = codeLanguageChange(editorValue(), ref.value, pageFmt(), isCalc() || !!codeShown());
-    if (language) {
-      ref.value = language.value;
-      ref.setSelectionRange(language.caret, language.caret);
-      commit(language.value);
-      autosize();
-      refreshAutocompleteAfterInput();
-      return;
-    }
     if (e.inputType === "insertText" && e.data?.length === 1) {
       const start = ref.selectionStart, propertyCaret = propertyNameInputCaret(ref.value, start, e.data, !!sheetCell);
       const edit = propertyCaret === null && editOnTypedChar(ref.value, start, e.data, pageFmt(), isCalc() || !!codeShown(),
@@ -624,17 +617,15 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     autosize();
     refreshAutocompleteAfterInput();
   };
-  const normalizeComposition = () => {
-    const normalized = codeLanguageChange(editorValue(), ref.value, pageFmt(), isCalc() || !!codeShown())
-      ?? (ref.selectionStart === ref.selectionEnd ? fullWidthOnCompositionEnd(ref.value, ref.selectionStart, autoPairing()) : null);
-    if (normalized) {
-      ref.value = normalized.value;
-      ref.setSelectionRange(normalized.caret, normalized.caret);
-    }
-  };
   const onCompositionEnd = () => {
     compositionActive = false;
-    normalizeComposition();
+    if (ref.selectionStart === ref.selectionEnd) {
+      const edit = fullWidthOnCompositionEnd(ref.value, ref.selectionStart, autoPairing());
+      if (edit) {
+        ref.value = edit.value;
+        ref.setSelectionRange(edit.caret, edit.caret);
+      }
+    }
     commit(ref.value);
     compositionEndValue = ref.value;
     endCompositionHold();
@@ -841,7 +832,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const onBlur = (e: FocusEvent) => {
     clipboard.dispose();
-    if (compositionActive) normalizeComposition();
     queueMicrotask(endCompositionHold); // an IME cancelled by blur may send no compositionend (L9-18); after the commits below
     // The palette must retain the source occurrence until its contextual
     // Select embedding block action runs. Blur still commits the draft.

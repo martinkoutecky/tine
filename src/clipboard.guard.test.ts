@@ -71,7 +71,7 @@ describe("clipboard writer facade guard", () => {
       "src/copyImage.ts": /writeClipboardImage\(/,
       "src/sheet/mutations.ts": /copyRich\(text, html\)/,
       "src/actions/ContextMenu.tsx": /writeClipboardText\(/,
-      "src/editor/ClassicBlockEditor.tsx": /copyBlockLink\(props\.id, "ref"\)/,
+      "src/editor/editorClipboard.ts": /copyBlockLink\(ctx\.id, "ref"\)/,
       "src/actions/blockLinkCopy.ts": /writeClipboardText\(refs\.join\("\\n"\)\)/,
       "src/pdf/view/PdfViewer.tsx": /writeClipboardText\(/,
     };

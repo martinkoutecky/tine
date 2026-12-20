@@ -199,7 +199,7 @@ async function loadHarness(
     onDayRollover: vi.fn(),
     setJournalFormats: journal ? (title: string | null | undefined) => journal.setJournalTitleFormat(title) : vi.fn(),
   }));
-  vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
+  vi.doMock("./editor", () => ({ applyTemplateVars, prepareTemplateVars }));
   vi.doMock("./pageIndex", () => ({ resetPageIndex, linkTarget: (name: string) => ({ name, kind: "page" }) }));
   vi.doMock("./prefs/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
   vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
