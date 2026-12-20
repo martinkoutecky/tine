@@ -9,7 +9,7 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder } from "../document";
 import { editingId, startEditing } from "../editorController";
-import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "../editor/renderedSelectionDelete";
+import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "./renderedSelectionDelete";
 import { restoreDrawerFocus } from "../mobileDrawers";
 import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
 import { cellBlockId, containingGridCell, enterGridEdit, handleCellSelectionKey, handleSheetPasteEvent, openGridTarget } from "../sheet";

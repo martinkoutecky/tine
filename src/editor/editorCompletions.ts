@@ -18,9 +18,9 @@ import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } fro
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
-import type { liveWriteTarget } from "../query";
 import type { PageEntry } from "../types";
-import { applySheetViewSlashAction } from "../actions";
+import { isPermittedTabGesture, type EditorNavigationKey } from "../actions";
+import { applySheetViewSlashAction } from "./sheetViewSlash";
 import type { editorAssets } from "./editorAssets";
 import { msg, t as translate } from "../i18n";
 import { dbg } from "../debug";
@@ -53,7 +53,7 @@ export interface CompletionAdapter {
   languagePicker(active: boolean): void;
   closed(): void;
   element(): HTMLElement;
-  resultTarget(): ReturnType<typeof liveWriteTarget> | undefined;
+  resultTarget(): (() => string | null) | undefined;
   openJournal(): void;
   assets: Pick<ReturnType<typeof editorAssets>, "uploadAsset" | "desktopVoiceMemoToggle" | "createDrawioDiagram">;
   quickSwitch?: (query: string, limit: number) => Promise<PageEntry[]>;
@@ -497,11 +497,57 @@ export function editorCompletions(props: CompletionAdapter) {
     })));
     if (write) apply(raw, position);
   };
+  const keydown = (event: EditorNavigationKey, onCloseLanguage?: () => void): boolean => {
+    if (acVisible() && event.key === "Escape") {
+      const language = ac()?.kind === "code-language";
+      closeAc();
+      if (language) onCloseLanguage?.();
+      return true;
+    }
+    if (ac() && acItems().length) {
+      const n = acItems().length;
+      if (event.key === "ArrowDown") { setAcIndex((acIndex() + 1) % n); return true; }
+      if (event.key === "ArrowUp") { setAcIndex((acIndex() - 1 + n) % n); return true; }
+      if (event.key === "Enter" || isPermittedTabGesture(event)) { selectAc(acItems()[acIndex()]); return true; }
+      if (event.key === "Escape") { closeAc(); return true; }
+    }
+    return false;
+  };
+  const insertTrigger = (kind: "page" | "block" | "slash") => {
+    const raw = text(), [a, b] = props.selection(), from = Math.min(a, b), to = Math.max(a, b);
+    const selected = raw.slice(from, to), page = kind === "page", slash = kind === "slash";
+    const insert = slash ? "/" : (page ? "[[" : "((") + selected + (page ? "]]" : "))");
+    apply(raw.slice(0, from) + insert + raw.slice(to), from + (slash ? 1 : selected.length + 2));
+    props.afterEdit(() => void updateAutocomplete());
+    return true;
+  };
+  const menuCommands = (ready: () => boolean): Record<string, () => boolean> => {
+    const guard = (run: () => boolean) => () => ready() && run();
+    return {
+      "editor/open-date-picker": guard(() => {
+        const rect = props.element().getBoundingClientRect();
+        openDatePicker(props.id, "scheduled", rect.left, rect.bottom + 4, props.resultTarget());
+        return true;
+      }),
+      "editor/insert-youtube-timestamp": guard(() => {
+        const macro = youtubeTimestampMacroFor(props.element());
+        if (macro) {
+          const raw = text(), [a, b] = props.selection(), from = Math.min(a, b), to = Math.max(a, b), insert = macro + " ";
+          closeAc();
+          apply(raw.slice(0, from) + insert + raw.slice(to), from + insert.length);
+        }
+        return true;
+      }),
+      "editor/open-slash-menu": guard(() => insertTrigger("slash")),
+      "editor/insert-page-ref": guard(() => insertTrigger("page")),
+      "editor/insert-block-ref": guard(() => insertTrigger("block")),
+    };
+  };
   onCleanup(() => {
     pluginInvocation++; clearTimeout(timer); latestOwner(autocompleteScope, "suggestions"); pageReads.cancel();
     releaseCompletionLease(); propertyCompletion.end();
   });
   return { ac, acItems, acBlockState, acIndex, setAcIndex, acVisible, closeAc, selectAc,
-    updateAutocomplete, refresh, selectionChanged, openLanguagePicker,
+    updateAutocomplete, refresh, selectionChanged, openLanguagePicker, keydown, menuCommands,
     pause: () => { clearTimeout(timer); latestOwner(autocompleteScope, "suggestions"); pageReads.cancel(); } };
 }

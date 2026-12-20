@@ -92,7 +92,7 @@ export async function initDebug(): Promise<void> {
   // one named callable to reach the watcher's receipt ring. No UI beyond this.
   window.__tineWatcherLatency = () => backend().watcherLatencyRecent();
   // Console-only, the same way (GH #767): the events one Enter press sends, without the typed text.
-  window.__tineImeTrace = () => import("./editor/imeTrace").then((trace) => trace.recordImeTrace());
+  window.__tineImeTrace = () => import("./editor").then((editor) => editor.recordImeTrace());
   let expected = performance.now() + HEARTBEAT_MS;
   window.setInterval(() => {
     const now = performance.now();

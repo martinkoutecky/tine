@@ -6,7 +6,16 @@ import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
 import { codeSourceCaret } from "../text";
-import { takePreviewPress } from "../actions";
+
+/** Source reveal owns the preview's primary press before a nested gesture can start. */
+function takePreviewPress(e: MouseEvent): boolean {
+  if ((e.target as Element | null)?.closest?.("button.code-language")) return false;
+  if (e.type !== "click" && e.button !== 0) return false;
+  e.stopPropagation();
+  if (e.type === "pointerdown" && (e as PointerEvent).pointerType === "mouse") return false;
+  e.preventDefault();
+  return e.type !== "click";
+}
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space
  * (the checkbox colour is `.block-task-checkbox:has(+ .marker-x)`, and the chip must not wrap the box), and CANCELED has no box.

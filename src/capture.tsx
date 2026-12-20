@@ -17,14 +17,14 @@ import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid
 import { initParser } from "./render/parse";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
-import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
+import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./actions/shortcutKey";
-import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";

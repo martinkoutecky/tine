@@ -9,7 +9,7 @@ import { msg } from "../i18n";
 // `thingatpt.cljs`. This module is only the dispatch: what to DO with what was
 // found, and how to read the caret out of the live editor.
 
-import { nearestLink, type NearestLink } from "../editor/nearestLink";
+import { nearestLink, type NearestLink } from "../actions/nearestLink";
 import { node as docNode, pageByName } from "../document";
 import { editingId } from "../editorController";
 import type { Format } from "../render/ast";

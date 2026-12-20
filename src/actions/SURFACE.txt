@@ -7,7 +7,6 @@ FoldView  # why: branded fold view constructed only by fold owner; batch-unit-wa
 LONG_PRESS_DELAY  # why: shared long-press hold threshold across outline and menus; batch-unit-wrender-home
 MobileEditorCommandId  # why: mobile toolbar editor command union owned by editorCommandBridge; batch-unit-wactions-home
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
-PRIMARY_SELECTION_GUARD_PLACEHOLDER  # why: reserve a placeholder for the classic editor; batch-crate-wactions-7a
 PaneDirection  # why: type directional pane navigation; batch-crate-wactions-7b
 QueryResultList  # why: registered query result fold list entry for collapse commands; batch-unit-wactions-home
 RangeSel  # why: cell-range sheet selection shape owned by actions/cellSelection below sheet; batch-unit-wactions-home
@@ -18,7 +17,6 @@ SheetCellCtx  # why: sheet cell identity context owned by actions/cellSelection 
 SheetPoint  # why: sheet row/col point owned by actions/cellSelection below sheet; batch-unit-wactions-home
 SheetSel  # why: union of sheet cell/range/seam selections owned by actions/cellSelection below sheet; batch-unit-wactions-home
 TransientLayer  # why: transient overlay layer descriptor owned by transientLayers; batch-unit-wactions-home
-applySheetViewSlashAction  # why: convert a block to a sheet view from slash completion; batch-unit-wrender-home
 attachBlockSwipe  # why: bind row swipe gestures; batch-crate-wactions-7a
 beginDrag  # why: start outline bullet drag from BlockBullet; batch-unit-wrender-home
 beginEditGesture  # why: start outline click/drag edit gesture from BlockView and Rendered; batch-unit-wrender-home
@@ -84,7 +82,6 @@ indentSelection
 installBlockSelectionDrag  # why: install cross-block pointer drag selection across windows; batch-unit-wactions-home
 installEdgeSwipe  # why: bind back and drawer gestures; batch-crate-wactions-7b
 installMiddleClickPasteGuard  # why: guard paste after a middle press outside the editor; batch-crate-wactions-7a
-installTextareaPrimarySelectionGuard  # why: protect textarea selections across windows; batch-crate-wactions-7a
 isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
@@ -126,7 +123,6 @@ selectCells  # why: installs a cell selection; the block selection and the edit 
 selectedIds
 selectionMarkdown
 selectionScope
-selectionToolbarPlacement  # why: place the floating selection toolbar near the selection; batch-unit-wrender-home
 setDragSelectionSuppressed  # why: suppress native selection until drag release; batch-crate-wactions-7a
 setFolds  # why: single fold writer across file, embed-host and session homes; batch-unit-wactions
 setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
@@ -143,12 +139,10 @@ singleSelectedId
 surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions
 takeBlockSelectionForPaneReturn  # why: restore the block on pane return; batch-crate-wactions-7b
 takeBulletPress  # why: routes a bullet press to an outline drag or holds it for zoom; batch-crate-wactions-G
-takePreviewPress  # why: takes the preview gesture when it belongs to source reveal; batch-crate-wactions-G
 takeTextPress  # why: routes rendered text presses to edit or their nested surface; batch-crate-wactions-G
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
 topTransientLayer  # why: read the topmost transient overlay layer in a window; batch-unit-wactions-home
-trackSelectionToolbarHeight  # why: measure floating selection toolbar height for placement; batch-unit-wrender-home
 trapTab  # why: keep Tab and Shift+Tab inside a modal focus trap; batch/step-wrender-components-owners
 writeClipboardAssetFile  # why: copy an asset file to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardImage  # why: copy PNG bytes to the OS clipboard and clear the private slot; batch-unit-wactions-home

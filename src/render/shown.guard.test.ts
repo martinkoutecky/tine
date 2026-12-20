@@ -122,7 +122,7 @@ it("rejects duplicated Find emission and endpoint searches", () => {
 });
 
 function bypassesBinding(source: string, path = "") {
-  const reader = /^(?:render\/renderedSelection|editor\/renderedSelection|comments\/view\/resolvedCommentAnchor|sheet\/interactions)\.ts$/.test(path);
+  const reader = /^(?:render\/renderedSelection|actions\/renderedSelection|comments\/view\/resolvedCommentAnchor|sheet\/interactions)\.ts$/.test(path);
   const conversion = /\b(?:rawOffsetToVisibleOffset|visibleOffsetToRawByte|editorOffsetOfRaw|rawByteOfEditor)\b/.test(source);
   if (reader && (conversion || /\b(?:ShownText|utf8ByteToUtf16Offset|TextDecoder)\b/.test(source))) return true;
   if (conversion && /\b(?:startContainer|closestSpanElement|spanDataFromElement|ShownText)\b|\bdata-so\b/.test(source)) return true;
@@ -145,7 +145,7 @@ it("detects copied segment and ownership decisions and aliased cursor imports", 
 });
 
 it("rejects a second mounted projection while allowing unrelated text conversions", () => {
-  const editor = "editor/renderedSelection.ts";
+  const editor = "actions/renderedSelection.ts";
   const alias = 'import { rawOffsetToVisibleOffset as visible } from "../text";';
   expect(bypassesBinding(alias + 'function renamed(r) { return visible(raw, find(r.startContainer), hide) }')).toBe(true);
   expect(bypassesBinding('for (const x of node.querySelectorAll("[data-so]")) visit(x)')).toBe(true);

@@ -31,10 +31,10 @@ describe("OG-DUPD1 parser ownership", () => {
     expect(blocks).not.toMatch(/const idPresent|const idLine/);
     expect(callsImported("src/blockIdentity.ts", "blockRegions", "src/render/parse"), "I-12: accepted ids come from the parser's blockRegions").toBe(true);
   });
-  it("I-12: caret link recognition belongs to parseBlock AST spans; imitate editor/nearestLink.ts", () => {
-    const source = read("src/editor/nearestLink.ts");
+  it("I-12: caret link recognition belongs to parseBlock AST spans; imitate actions/nearestLink.ts", () => {
+    const source = read("src/actions/nearestLink.ts");
     expect(regexes(source), "I-12: caret links/tags may not have a second lexical grammar").toEqual([]);
-    expect(callsImported("src/editor/nearestLink.ts", "parseBlock", "src/render/parse"), "I-12: caret links come from parseBlock").toBe(true);
+    expect(callsImported("src/actions/nearestLink.ts", "parseBlock", "src/render/parse"), "I-12: caret links come from parseBlock").toBe(true);
     expect(source).toContain("inline.span");
     expect(regexes("const scan = /#\\S+/g;")).toHaveLength(1);
   });

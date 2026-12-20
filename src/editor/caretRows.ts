@@ -1,4 +1,3 @@
-import { isMac } from "../nativeChrome";
 import { bodyOf, createRangeIn } from "../windowRealm";
 // Visual-row detection for a <textarea>. Vertical caret navigation (Arrow and
 // Shift+Arrow) must move WITHIN a block's wrapped text and only cross to an
@@ -322,13 +321,4 @@ export function moveCaretRow(ta: HTMLTextAreaElement, dir: -1 | 1): void {
   if (!points) return;
   const to = caretRowTarget(points, ta.selectionStart, dir);
   ta.setSelectionRange(to, to);
-}
-
-/** The textarea editor's half of Ctrl+P / Ctrl+N: when the handler left the key alone (the caret is
- * not at the block's edge), macOS text fields move the caret themselves; elsewhere move one visual
- * row as Up/Down would and consume the key. */
-export function ctrlArrowCaret(ta: HTMLTextAreaElement, { original: e, navigation: alias }: { original: KeyboardEvent; navigation: KeyboardEvent }): void {
-  if (Object.is(alias, e) || isMac || e.defaultPrevented) return;
-  moveCaretRow(ta, alias.key === "ArrowUp" ? -1 : 1);
-  e.preventDefault();
 }

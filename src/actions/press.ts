@@ -95,13 +95,3 @@ export function takeBulletPress(e: MouseEvent, surface: "cell" | "outline" = "ce
   e.stopPropagation();
   return false;
 }
-
-/** Source reveal owns the preview's primary press before a nested gesture can start. */
-export function takePreviewPress(e: MouseEvent): boolean {
-  if ((e.target as Element | null)?.closest?.("button.code-language")) return false;
-  if (e.type !== "click" && e.button !== 0) return false;
-  e.stopPropagation();
-  if (e.type === "pointerdown" && (e as PointerEvent).pointerType === "mouse") return false;
-  e.preventDefault();
-  return e.type !== "click";
-}

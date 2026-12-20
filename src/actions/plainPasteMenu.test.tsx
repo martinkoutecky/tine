@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { installPlainPasteMenu } from "./plainPasteMenu";
-import { registerFocusedEditorCommandBridge } from "../actions/editorCommandBridge";
+import { registerFocusedEditorCommandBridge } from "./editorCommandBridge";
 
 const native = vi.hoisted(() => ({ listen: vi.fn() }));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({

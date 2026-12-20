@@ -1,11 +1,8 @@
-import { blockWritable, finishPageHeaderEdit, rawToWrite, setRaw, type PendingEdit } from "../document";
-import type { Format } from "../render/ast";
-import { serializeCalcExitCommit } from "../text";
+import { blockWritable, finishPageHeaderEdit, rawToWrite, setRaw, type PendingEdit, type blockNodeBinding } from "../document";
+import { serializeCalcExitCommit, type HidePolicy, type PropFormat as Format } from "../text";
 import { editorCommitRecovery } from "./commitRecovery";
 import { leadingMarker } from "../markers";
-import type { blockNodeBinding } from "../document";
 import { normalizePlanning } from "./planning";
-import type { HidePolicy } from "../text";
 import type { propertyEditorSession } from "../render/propertySession";
 
 /** Retain the accepted task state through incomplete typed markers. setRaw

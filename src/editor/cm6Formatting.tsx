@@ -1,19 +1,19 @@
-import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, useContext } from "solid-js";
+import { createSignal, useContext } from "solid-js";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
-import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
+import type { SelectionAction } from "./selectionActions";
 import type { Edit } from "../text";
 import { doubleRefKind } from "./autopair";
 import { selectionWrapOnKey } from "./typingRules";
 import { CaptureCtx } from "../render";
-import { selectionActionLabel } from "./SelectionActionLabel";
+import { SelectionToolbar } from "./SelectionToolbar";
+import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { touchPrimary } from "../inputCapability";
-import { t } from "../i18n";
-import { selectionToolbarPlacement, type EditorOriginalKey, registerTransientLayer } from "../actions";
+import type { EditorOriginalKey } from "../actions";
 
 /** The selection toolbar and the formatting edit path. CM owns the selection,
  * including its active end; no DOM draft or second undo stack. */
 export function cm6Formatting(ctx: {
-  format: "md" | "org"; current(): boolean; view(): EditorView | undefined;
+  format: "md" | "org"; current(): boolean; composing(): boolean; view(): EditorView | undefined;
   closeCompletion(): void; refreshCompletion(): void; comment(): void;
 }) {
   const cap = useContext(CaptureCtx);
@@ -27,9 +27,7 @@ export function cm6Formatting(ctx: {
     return first && last ? { first, last } : null;
   });
   const mount = () => { const editor = ctx.view()?.contentDOM; if (editor) placement.follow(editor); };
-  let overflowRef: HTMLDivElement | undefined;
-  const layerId = `cm6-selection-overflow-${createUniqueId()}`;
-  const current = () => ctx.current() && !!ctx.view()?.dom.isConnected && !ctx.view()!.compositionStarted;
+  const current = () => ctx.current() && !!ctx.view()?.dom.isConnected && !ctx.composing();
   const apply = (edit: Edit) => {
     if (!current()) return;
     const view = ctx.view()!;
@@ -40,10 +38,10 @@ export function cm6Formatting(ctx: {
     view.focus();
     setOverflow(false);
   };
-  const action = (action: SelectionAction) => {
+  const action = (item: SelectionAction) => {
     if (!current()) return;
     const view = ctx.view()!, s = view.state.selection.main;
-    apply(action.apply(view.state.doc.toString(), s.from, s.to, ctx.format, s.anchor > s.head ? "backward" : "forward"));
+    apply(item.apply(view.state.doc.toString(), s.from, s.to, ctx.format, s.anchor > s.head ? "backward" : "forward"));
   };
   const keydown = (event: EditorOriginalKey, command: string | null) => {
     if (!current()) return false;
@@ -63,37 +61,25 @@ export function cm6Formatting(ctx: {
     if (!hasSelection) setOverflow(false);
     if (update.selectionSet || update.docChanged) queueMicrotask(placement.position);
   };
-  createEffect(() => {
-    if (!overflow() || !selected()) return;
-    onCleanup(registerTransientLayer({ id: layerId, root: () => overflowRef ?? null,
-      trigger: () => ctx.view()?.contentDOM ?? null,
-      dismiss: () => {
+  const Toolbar = () => (
+    <SelectionToolbar
+      shown={selected}
+      overflow={overflow}
+      setOverflow={setOverflow}
+      toolbarRef={placement.toolbar}
+      trigger={() => ctx.view()?.contentDOM ?? null}
+      capture={!!cap}
+      onAction={action}
+      onComment={ctx.comment}
+      onDismissOverflow={() => {
         const view = ctx.view(), selection = view?.state.selection;
         setOverflow(false);
         queueMicrotask(() => {
           if (!current() || !view || !selection) return;
           view.dispatch({ selection }); view.focus();
         });
-        return true;
-      } }));
-  });
-  const button = (item: SelectionAction, menu = false) => <button type="button" role={menu ? "menuitem" : undefined}
-    classList={{ "sel-action-page-link": item.id === "page-link" }} title={item.title} aria-label={item.title}
-    data-selection-action={item.id} onClick={() => action(item)}>{selectionActionLabel(item)}</button>;
-  const Toolbar = () => <Show when={selected()}>
-    <div ref={placement.toolbar} class="sel-toolbar" classList={{ "sel-toolbar-mobile": touchPrimary() }} data-mobile-selection-toolbar={touchPrimary() ? "" : undefined}
-      onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()}>
-      <For each={essentialSelectionActions}>{item => button(item)}</For>
-      <div class="sel-toolbar-secondary"><For each={secondarySelectionActions}>{item => button(item)}</For></div>
-      <button type="button" class="sel-toolbar-more" title={t("editor-block-more-formatting")} aria-label={t("editor-block-more-formatting")}
-        aria-haspopup="menu" aria-expanded={overflow()} onClick={() => setOverflow(value => !value)}>…</button>
-      <Show when={!cap}><button type="button" data-selection-action="comment" title={t("comment-toolbar-shortcut")} aria-label={t("comment-toolbar")} onClick={() => ctx.comment()}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 3V11.5a10 10 0 0 1 20 0Z" /></svg>
-      </button></Show>
-      <Show when={overflow()}><div ref={overflowRef} class="sel-toolbar-overflow" role="menu" aria-label={t("editor-block-more-formatting")}>
-        <For each={secondarySelectionActions}>{item => button(item, true)}</For>
-      </div></Show>
-    </div>
-  </Show>;
+      }}
+    />
+  );
   return { apply, keydown, changed, mount, Toolbar };
 }

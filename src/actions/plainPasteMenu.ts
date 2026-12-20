@@ -1,4 +1,4 @@
-import { dispatchFocusedEditorCommand } from "../actions";
+import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { listenWebviewEvent } from "../ipc.gen";
 
 /** The native menu can consume Cmd+Shift+V before JavaScript gets keydown.

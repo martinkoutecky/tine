@@ -1,6 +1,6 @@
 import { onCleanup } from "solid-js";
-import { textareaCaretLineRect } from "../editor/caretRows";
-import { nearestScrollableY } from "../editor/scrollAnchor";
+import { textareaCaretLineRect } from "./caretRows";
+import { nearestScrollableY } from "./scrollAnchor";
 import { documentOf, listen, newResizeObserver, viewportOf } from "../windowRealm";
 
 /** The mobile formatting row can wrap at high interface zoom. Publish its

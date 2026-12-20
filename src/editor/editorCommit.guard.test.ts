@@ -23,7 +23,7 @@ it("keeps editor commit decisions in commitExit", () => {
         const callee = node.expression;
         const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : "";
         const declaration = name === "join" && checker.getResolvedSignature(node)?.getDeclaration();
-        const sessionJoin = declaration && path.relative(".", declaration.getSourceFile().fileName) === path.join("src", "editor", "propertySession.ts");
+        const sessionJoin = declaration && path.relative(".", declaration.getSourceFile().fileName) === path.join("src", "render", "propertySession.ts");
         if (commitCalls.has(name) || name === "rawToWrite" && !file.startsWith("src/document/") || sessionJoin) {
           const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
           violations.push(`${file}:${line}: ${callee.getText(source)}`);
