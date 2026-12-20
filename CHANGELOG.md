@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Advanced queries with a plain `not` now follow DataScript's variable scope: a variable inside `not` that was not bound earlier stays local to it (even when a later clause reuses the name), and a leading `not` whose variable has no prior binding is refused.
+- Advanced queries with a plain `not` now follow DataScript's variable scope: a variable inside `not` that was not bound earlier stays local to it (even when a later clause reuses the name), and Tine refuses a leading `not` whose variable has no prior binding (a limit of Tine's query planner; Logseq answers some of these).
 - Static sheet export now applies host query properties written with capitals (such as `Tine.View::` and `Tine.Columns::`), matching the app.
 - Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL. Web and mail links written in another case or with white space before the scheme (`HTTP://…`, ` https://…`, `http:example.com`, `MAILTO:…`) open, as in Logseq; a `FILE:///…` link opens like `file:///…` (directly inside the graph, after the outside-file prompt outside it); and the prompt for another app's link shows the URL that app receives.
 - Renaming a page used as a property key to a key Logseq's parser cannot read back (such as `a(b`, `x,y`, `#x`, or `End` in an Org file) leaves that key unchanged, as adding such a property already refuses it.

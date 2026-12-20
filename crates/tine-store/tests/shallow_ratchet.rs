@@ -1515,7 +1515,8 @@ fn host_seam_is_only_called_by_pagehost() {
             .strip_prefix(workspace)
             .unwrap_or(&root)
             .display()
-            .to_string();
+            .to_string()
+            .replace('\\', "/");
         let engine_crate = root_label == "crates/tine-engine/src/lib.rs";
         let (modules, _) = walk_from(&root, root.parent().unwrap());
         for m in modules {

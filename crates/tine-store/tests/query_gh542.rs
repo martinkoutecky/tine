@@ -1153,8 +1153,8 @@ fn advanced_scope_plain_not_follows_datascript_variable_scope() {
     assert_eq!(raws, sorted(&["TODO scheduled"]));
 
     // B2 (`query/q03-not-first` and leading `not` with only `:in` bound): a
-    // plain `not` before any clause binds its variable is refused, matching
-    // DataScript's "Insufficient bindings" / local-variable scoping.
+    // plain `not` before any clause binds its variable is refused. (DataScript
+    // answers some of these; the refusal is Tine's own planner limit.)
     for query in [
         r#"[:find (pull ?b [*]) :where
             (not [?b :block/marker "DONE"])
