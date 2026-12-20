@@ -1,5 +1,4 @@
 import { isCalcLang, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
-import { propertyKeyNorm } from "./block";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { blockRegions } from "./parse";
@@ -369,7 +368,7 @@ export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; r
 export type FindAnchor =
   | { kind: "plain-bytes"; byteStart: number; byteEnd: number; coarse?: { span: Span; localOrdinal: number; localCount: number } }
   | { kind: "coarse-span"; span: Span; localOrdinal: number; localCount: number; fallbackSelector?: string }
-  | { kind: "chrome"; selector: string; localOrdinal: number; prop?: { key: string; value: string; rowOrdinal: number; unique: boolean } }
+  | { kind: "chrome"; selector: string; localOrdinal: number }
   | { kind: "mixed" };
 export interface BlockFindModel { readonly raw: string; readonly format: Format; readonly text: string; readonly pieces: readonly RenderedPiece[] }
 export interface ProducedOccurrence {
@@ -406,46 +405,37 @@ function findUniqueBytes(hay: Uint8Array, sub: Uint8Array, s0: number, s1: numbe
 // keep develop's occurrence answer for property rows until PropertyRows emits spans directly.
 function legacyPropertyAndLabelOccurrences(
   model: BlockFindModel, pieceIdx: number, hit: { start: number; end: number },
-  cache: { verified?: Map<number, { startByte: number; u: number; b: number; unique: boolean } | null>; rawBytes: () => Uint8Array },
+  cache: { verified?: Map<number, { startByte: number; u: number; b: number } | null>; rawBytes: () => Uint8Array },
   toUtf16: (b: number) => number, nextOrd: (key: string) => number,
-): { source: WritableSourceRange | null; anchor: FindAnchor } {
+): { source: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor: FindAnchor } {
   const p = model.pieces[pieceIdx];
-  if (p.meta.kind !== "legacy-property") return { source: null, anchor: { kind: "mixed" } };
+  if (p.meta.kind !== "legacy-property") return { source: null, singleSource: null, anchor: { kind: "mixed" } };
   const { key, value } = p.meta, relStart = hit.start - p.start, relEnd = hit.end - p.start, valOff = key.length + 3;
-  if (relEnd <= key.length) return { source: null, anchor: { kind: "chrome", selector: ".block-properties .prop-key", localOrdinal: nextOrd("h:.block-properties .prop-key") } };
-  if (relStart < valOff) return { source: null, anchor: { kind: "mixed" } };
+  if (relEnd <= key.length) return { source: null, singleSource: null, anchor: { kind: "chrome", selector: ".block-properties .prop-key", localOrdinal: nextOrd("h:.block-properties .prop-key") } };
+  if (relStart < valOff) return { source: null, singleSource: null, anchor: { kind: "mixed" } };
   if (!cache.verified) {
     const verified = cache.verified = new Map();
     const regions = blockRegions(model.raw, model.format);
     if (!regions.quarantined) {
-      const counts = new Map<string, number>(), rawBytes = cache.rawBytes(), used = new Set<number>();
-      let firstTop: string | undefined;
-      for (const { meta: m } of model.pieces) if (m.kind === "legacy-property" && m.span) {
-        const bk = `${m.span[0]}:${m.span[1]}`, kk = `${bk}:${propertyKeyNorm(m.key)}`;
-        if (m.topLevel && !firstTop) firstTop = bk;
-        counts.set(kk, (counts.get(kk) ?? 0) + 1);
-      }
+      const rawBytes = cache.rawBytes(), used = new Set<number>();
       model.pieces.forEach(({ meta: m }, idx) => {
         if (m.kind !== "legacy-property" || !m.span) return;
-        const [s0, s1] = m.span, bk = `${s0}:${s1}`;
+        const [s0, s1] = m.span;
         const j = regions.properties.findIndex((rp, k) => !used.has(k) && rp.line[0] >= s0 && rp.line[1] <= s1 && rp.key.toLowerCase() === m.key.toLowerCase());
         if (j < 0) return;
         used.add(j);
         const rp = regions.properties[j], valBytes = UTF8.encode(m.value), span: Span = [rp.value_range[0], Math.min(rp.line[1], rp.value_range[0] + valBytes.length)];
-        const unique = (!m.topLevel || bk === firstTop) && counts.get(`${bk}:${propertyKeyNorm(m.key)}`) === 1;
-        verified.set(idx, proveRuns(valBytes, rawBytes, span) ? { startByte: span[0], u: 0, b: 0, unique } : null);
+        verified.set(idx, proveRuns(valBytes, rawBytes, span) ? { startByte: span[0], u: 0, b: 0 } : null);
       });
     }
   }
   const vp = cache.verified.get(pieceIdx);
-  const anchor: FindAnchor = {
-    kind: "chrome", selector: ".block-properties .prop-value", localOrdinal: nextOrd("h:.block-properties .prop-value"),
-    prop: { key, value, rowOrdinal: nextOrd(`pv:${pieceIdx}`), unique: !!vp?.unique },
-  };
-  if (!vp) return { source: null, anchor };
+  const anchor: FindAnchor = { kind: "chrome", selector: ".block-properties .prop-value", localOrdinal: nextOrd("h:.block-properties .prop-value") };
+  if (!vp) return { source: null, singleSource: null, anchor };
   const byteStart = vp.startByte + stepUtf8(value, vp, relStart - valOff), byteEnd = vp.startByte + stepUtf8(value, vp, relEnd - valOff);
   const start = toUtf16(byteStart), end = toUtf16(byteEnd);
-  return { source: model.raw.slice(start, end) === model.text.slice(hit.start, hit.end) ? ({ raw: model.raw, start, end, byteStart, byteEnd } as WritableSourceRange) : null, anchor };
+  const source = model.raw.slice(start, end) === model.text.slice(hit.start, hit.end) ? ({ raw: model.raw, start, end, byteStart, byteEnd } as WritableSourceRange) : null;
+  return { source, singleSource: source, anchor };
 }
 
 /** Produce every Find occurrence in one block with its exact verified source range (or null) and highlight anchor. */
@@ -483,7 +473,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
     if (first && last && first.start <= hit.start && last.end >= hit.end) {
       if (firstIdx === lastIdx && first.meta.kind === "legacy-property") {
         const legacy = legacyPropertyAndLabelOccurrences(model, firstIdx, hit, legacyCache, toUtf16, nextOrd);
-        out.push({ start: hit.start, end: hit.end, source: legacy.source, singleSource: null, anchor: legacy.anchor });
+        out.push({ start: hit.start, end: hit.end, source: legacy.source, singleSource: legacy.singleSource, anchor: legacy.anchor });
         continue;
       }
       let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1;
@@ -637,22 +627,14 @@ export function proveSingleSource(
 ): WritableSourceRange | null {
   if (match.singleSource) return match.singleSource;
   const { source, anchor } = match;
-  if (!source || !anchor) return null;
-  const spanBacked = !!root && isSpanBackedRoot(root, blockId);
-  if (anchor.kind === "coarse-span" || anchor.kind === "plain-bytes") {
-    const c = anchor.kind === "coarse-span" ? anchor : anchor.coarse;
-    if (!c) return null;
-    if (!spanBacked) return source;
-    const el = coarseTarget(root!, c.span);
-    if (anchor.kind === "plain-bytes" && el && ownSel(el, "[data-so][data-se]").length) return source;
-    const sel = anchor.kind === "coarse-span" ? anchor.fallbackSelector : undefined;
-    const els = el ? (sel ? ownSel(el, sel) : [el]) : [];
-    const drawn = els.flatMap(e => { const t = findParts(e).text; return findSpans(t).map(h => t.slice(h.start, h.end)); });
-    return els.length && drawn.length === c.localCount && drawn[c.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
-  }
-  if (anchor.kind !== "chrome" || !anchor.prop?.unique || !spanBacked) return null;
-  const { key, value, rowOrdinal } = anchor.prop;
-  const slot = ownSel(root!, anchor.selector).flatMap(el => findSpans(findParts(el).text).map((_, inRow) => ({ el, inRow })))[anchor.localOrdinal];
-  const pk = slot?.el.closest(".prop")?.querySelector<HTMLElement>(".prop-key");
-  return slot && slot.inRow === rowOrdinal && pk && propertyKeyNorm(findParts(pk).text.trim()) === propertyKeyNorm(key) && findParts(slot.el).text === value ? source : null;
+  if (!source || !anchor || (anchor.kind !== "coarse-span" && anchor.kind !== "plain-bytes")) return null;
+  const c = anchor.kind === "coarse-span" ? anchor : anchor.coarse;
+  if (!c) return null;
+  if (!root || !isSpanBackedRoot(root, blockId)) return source;
+  const el = coarseTarget(root, c.span);
+  if (anchor.kind === "plain-bytes" && el && ownSel(el, "[data-so][data-se]").length) return source;
+  const sel = anchor.kind === "coarse-span" ? anchor.fallbackSelector : undefined;
+  const els = el ? (sel ? ownSel(el, sel) : [el]) : [];
+  const drawn = els.flatMap(e => { const t = findParts(e).text; return findSpans(t).map(h => t.slice(h.start, h.end)); });
+  return els.length && drawn.length === c.localCount && drawn[c.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
 }

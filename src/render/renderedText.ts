@@ -38,13 +38,13 @@ export type RenderedPieceMeta =
   | { kind: "plain"; span: Span; spanMap?: SpanMap; hostSpan?: Span }
   | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true; hostSpan?: Span }
   | { kind: "chrome"; selector: string }
-  | { kind: "legacy-property"; span?: Span; key: string; value: string; topLevel?: true };
+  | { kind: "legacy-property"; span?: Span; key: string; value: string };
 
 export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
 
 interface PieceCollector {
   buf: RenderedPiece[]; quarantined: boolean; regions: () => BlockRegions; rawBytes: () => Uint8Array;
-  forceCoarse?: { span?: Span; keepWrite: boolean }; hostSpan?: Span; callout?: { lead: Inline; span?: Span; text: string; empty: boolean }; topProp?: boolean;
+  forceCoarse?: { span?: Span; keepWrite: boolean }; hostSpan?: Span; callout?: { lead: Inline; span?: Span; text: string; empty: boolean };
 }
 
 let collector: PieceCollector | null = null;
@@ -478,12 +478,11 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "properties": {
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
-      const topLevel = collector?.topProp ? true as const : undefined;
       let emitted = 0;
       return b.props.flatMap(([k, v]) => {
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) coarse("\n");
-        return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v, topLevel })];
+        return [emit(`${k}:: ${v}`, { kind: "legacy-property", span: b.span, key: k, value: v })];
       });
     }
     case "hr": return o ? [noWrite("---", b.span)] : p!.hr(context!, b);
@@ -530,9 +529,7 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
     const lines: string[] = [];
     for (const b of blocks) {
       const mark = active?.buf.length ?? 0;
-      if (active) active.topProp = b.kind === "properties";
       const ls = shownBlock(b, o);
-      if (active) active.topProp = false;
       if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) { if (active) active.buf.length = mark; continue; }
       if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
         return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) } : output === "lines" ? ls : ls[0];

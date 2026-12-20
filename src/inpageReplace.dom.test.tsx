@@ -237,8 +237,7 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
               // SheetTitle's AstBody omits property chips (columns hold them), so k=1 never shifts onto body prose.
               expect(activeRange, `${c.name} (${mode})`).toBeUndefined();
             }
-            const canSingle = c.singleExpected && (c.selector !== ".prop-value" || mode === "read");
-            if (canSingle) {
+            if (c.singleExpected) {
               expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 1, skipped: 0 });
               expect(doc.byId.a.raw, `${c.name} single (${mode})`).toBe(c.singleExpected);
               expect(undo()).toBe(true);
@@ -246,7 +245,7 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
               await frame();
               await refreshInPageFindHighlights();
             } else {
-              // Non-span-backed or undrawn constructs refuse single Replace so single Replace never writes a mismatched occurrence.
+              // Non-writable constructs (e.g. inline math) refuse single Replace.
               expect(replaceActiveInPageFindMatch("X"), `${c.name} single (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
               expect(doc.byId.a.raw, `${c.name} single (${mode})`).toBe(c.raw);
             }
@@ -382,15 +381,10 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       const { dispose } = await mountAndFind(raw, "needle", mode);
       try {
         await refreshInPageFindHighlights();
-        if (mode === "read") {
-          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
-          expect(doc.byId.a.raw).toBe('key:: "X, x"');
-          expect(undo()).toBe(true);
-          expect(doc.byId.a.raw).toBe(raw);
-        } else {
-          expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-          expect(doc.byId.a.raw).toBe(raw);
-        }
+        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw).toBe('key:: "X, x"');
+        expect(undo()).toBe(true);
+        expect(doc.byId.a.raw).toBe(raw);
         expect(replaceAllInPageFindMatches("X")).toEqual({ replaced: 1, skipped: 0 });
         expect(doc.byId.a.raw).toBe('key:: "X, x"');
       } finally {
@@ -486,10 +480,6 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     ];
 
     const refusedClasses: { name: string; raw: string; query: string; k: number; modes: readonly ("read" | "edit" | "title")[] }[] = [
-      { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
-      { name: "identical duplicate keys", raw: "body\na:: needle\na:: needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
-      { name: "case-folded duplicate keys", raw: "body\nKey:: needle\nkey:: x", query: "needle", k: 0, modes: ["read", "edit", "title"] },
-      { name: "link in property value", raw: "body\nkey:: [x](https://needle.com) needle", query: "needle", k: 0, modes: ["read", "edit", "title"] },
       { name: "loaded external image alt", raw: "![needle](https://example.com/a.png) needle", query: "needle", k: 0, modes: ["read", "title"] },
     ];
 
@@ -503,20 +493,14 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
             await frame();
             await refreshInPageFindHighlights();
             const activeRange = registry.get("tine-find-active")?.[0];
-            const drawnProp = c.selector !== ".prop-value" || mode === "read" || (mode === "title" && !!c.inTitle);
             if (mode === "read" || (mode === "title" && c.inTitle)) {
               expect(activeRange?.toString().toLowerCase(), `${c.name} (${mode}) highlight`).toBe(c.query.toLowerCase());
               expect(activeRange!.startContainer.parentElement?.closest(c.selector), `${c.name} (${mode}) selector`).not.toBeNull();
             }
-            if (drawnProp) {
-              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
-              expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
-              expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
-              expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
-            } else {
-              expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) refused`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-              expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged`).toBe(c.raw);
-            }
+            expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode}) single`).toEqual({ replaced: 1, skipped: 0 });
+            expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+            expect(undo(), `${c.name} (${mode}) undo`).toBe(true);
+            expect(doc.byId.a.raw, `${c.name} (${mode}) restored`).toBe(c.raw);
           } finally {
             endEdit("blur");
             setInPageFindQuery("");
@@ -549,26 +533,59 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     }
   });
 
-  it("duplicate property keys keep single Replace refused so collapsed rows are never mis-written", async () => {
-    const registry = new Map<string, Range[]>();
-    vi.stubGlobal("CSS", { highlights: registry });
-    vi.stubGlobal("Highlight", class extends Array<Range> {});
-    const { refreshInPageFindHighlights } = await import("./inpageFind");
+  it("legacy property values keep develop's single Replace outcome across Read, Edit, SheetTitle, and non-span-backed roots", async () => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-    const raw = "body\na:: needle\na:: x\nb:: needle";
-    try {
-      const { dispose } = await mountAndFind(raw, "needle", "read");
+    const { endEdit } = await import("./editorController");
+
+    const cases = [
+      { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", expected: "body\na:: X\na:: x\nb:: needle" },
+      { name: "identical duplicate keys", raw: "body\na:: needle\na:: needle", expected: "body\na:: X\na:: needle" },
+      { name: "case-folded duplicate keys", raw: "body\nKey:: needle\nkey:: x", expected: "body\nKey:: X\nkey:: x" },
+      { name: "link in property value", raw: "body\nkey:: [x](https://needle.com) needle", expected: "body\nkey:: [x](https://X.com) needle" },
+      { name: "page link in property value", raw: "body\nkey:: [[needle]], needle", expected: "body\nkey:: [[X]], needle" },
+      { name: "tag in property value", raw: "body\nkey:: #needle needle", expected: "body\nkey:: #X needle" },
+      { name: "standalone page link property", raw: "key:: [[needle]], needle", expected: "key:: [[X]], needle" },
+      { name: "standalone tag property", raw: "key:: #needle needle", expected: "key:: #X needle" },
+    ];
+    for (const mode of ["read", "edit", "title"] as const) {
+      for (const c of cases) {
+        const { dispose } = await mountAndFind(c.raw, "needle", mode);
+        try {
+          activateInPageFindIndex(0);
+          await frame();
+          await refreshInPageFindHighlights();
+          expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 1, skipped: 0 });
+          expect(doc.byId.a.raw, `${c.name} (${mode}) raw`).toBe(c.expected);
+        } finally {
+          endEdit("blur");
+          setInPageFindQuery("");
+          closeInPageFind({ restoreFocus: false });
+          dispose();
+        }
+      }
+    }
+
+    // Non-span-backed roots (raw/deferred/annotation/unmounted) also match develop for visible property values.
+    for (const kind of ["raw", "unmounted"] as const) {
+      resetStore();
+      loadSingle(page(NAME, [blk("a", "needle\nkey:: needle")]));
+      const mounted = kind === "raw"
+        ? mount(() => <main data-pane-id="main"><div class="ls-block" data-block-id="a"><div class="block-content"><span class="block-render-raw">needle{"\n"}key:: needle</span></div></div></main>)
+        : null;
       try {
+        openInPageFind();
+        setInPageFindQuery("needle");
+        activateInPageFindIndex(1);
+        await frame();
         await refreshInPageFindHighlights();
-        expect(replaceActiveInPageFindMatch("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-        expect(doc.byId.a.raw).toBe(raw);
+        expect(replaceActiveInPageFindMatch("X"), `plain property (${kind})`).toEqual({ replaced: 1, skipped: 0 });
+        expect(doc.byId.a.raw, `plain property (${kind}) raw`).toBe("needle\nkey:: X");
       } finally {
         setInPageFindQuery("");
         closeInPageFind({ restoreFocus: false });
-        dispose();
+        mounted?.dispose();
       }
-    } finally {
-      vi.unstubAllGlobals();
     }
   });
 
@@ -969,36 +986,6 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       }
     } finally {
       vi.unstubAllGlobals();
-    }
-  });
-
-  it("refuses single Replace on property values with links or tags in Edit mode and sheet cells (Round 8 F3)", async () => {
-    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
-    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
-
-    const cases = [
-      { name: "page link in property value", raw: "body\nkey:: [[needle]], needle" },
-      { name: "tag in property value", raw: "body\nkey:: #needle needle" },
-      { name: "standalone page link property", raw: "key:: [[needle]], needle" },
-      { name: "standalone tag property", raw: "key:: #needle needle" },
-    ];
-    for (const mode of ["edit", "title"] as const) {
-      for (const c of cases) {
-        const { dispose } = await mountAndFind(c.raw, "needle", mode);
-        try {
-          activateInPageFindIndex(0);
-          await frame();
-          await refreshInPageFindHighlights();
-          expect(replaceActiveInPageFindMatch("X"), `${c.name} (${mode})`).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
-          expect(doc.byId.a.raw, `${c.name} (${mode}) unchanged`).toBe(c.raw);
-        } finally {
-          endEdit("blur");
-          setInPageFindQuery("");
-          closeInPageFind({ restoreFocus: false });
-          dispose();
-        }
-      }
     }
   });
 
