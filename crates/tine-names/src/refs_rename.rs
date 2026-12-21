@@ -1025,8 +1025,9 @@ fn block_edits(
             query.argument_start,
             &query.names,
             &renames.substitution,
-            |token, to| renames.queries.respell_operand(macro_name, token, to),
-            |candidate| renames.queries.check_argument(macro_name, candidate, days),
+            macro_name,
+            renames.queries,
+            days,
         ) {
             Ok(query_edits) => {
                 for edit in query_edits {
@@ -1334,6 +1335,46 @@ mod tests {
         let text = "- {{query [[2026-10-26]]}} [[Other]]\n";
         let got = crate::refs::rename_proposal(text, false, &pages, format());
         assert_eq!(got.unwrap().text, "- {{query [[2026-10-26]]}} [[New]]\n");
+    }
+
+    #[test]
+    fn query_collection_rename_quotes_edn_tokens_and_preserves_protected_operands() {
+        let rewrite = |text: &str, from: &str, to: &str| -> String {
+            let map = HashMap::from([(from.to_lowercase(), to.to_owned())]);
+            crate::refs::rename_proposal(text, false, &map, test_fmt())
+                .unwrap()
+                .text
+        };
+        assert_eq!(
+            rewrite("- {{query (tags [#Old])}}\n", "Old", "_foo"),
+            "- {{query (tags [#[[_foo]]])}}\n"
+        );
+        for to in ["a]b", "01", "true", "nil", "a;b", "2026Plan"] {
+            assert_eq!(
+                rewrite("- {{query (tags [Old])}}\n", "Old", to),
+                format!("- {{{{query (tags [\"{to}\"])}}}}\n")
+            );
+        }
+        assert_eq!(
+            rewrite("- {{query (tags [#_ Old Keep])}}\n", "Old", "New"),
+            "- {{query (tags [#_ Old Keep])}}\n"
+        );
+        assert_eq!(
+            rewrite(
+                "- {{query (tags [Old])}} {{query (tags [^:x Old])}}\n",
+                "Old",
+                "Two Words"
+            ),
+            "- {{query (tags [\"Two Words\"])}} {{query (tags [^:x Old])}}\n"
+        );
+        assert_eq!(
+            rewrite("- {{query (tags [^:x 1:30])}}\n", "1:30", "Renamed"),
+            "- {{query (tags [^:x 1:30])}}\n"
+        );
+        assert_eq!(
+            rewrite("- {{query (tags [01])}}\n", "1", "Renamed"),
+            "- {{query (tags [01])}}\n"
+        );
     }
 
     #[test]

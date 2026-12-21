@@ -1000,7 +1000,6 @@ pub fn tine_names::rename::member_spelling(&str, bool) -> core::option::Option<a
 pub fn tine_names::rename::merge_members(&str, &str, bool) -> core::option::Option<tine_names::rename::TagUnion>
 pub fn tine_names::rename::namespace_suffix<'a>(&'a str, &str) -> &'a str
 pub fn tine_names::rename::propose(&tine_names::rename::SiteSpec<'_>, &str, tine_config::FileNameFormat) -> core::result::Result<tine_names::rename::ProposedEdit, tine_names::rename::SiteRefusal>
-pub fn tine_names::rename::propose_query_macro(&str, &str, usize, &[(core::ops::range::Range<usize>, alloc::string::String)], &tine_names::rename::Substitution<'_>, impl core::ops::function::FnMut(&str, &str) -> alloc::string::String, impl core::ops::function::FnOnce(&str) -> bool) -> core::result::Result<alloc::vec::Vec<tine_names::rename::QueryTokenEdit>, alloc::vec::Vec<core::ops::range::Range<usize>>>
 pub fn tine_names::rename::reads_reference(&str, bool, &str, &str, core::option::Option<core::ops::range::Range<usize>>) -> bool
 pub fn tine_names::rename::reference_spelling(&str, core::ops::range::Range<usize>, &str, bool, &str, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::release_alias_line(&str, bool, &str) -> core::option::Option<tine_names::rename::AliasLineEdit>

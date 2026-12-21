@@ -129,7 +129,48 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
         place_in_macros(&nodes, &mut out);
     }
     if grammar == Grammar::Linkable {
-        plain_members(text, is_org, &mut out);
+        if let Some(lsdoc::ast::Block::Paragraph { inline, .. }) =
+            crate::bound::parse_text_bounded(text, fmt)
+                .and_then(|doc| doc.blocks.into_iter().next())
+        {
+            for node in inline {
+                let Inline::Plain {
+                    text: plain,
+                    span,
+                    span_map,
+                } = node
+                else {
+                    continue;
+                };
+                let whole = span.map_or(0..0, |s| s.0..s.1);
+                let verbatim = text.get(whole.clone()) == Some(&plain);
+                let mut spans = span_map.iter().flatten().peekable();
+                let mut end = |at: usize| {
+                    if verbatim || at == 0 {
+                        return Some(whole.start + at);
+                    }
+                    while spans.peek().is_some_and(|s| s.0 + s.2 < at) {
+                        spans.next();
+                    }
+                    spans.peek().filter(|s| s.0 < at).map(|s| s.1 + (at - s.0))
+                };
+                for segment in plain.split(crate::block_regions::is_linkable_property_separator) {
+                    let name = js_trim(segment);
+                    if name.is_empty() {
+                        continue;
+                    }
+                    let offset = name.as_ptr() as usize - plain.as_ptr() as usize;
+                    let run = end(offset).zip(end(offset + name.len())).map(|(a, b)| a..b);
+                    out.push(Member {
+                        name: name.to_owned(),
+                        token: run.clone().unwrap_or_else(|| whole.clone()),
+                        run,
+                        kind: Kind::Plain,
+                        within: Within::Value,
+                    });
+                }
+            }
+        }
     }
     let string = out.is_empty();
     if string && skipped.is_some() {
@@ -292,58 +333,6 @@ impl Read<'_> {
     }
 }
 
-/// OG `extract-refs-by-commas`: it parses the value with the DOCUMENT entry
-/// point (`gp-mldoc/->edn`) and splits the Plain children of the first node.
-/// Only a paragraph has inline children there; any other first node (heading,
-/// list, quote, table, rule, directive, comment, example, math, HTML, hiccup)
-/// gives none, so `# x` has no comma member while `\# x` has `# x`. The parser
-/// decides the form and the source of each decoded byte; nothing here looks
-/// at the text. O(value bytes), one bounded document parse.
-fn plain_members(text: &str, is_org: bool, out: &mut Vec<Member>) {
-    let nodes = match crate::bound::parse_text_bounded(text, format(is_org))
-        .and_then(|doc| doc.blocks.into_iter().next())
-    {
-        Some(lsdoc::ast::Block::Paragraph { inline, .. }) => inline,
-        _ => return,
-    };
-    for node in nodes {
-        let Inline::Plain {
-            text: plain,
-            span,
-            span_map,
-        } = node
-        else {
-            continue;
-        };
-        // lsdoc keeps the segment type crate-private; its fields are public.
-        let map: Option<Vec<_>> = span_map.map(|m| m.iter().map(|s| (s.0, s.1, s.2)).collect());
-        let whole = span.as_ref().map_or(0..0, |s| s.0..s.1);
-        let source = PlainSource::new(text, &plain, span, map.as_deref());
-        let mut source = source.map(|s| (s, 0));
-        let mut at = 0;
-        for segment in plain.split(crate::block_regions::is_linkable_property_separator) {
-            // OG trims each member the JavaScript way (`string/trim`).
-            let name = js_trim(segment);
-            if !name.is_empty() {
-                let offset =
-                    at + segment.len() - segment.trim_start_matches(is_js_whitespace).len();
-                let run = source
-                    .as_mut()
-                    .and_then(|(s, cursor)| s.range(offset..offset + name.len(), cursor));
-                out.push(Member {
-                    name: name.to_owned(),
-                    token: run.clone().unwrap_or(whole.clone()),
-                    run,
-                    kind: Kind::Plain,
-                    within: Within::Value,
-                });
-            }
-            at += segment.len();
-            at += plain[at..].chars().next().map_or(0, char::len_utf8);
-        }
-    }
-}
-
 /// The names of a comma-separated key's value, in source order, before
 /// identity deduplication. O(value bytes), no I/O.
 pub fn linkable_names(value: &str, is_org: bool) -> Vec<String> {
@@ -365,54 +354,6 @@ pub fn linkable_members(value: &str, is_org: bool) -> (Vec<(String, String)>, bo
     let whole = value.char_indices().all(|(at, c)| covered[at] || gap(c));
     let spelled = |m: Member| (m.name, value[m.token].to_owned());
     (read.into_iter().map(spelled).collect(), whole)
-}
-
-/// Where a plain node's decoded text came from in the parsed value.
-enum PlainSource<'a> {
-    /// The text is its source slice, starting here.
-    Verbatim(usize),
-    /// The parser's segments `(text offset, source offset, length)`, in order;
-    /// bytes outside them (an escape's backslash) belong to no text byte.
-    Mapped(usize, &'a [(usize, usize, usize)]),
-}
-
-impl<'a> PlainSource<'a> {
-    fn new(
-        value: &str,
-        text: &str,
-        span: Option<lsdoc::ast::Span>,
-        map: Option<&'a [(usize, usize, usize)]>,
-    ) -> Option<Self> {
-        let span = span?;
-        if value.get(span.0..span.1) == Some(text) {
-            return Some(Self::Verbatim(span.0));
-        }
-        map.map(|map| Self::Mapped(span.0, map))
-    }
-
-    /// Source bytes of decoded text bytes `range` (non-empty, after any
-    /// earlier range): from the end of the byte before it (the node start
-    /// for the first) through the end of its last byte, so a leading escape
-    /// is included. `cursor` only moves forward: O(1) amortized per call.
-    fn range(&self, range: Range<usize>, cursor: &mut usize) -> Option<Range<usize>> {
-        let (start, map) = match self {
-            Self::Verbatim(start) => return Some(start + range.start..start + range.end),
-            Self::Mapped(start, map) => (*start, *map),
-        };
-        let mut end_of = |byte: usize| {
-            while map.get(*cursor).is_some_and(|s| s.0 + s.2 <= byte) {
-                *cursor += 1;
-            }
-            map.get(*cursor)
-                .filter(|s| s.0 <= byte)
-                .map(|s| s.1 + byte - s.0 + 1)
-        };
-        let from = match range.start {
-            0 => start,
-            byte => end_of(byte - 1)?,
-        };
-        Some(from..end_of(range.end - 1)?)
-    }
 }
 
 /// How OG reads the value of `key` (`text.cljs` `parse-property`).

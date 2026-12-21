@@ -23,6 +23,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Field, Filter, Leaf, Quant, Query, Rel,
     SortDir, Source, Span, Value, ViewSettings,
 };
+use tine_base::edn::{self, Edn, Kind};
 use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 
@@ -320,81 +321,28 @@ fn read_page_ref(src: &str, at: usize) -> (String, usize) {
 
 /// Keep authored extents while decoding values as OG's EDN reader does.
 fn read_string(src: &str, at: usize) -> (Option<String>, usize) {
-    let end = tine_base::edn::string_end(src, at).unwrap_or(src.len());
-    let text = match tine_base::edn::parse_strict(&src[at..end]) {
-        Some(tine_base::edn::Edn::Str(text)) => Some(text),
-        _ => None,
-    };
-    (text, end)
+    match edn::macro_form_at(src, at) {
+        Ok(form) => (
+            form.leaf.as_ref().and_then(Edn::text).map(str::to_owned),
+            form.span.end,
+        ),
+        Err(_) => (None, edn::string_end(src, at).unwrap_or(src.len())),
+    }
 }
 
-/// Read one Clojure collection (`[..]`, `#{..}`, `(..)`) of NAMES from `src` at
-/// `at`, as OG's `read-string` would after `pre-transform`: strings, bare
-/// symbols/keywords, `[[page]]` / `#tag` refs (pre-transform quotes those), commas
-/// as whitespace. Returns the names and the offset just past the closing
-/// delimiter. A nested collection has no `name` in OG (the query throws), and an
-/// unterminated or mismatched collection is a reader error; both are `Err` with
-/// the offset to resume from.
-#[allow(clippy::type_complexity)]
-fn read_collection(
-    src: &str,
-    at: usize,
-) -> Result<(Vec<(String, Range<usize>)>, usize), (String, usize)> {
-    let (close, mut i) = if src[at..].starts_with("#{") {
-        ('}', at + 2)
-    } else if src[at..].starts_with('[') {
-        (']', at + 1)
-    } else {
-        (')', at + 1)
-    };
-    let mut names = Vec::new();
-    loop {
-        let Some(c) = src[i..].chars().next() else {
-            return Err(("this collection is never closed".to_string(), src.len()));
-        };
-        if c.is_whitespace() || c == ',' {
-            i += c.len_utf8();
-        } else if c == close {
-            return Ok((names, i + 1));
-        } else if matches!(c, ')' | ']' | '}') {
-            return Err((
-                "this collection is closed by the wrong bracket".to_string(),
-                i + 1,
-            ));
-        } else if src[i..].starts_with("[[") {
-            let (name, end) = read_page_ref(src, i);
-            names.push((name, i..end));
-            i = end;
-        } else if src[i..].starts_with("#[[") {
-            let (name, end) = read_page_ref(src, i + 1);
-            names.push((name, i..end));
-            i = end;
-        } else if matches!(c, '[' | '(' | '{') || src[i..].starts_with("#{") {
-            return Err((
-                "a nested collection is not a name, so Logseq cannot run this query".to_string(),
-                i + 1,
-            ));
-        } else if c == '"' {
-            let (text, end) = read_string(src, i);
-            let text = text.ok_or_else(|| ("invalid EDN string in query".to_string(), end))?;
-            names.push((text, i..end));
-            i = end;
-        } else {
-            let mut j = i;
-            while j < src.len() {
-                let d = src[j..].chars().next().expect("char boundary");
-                if d.is_whitespace() || matches!(d, ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"') {
-                    break;
-                }
-                j += d.len_utf8();
-            }
-            let word = &src[i..j];
-            // `#tag` is a page ref; a keyword's `name` has no colon.
-            let word = word.strip_prefix('#').unwrap_or(word);
-            names.push((word.trim_start_matches(':').to_string(), i..j));
-            i = j.max(i + c.len_utf8());
+/// OG's `name` of one member of a collection argument, read by the shared EDN
+/// reader as `read-string` reads it after `pre-transform` (`#tag` and `[[page]]`
+/// are page refs there); `None` for a nested collection, which has no name.
+pub(crate) fn collection_name(src: &str, form: &edn::Form) -> Option<(String, Range<usize>)> {
+    let name = match (form.kind, form.leaf.as_ref()?) {
+        (Kind::String, Edn::Str(text)) => text.clone(),
+        (Kind::Atom, Edn::Keyword(name)) => name.clone(),
+        (Kind::Atom, Edn::Symbol(raw)) => {
+            get_page_name_bang(raw.strip_prefix('#').unwrap_or(raw)).to_string()
         }
-    }
+        (_, _) => src[form.span.clone()].to_owned(),
+    };
+    Some((name, form.span.clone()))
 }
 
 // ---------------------------------------------------------------------------
@@ -550,8 +498,29 @@ impl<'a> OgParse<'a> {
         if !opens {
             return self.variadic_names(pages);
         }
+        // OG's reader takes the collection whole (a duplicate set member, an
+        // unreadable token or a missing close refuses it).
         let at = self.toks[self.pos].start;
-        let (names, end) = match read_collection(self.src, at) {
+        let read = edn::macro_form_at(self.src, at)
+            .map_err(|stop| match stop == self.src.len() {
+                true => ("this collection is never closed", stop),
+                false => ("Logseq's reader refuses this collection", stop),
+            })
+            .and_then(|form| {
+                let names: Vec<_> = form
+                    .children
+                    .iter()
+                    .map_while(|f| collection_name(self.src, f))
+                    .collect();
+                match form.children.get(names.len()) {
+                    None => Ok((names, form.span.end)),
+                    Some(nested) => Err((
+                        "a nested collection is not a name, so Logseq cannot run this query",
+                        nested.span.start + 1,
+                    )),
+                }
+            });
+        let (names, end) = match read {
             Ok(read) => read,
             Err((message, end)) => {
                 let span = Some(Span::from_byte_range(self.src, at, end));
@@ -1608,5 +1577,42 @@ mod tests {
             })
             .collect();
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn collection_follows_edn_reader_rules() {
+        let days = JournalFormat::default();
+        for invalid in [
+            "(task #{TODO TODO})",
+            "(page-tags [::a])",
+            "(page-tags [2024-01-01])",
+            "(tags [2026Plan])",
+            "(tags [^:x 1:30])",
+        ] {
+            let query = parse(invalid);
+            assert!(
+                !query.diagnostics.is_empty(),
+                "expected syntax refusal for {invalid}"
+            );
+            assert!(
+                page_name_arguments(invalid, &days).is_empty(),
+                "expected no page names for {invalid}"
+            );
+        }
+        let names = |src: &str| -> Vec<String> {
+            page_name_arguments(src, &days)
+                .into_iter()
+                .map(|(_, name)| name)
+                .collect()
+        };
+        assert_eq!(names("(page-tags [a ;c\n b])"), ["a", "b"]);
+        assert_eq!(names("(page-tags [a #_b c])"), ["a", "c"]);
+        assert_eq!(
+            crate::query_edn::split_trailing_map("(page-tags #foo) {:collapsed? true}", &days),
+            (
+                "(page-tags #foo)".to_owned(),
+                "{:collapsed? true}".to_owned()
+            )
+        );
     }
 }

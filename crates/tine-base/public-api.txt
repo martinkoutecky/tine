@@ -146,6 +146,7 @@ pub fn tine_base::edn::config_exclusions(&[tine_base::edn::ConfigEntry]) -> core
 pub fn tine_base::edn::first_form(&str) -> core::option::Option<core::option::Option<tine_base::edn::Form>>
 pub fn tine_base::edn::forms(&str, tine_base::edn::Mode, &dyn core::ops::function::Fn(&str) -> bool) -> core::option::Option<alloc::vec::Vec<tine_base::edn::Form>>
 pub fn tine_base::edn::js_whitespace(char) -> bool
+pub fn tine_base::edn::macro_form_at(&str, usize) -> core::result::Result<tine_base::edn::Form, usize>
 pub fn tine_base::edn::map_entries(tine_base::edn::Form) -> core::option::Option<alloc::vec::Vec<tine_base::edn::ConfigEntry>>
 pub fn tine_base::edn::parse(&str) -> core::option::Option<tine_base::edn::Edn>
 pub fn tine_base::edn::parse_strict(&str) -> core::option::Option<tine_base::edn::Edn>
