@@ -361,3 +361,57 @@ fn the_exclusion_check_stops_at_the_first_unaccounted_occurrence() {
         "examined {examined} positions, first verdict at {first}"
     );
 }
+
+#[test]
+fn macro_mode_keeps_joined_tokens_and_reports_char_boundary_on_bad_escape() {
+    // In macro mode, `\` and `^` inside a running token do not split it.
+    let forms = macro_form_at(r"[Old\B :Old\space #Old\u0041 Old^:x Old\東京]", 0)
+        .expect("macro collection parses");
+    let leaves: Vec<&Edn> = forms
+        .children
+        .iter()
+        .map(|child| child.leaf.as_ref().expect("atom leaf"))
+        .collect();
+    assert_eq!(
+        leaves,
+        [
+            &Edn::Symbol(r"Old\B".into()),
+            &Edn::Keyword(r"Old\space".into()),
+            &Edn::Symbol(r"#Old\u0041".into()),
+            &Edn::Symbol("Old^:x".into()),
+            &Edn::Symbol(r"Old\東京".into()),
+        ]
+    );
+    // Query and Edn modes keep standard EDN terminators (`\` and `^` end a token).
+    let query_forms = crate::edn::forms(r"[Old\B Old^:x Next]", Mode::Query, &|_| false)
+        .expect("query mode parses standard EDN");
+    let query_leaves: Vec<&Edn> = query_forms[0]
+        .children
+        .iter()
+        .map(|child| child.leaf.as_ref().expect("atom leaf"))
+        .collect();
+    assert_eq!(
+        query_leaves,
+        [
+            &Edn::Symbol("Old".into()),
+            &Edn::Str("B".into()),
+            &Edn::Symbol("Old".into()),
+            &Edn::Symbol("Next".into()),
+        ]
+    );
+
+    // Invalid multibyte string escapes always stop on a UTF-8 char boundary.
+    for input in [
+        "[\"\\é\"]",
+        "(\"\\汉\")",
+        "#{\"\\😀\"}",
+        "[#_ \"\\é\" A]",
+        "[^\"\\é\" A]",
+    ] {
+        let err = macro_form_at(input, 0).expect_err(input);
+        assert!(
+            input.is_char_boundary(err),
+            "{input}: stop offset {err} is not a char boundary"
+        );
+    }
+}

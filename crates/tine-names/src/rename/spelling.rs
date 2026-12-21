@@ -317,14 +317,16 @@ pub struct QueryTokenEdit {
 ///
 /// Returns `Ok(edits)` when the spliced candidate argument validates, or
 /// `Err(ranges)` listing the unrealized token ranges when validation fails.
-pub fn propose_query_macro(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn propose_query_macro(
     raw: &str,
     argument: &str,
     argument_start: usize,
     tokens: &[(Range<usize>, String)],
     substitution: &Substitution<'_>,
-    mut respell: impl FnMut(&str, &str) -> String,
-    validate: impl FnOnce(&str) -> bool,
+    head: &str,
+    queries: &dyn super::QueryMacros,
+    days: &tine_config::date::JournalFormat,
 ) -> Result<Vec<QueryTokenEdit>, Vec<Range<usize>>> {
     let mut local = Vec::new();
     for (range, name) in tokens {
@@ -332,7 +334,7 @@ pub fn propose_query_macro(
             continue;
         };
         let token = &raw[range.clone()];
-        let spelled = respell(token, &to);
+        let spelled = queries.respell_operand(head, token, &to);
         let (edit_range, replacement) =
             if let Some(at) = token.find(name.as_str()).filter(|_| !name.is_empty()) {
                 let prefix = &token[..at];
@@ -365,7 +367,20 @@ pub fn propose_query_macro(
             &edit.replacement,
         );
     }
-    if validate(&candidate) {
+    let validate = || {
+        if !queries.check_argument(head, &candidate, days) {
+            return false;
+        }
+        let wrapped = format!("{{{{{head} {candidate}}}}}");
+        let read = queries.page_names(&wrapped, &Default::default(), false, days);
+        let [one] = read.as_slice() else { return false };
+        one.argument == candidate
+            && one.names.len() == tokens.len()
+            && one.names.iter().zip(tokens).all(|((_, got), (_, old))| {
+                substitution.map_site(old).as_deref().unwrap_or(old) == got
+            })
+    };
+    if validate() {
         Ok(local)
     } else {
         Err(local.into_iter().map(|edit| edit.range).collect())

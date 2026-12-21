@@ -231,8 +231,9 @@ impl<'a> Rename<'a> {
             0,
             &tokens,
             &self.substitution,
-            |native, to| self.queries.respell_operand(&q.name, native, to),
-            |candidate| self.queries.check_argument(&q.name, candidate, days),
+            &q.name,
+            self.queries,
+            days,
         )
         .is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));
