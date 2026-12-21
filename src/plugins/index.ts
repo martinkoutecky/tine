@@ -5,6 +5,7 @@ export { type PluginSettingValue, acceptsPluginColor } from "./settings";
 export { startCommunityExtensions } from "./startup";
 import { registerDynamicCommands } from "../actions";
 import { loadedPage, node as docNode } from "../document";
+import { registerSlashCommands } from "../editor";
 import { editingId } from "../editorController";
 import { pluginManager } from "./manager";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./ownership";
@@ -33,4 +34,11 @@ registerDynamicCommands("plugins", {
     defaultBinding: contribution.defaultBinding,
     run: (block?: unknown) => pluginManager.invokeCommand(pluginId, contribution.id, (block as OwnedPluginBlockSnapshot | undefined) ?? pluginFocusedBlock() ?? undefined),
   })),
+});
+registerSlashCommands({
+  list: () => pluginManager.slashCommands().map(({ pluginId, contribution: c }) => ({ pluginId, id: c.id, title: c.title, insertText: c.insertText })),
+  invoke: (pluginId, contributionId, block) => {
+    const snapshot = bindPluginBlockSnapshot(block);
+    return snapshot && { isCurrent: () => isPluginGraphOwnerCurrent(snapshot.owner), run: () => pluginManager.invokeSlashCommand(pluginId, contributionId, snapshot) };
+  },
 });

@@ -3,7 +3,7 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy, type PropFormat, inlineLabel } from "../text";
+import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, inlineLabel } from "../text";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
 import {
   authored_body_json,
@@ -112,13 +112,7 @@ export function visibleBody(raw: string, format: Format): readonly string[] {
   return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n");
 }
 
-/** Trimmed physical first line, retaining all authored syntax. */
-export const literalBlockLine = (raw: string): string => raw.split("\n", 1)[0].trim();
-
-/** First nonblank authored line after applying the supplied property policy. */
-export function firstBlockSourceLine(raw: string, format: Format, hide: HidePolicy): string {
-  return literalBlockLine(splitProps(raw, hide, format).visible.trimStart());
-}
+export { firstBlockSourceLine, literalBlockLine };
 
 /** First visible body line, retaining inline markup. With no source format,
  * use the supplied text. A supplied blank fallback replaces whitespace-only text.

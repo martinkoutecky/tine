@@ -1,7 +1,7 @@
 import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving } from "../document";
 import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { captureEditIntent, startEditing, type EditorSelection } from "../editorController";
-import { commentFromEditor } from "../comments";
+import { commentHost } from "./hosts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
@@ -76,7 +76,7 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
       if (t.capture) return true;
       const s = t.selection();
       t.closeCompletion();
-      commentFromEditor(t.id, { value: t.text(), selectionStart: s.start, selectionEnd: s.end }, t.commit, t.surface, t.cell);
+      commentHost()?.commentFromEditor(t.id, { value: t.text(), selectionStart: s.start, selectionEnd: s.end }, t.commit, t.surface, t.cell);
       return true;
     },
     // GH #279: the embed twin of Mod+C; with a text selection the platform's copy runs.

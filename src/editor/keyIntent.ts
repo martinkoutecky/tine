@@ -1,24 +1,41 @@
-import { cellOwner, copyIn, folded, isPermittedTabGesture, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
-import { listLineAt } from "../render/blockParts";
+import { copyIn, folded, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, splitBlock, stopOwnNumberedListOnEmptyEnter,
+  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
 import { startEditing, type EditorSelection } from "../editorController";
 import { msg } from "../i18n";
-import {
-  gridEditKey, gridNestedBlock, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,
-  sheetOutlineNeighbor, cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit,
-  selectTopRowSeamAfterEdit,
-} from "../sheet";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, multilineExitTrim, SHEET_CELL_HIDE, splitProps, type HidePolicy, calcSource } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
-import { isAnnotationBlock } from "../render/annotation";
 import { codeBodyExitTrim } from "./codeFence";
+import { cellHost } from "./hosts";
 import { splitBlockInView } from "./splitBlockInView";
 import { pairOnBackspace } from "./typingRules";
+
+/** The outline writers a deleting key at an editor's edge may call. */
+export interface StructuralWriters {
+  mergeWithPrev: typeof mergeWithPrev;
+  mergeWithNext: typeof mergeWithNext;
+  /** Deletes the empty leaf `id` and edits `focus` at its start. False when refused. */
+  deleteEmptyLeaf(id: string, focus: string, surface: string | null): boolean;
+}
+
+const outlineWriters: StructuralWriters = {
+  mergeWithPrev,
+  mergeWithNext,
+  deleteEmptyLeaf(id, focus, surface) {
+    deleteBlock(id);
+    startEditing(focus, 0, null, surface);
+    return true;
+  },
+};
+const refusingWriters: StructuralWriters = { mergeWithPrev: () => false, mergeWithNext: () => false, deleteEmptyLeaf: () => false };
+
+export function structuralWriters(ctx: { records: boolean }): StructuralWriters {
+  return ctx.records ? refusingWriters : outlineWriters;
+}
 
 export type KeySplice = { from: number; to: number; insert: string; caret: number };
 type SheetEdge = { move: "left" | "right" | "up" | "down"; col: number };
@@ -58,11 +75,11 @@ type OutlineKeys = KeyMode & OutlineRow & {
 };
 
 /** Empty projected code takes the delete door instead of joining its wrapper. */
-export function deleteEmptyCodeKey(e: KeyboardEvent, raw: string, ctx: {
+export function deleteEmptyCodeKey(e: KeyboardEvent, read: () => string, ctx: {
   id: string; scope: OutlineScope | null; surface: string | null; code(): boolean;
 }): boolean {
   const { id, surface, scope } = ctx;
-  if (e.key !== "Backspace" || !plain(e) || raw !== "" || !ctx.code()
+  if (e.key !== "Backspace" || !plain(e) || !ctx.code() || read() !== ""
     || node(id).children.length || bodyScopeOf(id) === undefined) return false;
   e.preventDefault();
   const currentPage = node(id).page;
@@ -189,7 +206,7 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
     return true;
   }
   const { id, scope } = rowPosition(ctx.rowHost, ctx.id, ctx.scope, ctx.surface ?? undefined);
-  if (out ? scope?.forceExpandedRoot === node(id)?.parent : !gridNestedBlock(ctx.id, ctx.cell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
+  if (out ? scope?.forceExpandedRoot === node(id)?.parent : !cellHost().gridNestedBlock(ctx.id, ctx.cell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
   ctx.commit(raw);
   if (out) outdentBlock(id, selection, ctx.surface, ctx.id);
   else if (indentBlock(id, selection, ctx.surface, ctx.id) === false) pushToast(msg("editor-block-outline-is-too-deep-to-indent"), "error");
@@ -197,51 +214,15 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
 }
 
 /** Decide the cell verb from the editor's visual edge. Grid outlines keep their existing owner. */
-export function sheetKeyIntent(e: KeyboardEvent, ctx: KeyBuffer & KeyMode & {
+export function sheetKeyIntent(e: KeyboardEvent, ctx: { start: number; end: number; read(): string } & KeyMode & {
   id: string; cell: SheetCellCtx; grid: boolean; command: string | null;
   commit(raw: string): void; softNewline(): void; cancel(): void;
   hide(): HidePolicy; deleteSelection(start: number, end: number): PendingEdit;
   edge(): SheetEdge | null;
 }): boolean {
-  const { id, cell, raw, start, end, commit } = ctx;
-  if (ctx.grid) {
-    const edge = ctx.edge();
-    return gridEditKey(e, { id, cell, command: ctx.command, raw, start, end, commit, softNewline: ctx.softNewline,
-      literal: () => literalEnterKind(raw, start, ctx.format(), ctx) !== null,
-      splitTail: () => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child"),
-      edge: edge?.move ?? null, col: edge?.col ?? 0 });
-  }
-  const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));
-  if (e.key === "Enter" && e.altKey && !e.ctrlKey && !e.metaKey) {
-    e.preventDefault();
-    commit(raw);
-    const child = appendSheetCellChild(cellBlockId(cell) ?? id);
-    if (child) open(child, 0);
-    return true;
-  }
-  if (isPermittedTabGesture(e)) {
-    e.preventDefault(); commit(raw); moveCellAfterEdit(cell, e.shiftKey ? "tab-back" : "tab-forward"); return true;
-  }
-  if (!plain(e)) return false;
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(raw); selectCellAfterEdit(cell); return true; }
-  if (e.key === "Escape") { e.preventDefault(); ctx.cancel(); selectCellAfterEdit(cell); return true; }
-  if (e.key === "Backspace" && start === 0 && end === 0) return true;
-  if (e.shiftKey || start !== end) return false;
-  const edge = ctx.edge();
-  if (!edge) return false;
-  e.preventDefault();
-  const { move } = edge;
-  if (move === "left" || move === "right") {
-    commit(raw); moveCellAfterEdit(cell, e.key === "ArrowLeft" ? "left" : "right"); return true;
-  }
-  const nextGrid = move === "down" ? sheetFaceGridId(id) : null;
-  commit(raw);
-  if (nextGrid) selectTopRowSeamAfterEdit(nextGrid, 0, cellSurfaceKey(cell.gridId, cell.surfaceId));
-  else {
-    const host = cellBlockId(cell);
-    const next = host && (move === "down" || id !== host) ? sheetOutlineNeighbor(id, host, move === "up" ? -1 : 1) : null;
-    if (next) open(next, move === "up" ? splitProps(node(next)?.raw ?? "", SHEET_CELL_HIDE).visible.length : 0);
-    else moveCellAfterEdit(cell, move);
-  }
-  return true;
+  let cached: string | undefined;
+  const raw = () => cached ??= ctx.read();
+  return cellHost().sheetKey(e, {
+    ...ctx, read: raw, literal: text => literalEnterKind(text, ctx.start, ctx.format(), ctx) !== null,
+  });
 }

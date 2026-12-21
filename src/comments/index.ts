@@ -23,11 +23,13 @@ export { type AuthorNeighbors, type ListRun, authorSiblingNeighbors } from "./au
 export { QuoteHighlightContext, type QuotedRange } from "./quoteHighlight";
 import { registerCommands, registerMenuSection } from "../actions";
 import { node as docNode, threadRootOf } from "../document";
+import { registerCommentHost } from "../editor";
 import { msg } from "../i18n";
-import { captureRenderedCommentSelection, collapseComments, commentOnPaletteSelection, openSelectedComment, rememberEditorSelectionForPalette } from "./commentActions";
+import { captureRenderedCommentSelection, collapseComments, commentFromEditor, commentOnPaletteSelection, openSelectedComment, rememberEditorSelectionForPalette } from "./commentActions";
 import { toggleCommentMargin } from "./commentMargin";
 import { stepPageComment } from "./commentReview";
 import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./commentReviewQuery";
+import { marginNavigation } from "./view/blockComments";
 
 registerCommands("comments", {
   "comment/on-selection": commentOnPaletteSelection,
@@ -43,3 +45,4 @@ registerMenuSection("block-comments", ({ multi, commentParent, commentSelection 
   ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
   ...(commentSelection && !multi ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }] : []),
 ]);
+registerCommentHost({ marginNavigation, commentFromEditor });

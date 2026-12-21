@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { blockRegions, initParser } from '../text/parse';
 import { BUILTIN_HIDE, HIDE_ALL, SHEET_CELL_HIDE, splitProps, joinProps, splitLogbook } from '../text/properties';
-import { propertyEditorSession } from '../render/propertySession';
+import { propertyEditorSession } from '../document/propertySession';
 beforeAll(() => initParser());
 const oldDrawer = ':LOGBOOK:\nCLOCK: [2026-10-20 Tue 08:00:00]\n:END:';
 const newDrawer = ':LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n:END:';

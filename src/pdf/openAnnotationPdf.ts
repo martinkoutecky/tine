@@ -1,5 +1,5 @@
 import { backend } from "../interface";
-import { pdfFileForPage, pdfFileFromPreBlock } from "../render/annotation";
+import { pdfFileForPage, pdfFileFromPreBlock } from "../document";
 import { msg } from "../i18n";
 import { graphOwner, readOwned } from "../owned";
 import { openPdf } from "../navigation";

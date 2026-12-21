@@ -14,7 +14,7 @@ import { closeDatePicker, datePicker } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { setGraphMeta } from "../graphSession";
 import type { CompletionPageEntry } from "../interface/ipc.gen";
-import { isAnnotationBlock } from "../render/annotation";
+import { isAnnotationBlock } from "../document";
 
 let dispose: (() => void) | undefined;
 beforeAll(() => initParser());

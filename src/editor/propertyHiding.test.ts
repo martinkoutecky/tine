@@ -3,7 +3,7 @@ import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, editorHidePolicy, splitProps, joinProps, isEditorEmpty } from "../text/properties";
-import { propertyEditorSession } from "../render/propertySession";
+import { propertyEditorSession } from "../document/propertySession";
 
 beforeAll(() => initParser());
 afterEach(() => setGraphMeta(null));

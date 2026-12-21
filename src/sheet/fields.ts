@@ -10,7 +10,7 @@ import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
-import { literalBlockOfLine } from "../render/literalLines";
+import { literalBlockOfLine } from "../text";
 import { parseIsoDateLike } from "./typed";
 import { evaluateFormulaForRow, formulaValueText, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import type { FormulaClock } from "./formula";

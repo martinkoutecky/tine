@@ -1,11 +1,10 @@
-import type { TypoSeg } from "./typography";
+import type { TypoSeg } from "../text";
 import type { Span, SpanMap } from "../text/ast";
-import { utf8ByteLength } from "../text/utf16Cursor";
+import { utf8ByteLength, utf8ByteToUtf16Offset } from "../text/utf16Cursor";
 import { literalBodySpan } from "./renderedText";
 import { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, mountedEditor, utf16ToUtf8ByteOffset } from "./shown";
-export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset };
+export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset, utf8ByteToUtf16Offset };
 
-const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
 
 /** Text the app generated, which no block authored: a query's output (results,
@@ -25,10 +24,6 @@ export const editorProjection = mountedEditor(closestSpanElement, decodedPrefixL
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
-}
-
-export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number {
-  return decodedPrefixLength(UTF8.encode(text), byteOffset);
 }
 
 function decodedPrefixLength(bytes: Uint8Array, byteOffset: number): number {

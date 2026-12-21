@@ -2,45 +2,19 @@
 // (CM6 and the textarea), so the two never drift. Table title cells and board cards keep
 // today's sheet keys; only cells of a `tine.view:: grid` edit like an outline.
 import { batch } from "solid-js";
-import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, mergeWithNext, mergeWithPrev, node, withUndoUnit, type OutlineScope } from "../document";
+import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, withUndoUnit, type OutlineScope } from "../document";
 import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../editorController";
-import { cellOwner, isPermittedTabGesture, type SheetCellCtx } from "../actions";
+import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
+import { registerCellHost, type SheetKeyCtx } from "../editor";
+import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
-import { cellBlockId, selectCellAfterEdit, setCellSel } from "./selection";
-import { wrapCompactGridCell } from "./mutations";
+import { appendSheetCellChild, structuralSheetPasteNode, wrapCompactGridCell } from "./mutations";
+import { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";
+import { cellBlockId, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
 
 /** True for a cell of a grid view, the only sheet surface that edits like an outline. */
 export function editsLikeOutline(cell: SheetCellCtx): boolean {
   return blockIsGridView(cell.gridId);
-}
-
-/** The outline writers a deleting key at an editor's edge may call. */
-export interface StructuralWriters {
-  mergeWithPrev: typeof mergeWithPrev;
-  mergeWithNext: typeof mergeWithNext;
-  /** Deletes the empty leaf `id` and edits `focus` at its start. False when refused. */
-  deleteEmptyLeaf(id: string, focus: string, surface: string | null): boolean;
-}
-
-const outlineWriters: StructuralWriters = {
-  mergeWithPrev,
-  mergeWithNext,
-  deleteEmptyLeaf(id, focus, surface) {
-    deleteBlock(id);
-    startEditing(focus, 0, null, surface);
-    return true;
-  },
-};
-const refusingWriters: StructuralWriters = { mergeWithPrev: () => false, mergeWithNext: () => false, deleteEmptyLeaf: () => false };
-
-/** The one answer to whether a deleting key may write a block other than the edited one.
- * A records editor (a sheet cell that is not a grid cell: a table title or a board card)
- * draws only its block's own text, never the source neighbours a merge or a deletion
- * would reach, so its writers refuse silently: nothing written, no message, no focus
- * move. Every other editor gets the outline's writers. `records` is the classification
- * the editor made at mount. O(1). */
-export function structuralWriters(ctx: { records: boolean }): StructuralWriters {
-  return ctx.records ? refusingWriters : outlineWriters;
 }
 
 /** Opens the editor at a resolved target: a grid cell (selected, then edited) or an outline block. */
@@ -196,3 +170,57 @@ export function enterGridEdit(gridId: string, surfaceId: string): boolean {
   openGridTarget(target, surfaceId);
   return true;
 }
+
+function sheetCellKey(e: KeyboardEvent, ctx: SheetKeyCtx): boolean {
+  const { id, cell, start, end, commit, read: raw } = ctx;
+  if (ctx.grid) {
+    const edge = ctx.edge();
+    return gridEditKey(e, { id, cell, command: ctx.command, raw: raw(), start, end, commit, softNewline: ctx.softNewline,
+      literal: () => ctx.literal(raw()),
+      splitTail: () => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child"),
+      edge: edge?.move ?? null, col: edge?.col ?? 0 });
+  }
+  const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));
+  if (e.key === "Enter" && e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    commit(raw());
+    const child = appendSheetCellChild(cellBlockId(cell) ?? id);
+    if (child) open(child, 0);
+    return true;
+  }
+  if (isPermittedTabGesture(e)) {
+    e.preventDefault(); commit(raw()); moveCellAfterEdit(cell, e.shiftKey ? "tab-back" : "tab-forward"); return true;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(raw()); selectCellAfterEdit(cell); return true; }
+  if (e.key === "Escape") { e.preventDefault(); ctx.cancel(); selectCellAfterEdit(cell); return true; }
+  if (e.key === "Backspace" && start === 0 && end === 0) return true;
+  if (e.shiftKey || start !== end) return false;
+  const edge = ctx.edge();
+  if (!edge) return false;
+  e.preventDefault();
+  const { move } = edge;
+  if (move === "left" || move === "right") {
+    commit(raw()); moveCellAfterEdit(cell, e.key === "ArrowLeft" ? "left" : "right"); return true;
+  }
+  const nextGrid = move === "down" ? sheetFaceGridId(id) : null;
+  commit(raw());
+  if (nextGrid) selectTopRowSeamAfterEdit(nextGrid, 0, sheetSurfaceKey(cell.gridId, cell.surfaceId));
+  else {
+    const host = cellBlockId(cell);
+    const next = host && (move === "down" || id !== host) ? sheetOutlineNeighbor(id, host, move === "up" ? -1 : 1) : null;
+    if (next) open(next, move === "up" ? splitProps(node(next)?.raw ?? "", SHEET_CELL_HIDE).visible.length : 0);
+    else moveCellAfterEdit(cell, move);
+  }
+  return true;
+}
+
+registerCellHost({
+  editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, runGridOutline, structuralSheetPasteNode,
+  enterGridFromOutline: (id, side, col, surface, nav, commit) => {
+    const entry = gridEntry(id, side, col, surface);
+    if (!entry) return false;
+    commit(); openGridTarget(entry, nav); return true;
+  },
+  sheetKey: sheetCellKey,
+});

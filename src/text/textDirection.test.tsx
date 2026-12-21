@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../text/parse";
+import { initParser } from "./parse";
 import { arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection } from "./textDirection";
 import { isRtlContext } from "../base/dom";
-import { beyondFinalGlyph } from "./spans";
+import { beyondFinalGlyph } from "../render/spans";
 
 beforeAll(() => initParser());
 

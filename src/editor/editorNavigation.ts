@@ -2,7 +2,7 @@ import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope }
 import { startEditing } from "../editorController";
 import { surfacePane } from "../actions";
 import { isMac } from "../nativeChrome";
-import { gridEntry, openGridTarget } from "../sheet";
+import { cellHost } from "./hosts";
 import { moveCaretRow } from "./caretRows";
 import { navigateJournalDown } from "./journalNavigation";
 
@@ -29,15 +29,13 @@ export function navigateBlockVertical(
   gridCol: number,
   ctx: VerticalNavigationCtx,
 ): boolean {
-  const entry = forward ? gridEntry(ctx.id, "above", gridCol, ctx.surface) : null;
-  if (entry) { ctx.commit(ctx.text()); openGridTarget(entry, ctx.navigationSurface ?? undefined); return true; }
+  if (forward && cellHost().enterGridFromOutline(ctx.id, "above", gridCol, ctx.surface, ctx.navigationSurface ?? undefined, () => ctx.commit(ctx.text()))) return true;
   let target = forward ? ctx.viewNext() : ctx.viewPrev();
   const exiting = !forward && ctx.embedExit !== null && (!target || ctx.embedExit.firstRoot() === ctx.id);
   if (exiting) target = prevVisible(ctx.embedExit!.hostBlockId, null, "body");
   if (!forward && !target && !ctx.scope && surfacePane(ctx.surface) !== null
     && pageByName(node(ctx.id).page)?.roots[0] === ctx.id) target = beginPageHeaderEdit(node(ctx.id).page);
-  const fromBelow = !forward && !exiting && target ? gridEntry(target, "below", gridCol, ctx.surface) : null;
-  if (fromBelow) { ctx.commit(ctx.text()); openGridTarget(fromBelow, ctx.navigationSurface ?? undefined); return true; }
+  if (!forward && !exiting && target && cellHost().enterGridFromOutline(target, "below", gridCol, ctx.surface, ctx.navigationSurface ?? undefined, () => ctx.commit(ctx.text()))) return true;
   if (target) {
     startEditing(target, { col, edge: forward ? "first" : "last" }, null, exiting ? null : ctx.navigationSurface);
     return true;

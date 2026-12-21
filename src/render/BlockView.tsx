@@ -15,7 +15,7 @@ import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { parserReady } from "../text/parse";
 import { BlockRefCountBadge, BlockReferences } from "../references";
-import { propertyEditorSession } from "./propertySession";
+import { propertyEditorSession } from "../document";
 import { blockListProps } from "./BlockList";
 import { childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer } from "../sheet";
 import { noteInstanceOwner } from "./renderedSelection";

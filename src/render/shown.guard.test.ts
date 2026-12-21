@@ -23,7 +23,7 @@ it("accounts for every preview container and leaf", () => {
 });
 
 function copiesPreview(source: string, file: string) {
-  if (file !== "render/typography.ts" && /<-->/.test(source) && /<->/.test(source) && /-->/.test(source)) return true;
+  if (file !== "text/typography.ts" && /<-->/.test(source) && /<->/.test(source) && /-->/.test(source)) return true;
   if (file !== "render/previewItems.ts") {
     if (/\\\[!|calloutParts/.test(source) && /findIndex\([^)]*["']break["']/.test(source)) return true;
     if (file.startsWith("editor/") && (/\btypographicSegments\b/.test(source)

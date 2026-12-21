@@ -1,6 +1,5 @@
 import type { EditorOriginalKey } from "../actions";
-import { codeFences, rangeInLiteral, calcSource, languageEntry } from "../text";
-import { typoTypeReplace } from "../render/typography";
+import { codeFences, rangeInLiteral, calcSource, languageEntry, typoTypeReplace } from "../text";
 import { fullWidthCloserEdit, fullWidthRefReplace } from "./autocomplete";
 import { autoPairInsertOnInput, backspacePairEdit, SELECTION_WRAP, wrapSelectionEdit } from "./autopair";
 
@@ -27,6 +26,14 @@ export function propertyNameInputCaret(value: string, caret: number, inserted: s
   if (sheet || inserted !== ":" || caret < 2) return null;
   const start = value.lastIndexOf("\n", caret - 3) + 1;
   return caret - start === 2 && value.slice(start, caret) === "::" ? start : null;
+}
+
+/** One typed character, in one order for both engines (TYPE-ORDER): the property-name caret move first, else the
+ * typed-character edit `edit` computes. The two never both apply. */
+export function typedCharEdit(value: string, caret: number, propertyInput: string, sheet: boolean,
+    edit: () => ReturnType<typeof editOnTypedChar> | false) {
+  const propertyCaret = propertyNameInputCaret(value, caret, propertyInput, sheet);
+  return propertyCaret !== null ? { propertyCaret } : edit() || null;
 }
 
 export function editOnTypedChar(text: string, caret: number, ch: string, format: Format, literal: boolean,

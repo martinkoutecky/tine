@@ -3,17 +3,15 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { depthOf, finishPageHeaderEdit, isBlockMoving, node, pageByName, type OutlineScope, type PendingEdit, blockNodeBinding } from "../document";
+import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding } from "../document";
 import { captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../editorController";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
-import { SHEET_CELL_HIDE, codeFences, codeSourceCaret, calcSource, evalCalc, effectiveHeadingLevel } from "../text";
-import { propertyEditorSession } from "../render/propertySession";
+import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
-import { annotationInfo } from "../render/annotation";
 import { glyphsShown, inPageFindPreservesEditorBlur } from "../inpageFind";
 import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
@@ -23,8 +21,8 @@ import { commentKey } from "./commentKeys";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, renderedClickOffset } from "../render";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
-import { commentEditorHide, marginNavigation } from "../comments";
-import { SheetCellContext, editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet";
+import { EditorCellContext, cellHost, commentHost } from "./hosts";
+import { structuralWriters } from "./keyIntent";
 import { isPermittedTabGesture, isWebviewReloadChord, takeTextPress, editorKey, registerFocusedEditorCommandBridge } from "../actions";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { cm6SheetKeys } from "./cm6SheetKeys";
@@ -44,7 +42,6 @@ import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { openContextMenu } from "../ui";
 import { parserReady } from "../text/parse";
-import { blockDirAttr } from "../render/textDirection";
 import "../components/cm6-editor.css";
 
 export function Cm6BlockEditor(props: { id: string; surface: string; scope: OutlineScope | null; propertySession?: ReturnType<typeof propertyEditorSession> }): JSX.Element {
@@ -61,7 +58,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const { shownNode } = binding;
   const format = pageByName(shownNode.page)?.format === "org" ? "org" : "md";
   const current = () => alive && binding.current() && edit.writable();
-  const cell = useContext(SheetCellContext);
+  const cell = useContext(EditorCellContext);
   const capture = useContext(CaptureCtx);
   const hiddenProperties = cell ? SHEET_CELL_HIDE
     : commentEditorHide(shownNode, propertySession.facets(shownNode.raw, format).properties, format, node);
@@ -129,14 +126,15 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     view.focus();
   };
   const embedExit = useContext(EmbedNavExitContext);
-  const gridCell = !!cell && editsLikeOutline(cell);
-  const scope = gridCell ? gridOutlineScope(cell!) : props.scope;
+  const gridCell = !!cell && cellHost().editsLikeOutline(cell);
+  const scope = gridCell ? cellHost().gridOutlineScope(cell!) : props.scope;
   const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
     view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
     collapse: useContext(CollapseSurfaceContext),
-    ...marginNavigation(props.id, scope, props.surface, () => format),
+    ...(commentHost()?.marginNavigation(props.id, scope, props.surface, () => format)
+      ?? { viewPrev: () => prevVisible(props.id, scope), viewNext: () => nextVisible(props.id, scope) }),
   });
   const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection }) : null;
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
@@ -148,7 +146,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   });
   const clipboard = editorClipboard({
     id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
-    sheet: !!cell && !gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
+    sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
     available: () => current() && !!view?.dom.isConnected && !typing.active(),
     snapshot: () => {
       const s = view!.state.selection.main;
@@ -207,7 +205,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     capture: submitCapture, upload: () => { void assets.uploadAsset(); },
     photo: () => { void assets.capturePhotoCmd(); }, voice: () => { void assets.voiceMemoToggle(); },
   });
-  const command = (id: string) => runGridOutline(cell, () => sheet?.blocks(id) || commands[id]?.() || false);
+  const command = (id: string) => cellHost().runGridOutline(cell, () => sheet?.blocks(id) || commands[id]?.() || false);
   const registerCommandBridge = () => {
     removeCommandBridge?.();
     removeCommandBridge = registerFocusedEditorCommandBridge({
@@ -446,7 +444,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       if (leave) showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
-        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)
+        handled = !!cellHost().runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)
           || id && command(id) || formatting.keydown(original, id) || structure.keydown(navigation, view!));
       } catch (error) {
         // A command that threw (a refused commit, a parser trap before the kernel answered) still

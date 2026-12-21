@@ -492,3 +492,11 @@ export const PAGE_PROP_SPECS: PagePropSpec[] = [
   { key: "icon", get label() { return render(UI_MESSAGES["editor-icon"]); }, get hint() { return render(UI_MESSAGES["editor-an-emoji-character-shown-with-the-title"]); }, kind: "text" },
   { key: "public", get label() { return render(UI_MESSAGES["editor-public"]); }, get hint() { return render(UI_MESSAGES["editor-include-this-page-when-exporting-publishing-public-pages"]); }, kind: "bool" },
 ];
+
+/** Trimmed physical first line, retaining all authored syntax. */
+export const literalBlockLine = (raw: string): string => raw.split("\n", 1)[0].trim();
+
+/** First nonblank authored line after applying the supplied property policy. */
+export function firstBlockSourceLine(raw: string, format: PropFormat, hide: HidePolicy): string {
+  return literalBlockLine(splitProps(raw, hide, format).visible.trimStart());
+}

@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from "vitest";
 import { initParser, blockRegions } from "../text/parse";
 import { BUILTIN_HIDE, splitProps, joinProps } from "../text/properties";
-import { propertyEditorSession } from "../render/propertySession";
+import { propertyEditorSession } from "../document/propertySession";
 
 beforeAll(() => initParser());
 const drawer = ":LOGBOOK:\nCLOCK: [2026-10-21 Wed 08:54:45]\n:END:";

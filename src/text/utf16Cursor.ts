@@ -1,7 +1,17 @@
 const UTF8 = new TextEncoder();
+const UTF8_DECODER = new TextDecoder();
 
 export function utf8ByteLength(text: string): number {
   return UTF8.encode(text).length;
+}
+
+export function utf16ToUtf8ByteOffset(text: string, utf16Offset: number): number {
+  return UTF8.encode(text.slice(0, Math.max(0, Math.min(text.length, utf16Offset)))).length;
+}
+
+export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number {
+  const bytes = UTF8.encode(text);
+  return UTF8_DECODER.decode(bytes.subarray(0, Math.max(0, Math.min(byteOffset, bytes.length)))).length;
 }
 
 /** Converts UTF-8 byte offsets of `text` (the tree's positions) to UTF-16 offsets by walking it once.

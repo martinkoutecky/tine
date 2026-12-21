@@ -2,7 +2,7 @@ import { cellOwner, cellSel, registerCommands, registerMenuSection } from "../ac
 import { startEditing } from "../editorController";
 import { msg } from "../i18n";
 import { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode } from "./conversions";
-import { type StructuralWriters, editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "./gridEditMove";
+import { editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline } from "./gridEditMove";
 import { containingGridCell, gridEntry } from "./gridNeighbour";
 import { appendSheetCellChild, deleteColumn, setBoardGroupBy, structuralSheetPasteNode } from "./mutations";
 import { cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleSheetPasteEvent, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
@@ -18,7 +18,7 @@ export { revealFindSheetBlock } from "./find";
 export { type Ast, type BinaryOp, astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula } from "./formula";
 export { type FormulaEvalRow } from "./formulaEval";
 export { formulasOf } from "./formulaFields";
-export { type StructuralWriters, editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters };
+export { editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline };
 export { containingGridCell, gridEntry };
 export { appendSheetCellChild, deleteColumn, setBoardGroupBy, structuralSheetPasteNode };
 export { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";

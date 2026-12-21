@@ -12,7 +12,7 @@ import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
 import { canonicalDisplay } from "../names";
 import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
-import { pluginManager, bindPluginBlockSnapshot, isPluginGraphOwnerCurrent } from "../plugins";
+import { slashCommands } from "./hosts";
 import { linkAutocompletePolicy, spaceAfterRefCompletion } from "../prefs/state";
 import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } from "../text";
 import { runJournalSlash } from "../journalSlash";
@@ -203,14 +203,15 @@ export function editorCompletions(props: CompletionAdapter) {
         if (s > 0)
           scored.push({ item: { get label() { return c.label; }, insert: c.insert, caret: c.caret, action: c.action, taskMarker: c.taskMarker }, s, idx: q ? c.matchTieOrder : c.bareOrder });
       });
-      pluginManager.slashCommands().forEach(({ pluginId, contribution }, i) => {
-        const s = q ? fuzzyScore(q, contribution.title) : 1;
+      const pluginSlash = slashCommands()?.list() ?? [];
+      pluginSlash.forEach((entry, i) => {
+        const s = q ? fuzzyScore(q, entry.title) : 1;
         if (s > 0) {
           scored.push({
             item: {
-              label: contribution.title,
+              label: entry.title,
               sub: "Plugin",
-              plugin: { pluginId, contributionId: contribution.id, insertText: contribution.insertText },
+              plugin: { pluginId: entry.pluginId, contributionId: entry.id, insertText: entry.insertText },
             },
             s,
             idx: COMMANDS.length + i,
@@ -224,7 +225,7 @@ export function editorCompletions(props: CompletionAdapter) {
             scored.push({
               item: { get label() { return translate("editor-block-template", { name: String(tp.name) }); }, templateNodes: tp.blocks },
               s,
-              idx: COMMANDS.length + pluginManager.slashCommands().length + j,
+              idx: COMMANDS.length + pluginSlash.length + j,
             });
         });
       }
@@ -337,25 +338,27 @@ export function editorCompletions(props: CompletionAdapter) {
       return;
     }
     if (item.plugin) {
+      const source = slashCommands();
+      if (!source) return;
       const before = text(), selection = props.selection();
       const n = node(props.id); let depth = 0, parent = n.parent;
       while (parent && node(parent) && depth < 1_000) { depth++; parent = node(parent).parent; }
-      const snapshot = bindPluginBlockSnapshot({ id: n.id, raw: n.raw, parentId: n.parent, depth, format: props.format() });
-      if (!snapshot) return;
+      const invocation = source.invoke(item.plugin.pluginId, item.plugin.contributionId, { id: n.id, raw: n.raw, parentId: n.parent, depth, format: props.format() });
+      if (!invocation) return;
       const token = ++pluginInvocation, ownerId = editingOwner(), surface = editingSurface(), block = editingId();
       const plugin = item.plugin;
       const intended = () => {
-        if (!current() || token !== pluginInvocation || !isPluginGraphOwnerCurrent(snapshot.owner)
+        if (!current() || token !== pluginInvocation || !invocation.isCurrent()
           || editingId() !== block || editingOwner() !== ownerId || editingSurface() !== surface
-          || text() !== before || node(props.id).raw !== snapshot.block.raw) return false;
+          || text() !== before || node(props.id).raw !== n.raw) return false;
         const s = props.selection();
         return s[0] === selection[0] && s[1] === selection[1]
           && sameAcTrigger(detectTrigger(text(), caret(), props.format()), t);
       };
       closeAc();
-      void pluginManager.invokeSlashCommand(plugin.pluginId, plugin.contributionId, snapshot).then(effects => {
+      void invocation.run().then(effects => {
         if (!intended()) {
-          if (current() && isPluginGraphOwnerCurrent(snapshot.owner) && text() !== before)
+          if (current() && invocation.isCurrent() && text() !== before)
             pushToast(msg("editor-block-plugin-result-was-not-inserted-because-the-block-changed-while-it-ran"), "info");
           return;
         }
@@ -364,7 +367,7 @@ export function editorCompletions(props: CompletionAdapter) {
         if (insert === undefined) return;
         const result = applyCompletion(before, t.start, t.end, insert);
         apply(result.raw, result.caret, result.caret, true, () => current() && token === pluginInvocation
-          && isPluginGraphOwnerCurrent(snapshot.owner) && editingId() === block
+          && invocation.isCurrent() && editingId() === block
           && editingOwner() === ownerId && editingSurface() === surface && text() === result.raw);
       }).catch(error => pushToast(msg("editor-block-plugin-slash-command-failed", { detail: String(error) }), "error"));
       return;

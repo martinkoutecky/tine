@@ -1,4 +1,4 @@
-import { typographicSegments } from "./typography";
+import { typographicSegments } from "../text";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text/properties";
 import { beyondFinalGlyph, literalSpanAttrs, glyphCopyAttrs, plainSpanAttrs, utf16ToUtf8ByteOffset, utf8ByteToUtf16Offset } from "./spans";

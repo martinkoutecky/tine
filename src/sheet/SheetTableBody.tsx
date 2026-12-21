@@ -3,7 +3,7 @@ import { clearOnBindingInvalidated } from "../binding";
 import { InlineText } from "../render";
 import { AstBody } from "../render";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
-import { blockDirAttr } from "../render/textDirection";
+import { blockDirAttr } from "../text";
 import { sourceFormatForPage } from "../document";
 import { rowRaw, tableRowTitle } from "./tableFields";
 import type { FormulaEvalRow } from "./formulaEval";
