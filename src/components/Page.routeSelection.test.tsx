@@ -8,7 +8,7 @@ import { pageToDto } from "../document/convert";
 import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../navigation/router";
 import { resetPaneLayoutToSingle, setFocusedPaneId, splitPane, paneRouter } from "../navigation/panes";
 import { PaneContext } from "../navigation";
-import { endEdit, noteSurfaceFocused } from "../editorController";
+import { endEdit, noteSurfaceFocused } from "../document/editorController";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { PageView } from "../render/Page";

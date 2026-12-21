@@ -8,7 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

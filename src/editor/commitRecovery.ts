@@ -1,5 +1,5 @@
 import { onCleanup } from "solid-js";
-import { registerEditExitGuard } from "../editorController";
+import { node, pinPageWhileDrafting, registerEditExitGuard } from "../document";
 import { msg } from "../i18n";
 import { dismissToast, pushToast } from "../toasts";
 
@@ -7,6 +7,7 @@ import { dismissToast, pushToast } from "../toasts";
  * recovery if its whole surface closes. Never save a projection that could
  * drop hidden history. State ends with this editor; no new persisted draft. */
 export function editorCommitRecovery(
+  id: string,
   editor: () => HTMLElement | undefined,
   current: () => boolean,
   text: () => string,
@@ -41,12 +42,17 @@ export function editorCommitRecovery(
       return value;
     },
     refused(error: unknown, text: string): never {
-      release ??= registerEditExitGuard(() => {
-        const ref = editor();
-        if (!ref?.isConnected || !current()) return true;
-        ref.focus();
-        return false;
-      });
+      if (!release) {
+        const unpin = pinPageWhileDrafting(() => node(id)?.page);
+        const unguard = registerEditExitGuard(() => {
+          const ref = editor();
+          if (!ref?.isConnected || !current()) return true;
+          ref.focus();
+          return false;
+        });
+        // A successful join can still be staging a synchronous outline patch.
+        release = () => { unguard(); queueMicrotask(unpin); };
+      }
       detail = String(error);
       report(text);
       // Commit-first keyboard/blur/structural callers must stop here too.

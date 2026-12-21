@@ -10,7 +10,7 @@ import { For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

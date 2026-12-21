@@ -16,7 +16,7 @@ import { resetStore } from "./src/document";
 import { loadSingle } from "./src/document/workingSet";
 import { Block } from "./src/render";
 import { changeCodeWrapping } from "./src/codeDisplay";
-import { endEdit } from "./src/editorController";
+import { endEdit } from "./src/document/editorController";
 await initParser();
 window.setWrapping = changeCodeWrapping;
 window.finishEdit = () => endEdit("page-navigation");

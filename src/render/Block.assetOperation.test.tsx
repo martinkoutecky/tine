@@ -9,7 +9,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";

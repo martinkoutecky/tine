@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
 import { RightSidebar } from "../shell/RightSidebar";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
-import { editingId, editingOwner, endEdit } from "../editorController";
+import { editingId, editingOwner, endEdit } from "../document/editorController";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";

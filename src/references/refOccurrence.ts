@@ -12,11 +12,10 @@
 // the same way.
 import { createContext, createMemo, useContext, type Accessor } from "solid-js";
 import { msg } from "../i18n";
-import { blockWritable, formatForBlock, formatForPage, setRaw, withUndoUnit, node as docNode } from "../document";
+import { blockWritable, formatForBlock, formatForPage, setRaw, withUndoUnit, node as docNode, startEditing } from "../document";
 import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import { graphConfig } from "../graphSession";
-import { startEditing } from "../editorController";
 import { occurrenceSelection } from "./view/ReferenceEvidence";
 import { pushToast } from "../toasts";
 import { utf8ByteToUtf16Offset } from "../render/spans";
@@ -25,20 +24,6 @@ import { blockRegions, parserReady } from "../text/parse";
 import { isRenderHiddenProp } from "../render/block";
 import { hideKeys, splitProps } from "../text";
 import type { Format, Span } from "../text/ast";
-
-export interface RefOccurrence {
-  /** The block whose text contains the occurrence. */
-  host: string;
-  /** The rendered token's span in the host's raw text (UTF-8 bytes). */
-  span: Span;
-  /** "ref" for `((uuid))` / `[label](((uuid)))`, "embed" for `{{embed …}}`. */
-  kind: "ref" | "embed";
-  /** Text the occurrence must contain: the uuid of a reference, the target of an embed. */
-  target: string;
-  /** The host's whole text when the occurrence was taken from the rendered view;
-   *  the span addresses this text and no other. */
-  raw: string;
-}
 
 /** The occurrence as it is SHOWN: its rendered span with the host text that
  *  span addresses, taken when the view renders and re-taken (a new object) on
@@ -59,7 +44,7 @@ export function createShownOccurrence(
 
 /** An occurrence with the rendered host instance (see `useOccurrenceOwner`) that
  *  Edit link opens; the block-reference context menu carries it. */
-export type OwnedOccurrence = RefOccurrence & { owner: string | null };
+import type { RefOccurrence } from "../ui";
 
 /** The rendered block instance an occurrence's actions belong to. Rendered.tsx
  *  provides it, so Edit link turns exactly that copy of the host into an editor. */

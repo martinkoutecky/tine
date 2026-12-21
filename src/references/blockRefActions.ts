@@ -23,13 +23,12 @@ import {
 import { collapseCommandRow, commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
-import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
+import { editingId, editingSurface, endEdit, startEditing, isAnnotationBlock } from "../document";
 import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../text/parse";
-import { isAnnotationBlock } from "../document";
 import { embedHostSource } from "../render";
 
 // ---------------------------------------------------------------------------

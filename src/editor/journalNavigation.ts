@@ -1,5 +1,4 @@
-import { nextVisibleOrExtend } from "../document";
-import { captureEditIntent, startEditing } from "../editorController";
+import { nextVisibleOrExtend, captureEditIntent, startEditing } from "../document";
 import { documentOf } from "../windowRealm";
 
 /** A feed load may outlive the editor gesture that requested it. Keep its

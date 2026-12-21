@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalTitle, localCalendarDate, setJournalTitleFormat } from "../journal";
 import { initParser } from "../text/parse";

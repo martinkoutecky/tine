@@ -1,7 +1,7 @@
 import { createEffect, on } from "solid-js";
 import {
   activeSurface, caretRequest, clearFocusSurface, editingId, editingOwner, focusSurfaceFor, type CaretPos,
-} from "../editorController";
+} from "../document";
 import { documentOf } from "../windowRealm";
 
 /** Arbitrate unscoped editors mounted in multiple occurrences of one block, at mount and again whenever

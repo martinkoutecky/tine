@@ -5,7 +5,7 @@ import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { clearSelection, selectBlock } from "./index";
 import { resolveRouteBlock } from "../navigation/router";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../navigation/panes";
 import { initParser } from "../text/parse";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";

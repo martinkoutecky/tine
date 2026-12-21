@@ -1,6 +1,6 @@
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";

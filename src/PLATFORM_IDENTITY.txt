@@ -25,7 +25,6 @@ src/components/Welcome.tsx platform-literal x1  # why: native-api; iOS opens gra
 src/components/Welcome.tsx platformKind x1  # why: native-api; iOS opens graphs only inside the app's own containers
 src/components/WindowChrome.tsx isMobilePlatform x1  # why: window-chrome; mobile hosts have no window frame to drag or resize
 src/debug.ts navigator.userAgent x1  # why: native-api; diagnostic log line names the host
-src/debug.ts platformKind x1  # why: native-api; diagnostic log line names the host
 src/document/edits/share.ts platform-literal x1  # why: host-event; legacy Android share handling
 src/editableEmoji.ts browserPlatform x1  # why: os-convention; emoji font stack differs per OS
 src/editableEmoji.ts navigator.userAgent x1  # why: os-convention; emoji font stack differs per OS
@@ -72,6 +71,7 @@ src/shareShape.ts platform-literal x1  # why: host-event; share source (Android 
 src/shell/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
 src/shell/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/shell/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
+src/shell/initDebug.ts platformKind x1  # why: native-api; diagnostic log line names the host
 src/systemInsets.ts platform-literal x1  # why: native-api; Android reports insets natively
 src/systemInsets.ts platformKind x1  # why: native-api; Android reports insets natively
 src/ui.ts isMobilePlatform x1  # why: native-api; PDF export uses the desktop print pipeline

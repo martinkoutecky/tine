@@ -13,7 +13,7 @@ import { initParser } from "./src/text/parse";
 import { loadSingle } from "./src/document/workingSet";
 import { Block } from "./src/render";
 import { DatePicker } from "./src/components/DatePicker";
-import { startEditing } from "./src/editorController";
+import { startEditing } from "./src/document/editorController";
 import { node } from "./src/document";
 await initParser();
 loadSingle({ name: "QD4", kind: "page", title: "QD4", format: "md", pre_block: null,

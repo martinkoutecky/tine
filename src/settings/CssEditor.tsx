@@ -3,7 +3,7 @@ import { cssEditorSession, cssEditorText, setCssEditorText, cssEditorProblem, cs
 import { DialogActions } from "../components/DialogActions";
 import { registerModalLayer } from "../actions";
 import { t } from "../i18n";
-import { graphTransitioning } from "../ui";
+import { graphTransitioning } from "../graphSession";
 import { onEachWindow } from "../windowRealm";
 
 export function CssEditor(): JSX.Element {

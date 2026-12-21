@@ -1,15 +1,12 @@
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "./index";
-import { backend } from "../interface";
-import { bindingOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "../owned";
+import { backend, isPublishedExport } from "../interface";
+import { graphOwner, bindingOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { applyCustomCss, applyGlobalCss, customCssVersion } from "./customCss";
-import { closeSettings } from "../ui";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import { clearOnBindingInvalidated } from "../binding";
-import { isPublishedExport } from "../interface";
 import { graphMeta } from "../graphSession";
-import { injectCustomCss } from "../graph";
 import { reportUiFailure } from "../uiFailure";
 
 type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; draftPref: ReturnType<typeof filePref<"cssDraft">> };
@@ -51,7 +48,7 @@ export async function openCssInDefaultApp(global: boolean): Promise<void> {
 
 /** One editor for the two fixed files. Opening another file first saves the
  * current buffer; a conflict retains the current editor and its user's text. */
-export async function openCssEditor(global: boolean): Promise<void> {
+export async function openCssEditor(global: boolean, closeSettings: () => void): Promise<void> {
   if (cssEditorBusy()) return;
   if (!(await flushCssEditor())) return;
   if (cssEditorBusy()) return;
@@ -208,4 +205,43 @@ export async function loadGlobalCss(): Promise<void> {
     const result = await readOwned(ownedWhen(() => generation === globalReadGeneration && version === customCssVersion(true)), backend().readCssFile(true));
     if (result.kind === "current") applyGlobalCss(result.value.text);
   } catch (error) { pushToast(t("css-read-failed", { error: String(error) }), "error"); }
+}
+
+/** Newest custom.css read: an older read that lands after a newer one is dropped. */
+let customCssRead = 0;
+/** A live re-read that fails once is tried again after this pause, so an editor's
+ *  delete-then-write save (or a Windows editor briefly holding the file) is not
+ *  reported. One retry, not a poll. */
+const CUSTOM_CSS_LIVE_RETRY_MS = 400;
+
+/** Load the graph's logseq/custom.css into a <style> tag (user theming).
+ *  `live` is a re-read after an outside edit: a read that fails keeps the last
+ *  applied stylesheet (it is not blanked), is retried once, and is reported only
+ *  if the retry fails too. The graph-open read blanks on failure (nothing of a
+ *  previous graph may stay applied). Latest read wins. */
+export async function injectCustomCss(live = false): Promise<void> {
+  const seq = ++customCssRead;
+  const version = customCssVersion();
+  const owner = graphOwner(() => seq === customCssRead);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await readOwned(owner, backend().readCustomCss());
+      if (result.kind === "stale") return;
+      if (!owner()) return;
+      if (version !== customCssVersion()) return;
+      applyCustomCss(result.value);
+      return;
+    } catch (error) {
+      if (version !== customCssVersion()) return;
+      if (!owner()) return;
+      if (live && attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, CUSTOM_CSS_LIVE_RETRY_MS));
+        if (!owner()) return;
+        continue;
+      }
+      reportUiFailure("custom-css", error);
+      if (!live) applyCustomCss("");
+      return;
+    }
+  }
 }

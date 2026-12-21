@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { ensurePageLoaded, node, pageByName, resetStore } from "../../document";
-import { endEdit } from "../../editorController";
+import { endEdit } from "../../document/editorController";
 import { closeInPageFind, openInPageFind } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import type { BlockDto, PageRead } from "../../types";

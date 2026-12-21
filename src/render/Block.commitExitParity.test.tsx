@@ -5,7 +5,7 @@ import { Block, SurfaceContext } from "./BlockView";
 import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";

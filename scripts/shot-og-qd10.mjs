@@ -15,7 +15,7 @@ import { initParser } from "./src/text/parse";
 import { node, resetStore, undo } from "./src/document";
 import { loadSingle } from "./src/document/workingSet";
 import { Block } from "./src/render";
-import { endEdit } from "./src/editorController";
+import { endEdit } from "./src/document/editorController";
 await initParser();
 window.raw = () => node("mixed").raw;
 window.undoEdit = undo;

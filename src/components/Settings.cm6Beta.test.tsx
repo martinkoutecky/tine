@@ -13,7 +13,7 @@ import { closeSettings, openSettings } from "../ui";
 import { cm6EditorEnabled, initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 import { loadSingle } from "../document/workingSet";
 import { node, resetStore } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 
 afterEach(() => {

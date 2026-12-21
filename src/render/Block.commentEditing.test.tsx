@@ -6,7 +6,7 @@ import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { node, resetStore } from "../document";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 import { installTouchMedia, setTouchInput } from "../tests/touchMediaTestkit";
 import { bindTestHost } from "../document/host/wiring.test.support";

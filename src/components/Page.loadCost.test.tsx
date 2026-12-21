@@ -7,7 +7,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { resetNearObserverForTests } from "../lazyObserve";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import type { PageDto, PageRead } from "../types";
 import { BlockList } from "../render/BlockList";

@@ -12,7 +12,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { closeContextMenu } from "../ui";
 import { resetPaneLayoutToSingle } from "../navigation/panes";

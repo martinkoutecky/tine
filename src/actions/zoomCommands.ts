@@ -1,7 +1,6 @@
 import { msg } from "../i18n";
-import { node as docNode } from "../document";
+import { node as docNode, captureHistoryEditorContext, editingId, restoreHistoryEditorContext } from "../document";
 import { commandTargetIds, paneSurface, surfacePane } from "./index";
-import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "../editorController";
 import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "../navigation";
 import { pushToast } from "../toasts";
 
@@ -20,7 +19,7 @@ function zoomRouter(surface: string | null | undefined): PaneRouter {
   return pane === "main" ? mainRouter() : pane ? paneRouter(pane) : current();
 }
 
-function keepEditing(id: string, context: HistoryEditorContext, router: PaneRouter): void {
+function keepEditing(id: string, context: NonNullable<ReturnType<typeof captureHistoryEditorContext>>, router: PaneRouter): void {
   // OG re-opens the editor on the block after the page navigation (setTimeout 0).
   setTimeout(() => { const n = docNode(id); if (n) restoreHistoryEditorContext({ ...context, blockId: id, selectionEnd: context.selectionStart, owner: null, surface: paneSurface(router.paneId) }, n.raw.length); }, 0);
 }

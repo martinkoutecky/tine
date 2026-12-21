@@ -4,7 +4,7 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { setToasts, toasts } from "../../toasts";
 import { resetStore, setRaw } from "../index";
 import { loadRoutedPage } from "../workingSet";

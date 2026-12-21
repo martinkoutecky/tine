@@ -3,7 +3,7 @@ import { For, Show } from "solid-js";
 import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { node, pageByName } from "../../src/document/model";
-import { editingId, startEditing } from "../../src/editorController";
+import { editingId, startEditing } from "../../src/document/editorController";
 import { Block } from "../../src/render/BlockView";
 import { MobileKeyboardToolbar } from "../../src/editor/MobileKeyboardToolbar";
 import { RenderedSelectionToolbar } from "../../src/render";

@@ -11,7 +11,7 @@ import { backend } from "../interface/backend";
 import * as queryMacro from "../text/queryMacro";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { blockRunResult } from "../tests/queryReadingsTestkit";

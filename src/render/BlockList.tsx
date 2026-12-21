@@ -11,8 +11,7 @@
  * descendant ids for model-driven reveal; callers provide only ids.
  */
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { node } from "../document";
-import { isEditingId } from "../editorController";
+import { node, isEditingId } from "../document";
 import { clearOnBindingInvalidated } from "../binding";
 import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../navigation/leaf";
 import { Block, CollapseSurfaceContext, FoldCopiesContext, SurfaceContext } from "./BlockView";
@@ -20,7 +19,7 @@ import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm"
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
 import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
-import { inPageFindOpen } from "../inpageFind";
+import { inPageFindOpen } from "../ui";
 import { slots, type AuthorNeighbors, type ListRun } from "./slots";
 import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
 

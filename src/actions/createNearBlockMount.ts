@@ -1,6 +1,7 @@
 import { listenForOutlinePrint, printingOutline } from "../navigation/leaf";
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { observeNear, renderedBlocks, unobserveNear } from "../lazyObserve";
+import { observeNear, unobserveNear } from "../lazyObserve";
+import { renderedBlocks } from "../modeHooks";
 
 /** One observer registration/cleanup per placeholder. Missing ids render eagerly;
  * supplied ids latch on first intersection and render eagerly on remount. Body

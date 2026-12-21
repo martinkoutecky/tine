@@ -8,7 +8,7 @@ import { appendToSelectedJournalDay } from "../document/edits/capture";
 import { admitJournalDay } from "../document/workingSet";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { setGraphMeta } from "../graphSession";
 import { localDayKey } from "../journal";
 import { editorIn } from "../tests/editorDriver";

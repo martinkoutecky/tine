@@ -5,7 +5,7 @@ import { invalidateBinding } from "./binding";
 import { answerCurrent, flushChangeKeys, releaseOutsideChange } from "./changeKeys";
 import { applyChangeSummary, setChangeSummaryBaseline } from "./changeSummary";
 import { createCollapsedRevision } from "./actions/collapsedRevision";
-import { endEdit, startEditing } from "./editorController";
+import { endEdit, startEditing } from "./document/editorController";
 import { bumpGraphEpoch, graphEpoch } from "./graphSession";
 import { createAnswerDay, journalClock, setCurrentDayKeyForTest } from "./journal";
 import { resetSharedQueryResultsForTests, sharedQueryResult } from "./query/queryResultCache";

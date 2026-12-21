@@ -3,8 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding } from "../document";
-import { captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../editorController";
+import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
@@ -12,7 +11,7 @@ import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
 import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
-import { glyphsShown, inPageFindPreservesEditorBlur } from "../inpageFind";
+import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
 import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
@@ -40,7 +39,6 @@ import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
 import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
-import { openContextMenu } from "../ui";
 import { parserReady } from "../text/parse";
 import "../components/cm6-editor.css";
 

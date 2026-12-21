@@ -7,7 +7,7 @@ import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { t } from "../i18n";
 import { platformKind } from "../platform";
 import { isMac } from "../nativeChrome";
-import { openDevtools } from "../ui";
+import { openDevtools, closeSettings } from "../ui";
 import { Field, Toggle } from "../prefs/settingsForm";
 import { Rich } from "../i18n/Rich";
 
@@ -32,7 +32,7 @@ export function CustomCssSettings(): JSX.Element {
           setting={settings["css-edit-graph"]}
 
         >
-          <button class="settings-btn" onClick={() => void openCssEditor(false)}>
+          <button class="settings-btn" onClick={() => void openCssEditor(false, closeSettings)}>
             {t("css-edit-graph")}
           </button>
           <Show when={desktop()}>
@@ -40,7 +40,7 @@ export function CustomCssSettings(): JSX.Element {
           </Show>
         </Field>
       <Field setting={settings["css-edit-global"]}>
-        <button class="settings-btn" onClick={() => void openCssEditor(true)}>{t("css-edit-global")}</button>
+        <button class="settings-btn" onClick={() => void openCssEditor(true, closeSettings)}>{t("css-edit-global")}</button>
         <Show when={desktop()}>
           <button class="settings-btn" onClick={() => void openCssInDefaultApp(true)}>{t("css-open-default-app")}</button>
         </Show>

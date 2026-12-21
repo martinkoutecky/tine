@@ -6,7 +6,7 @@ import type { Backend, LoadGraphResult } from "./interface/backend";
 import type { GraphMeta } from "./interface/ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import type { Unsettled } from "./document";
+import type { Unsettled } from "./document/host/settle";
 import { selectedJournalDay } from "./document/dayDestination";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { expectOrderedIn } from "./testOrder.test.support";
@@ -145,12 +145,12 @@ async function loadHarness(
     refreshSyncConflicts: vi.fn(async () => {}),
     clearRecent: vi.fn(),
     resetLeftSidebarSections: vi.fn(),
-    graphTransitioning: () => false,
-    setGraphTransitioning: vi.fn(),
     closePageProps: vi.fn(),
     setAudioPlayer: vi.fn(),
   }));
   vi.doMock("./graphSession", () => ({
+    graphTransitioning: () => false,
+    setGraphTransitioning: vi.fn(),
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphConfig: () => meta ?? GRAPH_CONFIG_DEFAULTS,
@@ -171,6 +171,7 @@ async function loadHarness(
       return () => revision === typing;
     },
     resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost: vi.fn(async () => {}),
+    editingId: () => null, endEdit: vi.fn(),
     installRenameRefreshHandler: vi.fn(),
     installShareReveal: vi.fn(),
     selectedJournalDay,
@@ -218,10 +219,6 @@ async function loadHarness(
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
   vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
   vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
-  vi.doMock("./editorController", () => ({
-    editingId: () => null,
-    endEdit: vi.fn(),
-  }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
 
@@ -762,7 +759,7 @@ describe("default journal template graph bind", () => {
   it("releases a graph transition invalidated during blur", async () => {
     const { loadGraphPath, api } = await loadHarness(null);
     const { invalidateBinding } = await import("./binding");
-    const { setGraphTransitioning } = await import("./ui");
+    const { setGraphTransitioning } = await import("./graphSession");
     const pending = loadGraphPath(META.root);
     invalidateBinding();
     expect(await pending).toEqual({ kind: "aborted" });

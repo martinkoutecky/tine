@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { resetStore, setRaw } from "../index";
 import { backend } from "../../interface/backend";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { loadRoutedPage } from "../workingSet";
 import { bindTestHost } from "./wiring.test.support";
 import { setToasts, toasts } from "../../toasts";

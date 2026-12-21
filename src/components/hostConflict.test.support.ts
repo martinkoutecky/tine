@@ -3,7 +3,7 @@
 
 import { vi } from "vitest";
 import { backend } from "../interface/backend";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { pageByName } from "../document";
 import { baseRevFor, hostHolds, isSaving } from "../document/host/wiring";
 import type { DiskToken } from "../interface/ipc.gen";

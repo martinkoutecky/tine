@@ -21,7 +21,7 @@ import { installKeybindings } from "../actions/keybindings";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
 import { ResultsTicket } from "../document/queryResultsEpoch";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));

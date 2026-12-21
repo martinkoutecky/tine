@@ -2,8 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { GraphMeta } from "../types";
 import { backend } from "../interface/backend";
-import { setGraphMeta } from "../graphSession";
-import { setGraphTransitioning, graphTransitioning } from "../ui";
+import { setGraphMeta, setGraphTransitioning, graphTransitioning } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import { setRootRecoveryOffers } from "../rootRecoveryState";
 

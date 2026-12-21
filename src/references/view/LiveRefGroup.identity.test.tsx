@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ensurePageLoaded, node, resetStore, setBlockProperty } from "../../document";
 import { isSelected, selectedIds } from "../../actions";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { installKeybindings } from "../../actions/keybindings";
 import { ResultsTicket } from "../../document/queryResultsEpoch";
 import type { BlockDto, PageDto } from "../../types";

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openCommandPalette, openSwitcher } from "../ui";

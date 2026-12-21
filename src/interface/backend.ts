@@ -249,7 +249,7 @@ class TauriBackend extends NativePassThrough {
   openGraphWindow(path: string) {
     return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }
-  readonly tineLinks: NativeTineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.onEvent("tine-link-pending", cb));
+  readonly tineLinks: NativeTineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.onEvent("tine-link-pending", cb), (call, owner) => listIntake(call, owner));
   async bindCaptureGraph() {
     const result = await this.call("capture_graph_binding");
     this.bindingGeneration = result.binding_generation;
@@ -602,9 +602,11 @@ export type Backend =
 let _backend: Backend | null = null;
 let _browserBackend: (() => Backend) | null = null;
 
+let listIntake: Parameters<typeof nativeTineLinks>[2];
 /** The shell installs the browser backend factory (published export or dev mock) once at startup. */
-export function installBackend(factory: () => Backend): void {
+export function installBackend(factory: () => Backend, list: typeof listIntake): void {
   if (_browserBackend) return;
+  listIntake = list;
   _browserBackend = factory;
   _backend = null;
 }

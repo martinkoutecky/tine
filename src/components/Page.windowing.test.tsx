@@ -7,7 +7,7 @@ import { clearResultFolds, copyIn, resultView, setFolds, type FoldView } from ".
 import { backend } from "../interface/backend";
 import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { revealOutlineBlock } from "../navigation/outlineViewport";

@@ -11,7 +11,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createMemo, createRoot, getOwner } from "solid-js";
 import { backend } from "../../interface/backend";
-import { endEdit, startEditing } from "../../editorController";
+import { endEdit, startEditing } from "../editorController";
 import { ResultsTicket } from "../queryResultsEpoch";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";

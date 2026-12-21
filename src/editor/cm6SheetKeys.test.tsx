@@ -4,7 +4,7 @@ import { Cm6BlockEditor } from "./Cm6BlockEditor";
 import { SheetCellContext } from "../sheet/context";
 import { cellOwner } from "../actions";
 import { resetCellSelectionForTests } from "../sheet/selection";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { blockRegions, initParser } from "../text/parse";

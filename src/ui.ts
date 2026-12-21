@@ -1,45 +1,34 @@
-import { msg } from "./i18n";
+import { msg, type Msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
 import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./interface/ipc.gen";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
-import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
+import { graphTransitioning, graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
-import { isMobilePlatform } from "./nativeChrome";
+import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal } from "solid-js";
-import type { PageKind } from "./types";
-import type { OwnedPluginBlockSnapshot } from "./plugins";
-import type { OwnedOccurrence } from "./references";
+import type { MovedDayNotes } from "./renameHelpers";
+import type { PageKind, RenameRefusal } from "./types";
+import { installSidebar, type ExportNode, type renamePageOnDisk, type RenameTarget } from "./document";
+import type { Span } from "./text/ast";
 import { backend, isTauri } from "./interface";
 import { pageIdentityKey } from "./pageIdentity";
-import { setFocusFullscreen } from "./actions/focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
-import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
+import { type Owner, bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
 import { fromFile as file, fromRow } from "./names";
 import { scheduleSessionSave, parseBlockPos, type PageFollower, type PageLocation, type PageTarget, mobileDrawerMode } from "./navigation/leaf";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
-import { QUERY_MACRO_NAMES } from "./text";
+import { QUERY_MACRO_NAMES, type FieldId } from "./text";
 import { pref, setPref, type PrefValue } from "./prefs";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference, type ThemePreference } from "./prefs/state";
-import { isHTMLElementNode } from "./windowRealm";
-import { sameSidebarQuery, validSidebarQuery, type SidebarQuery } from "./query";
-export type { SidebarQuery };
+import { mainWindow, isHTMLElementNode } from "./windowRealm";
 
 export { workflow, setWorkflow, applyTaskWorkflow, changeWorkflow } from "./taskWorkflow";
-
-export function timetrackingEnabled(): boolean {
-  return graphConfig().enable_timetracking;
-}
-
-export function logbookWithSecondSupport(): boolean {
-  return graphConfig().logbook_with_second_support;
-}
 
 export function changeTimetrackingEnabled(enabled: boolean) {
   changeGraphSetting("enable_timetracking", enabled, (next) => backend().setTimetrackingEnabled(next), msg("toast-save-time-tracking-failed"));
@@ -62,13 +51,6 @@ export function docModeEnterForNewBlock(): boolean {
 
 export function changeDocModeEnterForNewBlock(on: boolean) {
   changeGraphSetting("doc_mode_enter_for_new_block", on, (next) => backend().setDocModeEnterForNewBlock(next), msg("toast-save-document-enter-failed"));
-}
-
-/** Logical (Roam-like) outdenting leaves following siblings under their current
- *  parent. OG uses `:editor/logical-outdenting?` for this (`src/main/frontend/modules/outliner/core.cljs:835-852`
- *  at `6e7afa8eb`). */
-export function logicalOutdenting(): boolean {
-  return graphConfig().logical_outdenting;
 }
 
 export function changeLogicalOutdenting(on: boolean) {
@@ -371,7 +353,7 @@ export function closePageProps() {
 
 // "Copy / export as" modal — a live-preview text export of a block subtree or a
 // multi-block selection, with indent-style + remove options (mirrors OG Logseq).
-export type ExportRequest = { ids: string[] } | { nodes: import("./render/export").ExportNode[]; count: number; groupedDepth?: true };
+export type ExportRequest = { ids: string[] } | { nodes: ExportNode[]; count: number; groupedDepth?: true };
 export const [exportModal, setExportModal] = graphScopedSignal<ExportRequest>();
 /** Open the shared export modal for a selection of document block ids. */
 export function openExportModal(ids: string[]) {
@@ -379,7 +361,7 @@ export function openExportModal(ids: string[]) {
 }
 /** Open the shared export modal for a read-only forest with its visible block
  * count. With grouped depth, the page labels sit above level 1. */
-export function openExportNodesModal(nodes: import("./render/export").ExportNode[], count: number, groupedDepth?: true) {
+export function openExportNodesModal(nodes: ExportNode[], count: number, groupedDepth?: true) {
   if (nodes.length) setExportModal({ nodes, count, ...(groupedDepth && { groupedDepth }) });
 }
 export function closeExportModal() {
@@ -723,9 +705,37 @@ export interface SidebarBlock {
   blockPos?: number[];
   collapsed?: boolean;
 }
+/** The open-comment-threads review: an unsaved query the sidebar runs without a block, scoped
+ * to one page or the whole graph. It stores only the scope and the author filter; the query text
+ * is derived (`commentReviewQuery.ts`), so nothing in the graph changes. */
+export interface SidebarQuery {
+  kind: "query";
+  scope: "page" | "graph";
+  /** The page of a page-scoped review; "" for the graph. */
+  page: string;
+  pageKind: "journal" | "page";
+  /** Exact graph-relative owner of the page. Absent on the graph scope. */
+  path?: string;
+  /** Only threads written by this author (`tine.author`). Absent: every author. */
+  author?: string;
+  collapsed?: boolean;
+}
+
+const sameSidebarQuery = (a: SidebarQuery, b: SidebarQuery): boolean =>
+  a.scope === b.scope && a.page === b.page && a.pageKind === b.pageKind && a.path === b.path && a.author === b.author;
+
+/** Restore check. A kind this build does not know (written by a newer one) never reaches here:
+ * the caller drops it, so a restore never throws or renders a half-understood item. */
+function validSidebarQuery(o: Record<string, unknown>): boolean {
+  return (o.scope === "graph" || o.scope === "page") && typeof o.page === "string"
+    && (o.pageKind === "journal" || o.pageKind === "page")
+    && (o.scope === "graph" || o.page !== "")
+    && (o.author === undefined || (typeof o.author === "string" && o.author !== ""));
+}
+
 export type SidebarItem = SidebarPage | SidebarBlock | SidebarQuery;
 
-export interface HistorySidebarContext {
+interface HistorySidebarContext {
   open: boolean;
   items: SidebarItem[];
 }
@@ -836,6 +846,29 @@ function prepareRightSidebarMountedSurfaces(): boolean {
   }
 }
 
+export type DrawerSide = "left" | "right";
+export type DrawerDismissReason = "explicit" | "scrim" | "escape" | "back" | "navigation";
+
+let opener: HTMLElement | null = null;
+/** The open sidebar signals in ui.ts are the sole active-drawer source.  This
+ * module deliberately owns only transient focus restoration, never visibility. */
+function captureDrawerOpener(trigger?: HTMLElement | null) {
+  opener = trigger?.isConnected ? trigger : null;
+}
+export function takeDrawerOpener() { const value = opener; opener = null; return value; }
+function clearDrawerOpener() { opener = null; }
+export function focusMainContent() {
+  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
+  main?.focus?.();
+}
+export function restoreDrawerFocus(reason: DrawerDismissReason) {
+  const candidate = takeDrawerOpener();
+  if ((reason === "explicit" || reason === "escape") && candidate?.isConnected && !candidate.inert) {
+    candidate.focus();
+  } else {
+    focusMainContent();
+  }
+}
 export function activeDrawer(): DrawerSide | null {
   if (!mobileDrawerMode()) return null;
   if (rightSidebarOpen()) return "right";
@@ -1037,7 +1070,7 @@ export function moveRightSidebarItem(from: number, to: number) {
 /** Remove block items whose live targets were structurally deleted. Their
  * collapse preference lives on the item, so no parallel stale-state map can
  * survive the removal. */
-export function removeDeletedBlocksFromSidebar(uuids: ReadonlySet<string>) {
+function removeDeletedBlocksFromSidebar(uuids: ReadonlySet<string>) {
   if (!uuids.size) return;
   const next = rightSidebar().filter((item) => item.kind !== "block" || !uuids.has(item.uuid));
   if (next.length !== rightSidebar().length) setRightSidebar(next);
@@ -1078,6 +1111,22 @@ export async function pruneSidebarBlocks(): Promise<void> {
  *  row block to drop (works for grid + table, sort-safe). `gridId`/`col` enable a
  *  positional column delete (grid only; tables remove columns via "Remove from
  *  schema" on the header instead). */
+export interface RefOccurrence {
+  /** The block whose text contains the occurrence. */
+  host: string;
+  /** The rendered token's span in the host's raw text (UTF-8 bytes). */
+  span: Span;
+  /** "ref" for `((uuid))` / `[label](((uuid)))`, "embed" for `{{embed …}}`. */
+  kind: "ref" | "embed";
+  /** Text the occurrence must contain: the uuid of a reference, the target of an embed. */
+  target: string;
+  /** The host's whole text when the occurrence was taken from the rendered view;
+   *  the span addresses this text and no other. */
+  raw: string;
+}
+
+export type OwnedOccurrence = RefOccurrence & { owner: string | null };
+
 export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number };
 
 export type CtxTarget =
@@ -1100,7 +1149,7 @@ export type CtxTarget =
       surface: "grid" | "table" | "board";
       rowSource: "children" | "query";
       groupBy?: string | null;
-      groupFields?: readonly import("./sheet").FieldId[];
+      groupFields?: readonly FieldId[];
       schemaPage?: string;
       fields?: readonly string[];
       formulas?: readonly [string, string][];
@@ -1197,16 +1246,11 @@ export function requestBlockReferences(id: string) {
   setBlockReferencesRequest({ id, token: ++blockReferencesRequestToken });
 }
 
-export type SettingsTabId = "appearance" | "themes" | "editor" | "journals" | "files" | "backups" | "graph" | "sharing" | "plugins" | "diagnostics" | "shortcuts" | "about";
-
+import type { SettingDescriptor } from "./prefs/settingsForm";
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
-// A graph switch/restore/close is a quiescent state transition: once true, the
-// current editor has been committed and no UI interaction may create another
-// mutation until the transition either installs the new graph or aborts.
-export const [graphTransitioning, setGraphTransitioning] = createSignal(false);
-export const [settingsTabRequest, setSettingsTabRequest] = createSignal<SettingsTabId | "toolbar" | null>(null);
-export function openSettings(tab?: SettingsTabId | "toolbar") {
+export const [settingsTabRequest, setSettingsTabRequest] = createSignal<SettingDescriptor["tab"] | "toolbar" | null>(null);
+export function openSettings(tab?: SettingDescriptor["tab"] | "toolbar") {
   if (tab) setSettingsTabRequest(tab);
   setSettingsOpen(true);
 }
@@ -1254,6 +1298,26 @@ export const [audioPlayer, setAudioPlayer] =
   createSignal<{ source: import("./names").MediaSource; name: string } | null>(null);
 
 export const [switcherOpen, setSwitcherOpen] = createSignal(false);
+export interface PluginBlockSnapshot {
+  id: string;
+  raw: string;
+  parentId: string | null;
+  depth: number;
+  format?: "md" | "org";
+}
+
+/** A plugin call is owned by the graph binding, not the render epoch: a display-only
+ * repaint (rename, typography, title format) must not drop plugin work in flight. */
+interface PluginGraphOwner {
+  readonly graphRoot: string;
+  readonly generation: string;
+}
+
+export interface OwnedPluginBlockSnapshot {
+  readonly owner: PluginGraphOwner;
+  readonly block: PluginBlockSnapshot;
+}
+
 export const [switcherPluginBlock, setSwitcherPluginBlock] = createSignal<OwnedPluginBlockSnapshot | null>(null);
 // "all" = full Ctrl-K (pages/create/commands/blocks); "commands" = command
 // palette (⌘⇧P), commands only.
@@ -1309,3 +1373,39 @@ export function closePdfExport() {
 export function searchRemoveAccents(): boolean {
   return graphConfig().enable_search_remove_accents;
 }
+
+installSidebar({
+  pin(pin) {
+    for (const it of rightSidebar()) {
+      const name = it.kind === "page" ? it.name : it.page;
+      if (name) pin.add(name); // a graph-scoped review query names no page
+    }
+  },
+  capture() {
+    const snapshot = captureHistorySidebarContext();
+    return () => restoreHistorySidebarContext(snapshot);
+  },
+  deleted: (target, file) => file ? removeDeletedFileFromNavigation(target) : removeDeletedPageFromNavigation(target),
+  removeBlocks: removeDeletedBlocksFromSidebar,
+});
+
+export const [inPageFindOpen, setInPageFindOpen] = createSignal(false);
+export const [inPageFindPreservesEditorBlur, setPreserveEditorBlur] = createSignal(false);
+/** Whether typographic glyphs are drawn now, in the reading view and the editor. While Find is open they are not:
+ * its index and its highlighter both count source text, and with a glyph drawn they would name different
+ * occurrences, so Replace could write one that is not highlighted. Read it inside tracked drawing. */
+export const glyphsShown = () => typographyMode() === "render" && !inPageFindOpen();
+
+export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>, "stale"> | "cancelled" | { refused: RenameRefusal }
+  | MovedDayNotes;
+
+interface PageActions {
+  share(page: string): void;
+  switchGraph(): void;
+  requestDailyJournalTemplate(date: Date): void;
+  renameOrMergePage(from: string, to: string, target?: RenameTarget, refreshed?: (owner: Owner) => void,
+    recovered?: (outcome: "renamed" | "merged") => void): Promise<RenameOutcome>;
+  renameOutcomeMessage(outcome: RenameOutcome, from: string, to: string): Msg | null;
+}
+export let pageActions: PageActions;
+export function installPageActions(actions: PageActions) { pageActions = actions; }

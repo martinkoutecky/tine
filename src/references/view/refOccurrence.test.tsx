@@ -14,7 +14,7 @@ import { loadSingle } from "../../document/workingSet";
 import { doc } from "../../document/model";
 import { Block } from "../../render/BlockView";
 import { ContextMenu } from "../../actions/ContextMenu";
-import { endEdit, editingId } from "../../editorController";
+import { endEdit, editingId } from "../../document/editorController";
 import { installKeybindings } from "../../actions/keybindings";
 import { closeContextMenu } from "../../ui";
 import { paneRouter, resetPaneLayoutToSingle } from "../../navigation/panes";

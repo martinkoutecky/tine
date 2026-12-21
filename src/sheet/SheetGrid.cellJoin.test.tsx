@@ -10,7 +10,7 @@ import { Block } from "../render/BlockView";
 import { initParser } from "../text/parse";
 import { isDirty, resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { editingId, editingOwner } from "../editorController";
+import { editingId, editingOwner } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { resetCellSelectionForTests, setCellSel } from "./selection";
 

@@ -11,7 +11,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { current } from "../navigation";
 import { Block } from "./BlockView";

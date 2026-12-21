@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { backend } from '../../interface/backend';
-import { endEdit, startEditing } from '../../editorController';
+import { endEdit, startEditing } from '../editorController';
 import { resetStore } from '..';
 import { loadRoutedPage } from '../workingSet';
 import { bindTestHost } from './wiring.test.support';

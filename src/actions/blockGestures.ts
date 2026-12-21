@@ -13,14 +13,13 @@
  *   know the listeners. */
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
-import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf } from "../document";
+import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
 import { clearSelection, extendSelectionTo, hasSelection, selectionScope, topSelected } from "./selection";
 import { movedPastOutlinePress } from "./press";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
 import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { editingId, endEdit, startEditing } from "../editorController";
 import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
 import { isRtlContext } from "../base/dom";
 import { textareaCaretPoints } from "../base/caretGeometry";

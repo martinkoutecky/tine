@@ -3,7 +3,7 @@ import { batch } from "solid-js";
 import { backend } from "../interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
 import type { PageFollower, PageLocation, RenameTarget } from "./dayDestination";
-import { endEdit } from "../editorController";
+import { admitExit } from "./editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
 import { doc, loadedPage } from "./model";
@@ -71,7 +71,9 @@ export async function renamePageOnDisk(
   const owner = bindingOwner();
   try {
     // Delayed intents now fail pageWritable even if they started before this.
-    endEdit("graph-switch");
+    const exit = admitExit("graph-switch");
+    if (!exit) return "busy";
+    exit();
     const prepared = await unsavedPathsFor(from, to);
     if (prepared === "stale" || "unsaved" in prepared) return prepared;
     if (!owner()) return "stale";

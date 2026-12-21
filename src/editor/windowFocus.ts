@@ -1,5 +1,5 @@
 import { onCleanup, onMount } from "solid-js";
-import { editingId } from "../editorController";
+import { editingId } from "../document";
 import { documentHasFocus, listen, onEachWindow, windowOf } from "../windowRealm";
 
 /** App switches preserve a transaction; moving to another Tine window ends it.

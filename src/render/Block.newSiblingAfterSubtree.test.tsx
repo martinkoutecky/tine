@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { pageByName, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import { commandDefaults, installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";

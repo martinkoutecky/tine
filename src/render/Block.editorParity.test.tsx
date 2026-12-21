@@ -6,7 +6,7 @@ import { Editor } from "../editor/ClassicBlockEditor";
 import { backend } from "../interface/backend";
 import { blockProperty, isDirty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { commandDefaults, installKeybindings } from "../actions/keybindings";
 import { setSpellcheckEnabled, spellcheckEnabled } from "../prefs/spellcheckSettings";

@@ -57,7 +57,7 @@ it.each(["single", "all"])("binds %s to the read copy while its sibling is editi
   const { root, dispose } = mount(() => <div data-pane-id="main"><Block id="b" /><Block id="b" /></div>);
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
   try {
-    const { startEditing } = await import("./editorController");
+    const { startEditing } = await import("./document/editorController");
     const { activateInPageFindIndex, findPub } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
     const { maybeEditorIn } = await import("./tests/editorDriver");

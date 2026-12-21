@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { doc, pageByName } from "../document/model";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 

@@ -9,7 +9,7 @@ import { FloatingPortal } from "../components/FloatingPortal";
 import { placePopover } from "./popoverFit";
 import { RefBlocks } from "./RefBlocks";
 import { slots } from "./slots";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document";
 import type { BlockDto } from "../types";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { isHTMLElementNode, isNodeValue, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";

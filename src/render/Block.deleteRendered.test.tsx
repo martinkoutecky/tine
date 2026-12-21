@@ -5,7 +5,7 @@ import { PageView } from "./Page";
 import { deleteBlock, mergeWithNext, mergeWithPrev, pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";
 import { closeContextMenu } from "../ui";

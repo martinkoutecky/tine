@@ -4,9 +4,8 @@
 // a caret or an unsent reply, and a comment must never be written into something
 // invisible. Nothing here touches the graph.
 
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing, formatForBlock, node as docNode } from "../document";
 import { onNavigationNotice } from "../navigation/leaf";
-import { formatForBlock, node as docNode } from "../document";
 import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "../prefs/state";
 import { clearOnBindingInvalidated } from "../binding";
 import { threadRootOf } from "./margin";

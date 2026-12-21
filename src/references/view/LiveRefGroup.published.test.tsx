@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { testPublishedBackend } from "../../publishedBackend.methods.test.support";
 import { blockWritable, isDirty, node, resetStore } from "../../document";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { bumpGraphEpoch } from "../../graphSession";
 import { ResultsTicket } from "../../document/queryResultsEpoch";
 import { initParser } from "../../text/parse";

@@ -1,6 +1,6 @@
 import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./interface";
-import { openShareReceipt } from "./document";
+import { ShareReceipt } from "./nativeTineLinks";
 import { graphMeta } from "./graphSession";
 import { msg } from "./i18n";
 import { bindingOwner } from "./owned";
@@ -12,7 +12,7 @@ export async function ingestShares(): Promise<void> {
   const inbox = backend().tineLinks?.inbox;
   if (!inbox || !graphMeta()) return;
   const owner = bindingOwner();
-  let reveal: Parameters<typeof openShareReceipt>[0] | undefined;
+  let reveal: ShareReceipt | undefined;
   try {
     const listing = await inbox.list(owner);
     if (listing.rejected > 0 && owner()) pushToast(
@@ -30,7 +30,7 @@ export async function ingestShares(): Promise<void> {
       if (outcome.kind === "written" && outcome.reveal) reveal = outcome.receipt;
       if (outcome.message) pushToast(msg(outcome.message), outcome.kind === "written" ? "info" : "error");
     }
-    if (reveal) await openShareReceipt(reveal);
+    if (reveal) await ShareReceipt.open(reveal);
   } catch (error) {
     if (owner()) pushToast(msg("share-ingest-couldn-t-read-tine-s-share-inbox", { error: String(error) }), "error");
   }

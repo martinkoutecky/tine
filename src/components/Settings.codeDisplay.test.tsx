@@ -8,7 +8,7 @@ import { initParser } from "../text/parse";
 
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { Block } from "../render/BlockView";
 import { Settings } from "../settings/Settings";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";

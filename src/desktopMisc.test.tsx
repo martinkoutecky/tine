@@ -1,9 +1,11 @@
+import { closeSettings } from "./ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
 import * as css from "./prefs/customCss";
 import { GraphPublish } from "./references/view/GraphPublish";
-import { applyCustomCssChange, injectCustomCss } from "./graph";
+import { injectCustomCss } from "./prefs/cssEditor";
+import { applyCustomCssChange } from "./graph";
 import { loadGlobalCss, openCssEditor, setCssEditorText, flushCssEditor, retireGraphCssEditor } from "./prefs/cssEditor";
 import * as published from "./interface/publishedFlags";
 import { setToasts, toasts } from "./toasts";
@@ -22,7 +24,7 @@ it("keeps an external revision written after the durable save but before its IPC
   vi.spyOn(backend(), "getAppString").mockResolvedValue("");
   vi.spyOn(backend(), "setAppString").mockResolvedValue();
   vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "a { color: black }", revision: "base" });
-  await openCssEditor(false);
+  await openCssEditor(false, closeSettings);
   setCssEditorText("a { color: red }");
   let finishSave!: (revision: string) => void;
   vi.spyOn(backend(), "saveCssFile").mockReturnValue(new Promise(resolve => { finishSave = resolve; }));

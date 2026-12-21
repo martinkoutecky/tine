@@ -4,7 +4,7 @@ import { noteRenderedCommentCell } from "../comments";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { sheetClickOffset, sheetCellMenu } from "./interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode } from "../document";
+import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode, editingId, editingOwner, startEditing } from "../document";
 import { authoredBlockExcerpt } from "../render/block";
 import { effectiveHeadingLevel, facetsOf } from "../text";
 import { sheetConfig } from "./config";
@@ -30,7 +30,6 @@ import {
 } from "./pointerSelection";
 import { setColumnWidth } from "./mutations";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
-import { editingId, editingOwner, startEditing } from "../editorController";
 import { openSheetContextMenu } from "../ui";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";

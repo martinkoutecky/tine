@@ -7,7 +7,7 @@ import { ensurePageLoaded } from "../../document/workingSet";
 import { pageToDto } from "../../document/convert";
 import { bindTestHost, submittedPages } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { createMembershipResource, groupsContainEdit } from "../../query/resultMembership";
 import { initParser } from "../../text/parse";
 import { editorIn, editorsIn, maybeEditorIn } from "../../tests/editorDriver";

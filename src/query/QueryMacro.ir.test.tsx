@@ -39,7 +39,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { noteQueryInput, QUERY_QUIET_MS } from "./querySubscription";
 import { resetQueryTextOpenForTests } from "../prefs/navSettings";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { testPublishedBackend } from "../publishedBackend.methods.test.support";
 import { queryExportRequest, setQueryExportRequest } from "../ui";
 import { current } from "../navigation";

@@ -11,7 +11,7 @@ import {
   openDatePicker, openExportModal, openFormulaEditor, openPdfExport, pdfExportPage, queryBuilderAutoOpen,
   requestBlockReferences, setQueryBuilderAutoOpen, journalConflicts, setJournalConflicts, syncConflicts, setSyncConflicts,
 } from "./ui";
-import { renderedBlocks } from "./lazyObserve";
+import { renderedBlocks } from "./modeHooks";
 import type { SyncConflict } from "./interface/ipc.gen";
 
 // og 15a (K14a): a popup, editor or menu target mounted at the app root outlives
@@ -39,17 +39,18 @@ const CLASSIFIED: Record<string, string> = {
   "src/actions/selection.ts#selAnchor": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selFocus": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selectionView": "clearSelection, registered with clearOnBindingInvalidated, releases the scope, topology and keyboard history on reset",
-  "src/editorController.ts#editingId": "resetStore ends the edit (endEdit \"graph-switch\")",
-  "src/editorController.ts#editingOwner": "resetStore ends the edit",
-  "src/editorController.ts#editingSurface": "resetStore ends the edit",
-  "src/editorController.ts#caretTarget": "caret intent is consumed by the mounting editor, which resetStore ends",
-  "src/editorController.ts#activeSurface": "surface key, not graph content",
+  "src/document/editorController.ts#editingId": "resetStore ends the edit (endEdit \"graph-switch\")",
+  "src/document/editorController.ts#editingOwner": "resetStore ends the edit",
+  "src/document/editorController.ts#editingSurface": "resetStore ends the edit",
+  "src/document/editorController.ts#caretTarget": "caret intent is consumed by the mounting editor, which resetStore ends",
+  "src/document/editorController.ts#activeSurface": "surface key, not graph content",
   "src/pageIndex.ts#held": "read cache keyed by graph generation; resetPageIndex on switch; never written back",
   "src/pageIconBatch.ts#iconMap": "display cache, dropped on a new graph; never written back",
   "src/actions/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
   "src/navigation/panes.ts#layouts": "per-window pane layout trees keyed by window id (pane ids, split ratios), not graph content; page routes live in the routers",
   "src/navigation/panes.ts#focusedPanes": "focused pane id per window id, not graph content",
   "src/plugins/registry.ts#registryPersistenceError": "device-local registry message",
+  "src/ui.ts#settingsTabRequest": "descriptor tab or toolbar only",
   "src/ui.ts#pagePropsPanel": "carries its own captureBinding(); loadGraphPath closes it and writeOne refuses when !bindingCurrent (asyncOwnership guard)",
   "src/ui.ts#recentPages": "clearRecent() on a switch; navigation only",
   "src/ui.ts#rightSidebar": "setRightSidebar([]) on a switch; pruneSidebarBlocks on reopen",
@@ -64,7 +65,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/document/model.ts#pageRecordByName": "derived record tokens by page name; the index memo reconciles removals when resetStore replaces doc.pages on a graph switch",
   "src/document/model.ts#pageStructureRevisions": "dependency counters keyed by page name, no content; a name reused in another graph only re-runs a reader once",
   "src/actions/editorCommandBridge.ts#focusedEditorBridge": "the focused editor's command bridge; unregistered when that editor unmounts, and resetStore ends the edit",
-  "src/editorController.ts#pendingHistoryEditorRestore": "caret selection hint consumed by the mounting editor; never written back",
+  "src/document/editorController.ts#pendingHistoryEditorRestore": "caret selection hint consumed by the mounting editor; never written back",
   "src/favorites.ts#layout": "graph preference reseeded on open; its writes capture bindingOwner (writeGraphSignal)",
   "src/graphSession.ts#graphMeta": "the open graph's identity (the binding itself)",
   "src/plugins/manager.ts#installedPlugins": "device-level plugin catalog, not graph content",
@@ -153,14 +154,14 @@ export function graphContentSignals(sources: Sources = repoSources()): string[] 
 // NOT cleared by this baseline: several belong to other lane write sets.
 // Exemplar: renderedBlocks in src/lazyObserve.ts, cleared by src/binding.ts.
 const COLLECTION_RULE = "I-21: module Map/Set state must end with its graph or have an explicit bound; "
-  + "exemplar src/lazyObserve.ts renderedBlocks and src/binding.ts clearOnBindingInvalidated. "
+  + "exemplar src/modeHooks.ts renderedBlocks and src/binding.ts clearOnBindingInvalidated. "
   + "The existing collection baseline may only shrink";
 const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/document/model.ts#pageNamesByKey": "one entry per loaded page identity, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/document/model.ts#pageNamesByPath": "one entry per loaded physical owner, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/actions/selection.ts#selectionSurfaces": "one token per live rendered surface key; ownSelectionSurface's Solid cleanup deletes it on unmount, with route replacement renewing the same key; selectionSurface.test.ts pins replacement/unmount bounds; no graph payload",
   "src/document/workingSet.ts#viewportPins": "one accessor per mounted live reference row; MountedRefGroup registers on mount and its Solid cleanup removes it, so a graph switch empties it with its surfaces",
-  "src/editorController.ts#editEntryGuards": "one guard per mounted native property input; FieldCell registers on mount and its Solid cleanup removes it on commit, cancel or unmount; captureResultDraft still guards the write's binding",
+  "src/document/editorController.ts#editEntryGuards": "one guard per mounted native property input; FieldCell registers on mount and its Solid cleanup removes it on commit, cancel or unmount; captureResultDraft still guards the write's binding",
   "src/prefs/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
   "src/inputCapability.ts#watched": "one entry per media-query string asked (pointer: coarse, any-pointer: coarse); app-lifetime, no graph state",
   "src/assetCache.ts#cache": "MAX_CACHE_ENTRIES=128 / MAX_CACHE_BYTES=128MiB retained LRU, plus pending mounted reads",
@@ -258,8 +259,8 @@ const LEGACY_COLLECTIONS = new Set([
   "src/document/assetWrites.ts#pending",
   "src/document/workingSet.ts#draftPins",
   // The controller contract reserves its private token even in string inventories.
-  "src/editorController.ts#pending" + "FocusSurface",
-  "src/editorController.ts#historyEditorTargets",
+  "src/document/editorController.ts#pending" + "FocusSurface",
+  "src/document/editorController.ts#historyEditorTargets",
   "src/prefs/graphPreferences.ts#readers",
   "src/guide.ts#announcementShownForRoot",
   "src/inpageFind.ts#blockModelCache",
@@ -335,7 +336,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
 describe("graph-scoped UI state (I-20)", () => {
   it("late route, calendar, session and reference continuations retain their owners", () => {
     const route = readFileSync("src/navigation/router.ts", "utf8");
-    expect(route).toMatch(/function openPageAtBlock[\s\S]*?const current = \(\) => stillBound\(binding\)[\s\S]*?routeIntentRevision\(\) === intent/);
+    expect(route).toMatch(/function openPageAtBlock[\s\S]*?const currentGraph = graphOwner\(\);[\s\S]*?const current = \(\) => currentGraph\(\)[\s\S]*?routeIntentRevision\(\) === intent/);
     expect(route).toMatch(/const scroller = mainScroller\(\);[\s\S]*?scroller\?\.querySelector/);
     const calendar = readFileSync("src/components/CalendarJump.tsx", "utf8");
     // createGraphResource keys on graphEpoch itself (src/graphResource.ts).

@@ -8,7 +8,7 @@ import { extendFeedForScroll } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
 import { journalClock, journalTitle, localDayKey } from "../journal";
 import { graphEpoch, setGraphMeta } from "../graphSession";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import type { JournalFeedPage, PageRead } from "../types";
 
 beforeAll(initParser);

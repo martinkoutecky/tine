@@ -20,7 +20,7 @@ import { openWorkspaceWindow, workspaceWindowsSupported } from "../workspaceWind
 // (Block.tsx) resolve keys through the same merged binding table, so every
 // listed command is remappable from config.edn.
 
-import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, carryDays, showBrackets, changeShowBrackets, openPdfExport } from "../ui";
+import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, closeSettings, toggleTheme, toggleSidebar, openSettings, toggleHelpPopup, toggleRightSidebar, toggleWideMode, toggleDocumentMode, toggleFocusMode, toggleDimInactiveBlocks, carryDays, showBrackets, changeShowBrackets, openPdfExport } from "../ui";
 import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutRoot, moveActiveTabInDirection, splitPane,
@@ -43,7 +43,6 @@ import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { bindingAlternatives } from "./shortcutBindings";
 import { readingOrderPanes, type PaneDirection } from "./paneSelect";
 import { nearestPaneInDirection } from "../navigation";
-import { openInPageFind } from "../inpageFind";
 import { openGuide } from "../guide";
 import { installPlainPasteMenu } from "./plainPasteMenu";
 import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
@@ -144,7 +143,7 @@ const COMMANDS: CommandDef[] = [
   // :command/toggle-favorite (config.cljs:493), so the chord is left to the user.
   { id: "go/search-selection", binding: "", label: msg("command-go-search-selection"), scope: "global", run: () => { runCommand("go/search-selection"); }, global: true },
   { id: "guide/open", binding: "", label: msg("command-guide-open"), scope: "global", run: () => void openGuide(), global: true },
-  { id: "go/find-in-page", binding: "mod+f", label: msg("command-go-find-in-page"), scope: "global", run: openInPageFind, global: true },
+  { id: "go/find-in-page", binding: "mod+f", label: msg("command-go-find-in-page"), scope: "global", run: () => { runCommand("go/find-in-page"); }, global: true },
   // GH #274 / OG parity: `:editor/follow-link` (mod+o) and
   // `:editor/open-link-in-sidebar` (mod+shift+o) in OG's shortcut config.
   // Global rather than editor-scoped because the handler reads the focused
@@ -257,9 +256,9 @@ const COMMANDS: CommandDef[] = [
   { id: "ui/toggle-left-sidebar", binding: "t l", label: msg("command-ui-toggle-left-sidebar"), scope: "global", run: toggleSidebar },
   { id: "ui/toggle-right-sidebar", binding: "t r", label: msg("command-ui-toggle-right-sidebar"), scope: "global", run: toggleRightSidebar },
   { id: "ui/open-settings", binding: "t s", alias: "mod+,", label: msg("command-ui-open-settings"), scope: "global", run: openSettings },
-  { id: "appearance/edit-custom-css", binding: "", label: msg("command-appearance-edit-custom-css"), scope: "global", run: () => void openCssEditor(false) },
+  { id: "appearance/edit-custom-css", binding: "", label: msg("command-appearance-edit-custom-css"), scope: "global", run: () => void openCssEditor(false, closeSettings) },
   { id: "appearance/open-custom-css-default-app", binding: "", label: msg("command-appearance-open-custom-css-default-app"), scope: "global", available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(false); } },
-  { id: "appearance/edit-global-css", binding: "", label: msg("command-appearance-edit-global-css"), scope: "global", run: () => void openCssEditor(true) },
+  { id: "appearance/edit-global-css", binding: "", label: msg("command-appearance-edit-global-css"), scope: "global", run: () => void openCssEditor(true, closeSettings) },
   { id: "appearance/open-global-css-default-app", binding: "", label: msg("command-appearance-open-global-css-default-app"), scope: "global", available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(true); } },
   { id: "graph/export-html", binding: "", label: msg("command-graph-export-html"), scope: "global", run: () => openSettings("graph") },
   {

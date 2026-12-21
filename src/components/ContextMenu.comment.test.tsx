@@ -15,7 +15,7 @@ import { pageByName, resetStore, undo } from "../document";
 import { openContextMenu, closeContextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 

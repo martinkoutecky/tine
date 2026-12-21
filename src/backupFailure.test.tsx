@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
-import { installBackupFailureFeedback, setGraphTransitioning } from "./ui";
+import { installBackupFailureFeedback } from "./ui";
+import { setGraphTransitioning } from "./graphSession";
 import { toasts, setToasts } from "./toasts";
 
 const h = vi.hoisted(() => ({ listener: null as null | ((event: { payload: { bindingGeneration: number; failure: string } }) => void), stop: vi.fn() }));

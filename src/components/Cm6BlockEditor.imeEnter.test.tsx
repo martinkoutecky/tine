@@ -6,7 +6,7 @@ import { EditorView } from "@codemirror/view";
 vi.hoisted(() => Object.defineProperty(navigator, "vendor", { configurable: true, value: "Apple Computer, Inc." }));
 
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

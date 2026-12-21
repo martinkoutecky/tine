@@ -3,7 +3,8 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { AstBody } from "../render/body";
 import { DeferredStandaloneMacro } from "../render/DeferredStandaloneMacro";
-import { renderedBlocks, resetNearObserverForTests } from "../lazyObserve";
+import { resetNearObserverForTests } from "../lazyObserve";
+import { renderedBlocks } from "../modeHooks";
 import { boardGroupField, formulaReferenceNames } from "../sheet/boardColumns";
 import { stepMonth, optionsUpdater } from "./primitives";
 

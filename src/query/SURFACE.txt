@@ -36,7 +36,6 @@ QueryTextDialect
 RegistryRow
 RegistrySnapshot
 SEARCH_SYNTAX
-SidebarQuery  # why: sidebar items include query reviews; batch-crate-wfeatures-F1b
 Source
 Span
 VIEW_KINDS
@@ -100,7 +99,6 @@ replaceAt
 resultDrafts  # why: membership tracks active result editors; batch-crate-wfeatures-F1c
 resultTruncated  # why: query execution shares the truncation check; batch-query
 retainResultDraft  # why: references and sheets retain active editors; batch-crate-wfeatures-F1c
-sameSidebarQuery  # why: sidebar compares review scopes and filters; batch-crate-wfeatures-F1b
 savedDslToFriendlySearch
 searchFilter
 searchSubstringSpans
@@ -111,6 +109,5 @@ sourcePrintDialect
 taskFilter
 toggleDisabledAt
 unwrapAt
-validSidebarQuery  # why: sidebar validates restored reviews; batch-crate-wfeatures-F1b
 withoutHostBlock  # why: query execution excludes the originating block; batch-query
 wrapAt

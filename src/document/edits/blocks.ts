@@ -1,3 +1,4 @@
+import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
 import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
 import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, pageByName } from "../model";
@@ -7,18 +8,17 @@ export function revealNode(id: string): void {
   if (doc.byId[id]?.collapsed) setDoc("byId", id, "collapsed", false);
 }
 import { applyMarkerTransition } from "../../logbook";
-import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
+import { sidebar } from "../sidebar";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
-import { captureEditIntent, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
+import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
 import { depthOf, nextVisible, prevVisible, OutlineScope } from "../tree";
 import { authoredBlockId, existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
-import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../text/parse";
 import { outlineIdentityClaims, type PasteIdLookup } from "./paste";
 
@@ -78,8 +78,8 @@ export function rawToWrite(id: string, raw: string, opts?: SetRawOptions): strin
         opts?.markerBaseline ?? doc.byId[id].raw,
         raw,
         formatForBlock(id),
-        timetrackingEnabled(),
-        logbookWithSecondSupport(),
+        graphConfig().enable_timetracking,
+        graphConfig().logbook_with_second_support,
       );
 }
 
@@ -217,10 +217,9 @@ export function splitBlock(
     return false;
   }
   // With `pending` the gesture is one undo unit: one Undo restores the selected text and the single block.
-  commitOutlineChange(change, "split", [node.page], undefined, () => {
-    if (change.focus)
-      startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface, false, "enter-split");
-  }, undefined, pending && (() => pending.write()));
+  const enter = change.focus && admitEditing(change.focus.key, change.focus.editorOffset ?? 0, editingSurface, "enter-split");
+  if (change.focus && !enter) return false;
+  commitOutlineChange(change, "split", [node.page], undefined, enter ?? undefined, undefined, pending && (() => pending.write()));
 }
 
 /** Tab: make the block the last child of its previous sibling. Returns false
@@ -242,8 +241,7 @@ export function indentBlock(id: string, caretOffset: number | EditorSelection, e
     noteOutlineRefusal(change.refused, "indent");
     return change.refused === "depth_cap" ? false : undefined;
   }
-  reparentEditingBlock(change, "indent", pageName, () =>
-    startEditing(editId, caretOffset, null, editingSurface));
+  reparentEditingBlock(change, "indent", pageName, admitEditing(editId, caretOffset, editingSurface));
 }
 
 /** Whether Tab would indent `id`: the kernel's verb, its answer discarded
@@ -257,7 +255,8 @@ export function canIndentBlock(id: string): boolean {
  *  marked as a block move so the old editor's blur during the flush does not
  *  end edit mode (#519, #495). An already active move (another page) is left
  *  to its owner. */
-function reparentEditingBlock(change: OutlineChange, tag: string, pageName: string, handoff: () => void): void {
+function reparentEditingBlock(change: OutlineChange, tag: string, pageName: string, handoff?: () => void): void {
+  if (!handoff) return;
   let ownsMove = false;
   try {
     commitOutlineChange(change, tag, [pageName], undefined, undefined, (apply) => {
@@ -277,10 +276,9 @@ export function outdentBlock(id: string, caretOffset: number | EditorSelection, 
   if (!node || !blockWritable(id)) return;
   // Logical outdenting (OG `outliner/core.cljs:835-852` at `6e7afa8eb`) is a
   // setting, passed so keyboard, mobile and any future caller share the verb.
-  const change = outlineChange({ verb: "outdent", keys: [id], logical: logicalOutdenting() }, [node.page]);
+  const change = outlineChange({ verb: "outdent", keys: [id], logical: graphConfig().logical_outdenting }, [node.page]);
   if ("refused" in change) return;
-  reparentEditingBlock(change, "outdent", node.page, () =>
-    startEditing(editId, caretOffset, null, editingSurface));
+  reparentEditingBlock(change, "outdent", node.page, admitEditing(editId, caretOffset, editingSurface));
 }
 
 /** Backspace at offset 0: merge into the previous visible block (same page). */
@@ -333,10 +331,9 @@ function absorbInto(survivor: string, absorbed: string, editingSurface: string |
   }
   const transferred = change.notices.some((n) => n.kind === "id_transferred");
   const notice = prepareReferenceChangeNotice([absorbed], false, transferred);
-  commitOutlineChange(change, notice.tag, [pageName], undefined, () => {
-    if (change.focus)
-      startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface);
-  });
+  const enter = change.focus && admitEditing(change.focus.key, change.focus.editorOffset ?? 0, editingSurface);
+  if (change.focus && !enter) return false;
+  commitOutlineChange(change, notice.tag, [pageName], undefined, enter ?? undefined);
   notice.show();
   return true;
 }
@@ -433,12 +430,19 @@ export function insertEditorOutline(
   return null;
 }
 
+export function removalExit(change: OutlineChange, reason: "delete-selection" | "delete-block") {
+  const active = editingId();
+  return active && change.pages.some(page => page.deleted.includes(active)) ? admitExit(reason) : () => {};
+}
+
 /** Remove a block and its subtree (outline::delete). */
 export function deleteBlock(id: string) {
   if (!blockWritable(id)) return;
   const pageName = doc.byId[id].page;
   const change = outlineChange({ verb: "delete", keys: [id] }, [pageName]);
   if ("refused" in change) return;
+  const exit = removalExit(change, "delete-block");
+  if (!exit) return;
   const notice = prepareReferenceChangeNotice([id], true);
   const format = pageByName(pageName)?.format ?? "md";
   const removedSidebarIds = new Set<string>();
@@ -448,8 +452,8 @@ export function deleteBlock(id: string) {
     if (durable) removedSidebarIds.add(durable);
   }
   commitOutlineChange(change, notice.tag, [pageName], undefined, () => {
-    removeDeletedBlocksFromSidebar(removedSidebarIds);
-    if (editingId() === id) endEdit("delete-block");
+    sidebar?.removeBlocks(removedSidebarIds);
+    exit();
   });
   notice.show();
 }

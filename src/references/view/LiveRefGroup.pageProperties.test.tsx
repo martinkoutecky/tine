@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
 import { flushAll, insertEmptyChildBlock, isDirty, pageByName, readPageProperty, resetStore } from "../../document";
 import { backend } from "../../interface/backend";
-import { editingId } from "../../editorController";
+import { editingId } from "../../document/editorController";
 import { pagePropsPanel, closePageProps } from "../../ui";
 import type { BlockDto, PageRead } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";

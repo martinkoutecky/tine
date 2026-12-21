@@ -15,7 +15,7 @@ function productionSources(dir: string): string[] {
 const EXEMPT: Record<string, string> = {
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": "asset editor token checks binding before insertion; an import failure is always reported",
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": "native recorder must be cancelled from a stale start result; the app-wide start token guards insertion; a stop or import failure is always reported",
-  "src/debug.ts#initDebug": "one-time device debug probe has no graph or route landing",
+  "src/debug.ts#startRecorder": "one-time device debug probe has no graph or route landing",
   "src/graph.ts#loadGraphPath": "the graph transition changes its own binding; its transition lock owns publication; the open-waiting subscription lives only inside its try/finally around loadGraph",
   "src/plugins/manager.ts#uninstall": "device-local plugin removal completes in the process-wide manager across graph navigation",
   "src/plugins/registry.ts#loadVerifiedCachedRegistry": "device-local verified registry cache load has no graph or route landing",
@@ -58,7 +58,7 @@ const EXEMPT: Record<string, string> = {
 const EXEMPT_CALLS: Record<string, string[]> = {
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": ["capturePhoto"],
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": ["stopRecording", "startRecording"],
-  "src/debug.ts#initDebug": ["debugInfo"],
+  "src/debug.ts#startRecorder": ["debugInfo"],
   "src/graph.ts#loadGraphPath": ["loadGraph", "onGraphOpenWaiting", "onGraphOpenOwnerWaiting"],
   "src/plugins/manager.ts#uninstall": ["uninstallPlugin", "setAppString"],
   "src/plugins/registry.ts#loadVerifiedCachedRegistry": ["loadPluginRegistryCache"],

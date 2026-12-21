@@ -19,7 +19,7 @@ import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { setDoc, doc } from "./document/model";
-import { endEdit, startEditing } from "./editorController";
+import { endEdit, startEditing } from "./document/editorController";
 import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
 import { resetNearObserverForTests } from "./lazyObserve";
 import { installKeybindings } from "./actions/keybindings";

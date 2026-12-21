@@ -1,7 +1,7 @@
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { pluginManager } from "../plugins/manager";
 import type { PluginEffect } from "../plugins/protocol";
 import { initParser } from "../text/parse";
@@ -10,8 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
 import type { GraphMeta, PageDto } from "../types";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
-import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
-import { setGraphTransitioning } from "../ui";
+import { bumpGraphEpoch, setGraphMeta, setGraphTransitioning } from "../graphSession";
 import { Block } from "./BlockView";
 
 beforeAll(() => initParser());

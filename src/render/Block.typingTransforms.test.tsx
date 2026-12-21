@@ -5,7 +5,7 @@ import { blockProperty, node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "../text/facets";
 import { initParser } from "../text/parse";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { editorIn } from "../tests/editorDriver";

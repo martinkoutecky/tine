@@ -7,7 +7,7 @@ import type { Inline, Span } from "../text/ast";
 import type { QuotedRange } from "./slots";
 import { EmojiText } from "./emoji";
 import { typographic, typographicSegments } from "../text";
-import { glyphsShown } from "../inpageFind";
+import { glyphsShown } from "../ui";
 import { plainSpanAttrs, glyphCopyAttrs, utf8ByteToUtf16Offset } from "./spans";
 import { utf8ByteLength } from "../text/utf16Cursor";
 

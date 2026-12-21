@@ -3,13 +3,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { createMembershipResource, blocksContainEdit } from "./query/resultMembership";
-import { startEditing, endEdit } from "./editorController";
+import { startEditing, endEdit } from "./document/editorController";
 import { bumpGraphEpoch } from "./graphSession";
 import type { BlockDto } from "./types";
 
 const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, conflict: false, instance: 0, page: "Source" }));
 vi.mock("./document", async () => ({
-  ...await import("./document/queryResultsEpoch"),
+  ...await import("./document/editorController"), ...await import("./document/queryResultsEpoch"),
   node: () => ({ page: save.page }),
   pageInstanceGeneration: () => save.instance,
   isDirty: () => save.dirty, isSaving: () => save.saving,

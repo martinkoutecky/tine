@@ -10,8 +10,7 @@ import { msg } from "../i18n";
 // found, and how to read the caret out of the live editor.
 
 import { nearestLink, type NearestLink } from "./nearestLink";
-import { node as docNode, pageByName } from "../document";
-import { editingId } from "../editorController";
+import { node as docNode, pageByName, editingId } from "../document";
 import type { Format } from "../text/ast";
 import { open, openOutboundLink, focusedSurfaceOwner } from "../navigation";
 import { fromRow } from "../names";

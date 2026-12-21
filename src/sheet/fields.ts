@@ -1,3 +1,4 @@
+import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
@@ -6,7 +7,7 @@ import { visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
-import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
+import { workflow } from "../ui";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
@@ -207,8 +208,8 @@ export function writeField(id: string, field: FieldId, value: string, refuse = (
     if (target && target === nextMarker(cur, workflow())) {
       raw = cycleMarkerSmart(n.raw, workflow(), formatForBlock(id), {
         format: formatForBlock(id),
-        enabled: timetrackingEnabled(),
-        withSeconds: logbookWithSecondSupport(),
+        enabled: graphConfig().enable_timetracking,
+        withSeconds: graphConfig().logbook_with_second_support,
       }).raw;
       // cycleMarkerSmart already baked the LOGBOOK/timetracking transition in --
       // letting setRaw apply it AGAIN wrote a duplicate (never-closed) CLOCK
@@ -299,8 +300,8 @@ export function toggleStateMarkerLabel(id: string): boolean {
   if (!n) return false;
   const raw = toggleMarkerLabel(n.raw, {
     format: formatForBlock(id),
-    enabled: timetrackingEnabled(),
-    withSeconds: logbookWithSecondSupport(),
+    enabled: graphConfig().enable_timetracking,
+    withSeconds: graphConfig().logbook_with_second_support,
   });
   if (raw === null) return false;
   setRaw(id, raw, { timetracking: false });
@@ -314,8 +315,8 @@ export function cycleField(id: string, field: "state" | "priority"): boolean {
   if (field === "state") {
     const raw = cycleMarkerSmart(n.raw, workflow(), formatForBlock(id), {
       format: formatForBlock(id),
-      enabled: timetrackingEnabled(),
-      withSeconds: logbookWithSecondSupport(),
+      enabled: graphConfig().enable_timetracking,
+      withSeconds: graphConfig().logbook_with_second_support,
     }).raw;
     setRaw(id, raw, { timetracking: false });
     return true;

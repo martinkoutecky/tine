@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { paletteCommands } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./BlockView";

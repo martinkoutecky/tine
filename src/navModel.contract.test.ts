@@ -12,7 +12,7 @@ import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";
-import { endEdit } from "./editorController";
+import { endEdit } from "./document/editorController";
 import { handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
 import { handlePaneSelectKey } from "./actions/dispatch";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./actions/paneSelect";

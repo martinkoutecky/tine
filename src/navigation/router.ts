@@ -12,9 +12,8 @@ import { GUIDE_DISPLAY_PREFIX, fromFile, fromRow, highlightAssetOrName, isGuide,
 import { scheduleSessionSave as persist, sessionPersistence } from "./sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../interface";
-import { captureBinding, stillBound } from "../binding";
 import { graphOwner, readOwned } from "../owned";
-import { renderedBlocks } from "../lazyObserve";
+import { renderedBlocks } from "../modeHooks";
 import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
@@ -479,10 +478,10 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     const visit = routeVisit();
     const entry = visit.route;
     if (!sameRoute(entry, r)) return;
-    const binding = captureBinding();
+    const currentGraph = graphOwner();
     const tabId = activeId();
     // The visit, not the intent revision: an unrelated tab change must not cancel the pursuit and leave it unowned.
-    const current = () => stillBound(binding) && activeId() === tabId
+    const current = () => currentGraph() && activeId() === tabId
       && routeVisit() === visit && sameRoute(route(), r);
     const target = scrollByRoute.get(entry) ?? 0;
     const place = anchorByRoute.get(entry);
@@ -689,11 +688,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     renderedBlocks.add(liveId() ?? target.block);
     const { block: _block, ...page } = target;
     openPageTarget(page);
-    const binding = captureBinding();
+    const currentGraph = graphOwner();
     const tabId = activeId();
     const intent = routeIntentRevision();
     const openedRoute = route();
-    const current = () => stillBound(binding) && activeId() === tabId
+    const current = () => currentGraph() && activeId() === tabId
       && routeIntentRevision() === intent && sameRoute(route(), openedRoute);
     // Let the page render, then scroll + briefly highlight the target block.
     let tries = 0;

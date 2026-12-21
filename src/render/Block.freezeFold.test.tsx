@@ -5,7 +5,7 @@ import { node, resetStore, tryFreezeGraphRewrite } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { CommentSurface } from "../comments/view/CommentSurface";

@@ -19,7 +19,7 @@ import { QuickShareSettings } from "../references/settingsViews";
 import { platformKind } from "../platform";
 import { primeQuickShareGate, quickShareOffered } from "../quickShareGate";
 import { AnnotationVisibilitySettings } from "./AnnotationVisibilitySettings";
-import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAheadInEffect, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
+import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAheadInEffect, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts } from "../ui";
 import { changeJournalTitleFormat } from "../graph";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphConfig, graphMeta } from "../graphSession";
@@ -77,7 +77,7 @@ import { readOr } from "../interface";
 import { activeWindow, listen } from "../windowRealm";
 import { settingsPhoneLayout } from "../navigation/leaf";
 import { filePref, pref, setPref } from "../prefs";
-const TABS: { id: SettingsTabId; label: Msg }[] = [
+const TABS: { id: SettingDescriptor["tab"]; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
   { id: "themes", label: msg("themes-themes") },
   { id: "editor", label: msg("settings-ui-editor") },
@@ -97,7 +97,7 @@ const SETTINGS_FLASH_MS = 2000;
 export function Settings(): JSX.Element {
   const phone = settingsPhoneLayout(activeWindow());
   const [paneOpen, setPaneOpen] = createSignal(false);
-  const [tab, setTab] = createSignal<SettingsTabId>("appearance");
+  const [tab, setTab] = createSignal<SettingDescriptor["tab"]>("appearance");
   const [settingsQuery, setSettingsQuery] = createSignal("");
   // A result opens its tab with the matching Advanced section revealed, even
   // though navigation ends the search and restores the normal tab body.
@@ -427,7 +427,7 @@ function OgField(props: {
   );
 }
 
-function AdvancedSection(props: { tab: SettingsTabId; forceOpen: boolean; children: JSX.Element }): JSX.Element {
+function AdvancedSection(props: { tab: SettingDescriptor["tab"]; forceOpen: boolean; children: JSX.Element }): JSX.Element {
   const layerId = `settings-advanced-${createUniqueId()}`;
   const tab = props.tab;
   const [open, setOpen] = createSignal(pref("settingsAdvanced", tab));
@@ -750,7 +750,7 @@ function EditorTab(props: { search: string }): JSX.Element {
         setting={settings["settings-ui-logical-outdenting"]}
         hint={<><Rich message={settingHint(settings["settings-ui-logical-outdenting"])} /></>}
       >
-        <Toggle on={logicalOutdenting()} onClick={() => changeLogicalOutdenting(!logicalOutdenting())} />
+        <Toggle on={graphConfig().logical_outdenting} onClick={() => changeLogicalOutdenting(!graphConfig().logical_outdenting)} />
       </Field>
 
       <Show when={spellcheckEnabled()}>
@@ -992,7 +992,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
           <><Rich message={settingHint(settings["settings-ui-time-tracking"], { choice1: graphConfig().logbook_with_second_support ? "yes" : "no" })} /></>
         }
       >
-        <Toggle on={timetrackingEnabled()} onClick={() => changeTimetrackingEnabled(!timetrackingEnabled())} />
+        <Toggle on={graphConfig().enable_timetracking} onClick={() => changeTimetrackingEnabled(!graphConfig().enable_timetracking)} />
       </Field>
 
       <JournalTemplateField />

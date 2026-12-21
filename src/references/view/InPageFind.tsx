@@ -2,21 +2,8 @@ import { dismissTopTransient, registerTransientLayer } from "../../actions";
 import { imeOwnsKey } from "../../base/shortcutKey";
 import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
-import {
-  closeInPageFind,
-  inPageFindActiveIndex,
-  inPageFindFocusRequest,
-  inPageFindMatches,
-  inPageFindOpen,
-  inPageFindQuery,
-  inPageFindReferencePanels,
-  inPageFindPendingHosts,
-  inPageFindRetiredDays,
-  inPageFindPaneScopeId,
-  refreshInPageFindHighlights,
-  setInPageFindQuery,
-  stepInPageFind,
-} from "../../inpageFind";
+import { closeInPageFind, inPageFindActiveIndex, inPageFindFocusRequest, inPageFindMatches, inPageFindQuery, inPageFindReferencePanels, inPageFindPendingHosts, inPageFindRetiredDays, inPageFindPaneScopeId, refreshInPageFindHighlights, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
+import { inPageFindOpen } from "../../ui";
 import {
   inPageReplaceOpen,
   inPageReplaceText,

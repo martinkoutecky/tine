@@ -13,7 +13,8 @@ type C<P = Record<string, never>> = (props: P) => JSX.Element;
 export type QuotedRange = readonly [start: number, end: number, commentId: string];
 export type AuthorNeighbors = () => { readonly prev?: string; readonly next?: string; readonly head?: string; readonly after?: string; readonly results?: boolean; readonly index?: any };
 export type ListRun = { readonly head?: string; readonly after?: () => string | undefined; readonly results?: boolean; readonly index?: () => any };
-export type RefOccurrence = { host: string; span: Span; kind: "ref" | "embed"; target: string; raw: string }; export type PluginSettingValue = ManagedPlugin["settings"][string];
+import type { RefOccurrence } from "../ui";
+export type PluginSettingValue = ManagedPlugin["settings"][string];
 
 /** Feature and editor surfaces drawn inside a block or page; installed once by the shell. */
 export interface RenderSlots {

@@ -26,7 +26,7 @@ import { backend } from "../interface";
 import { admitRead, emptyPage, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, onHostPageReady, blockRef, blockPositionRef, node as docNode } from "../document";
 import { AliasGroupHeader, LinkedReferences, TaggedPages, UnlinkedReferences } from "../references";
 import { PageTypingTarget } from "../render/Page";
-import { endEditForSurface } from "../editorController";
+import { endEditForSurface } from "../document";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { documentOf, isHTMLElementNode, mainWindow } from "../windowRealm";
 import { QueryMacro } from "../query/QueryMacro";

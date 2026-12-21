@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { AstBody } from "./body";
 import { buildClipboardPayload, deleteBlock, ensurePageLoaded, pageByName, resetStore } from "../document";

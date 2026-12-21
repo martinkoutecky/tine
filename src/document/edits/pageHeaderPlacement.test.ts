@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { loadBrowserCore } from "../../interface/browserCore";
 import { installDiskHost } from "../../diskHost.test.support";
-import { endEdit, startEditing } from "../../editorController";
+import { endEdit, startEditing } from "../editorController";
 import { focusPane, focusedPaneId, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 import type { PageRead } from "../../types";
 import { beginPageHeaderEdit, ensureEmptyBlock, finishPageHeaderEdit, flushPage, loadRoutedPage,

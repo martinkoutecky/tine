@@ -3,7 +3,7 @@ import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
 import { isBlockMoving, pageByName, resetStore } from "../document";

@@ -1,6 +1,5 @@
-import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving } from "../document";
+import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
 import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
-import { captureEditIntent, startEditing, type EditorSelection } from "../editorController";
 import { commentHost } from "./hosts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";

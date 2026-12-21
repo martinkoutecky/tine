@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { resetStore, setRaw } from "../document";
 import { selectBlock } from "../actions";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";
 import { readEdnOptions } from "../render/edn";

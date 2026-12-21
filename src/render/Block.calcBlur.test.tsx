@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { calcSource } from "../text/calc";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";

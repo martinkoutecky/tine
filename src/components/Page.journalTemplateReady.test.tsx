@@ -5,7 +5,7 @@ import { backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { advanceChangeKey } from "../changeKeys";
 import { isConflicted, loadedPage, node as docNode, resetStore, setRaw } from "../document";
-import { endEdit, editingId, startEditing } from "../editorController";
+import { endEdit, editingId, startEditing } from "../document/editorController";
 import { installDailyJournalTemplate } from "../graph";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { journalClock, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";

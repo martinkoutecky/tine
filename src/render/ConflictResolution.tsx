@@ -30,8 +30,7 @@ import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncCo
 import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "../components/JournalConflictFileRow";
-import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
-import { editingId } from "../editorController";
+import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId } from "../document";
 import {
   DiffRowView,
   collectRows,

@@ -1,5 +1,4 @@
 import type { Msg } from "../../i18n";
-import type { SettingsTabId } from "../../ui";
 import type { StyleKnob, InstalledTheme } from "../themes";
 import type { MediaEditor } from "../../mediaEditors";
 import type { ManagedPlugin, RegistryTheme } from "../../interface";
@@ -9,7 +8,7 @@ import type { GalleryTheme } from "../../styles/themes";
  * unresolved until a reactive consumer renders it. Package text is verbatim. */
 export type SettingDescriptor = {
   id: string;
-  tab: SettingsTabId;
+  tab: "appearance" | "themes" | "editor" | "journals" | "files" | "backups" | "graph" | "sharing" | "plugins" | "diagnostics" | "shortcuts" | "about";
   label: string | Msg;
   description?: string | Msg;
   /** Supplemental vocabulary for the description, without name-match ranking. */

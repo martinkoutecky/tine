@@ -7,7 +7,7 @@ import { pageByName } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { createMarginSurface } from "../../src/comments/view/MarginColumn";
 import { MarginContext } from "../../src/comments/view/marginContext";
-import { startEditing, endEdit } from "../../src/editorController";
+import { startEditing, endEdit } from "../../src/document/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
 import { createTableColumnResize } from "../../src/sheet/tableColumnResize";
 import { CodeLanguage } from "../../src/render/CodeLanguage";

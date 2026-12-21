@@ -1,16 +1,16 @@
+import { graphConfig } from "../../graphSession";
 import { msg } from "../../i18n";
-import { prepareReferenceChangeNotice } from "./blocks";
+import { prepareReferenceChangeNotice, removalExit } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
 import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
-import { endEdit, editingId } from "../../editorController";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
 import { formatForBlock } from "../model";
 import { cycleMarkerSmart } from "../../text";
-import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
+import { workflow } from "../../taskWorkflow";
 import { pushToast } from "../../toasts";
 
 // Writes over a list of blocks. The block selection that usually supplies the
@@ -33,7 +33,7 @@ export function cycleTasks(selected: readonly string[]): boolean {
       // old/new-raw transition without adding per-block undo or save work.
       const format = formatForBlock(id);
       writeRaw(state, id, cycleMarkerSmart(node.raw, workflow(), format, {
-        format, enabled: timetrackingEnabled(), withSeconds: logbookWithSecondSupport(),
+        format, enabled: graphConfig().enable_timetracking, withSeconds: graphConfig().logbook_with_second_support,
       }).raw);
     }
   }));
@@ -92,11 +92,10 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   // collapses it to a single update so the cut feels instant.
   const change = outlineChange({ verb: "delete", keys: ids }, pages);
   if ("refused" in change) return null;
+  const exit = removalExit(change, "delete-selection");
+  if (!exit) return null;
   const notice = prepareReferenceChangeNotice(ids, true);
-  commitOutlineChange(change, notice.tag, pages, undefined, () => {
-    const ed = editingId();
-    if (ed && !doc.byId[ed]) endEdit("delete-selection");
-  });
+  commitOutlineChange(change, notice.tag, pages, undefined, exit);
   return notice;
 }
 

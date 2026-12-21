@@ -24,7 +24,7 @@ import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
 import { advanceResultsEpoch } from "../document/queryResultsEpoch";
 import { editorIn } from "../tests/editorDriver";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import type { BlockDto, RefGroup } from "../types";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));

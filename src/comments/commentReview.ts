@@ -6,11 +6,10 @@
  * Mounted scopes register their host and release it on unmount. */
 import { createContext, createMemo, createSignal, useContext, type Accessor } from "solid-js";
 import type { CommentIndex } from "./commentIndex";
-import { formatForBlock, node, expandAncestors, threadRootOf } from "../document";
+import { formatForBlock, node, expandAncestors, threadRootOf, editingId, endEdit } from "../document";
 import { groupCommentEntries } from "./commentGroups";
 import { focusCommentReply } from "./commentReplyFocus";
 import { revealCommentMargin } from "./commentMargin";
-import { editingId, endEdit } from "../editorController";
 import { revealOutlineBlock, scrollContainer } from "../navigation/leaf";
 import { activeDocument } from "../windowRealm";
 import { focusedPaneId } from "../navigation";

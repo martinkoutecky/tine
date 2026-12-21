@@ -6,8 +6,7 @@ import {
   MobileDrawerPanel,
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
-import { activeDrawer, rightSidebarOpen, setLeftSidebarOpen, setRightSidebarOpen, sidebarOpen } from "./ui";
-import { takeDrawerOpener } from "./mobileDrawers";
+import { activeDrawer, rightSidebarOpen, setLeftSidebarOpen, setRightSidebarOpen, sidebarOpen, takeDrawerOpener } from "./ui";
 import { mobileDrawerMode } from "./navigation/viewportClass";
 import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
 

@@ -8,7 +8,7 @@ import { backend } from "./interface";
 import { errorFamily } from "./errorFamily";
 import { ownedWhen, writeOwned } from "./owned";
 import { captureBinding, bindingCurrent, type Binding } from "./binding";
-import { editingId, editingOwner, editingSurface } from "./editorController";
+import { editingId, captureEditInstance } from "./document";
 import { graphMeta } from "./graphSession";
 import { pushToast } from "./toasts";
 
@@ -17,8 +17,7 @@ export interface AssetEditorToken {
   readonly graphRoot: string | undefined;
   readonly editor: HTMLElement;
   readonly editingBlockId: string | null;
-  readonly editingBlockOwner: string | null;
-  readonly editingBlockSurface: string | null;
+  readonly current: () => boolean;
 }
 
 export function captureAssetEditor(editor: HTMLElement): AssetEditorToken {
@@ -27,8 +26,7 @@ export function captureAssetEditor(editor: HTMLElement): AssetEditorToken {
     graphRoot: graphMeta()?.root,
     editor,
     editingBlockId: editingId(),
-    editingBlockOwner: editingOwner(),
-    editingBlockSurface: editingSurface(),
+    current: captureEditInstance(),
   };
 }
 
@@ -38,9 +36,7 @@ export function assetEditorIsCurrent(token: AssetEditorToken, editor: HTMLElemen
     && mounted
     && editor === token.editor
     && token.editor.isConnected
-    && editingId() === token.editingBlockId
-    && editingOwner() === token.editingBlockOwner
-    && editingSurface() === token.editingBlockSurface;
+    && token.current();
 }
 
 export function reportStaleAsset(): void {

@@ -5,7 +5,7 @@ import { selectBlock } from "../actions";
 import { installKeybindings } from "../actions/keybindings";
 import { bindTestHost, mailPage, submittedPages } from "../document/host/wiring.test.support";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { installBlockEditorLifecycle, mount } from "../tests/blockEditorTestkit";

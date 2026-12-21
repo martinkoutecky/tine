@@ -3,7 +3,7 @@ import { Block } from "./BlockView";
 import { blockProperty, node, pageByName } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "../text/facets";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 

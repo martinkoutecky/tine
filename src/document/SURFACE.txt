@@ -1,8 +1,10 @@
+CaretPos  # why: document owns the moved CaretPos entry; batch/unit-finish-20-shell
 ClipboardPayloadData  # why: private clipboard payload owned by document below actions; batch-unit-wactions-home
 ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
 CreatePageRefusal
 DayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 DocumentChange  # why: typed working-set, history, reset and input notice fired by the document; batch/unit-finish-19a-lower
+EditorSelection  # why: document owns the moved EditorSelection entry; batch/unit-finish-20-shell
 ExportNode  # why: moved to its owner; batch/unit-finish-19a-moves
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
@@ -17,11 +19,10 @@ RenameTarget  # why: moved with DayDestination to document/dayDestination; batch
 ResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultWriteTargetContext  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultsTicket  # why: document owns the query results generation and ticket; batch/unit-finish-20-window
-ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
 UnsavedEntry  # why: one entry of the host-authoritative unsaved-changes report (GH #540); batch-unit-pagehost3
 UnsavedReport  # why: host-authoritative unsaved-changes report with IPC-failure completeness and fallback pages (GH #540); batch-unit-pagehost3
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
-Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041
+activeSurface  # why: document owns the moved activeSurface entry; batch/unit-finish-20-shell
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
 admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
@@ -52,13 +53,18 @@ bodyScopeOf  # why: dated margin replies are messages with outline bodies (MC5/M
 buildClipboardPayload
 canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead of restating its depth rule (outline kernel twin 14); batch-outline-kernel
 cancelClipboardCutGrant  # why: cut revokes its in-memory grant on failure without document importing actions; batch-unit-wactions-home
+captureEditInstance  # why: document owns the moved captureEditInstance entry; batch/unit-finish-20-shell
+captureEditIntent  # why: document owns the moved captureEditIntent entry; batch/unit-finish-20-shell
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
+captureHistoryEditorContext  # why: document owns the moved captureHistoryEditorContext entry; batch/unit-finish-20-shell
 captureScratchPage
 captureToPage
 captureTyping  # why: document owns changed-input typing guard for foreground reads; batch/unit-finish-20-window
+caretRequest  # why: document owns the moved caretRequest entry; batch/unit-finish-20-shell
 carryUnfinished
 childIds
 clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
+clearFocusSurface  # why: document owns the moved clearFocusSurface entry; batch/unit-finish-20-shell
 clipboardWriteRevision  # why: O(1) clipboard replacement token shared by cut and sheet copy; batch-unit-wactions-home
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
@@ -82,7 +88,12 @@ demoJournalPage
 depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
 editingAddress  # why: document owns authored address lookup for the active editing block; batch/unit-finish-20-window
+editingId  # why: document owns the moved editingId entry; batch/unit-finish-20-shell
+editingOwner  # why: document owns the moved editingOwner entry; batch/unit-finish-20-shell
+editingSurface  # why: document owns the moved editingSurface entry; batch/unit-finish-20-shell
 emptyPage
+endEdit  # why: document owns the moved endEdit entry; batch/unit-finish-20-shell
+endEditForSurface  # why: document owns the moved endEditForSurface entry; batch/unit-finish-20-shell
 ensureBlockId
 ensureEmptyBlock
 ensurePageLoaded
@@ -101,6 +112,7 @@ finishPageHeaderEdit
 flushAll
 flushAllUnsettled  # why: the graph switch reads why the barrier refused, to name the stuck pages (tine#1041); batch-fix-1041
 flushPage
+focusSurfaceFor  # why: document owns the moved focusSurfaceFor entry; batch/unit-finish-20-shell
 followPageIdentity  # why: a title:: name change moves home and favorites through the rename's Rust config step (FAV-RETITLE, I-12); batch-cm-favorites
 formatForBlock
 formatForPage
@@ -118,17 +130,20 @@ insertOutlineBefore  # why: Insert block above any bullet (GH #480); batch17a
 insertOutlineChildren
 insertSiblingAfterSubtree  # why: Alt+Enter adds a block after the current block's whole subtree (GH #818); batch-og-merge-sibling-764-818
 installAliasDraftRouteHandler
+installEditEffects  # why: document owns the moved installEditEffects entry; batch/unit-finish-20-shell
 installExternalChangeUiHandler
 installHistoryRouteContextAdapter
 installPageIdentityNavigation  # why: route/tab rekey must precede exact-path working-set identity adoption; batch11e
 installRenameRefreshHandler
 installShareReveal  # why: navigation installs Android share-receipt reveal hook without document importing navigation (F3); batch/unit-finish-19a-lower
+installSidebar  # why: document owns the moved installSidebar entry; batch/unit-finish-20-shell
 isAnnotationBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 isBlockMoving
 isBlockRefUuid  # why: an unresolved ((id)) that is not a UUID is shown, never looked up (GH #589); batch20b
 isCommentId  # why: GH #891: one parsed comment discriminator for document structure and all editor surfaces; batch-fix-beta-mc-structure
 isConflicted
 isDirty
+isEditingId  # why: document owns the moved isEditingId entry; batch/unit-finish-20-shell
 isLoaded
 isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
 isSaving
@@ -162,12 +177,12 @@ moveRoots  # why: move the subtree roots the block selection supplies, with the 
 nextVisible
 nextVisibleOrExtend
 node
+noteSurfaceFocused  # why: document owns the moved noteSurfaceFocused entry; batch/unit-finish-20-shell
 noticeChangedResults  # why: moved to its owner; batch/unit-finish-19a-moves
 onBlockRawChanged  # why: outline window geometry keeps one raw-change listener per window, not one tracked computation per row (BIGLOAD-090b); batch-og-bigload-090b
 onDocumentChange  # why: features subscribe to document working-set, history, reset and input notices without document importing features; batch/unit-finish-19a-lower
 onHostPageReady  # why: a refused load retries once HostClient's pending slot says the holder is replaceable; batch-unit-pagehost3
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
-openShareReceipt  # why: reveal a completed share's block by identity (ADR 0073); batch-crate-names-R2v
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
@@ -190,6 +205,7 @@ peekClipboardPayload  # why: editors and cut inspect the document-owned private 
 persistBlockRefTarget
 pinPageNearViewport  # why: a page a live reference row shows near the viewport is not evicted, or rows evict each other for ever (GH #849); batch-fix-beta-scroll-848-849
 pinPageWhileDrafting  # why: a draft outside the block editor (sheet prop cell) pins the page its commit writes, so eviction cannot drop it (K17a); batch15a
+prepareEditEntry  # why: document owns the moved prepareEditEntry entry; batch/unit-finish-20-shell
 prevVisible
 promotePagePreamble
 propertyEditorSession  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
@@ -203,6 +219,9 @@ readSchedule
 readUnsavedReport  # why: host-authoritative unsaved-changes query for recovery panel and close prompt (GH #540); batch-unit-pagehost3
 redo
 refuseConflictedMove  # why: carry conflict preflight before mutation; batch03
+registerEditEntryGuard  # why: document owns the moved registerEditEntryGuard entry; batch/unit-finish-20-shell
+registerEditExitGuard  # why: document owns the moved registerEditExitGuard entry; batch/unit-finish-20-shell
+registerHistoryEditorTarget  # why: document owns the moved registerHistoryEditorTarget entry; batch/unit-finish-20-shell
 registerPaneRouteProvider
 registerSelectedRootsProvider  # why: eviction keeps the pages of selected blocks loaded without the document importing the selection; batch-crate-wactions-1
 rekeyPageIdentityByPath  # why: watcher and own save adopt a changed effective title by physical path; batch11e
@@ -217,6 +236,7 @@ resolveConflict  # why: one conflict resolution intent; batch03
 resolveGuideBlockRef
 resolveGuidePageDto
 resolveResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
+restoreHistoryEditorContext  # why: document owns the moved restoreHistoryEditorContext entry; batch/unit-finish-20-shell
 restoreTodayJournalInFeed
 retireFeedPages  # why: releases measured offscreen journal documents through the shared safety gate; batch-og-l10-03
 revealNode
@@ -241,9 +261,12 @@ settleBlockRef  # why: a restored position ref becomes the block's live identity
 someBlockInTrees  # why: the margin comment scan reads blocks untracked and re-runs only when the document structure moves (BIGLOAD-090b); batch-og-bigload-090b
 sourceFormatForPage  # why: result bodies, titles and breadcrumbs use one bounded source format resolver with a plain-text fallback; batch-org-rows-format
 splitBlock
+startEditing  # why: document owns the moved startEditing entry; batch/unit-finish-20-shell
 stopOwnNumberedListOnEmptyEnter
 storedFold  # why: the bullet's fold including a query's authored default, read by Block and the query arrow; batch-og-query-fold-arrow
 subscribeOwnerFlush  # why: the window answers its graph owner's flush before a CLI write (CLI slice 2); batch-cli-slice2
+takeCaretFor  # why: document owns the moved takeCaretFor entry; batch/unit-finish-20-shell
+takeHistoryEditorSelectionFor  # why: document owns the moved takeHistoryEditorSelectionFor entry; batch/unit-finish-20-shell
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
 threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
 toggleBlockProperty

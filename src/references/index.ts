@@ -1,6 +1,6 @@
 export { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
 export { blockRefCount } from "./blockRefCounts";
-export { OccurrenceHostContext, type OwnedOccurrence, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, useOccurrenceOwner } from "./refOccurrence";
+export { OccurrenceHostContext, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, useOccurrenceOwner } from "./refOccurrence";
 export { queueReferenceCommit } from "./referenceAdmission";
 export { createKeyedGroupCollapse } from "./referenceGroupCollapse";
 export { referenceKey, referenceRevision } from "./referenceKeys";
@@ -29,7 +29,8 @@ export { BlockReferences } from "./BlockReferences";
 import { registerCommands, registerMenuSection } from "../actions";
 import { msg } from "../i18n";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
-import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "./refOccurrence";
+import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText } from "./refOccurrence";
+import type { OwnedOccurrence } from "../ui";
 
 registerCommands("references", {
   "go/search-selection": searchSelectedText,

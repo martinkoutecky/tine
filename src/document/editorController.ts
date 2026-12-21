@@ -1,12 +1,9 @@
-import { revealOutlineBlock } from "./navigation/leaf";
+import { onDocumentChange } from "./changeNotice";
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
-import { ChangeKeyRegistry } from "./changeKeyRegistry";
-import { renderedBlocks } from "./lazyObserve";
-import { notifyEditingStarted } from "./modeHooks";
-import { activeWindow, isElementTag, requestFrame } from "./windowRealm";
-import { clearOnBindingInvalidated } from "./binding";
-import { recordDiagnostic } from "./debug";
-import type { EditorFocusGuard, EditorFocusMissed } from "./interface/ipc.gen";
+import { ChangeKeyRegistry } from "../changeKeyRegistry";
+import { renderedBlocks, revealEditingBlock } from "../modeHooks";
+import { clearOnBindingInvalidated } from "../binding";
+import type { EditorFocusMissed } from "../interface/ipc.gen";
 
 // Where to put the caret when a block starts editing. Either a concrete offset
 // (clicks, splits, most callers) OR a column descriptor for cross-block Up/Down
@@ -23,7 +20,7 @@ export type EditorSelection = {
 };
 export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection;
 
-export type EndEditReason =
+type EndEditReason =
   | "blur"
   | "delete-block"
   | "delete-selection"
@@ -74,13 +71,16 @@ let editIntentRevision = 0;
  * that intent targets the very same block and occurrence. */
 export function captureEditIntent(): () => boolean {
   const revision = editIntentRevision;
+  const current = captureEditInstance();
+  const focusedSurface = activeSurface();
+  return () => editIntentRevision === revision && current() && activeSurface() === focusedSurface;
+}
+
+export function captureEditInstance() {
   const id = editingId();
   const owner = editingOwner();
   const surface = editingSurface();
-  const focusedSurface = activeSurface();
-  return () => editIntentRevision === revision
-    && editingId() === id && editingOwner() === owner
-    && editingSurface() === surface && activeSurface() === focusedSurface;
+  return () => editingId() === id && editingOwner() === owner && editingSurface() === surface;
 }
 
 // Surface-aware edit focus. A block uuid can render in SEVERAL surfaces at once
@@ -111,6 +111,14 @@ export function registerEditEntryGuard(guard: () => boolean): () => void {
   editEntryGuards.add(guard);
   return () => editEntryGuards.delete(guard);
 }
+// A property guard can commit its own draft. Never apply a plan based on the old rows.
+function planStillCurrent() {
+  if (!editEntryGuards.size) return true;
+  let changed = false;
+  const stop = onDocumentChange(() => { changed = true; });
+  try { return prepareEditEntry() && !changed; } finally { stop(); }
+}
+
 export function prepareEditEntry(): boolean {
   for (const guard of editEntryGuards) if (!guard()) return false;
   return true;
@@ -126,7 +134,7 @@ export interface HistoryEditorContext {
   surface: string;
 }
 
-export interface HistoryEditorTarget {
+interface HistoryEditorTarget {
   blockId: string;
   owner: string | null;
   surface: string;
@@ -140,9 +148,6 @@ const [pendingHistoryEditorRestore, setPendingHistoryEditorRestore] =
 
 export { pendingHistoryEditorRestore };
 
-export function clearPendingHistoryEditorRestore() {
-  setPendingHistoryEditorRestore(null);
-}
 
 export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => void {
   historyEditorTargets.add(target);
@@ -209,9 +214,11 @@ export function restoreHistoryEditorContext(
   const end = Math.min(Math.max(0, context.selectionEnd), restoredTextLength);
   const start = Math.min(Math.max(0, context.selectionStart), end);
   const pending = { ...context, selectionStart: start, selectionEnd: end };
+  const reopen = requestEditing(context.blockId, start, null, context.surface, true);
+  if (!reopen) return false;
   setPendingHistoryEditorRestore(pending);
   pendingFocusSurface.set(context.blockId, context.surface);
-  startEditing(context.blockId, start, null, context.surface, true);
+  reopen();
   return true;
 }
 
@@ -254,118 +261,89 @@ export function noteSurfaceFocused(surfaceKey: string) {
   setActiveSurface(surfaceKey);
 }
 
-/** GH #939: at most one `editor_focus_missed` record per this many ms. A
- * stuck state misses on every edit request until it clears; one record per
- * episode tells the causes apart, and the bound keeps a repeating miss from
- * evicting older events out of the recorder's shared 1 MiB ring. */
-export const EDITOR_FOCUS_MISS_INTERVAL_MS = 5 * 60_000;
-let editorFocusMissAt = -Infinity;
-// Counts edit requests only: `endEdit` (e.g. a blur after a focus thief) must
-// not cancel the pending check the way it bumps `editIntentRevision`.
-let editRequest = 0;
-
-const FOCUS_TAGS = new Set<string>(["textarea", "input", "button", "select", "iframe", "a", "div", "span", "body"]);
-
-/** The block whose editor `el` is (a textarea editor or a CodeMirror one), else null. */
-function blockEditorId(el: Element | null): string | null {
-  if (isElementTag(el, "textarea") && el.classList.contains("block-editor")) {
-    return el.closest("[data-block-id]")?.getAttribute("data-block-id") ?? "";
-  }
-  return el?.getAttribute("data-cm6-editor") ?? null;
+type FocusCheck = (id: string, entry: EditorFocusMissed["entry"], guard: EditorFocusMissed["guard"],
+  targets: ReadonlySet<Pick<HistoryEditorTarget, "blockId" | "focused">>) => void;
+let checkEditorFocus: FocusCheck | undefined;
+let editingStarted: ((owner: string | null) => void) | undefined;
+export function installEditEffects(check: FocusCheck, started: NonNullable<typeof editingStarted>) {
+  checkEditorFocus = check;
+  editingStarted = started;
 }
 
-/** GH #939: one frame after an edit request, record (content-free) why no
- * editor of `id` holds focus. A newer request supersedes this check. Cost on
- * the normal path: one frame callback and one look at the focused element;
- * the mounted editors are scanned only on a miss. */
-function checkEditorFocus(id: string, entry: EditorFocusMissed["entry"], guard: EditorFocusGuard) {
-  const request = ++editRequest;
-  if (performance.now() - editorFocusMissAt < EDITOR_FOCUS_MISS_INTERVAL_MS) return;
-  const win = activeWindow();
-  const doc = win.document;
-  // Node unit tests run without a DOM, or with a stub document.
-  if (typeof doc?.hasFocus !== "function") return;
-  requestFrame(win, () => {
-    if (request !== editRequest) return;
-    const documentHasFocus = doc.hasFocus();
-    const active = doc.activeElement;
-    const activeBlock = blockEditorId(active);
-    if (guard === "none" && documentHasFocus && activeBlock === id) return;
-    let targetMounted = false;
-    let targetFocused = false;
-    for (const target of historyEditorTargets) {
-      if (target.blockId !== id) continue;
-      targetMounted = true;
-      if (target.focused?.()) targetFocused = true;
-    }
-    if (guard === "none" && documentHasFocus && targetFocused) return;
-    editorFocusMissAt = performance.now();
-    const tag = active?.localName ?? "none";
-    void recordDiagnostic("editor_focus_missed", { editorFocus: {
-      entry,
-      documentHasFocus,
-      guard,
-      targetMounted,
-      activeTag: tag === "none" || FOCUS_TAGS.has(tag) ? tag as EditorFocusMissed["activeTag"] : "other",
-      activeIsBlockEditor: activeBlock !== null,
-    } });
-  });
+export function startEditing(id: string, offset: CaretPos = 0, owner: string | null = null, surface: string | null = null,
+  preserve = false, entry: EditorFocusMissed["entry"] = "other") {
+  requestEditing(id, offset, owner, surface, preserve, entry)?.();
 }
 
-export function startEditing(
+/** Check before the synchronous document change. Apply after it, inside its original batch. */
+export function admitEditing(id: string, offset: CaretPos, surface: string | null, entry?: EditorFocusMissed["entry"]) {
+  return requestEditing(id, offset, null, surface, false, entry, planStillCurrent);
+}
+
+function requestEditing(
   id: string,
   offset: CaretPos = 0,
   owner: string | null = null,
   surface: string | null = null,
   preserveHistoryRestore = false,
   entry: EditorFocusMissed["entry"] = "other",
+  admit = prepareEditEntry,
 ) {
   // Even a refused newer request supersedes pending async navigation.
   editIntentRevision++;
   // Resolve a refused commit first, then commit a property input's draft.
-  if (!canExitEdit()) return checkEditorFocus(id, entry, "exit-guard");
-  if (!prepareEditEntry()) return checkEditorFocus(id, entry, "entry-guard");
-  checkEditorFocus(id, entry, "none");
-  revealOutlineBlock(id);
-  if (!preserveHistoryRestore) setPendingHistoryEditorRestore(null);
-  // Latch the block so that when editing ends its body renders eagerly (no
-  // deferred raw-text placeholder frame on blur). A just-created block goes
-  // straight to the editor and is never rendered through AstBody first, so without
-  // this it would briefly show its raw text on blur while the IntersectionObserver
-  // catches up. See AstBody / src/lazyObserve.ts (P1 lazy body).
-  renderedBlocks.add(id);
-  notifyEditingStarted(owner);
+  const guard = !canExitEdit() ? "exit-guard" : !admit() ? "entry-guard" : "none";
+  checkEditorFocus?.(id, entry, guard, historyEditorTargets);
+  if (guard !== "none") return;
+  return () => {
+    revealEditingBlock?.(id);
+    if (!preserveHistoryRestore) setPendingHistoryEditorRestore(null);
+    // Latch the block so that when editing ends its body renders eagerly (no
+    // deferred raw-text placeholder frame on blur). A just-created block goes
+    // straight to the editor and is never rendered through AstBody first, so without
+    // this it would briefly show its raw text on blur while the IntersectionObserver
+    // catches up. See AstBody / src/lazyObserve.ts (P1 lazy body).
+    renderedBlocks.add(id);
+    editingStarted?.(owner);
 
-  // Set the editing signals atomically. `editing()` (Block.tsx) depends on BOTH
-  // editingId AND editingOwner; without batching, an unscoped nav (owner=null) from a
-  // previously-clicked block (editingOwner non-null) leaves a one-flush intermediate
-  // window where the target's editing() is still false - so it renders its Rendered
-  // view (incl. a SCHEDULED/DEADLINE date chip) for a frame before the editor mounts.
-  // In WebKitGTK that intermediate chip-bearing state drops focus, so ArrowDown/Up into
-  // a scheduled block lost the caret. batch() collapses the setters into one flush so
-  // the target goes Rendered->Editor directly, matching the working direct-click path.
-  batch(() => {
-    setCaretTarget({ id, offset });
-    if (owner === null) {
-      // Unscoped: pin the caret to the surface that currently has it, so the new
-      // block doesn't get its focus stolen by another surface rendering the same id.
-      const s = activeSurface();
-      if (s) pendingFocusSurface.set(id, s);
-      else pendingFocusSurface.delete(id);
-    } else {
-      // Scoped to one rendered instance (a click) -> exactly one editor mounts; drop
-      // any stale stamp so it focuses immediately.
-      pendingFocusSurface.delete(id);
-    }
-    setEditingId(id);
-    setEditingOwner(owner);
-    setEditingSurface(owner === null ? surface : null);
-  });
+    // Set the editing signals atomically. `editing()` (Block.tsx) depends on BOTH
+    // editingId AND editingOwner; without batching, an unscoped nav (owner=null) from a
+    // previously-clicked block (editingOwner non-null) leaves a one-flush intermediate
+    // window where the target's editing() is still false - so it renders its Rendered
+    // view (incl. a SCHEDULED/DEADLINE date chip) for a frame before the editor mounts.
+    // In WebKitGTK that intermediate chip-bearing state drops focus, so ArrowDown/Up into
+    // a scheduled block lost the caret. batch() collapses the setters into one flush so
+    // the target goes Rendered->Editor directly, matching the working direct-click path.
+    batch(() => {
+      setCaretTarget({ id, offset });
+      if (owner === null) {
+        // Unscoped: pin the caret to the surface that currently has it, so the new
+        // block doesn't get its focus stolen by another surface rendering the same id.
+        const s = activeSurface();
+        if (s) pendingFocusSurface.set(id, s);
+        else pendingFocusSurface.delete(id);
+      } else {
+        // Scoped to one rendered instance (a click) -> exactly one editor mounts; drop
+        // any stale stamp so it focuses immediately.
+        pendingFocusSurface.delete(id);
+      }
+      setEditingId(id);
+      setEditingOwner(owner);
+      setEditingSurface(owner === null ? surface : null);
+    });
+  };
 }
 
-export function endEdit(_reason: EndEditReason) {
+export function endEdit(reason: EndEditReason) {
+  admitExit(reason)?.();
+}
+
+export function admitExit(_reason: EndEditReason) {
   editIntentRevision++;
-  if (!canExitEdit()) return;
+  return canExitEdit() ? retireEdit : undefined;
+}
+
+function retireEdit() {
   batch(() => {
     setPendingHistoryEditorRestore(null);
     setEditingId(null);

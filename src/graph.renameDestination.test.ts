@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renameDestination } from "./graph";
+import { renameDestination } from "./renameRefusal";
 
 // The three rename forms (page title, page menu, conflict-file rescue) each
 // decided `raw.trim()` plus a blank and same-name veto; this is that decision.

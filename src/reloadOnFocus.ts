@@ -27,7 +27,7 @@ import { applyGraphChangesBulk, deliverPendingChanges } from "./document";
 import { ownedWhen, readOwnedResource, type Owned } from "./owned";
 import { isPublishedExport } from "./interface";
 import { pushToast } from "./toasts";
-import { graphTransitioning } from "./ui";
+import { graphTransitioning } from "./graphSession";
 import { onAppReturn } from "./windowRealm";
 
 /** Minimum spacing between focus-driven rescans; below it, a return to the

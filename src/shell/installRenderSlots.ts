@@ -1,3 +1,4 @@
+import "./installPageActions";
 import { installRenderSlots } from "../render";
 import { BeginQuery } from "../query/BeginQuery";
 import { QueryMacro } from "../query/QueryMacro";

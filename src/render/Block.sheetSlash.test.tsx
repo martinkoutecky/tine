@@ -4,7 +4,7 @@ import { initParser } from "../text/parse";
 import { blockProperty, resetStore, undo } from "../document";
 import { type FeedPage, type Node } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 
 beforeAll(async () => {
   await initParser();

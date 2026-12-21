@@ -144,7 +144,7 @@ it("puts a failed command's text in the opt-in debug log only when debug logging
   const { backend } = await import("./interface/backend");
   await expect(backend().startupGraphPath()).rejects.toThrow("missing-graph-binding");
   expect(invoke.mock.calls.some(([cmd]) => cmd === "debug_log")).toBe(false);
-  const { initDebug } = await import("./debug");
+  const { initDebug } = await import("./shell/initDebug");
   await initDebug();
   await expect(backend().startupGraphPath()).rejects.toThrow("missing-graph-binding");
   await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("debug_log", { line: "command startup_graph_path failed: Error: missing-graph-binding" }));

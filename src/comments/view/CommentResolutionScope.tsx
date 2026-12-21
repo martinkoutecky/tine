@@ -1,11 +1,10 @@
 import { createContext, createEffect, createMemo, createSignal, Show, useContext, type JSX } from "solid-js";
-import { threadRootOf } from "../../document";
+import { threadRootOf, editingId, endEdit } from "../../document";
 import { commentMarginHidden } from "../../prefs/state";
 import { replyFocusRequest } from "../commentReplyFocus";
 import { t, msg } from "../../i18n";
 import { hasPendingReplyDraft } from "../commentMargin";
 import { pushToast } from "../../toasts";
-import { editingId, endEdit } from "../../editorController";
 import { CommentIndexContext, createCommentIndex } from "../commentIndex";
 import { CommentReviewContext, createCommentReview } from "../commentReview";
 

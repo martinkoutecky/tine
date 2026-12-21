@@ -10,7 +10,7 @@ vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (props: { children: unknown }) => props.children },
 }));
-vi.mock("./editorController", async original => ({ ...await original<typeof import("./editorController")>(), startEditing: () => {} }));
+vi.mock("./document/editorController", async original => ({ ...await original<typeof import("./document/editorController")>(), startEditing: () => {} }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string) => { h.listeners.add(name); return () => h.listeners.delete(name); },

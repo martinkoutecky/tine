@@ -8,7 +8,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "./editorController";
 import { setGraphMeta } from "../graphSession";
 import { seedSectionsPage } from "../journalSections";
 import type { GraphMeta, PageDto } from "../types";

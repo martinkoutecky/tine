@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest
 import { backend, type Backend } from "../../interface/backend";
 import { setToasts, toasts } from "../../toasts";
 import { deletePage, isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore } from "../index";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { acceptPageMoves, bindTestHost, type TestHost } from "../host/wiring.test.support";
 import type { PageDto } from "../../types";
 

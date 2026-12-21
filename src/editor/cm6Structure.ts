@@ -1,7 +1,7 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { OutlineScope, PendingEdit } from "../document";
-import { editingId, type EditorSelection as CaretSelection } from "../editorController";
+import { editingId, type EditorSelection as CaretSelection } from "../document";
 import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";

@@ -7,7 +7,7 @@ import { node, resetStore, setRaw, setCollapsed, insertEmptyChildBlock, undo } f
 import { marginNext } from "../margin";
 import type { BlockDto } from "../../types";
 import { collapseComments, createComment } from "../commentActions";
-import { startEditing, endEdit } from "../../editorController";
+import { startEditing, endEdit } from "../../document/editorController";
 import { editorIn } from "../../tests/editorDriver";
 import { installKeybindings } from "../../actions/keybindings";
 import { setDoc } from "../../document/model";

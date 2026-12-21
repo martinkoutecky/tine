@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { cellSel, selectBlock, selectedIds } from "../actions";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { initParser } from "../text/parse";

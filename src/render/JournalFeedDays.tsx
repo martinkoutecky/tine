@@ -1,9 +1,8 @@
 import { matches } from "../names";
 import { readJournalTarget } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage, editingId } from "../document";
 import { topSelected } from "../actions";
-import { editingId } from "../editorController";
 import { graphOwner } from "../owned";
 import { newIntersectionObserver, newResizeObserver, requestFrame, useOwnerWindow } from "../windowRealm";
 import { t } from "../i18n";

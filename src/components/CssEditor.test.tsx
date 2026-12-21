@@ -1,3 +1,4 @@
+import { closeSettings } from "../ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -21,7 +22,7 @@ describe("in-app stylesheet editor", () => {
     vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { if (value === null) storage.delete(key); else storage.set(key, value); });
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
     const save = vi.spyOn(backend(), "saveCssFile").mockRejectedValue(new Error("conflict"));
-    await openCssEditor(global);
+    await openCssEditor(global, closeSettings);
     setCssEditorText("recover me");
     const stop = installBackgroundFlush({ endEdit: () => {}, flushAll: flushCssEditor, closeInFlight: () => false, isHidden: () => true });
     document.dispatchEvent(new Event("freeze"));
@@ -36,16 +37,16 @@ describe("in-app stylesheet editor", () => {
     // Keep the captured recovery capsule for the simulated restart.
     storage.set(capsule![0], capsule![1]);
     read.mockResolvedValue({ text: "external", revision: "changed" });
-    await openCssEditor(global);
+    await openCssEditor(global, closeSettings);
     expect(cssEditorText()).toBe("recover me");
     await flushCssEditor();
     expect(save).toHaveBeenLastCalledWith(global, "recover me", "base");
   });
   it("a failed attempt to open the other file keeps the current editor usable", async () => {
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
-    await openCssEditor(false);
+    await openCssEditor(false, closeSettings);
     read.mockRejectedValueOnce(new Error("permission denied"));
-    await openCssEditor(true);
+    await openCssEditor(true, closeSettings);
     setCssEditorText("mine");
     const save = vi.spyOn(backend(), "saveCssFile").mockResolvedValue("next");
     expect(await flushCssEditor()).toBe(true);
@@ -58,7 +59,7 @@ describe("in-app stylesheet editor", () => {
       read.mockResolvedValue({ text: "after", revision: "next" });
       return "next";
     });
-    await openCssEditor(global);
+    await openCssEditor(global, closeSettings);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <CssEditor />, root);
@@ -75,7 +76,7 @@ describe("in-app stylesheet editor", () => {
 
   it("retains the draft and original revision when an external change conflicts", async () => {
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
-    await openCssEditor(false);
+    await openCssEditor(false, closeSettings);
     setCssEditorText("mine");
     read.mockResolvedValue({ text: "external", revision: "changed" });
     await checkCssEditorDisk(false);
@@ -95,7 +96,7 @@ describe("CSS editor action placement (D-20261018-UI2b)", () => {
     vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { if (value === null) storage.delete(key); else storage.set(key, value); });
     vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text, revision: "base" });
     const save = vi.spyOn(backend(), "saveCssFile").mockResolvedValue("next");
-    await openCssEditor(false);
+    await openCssEditor(false, closeSettings);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <CssEditor />, root);

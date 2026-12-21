@@ -1,4 +1,4 @@
-import { clearOnBindingInvalidated } from "./binding";
+import { renderedBlocks } from "./modeHooks";
 import { newIntersectionObserver, onEachWindow, windowOf } from "./windowRealm";
 import { cachedScrollContainer } from "./navigation/leaf";
 import { batch } from "solid-js";
@@ -119,16 +119,6 @@ export function trackNear(el: Element, report: (near: boolean) => void): () => v
     if (--observer.count === 0) observer.release();
   };
 }
-
-// "This block id has rendered its body at least once." A block's body is parsed
-// and rendered the first time it comes near the viewport; thereafter it stays
-// rendered (render-once-keep — see AstBody and docs/adr). So a remount — edit→blur,
-// the same block shown in a second surface, a route revisit — renders eagerly with
-// no placeholder frame and no scroll-height churn. Module-level so it is shared
-// across surfaces and survives component unmount; keyed by the stable block id.
-// Graph-scoped: a store reset drops every visited id (I-21).
-export const renderedBlocks = new Set<string>();
-clearOnBindingInvalidated(() => renderedBlocks.clear());
 
 export function resetNearObserverForTests() {
   for (const observers of nearObservers.values()) for (const byReach of observers.values()) for (const observer of byReach.values()) observer.io.disconnect();

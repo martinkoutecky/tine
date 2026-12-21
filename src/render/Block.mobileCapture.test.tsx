@@ -29,7 +29,7 @@ import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installBackgroundFlush } from "../backgroundFlush";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setGraphMeta } from "../graphSession";

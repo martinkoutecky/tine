@@ -6,8 +6,7 @@ import type { Orphan } from "../interface/ipc.gen";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
-import { graphMeta } from "../graphSession";
-import { graphTransitioning, setGraphTransitioning } from "../ui";
+import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
 
 export function RootRecoveryNotice() {

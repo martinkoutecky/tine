@@ -9,7 +9,7 @@ import { doc, setDoc, type Node as StoreNode } from "./document/model";
 import { resetStore, setPageProperty } from "./document";
 import { clearSelection, extendSelectionTo, selectBlock } from "./actions";
 import { closeContextMenu, openBlockRefContextMenu, openContextMenu, openPageContextMenu } from "./ui";
-import type { OwnedOccurrence } from "./references/refOccurrence";
+import type { OwnedOccurrence } from "./ui";
 import { activeDocument, bodyOf, createRangeIn, selectionOf } from "./windowRealm";
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

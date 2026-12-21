@@ -12,7 +12,7 @@ import { Block, SurfaceContext } from "./BlockView";
 import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { cm6EditorEnabled, initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 

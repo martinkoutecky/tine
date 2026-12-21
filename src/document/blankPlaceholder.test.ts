@@ -13,7 +13,7 @@ import { openMockGraph } from "../backends/mockGraph";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "./host/wiring.test.support";
 import { localDayKey } from "../journal";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "./editorController";
 import { appendToTodayJournal, beginPageHeaderEdit, ensureEmptyBlock, flushPage, installAliasDraftRouteHandler, loadFeed, loadRoutedPage, moveDayBlocks, pageByName, resetStore } from "./index";
 import { markDirty } from "./host/wiring";
 import { installPageContent, loadSingle } from "./workingSet";

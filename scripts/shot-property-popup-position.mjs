@@ -18,7 +18,7 @@ import "/src/styles/theme.css";
 import "/src/styles/app.css";
 import { initParser } from "/src/text/parse";
 import { loadSingle } from "/src/document/workingSet";
-import { startEditing } from "/src/editorController";
+import { startEditing } from "/src/document/editorController";
 import { Block } from "/src/render";
 await initParser();
 let dispose;

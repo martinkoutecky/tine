@@ -8,7 +8,7 @@ import { DatePicker } from "../components/DatePicker";
 import { resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { editorIn } from "../tests/editorDriver";

@@ -14,7 +14,7 @@ import { blockRunResult } from "../../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
 import { applySidebarSession, rightSidebar, setRightSidebar, type SidebarQuery } from "../../ui";
 import { openThreadsQuery, openCommentReviewInSidebar } from "../commentReviewQuery";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { maybeEditorIn } from "../../tests/editorDriver";
 import { resetNearObserverForTests } from "../../lazyObserve";
 

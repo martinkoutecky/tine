@@ -10,7 +10,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { loadBrowserCore } from "../interface/browserCore";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { initParser } from "../text/parse";
 import { blockProperty, loadFeed, pageByName, resetStore, setCollapsed, undo } from "../document";

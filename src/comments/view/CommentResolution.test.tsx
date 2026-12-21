@@ -5,7 +5,7 @@ import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, resetStore, setRaw, undo, flushPage } from "../../document";
 import { createComment, submitReply, setThreadResolved } from "../commentActions";
-import { endEdit, startEditing } from "../../editorController";
+import { endEdit, startEditing } from "../../document/editorController";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";

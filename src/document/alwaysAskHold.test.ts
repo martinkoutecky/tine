@@ -17,7 +17,7 @@ import { baseRevFor, hostHolds, resolveConflict } from "./host/wiring";
 import { moveBlocksRelative } from "./edits/moves";
 import { doc } from "./model";
 import { pageToDto, queryBlockRaw } from "./convert";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "./editorController";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import type { BlockDto, PageDto } from "../types";
 import { STALE_VERSION } from "./host/protocol";

@@ -16,7 +16,7 @@ import { loadSingle, reloadDisposition, installPageContent } from "./document/wo
 import { trailingVisibleEmptyLeaf } from "./document/tree";
 import { pageToDto } from "./document/convert";
 import { doc, setDoc } from "./document/model";
-import { editingId, startEditing, takeCaretFor } from "./editorController";
+import { editingId, startEditing, takeCaretFor } from "./document/editorController";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "./render/export/exportText";
 import { splitProps, joinProps, BUILTIN_HIDE, HIDE_ALL } from "./text/properties";
 import { setCopyStripCollapsed } from "./prefs/copySettings";

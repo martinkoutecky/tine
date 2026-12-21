@@ -5,7 +5,7 @@ import { backend } from "../../interface/backend";
 import type { RefGroup } from "../../types";
 import { resetStore } from "../../document";
 import { setDoc } from "../../document/model";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { current } from "../../navigation";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 

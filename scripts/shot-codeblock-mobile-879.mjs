@@ -67,7 +67,7 @@ try {
     const select = pos => editor.evaluate((el, pos) => { el.focus(); el.setSelectionRange(pos, pos); }, pos);
     const saved = async name => tab.evaluate(async name => {
       const doc = await import("/src/document/index.ts");
-      (await import("/src/editorController.ts")).endEdit("page-navigation");
+      (await import("/src/document/editorController.ts")).endEdit("page-navigation");
       await doc.flushPage(name);
       // The browser host acknowledges submissions in memory. Native file
       // persistence is covered by e2e-editor-context; this is the accepted DTO.
@@ -131,7 +131,7 @@ try {
       await tab.evaluate(async () => {
         const doc = await import("/src/document/index.ts");
         const route = (await import("/src/navigation/router.ts")).route();
-        (await import("/src/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], 0);
+        (await import("/src/document/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], 0);
       });
       await editor.waitFor();
       const closer = raw.lastIndexOf("```") + 3;
@@ -143,7 +143,7 @@ try {
       await select(body);
       await tab.evaluate(() => document.dispatchEvent(new Event("selectionchange")));
       evidence.presentation.push({ layout, raw, position: "body after source selection", ...await state() });
-      await tab.evaluate(async () => (await import("/src/editorController.ts")).endEdit("page-navigation"));
+      await tab.evaluate(async () => (await import("/src/document/editorController.ts")).endEdit("page-navigation"));
     }
     // Siblings stay ordinary source editors on their first direct/IME input.
     for (const raw of ["> ", "$$\n\n$$", "| a | b |\n|---|---|\n|   |   |", "```\n\n```", "```calc\n\n```"] ) {
@@ -153,7 +153,7 @@ try {
         await tab.evaluate(async ({ rawCaret }) => {
           const doc = await import("/src/document/index.ts");
           const route = (await import("/src/navigation/router.ts")).route();
-          (await import("/src/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], rawCaret);
+          (await import("/src/document/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], rawCaret);
         }, { rawCaret });
         await editor.waitFor();
         const before = await state();

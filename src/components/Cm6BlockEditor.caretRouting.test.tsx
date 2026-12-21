@@ -13,7 +13,7 @@ import { RightSidebar } from "../shell/RightSidebar";
 import { backend } from "../interface/backend";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { editingId, editingOwner, endEdit, noteSurfaceFocused, startEditing } from "../editorController";
+import { editingId, editingOwner, endEdit, noteSurfaceFocused, startEditing } from "../document/editorController";
 import { cm6EditorEnabled, setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn, editorsIn, type EditorKind } from "../tests/editorDriver";
 import { applySidebarSession } from "../ui";

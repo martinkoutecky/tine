@@ -1,13 +1,6 @@
 import { Show, createEffect, onCleanup, onMount, type JSX } from "solid-js";
-import { activeDrawer, dismissMobileDrawer, normalizeSidebarDrawers, rightSidebarOpen, sidebarOpen } from "../ui";
-import {
-  containDrawerFocus,
-  focusDrawer,
-  restoreDrawerFocus,
-  trapDrawerTab,
-  type DrawerDismissReason,
-  type DrawerSide,
-} from "../mobileDrawers";
+import { activeDrawer, dismissMobileDrawer, normalizeSidebarDrawers, rightSidebarOpen, sidebarOpen, restoreDrawerFocus, type DrawerDismissReason, type DrawerSide } from "../ui";
+import { containDrawerFocus, focusDrawer, trapDrawerTab } from "../mobileDrawers";
 import { installMainViewportLayout, mobileDrawerMode } from "../navigation/leaf";
 import { mainWindow } from "../windowRealm";
 import { rootIsRtl } from "../base/dom";

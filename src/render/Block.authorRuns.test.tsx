@@ -7,7 +7,7 @@ import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, setRaw, setCollapsed, setBlockProperty, deleteBlock, undo } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";
 import { backend } from "../interface/backend";

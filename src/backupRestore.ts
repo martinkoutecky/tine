@@ -11,9 +11,8 @@ import { backend, type BackupInfo } from "./interface";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "./owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "./document";
 import { loadGraphPath } from "./graph";
-import { graphMeta } from "./graphSession";
+import { graphMeta, setGraphTransitioning } from "./graphSession";
 import { pushToast } from "./toasts";
-import { setGraphTransitioning } from "./ui";
 
 /** Confirm and flush pending pages, then restore the selected snapshot. The
  * native restore may replace pages, journals, assets and config and can leave

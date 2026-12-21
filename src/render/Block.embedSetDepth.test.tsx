@@ -11,7 +11,7 @@ import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 

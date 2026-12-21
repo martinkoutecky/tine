@@ -2,7 +2,7 @@ import { For } from "solid-js";
 import { afterEach, expect, it } from "vitest";
 import { pageByName } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import { BlockList } from "../render/BlockList";
 import { SurfaceContext } from "../render/BlockView";

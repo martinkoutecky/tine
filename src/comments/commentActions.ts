@@ -5,8 +5,7 @@
 // undo step: no new write path.
 
 import { batch } from "solid-js";
-import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, threadRootOf, withUndoUnit, type Node } from "../document";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, threadRootOf, withUndoUnit, type Node, editingId, endEdit, startEditing } from "../document";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
 import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, stampCommentDate } from "./comments";
 import { quoteSelectorOf, COMMENT_RESOLVED_KEY, type QuoteSelector, facetsOf, splitProps, BUILTIN_HIDE } from "../text";

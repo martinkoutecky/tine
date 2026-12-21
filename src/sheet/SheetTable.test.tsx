@@ -20,7 +20,7 @@ import {
   setCellSel,
   startCellEditing,
 } from "./selection";
-import { editingId, editingOwner } from "../editorController";
+import { editingId, editingOwner } from "../document/editorController";
 import type { RefGroup } from "../types";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";

@@ -11,9 +11,9 @@ import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./histo
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
 import { ownedWhen, type Owner } from "../owned";
 import { backend } from "../interface";
-import { removeDeletedFileFromNavigation, removeDeletedPageFromNavigation, rightSidebar } from "../ui";
+import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
-import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "../editorController";
+import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
 import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
@@ -511,8 +511,7 @@ export async function deletePage(
   }
   forgetPage(name); // success — now drop it from the working set + feed
   const target = { name, pageKind: kind, ...(path ? { path } : {}) };
-  if (file) removeDeletedFileFromNavigation(target);
-  else removeDeletedPageFromNavigation(target);
+  sidebar?.deleted(target, file);
   // The delete's publication carries a precise change summary (its page, its
   // blocks, the names it linked and the mounted queries it touched; full when
   // aliases regroup), which releases those readers like any publication
@@ -578,10 +577,7 @@ function pinnedPages(includeFeed = true): Set<string> {
   for (const r of paneRouteProvider()) {
     if (r.kind === "page" && r.name) pin.add(r.name);
   }
-  for (const it of rightSidebar()) {
-    const name = it.kind === "page" ? it.name : it.page;
-    if (name) pin.add(name); // a graph-scoped review query names no page
-  }
+  sidebar?.pin(pin);
   // Input the host has not answered, a conflict, or a transfer in progress:
   // evicting the page would drop that input.
   for (const name of unsettledPages()) pin.add(name);

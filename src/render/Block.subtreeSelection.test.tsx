@@ -6,7 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { pageByName, resetStore, type OutlineScope } from "../document";
 import { selectBlock, selectedIds, selectionMarkdown } from "../actions";
 import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";

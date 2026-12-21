@@ -4,7 +4,7 @@ import { installBlockEditorLifecycle, mount, blk, page } from "./tests/blockEdit
 import { editorIn } from "./tests/editorDriver";
 import { Block } from "./render/BlockView";
 import { doc, loadedPage } from "./document/model";
-import { endEdit, editingId, startEditing } from "./editorController";
+import { endEdit, editingId, startEditing } from "./document/editorController";
 import { loadRoutedPage } from "./document/workingSet";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";

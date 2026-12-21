@@ -1,3 +1,5 @@
+import type { SettingDescriptor } from "./prefs/settingsForm";
+type SettingsTabId = SettingDescriptor["tab"];
 // UI census budget test (GA5). Counts every census surface from its source of
 // truth in code and pins each count against scripts/lib/ui-census-budget.mjs.
 // Registries are read as data (command registry, autocomplete registries); the
@@ -25,10 +27,10 @@ import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";
 import { primeQuickShareGate, resetQuickShareGateForTest } from "./quickShareGate";
 import { loadSingle } from "./document/workingSet";
-import { endEdit } from "./editorController";
+import { endEdit } from "./document/editorController";
 import {
   applySidebarSession, closeSettings, openSettings,
-  seedFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, type SettingsTabId,
+  seedFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar,
 } from "./ui";
 
 // The reference desktop build: Tauri windows are supported, so desktop-only

@@ -8,7 +8,7 @@ import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
-import { endEdit } from '../editorController';
+import { endEdit } from '../document/editorController';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
 import { closeDatePicker, datePicker } from '../ui';

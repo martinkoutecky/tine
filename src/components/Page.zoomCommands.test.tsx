@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { PageView } from "../render/Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";

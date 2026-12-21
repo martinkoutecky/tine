@@ -13,7 +13,7 @@ afterEach(() => {
 
 const token = (graphRoot: string | undefined): AssetEditorToken => ({
   binding: captureBinding(), graphRoot, editor: {} as HTMLTextAreaElement,
-  editingBlockId: null, editingBlockOwner: null, editingBlockSurface: null,
+  editingBlockId: null, current: () => true,
 });
 
 // og H1b: Rust rebinds the window before the frontend learns the new

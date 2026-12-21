@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createRoot, createComputed } from "solid-js";
-import * as controller from "./editorController";
+import * as controller from "./document/editorController";
 import {
   activeSurface,
   clearFocusSurface,
@@ -12,7 +12,7 @@ import {
   noteSurfaceFocused,
   startEditing,
   takeCaretFor,
-} from "./editorController";
+} from "./document/editorController";
 
 describe("editorController", () => {
   it.each([8, 32])("moving the editor does not revisit %i unrelated block predicates", size => {

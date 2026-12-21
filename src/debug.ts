@@ -11,7 +11,6 @@ import { msg } from "./i18n";
 
 import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./interface";
 import type { DebugInfo } from "./interface/ipc.gen";
-import { platformKind } from "./nativeChrome";
 import { ownedWhen, writeOwned } from "./owned";
 import { recordErrorToastText } from "./errorToastHistory";
 import { pushToast, pushToastUnique, recordErrorToastsWith } from "./toasts";
@@ -38,19 +37,14 @@ export function dbg(line: string): void {
  * accepted or refused the event and never rejects. A refusal (browser mock
  * without the command, recorder gone) stops further attempts for this run and
  * is noted in the opt-in debug log. O(1) plus one IPC call. */
-export function recordDiagnostic(kind: DiagnosticFrontendKind, fields?: DiagnosticFrontendFields): Promise<void> {
-  if (diagnosticsUnavailable) return Promise.resolve();
-  // A backend without the command throws synchronously; that is the same
-  // "recorder unavailable" refusal, and must not escape into pushToast.
-  let accepted: Promise<void>;
-  try { accepted = backend().diagnosticFrontendEvent(kind, fields); } catch (error) { accepted = Promise.reject(error); }
-  return writeOwned(ownedWhen(), accepted).then(
-    () => undefined,
-    () => {
-      diagnosticsUnavailable = true;
-      dbg("diagnostic event unrecorded; recorder unavailable");
-    },
-  );
+export async function recordDiagnostic(kind: DiagnosticFrontendKind, fields?: DiagnosticFrontendFields): Promise<void> {
+  if (diagnosticsUnavailable) return;
+  try {
+    await writeOwned(ownedWhen(), backend().diagnosticFrontendEvent(kind, fields));
+  } catch {
+    diagnosticsUnavailable = true;
+    dbg("diagnostic event unrecorded; recorder unavailable");
+  }
 }
 
 /** Tell the recorder whether this mobile session is live (GH #426; see
@@ -67,7 +61,7 @@ export function recordSessionActive(active: boolean): Promise<void> {
  *  heartbeat; if debug mode is on, also forward error text, log that the
  *  frontend booted, and tell the user where the log lives. Idempotent;
  *  fire-and-forget; never throws. */
-export async function initDebug(): Promise<void> {
+export async function startRecorder(platformKind: string, trace: NonNullable<Window["__tineImeTrace"]>, diagnostics: () => void): Promise<void> {
   if (initialized) return;
   initialized = true;
   // The always-on recorder takes only a fixed kind and numeric coordinates;
@@ -92,7 +86,7 @@ export async function initDebug(): Promise<void> {
   // one named callable to reach the watcher's receipt ring. No UI beyond this.
   window.__tineWatcherLatency = () => backend().watcherLatencyRecent();
   // Console-only, the same way (GH #767): the events one Enter press sends, without the typed text.
-  window.__tineImeTrace = () => import("./editor/imeTrace").then((trace) => trace.recordImeTrace());
+  window.__tineImeTrace = trace;
   let expected = performance.now() + HEARTBEAT_MS;
   window.setInterval(() => {
     const now = performance.now();
@@ -112,8 +106,7 @@ export async function initDebug(): Promise<void> {
   if (info.previousExitUnclean) {
     pushToast(msg("debug-tine-did-not-close-cleanly-last-time-a"), "warn", {
       sticky: true,
-      // ui.ts imports this module's dependents; load it only when clicked.
-      action: { label: msg("debug-diagnostics"), run: () => void import("./ui").then((ui) => ui.openSettings("diagnostics")) },
+      action: { label: msg("debug-diagnostics"), run: diagnostics },
     });
   }
   if (!info.enabled) return;

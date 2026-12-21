@@ -4,7 +4,7 @@ import {
   isAnnotationBlock, mergeWithNext, mergeWithPrev, node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
-import { startEditing, type EditorSelection } from "../editorController";
+import { startEditing, type EditorSelection } from "../document";
 import { msg } from "../i18n";
 import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
 import { pushToast } from "../toasts";

@@ -11,7 +11,7 @@ import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { doc, setDoc } from "../document/model";
 import { pageByName, resetStore } from "../document";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import type { ParsedQuery } from "./queryIr";

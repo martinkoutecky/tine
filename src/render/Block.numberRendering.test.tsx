@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { blockProperty, node, pageByName } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";

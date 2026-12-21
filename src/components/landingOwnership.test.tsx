@@ -15,7 +15,7 @@ import { doc } from "../document/model";
 import { invalidateBinding } from "../binding";
 import { setGraphMeta } from "../graphSession";
 import { initParser } from "../text/parse";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { Block } from "../render/BlockView";
 import { Settings } from "../settings/Settings";
 import type { BlockDto, PageDto } from "../types";

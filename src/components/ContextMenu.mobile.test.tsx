@@ -2,11 +2,11 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 vi.mock("../inputCapability", async (original) => ({ ...(await original<typeof import("../inputCapability")>()), touchPrimary: () => true }));
 import { ContextMenu } from "../actions/ContextMenu";
-import { closeContextMenu, openPageContextMenu } from "../ui";
+import { closeContextMenu, openPageContextMenu, inPageFindOpen } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
-import { closeInPageFind, inPageFindOpen } from "../inpageFind";
+import { closeInPageFind } from "../inpageFind";
 
 beforeAll(initParser);
 afterEach(() => { closeContextMenu(); closeInPageFind({ restoreFocus: false }); resetStore(); document.body.replaceChildren(); });

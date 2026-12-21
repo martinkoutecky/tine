@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
 import { editorIn } from "../tests/editorDriver";
-import { editingId, editingOwner, editingSurface, endEdit, startEditing } from "../editorController";
+import { editingId, editingOwner, editingSurface, endEdit, startEditing } from "../document/editorController";
 import { pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadFeed, ensurePageLoaded, appendFeed } from "../document/workingSet";

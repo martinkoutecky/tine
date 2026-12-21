@@ -2,8 +2,8 @@ import { msg } from "../i18n";
 import { FeedPage, Node, doc, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
-import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
-import { type HistoryEditorContext, captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
+import { sidebar } from "./sidebar";
+import { type HistoryEditorContext, captureHistoryEditorContext, editingId, admitExit, prepareEditEntry, restoreHistoryEditorContext } from "./editorController";
 import { unwrap } from "solid-js/store";
 import { batch, createSignal } from "solid-js";
 import { purgePageNodes } from "./convert";
@@ -106,7 +106,7 @@ export function installHistoryRouteContextAdapter(adapter: typeof historyRouteCo
 
 interface HistoryContext {
   route: HistoryRouteContext | null;
-  sidebar: HistorySidebarContext;
+  sidebar?: () => void;
   editor: HistoryEditorContext | null;
 }
 
@@ -118,7 +118,7 @@ interface HistoryContext {
 function captureHistoryContext(): HistoryContext {
   return {
     route: historyRouteContextAdapter.capture(),
-    sidebar: captureHistorySidebarContext(),
+    sidebar: sidebar?.capture(),
     editor: captureHistoryEditorContext(),
   };
 }
@@ -502,6 +502,10 @@ function replay(direction: "undo" | "redo"): boolean {
   const stack = direction === "undo" ? undoStack : redoStack;
   const i = historyIndex(stack);
   if (i < 0) return false;
+  const exit = admitExit(direction);
+  if (!exit) return false;
+  const chosen = stack[i];
+  if (chosen.context.editor && (!prepareEditEntry() || stack[i] !== chosen || historyIndex(stack) !== i)) return false;
   const entry = i === stack.length - 1 ? stack.pop()! : stack.splice(i, 1)[0];
   const stale = staleInstances(entry);
   if (stale.length) { discardStaleHistory(stale); return false; }
@@ -521,7 +525,7 @@ function replay(direction: "undo" | "redo"): boolean {
     (direction === "undo" ? redoStack : undoStack).push(inverse);
     lastUndoTag = null;
     bumpHistory();
-    endEdit(direction);
+    exit();
     restoreEntryContext(entry.context);
   } finally { replaying = false; }
   return true;
@@ -542,7 +546,7 @@ function restoreEntryContext(context: HistoryContext) {
       }
     }
     try {
-      restoreHistorySidebarContext(context.sidebar);
+      context.sidebar?.();
     } catch {
       // Sidebar restoration is best-effort; content replay has already completed.
     }

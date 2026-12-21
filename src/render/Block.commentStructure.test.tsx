@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openCommentThread } from "../tests/commentEntry";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { insertEmptyChildBlock, node, pageByName, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { persistCommentMarginHidden } from "../prefs/commentMarginPref";

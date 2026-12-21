@@ -1,16 +1,17 @@
+import { registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode } from "./document";
 import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, proveSingleSource, type BlockFindModel, type FindAnchor, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
-import { renderedBlocks } from "./lazyObserve";
+import { renderedBlocks } from "./modeHooks";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
-import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, typographyMode } from "./ui";
+import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
 import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
@@ -103,20 +104,18 @@ export function clearInPageFindRenderedTextCacheForTests() {
 }
 
 const state = createRoot(() => {
-  const [open, setOpen] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const [activeIndex, setActiveIndex] = createSignal(-1);
   const [focusRequest, setFocusRequest] = createSignal(0);
-  const [preserveEditorBlur, setPreserveEditorBlur] = createSignal(false);
   const [paneId, setPaneId] = createSignal<string | null>(null);
   const [surfaceRevision, setSurfaceRevision] = createSignal(0);
   const [scopeRevision, setScopeRevision] = createSignal(0);
   const [panelRevision, setPanelRevision] = createSignal(0);
   const pendingHosts = createPendingFindHosts(() => {
     scopeRevision();
-    return open() ? findScopes().map(scope => ({ ...scope, element: findScopeElement(scope.id) })) : [];
+    return inPageFindOpen() ? findScopes().map(scope => ({ ...scope, element: findScopeElement(scope.id) })) : [];
   });
-  const matches = createLiveMatches(() => open() ? query() : "", surfaceRevision, scopeRevision);
+  const matches = createLiveMatches(() => inPageFindOpen() ? query() : "", surfaceRevision, scopeRevision);
   const matchesByKey = createMemo(() => {
     const groups = new Map<string, { match: InPageFindMatch; matchIndex: number }[]>();
     matches().forEach((match, matchIndex) => {
@@ -129,7 +128,7 @@ const state = createRoot(() => {
   });
   const referencePanels = createMemo(() => {
     scopeRevision(); panelRevision();
-    if (!open() || !query().trim()) return [];
+    if (!inPageFindOpen() || !query().trim()) return [];
     const byKind = new Map<InPageFindReferenceKind, Set<string>>();
     for (const id of new Set(findScopes().map(scope => scope.id))) {
       for (const panel of findScopeElement(id)?.querySelectorAll<HTMLElement>(FIND_REFERENCES_SELECTOR) ?? []) {
@@ -144,11 +143,9 @@ const state = createRoot(() => {
       .filter(kind => byKind.has(kind)).map(kind => ({ kind, pages: [...byKind.get(kind)!] }));
   });
   return {
-    open, setOpen,
     query, setQuery,
     activeIndex, setActiveIndex,
     focusRequest, setFocusRequest,
-    preserveEditorBlur, setPreserveEditorBlur,
     paneId, setPaneId,
     surfaceRevision, setSurfaceRevision,
     scopeRevision, setScopeRevision,
@@ -263,11 +260,6 @@ let overlayRoot: HTMLDivElement | null = null;
 let surfaceObserver: MutationObserver | null = null;
 let surfaceObserverFrame: (() => void) | undefined;
 
-export const inPageFindOpen = state.open;
-/** Whether typographic glyphs are drawn now, in the reading view and the editor. While Find is open they are not:
- * its index and its highlighter both count source text, and with a glyph drawn they would name different
- * occurrences, so Replace could write one that is not highlighted. Read it inside tracked drawing. */
-export const glyphsShown = () => typographyMode() === "render" && !state.open();
 export const inPageFindQuery = state.query;
 export const inPageFindActiveIndex = state.activeIndex;
 export const inPageFindFocusRequest = state.focusRequest;
@@ -291,10 +283,6 @@ export type InPageFindReferenceKind = "linked" | "unlinked" | "block";
  * mounts or unmounts, never when a group's rows change. */
 export function inPageFindReferencePanels(): { kind: InPageFindReferenceKind; pages: string[] }[] {
   return state.referencePanels();
-}
-
-export function inPageFindPreservesEditorBlur(): boolean {
-  return state.preserveEditorBlur();
 }
 
 /** Non-overlapping original UTF-16 ranges using the caller's graph fold policy.
@@ -396,7 +384,7 @@ export function inPageFindPaneScopeId(): string {
 /** The pane find was opened in, or null if Find or that pane has closed. */
 export function inPageFindOpenPaneId(): string | null {
   const id = state.paneId();
-  return state.open() && id && layoutPaneIds().includes(id) ? id : null;
+  return inPageFindOpen() && id && layoutPaneIds().includes(id) ? id : null;
 }
 
 /** Visible layout order, then mounted sidebar stack order;
@@ -440,8 +428,8 @@ export function openInPageFind() {
   if (typeof document !== "undefined") restoreFocusEl = activeElement() as HTMLElement | null;
   batch(() => {
     state.setPaneId(notesPaneId(focusedPaneId()));
-    state.setPreserveEditorBlur(true);
-    state.setOpen(true);
+    setPreserveEditorBlur(true);
+    setInPageFindOpen(true);
     if (seed) state.setQuery(seed);
     state.setFocusRequest((n) => n + 1);
   });
@@ -455,21 +443,21 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   const target = restoreFocusEl;
   restoreFocusEl = null;
   batch(() => {
-    state.setOpen(false);
+    setInPageFindOpen(false);
     state.setActiveIndex(-1);
     state.setPaneId(null);
   });
   clearInPageFindHighlights();
   disconnectFindSurfaceObserver();
   if (!restoreFocus) {
-    state.setPreserveEditorBlur(false);
+    setPreserveEditorBlur(false);
     return;
   }
   queueMicrotask(() => {
     const fallback = activeDocument().querySelector(".block-editor") as HTMLElement | null;
     const el = target?.isConnected ? target : fallback;
     el?.focus?.({ preventScroll: true });
-    state.setPreserveEditorBlur(false);
+    setPreserveEditorBlur(false);
   });
 }
 
@@ -508,7 +496,7 @@ export function activateInPageFindIndex(index: number, matches = inPageFindMatch
   const tabId = paneRouter(paneId).activeId();
   const route = paneRouter(paneId).route();
   void revealInPageFindMatch(matches[next]).then(() => {
-    if (token === revealToken && state.open() && stillBound(binding)
+    if (token === revealToken && inPageFindOpen() && stillBound(binding)
       && currentFindPaneId() === paneId && paneRouter(paneId).activeId() === tabId
       && sameRoute(paneRouter(paneId).route(), route))
       refreshInPageFindHighlights();
@@ -599,7 +587,7 @@ function disconnectFindSurfaceObserver() {
 
 function observeCurrentFindSurfaces() {
   disconnectFindSurfaceObserver();
-  if (!state.open() || typeof MutationObserver === "undefined") return;
+  if (!inPageFindOpen() || typeof MutationObserver === "undefined") return;
   // The body of the window that holds the find pane (OG-MULTIWINDOW P1).
   const win = findWindow();
   const pane = win.document.body;
@@ -667,7 +655,7 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
   const paneId = scopeId.startsWith("sidebar:") ? currentFindPaneId() : scopeId;
   const tabId = paneRouter(paneId).activeId();
   const route = paneRouter(paneId).route();
-  const current = () => state.open() && token === revealToken && stillBound(binding)
+  const current = () => inPageFindOpen() && token === revealToken && stillBound(binding)
     && !!findScopeElement(scopeId) && paneRouter(paneId).activeId() === tabId
     && sameRoute(paneRouter(paneId).route(), route);
   const node = !match.surfaceId && docNode(match.blockId);
@@ -850,7 +838,7 @@ function resetCssHighlights() {
 
 function startPaint() {
   const query = state.query().trim();
-  if (!state.open() || typeof document === "undefined" || !query) { clearInPageFindHighlights(); return null; }
+  if (!inPageFindOpen() || typeof document === "undefined" || !query) { clearInPageFindHighlights(); return null; }
   const token = ++highlightToken, intent = revealToken, active = occurrenceNow();
   findCountsForTests.paints++;
   queryAllWindowsAll(".inpage-find-active-block").forEach((el) => el.classList.remove("inpage-find-active-block"));
@@ -896,7 +884,7 @@ export async function refreshInPageFindHighlights() {
   const job = startPaint();
   if (!job) return;
   const binding = captureBinding(), tabId = paneRouter(job.paneId).activeId(), route = paneRouter(job.paneId).route();
-  const current = () => job.token === highlightToken && state.open() && stillBound(binding)
+  const current = () => job.token === highlightToken && inPageFindOpen() && stillBound(binding)
     && currentFindPaneId() === job.paneId && paneRouter(job.paneId).activeId() === tabId && sameRoute(paneRouter(job.paneId).route(), route);
   for (let i = 0; i < job.count; i++) {
     if (i > 0 && i % HIGHLIGHT_BLOCK_CHUNK_SIZE === 0) await animationFrame();
@@ -905,3 +893,5 @@ export async function refreshInPageFindHighlights() {
   }
   if (current()) job.finish();
 }
+
+registerCommands("find", { "go/find-in-page": openInPageFind });

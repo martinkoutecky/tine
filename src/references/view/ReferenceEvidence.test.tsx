@@ -1,10 +1,10 @@
 import { fromRow } from "../../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../../document/editorController";
 import { current } from "../../navigation";
 import { resetPaneLayoutToSingle } from "../../navigation/panes";
 
-vi.mock("../../editorController", async (original) => ({ ...(await original<object>()), startEditing: vi.fn() }));
+vi.mock("../../document/editorController", async (original) => ({ ...(await original<object>()), startEditing: vi.fn() }));
 vi.mock("../../document", async (original) => ({
   ...(await original<object>()),
   resolveBlockRef: vi.fn(() => "runtime-1"),

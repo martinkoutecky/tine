@@ -26,7 +26,7 @@ export function editorCommit(e: {
   const { id, binding, format } = e;
   let rawBeforeCommit = binding.shownNode.raw;
   const baseline = editorMarkerBaseline(rawBeforeCommit, format());
-  const recovery = editorCommitRecovery(e.element, binding.current, e.buffer);
+  const recovery = editorCommitRecovery(id, e.element, binding.current, e.buffer);
   const writable = () => binding.writable() && blockWritable(id);
   const stage = (text: string): PendingEdit => {
     const raw = binding.node().raw;

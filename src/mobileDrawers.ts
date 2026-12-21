@@ -1,29 +1,7 @@
 import { topTransientLayer } from "./actions/transientLayers";
+import type { DrawerSide } from "./ui";
 import { isNodeValue, mainWindow } from "./windowRealm";
 
-export type DrawerSide = "left" | "right";
-export type DrawerDismissReason = "explicit" | "scrim" | "escape" | "back" | "navigation";
-
-let opener: HTMLElement | null = null;
-/** The open sidebar signals in ui.ts are the sole active-drawer source.  This
- * module deliberately owns only transient focus restoration, never visibility. */
-export function captureDrawerOpener(trigger?: HTMLElement | null) {
-  opener = trigger?.isConnected ? trigger : null;
-}
-export function takeDrawerOpener() { const value = opener; opener = null; return value; }
-export function clearDrawerOpener() { opener = null; }
-export function focusMainContent() {
-  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
-  main?.focus?.();
-}
-export function restoreDrawerFocus(reason: DrawerDismissReason) {
-  const candidate = takeDrawerOpener();
-  if ((reason === "explicit" || reason === "escape") && candidate?.isConnected && !candidate.inert) {
-    candidate.focus();
-  } else {
-    focusMainContent();
-  }
-}
 export function drawerFocusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
     .filter((el) => {

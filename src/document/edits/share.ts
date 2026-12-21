@@ -2,7 +2,9 @@ import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
 import { graphMeta } from "../../graphSession";
-import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../interface/ipc.gen";
+import { ShareReceipt, type ShareInboxListing } from "../../nativeTineLinks";
+type ShareAppend = Awaited<ReturnType<ShareInboxListing["appendToDay"]>>;
+import type { ShareContent, ShareRecovery } from "../../interface/ipc.gen";
 import { journalClock, journalTitle } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
@@ -21,45 +23,14 @@ interface ShareRecoveryStore {
   commit(id: string): Promise<void>;
 }
 
-type ShareAppend =
-  | { kind: "written"; message: "share-ingest-captured"; receipt: ShareReceipt; reveal: boolean }
-  | { kind: "pending"; message: "share-ingest-shared-item-retry" | null }
-  | { kind: "refused"; message: null };
-
 let shareReveal: ((day: DayDestination, block: string) => void) | null = null;
 /** Navigation installs the Android share-receipt reveal handler (F3). */
 export function installShareReveal(handler: (day: DayDestination, block: string) => void): void { shareReveal = handler; }
 
-class ShareReceipt {
-  #ids: readonly string[];
-  #reveal?: { day: DayDestination; owner: WriteOwner };
-
-  constructor(ids: readonly string[], reveal?: { day: DayDestination; owner: WriteOwner }) {
-    this.#ids = ids;
-    this.#reveal = reveal;
-  }
-
-  static async open(receipt: ShareReceipt): Promise<void> {
-    const block = receipt.#ids[0];
-    const reveal = receipt.#reveal;
-    if (!block || !reveal || !reveal.owner()) return;
-    shareReveal?.(reveal.day, block);
-  }
-}
-
-/** Reveal the inserted block by identity while the receipt's graph is bound. */
-export function openShareReceipt(receipt: ShareReceipt): Promise<void> {
-  return ShareReceipt.open(receipt);
-}
-
 function shareWritten(ids: readonly string[] = [], reveal?: { day: DayDestination; owner: WriteOwner }): ShareAppend {
-  return { kind: "written", message: "share-ingest-captured", receipt: new ShareReceipt(ids, reveal), reveal: !!reveal };
-}
-
-export interface ShareInboxListing {
-  items: ShareIntakeItem[];
-  rejected: number;
-  appendToDay(ordinal: number | null, id: string, content: ShareContent): Promise<ShareAppend>;
+  const block = ids[0];
+  const receipt = new ShareReceipt(() => { if (block && reveal?.owner()) shareReveal?.(reveal.day, block); });
+  return { kind: "written", message: "share-ingest-captured", receipt, reveal: !!reveal };
 }
 
 /** Project one native listing to intake. Recovery lives for that pass, keyed

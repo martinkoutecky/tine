@@ -6,7 +6,7 @@ import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "../actio
 import { initParser } from "../text/parse";
 import { blockProperty, pageByName, readPageProperty, resetStore, setPageProperty } from "../document";
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { type Node as StoreNode } from "../document/model";
 import type { RenameReport } from "../interface/ipc.gen";
 import { doc, setDoc } from "../document/model";

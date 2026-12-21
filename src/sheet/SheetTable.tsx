@@ -8,12 +8,11 @@ import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, noticeChangedResults } from "../document";
+import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, noticeChangedResults, editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../document";
 import { facetsOf, BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
 import { captureResultDraft, resultWriteTarget } from "../query/queryResultIdentity";
-import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext } from "./context";
 import {
   handleCellSelectionKey,

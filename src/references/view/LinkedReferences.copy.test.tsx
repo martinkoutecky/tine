@@ -7,7 +7,7 @@ import * as cut from "../../actions/cut";
 import { deleteBlock, node, resetStore } from "../../document";
 import { blankOutlineSelection, extendSelectionTo, selectedIds, topSelected } from "../../actions";
 import { setDoc } from "../../document/model";
-import { endEdit } from "../../editorController";
+import { endEdit } from "../../document/editorController";
 import { setGraphMeta } from "../../graphSession";
 import { installKeybindings } from "../../actions/keybindings";
 import { resetNearObserverForTests } from "../../lazyObserve";

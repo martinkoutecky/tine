@@ -14,19 +14,10 @@ import {
   type PluginPlatform,
   type PluginSlashCommandContribution,
 } from "./manifest";
-import {
-  PLUGIN_PROTOCOL_VERSION,
-  type PluginBlockSnapshot,
-  type PluginEffect,
-  type PluginEvent,
-} from "./protocol";
+import { PLUGIN_PROTOCOL_VERSION, type PluginEffect, type PluginEvent } from "./protocol";
+import { type PluginBlockSnapshot, type OwnedPluginBlockSnapshot } from "../ui";
 import { PluginRuntime } from "./runtime";
-import {
-  capturePluginGraphOwner,
-  isPluginGraphOwnerCurrent,
-  type OwnedPluginBlockSnapshot,
-  type PluginGraphOwner,
-} from "./ownership";
+import { capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";
 import {
   defaultPluginSettings,
   parsePluginSettingsBlob,
@@ -56,11 +47,11 @@ type ActivePlugin = {
 type InvocationAuthority = {
   plugin: ActivePlugin;
   phase: "active" | "starting";
-  graphOwner?: PluginGraphOwner;
+  graphOwner?: OwnedPluginBlockSnapshot["owner"];
 };
 
 export interface OwnedPluginBlockList {
-  owner: PluginGraphOwner;
+  owner: OwnedPluginBlockSnapshot["owner"];
   blocks: PluginBlockSnapshot[];
 }
 

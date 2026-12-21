@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { editingId, startEditing, endEdit } from "../editorController";
+import { editingId, startEditing, endEdit } from "../document/editorController";
 import { resetStore } from "../document";
 import { cellSel, cellIsSelected, cellIsInRange, cellIsInLegacyRange, hasSelection, isSelected, selectBlock, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";

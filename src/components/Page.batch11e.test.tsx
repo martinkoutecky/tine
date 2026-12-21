@@ -7,7 +7,7 @@ import { initParser } from "../text/parse";
 import { feedNames, pageByName, resetStore, setRaw, setPageProperty, flushPage, isDirty } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode, doc, setDoc } from "../document/model";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { journalTitle } from "../journal";
 import type { GraphMeta, JournalFeedPage, PageDto, PageRead } from "../types";
 import { PageView, reloadJournalsFeedFromStart } from "../render/Page";

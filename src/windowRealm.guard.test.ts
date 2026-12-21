@@ -97,6 +97,8 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.activeElement":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
+  "src/ui.ts mainWindow.document.querySelector":
+    "Mobile drawer focus restoration targets the main window's sidebar controls; workspace windows are desktop-only and have no sidebars.",
   "src/navigation/outlineViewport.ts mainWindow.addEventListener":
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
   "src/pdf/print.ts mainWindow.document.querySelectorAll":

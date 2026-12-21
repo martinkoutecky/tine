@@ -1,6 +1,5 @@
 import { clipboardEventFlavors } from "./clipboardFlavors";
-import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit, pasteAsLinkEdit } from "../document";
-import { startEditing } from "../editorController";
+import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit, pasteAsLinkEdit, startEditing } from "../document";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";

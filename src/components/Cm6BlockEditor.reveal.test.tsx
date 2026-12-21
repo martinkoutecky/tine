@@ -6,7 +6,7 @@ import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 import { cm6PreviewCases } from "../tests/cm6PreviewCases";
 

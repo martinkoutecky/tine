@@ -5,7 +5,7 @@ import { node, resetStore } from "../document";
 import { ensurePageLoaded } from "../document/workingSet";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";

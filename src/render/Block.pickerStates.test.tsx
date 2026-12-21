@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { backend } from "../interface/backend";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

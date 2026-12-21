@@ -8,7 +8,7 @@ import { facetsOf } from "../text/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { closeContextMenu } from "../ui";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";

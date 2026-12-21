@@ -5,7 +5,7 @@ import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { setAutoEmbedVideoLinks } from "../prefs/pasteSettings";
 import { initParser } from "../text/parse";
 import { editorIn, type EditorKind } from "../tests/editorDriver";

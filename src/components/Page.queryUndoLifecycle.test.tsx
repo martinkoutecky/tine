@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import type { Filter, Query } from "../query/queryIr";
 import { initParser } from "../text/parse";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";

@@ -13,7 +13,7 @@ import { initParser } from "../text/parse";
 import { flushPage, isDirty, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import type { PageDto, PageRead } from "../types";
 import { PageView } from "../render/Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
@@ -64,7 +64,7 @@ it("typing the title of a table block that is a page's first bullet toasts nothi
     expect(submittedPages(save)[0].blocks[0].raw).toBe(config);
 
     // Now the title, typed above the config, and leave the editor.
-    const { startEditing } = await import("../editorController");
+    const { startEditing } = await import("../document/editorController");
     startEditing("t1", 0); await tick();
     const editor = editorIn(root, "t1");
     type(editor, `test table\n${config}`);

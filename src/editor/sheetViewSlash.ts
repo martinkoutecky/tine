@@ -1,5 +1,4 @@
-import { insertEmptyChildBlock, node as docNode, setBlockProperty, withUndoUnit } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { insertEmptyChildBlock, node as docNode, setBlockProperty, withUndoUnit, endEdit, startEditing } from "../document";
 
 type SheetSlashView = "grid" | "table" | "board";
 

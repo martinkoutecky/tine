@@ -17,7 +17,7 @@ import { journalTitle, localDayKey } from "../../journal";
 import { loadedDayDestination } from "../dayDestination";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../text/parse";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { bindTestHost, mailPage, type TestHost } from "../host/wiring.test.support";
 import type { EditKinds } from "../../editKind";
 import type { BlockDto, PageDto, PageRead } from "../../types";

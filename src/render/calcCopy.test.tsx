@@ -7,7 +7,7 @@ import { For } from "solid-js";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, pageByName } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { Block } from "./BlockView";
 import { clearClipboardPayload } from "../document";
 import { backend } from "../interface/backend";

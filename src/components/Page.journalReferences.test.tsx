@@ -12,7 +12,7 @@ import { resetTabsToJournals } from "../navigation/router";
 import { journalClock, journalTitle, localDayKey } from "../journal";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { setGraphMeta } from "../graphSession";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
 import { current as currentRouter, holdReadingPlace } from "../navigation";

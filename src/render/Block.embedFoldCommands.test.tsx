@@ -15,7 +15,7 @@ import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, Format, PageDto, RefGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { resetTabsToJournals } from "../navigation/router";

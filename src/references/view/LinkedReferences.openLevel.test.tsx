@@ -7,7 +7,7 @@ import { backend } from "../../interface/backend";
 import { initParser } from "../../text/parse";
 import { buildClipboardPayload, resetStore } from "../../document";
 import { expandBlockSelection, hasSelection, selectedIds } from "../../actions";
-import { endEdit } from "../../editorController";
+import { endEdit } from "../../document/editorController";
 import { editorIn } from "../../tests/editorDriver";
 import { doc } from "../../document/model";
 import { setGraphMeta } from "../../graphSession";

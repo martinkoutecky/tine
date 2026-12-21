@@ -2,14 +2,7 @@ import type { PluginCapability, PluginPlatform } from "./manifest";
 
 export const PLUGIN_PROTOCOL_VERSION = 2 as const;
 
-export interface PluginBlockSnapshot {
-  id: string;
-  raw: string;
-  parentId: string | null;
-  depth: number;
-  format?: "md" | "org";
-}
-
+import type { PluginBlockSnapshot } from "../ui";
 export type PluginEvent =
   | {
       protocolVersion: typeof PLUGIN_PROTOCOL_VERSION;

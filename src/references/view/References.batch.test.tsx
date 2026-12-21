@@ -6,7 +6,7 @@ import { UnlinkedReferences } from "./UnlinkedReferences";
 import { backend } from "../../interface/backend";
 import { initParser } from "../../text/parse";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import { noteSurfaceFocused, startEditing, endEdit } from "../../editorController";
+import { noteSurfaceFocused, startEditing, endEdit } from "../../document/editorController";
 
 beforeAll(initParser);
 afterEach(() => { endEdit("blur"); noteSurfaceFocused("main"); vi.restoreAllMocks(); localStorage.clear(); resetReferenceSectionState(); document.body.replaceChildren(); });

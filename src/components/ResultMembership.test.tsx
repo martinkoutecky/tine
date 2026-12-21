@@ -8,7 +8,7 @@ import { QueryMacro } from "../query/QueryMacro";
 import { LinkedReferences } from "../references/view/LinkedReferences";
 import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { BlockReferences } from "../references/BlockReferences";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { resetReferenceSectionState } from "../references/referenceSectionState";

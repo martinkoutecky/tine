@@ -1,5 +1,5 @@
 import { cellOwner, cellSel, registerCommands, registerMenuSection } from "../actions";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document";
 import { msg } from "../i18n";
 import { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode } from "./conversions";
 import { editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline } from "./gridEditMove";

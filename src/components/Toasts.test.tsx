@@ -5,7 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { initDebug, resetDebugForTests } from "../debug";
+import { resetDebugForTests } from "../debug";
+import { initDebug } from "../shell/initDebug";
 import { pushToast, setToasts, toasts } from "../toasts";
 import { Toasts } from "./Toasts";
 

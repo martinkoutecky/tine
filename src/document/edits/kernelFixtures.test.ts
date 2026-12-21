@@ -22,7 +22,10 @@ vi.mock("../model", async (orig) => ({
   keySource: () => ({ prefix: "n", next: nextKey }),
   keysUsed: (count: number) => { nextKey += count; },
 }));
-vi.mock("../../ui", async (orig) => ({ ...(await orig<typeof import("../../ui")>()), logicalOutdenting: () => logical }));
+vi.mock("../../graphSession", async (orig) => {
+  const actual = await orig<typeof import("../../graphSession")>();
+  return { ...actual, graphConfig: () => ({ ...actual.graphConfig(), logical_outdenting: logical }) };
+});
 // `markDirty` is replaced through a proxy over the real module, loaded in
 // beforeAll: an importOriginal factory hands blocks.ts the real module, since
 // the real wiring's own imports reach blocks.ts while the factory runs.
@@ -35,9 +38,9 @@ vi.mock("../host/wiring", () => new Proxy({}, {
   get: (_target, key) => (key === "markDirty" ? recordDirty : key === "then" ? undefined : actualWiring?.[key as string]),
   has: () => true,
 }));
-vi.mock("../../editorController", async (orig) => ({
-  ...(await orig<typeof import("../../editorController")>()),
-  startEditing: (key: string, offset: unknown) => {
+vi.mock("../editorController", async (orig) => ({
+  ...(await orig<typeof import("../editorController")>()),
+  admitEditing: (key: string, offset: unknown) => () => {
     focus = { key, editor_offset: offset === KEEP ? null : (offset as number) };
   },
 }));

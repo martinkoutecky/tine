@@ -18,7 +18,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageByName, resetStore, setBlockProperty, undo } from "../document";
 import { setGraphMeta } from "../graphSession";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { setAuthorMarksHidden } from "../prefs/authorMarksPref";

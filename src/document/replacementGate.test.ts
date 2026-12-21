@@ -11,7 +11,7 @@ import { backend } from "../interface/backend";
 import { ensureEmptyBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
 import { loadSingle, reloadDisposition, reloadPageIfStillSafe, registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "./editorController";
 import type { BlockDto, PageDto } from "../types";
 import type { Route } from "../navigation/routeTypes";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";

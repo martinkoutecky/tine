@@ -1,18 +1,17 @@
+import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, useContext, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext } from "../document";
+import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
 import { AstBody } from "./body";
-import { startEditing } from "../editorController";
 import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
 import { EmbedMacro } from "./EmbedMacro";
-import { timetrackingEnabled, openDatePicker } from "../ui";
+import { openDatePicker } from "../ui";
 import { PropertyRows } from "./PropertyRows";
 import { taskCheckboxState } from "../markers";
 import { logbookInfo, type LogbookInfo } from "../logbook";
-import { annotationInfo } from "../document";
 import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
@@ -86,7 +85,7 @@ function RenderedContent(props: {
   const headingLevel = props.headingLevel;
   // Plain functions, not memos: a leaf block allocates no reactive node for them.
   const clock = (): LogbookInfo | null => {
-    if (!timetrackingEnabled()) return null;
+    if (!graphConfig().enable_timetracking) return null;
     const marker = facets().marker;
     if (marker !== "DONE" && marker !== "TODO" && marker !== "LATER") return null;
     const info = logbookInfo(node().raw, fmt());

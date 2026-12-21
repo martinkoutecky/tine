@@ -13,7 +13,7 @@ import { commentTier } from "../margin";
 import { pageByName } from "../../document/model";
 import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
-import { endEdit, startEditing } from "../../editorController";
+import { endEdit, startEditing } from "../../document/editorController";
 import { editorIn } from "../../tests/editorDriver";
 import { installKeybindings } from "../../actions/keybindings";
 import { bindTestHost } from "../../document/host/wiring.test.support";
@@ -22,7 +22,7 @@ import type { BlockDto } from "../../types";
 import { backend } from "../../interface/backend";
 import { AnnotationVisibilitySettings } from "../../settings/AnnotationVisibilitySettings";
 import { hoverHighlight, leaveHighlight, openCommentThread, tapHighlight } from "../../tests/commentEntry";
-import { editingId } from "../../editorController";
+import { editingId } from "../../document/editorController";
 import { consumeReplyFocus, focusCommentReply } from "../commentReplyFocus";
 
 let dispose: (() => void) | undefined;

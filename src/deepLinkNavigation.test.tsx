@@ -10,7 +10,7 @@ import { ContextMenu } from "./actions/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { resetPageIndex } from "./pageIndex";
 import { journalTitle, journalClock } from "./journal";
-import { editingId } from "./editorController";
+import { editingId } from "./document/editorController";
 import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { isDirty, resetStore, pageByName } from "./document";

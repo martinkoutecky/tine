@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { pageByName, resetStore } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";

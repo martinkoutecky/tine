@@ -9,7 +9,7 @@ import { openCommentThread } from "../../tests/commentEntry";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSignal, Show, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { editingId, endEdit, startEditing } from "../../editorController";
+import { editingId, endEdit, startEditing } from "../../document/editorController";
 import { blockRegions, initParser } from "../../text/parse";
 import { node as docNode, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";

@@ -4,7 +4,7 @@
 // window that holds the row, scroll it in below the sticky notice, flash it.
 // It never focuses a block or opens an editor.
 import { node as docNode, revealNode } from "../document";
-import { renderedBlocks } from "../lazyObserve";
+import { renderedBlocks } from "../modeHooks";
 import { revealOutlineBlock } from "../navigation/leaf";
 import { windowOf } from "../windowRealm";
 import type { SeenItem } from "./steps";

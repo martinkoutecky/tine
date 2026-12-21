@@ -38,6 +38,6 @@ beforeAll(async () => {
   ]);
   const pub = isPublishedExport() ? (await import("./backends/publishedBackend")).publishedBackend : null;
   resolved = pub && isPublishedExport() ? pub() : browserMockBackend();
-  install(() => testProxy);
+  install(() => testProxy, async (call, owner) => (await import("./document")).listShareIntake(call, owner));
   await loadBrowserMock();
 });

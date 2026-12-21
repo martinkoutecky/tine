@@ -8,7 +8,7 @@ import { openCommentThread, showThread } from "../tests/commentEntry";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { blockRegions, initParser, editBlock } from "../text/parse";
 import { node as docNode, resetStore, setRaw, setCollapsed, undo } from "../document";
 import { loadSingle } from "../document/workingSet";

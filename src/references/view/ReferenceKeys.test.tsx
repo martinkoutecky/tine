@@ -7,7 +7,7 @@ import { backend } from "../../interface/backend";
 import { applyChangeSummary } from "../../changeSummary";
 import { bumpGraphEpoch } from "../../graphSession";
 import { resetStore } from "../../document";
-import { startEditing, endEdit } from "../../editorController";
+import { startEditing, endEdit } from "../../document/editorController";
 import type { ChangeSummary } from "../../changeSummary";
 import type { BlockDto, RefGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";

@@ -21,7 +21,7 @@ import { doc } from "../document/model";
 import { pageByName, resetStore, setRaw } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { invalidateBinding } from "../binding";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadLocale, showLocale } from "../i18n";

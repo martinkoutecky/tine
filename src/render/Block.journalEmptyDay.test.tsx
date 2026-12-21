@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { loadFeed, nextVisible, pageByName } from "../document";
 import { doc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import { Block } from "./BlockView";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { installBlockEditorLifecycle, mount, blk, journal } from "../tests/blockEditorTestkit";

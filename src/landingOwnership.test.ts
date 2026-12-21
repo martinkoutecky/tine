@@ -1,8 +1,7 @@
 // og-G2 row #52 (master cdd0eda4b317, Harvest D): ported outcome tests (node pool).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "./graphSession";
+import { bumpGraphEpoch, graphEpoch, setGraphMeta, setGraphTransitioning } from "./graphSession";
 import { changeJournalTitleFormat } from "./graph";
-import { setGraphTransitioning } from "./ui";
 import { invalidateBinding } from "./binding";
 import { capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./plugins/ownership";
 import { backend } from "./interface/backend";

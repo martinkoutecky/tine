@@ -18,7 +18,7 @@ import { App } from "./App";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
 import { pageByName, resetStore } from "./document";
-import { endEdit, editingId, startEditing } from "./editorController";
+import { endEdit, editingId, startEditing } from "./document/editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { mainPaneRouter } from "./navigation/router";

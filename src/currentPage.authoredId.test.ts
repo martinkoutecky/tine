@@ -13,8 +13,8 @@ vi.mock("./windowRealm", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./windowRealm")>()),
   activeWindowId: () => "main", activeElement: () => state.element,
 }));
-vi.mock("./editorController", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./editorController")>()), editingId: () => state.editing,
+vi.mock("./document/editorController", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./document/editorController")>()), editingId: () => state.editing,
 }));
 import { currentPage as snapshot } from "./navigation/currentPage";
 import * as parser from "./text/parse";

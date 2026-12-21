@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 

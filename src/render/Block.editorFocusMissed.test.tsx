@@ -16,7 +16,8 @@ vi.mock("../debug", async (importOriginal) => ({
   },
 }));
 
-import { EDITOR_FOCUS_MISS_INTERVAL_MS, endEdit, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, startEditing } from "../editorController";
+import { EDITOR_FOCUS_MISS_INTERVAL_MS } from "../actions/editorFocus";
+import { endEdit, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -114,10 +115,13 @@ describe("editor_focus_missed (GH #939)", () => {
     const release = registerEditExitGuard(() => false);
     try {
       await settle();
+      const before = editor.selection();
       recorded.length = 0;
       await pressEnter(editor);
       await settle();
-      expect(pageByName("Focus 939")!.roots).toHaveLength(2);
+      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(editor.value()).toBe("alpha");
+      expect(editor.selection()).toEqual(before);
       expect(misses()).toEqual([{ kind: "editor_focus_missed", fields: { editorFocus: {
         entry: "enter-split", documentHasFocus: true, guard: "exit-guard", targetMounted: false,
         activeTag: blockEditorTag(editor), activeIsBlockEditor: true,
@@ -133,11 +137,33 @@ describe("editor_focus_missed (GH #939)", () => {
     const release = registerEditEntryGuard(() => false);
     try {
       await settle();
+      const before = editor.selection();
       recorded.length = 0;
       await pressEnter(editor);
       await settle();
+      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(editor.value()).toBe("alpha");
+      expect(editor.selection()).toEqual(before);
       expect(misses()).toHaveLength(1);
       expect(misses()[0].fields).toMatchObject({ editorFocus: { guard: "entry-guard", targetMounted: false } });
+    } finally {
+      release();
+      dispose();
+    }
+  });
+
+  it.each(["entry", "exit"] as const)("keeps a nonempty selection through Enter refused by %s guard", async (kind) => {
+    const { editor, dispose } = mountEditor();
+    const release = (kind === "entry" ? registerEditEntryGuard : registerEditExitGuard)(() => false);
+    try {
+      await settle();
+      editor.select(1, 4);
+      const before = editor.selection();
+      await pressEnter(editor);
+      await settle();
+      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(editor.value()).toBe("alpha");
+      expect(editor.selection()).toEqual(before);
     } finally {
       release();
       dispose();

@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { ensurePageLoaded, pageByName, resetStore } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { applySidebarSession, setRightSidebar } from "../ui";
 import { RightSidebar } from "../shell/RightSidebar";
 import type { PageDto } from "../types";

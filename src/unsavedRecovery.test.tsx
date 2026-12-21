@@ -11,7 +11,7 @@ import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
 import { flushPage, loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
-import { startEditing } from "./editorController";
+import { startEditing } from "./document/editorController";
 import { safeClose } from "./App";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "./unsavedRecovery";

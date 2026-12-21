@@ -13,7 +13,7 @@ import { publishOwnPage } from "./ownPublication.test.support";
 import { baseRevFor } from "./host/wiring";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "./editorController";
 import { journalTitle, journalClock, localDayKey } from "../journal";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, JournalDayAnswer, PageDto, PageKind, PageRead } from "../types";

@@ -7,7 +7,7 @@ import { backend } from "../interface/backend";
 import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { setGraphMeta } from "../graphSession";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { paletteCommands } from "../actions/keybindings";

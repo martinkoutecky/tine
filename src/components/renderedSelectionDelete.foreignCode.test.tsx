@@ -13,7 +13,7 @@ import { initParser } from "../text/parse";
 import { loadFeed, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { BUILTIN_HIDE, splitProps } from "../text/properties";

@@ -5,7 +5,7 @@ import { backend } from "../../interface/backend";
 import { blockProperty, isDirty, node, pageRoots, resetStore, undo } from "../../document";
 import { pageToDto } from "../../document/convert";
 import { loadFeed } from "../../document/workingSet";
-import { editingId, endEdit } from "../../editorController";
+import { editingId, endEdit } from "../../document/editorController";
 import { bumpGraphEpoch } from "../../graphSession";
 import { installKeybindings } from "../../actions/keybindings";
 import { initParser } from "../../text/parse";

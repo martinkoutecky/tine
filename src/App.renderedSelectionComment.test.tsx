@@ -12,7 +12,7 @@ import { App } from "./App";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
 import { node as docNode, resetStore } from "./document";
-import { editingId, endEdit } from "./editorController";
+import { editingId, endEdit } from "./document/editorController";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import { firstLoadDone, setFirstLoadDone } from "./graphSession";

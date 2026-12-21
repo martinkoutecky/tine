@@ -62,3 +62,10 @@ export function showRewriteRefusal(error: unknown, retry?: (file: string) => Pro
   showRenameNotice(renameRefusalMessage(reason), "error", { action });
   return true;
 }
+
+/** A rename form's destination: the JS-trimmed field, or null when it is blank
+ *  or exactly the page's current name `from`. Synchronous, no key fold. */
+export function renameDestination(raw: string, from?: string): string | null {
+  const name = raw.trim();
+  return name && name !== from ? name : null;
+}

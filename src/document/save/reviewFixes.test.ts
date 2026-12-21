@@ -8,7 +8,7 @@ import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, pageByNa
 import { doc } from "../model";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../text/parse";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { acceptPageMoves, bindTestHost, mailPage, submittedPages } from "../host/wiring.test.support";
 import type { BlockDto, PageRead } from "../../types";
 

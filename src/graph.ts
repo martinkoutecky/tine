@@ -5,17 +5,17 @@ import { createEffect, createRoot, untrack } from "solid-js";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
 import { askAliasDialog } from "./renameAliasDialog";
-import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit, type MovedDayNotes } from "./renameHelpers";
+import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit } from "./renameHelpers";
 import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend, isPublishedExport } from "./interface";
 import type { CustomCssChange, GraphConfigChange } from "./interface/ipc.gen";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
-import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch } from "./graphSession";
-import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
+import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning } from "./graphSession";
+import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget, editingId, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -31,21 +31,18 @@ import { setFileNameFormat } from "./text";
 import { applyTemplateVars, prepareTemplateVars } from "./editor";
 import { resetPageIndex } from "./pageIndex";
 import { setChangeSummaryBaseline } from "./changeSummary";
-import { applyCustomCss, customCssVersion } from "./prefs/themes";
-import { flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
+import { injectCustomCss, flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
 import { isMobile, platformKind } from "./platform";
-import type { BlockDto, GraphMeta, RenameRefusal } from "./types";
+import type { BlockDto, GraphMeta } from "./types";
 import type { DraftStatus, RenameOffer, TagUnion } from "./interface/ipc.gen";
-import type { Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
-import { editingId, endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
 import { clearWorkspaces } from "./workspaces";
-import { reportUiFailure } from "./uiFailure";
 import { reportGraphOpenFailure } from "./graphOpenFailure";
 import { activeElement, isHTMLElementNode } from "./windowRealm";
 import { askGraphName } from "./graphNamePrompt";
+import type { RenameOutcome } from "./ui";
 import { msg, t, type Msg } from "./i18n";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { primeQuickShareGate } from "./quickShareGate";
@@ -428,7 +425,7 @@ export async function loadGraphPath(
  * publish are named by the files the host gave, as given: the first three and
  * then a count. The notice has no action. Every other reason (no answer, still
  * busy, unbound, the CSS editor) keeps the fixed text. */
-function switchRefused(reason: Unsettled | null): void {
+function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): void {
   if (reason?.kind !== "stuck") {
     pushToast(msg("graph-some-pages-couldn-t-be-saved-resolve"), "error");
     return;
@@ -518,16 +515,6 @@ export function refreshAfterRename(follow: PageFollower, reopened?: PageLocation
 
 installRenameRefreshHandler(refreshAfterRename);
 installFavoritesPageDoor({ createPage, favoritesArrangementPage, favoritesArrangementBlocks });
-
-export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>, "stale"> | "cancelled" | { refused: RenameRefusal }
-  | MovedDayNotes;
-
-/** A rename form's destination: the JS-trimmed field, or null when it is blank
- *  or exactly the page's current name `from`. Synchronous, no key fold. */
-export function renameDestination(raw: string, from?: string): string | null {
-  const name = raw.trim();
-  return name && name !== from ? name : null;
-}
 
 /** Rename a page, asking first what the backend's rename planner says the
  *  rename needs (`rename_offer`; the window never re-derives it, M-Q6):
@@ -861,48 +848,6 @@ export function installDailyJournalTemplate(): () => void {
     });
     return dispose;
   });
-}
-
-/** Newest custom.css read: an older read that lands after a newer one is dropped. */
-let customCssRead = 0;
-/** A live re-read that fails once is tried again after this pause, so an editor's
- *  delete-then-write save (or a Windows editor briefly holding the file) is not
- *  reported. One retry, not a poll. */
-const CUSTOM_CSS_LIVE_RETRY_MS = 400;
-
-/** Load the graph's logseq/custom.css into a <style> tag (user theming).
- *  `live` is a re-read after an outside edit: a read that fails keeps the last
- *  applied stylesheet (it is not blanked), is retried once, and is reported only
- *  if the retry fails too. The graph-open read blanks on failure (nothing of a
- *  previous graph may stay applied). Latest read wins. */
-export async function injectCustomCss(live = false): Promise<void> {
-  const seq = ++customCssRead;
-  const version = customCssVersion();
-  const owner = graphOwner();
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const result = await readOwned(owner, backend().readCustomCss());
-      if (result.kind === "stale") return;
-      if (!owner()) return;
-      if (seq !== customCssRead) return;
-      if (version !== customCssVersion()) return;
-      applyCustomCss(result.value);
-      return;
-    } catch (error) {
-      if (version !== customCssVersion()) return;
-      if (!owner()) return;
-      if (seq !== customCssRead) return;
-      if (live && attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, CUSTOM_CSS_LIVE_RETRY_MS));
-        if (!owner()) return;
-        if (seq !== customCssRead) return;
-        continue;
-      }
-      reportUiFailure("custom-css", error);
-      if (!live) applyCustomCss("");
-      return;
-    }
-  }
 }
 
 /** Open a graph chosen with the desktop folder picker or the Android/iOS graph

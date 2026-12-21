@@ -21,7 +21,7 @@ import { Block, SurfaceContext } from "./BlockView";
 import { backend } from "../interface/backend";
 import { node, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, noteSurfaceFocused, startEditing } from "../editorController";
+import { endEdit, noteSurfaceFocused, startEditing } from "../document/editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
 import { preloadChosenEditor } from "../editor";

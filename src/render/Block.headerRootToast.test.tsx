@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./BlockView";

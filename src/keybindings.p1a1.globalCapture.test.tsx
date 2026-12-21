@@ -2,7 +2,7 @@ import { maybeEditorIn, type EditorDriver } from "./tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { editingId, startEditing } from "./editorController";
+import { editingId, startEditing } from "./document/editorController";
 import { installKeybindings } from "./actions/keybindings";
 import { setKeybindingsSuspended } from "./actions";
 import { initParser } from "./text/parse";

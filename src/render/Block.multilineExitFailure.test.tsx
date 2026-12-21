@@ -45,7 +45,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 });
 
 import { Editor } from "../editor/ClassicBlockEditor";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { isDirty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

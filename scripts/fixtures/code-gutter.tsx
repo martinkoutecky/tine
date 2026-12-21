@@ -7,7 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { PageView } from "../../src/render/Page";
 import { mainPaneRouter } from "../../src/navigation/router";
 import { initParser } from "../../src/text/parse";
-import { startEditing, endEdit } from "../../src/editorController";
+import { startEditing, endEdit } from "../../src/document/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
 import { preloadCm6Editor } from "../../src/editor/EditorGate";
 import { changeCodeWrapping } from "../../src/codeDisplay";

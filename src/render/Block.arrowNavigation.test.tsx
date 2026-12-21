@@ -3,7 +3,7 @@ import { mockCm6VisualRows } from "../tests/editorGeometry";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

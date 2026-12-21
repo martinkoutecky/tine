@@ -7,11 +7,10 @@ import { clearOnBindingInvalidated } from "../binding";
 import { resultWriteTarget } from "../query/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { observeNear, unobserveNear } from "../lazyObserve";
-import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode } from "../document";
+import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode, editingId, editingOwner } from "../document";
 import { facetsOf } from "../text";
 import { InlineText } from "../render";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
-import { editingId, editingOwner } from "../editorController";
 import { SheetCellContext } from "./context";
 import {
   addEmptyTagColumn,

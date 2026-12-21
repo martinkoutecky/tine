@@ -12,7 +12,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";
 import { Block, CaptureCtx, type CaptureApi } from "./BlockView";

@@ -15,7 +15,7 @@ import { setGraphMeta } from "../../graphSession";
 import { setTypographyMode } from "../../ui";
 import { changeJournalTitleFormat, refreshAfterRename } from "../../graph";
 import { followRename } from "../graphRewrite";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { flushPage, isConflicted, loadFeed, readUnsavedReport, resetStore, setRaw } from "../index";
 import { bindTestHost, submittedPages, type TestHost } from "../host/wiring.test.support";
 import type { GraphMeta, PageRead } from "../../types";

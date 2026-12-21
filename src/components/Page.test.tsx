@@ -18,7 +18,7 @@ import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
-import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
+import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../document/editorController";
 import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import type { RefGroup } from "../interface/ipc.gen";

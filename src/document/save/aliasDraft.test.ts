@@ -4,7 +4,7 @@ import { isConflicted, loadFeed, pageByName, resetStore, setRaw } from "../index
 import { doc } from "../model";
 import { initParser } from "../../text/parse";
 import { setToasts, toasts } from "../../toasts";
-import { startEditing, endEdit } from "../../editorController";
+import { startEditing, endEdit } from "../editorController";
 import { bindTestHost, mailPage, submittedPages, type TestHost } from "../host/wiring.test.support";
 import type { BlockDto, PageDto, PageRead } from "../../types";
 

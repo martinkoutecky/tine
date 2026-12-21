@@ -6,7 +6,7 @@ import { resetStore } from "../document";
 import { doc, type Node, type FeedPage, setDoc } from "../document/model";
 import { current } from "../navigation";
 import { resetCellSelectionForTests } from "./selection";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {

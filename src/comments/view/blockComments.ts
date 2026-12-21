@@ -12,11 +12,10 @@ import { commentMarginHidden } from "../../prefs/state";
 import { authorRunContinues, authorThreadSides, lastRow, type AuthorNeighbors, type RowSides } from "../authorRuns";
 import { threadResolved } from "../commentResolution";
 import { useResolvedComments } from "./CommentResolutionScope";
-import { editingId } from "../../editorController";
+import { editingId, commentBodyChildren, datedThreadRoot, hasMessageDate } from "../../document";
 import { createCommentChildren, createCommentIndexFor, type CommentIndex } from "../commentIndex";
 import { NO_COMMENT_CHILDREN } from "../commentChildren";
 import { createQuoteCoverage } from "../quoteHighlight";
-import { commentBodyChildren, datedThreadRoot, hasMessageDate } from "../../document";
 export { commentEditorHide } from "../../text";
 
 interface CommentNode { id: string; raw: string; parent: string | null; children: readonly string[] }

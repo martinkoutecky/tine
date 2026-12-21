@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { closeSettings, graphTransitioning, openSettings, setGraphTransitioning } from "../ui";
+import { closeSettings, openSettings } from "../ui";
+import { graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import { resetStore } from "../document";
 import { setJournalConflicts } from "../ui";

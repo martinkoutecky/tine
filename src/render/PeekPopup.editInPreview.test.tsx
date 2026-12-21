@@ -9,7 +9,7 @@ import { ensurePageLoaded, isDirty, node, pageByName, resetStore } from "../docu
 import { deleteSelection, isSelected, selectedIds } from "../actions";
 import { current } from "../navigation";
 import { installKeybindings } from "../actions/keybindings";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import type { BlockDto } from "../types";
 
 // D-20261023-VQ: a hover preview shows the live source blocks, editable in

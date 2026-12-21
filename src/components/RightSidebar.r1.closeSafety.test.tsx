@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { installMainViewportLayout } from "../navigation/leaf";
 import { initParser } from "../text/parse";

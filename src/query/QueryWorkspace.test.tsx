@@ -21,7 +21,7 @@ import {
   type QueryWorkspaceDependencies,
 } from "./QueryWorkspace";
 import { bumpGraphEpoch, pageInventoryRev } from "../graphSession";
-import { startEditing, endEdit } from "../editorController";
+import { startEditing, endEdit } from "../document/editorController";
 import { backend } from "../interface/backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";

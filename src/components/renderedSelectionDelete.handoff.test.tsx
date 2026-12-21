@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import * as documentApi from "../document";
 import { resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { editingId, endEdit, registerEditEntryGuard, registerEditExitGuard, startEditing } from "../editorController";
+import { editingId, endEdit, registerEditEntryGuard, registerEditExitGuard, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { BUILTIN_HIDE } from "../text/properties";
 import { editorProjection } from "../render/spans";

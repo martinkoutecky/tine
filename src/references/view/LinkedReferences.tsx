@@ -21,7 +21,7 @@ import { referenceSearchRequest, sectionOverride, setSectionOverride } from "../
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_EMPTY_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../../inpageFind";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../../query/resultMembership";
-import { activeSurface } from "../../editorController";
+import { activeSurface } from "../../document";
 import { readPageProperty, setPageProperty } from "../../document";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";

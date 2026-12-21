@@ -1,14 +1,14 @@
 export { type ManagedPlugin, installedPlugins, pluginManager } from "./manager";
-export { type OwnedPluginBlockSnapshot, bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";
+export { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";
 export { COMMUNITY_REGISTRY_ENABLED, type RegistryTheme, communityThemes, installCommunityTheme } from "./registry";
 export { type PluginSettingValue, acceptsPluginColor } from "./settings";
 export { startCommunityExtensions } from "./startup";
 import { registerDynamicCommands } from "../actions";
-import { loadedPage, node as docNode } from "../document";
+import { loadedPage, node as docNode, editingId } from "../document";
 import { registerSlashCommands } from "../editor";
-import { editingId } from "../editorController";
 import { pluginManager } from "./manager";
-import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./ownership";
+import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";
+import { type OwnedPluginBlockSnapshot } from "../ui";
 
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | null {
   const owner = capturePluginGraphOwner();

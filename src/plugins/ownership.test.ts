@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { bindingIdentity, invalidateBinding } from "../binding";
-import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "../graphSession";
-import { setGraphTransitioning } from "../ui";
+import { bumpGraphEpoch, graphEpoch, setGraphMeta, setGraphTransitioning } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";

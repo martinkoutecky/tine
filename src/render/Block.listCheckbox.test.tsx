@@ -4,7 +4,7 @@ import { initParser } from "../text/parse";
 import { resetStore, setCollapsed, storedFold, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { Block } from "./BlockView";
 import { maybeEditorIn } from "../tests/editorDriver";
 

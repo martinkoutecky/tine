@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { clearSeededFacets } from "../text/facets";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";

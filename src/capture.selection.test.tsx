@@ -3,7 +3,7 @@ import { backend } from "./interface/backend";
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
 import { insertOutlineAfter, node, pageByName, setRaw } from "./document";
 import { selectedIds, topSelected } from "./actions";
-import { endEdit } from "./editorController";
+import { endEdit } from "./document/editorController";
 import { mountCapture } from "./tests/captureApp";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emitTo: async () => {} }));

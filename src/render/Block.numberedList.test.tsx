@@ -8,7 +8,7 @@ import { blockProperty, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import type { BlockDto, Format, PageDto } from "../types";
 import { Block } from "./BlockView";
 

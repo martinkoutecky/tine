@@ -11,9 +11,8 @@ import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../na
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
-import { openShareDialog } from "../shareState";
+import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
@@ -25,7 +24,7 @@ import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
 import { backend, isPublishedExport, readOr } from "../interface";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { pushToast } from "../toasts";
-import { renameDestination, renameOrMergePage, renameOutcomeMessage, requestDailyJournalTemplate, switchGraph } from "../graph";
+import { renameDestination } from "../renameRefusal";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { PageOpeningRow } from "./PageOpeningRow";
@@ -33,7 +32,6 @@ import { selectedThemePresentation } from "../prefs/themes";
 import { isRenderHiddenPageProp } from "./block";
 import { EmojiText } from "./emoji";
 import { journalClock, localDayKey } from "../journal";
-import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded } from "../guide";
@@ -148,7 +146,7 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
   const { at: date, day } = journalClock.select();
-  requestDailyJournalTemplate(date);
+  pageActions.requestDailyJournalTemplate(date);
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
   if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
   if (!hasPublishedFeed(owner.graphEpoch)) {
@@ -700,7 +698,7 @@ export function PageView(): JSX.Element {
             <div class="page-load-error">
               {t("page-no-journals")}
               <div class="page-load-error-hint">
-                <Rich message={msg("page-no-journals-hint")} slots={{ a: (children) => <button class="conflict-btn" onClick={() => void switchGraph()}>{children}</button> }} />
+                <Rich message={msg("page-no-journals-hint")} slots={{ a: (children) => <button class="conflict-btn" onClick={() => void pageActions.switchGraph()}>{children}</button> }} />
               </div>
             </div>
           </Show>
@@ -982,7 +980,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     if (!next) return;
     renameInFlight = true;
     try {
-      const outcome = await renameOrMergePage(from, next, target, () => {
+      const outcome = await pageActions.renameOrMergePage(from, next, target, () => {
         if (stillOnRenameTab()) open(fromRow({ name: next, pageKind: "page" }), "here", { router });
       });
       if (outcome === "cancelled") return;
@@ -990,7 +988,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
         if (stillOnRenameTab()) open(fromFile(outcome.path, outcome.moved, outcome.kind), "here", { router });
         return;
       }
-      const message = renameOutcomeMessage(outcome, from, next);
+      const message = pageActions.renameOutcomeMessage(outcome, from, next);
       if (message) {
         if (stillOnRenameTab()) pushToast(message, outcome === "unchanged" ? "info" : "error");
         return;
@@ -1097,7 +1095,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
               data-page-share
               title={t("share-page-title-button")}
               aria-label={t("share-page-title-button")}
-              onClick={() => openShareDialog({ page: props.page.name })}
+              onClick={() => pageActions.share(props.page.name)}
             >
               <ShareIcon class="share-icon" />
             </button>

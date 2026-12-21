@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import type { RefGroup } from "../../types";
 import { resetStore } from "../../document";
-import { endEdit } from "../../editorController";
+import { endEdit } from "../../document/editorController";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { LinkedReferences } from "./LinkedReferences";
 

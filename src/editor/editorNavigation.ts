@@ -1,5 +1,4 @@
-import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope } from "../document";
-import { startEditing } from "../editorController";
+import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, startEditing } from "../document";
 import { surfacePane } from "../actions";
 import { isMac } from "../nativeChrome";
 import { cellHost } from "./hosts";

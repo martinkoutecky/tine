@@ -29,7 +29,8 @@ function fakeWindow() {
 }
 
 it("records uncaught errors and rejections as fixed kinds without their text, with debug logging off", async () => {
-  const { initDebug, resetDebugForTests } = await import("./debug");
+  const { initDebug } = await import("./shell/initDebug");
+  const { resetDebugForTests } = await import("./debug");
   resetDebugForTests();
   const listeners = fakeWindow();
   await initDebug();
@@ -48,7 +49,8 @@ it("records a main-thread stall of five seconds or more as a heartbeat delay", a
   vi.useFakeTimers();
   let now = 0;
   vi.spyOn(performance, "now").mockImplementation(() => now);
-  const { initDebug, resetDebugForTests, HEARTBEAT_REPORT_MS } = await import("./debug");
+  const { initDebug } = await import("./shell/initDebug");
+  const { resetDebugForTests, HEARTBEAT_REPORT_MS } = await import("./debug");
   resetDebugForTests();
   fakeWindow();
   await initDebug();
@@ -65,7 +67,8 @@ it("records a main-thread stall of five seconds or more as a heartbeat delay", a
 // og ADR 0058 (master 271885b2): the previous run's session marker survived,
 // so it ended without an orderly exit; the user is pointed at the report.
 it("offers the diagnostic report once when the previous run did not close cleanly", async () => {
-  const { initDebug, resetDebugForTests } = await import("./debug");
+  const { initDebug } = await import("./shell/initDebug");
+  const { resetDebugForTests } = await import("./debug");
   for (const unclean of [false, true]) {
     resetDebugForTests();
     pushToast.mockClear();
@@ -92,7 +95,8 @@ it("logs the build-injected platform beside the user agent in the boot line", as
   vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" });
   debugEnabled = true;
   try {
-    const { initDebug, resetDebugForTests } = await import("./debug");
+    const { initDebug } = await import("./shell/initDebug");
+  const { resetDebugForTests } = await import("./debug");
     resetDebugForTests();
     fakeWindow();
     await initDebug();
@@ -108,7 +112,8 @@ it("logs the build-injected platform beside the user agent in the boot line", as
 // GH #337 (master 9869c1cfe): release builds ship the devtools, so a reporter can
 // pull the watcher's latency receipts by calling one named global.
 it("installs the devtools helper that returns the watcher latency receipts", async () => {
-  const { initDebug, resetDebugForTests } = await import("./debug");
+  const { initDebug } = await import("./shell/initDebug");
+  const { resetDebugForTests } = await import("./debug");
   resetDebugForTests();
   fakeWindow();
   await initDebug();

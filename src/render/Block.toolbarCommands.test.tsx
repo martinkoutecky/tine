@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, pageByName, readSchedule, resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { installKeybindings } from "../actions/keybindings";
 import { editorIn } from "../tests/editorDriver";

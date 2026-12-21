@@ -46,7 +46,7 @@ it("cold capture edits and completes pages without general graph readers or erro
 
   const { pageByName, setRaw, insertOutlineAfter, deleteBlock, node } = await import("./document");
   const { CAPTURE_SCRATCH_NAME } = await import("./captureSeed");
-  const { endEdit } = await import("./editorController");
+  const { endEdit } = await import("./document/editorController");
   const first = pageByName(CAPTURE_SCRATCH_NAME)!.roots[0];
   setRaw(first, "[[Capture destination]]");
   endEdit("blur"); // Render a page link: missing-page decoration uses pageIndex.

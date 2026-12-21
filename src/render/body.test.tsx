@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { AstBody, renderBlocks, estimateBodyReserve } from "./body";
 import { initParser, parseBlock } from "../text/parse";
 import * as parser from "../text/parse";
-import { renderedBlocks } from "../lazyObserve";
+import { renderedBlocks } from "../modeHooks";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";

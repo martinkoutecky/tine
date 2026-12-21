@@ -12,7 +12,7 @@ import { clearHeldExternalChanges, heldExternalChangeFor, setConflictPolicyAlway
 import { applyGraphChange, deliverPendingChanges, ensurePageLoaded, installExternalChangeUiHandler, installPageIdentityNavigation, loadFeed, onHostPageReady, pageByName, pinPageWhileDrafting, rekeyPageIdentityByPath, resetStore, setRaw, withBlockMoving } from "./index";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "./editorController";
 import type { BlockDto, PageDto } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, mailPage, type TestHost } from "./host/wiring.test.support";

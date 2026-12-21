@@ -9,7 +9,7 @@ import { blockRegions, initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto } from "../types";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { commentMarginHidden, forceCommentMarginShown } from "../prefs/commentMarginPref";
 import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
 import { createComment } from "./commentActions";

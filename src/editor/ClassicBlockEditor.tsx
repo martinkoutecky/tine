@@ -4,10 +4,9 @@ import { t as translate } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
-import { autoPairing, typographyMode } from "../ui";
+import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
 import { ResultWriteTargetContext, annotationInfo, liveWriteTarget, pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
-import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
 import {
   editingId,
@@ -19,7 +18,7 @@ import {
   takeCaretFor,
   type CaretPos,
   takeHistoryEditorSelectionFor,
-} from "../editorController";
+} from "../document";
 import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
 import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";

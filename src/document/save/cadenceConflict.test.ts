@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi, type MockInstance } f
 import { backend, type Backend } from "../../interface/backend";
 import { initParser } from "../../text/parse";
 import { setToasts, toasts } from "../../toasts";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, isConflicted, isDirty, loadFeed, pageByName,
   resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";

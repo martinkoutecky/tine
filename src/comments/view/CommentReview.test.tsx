@@ -13,7 +13,7 @@ import { setDoc } from "../../document/model";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { changeCommentsInPopup, commentMarginHidden, persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../../actions/keybindings";
-import { endEdit } from "../../editorController";
+import { endEdit } from "../../document/editorController";
 import type { BlockDto } from "../../types";
 
 let dispose: (() => void) | undefined;

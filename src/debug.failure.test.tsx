@@ -7,7 +7,7 @@ const backendMock = vi.hoisted(() => ({
 }));
 vi.mock("./interface/backend", () => ({ backend: () => backendMock }));
 
-import { initDebug } from "./debug";
+import { initDebug } from "./shell/initDebug";
 
 it("reports a failed debug-log write and stops retrying", async () => {
   setToasts([]);

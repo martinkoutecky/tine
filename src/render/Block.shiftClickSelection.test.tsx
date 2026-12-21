@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document/editorController";
 import { pageByName, resetStore } from "../document";
 import { clearSelection, hasSelection, selectedIds, selectionMarkdown } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";

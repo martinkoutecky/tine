@@ -2,7 +2,7 @@ import { Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX
 import { observeViewportWindow } from "../navigation";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { printingOutline } from "../navigation/leaf";
-import { inPageFindOpen } from "../inpageFind";
+import { inPageFindOpen } from "../ui";
 import { trackRetirementPin } from "../retirementPins";
 import { slots } from "./slots";
 

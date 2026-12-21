@@ -14,7 +14,7 @@ import { extendSelectionTo, selectBlock } from "./actions";
 import { clearClipboardPayload } from "./document";
 import { BUILTIN_KEYS, commandDefaults, installKeybindings, paletteCommands } from "./actions/keybindings";
 import { closeSwitcher, switcherOpen, switcherPrefill } from "./ui";
-import { editingId, endEdit, startEditing } from "./editorController";
+import { editingId, endEdit, startEditing } from "./document/editorController";
 import { removeAuthorTarget } from "./references/blockRefActions";
 import { pasteAsLinkEdit } from "./document";
 import { setGraphMeta } from "./graphSession";

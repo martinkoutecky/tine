@@ -28,11 +28,11 @@ vi.mock("./render", () => ({
 }));
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
+  startEditing: () => {},
   ensurePageLoaded: () => null, loadedPage: () => ({ roots: ["scratch-root"] }),
   blockSubtreeMarkdown: () => h.markdown,
   deleteBlock: (id: unknown) => { h.deleted.push(id); }, setRaw: (id: unknown) => { h.setRaw.push(id); }, node: () => null,
 }));
-vi.mock("./editorController", () => ({ startEditing: () => {} }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null }));

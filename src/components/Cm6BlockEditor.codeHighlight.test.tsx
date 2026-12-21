@@ -5,7 +5,7 @@ import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { node, resetStore } from "../document";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 
 // jsdom has no workers. Run the actual bundled grammar asynchronously behind

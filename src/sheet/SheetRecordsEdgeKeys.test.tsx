@@ -17,7 +17,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import type { RefGroup } from "../types";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { installKeybindings } from "../actions/keybindings";
-import { editingId, editingOwner, endEdit } from "../editorController";
+import { editingId, editingOwner, endEdit } from "../document/editorController";
 import { resetCellSelectionForTests, setCellSel } from "./selection";
 import { maybeEditorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

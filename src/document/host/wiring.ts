@@ -14,7 +14,7 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../..
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../interface/ipc.gen";
-import { editingId } from "../../editorController";
+import { editingId } from "../editorController";
 import { pagePropertyEntries } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";

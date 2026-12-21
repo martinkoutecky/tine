@@ -1,6 +1,5 @@
-import { node, splitBlock, type OutlineScope, type PendingEdit } from "../document";
+import { node, splitBlock, type OutlineScope, type PendingEdit, editingId } from "../document";
 import { copyIn, setFolds, type FoldView } from "../actions";
-import { editingId } from "../editorController";
 import type { HidePolicy } from "../text";
 
 /** Enter's shared view policy for both editors. Splits after text in a result root insert a child

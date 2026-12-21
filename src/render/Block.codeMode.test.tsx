@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { node, undo } from "../document";
 import { selectBlock } from "../actions";
 import { loadSingle } from "../document/workingSet";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";

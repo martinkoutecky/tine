@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, createRoot, createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { readFileSync } from "node:fs";
-import { editingId, startEditing } from "../editorController";
+import { editingId, startEditing } from "../document/editorController";
 import { cellSel } from "../actions";
 import { blockRegions, initParser } from "../text/parse";
 import { isDirty, node as docNode, resetStore, undo } from "../document";

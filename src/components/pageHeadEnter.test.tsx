@@ -14,7 +14,7 @@ import { initParser } from "../text/parse";
 import { flushPage, isDirty, resetStore, setRaw } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import type { PageDto, PageRead } from "../types";
 import { PageView } from "../render/Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";

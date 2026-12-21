@@ -7,7 +7,7 @@ import { backend, readOr } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import type { JournalFile } from "../interface/ipc.gen";
 import { createGraphResource } from "../graphResource";
-import { renameDestination } from "../graph";
+import { renameDestination } from "../renameRefusal";
 
 // One file in a duplicate-day conflict. Click the name to reveal its full
 // contents; the action buttons let you reach and reconcile it (#21): Open

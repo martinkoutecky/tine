@@ -3,8 +3,7 @@
 // that entry. Cost O(entries × query length), no I/O or failure.
 import { render, renderEnglish, type Msg } from "../i18n";
 import { richPlain } from "../i18n/Rich";
-import type { SettingsTabId } from "../ui";
-type Tab = SettingsTabId;
+type Tab = SettingDescriptor["tab"];
 
 /** Mark visible query terms without changing matching or interpreting label HTML.
  * O(text length × query terms); overlapping matches form one highlighted span. */

@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { ConflictBar } from "./ConflictBar";
 import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../document";
 import { backend } from "../interface/backend";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { current } from "../navigation";
 import type { PageTarget } from "../navigation/leaf";
 import { bindTestHost, mailPage } from "../document/host/wiring.test.support";

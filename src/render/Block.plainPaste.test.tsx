@@ -7,7 +7,7 @@ import { initParser } from "../text/parse";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import * as clipboard from "../actions/clipboard";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { toasts, setToasts } from "../toasts";

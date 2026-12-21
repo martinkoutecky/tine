@@ -1,4 +1,4 @@
-import { startEditing, editingId } from "../editorController";
+import { startEditing, editingId } from "../document";
 import { locateRenderedSelection } from "./renderedSelection";
 import { selectionOf } from "../windowRealm";
 

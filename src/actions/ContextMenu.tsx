@@ -5,8 +5,7 @@ import { Rich } from "../i18n/Rich";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
-import { openShareDialog } from "../shareState";
+import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx, pageActions } from "../ui";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { pushToast } from "../toasts";
@@ -20,7 +19,7 @@ import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode } from "../document";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
@@ -28,16 +27,14 @@ import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
 import { copyBlockOutline, writeClipboardText } from "./clipboard";
 import { registerTransientLayer } from "./transientLayers";
-import { renameDestination, renameOrMergePage, renameOutcomeMessage } from "../graph"; // also installs the document rename's navigation refresh handler
+import { renameDestination } from "../renameRefusal";
 import { createNamedResolution } from "../nameIndex";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
-import { startEditing } from "../editorController";
 import { commentMarginHidden, copyStripCollapsed } from "../prefs/state";
 import { cutBlocks } from "./cut";
 import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
-import { openInPageFind } from "../inpageFind";
 import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
 
@@ -763,7 +760,7 @@ function PageMenu(props: {
         openExportModal([...page!.roots]);
       },
     },
-    ...(!loadedPage(props.name)?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => openShareDialog({ page: props.name }) }] : []),
+    ...(!loadedPage(props.name)?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => pageActions.share(props.name) }] : []),
     ...(!isMobilePlatform ? [{ id: "export-pdf", label: msg("context-menu-ui-export-to-pdf"), run: () => openPdfExport(props.name) }] : []),
     ...(props.fileActions && !loadedPage(props.name)?.guide
       ? [
@@ -775,7 +772,7 @@ function PageMenu(props: {
     ...(seenAvailable() === true && seenIdentityOf(props.name) ? [{ id: "seen-mark", label: msg("seen-mark-page"), run: () => void markPageSeenNow(props.name) }] : []),
     // GH #338: a touch-first device has no Mod+F. The page header's menu opens
     // Find, whose bar holds the replace row (GH #208).
-    ...(props.fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => openInPageFind() }] : []),
+    ...(props.fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => { runCommand("go/find-in-page"); } }] : []),
     ...(!readOnly() ? [{ id: "page-properties", label: msg("context-menu-ui-page-properties"), run: () => openPageProps(props.name, props.x, props.y) }] : []),
     // Carry a past day's unfinished tasks to today (journal days only, not today).
     ...(!readOnly() && props.pageKind === "journal" && carrySource && !journalClock.isToday(carrySource.day)
@@ -932,13 +929,13 @@ function RenamePage(props: {
     };
     try {
       const target = { name: from, pageKind: kind, ...(path ? { path } : {}), ...(expectedPath ? { expectedPath } : {}) };
-      const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
+      const renamed = await pageActions.renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
         if (current()) open(fromFile(renamed.path, renamed.moved, renamed.kind), "here", { router });
         return;
       }
-      const message = renameOutcomeMessage(renamed, from, next);
+      const message = pageActions.renameOutcomeMessage(renamed, from, next);
       if (message) {
         // `uncertain` follows a reset that retired `current`; on the same graph
         // the user must still learn the rename may have happened.

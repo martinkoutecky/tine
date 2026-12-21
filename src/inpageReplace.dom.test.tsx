@@ -9,7 +9,7 @@ import { For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
 import { pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
-import { editingId, startEditing } from "./editorController";
+import { editingId, startEditing } from "./document/editorController";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
 import { setInPageReplaceOpen, setInPageReplaceText } from "./inpageReplace";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
@@ -195,7 +195,7 @@ describe("one-producer highlight and replace agreement across Read, Edit, and Sh
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
     const { AstBody } = await import("./render/body");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
 
     const refId = "6501f00a-0000-4000-8000-000000000001";
     const cases: { name: string; raw: string; format?: "md" | "org"; query: string; k: number; singleExpected?: string; allExpected: string; allReplaced: number; allSkipped: number; selector?: string }[] = [
@@ -332,7 +332,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const raw = "needle $\\needle{x}$";
     try {
       const { dispose } = await mountAndFind(raw, "needle", mode);
@@ -375,7 +375,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const raw = 'key:: "needle, x"';
     try {
       const { dispose } = await mountAndFind(raw, "needle", mode);
@@ -455,7 +455,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const refId = "6501f00a-0000-4000-8000-000000000001";
 
     const writableClasses: {
@@ -536,7 +536,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
   it("property values skip references, tags, and undrawn duplicate rows across Read, Edit, SheetTitle, and non-span-backed roots", async () => {
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
 
     const dupCases = [
       { name: "duplicate keys", raw: "body\na:: needle\na:: x\nb:: needle", count: 1, expected: "body\na:: needle\na:: x\nb:: X" },
@@ -686,7 +686,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
 
     const cases: { name: string; raw: string; format?: "md" | "org"; query: string; expected: string; selector?: string; markup?: true }[] = [
       { name: "callout note title", raw: "> [!NOTE] needle title\n> body", query: "needle", expected: "> [!NOTE] X title\n> body", selector: ".callout-title" },
@@ -819,7 +819,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
 
     const cases: {
       name: string; raw: string; format: "md" | "org"; query: string; replacement: string;
@@ -946,7 +946,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     vi.stubGlobal("Highlight", class extends Array<Range> {});
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const cases: { name: string; raw: string; format: "md" | "org"; query: string; k: number; single: string; all: string }[] = [
       { name: "bold pdf asset", raw: "[**needle**](a.pdf)", format: "md", query: "needle", k: 0, single: "[**X**](a.pdf)", all: "[**X**](a.pdf)" },
       { name: "surrounded pdf asset", raw: "foo [label foo](../assets/doc.pdf) foo", format: "md", query: "foo", k: 1, single: "foo [label X](../assets/doc.pdf) foo", all: "X [label X](../assets/doc.pdf) X" },
@@ -1027,7 +1027,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
   it("refuses rewriting HTML tag names, attributes, and URLs on Replace All and single Replace while keeping HTML text writable (Round 8 F6)", async () => {
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
 
     const refused = [
       { name: "leading raw html span tag", raw: "<span>needle</span> needle", query: "span", skipped: 2 },
@@ -1095,7 +1095,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
   it("refuses rewriting property values on annotation blocks in Read and Edit (single Replace and Replace All, Round 10 F1)", async () => {
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const { facetsOf } = await import("./text/facets");
 
     const mountAnnotationAndFind = async (raw: string, query: string, mode: "read" | "edit", format: "md" | "org") => {
@@ -1209,7 +1209,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
   it("writes only proven plain runs in property values and mounted-drawn HTML/hiccup across views", async () => {
     const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
     const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
-    const { endEdit } = await import("./editorController");
+    const { endEdit } = await import("./document/editorController");
     const refId = "6501f00a-0000-4000-8000-000000000001";
 
     type PropCase = {

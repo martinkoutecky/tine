@@ -12,7 +12,7 @@ import { mainPaneRouter } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta, PageRead } from "../types";
 import * as navigation from "../navigation";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { Block } from "../render/BlockView";
 import { QueryPageRows } from "../query/QueryResultParts";
 import { PeekPopup } from "../render/PeekPopup";

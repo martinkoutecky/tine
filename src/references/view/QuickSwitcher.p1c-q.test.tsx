@@ -3,9 +3,8 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { installKeybindings } from "../../actions/keybindings";
 import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../../actions/transientLayers";
-import { takeDrawerOpener } from "../../mobileDrawers";
+import { takeDrawerOpener, activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../../ui";
 import { installMainViewportLayout, mobileDrawerMode } from "../../navigation/viewportClass";
-import { activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../../ui";
 import { layoutPaneIds, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 
 type Mounted = { root: HTMLDivElement; dispose: () => void };

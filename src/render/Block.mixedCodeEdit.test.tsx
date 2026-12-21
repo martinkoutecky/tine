@@ -5,7 +5,7 @@ import byteCases from "../../tests/fixtures/mixed-code-edit.json";
 import { SheetCellContext } from "../sheet/context";
 import { Block } from "./BlockView";
 import { initParser } from "../text/parse";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { node, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 

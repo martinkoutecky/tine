@@ -81,3 +81,8 @@ export const [pageAliasRev, setPageAliasRev] = createSignal(0);
 export function bumpPageAliasRev() {
   setPageAliasRev((n) => n + 1);
 }
+
+// A graph switch/restore/close is a quiescent state transition: once true, the
+// current editor has been committed and no UI interaction may create another
+// mutation until the transition either installs the new graph or aborts.
+export const [graphTransitioning, setGraphTransitioning] = createSignal(false);

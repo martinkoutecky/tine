@@ -7,7 +7,7 @@ import { blockRegions, initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";
-import { startEditing, endEdit, editingId } from "../editorController";
+import { startEditing, endEdit, editingId } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
 import { closeDatePicker, datePicker } from "../ui";

@@ -16,7 +16,7 @@ import { initParser } from "../text/parse";
 import { doc, setDoc } from "../document/model";
 import { pageByName, resetStore, undo } from "../document";
 import { selectedIds } from "../actions";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { loadSingle } from "../document/workingSet";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";

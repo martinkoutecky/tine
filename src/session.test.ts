@@ -1,4 +1,5 @@
 import { fromRow } from "./names";
+import "./query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
 import { setToasts, toasts, toUiText } from "./toasts";

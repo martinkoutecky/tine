@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
-import { startEditing, endEdit, editingId } from "../editorController";
+import { startEditing, endEdit, editingId } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { readSchedule, resetStore } from "../document";

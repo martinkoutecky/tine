@@ -4,7 +4,7 @@ import { writeClipboardText } from "../actions/clipboard";
 import { For } from "solid-js";
 import { pageByName, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { startEditing } from "../editorController";
+import { startEditing } from "../document/editorController";
 import type { PageDto } from "../types";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";

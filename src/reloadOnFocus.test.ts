@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { REFRESH_NOTICE_DELAY_MS, refreshingFromDisk, refreshOnReturnToWindow, rescanGraphNowFromSettings, resetFocusRescanThrottle, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { setToasts, toasts } from "./toasts";
-import { setGraphTransitioning } from "./ui";
+import { setGraphTransitioning } from "./graphSession";
 
 type Api = ReturnType<typeof backend>;
 // The completion listener subscribes once per app lifetime, as in production.

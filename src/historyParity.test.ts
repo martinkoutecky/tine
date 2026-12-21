@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as historyStoreModule from "./document";
 import { pageToDto } from "./document/convert";
 import { historyPageOnlyMode } from "./document/history";
-import * as editorControllerModule from "./editorController";
+import * as editorControllerModule from "./document/editorController";
 import { paletteCommands } from "./actions/keybindings";
 import {
   focusPane,
@@ -38,7 +38,6 @@ type PendingHistoryEditorRestore = {
 type EditorControllerApi = typeof editorControllerModule & {
   registerHistoryEditorTarget(target: HistoryEditorTarget): () => void;
   pendingHistoryEditorRestore(): PendingHistoryEditorRestore | null;
-  clearPendingHistoryEditorRestore(): void;
 };
 
 const store = historyStoreModule as HistoryStoreApi;
@@ -89,7 +88,7 @@ beforeEach(() => {
   setRightSidebar([]);
   setRightSidebarOpen(false);
   setToasts([]);
-  editor.clearPendingHistoryEditorRestore?.();
+  editor.endEdit("blur");
   if (historyPageOnlyMode()) store.toggleUndoRedoMode();
 });
 

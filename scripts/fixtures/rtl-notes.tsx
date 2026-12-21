@@ -5,7 +5,7 @@ import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { pageByName } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";
-import { startEditing, endEdit } from "../../src/editorController";
+import { startEditing, endEdit } from "../../src/document/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
 import { setNoteLayoutRtl } from "../../src/prefs/state";
 import type { BlockDto } from "../../src/types";

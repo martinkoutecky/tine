@@ -5,7 +5,7 @@ import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, setRaw } from "../document";
 import { doc } from "../document/model";
-import { endEdit } from "../editorController";
+import { endEdit } from "../document/editorController";
 import { Block } from "./BlockView";
 import { RefBlocks } from "./RefBlocks";
 import { FailureBoundary } from "../components/FailureBoundary";

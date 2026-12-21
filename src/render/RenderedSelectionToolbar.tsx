@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { touchPrimary } from "../inputCapability";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit } from "../document";
 import { selectionActionLabel, blurFocusedEditor, type SelectionAction } from "../actions";
 import { trackSelectionToolbarHeight } from "../base/dom";
 import {

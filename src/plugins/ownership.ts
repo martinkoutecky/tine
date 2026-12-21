@@ -1,27 +1,14 @@
 import { bindingIdentity } from "../binding";
-import { graphMeta } from "../graphSession";
-import { graphTransitioning } from "../ui";
-import type { PluginBlockSnapshot } from "./protocol";
+import { graphMeta, graphTransitioning } from "../graphSession";
+import type { OwnedPluginBlockSnapshot, PluginBlockSnapshot } from "../ui";
 
-/** A plugin call is owned by the graph binding, not the render epoch: a display-only
- * repaint (rename, typography, title format) must not drop plugin work in flight. */
-export interface PluginGraphOwner {
-  readonly graphRoot: string;
-  readonly generation: string;
-}
-
-export interface OwnedPluginBlockSnapshot {
-  readonly owner: PluginGraphOwner;
-  readonly block: PluginBlockSnapshot;
-}
-
-export function capturePluginGraphOwner(): PluginGraphOwner | null {
+export function capturePluginGraphOwner(): OwnedPluginBlockSnapshot["owner"] | null {
   const root = graphMeta()?.root;
   if (!root || graphTransitioning()) return null;
   return Object.freeze({ graphRoot: root, generation: bindingIdentity() });
 }
 
-export function isPluginGraphOwnerCurrent(owner: PluginGraphOwner): boolean {
+export function isPluginGraphOwnerCurrent(owner: OwnedPluginBlockSnapshot["owner"]): boolean {
   return !graphTransitioning()
     && graphMeta()?.root === owner.graphRoot
     && bindingIdentity() === owner.generation;

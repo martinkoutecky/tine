@@ -24,7 +24,7 @@ import { setToasts, toasts } from "./toasts";
 import { journalTitle, journalClock, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./text/parse";
 import { ingestShares, requestShareIngest } from "./shareIngest";
-import { resetShareAppendsForTests } from "./document/edits/share";
+import { listShareIntake, resetShareAppendsForTests } from "./document/edits/share";
 import { nativeTineLinks } from "./nativeTineLinks";
 import type { BlockDto as NativeBlock, ShareRecovery } from "./interface/ipc.gen";
 import type { PageDto, PageRead } from "./types";
@@ -127,7 +127,7 @@ beforeEach(async () => {
   recovery = fakeRecovery();
   bindGraph("/g");
   const api = backend();
-  api.tineLinks = nativeTineLinks(shareCommand, vi.fn());
+  api.tineLinks = nativeTineLinks(shareCommand, vi.fn(), listShareIntake);
   vi.spyOn(api, "getPage").mockImplementation(async (name) => dto(name) as any);
   vi.spyOn(api, "getPageByPath").mockImplementation(async path => dto(path.slice("journals/".length, -".md".length)) as PageRead | null);
   vi.spyOn(api, "journalDay").mockImplementation(async ordinal => {

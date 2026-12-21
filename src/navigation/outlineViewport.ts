@@ -16,7 +16,10 @@
  */
 import { createRoot, createSignal } from "solid-js";
 import { clearOnBindingInvalidated } from "../binding";
+import { installEditReveal } from "../modeHooks";
 import { mainWindow } from "../windowRealm";
+
+installEditReveal(revealOutlineBlock);
 
 type Window = { host: HTMLElement; reveal: () => void };
 const windows = new Map<string, Set<Window>>();

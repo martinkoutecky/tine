@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { editingId } from "../editorController";
+import { editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { openRenderedSelectionInEditor } from "../render/renderedSelectionDelete";
 import { Block } from "../render/BlockView";

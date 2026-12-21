@@ -13,7 +13,7 @@ import { clearSelection, exitPaneSelect, hasSelection, isSelected, selectBlock, 
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
-import { editingId, editingOwner, endEdit, startEditing } from "../editorController";
+import { editingId, editingOwner, endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
@@ -1048,7 +1048,7 @@ describe("SheetGrid interaction", () => {
     const { root, dispose } = mount(() => <><Block id="grid" /><Block id="after" /></>);
     selectBlock("grid");
     // Use the ordinary block editor entry, independent of grid selection.
-    const { startEditing } = await import("../editorController");
+    const { startEditing } = await import("../document/editorController");
     startEditing("grid", 4);
     await tick();
     activeEditor(root).select(activeEditor(root).value().length, activeEditor(root).value().length);

@@ -19,8 +19,7 @@ import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/
 import { invokeNative, invokeNativeIfReady, isTauri, isPublishedExport } from "./interface";
 import type { Commands, WindowEvents, WindowGeometry } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
-import { endEdit } from "./editorController";
-import { flushAll } from "./document";
+import { endEdit, flushAll } from "./document";
 import {
   createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
   type PaneSnapshot, type ParsedWindow, type WorkspaceWindowSession,

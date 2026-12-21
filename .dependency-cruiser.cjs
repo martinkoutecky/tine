@@ -69,13 +69,19 @@ module.exports = {
       to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|leaf)\\.ts$" },
     },
     {
+      name: "edit-reveal-leaf",
+      severity: "error",
+      from: { path: "^src/modeHooks\\.ts$" },
+      to: { pathNot: "^src/binding\\.ts$" },
+    },
+    {
       name: "navigation-leaf-clean",
       comment: "src/navigation/leaf.ts and its six leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
       severity: "error",
       from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$" },
       to: { pathNot: [
         "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$",
-        "^src/(?:windowRealm|binding|inputCapability|types|interface/ipc\\.gen)\\.ts$",
+        "^src/(?:windowRealm|binding|modeHooks|inputCapability|types|interface/ipc\\.gen)\\.ts$",
         "^src/(?:document|names)/index\\.ts$",
         "^solid-js$",
         "^node_modules/solid-js/",
@@ -146,9 +152,9 @@ module.exports = {
     },
     {
       name: "editor-ime-trace-only",
-      comment: "imeTrace stays out of src/editor/index.ts so debug/backend and non-editor tests do not pull cm6Setting into the CM6 pass; only debug.ts lazy-loads it",
+      comment: "imeTrace stays out of src/editor/index.ts so debug/backend and non-editor tests do not pull cm6Setting into the CM6 pass; only shell/initDebug.ts lazy-loads it",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/editor/", "^src/debug\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/shell/initDebug\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/editor/imeTrace\\.ts$" },
     },
     {
@@ -278,7 +284,7 @@ module.exports = {
       comment: "Modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
       severity: "error",
       from: { path: "^src/prefs/", pathNot: ["\\.test\\."] },
-      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/editorController\\.ts$" },
+      to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/" },
     },
     {
       name: "interface-index-only",

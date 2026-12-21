@@ -2,7 +2,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { blockRef, blockPositionRef, ensureBlockId, flushAll, isDirty, pageByName, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { endEdit, editingSurface } from "../../editorController";
+import { endEdit, editingSurface } from "../../document/editorController";
 import { beginPageHeaderEdit, indentBlock, outdentBlock, resetStore, undo } from "../../document";
 import { loadFeed } from "../../document/workingSet";
 import { pageToDto } from "../../document/convert";

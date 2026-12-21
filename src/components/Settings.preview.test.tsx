@@ -1,6 +1,8 @@
+import type { SettingDescriptor } from "../prefs/settingsForm";
+type SettingsTabId = SettingDescriptor["tab"];
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { closeSettings, openSettings, type SettingsTabId } from "../ui";
+import { closeSettings, openSettings } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { Settings } from "../settings/Settings";
 

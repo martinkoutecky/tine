@@ -13,7 +13,7 @@ import { blockIsGridView, emptyPage, pageByName, resetStore } from "../document"
 import { selectBlock, topSelected, cellSel } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { editingId, endEdit, startEditing } from "../editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import type { ShortcutBinding } from "../interface/ipc.gen";
 import { current } from "../navigation";

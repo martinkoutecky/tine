@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const thisTest = fileURLToPath(import.meta.url);
-const controller = join(srcDir, "editorController.ts");
+const controller = join(srcDir, "document/editorController.ts");
 
 const forbiddenTokens = [
   "setEditingId",

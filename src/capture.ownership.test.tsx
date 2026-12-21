@@ -20,10 +20,10 @@ vi.mock("./render", () => ({
 }));
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
+  startEditing: () => {},
   ensurePageLoaded: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
   deleteBlock: () => {}, setRaw: () => {}, node: () => null,
 }));
-vi.mock("./editorController", () => ({ startEditing: () => {} }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
 vi.mock("./actions", async () => (await import("./tests/captureApp")).mockCaptureActions());
 vi.mock("./ui", () => ({ datePicker: () => null, applyTaskWorkflow: () => {} }));

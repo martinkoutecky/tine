@@ -20,7 +20,7 @@ import { Block } from "./BlockView";
 import { backend } from "../interface/backend";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { endEdit, startEditing } from "../editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import { editorIn } from "../tests/editorDriver";
 import { preloadChosenEditor } from "../editor";

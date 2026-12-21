@@ -1,10 +1,9 @@
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
-import { blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
+import { installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { activeSurface, editingId, endEdit } from "../editorController";
-import { installEditingStarted } from "../modeHooks";
+import { checkEditorFocus } from "./editorFocus";
 import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../prefs/state";
@@ -12,7 +11,7 @@ import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 
 // An edit that starts: the cell selection yields (unless the owner starts with `sheet:`), then the block selection.
-installEditingStarted((owner) => { editingStarted(owner); clearSelection(); });
+installEditEffects(checkEditorFocus, (owner) => { editingStarted(owner); clearSelection(); });
 // I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
 clearOnBindingInvalidated(() => { clearSelection(); resetCellSelection(); });

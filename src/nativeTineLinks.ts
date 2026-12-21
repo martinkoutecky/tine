@@ -5,9 +5,25 @@
  * native app does. The share inbox loop hands its items to the document
  * owner to append. */
 import type { TypedCall } from "./interface";
-import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type WindowEvents } from "./interface/ipc.gen";
-import type { ShareInboxListing } from "./document";
+import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type Commands, type WindowEvents } from "./interface/ipc.gen";
 import type { WriteOwner } from "./owned";
+export class ShareReceipt {
+  #show: () => void;
+  constructor(show: () => void) { this.#show = show; }
+  static async open(receipt: ShareReceipt) { receipt.#show(); }
+}
+type ShareAppend =
+  | { kind: "written"; message: "share-ingest-captured"; receipt: ShareReceipt; reveal: boolean }
+  | { kind: "pending"; message: "share-ingest-shared-item-retry" | null }
+  | { kind: "refused"; message: null };
+
+type ShareIntakeItem = Commands["share_inbox_list"]["result"]["items"][number]["intake"];
+export interface ShareInboxListing {
+  items: ShareIntakeItem[];
+  rejected: number;
+  appendToDay(ordinal: number | null, id: string, content: ShareIntakeItem["content"]): Promise<ShareAppend>;
+}
+
 interface NativeShareInbox {
   list(owner: WriteOwner): Promise<ShareInboxListing>;
   /** The native producers' "an item arrived" signal (mobile only). */
@@ -26,6 +42,7 @@ export interface NativeTineLinks extends Omit<LinkCommands, "identity" | "curren
 export function nativeTineLinks(
   call: TypedCall,
   subscribe: NativeTineLinks["subscribe"],
+  list: (call: TypedCall, owner: WriteOwner) => Promise<ShareInboxListing>,
 ): NativeTineLinks {
   return {
     ...nativeLinkCommands(call),
@@ -36,10 +53,7 @@ export function nativeTineLinks(
     },
     showKeyboard: invokeNativeShowKeyboard,
     inbox: {
-      list: async (owner) => {
-        const { listShareIntake } = await import("./document");
-        return listShareIntake(call, owner);
-      },
+      list: owner => list(call, owner),
       subscribe: listenNativeInboxChanged,
     },
   };

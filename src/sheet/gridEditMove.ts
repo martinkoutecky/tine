@@ -2,8 +2,7 @@
 // (CM6 and the textarea), so the two never drift. Table title cells and board cards keep
 // today's sheet keys; only cells of a `tine.view:: grid` edit like an outline.
 import { batch } from "solid-js";
-import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, withUndoUnit, type OutlineScope } from "../document";
-import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../editorController";
+import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, withUndoUnit, type OutlineScope, editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../document";
 import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
 import { registerCellHost, type SheetKeyCtx } from "../editor";
 import { SHEET_CELL_HIDE, splitProps } from "../text";

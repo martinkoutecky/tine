@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
-import { startEditing } from "../../editorController";
+import { startEditing } from "../editorController";
 import { flushPage, liveConflictDraft, loadFeed, resetStore, setRaw } from "../index";
 import { pageToDto } from "../convert";
 import { pageInstanceGeneration } from "../instance";
