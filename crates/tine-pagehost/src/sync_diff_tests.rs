@@ -377,7 +377,18 @@ fn merge_keep_both_preserves_custom_id_distinct_ids_and_nonprimary_drawers() {
         let mut theirs = DocBlock::new(theirs_raw.clone());
         mine.set_org(org);
         theirs.set_org(org);
-        let merged = merge_blocks(&[mine], &[theirs], &dec).unwrap();
+        let result = merge_blocks(
+            std::slice::from_ref(&mine),
+            std::slice::from_ref(&theirs),
+            &dec,
+        );
+        if want_theirs == theirs_raw {
+            assert_eq!(result.unwrap_err().row, "0");
+            let unheld = merge_blocks(&[], &[theirs], &dec).unwrap();
+            assert_eq!(unheld[0].raw(), want_theirs);
+            continue;
+        }
+        let merged = result.unwrap();
         assert_eq!(merged.len(), 2, "org={org} theirs={theirs_raw:?}");
         assert_eq!(merged[0].raw(), mine_raw, "org={org}");
         assert_eq!(
@@ -394,7 +405,8 @@ fn merge_keep_both_preserves_custom_id_distinct_ids_and_nonprimary_drawers() {
     child.set_org(false);
     parent.children.push(child);
     let mine = vec![DocBlock::new(format!("mine\nid:: {u}"))];
-    let merged = merge_blocks(&mine, &[parent], &HashMap::new()).unwrap();
+    assert!(merge_blocks(&mine, std::slice::from_ref(&parent), &HashMap::new()).is_err());
+    let merged = merge_blocks(&[DocBlock::new("zzz")], &[parent], &HashMap::new()).unwrap();
     assert_eq!(
         merged[1].children[0].raw(),
         format!("child\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:")
@@ -482,14 +494,26 @@ fn merge_keep_both_preserves_later_distinct_id_even_when_held_elsewhere() {
     ] {
         let mine = vec![make(mine_u.clone(), org), make(mine_v.clone(), org)];
         let theirs = vec![make(theirs_u.clone(), org), make(mine_v.clone(), org)];
-        let merged = merge_blocks(&mine, &theirs, &dec).unwrap();
+        let result = merge_blocks(&mine, &theirs, &dec);
+        if want_copy.contains(v) {
+            assert_eq!(result.unwrap_err().row, "0");
+            let merged = merge_blocks(&mine[..1], &theirs[..1], &dec).unwrap();
+            assert_eq!(merged.len(), 2);
+            assert_eq!(merged[0].raw(), mine_u);
+            assert_eq!(merged[1].raw(), want_copy, "org={org} theirs={theirs_u:?}");
+            let keep = HashMap::from([("0".to_string(), "mine".to_string())]);
+            let resolved = merge_blocks(&mine, &theirs, &keep).unwrap();
+            assert_eq!(resolved[1].raw(), mine_v);
+            continue;
+        }
+        let merged = result.unwrap();
         assert_eq!(merged.len(), 3, "org={org} theirs={theirs_u:?}");
         assert_eq!(merged[0].raw(), mine_u);
         assert_eq!(merged[1].raw(), want_copy, "org={org} theirs={theirs_u:?}");
         assert_eq!(merged[2].raw(), mine_v);
     }
 
-    // V held by a retained descendant of mine's block still preserves later V on the copy.
+    // A retained descendant blocks the resolve. Removing that holder frees V.
     for (org, mine_parent_raw, mine_child_raw, theirs_raw, want_copy) in [
         (
             false,
@@ -509,6 +533,9 @@ fn merge_keep_both_preserves_later_distinct_id_even_when_held_elsewhere() {
         let mut mine_parent = make(mine_parent_raw, org);
         mine_parent.children.push(make(mine_child_raw, org));
         let theirs = vec![make(theirs_raw.clone(), org)];
+        let held = merge_blocks(std::slice::from_ref(&mine_parent), &theirs, &dec);
+        assert_eq!(held.unwrap_err().row, "0");
+        mine_parent.children.clear();
         let merged = merge_blocks(&[mine_parent], &theirs, &dec).unwrap();
         assert_eq!(merged.len(), 2, "org={org} theirs={theirs_raw:?}");
         assert_eq!(merged[1].raw(), want_copy, "org={org}");
@@ -537,9 +564,23 @@ fn merge_keep_both_preserves_later_distinct_id_even_when_held_elsewhere() {
         holder.children.push(make(mine_v, org));
         let mut incoming_parent = make(incoming_raw.clone(), org);
         incoming_parent.children.push(make(incoming_raw, org));
-        let merged = merge_blocks(&[holder], &[incoming_parent], &HashMap::new()).unwrap();
+        let resolve = |holder: &DocBlock, parent: &DocBlock| {
+            merge_blocks(
+                std::slice::from_ref(holder),
+                std::slice::from_ref(parent),
+                &HashMap::new(),
+            )
+        };
+        assert!(resolve(&holder, &incoming_parent).is_err());
+        holder.children.pop();
+        assert!(resolve(&holder, &incoming_parent).is_err());
+        let child = incoming_parent.children.pop().unwrap();
+        let merged = resolve(&holder, &incoming_parent).unwrap();
         assert_eq!(merged.len(), 2, "org={org}");
         assert_eq!(merged[1].raw(), want_incoming, "org={org} root");
+        let mut parent = make("incoming parent".to_string(), org);
+        parent.children.push(child);
+        let merged = resolve(&holder, &parent).unwrap();
         assert_eq!(
             merged[1].children[0].raw(),
             want_incoming,
@@ -549,6 +590,34 @@ fn merge_keep_both_preserves_later_distinct_id_even_when_held_elsewhere() {
 }
 
 // --- 3-way (diff3 against a base) ---------------------------------------
+
+#[test]
+fn copies_respect_the_confirmed_proposals_id_instead_of_mines() {
+    let (base, mine, mut theirs) = overlapping();
+    let v = "750e8400-e29b-41d4-a716-446655440000";
+    let artifact = parse(&format!("- the quick brown fox leapt\n  id:: {v}\n"));
+    let incoming = parse(&format!("- former owner\n{ID}- new owner\n  id:: {v}\n"));
+    theirs.roots[0].children = incoming.roots;
+    let review = diff3_docs_with_artifact(&base, &mine, &theirs, Some(&artifact));
+    assert_eq!(
+        review.rows[0].merged.as_ref().unwrap().text,
+        artifact.roots[0].raw()
+    );
+    let merged = merge_blocks3(
+        Some(&base.roots),
+        &mine.roots,
+        &theirs.roots,
+        Some(&artifact.roots),
+        &HashMap::from([("0".to_string(), "merged".to_string())]),
+    )
+    .unwrap();
+    assert_eq!(merged[0].raw(), artifact.roots[0].raw());
+    assert_eq!(
+        merged[0].children[0].raw(),
+        theirs.roots[0].children[0].raw()
+    );
+    assert_eq!(merged[0].children[1].raw(), "new owner");
+}
 
 /// Flatten (kind, verdict, suggestion) over the whole row tree.
 fn table(rows: &[DiffRow]) -> Vec<(RowKind, Option<Diff3Verdict>, Option<String>)> {

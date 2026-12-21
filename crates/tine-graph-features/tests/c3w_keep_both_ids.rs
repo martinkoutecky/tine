@@ -98,3 +98,60 @@ fn w4_keep_both_strips_an_org_drawer_id_from_the_copy() {
         "no empty drawer left: {merged}"
     );
 }
+
+#[test]
+fn keep_both_preserves_both_files_on_residual_collision() {
+    let _integration_guard = crate::integration_lock();
+    let v = "750e8400-e29b-41d4-a716-446655440000";
+    for (ext, mine, copy) in [
+        (
+            "md",
+            format!("- mine\n  id:: {ID}\n- other\n  id:: {v}\n"),
+            format!("- copy\n  id:: \n  id:: {ID}\n  id:: {v}\n  id:: {v}\n"),
+        ),
+        (
+            "org",
+            format!(
+                "* mine\n:PROPERTIES:\n:id: {ID}\n:END:\n** other\n:PROPERTIES:\n:id: {v}\n:END:\n"
+            ),
+            format!("* copy\n:PROPERTIES:\n:id:\n:id: {ID}\n:id: {v}\n:END:\n"),
+        ),
+    ] {
+        let root = scratch();
+        let win = format!("pages/A.{ext}");
+        let conf = format!("pages/A.sync-conflict-20260929-101010-ABCDEFG.{ext}");
+        fs::write(root.join(&win), &mine).unwrap();
+        fs::write(root.join(&conf), &copy).unwrap();
+        let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
+        let host = crate::test_host(&store);
+        let diff = conflicts::sync_conflict_diff(&store, &win, &conf, &[])
+            .unwrap()
+            .unwrap();
+        let resolve = |choice| {
+            let mut decisions = HashMap::new();
+            all_rows(&diff.rows, choice, &mut decisions);
+            conflicts::resolve_sync_conflict(
+                &store,
+                &host,
+                &win,
+                &conf,
+                &decisions,
+                &diff.base_rev,
+                &diff.conflict_rev,
+                None,
+                &[],
+                "mine",
+            )
+        };
+        let error = resolve("both").unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        assert!(error.to_string().contains("row 0"));
+        assert_eq!(fs::read(root.join(&win)).unwrap(), mine.as_bytes());
+        assert_eq!(fs::read(root.join(&conf)).unwrap(), copy.as_bytes());
+        resolve("mine").unwrap();
+        assert_eq!(fs::read(root.join(&win)).unwrap(), mine.as_bytes());
+        assert!(!root.join(&conf).exists());
+        drop(host);
+        let _ = fs::remove_dir_all(&root);
+    }
+}

@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Keep Both preserves other ID rows and custom properties on conflict copies. If two blocks would still share an ID, the conflict stays open for another choice (REG-CONFLICT-ID-ROWS).
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.

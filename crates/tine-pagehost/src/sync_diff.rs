@@ -676,7 +676,7 @@ const MAX_LCS_COMPARISONS: usize = 250_000;
 
 /// One aligned position in the two trees — the SINGLE source of alignment truth
 /// that both the diff rows ([`nodes_to_rows`]) and the merged output
-/// ([`nodes_to_merged`]) derive from. Because both walk the same nodes in the
+/// ([`select`]) derive from. Because both walk the same nodes in the
 /// same order, a row `id` addresses the same block in the diff the UI shows and
 /// in the merge the resolve applies (the diff and the apply stay symmetric).
 enum Node<'a> {
@@ -925,9 +925,8 @@ fn decision_for(decisions: &std::collections::HashMap<String, String>, id: &str)
     }
 }
 
-/// A `"merged"` decision the resolve could not re-derive. The WHOLE resolve
-/// refuses: a merged row never silently falls back to one side, because the
-/// user confirmed a specific body and no other outcome is what they approved.
+/// A proposal could not be re-derived or a copy would share a winning ID.
+/// Refuse the whole resolve so the user can revise the offending choice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MergeRefused {
     /// Path id of the offending row (same ids the diff published).
@@ -937,11 +936,7 @@ pub struct MergeRefused {
 
 impl std::fmt::Display for MergeRefused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "cannot apply the merged body for row {}: {}",
-            self.row, self.reason
-        )
+        write!(f, "cannot resolve row {}: {}", self.row, self.reason)
     }
 }
 
@@ -964,10 +959,10 @@ const NOT_MERGEABLE: &str = "the two edits no longer merge cleanly";
 /// onto the same block. Per-kind semantics:
 ///   - Unchanged  → the block, as-is.
 ///   - Modified   → mine/theirs body with recursively-merged children; `both`
-///                  keeps both whole subtrees (the conflict copy's `id::`s
-///                  stripped so they don't collide with the winner's).
+///                  keeps both trees subject to copy admission below.
 ///   - Added      → kept unless explicitly dropped (`theirs`).
 ///   - Removed    → pulled in only on `theirs`/`both`.
+/// Copies lose only their held primary winner and refuse on a residual collision.
 /// `merged` is the fourth Modified outcome and needs a base — see
 /// [`merge_blocks3`].
 #[cfg(any(test, feature = "test-faults"))]
@@ -988,10 +983,9 @@ pub fn merge_blocks(
 /// re-derived from the guarded bytes of the one file, so "same inputs" is
 /// structural.
 ///
-/// With `base == None` the behavior is exactly the old 2-way merge, except that
-/// a `"merged"` decision — which no 2-way diff can have offered — refuses. An
-/// `artifact` without a `base` can therefore never be reached, matching the
-/// diff, where a proposal needs a `BothChanged` verdict.
+/// A two-way diff offers no merged body, so a `"merged"` decision without
+/// a base refuses even if an artifact is present. Both forms use the same
+/// copy admission before returning a document.
 pub(crate) fn merge_blocks3(
     base: Option<&[DocBlock]>,
     mine: &[DocBlock],
@@ -1000,132 +994,10 @@ pub(crate) fn merge_blocks3(
     decisions: &std::collections::HashMap<String, String>,
 ) -> Result<Vec<DocBlock>, MergeRefused> {
     let nodes = align_nodes(mine, theirs, "");
-    let mut owned = std::collections::HashSet::new();
-    owned_ids(&nodes, decisions, &mut owned);
-    let ctx = MergeCtx {
-        decisions,
-        proposals: base.map(|base| Proposals::new(base, mine, theirs, artifact)),
-        owned: &owned,
-    };
-    nodes_to_merged(&nodes, &ctx)
-}
-
-struct MergeCtx<'a> {
-    decisions: &'a std::collections::HashMap<String, String>,
-    proposals: Option<Proposals<'a>>,
-    /// Persisted ids the merged page keeps on a block in its own place (every
-    /// output block except a conflict copy pulled in beside the winner).
-    owned: &'a std::collections::HashSet<String>,
-}
-
-/// Collect the persisted ids [`nodes_to_merged`] writes on non-copy blocks, so
-/// a conflict copy drops exactly the ids already held (I-11: a reorder aligns
-/// one id as Added + Removed; keep-both must not write it twice). A copy whose
-/// twin the user dropped keeps its id, so references still resolve.
-fn owned_ids(
-    nodes: &[Node],
-    decisions: &std::collections::HashMap<String, String>,
-    owned: &mut std::collections::HashSet<String>,
-) {
-    fn subtree(b: &DocBlock, owned: &mut std::collections::HashSet<String>) {
-        owned.extend(b.property("id"));
-        for child in &b.children {
-            subtree(child, owned);
-        }
-    }
-    for n in nodes {
-        match n {
-            Node::Both {
-                id,
-                mine,
-                theirs,
-                modified,
-                children,
-            } => match (*modified, decision_for(decisions, id)) {
-                (false, _) | (true, Decision::Both) => subtree(mine, owned),
-                (true, Decision::Theirs) => {
-                    owned.extend(theirs.property("id"));
-                    owned_ids(children, decisions, owned);
-                }
-                (true, _) => {
-                    owned.extend(mine.property("id"));
-                    owned_ids(children, decisions, owned);
-                }
-            },
-            Node::Mine { id, block } => {
-                if decision_for(decisions, id) != Decision::Theirs {
-                    subtree(block, owned);
-                }
-            }
-            Node::Theirs { .. } => {}
-        }
-    }
-}
-
-fn nodes_to_merged(nodes: &[Node], ctx: &MergeCtx) -> Result<Vec<DocBlock>, MergeRefused> {
-    let (decisions, owned) = (ctx.decisions, ctx.owned);
-    let mut out = Vec::new();
-    for n in nodes {
-        match n {
-            Node::Both {
-                id,
-                mine,
-                theirs,
-                modified,
-                children,
-            } => {
-                if !*modified {
-                    if decision_for(decisions, id) == Decision::Merged {
-                        return Err(refused(id, NOT_A_MODIFIED_ROW));
-                    }
-                    out.push((*mine).clone()); // content-equal — keep as-is
-                    continue;
-                }
-                match decision_for(decisions, id) {
-                    Decision::Mine => out.push(rebuild(mine, nodes_to_merged(children, ctx)?)),
-                    Decision::Theirs => out.push(rebuild(theirs, nodes_to_merged(children, ctx)?)),
-                    Decision::Both => {
-                        out.push((*mine).clone());
-                        // Fresh block — must not duplicate the winner's id:: on disk.
-                        out.push(strip_held_ids(theirs, owned));
-                    }
-                    Decision::Merged => {
-                        let proposals =
-                            ctx.proposals.as_ref().ok_or_else(|| refused(id, NO_BASE))?;
-                        let proposal = proposals
-                            .body(proposals.base.pair(mine, theirs), mine, theirs)
-                            .ok_or_else(|| refused(id, NOT_MERGEABLE))?;
-                        // Same shape as keep-mine/keep-theirs: one body, the
-                        // children's own decisions.
-                        out.push(rebuild_with_raw(
-                            mine,
-                            proposal.text,
-                            nodes_to_merged(children, ctx)?,
-                        ));
-                    }
-                }
-            }
-            Node::Mine { id, block } => {
-                // Added (winner-only): kept unless the user drops it.
-                match decision_for(decisions, id) {
-                    Decision::Merged => return Err(refused(id, NOT_A_MODIFIED_ROW)),
-                    Decision::Theirs => {}
-                    _ => out.push((*block).clone()),
-                }
-            }
-            Node::Theirs { id, block } => {
-                // Removed (conflict-only): pulled in on keep-theirs / keep-both.
-                // A reorder can align the same id as Added elsewhere, so an id the
-                // merged page already holds is dropped from the copy (I-11).
-                match decision_for(decisions, id) {
-                    Decision::Merged => return Err(refused(id, NOT_A_MODIFIED_ROW)),
-                    Decision::Theirs | Decision::Both => out.push(strip_held_ids(block, owned)),
-                    _ => {}
-                }
-            }
-        }
-    }
-    Ok(out)
+    let proposals = base.map(|base| Proposals::new(base, mine, theirs, artifact));
+    let mut ids = CopyIds::default();
+    let selected = select(&nodes, decisions, proposals.as_ref(), &mut ids)?;
+    ids.finish(selected)
 }
 
 fn refused(row: &str, reason: &'static str) -> MergeRefused {
@@ -1135,42 +1007,130 @@ fn refused(row: &str, reason: &'static str) -> MergeRefused {
     }
 }
 
-/// A block with `side`'s own body but the given (already-merged) children.
-fn rebuild(side: &DocBlock, children: Vec<DocBlock>) -> DocBlock {
-    rebuild_with_raw(side, side.raw().to_string(), children)
+// Delay copies until even the last retained body has claimed its ID. A
+// proposal can have a different ID from mine, so select its actual text once.
+enum Selected<'a> {
+    Whole(&'a DocBlock),
+    Copy(&'a str, &'a DocBlock),
+    Parent(Box<DocBlock>, Vec<Self>),
 }
 
-/// [`rebuild`] with an explicit body — the merged-decision shape. The format
-/// still comes from `side`, since a merge never crosses page formats.
-fn rebuild_with_raw(side: &DocBlock, raw: String, children: Vec<DocBlock>) -> DocBlock {
-    let mut b = DocBlock::new(raw);
-    b.set_org(side.is_org());
-    b.children = children;
-    b
+fn select<'a>(
+    nodes: &'a [Node],
+    decisions: &HashMap<String, String>,
+    proposals: Option<&Proposals>,
+    ids: &mut CopyIds,
+) -> Result<Vec<Selected<'a>>, MergeRefused> {
+    let mut out = Vec::new();
+    for node in nodes {
+        match node {
+            Node::Both {
+                id,
+                mine,
+                theirs,
+                modified: true,
+                children,
+            } => {
+                let (raw, source) = match decision_for(decisions, id) {
+                    Decision::Both => {
+                        ids.retain(mine);
+                        out.push(Selected::Whole(mine));
+                        out.push(Selected::Copy(id, theirs));
+                        continue;
+                    }
+                    Decision::Mine => (mine.raw().to_owned(), Some(*mine)),
+                    Decision::Theirs => (theirs.raw().to_owned(), Some(*theirs)),
+                    Decision::Merged => {
+                        let p = proposals.ok_or_else(|| refused(id, NO_BASE))?;
+                        let body = p
+                            .body(p.base.pair(mine, theirs), mine, theirs)
+                            .ok_or_else(|| refused(id, NOT_MERGEABLE))?;
+                        (body.text, None)
+                    }
+                };
+                let mut block = DocBlock::new(raw);
+                block.set_org(mine.is_org());
+                ids.held.extend(source.unwrap_or(&block).property("id"));
+                let children = select(children, decisions, proposals, ids)?;
+                out.push(Selected::Parent(Box::new(block), children));
+            }
+            Node::Both { id, mine, .. } | Node::Mine { id, block: mine } => {
+                match decision_for(decisions, id) {
+                    Decision::Merged => return Err(refused(id, NOT_A_MODIFIED_ROW)),
+                    Decision::Theirs if matches!(node, Node::Mine { .. }) => continue,
+                    _ => {}
+                }
+                ids.retain(mine);
+                out.push(Selected::Whole(mine));
+            }
+            Node::Theirs { id, block } => match decision_for(decisions, id) {
+                Decision::Merged => return Err(refused(id, NOT_A_MODIFIED_ROW)),
+                Decision::Mine => {}
+                _ => out.push(Selected::Copy(id, block)),
+            },
+        }
+    }
+    Ok(out)
 }
 
-/// Deep-copy a conflict-side block, dropping this block's own removable
-/// winning id when the merged page already holds it (`owned`), so keeping the
-/// copy beside the winner can't write an id twice. Only this block's own
-/// winning primary `id` rows are removed (an emptied Org `:PROPERTIES:` drawer
-/// goes too); independently authored `custom_id`, distinct later `id` rows,
-/// blank rows, Markdown drawers, and post-LOGBOOK Org drawers stay untouched.
-fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> DocBlock {
-    let next = if tine_text::authored::AuthoredId::of_doc_block(b)
-        .is_some_and(|id| owned.contains(id.as_str()))
-    {
-        b.projection().regions.strip_primary_id(b.raw(), b.is_org())
-    } else {
-        b.raw().to_string()
-    };
-    let mut nb = DocBlock::new(next);
-    nb.set_org(b.is_org());
-    nb.children = b
-        .children
-        .iter()
-        .map(|c| strip_held_ids(c, owned))
-        .collect();
-    nb
+#[derive(Default)]
+struct CopyIds {
+    held: std::collections::HashSet<String>,
+    incoming: std::collections::HashSet<String>,
+}
+
+impl CopyIds {
+    fn retain(&mut self, b: &DocBlock) {
+        self.held.extend(b.property("id"));
+        for child in &b.children {
+            self.retain(child);
+        }
+    }
+
+    fn finish(&mut self, rows: Vec<Selected>) -> Result<Vec<DocBlock>, MergeRefused> {
+        rows.into_iter()
+            .map(|row| match row {
+                Selected::Whole(b) => Ok(b.clone()),
+                Selected::Copy(id, b) => self.copy(id, b),
+                Selected::Parent(mut b, children) => {
+                    b.children = self.finish(children)?;
+                    Ok(*b)
+                }
+            })
+            .collect()
+    }
+
+    // Only the original winner may be removed. A second winner needs a
+    // different user choice, even when the collision is with another copy.
+    fn copy(&mut self, row: &str, b: &DocBlock) -> Result<DocBlock, MergeRefused> {
+        use tine_text::authored::AuthoredId;
+
+        let winner = AuthoredId::of_doc_block(b);
+        let strip = winner.is_some_and(|id| self.held.contains(id.as_str()));
+        let raw = if strip {
+            b.projection().regions.strip_primary_id(b.raw(), b.is_org())
+        } else {
+            b.raw().to_owned()
+        };
+        let mut copy = DocBlock::new(raw);
+        copy.set_org(b.is_org());
+        let next = if strip {
+            AuthoredId::of_doc_block(&copy)
+        } else {
+            winner
+        };
+        if let Some(id) = next {
+            if self.held.contains(id.as_str()) || !self.incoming.insert(id.as_str().to_owned()) {
+                return Err(refused(row, "a copied block would share a block ID"));
+            }
+        }
+        copy.children = b
+            .children
+            .iter()
+            .map(|child| self.copy(row, child))
+            .collect::<Result<_, _>>()?;
+        Ok(copy)
+    }
 }
 
 fn row_id(prefix: &str, n: usize) -> String {
@@ -1393,7 +1353,13 @@ mod region_copy_regression {
     fn copy_keeps_literal_id() {
         let raw = "Task\n```\nid:: same\n```\nid:: same";
         assert_eq!(
-            super::strip_held_ids(&super::DocBlock::new(raw), &["same".into()].into()).raw(),
+            super::CopyIds {
+                held: ["same".into()].into(),
+                ..Default::default()
+            }
+            .copy("0", &super::DocBlock::new(raw))
+            .unwrap()
+            .raw(),
             "Task\n```\nid:: same\n```"
         );
     }

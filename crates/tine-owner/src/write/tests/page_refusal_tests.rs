@@ -351,7 +351,7 @@ fn block_add_anchor_stamping_preserves_blank_id_rows_and_folded_directives() {
         .unwrap();
         let saved = std::fs::read_to_string(slot.root.join(file)).unwrap();
         assert!(
-            saved.contains(anchor_before.trim_end()),
+            saved.contains(anchor_before),
             "anchor altered for {file} ({place_key}):\n{saved}"
         );
         assert!(saved.contains("added"), "{saved}");

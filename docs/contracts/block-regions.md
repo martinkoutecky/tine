@@ -28,6 +28,13 @@ except for block identity. The first nonblank authored ID in source order
 wins, including Markdown property drawers and Org head drawers following
 LOGBOOK. Blank rows, duplicate IDs and later values stay in the source.
 
+For a conflict copy, a retained block with the same exact winning ID
+allows removal of that winner’s primary ID rows on the copy, including
+repetitions. Other values, blanks, custom IDs, directives, Markdown drawers
+and Org drawers after LOGBOOK stay intact. If a copy would still share a
+winning ID with any other output block, the resolve refuses before saving.
+The user can choose a side or correct the competing claims and retry.
+
 Outline paste reads IDs from each block in its source format. `paste_ids`
 returns distinct nonempty accepted IDs, trimmed and lower-cased, for holder
 lookups and the loaded-holder index. Insertion uses the same spelling for
