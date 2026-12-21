@@ -173,7 +173,7 @@ pub(super) fn writer_bug(step: &Step, prepared: &mut Prepared) {
     if !matches!(step, Step::Rewrite { .. } | Step::Move { .. }) {
         return;
     }
-    let sentinel = crate::write_door::TEST_RENAME_WRITER_BUG_SENTINEL;
+    let sentinel = crate::write_door::FaultPoint::RENAME_WRITER_BUG;
     if let Some(text) = prepared
         .new
         .as_ref()

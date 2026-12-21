@@ -29,10 +29,9 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     let uses_journal_classifier = file.ends_with("journals.rs")
         && (source.contains("tine_names::file_kind::journal_files_sharing_days(")
             || (file.ends_with("tine-interface/src/journals.rs")
-                && source
-                    .contains("tine_store::parsed_text::area_listing(store, Area::Journals)")));
+                && source.contains("store.area_listing(Area::Journals)")));
     let uses_configured_text_classifier =
-        file.ends_with("conflicts.rs") && source.contains("tine_store::parsed_text::text_file(");
+        file.ends_with("conflicts.rs") && source.contains("store.text_file(");
     if ["journals.rs", "pages.rs", "conflicts.rs"]
         .iter()
         .any(|name| file.ends_with(name))
@@ -66,7 +65,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     if ["pages.rs", "conflicts.rs", "pdf_graph.rs"]
         .iter()
         .any(|name| file.ends_with(name))
-        && !source.contains("tine_store::parsed_text::read(store,")
+        && !source.contains("store.read_text(")
     {
         found.push("feature client bypasses shared parsed-text admission".to_owned());
     }
@@ -198,7 +197,10 @@ fn shared_answers_have_one_definition() {
     assert!(store.contains("tine_base::hash::fnv1a64(bytes)"));
     assert!(store.contains("tine_base::hash::fnv1a64_extend(hash, &buf[..count])"));
     let parsed = fs::read_to_string(root.join("crates/tine-store/src/parsed_text.rs")).unwrap();
-    assert!(parsed.contains("pub fn read(") && parsed.contains("headline_levels_within_limit"));
+    assert!(
+        parsed.contains("pub fn read_text(&self,")
+            && parsed.contains("headline_levels_within_limit")
+    );
 }
 
 #[test]

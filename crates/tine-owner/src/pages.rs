@@ -105,13 +105,7 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
             HostReadError::Store(e) => store_refused(slot.log(), e, &page),
         })
     })??;
-    let bytes = read.bytes.ok_or_else(|| {
-        store_refused(
-            slot.log(),
-            tine_store::StoreError::NotFound(tine_store::PageReadSource::Disk),
-            &page,
-        )
-    })?;
+    let bytes = read.bytes.ok_or_else(|| write::missing_page(&page))?;
     let parsed = slot
         .store()
         .page_of(&page, &bytes)
@@ -253,18 +247,17 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
                     page.as_ref(),
                     format!("{blocked}; nothing was renamed or merged"),
                 );
-            } else if let Some(check) = tine_pagehost::host_write::rewrite_check(&e) {
-                // The model's check of a file the rename would write (P2, P3),
-                // before renaming: `rename-refused`, with its message. Pending
-                // edits may already have been saved by the preparation flush.
-                let mut body = refused("rename-refused", page.as_ref(), check.to_string());
+            } else if let Some(reason) = tine_pagehost::host_write::rewrite_failure(&e) {
+                let (message, file, guarantee) = match &reason {
+                    Ok(check) => (check.to_string(), &check.file, Some(check.guarantee)),
+                    Err(merge) => (merge.to_string(), &merge.file, None),
+                };
+                let mut body = refused("rename-refused", page.as_ref(), message);
                 let detail = body.detail.as_mut().expect("refused carries detail");
-                detail["guarantee"] = json!(check.guarantee);
-                detail["file"] = json!(check.file);
-                return body;
-            } else if let Some(merge) = tine_store::io_error::MergeRefused::of(&e) {
-                let mut body = refused("rename-refused", page.as_ref(), merge.to_string());
-                body.detail.as_mut().expect("refused carries detail")["file"] = json!(merge.file);
+                if let Some(check) = guarantee {
+                    detail["guarantee"] = json!(check);
+                }
+                detail["file"] = json!(file);
                 return body;
             } else {
                 // Any I/O kind can also follow admission or incomplete rollback.

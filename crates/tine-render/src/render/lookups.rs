@@ -212,7 +212,9 @@ impl Lookups {
 
     /// Active stored names under an identity prefix, in displayed-name byte order.
     pub(super) fn names_under(&self, whole: &WholeGraph, prefix: &str) -> Vec<String> {
-        let entries = whole.inventory(tine_store::InventoryScope::ActiveFilesUnder(prefix));
+        let entries = whole.inventory(tine_names::inventory::InventoryScope::ActiveFilesUnder(
+            prefix,
+        ));
         let mut names: Vec<_> = entries.0.iter().map(|entry| entry.name.clone()).collect();
         names.sort_unstable();
         names

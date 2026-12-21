@@ -184,7 +184,7 @@ fn incremental_create_is_identified_as_inventory_change() {
         .store
         .whole_graph()
         .unwrap()
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "New"));
@@ -541,7 +541,7 @@ fn scan_refresh_keeps_journal_day_index_current() {
         Some("journals/2026_09_25.org")
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));

@@ -1,8 +1,12 @@
 //! A transaction's outcome as the caller's I/O error.
 use crate::TxOutcome;
 use std::io;
-use tine_store::io_error::{why_error, IncompleteTransaction};
+use tine_store::io_error::IncompleteTransaction;
 use tine_store::Why;
+
+pub(crate) fn planning_busy() -> io::Error {
+    crate::feature_refusal::FeatureRefusal::busy(None)
+}
 
 /// Preserve the original transaction refusal and every rollback/publication
 /// failure location so callers can inspect disk before retrying.
@@ -54,7 +58,7 @@ pub fn tx_error(outcome: TxOutcome) -> io::Result<Vec<crate::StepResult>> {
                         .collect::<Vec<_>>(), ", ")
                 ))));
             }
-            Err(why_error(why))
+            Err(std::io::Error::from(why))
         }
     }
 }

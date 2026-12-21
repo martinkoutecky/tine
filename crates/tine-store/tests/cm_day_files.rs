@@ -9,8 +9,9 @@
 use std::fs;
 use std::path::Path;
 
+use tine_names::inventory::InventoryScope;
 use tine_names::{Day, PageId, PageKind, Target};
-use tine_store::{EditKind, InventoryScope, SaveBase, Store};
+use tine_store::{EditKind, SaveBase, Store};
 
 fn nov_2() -> Day {
     Day::from_ordinal(20261102).unwrap()
@@ -336,8 +337,7 @@ fn short_year_stems_read_like_other_non_date_files() {
                     let view = store.whole_graph().unwrap();
                     let read = store.page(&PageId::from(path.as_str())).unwrap();
                     let control = store.page(&PageId::from(control.as_str())).unwrap();
-                    let (listed, errors) =
-                        tine_store::parsed_text::area_listing(&store, area).unwrap();
+                    let (listed, errors) = store.area_listing(area).unwrap();
                     assert!(errors.is_empty());
                     let row = listed.iter().find(|row| row.id.as_str() == path).unwrap();
                     assert_eq!(read.doc.blocks[0].raw, "notes");

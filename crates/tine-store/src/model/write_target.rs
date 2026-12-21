@@ -2,7 +2,7 @@
 use super::*;
 
 /// The destination accepted by the graph's path-based mutation wrappers.
-/// Production targets come from [`crate::BoundDirectory::write_target`] or derive from
+/// Production targets come from [`crate::root_binding::BoundDirectory::write_target`] or derive from
 /// a checked target without further probes.
 #[derive(Clone, Debug)]
 pub struct WriteTarget {

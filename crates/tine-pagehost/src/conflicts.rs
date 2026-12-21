@@ -12,7 +12,7 @@ use crate::host_write::Attempt;
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use tine_engine::io_error::commit_retry;
-use tine_store::io_error::{after_partial, load_error, store_error, why_error};
+use tine_store::io_error::after_partial;
 
 use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
@@ -24,7 +24,6 @@ use tine_engine::Input;
 use tine_engine::WriteEngine;
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
-use tine_store::parsed_text::area_listing;
 use tine_store::{Area, FileRev, SaveBase, Store};
 use tine_text::doc::parse_page;
 use tine_text::doc::Document;
@@ -63,11 +62,7 @@ fn copy_gone() -> io::Error {
 }
 
 pub(crate) fn id(store: &Store, rel: &str) -> io::Result<FileId> {
-    tine_store::parsed_text::text_file(store, rel).map_err(|_| invalid_path())
-}
-
-pub(crate) fn read_text(store: &Store, id: &FileId) -> io::Result<(String, FileRev)> {
-    tine_store::parsed_text::read(store, id)
+    store.text_file(rel).map_err(|_| invalid_path())
 }
 
 pub(crate) fn format(id: &FileId) -> Format {
@@ -75,7 +70,7 @@ pub(crate) fn format(id: &FileId) -> Format {
 }
 
 pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
-    let (content, _) = read_text(store, file)?;
+    let (content, _) = store.read_text(file)?;
     let (document, _) = parse_page(format(file), &content, false);
     Ok(document
         .pre_block
@@ -95,7 +90,7 @@ pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
 }
 
 /// Whether `error` is a failure of the whole store rather than of one file: a
-/// closed store, which [`tine_store::io_error::store_error`] maps to `BrokenPipe`. Such an
+/// closed store, which [`std::io::Error::from`] maps to `BrokenPipe`. Such an
 /// error fails the request; every other per-file read, decode, size or parse
 /// failure skips that file and is reported (one bad file must not refuse the
 /// graph, I-22).
@@ -297,7 +292,7 @@ pub fn list_sync_conflicts(store: &Store) -> io::Result<Vec<SyncConflict>> {
 fn sync_copies(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<SyncConflict>> {
     let mut out = Vec::new();
     for area in [Area::Journals, Area::Pages] {
-        let (files, unreadable) = area_listing(store, area)?;
+        let (files, unreadable) = store.area_listing(area)?;
         match area {
             Area::Journals => bad.journals_listing = unreadable,
             _ => bad.pages_listing = unreadable,
@@ -356,12 +351,12 @@ pub fn sync_conflict_diff(
     let (Ok(win), Ok(conf)) = (id(store, winner), id(store, conflict)) else {
         return Ok(None);
     };
-    let (mine, base_rev) = match read_text(store, &win) {
+    let (mine, base_rev) = match store.read_text(&win) {
         Ok(read) => read,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
-    let (theirs, conflict_rev) = match read_text(store, &conf) {
+    let (theirs, conflict_rev) = match store.read_text(&conf) {
         Ok(read) => read,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
@@ -795,15 +790,15 @@ fn fold_pair(
     let touched = crate::host_write::pages(store, [win, conf]);
     let applied =
         crate::host_write::operation(host, Input::Refuse, &touched, "the merge", EXHAUSTED, plan)
-            .map_err(
-                |error| match tine_store::feature_refusal::unsaved_page(&error) {
+            .map_err(|error| {
+                match tine_store::feature_refusal::FeatureRefusal::unsaved_page(&error) {
                     Some(participant) if copy.as_ref() == Some(participant) => {
                         changed("conflict copy")
                     }
                     Some(_) => changed("winner"),
                     None => error,
-                },
-            );
+                }
+            });
     // Set by a plan only for a sync copy, which is no page of the operation.
     let Some(rev) = copy_rev else {
         return applied;
@@ -848,7 +843,7 @@ fn folded(
 ) -> io::Result<Folded> {
     // Read the copy first: its confirmed absence settles a stale review even
     // when the winner has since changed. No operation has been planned yet.
-    let (theirs, conf_rev) = read_text(store, conf).map_err(|error| {
+    let (theirs, conf_rev) = store.read_text(conf).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             if sync_copy_winner(conf.as_str()).as_deref() == Some(win.as_str()) {
                 copy_gone()
@@ -859,7 +854,7 @@ fn folded(
             error
         }
     })?;
-    let (mine, win_rev) = read_text(store, win).map_err(|error| {
+    let (mine, win_rev) = store.read_text(win).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             changed("winner")
         } else {
@@ -964,7 +959,7 @@ pub fn trash_sync_conflict(
         let rev = match store.read(&conf, max) {
             Ok((_, rev)) => rev,
             Err(tine_store::StoreError::NotFound(_)) => return Err(copy_gone()),
-            Err(error) => return Err(store_error(error)),
+            Err(error) => return Err(std::io::Error::from(error)),
         };
         let tx = store.transaction(None);
         attempt.commit(tx.trash(&conf, rev, tine_engine::TrashIf::Any))
@@ -997,7 +992,7 @@ pub fn trash_identical_sync_copies(
         let read = |file: &FileId| match store.read(file, max) {
             Ok(read) => Ok(Some(read)),
             Err(tine_store::StoreError::NotFound(_)) => Ok(None),
-            Err(error) => Err(store_error(error)),
+            Err(error) => Err(std::io::Error::from(error)),
         };
         let (Some((theirs, rev)), Some((mine, _))) = (read(&conf)?, read(&win)?) else {
             continue;
@@ -1055,7 +1050,7 @@ pub fn duplicate_day_keeper(store: &Store, canonical: &str, stray: &str) -> io::
     if canonical == stray {
         return Err(same_file());
     }
-    store.plan_view().map_err(load_error)?;
+    store.plan_view()?;
     let Some(day) = crate::journals::journal_conflicts(store)?
         .into_iter()
         .find(|day| day.files.iter().any(|file| file.path == canonical))
@@ -1134,7 +1129,7 @@ pub fn vcs_marker_conflict_diff(
     let Ok(file) = id(store, rel) else {
         return Ok(None);
     };
-    let (content, rev) = match read_text(store, &file) {
+    let (content, rev) = match store.read_text(&file) {
         Ok(read) => read,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
@@ -1197,7 +1192,7 @@ pub fn resolve_vcs_marker_conflict(
     // changed the file after the review was computed; the user must review
     // the new version.
     let reviewed = || {
-        let (content, rev) = read_text(store, &file)?;
+        let (content, rev) = store.read_text(&file)?;
         if String::from(rev.clone()) != base_rev {
             return Err(changed("file"));
         }
@@ -1216,10 +1211,8 @@ pub fn resolve_vcs_marker_conflict(
     };
     // C4: the durable non-page marker copy precedes the read-only planner.
     let (content, rev, merged) = reviewed()?;
-    transaction(rev, &merged).plan().map_err(why_error)?;
-    store
-        .stage_marker_copy(&file, content.as_bytes())
-        .map_err(why_error)?;
+    transaction(rev, &merged).plan()?;
+    store.stage_marker_copy(&file, content.as_bytes())?;
     let plan = || {
         let (_, rev, merged) = reviewed()?;
         crate::host_write::plan(transaction(rev, &merged)).map(Some)
@@ -1233,7 +1226,7 @@ pub fn resolve_vcs_marker_conflict(
         plan,
     )
     .map_err(|error| {
-        if tine_store::feature_refusal::unsaved_page(&error).is_some() {
+        if tine_store::feature_refusal::FeatureRefusal::unsaved_page(&error).is_some() {
             changed("file")
         } else {
             error

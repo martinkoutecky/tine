@@ -10,14 +10,15 @@ use tine_names::FileId;
 use tine_store::{Area, FileRev, Store, StoreError};
 
 use tine_pagehost::host_write::Attempt;
-use tine_store::io_error::store_error;
 
 /// What a newly created `logseq/custom.css` holds: comments only, so Logseq and
 /// Tine both read it as an empty stylesheet.
 const CUSTOM_CSS_STARTER: &str = "/* Your Tine stylesheet. It loads after every theme and wins over it, and\n   changes apply as soon as you save. The stable variables are listed in the\n   Guide page \"Customize Tine's look\".\n\n   Example (remove the comment markers to try it):\n   :root { --tine-embed-bg: transparent; }\n*/\n";
 
 fn stylesheet_id(store: &Store) -> io::Result<FileId> {
-    store.file_id(Area::Meta, "custom.css").map_err(store_error)
+    store
+        .file_id(Area::Meta, "custom.css")
+        .map_err(std::io::Error::from)
 }
 
 /// The text of `logseq/custom.css` and its revision; empty text and no
@@ -25,7 +26,7 @@ fn stylesheet_id(store: &Store) -> io::Result<FileId> {
 /// callers apply no CSS and report once per graph open. Cost O(custom.css
 /// bytes), capped by PARSE_INPUT_MAX_BYTES.
 pub fn read_graph_stylesheet(store: &Store) -> io::Result<(String, Option<FileRev>)> {
-    match tine_store::parsed_text::read(store, &stylesheet_id(store)?) {
+    match store.read_text(&stylesheet_id(store)?) {
         Ok((text, rev)) => Ok((text, Some(rev))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok((String::new(), None)),
         Err(error) => Err(error),
@@ -65,7 +66,7 @@ pub fn save_graph_stylesheet(
 /// write when creating.
 pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
     let id = stylesheet_id(store)?;
-    let path = store.path_for_os_handoff(&id, false).map_err(store_error)?;
+    let path = store.path_for_os_handoff(&id, false)?;
     Attempt::run(Attempt::CSS, |attempt| {
         // A zero-byte limit reads nothing: an empty file is `Ok`, a larger one
         // is `TooLarge` (still a regular file), a directory is `InvalidTarget`.
@@ -79,7 +80,7 @@ pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
                     "logseq/custom.css is not a regular file; not editing it",
                 ));
             }
-            Err(error) => return Err(store_error(error)),
+            Err(error) => return Err(std::io::Error::from(error)),
         }
         let tx = store.transaction(None);
         let tx = tx.create(&id, Content::Bytes(CUSTOM_CSS_STARTER.as_bytes().to_vec()));

@@ -73,10 +73,11 @@ pub(crate) fn is_page_header_candidate(raw: &str) -> bool {
     crate::block_regions::page_header(raw).candidate
 }
 
-/// Whether a first root (raw as given, and whether it has children) is a
-/// childless page-header candidate.
-pub fn header_root(first: Option<(&str, bool)>) -> bool {
-    first.is_some_and(|(raw, kids)| !kids && is_page_header_candidate(raw))
+impl crate::doc::DocBlock {
+    /// Whether this block as the first root is a childless page-header candidate.
+    pub fn is_header_root(&self) -> bool {
+        self.children.is_empty() && is_page_header_candidate(self.raw())
+    }
 }
 
 fn trimmed_candidate(raw: &str) -> bool {

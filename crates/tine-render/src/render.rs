@@ -1807,7 +1807,9 @@ pub(crate) fn page_public_flag(page: &CorpusPage) -> Option<bool> {
 /// every ordinary file and one file per journal day; preserve that safety
 /// boundary while semantic rendering/query inputs use the active projection.
 pub(crate) fn ambiguous_source_keys(whole: &WholeGraph) -> HashSet<String> {
-    let inventory = whole.inventory(tine_store::InventoryScope::ConflictingFiles(None));
+    let inventory = whole.inventory(tine_names::inventory::InventoryScope::ConflictingFiles(
+        None,
+    ));
     let mut buckets = std::collections::HashMap::<String, (usize, HashSet<i64>)>::new();
     for entry in &inventory.0 {
         let (count, days) = buckets

@@ -28,7 +28,7 @@ use tine_names::FileId;
 use tine_store::{FileRev, Store};
 use tine_text::doc::Document;
 
-use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused, read_text};
+use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused};
 use tine_text::doc::parse_page;
 
 /// The disk revision of a missing file.
@@ -43,7 +43,7 @@ fn changed_on_disk() -> io::Error {
 
 /// The file as it is now: its text and revision, or `None` when it is absent.
 fn disk(store: &Store, file: &FileId) -> io::Result<Option<(String, FileRev)>> {
-    match read_text(store, file) {
+    match store.read_text(file) {
         Ok(read) => Ok(Some(read)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),

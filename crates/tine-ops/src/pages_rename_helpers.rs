@@ -4,7 +4,6 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
-use tine_store::io_error::store_error;
 
 use tine_base::format::Format;
 use tine_base::key_fold::{page_key, PageKey};
@@ -62,7 +61,7 @@ fn read_text(store: &Store, id: &PageId) -> io::Result<Option<String>> {
     match store.read(&id.file(), Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok((bytes, _)) => Ok(String::from_utf8(bytes).ok()),
         Err(tine_store::StoreError::NotFound(_)) => Ok(None),
-        Err(e) => Err(store_error(e)),
+        Err(e) => Err(std::io::Error::from(e)),
     }
 }
 
@@ -120,7 +119,7 @@ pub(super) fn alias_release(
         return Ok(None);
     };
     let entry = graph
-        .inventory(tine_store::InventoryScope::File(declarer))
+        .inventory(tine_names::inventory::InventoryScope::File(declarer))
         .0
         .first()
         .cloned();
@@ -258,7 +257,7 @@ fn compute_retargets(
         .chain(source)
         .flat_map(|id| {
             graph
-                .inventory(tine_store::InventoryScope::AliasesOf(id))
+                .inventory(tine_names::inventory::InventoryScope::AliasesOf(id))
                 .0
                 .iter()
                 .map(|entry| entry.name.clone())

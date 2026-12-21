@@ -40,7 +40,8 @@ use tine_query::{parse_query_text, QueryDialect};
 use tine_text::doc::{self, DocBlock, Document};
 
 use super::store_crate::test_host_probes::visit_reference_targets;
-use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
+use super::store_crate::{Cancel, IrAnswer, IrRequest, WholeGraph};
+use tine_names::inventory::InventoryScope;
 
 /// The fixture directory (tine-store's).
 pub fn fixture_dir(manifest_dir: &str) -> std::path::PathBuf {
@@ -262,7 +263,7 @@ fn walk(blocks: &[DocBlock], level: usize, out: &mut Vec<Value>, config: &Config
 }
 
 fn is_properties_only(raw: &str) -> bool {
-    tine_text::page_header::header_root(Some((raw, false)))
+    tine_text::doc::DocBlock::new(raw).is_header_root()
 }
 
 /// Test-side copy of `tine_store::query::document_alias_spellings` (crate

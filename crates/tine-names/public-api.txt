@@ -490,6 +490,39 @@ pub fn tine_names::identity::read_journal_argument(core::option::Option<&str>, &
 pub fn tine_names::identity::subject(&tine_names::identity::PageEntry) -> tine_names::identity::Address<'_>
 pub fn tine_names::identity::url_has_origin(&str) -> bool
 pub fn tine_names::identity::written(&str) -> tine_names::identity::Address<'_>
+pub mod tine_names::inventory
+pub enum tine_names::inventory::InventoryScope<'a>
+pub tine_names::inventory::InventoryScope::ActiveFilesUnder(&'a str)
+pub tine_names::inventory::InventoryScope::AliasGroup(&'a str)
+pub tine_names::inventory::InventoryScope::AliasesOf(&'a tine_names::identity::PageId)
+pub tine_names::inventory::InventoryScope::All
+pub tine_names::inventory::InventoryScope::ConflictingFiles(core::option::Option<&'a [alloc::string::String]>)
+pub tine_names::inventory::InventoryScope::File(&'a tine_names::identity::PageId)
+pub tine_names::inventory::InventoryScope::FilelessUnder(&'a str)
+pub tine_names::inventory::InventoryScope::FilesAtOrUnder(&'a str)
+pub tine_names::inventory::InventoryScope::JournalFile(&'a tine_names::identity::PageId)
+pub tine_names::inventory::InventoryScope::JournalFilesBefore
+pub tine_names::inventory::InventoryScope::JournalFilesBefore::before: i64
+pub tine_names::inventory::InventoryScope::JournalFilesBefore::limit: usize
+pub tine_names::inventory::InventoryScope::ReferencedJournals
+impl<'a> core::clone::Clone for tine_names::inventory::InventoryScope<'a>
+pub fn tine_names::inventory::InventoryScope<'a>::clone(&self) -> tine_names::inventory::InventoryScope<'a>
+impl<'a> core::cmp::Eq for tine_names::inventory::InventoryScope<'a>
+impl<'a> core::cmp::PartialEq for tine_names::inventory::InventoryScope<'a>
+pub fn tine_names::inventory::InventoryScope<'a>::eq(&self, &tine_names::inventory::InventoryScope<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_names::inventory::InventoryScope<'a>
+pub fn tine_names::inventory::InventoryScope<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_names::inventory::InventoryScope<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_names::inventory::InventoryScope<'a>
+pub struct tine_names::inventory::Inventory(pub alloc::vec::Vec<tine_names::target::Row>)
+impl core::cmp::Eq for tine_names::inventory::Inventory
+impl core::cmp::PartialEq for tine_names::inventory::Inventory
+pub fn tine_names::inventory::Inventory::eq(&self, &tine_names::inventory::Inventory) -> bool
+impl core::default::Default for tine_names::inventory::Inventory
+pub fn tine_names::inventory::Inventory::default() -> tine_names::inventory::Inventory
+impl core::fmt::Debug for tine_names::inventory::Inventory
+pub fn tine_names::inventory::Inventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::inventory::Inventory
 pub mod tine_names::link
 pub enum tine_names::link::AnchorRoute
 pub tine_names::link::AnchorRoute::Defer

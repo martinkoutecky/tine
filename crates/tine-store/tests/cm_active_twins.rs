@@ -1,5 +1,6 @@
+use tine_names::inventory::InventoryScope;
 use tine_names::PageKind;
-use tine_store::{Depth, InventoryScope, OpenOptions, QueryDialect, QueryResult, Store, WatchMode};
+use tine_store::{Depth, OpenOptions, QueryDialect, QueryResult, Store, WatchMode};
 
 fn rows(store: &Store, query: &str) -> Vec<String> {
     let result = store

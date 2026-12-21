@@ -3,7 +3,7 @@ use tine_core::model::{BlockDto, PageDto};
 use tine_engine::WriteEngine;
 use tine_names::Day;
 use tine_pagehost::host_write;
-use tine_store::{feature_refusal, EditKind, PageRead, SaveBase, WholeGraph};
+use tine_store::{feature_refusal::FeatureRefusal, EditKind, PageRead, SaveBase, WholeGraph};
 
 pub struct WrittenProposal {
     pub day: Option<Day>,
@@ -59,7 +59,7 @@ pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String
 /// returning the unwritten proposal if the host could not record the draft.
 /// One graph stamp walk, with bounded journal checks and no window state.
 pub fn create_written(store: &Store, host: &PageHost, text: &str) -> io::Result<WrittenCreate> {
-    let view = store.plan_view().map_err(load_error)?;
+    let view = store.plan_view()?;
     let mut selected = None;
     let result = host_write::operation(
         host,
@@ -68,7 +68,7 @@ pub fn create_written(store: &Store, host: &PageHost, text: &str) -> io::Result<
         "creating a page",
         "the page's name changed repeatedly",
         || {
-            let view = view.latest(store).map_err(load_error)?;
+            let view = view.latest(store)?;
             let (id, proposal) = written_create_target(&view, text);
             let Some(WrittenProposal { day, dto }) = proposal else {
                 selected = Some((id, None));
@@ -95,7 +95,7 @@ pub fn create_written(store: &Store, host: &PageHost, text: &str) -> io::Result<
             Ok(Some(op))
         },
     );
-    if result.as_ref().is_err_and(feature_refusal::draft_failed) {
+    if result.as_ref().is_err_and(FeatureRefusal::draft_failed) {
         let (id, proposal) = selected.expect("refused Create has a file");
         return Ok(WrittenCreate::Proposed(
             id,
@@ -107,5 +107,5 @@ pub fn create_written(store: &Store, host: &PageHost, text: &str) -> io::Result<
     store
         .page(&id)
         .map(WrittenCreate::File)
-        .map_err(store_error)
+        .map_err(std::io::Error::from)
 }

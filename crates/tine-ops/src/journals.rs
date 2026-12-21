@@ -11,7 +11,7 @@ use tine_engine::WriteEngine;
 use tine_names::{Day, FileId, PageId};
 use tine_pagehost::host_write::{self, Attempt};
 use tine_pagehost::PageHost;
-use tine_store::io_error::{store_error, why_error, ConfigUnreadable};
+use tine_store::io_error::ConfigUnreadable;
 use tine_store::{Area, FileEntry, Store, StoreError, WholeGraph, Why};
 
 fn format(store: &Store) -> JournalFormat {
@@ -25,7 +25,7 @@ fn format(store: &Store) -> JournalFormat {
 /// rename would turn into a duplicate journal day, so a partial listing
 /// refuses. Read-only listings (the feed's) report instead.
 fn complete_files(store: &Store) -> io::Result<Vec<FileEntry>> {
-    let (files, unreadable) = tine_store::parsed_text::area_listing(store, Area::Journals)?;
+    let (files, unreadable) = store.area_listing(Area::Journals)?;
     if let Some(first) = unreadable.first() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -250,7 +250,7 @@ fn migration_error(error: io::Error) -> io::Error {
 
 fn migration_plan_error(why: Why) -> io::Error {
     let busy = matches!(&why, Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock);
-    let error = why_error(why);
+    let error = std::io::Error::from(why);
     if busy {
         error
     } else {
@@ -339,11 +339,9 @@ fn journal_name(name: &str) -> io::Result<()> {
 /// input byte limit. Cost O(file bytes).
 pub fn read_journal_file(store: &Store, name: &str) -> io::Result<String> {
     journal_name(name)?;
-    let id = store.file_id(Area::Journals, name).map_err(store_error)?;
-    let (bytes, _) = store
-        .read(&id, Some(tine_store::PARSE_INPUT_MAX_BYTES))
-        .map_err(store_error)?;
-    String::from_utf8(bytes).map_err(|_| store_error(StoreError::Undecodable))
+    let id = store.file_id(Area::Journals, name)?;
+    let (bytes, _) = store.read(&id, Some(tine_store::PARSE_INPUT_MAX_BYTES))?;
+    String::from_utf8(bytes).map_err(|_| std::io::Error::from(StoreError::Undecodable))
 }
 
 /// [`read_journal_file`] over a view built editable from files (the browser
@@ -353,7 +351,7 @@ pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<Strin
     journal_name(name)?;
     let rel = format!("{}/{name}", view.config().config.journals_dir);
     let bytes = view.file_bytes(&rel, Some(tine_store::PARSE_INPUT_MAX_BYTES))?;
-    String::from_utf8(bytes).map_err(|_| store_error(StoreError::Undecodable))
+    String::from_utf8(bytes).map_err(|_| std::io::Error::from(StoreError::Undecodable))
 }
 
 /// Trash one top-level journal with a revision guard, retrying an external
@@ -363,7 +361,7 @@ pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<Strin
 /// first (`Input::Flush`).
 pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Result<()> {
     journal_name(name)?;
-    let id = store.file_id(Area::Journals, name).map_err(store_error)?;
+    let id = store.file_id(Area::Journals, name)?;
     let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
     let read = || match store.read(&id, max) {
         Ok((_, rev)) => Ok(rev),
@@ -371,7 +369,7 @@ pub fn trash_journal_file(store: &Store, host: &PageHost, name: &str) -> io::Res
             io::ErrorKind::NotFound,
             "no such journal file",
         )),
-        Err(error) => Err(store_error(error)),
+        Err(error) => Err(std::io::Error::from(error)),
     };
     let Some(page) = store.as_page(&id) else {
         return Attempt::run(Attempt::JOURNAL_TRASH, |attempt| {

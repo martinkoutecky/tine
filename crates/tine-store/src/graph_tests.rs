@@ -1487,7 +1487,7 @@ fn page_symlinks_are_not_indexed_or_reconciled() {
     let (store, _, _) = Store::open(&root, Default::default()).unwrap();
     let before = store.whole_graph().unwrap();
     assert!(before
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .all(|entry| entry.name != "Secret"));

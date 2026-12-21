@@ -21,7 +21,8 @@ use tine_core::model::BlockDto;
 use tine_names::{FileId, PageId, PageKind};
 
 use crate::host_seam::{Stamp, WriteTarget};
-use crate::{BoundDirectory, FileRev, GraphRev, PageReadSource, Store, WholeGraph};
+use crate::root_binding::BoundDirectory;
+use crate::{FileRev, GraphRev, PageReadSource, Store, WholeGraph};
 
 pub type TestPause = crate::store::TestPause;
 
@@ -1725,11 +1726,42 @@ pub fn ensure_asset_write_target(store: &Store, path: &Path) -> io::Result<Write
 }
 
 /// The graph root's bound directory, as the store took it at open.
-pub fn bound_directory(store: &Store) -> crate::BoundDirectory {
+pub fn bound_directory(store: &Store) -> crate::root_binding::BoundDirectory {
     store.graph.bound_directory()
 }
 
 /// Where the graph's assets are.
 pub fn assets_path(store: &Store) -> PathBuf {
     store.graph.assets_path()
+}
+
+use crate::{Cancel, QueryError, SearchRequest};
+use tine_core::{model::RefGroup, query_plan::QueryExecution};
+
+impl WholeGraph {
+    /// Exercise the evaluator independently of transport cancellation.
+    pub fn search(
+        &self,
+        req: &SearchRequest,
+        cancel: &Cancel,
+    ) -> Result<QueryExecution, QueryError> {
+        self.run_search(req, cancel)
+    }
+
+    /// Drive literal search with a caller-provided cancellation flag.
+    pub fn find_blocks(
+        &self,
+        text: &str,
+        limit: usize,
+        cancel: &Cancel,
+    ) -> Result<Vec<RefGroup>, QueryError> {
+        self.literal_blocks(text, limit, cancel)
+    }
+}
+
+impl QueryError {
+    /// Probe the bridge limits without allocating an oversized response.
+    pub fn bridge_search_hits(hits: usize, bytes: usize) -> Option<Self> {
+        Self::search_budget_error(hits, bytes)
+    }
 }

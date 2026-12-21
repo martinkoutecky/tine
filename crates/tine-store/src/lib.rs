@@ -97,13 +97,11 @@ pub mod feature_refusal;
 pub mod host_seam;
 pub mod io_error;
 pub mod link_identity;
+#[cfg(test)]
+mod merge_reader_guard_tests;
 mod page_backlinks;
 pub mod page_save;
 pub mod parsed_text;
-mod root_binding;
-pub use root_binding::BoundDirectory;
-#[cfg(test)]
-mod merge_reader_guard_tests;
 #[cfg(test)]
 mod production_index_guard_tests;
 #[cfg(not(target_arch = "wasm32"))]
@@ -113,6 +111,8 @@ pub mod query_plan;
 pub(crate) mod reference_occurrences;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod restore;
+pub mod root_binding;
+pub mod search;
 #[cfg(test)]
 mod search_edit_tests;
 pub mod store;
@@ -142,14 +142,13 @@ pub use store::checkpoint::CheckpointWrite;
 pub use store::faults::FaultPoint;
 pub use store::{
     query_rename_macros, Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Depth,
-    FacetPolicy, FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory,
-    InventoryScope, IrAnswer, IrRequest, Listing, LoadError, OpenError, OpenOptions, Origin,
-    PageRead, PageReadSource, PageRefusal, PlanView, Purpose, QueryError, SaveBase, SearchRequest,
-    Served, Store, StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode,
-    WholeGraph,
+    FacetPolicy, FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, IrAnswer,
+    IrRequest, Listing, LoadError, OpenError, OpenOptions, Origin, PageRead, PageReadSource,
+    PageRefusal, PlanView, Purpose, QueryError, SaveBase, Served, Store, StoreError, Subscription,
+    SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]
-pub use store::{QueryDialect, QueryResult};
+pub use store::{QueryDialect, QueryResult, SearchRequest};
 #[cfg(test)]
 mod block_pages_work_tests;
 #[cfg(test)]

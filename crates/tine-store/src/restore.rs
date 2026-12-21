@@ -74,7 +74,7 @@ pub struct RestoreFailed {
 }
 
 struct Recovery {
-    bound: crate::BoundDirectory,
+    bound: crate::root_binding::BoundDirectory,
     root_target: WriteTarget,
     root: Dir,
     dir: Dir,
@@ -303,7 +303,7 @@ impl Store {
             std::process::id(),
             RECOVERY_SEQ.fetch_add(1, Ordering::Relaxed)
         );
-        let reserve_area = |bound: crate::BoundDirectory, root: &Path, parent| {
+        let reserve_area = |bound: crate::root_binding::BoundDirectory, root: &Path, parent| {
             let target = bound.write_target(root)?;
             reserve(target, parent, &recovery_id, bound)
         };
@@ -880,7 +880,7 @@ fn reserve(
     root_target: WriteTarget,
     parent_rel: &Path,
     id: &str,
-    bound: crate::BoundDirectory,
+    bound: crate::root_binding::BoundDirectory,
 ) -> io::Result<Recovery> {
     bound.check()?;
     let root = Dir::open_ambient_dir(&root_target, ambient_authority())?;

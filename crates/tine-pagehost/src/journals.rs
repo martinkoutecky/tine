@@ -27,7 +27,7 @@ pub fn journal_conflicts(store: &Store) -> io::Result<Vec<JournalConflict>> {
 pub(crate) fn journal_conflict_days(
     store: &Store,
 ) -> io::Result<Vec<(tine_names::Day, JournalConflict)>> {
-    let (files, _) = tine_store::parsed_text::area_listing(store, Area::Journals)?;
+    let (files, _) = store.area_listing(Area::Journals)?;
     let fmt = store.config().journal_format();
     let mut conflicts = Vec::new();
     for (day, entries) in

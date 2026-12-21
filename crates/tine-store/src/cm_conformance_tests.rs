@@ -20,7 +20,7 @@ use crate::Store;
 /// The store names the shared code uses (`super::store_crate` there).
 mod store_crate {
     pub(crate) use crate::test_host_probes;
-    pub(crate) use crate::{Cancel, InventoryScope, IrAnswer, IrRequest, Store, WholeGraph};
+    pub(crate) use crate::{Cancel, IrAnswer, IrRequest, Store, WholeGraph};
 }
 
 #[path = "cm_conformance_shared_tests.rs"]
@@ -126,7 +126,7 @@ fn compare_namespace_parent_answers(view: &crate::WholeGraph) -> Vec<Diff> {
     let table = graph.referenced_name_table();
     let whole = graph.namespace_seeds(table);
     let mut keys: BTreeSet<String> = whole.keys().cloned().collect();
-    for entry in &view.inventory(crate::InventoryScope::All).0 {
+    for entry in &view.inventory(tine_names::inventory::InventoryScope::All).0 {
         let key = page_key(&entry.name).into_string();
         for (_, prefix) in crate::model::namespace_parents::parent_prefixes(&key) {
             keys.insert(prefix);

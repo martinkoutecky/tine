@@ -4,7 +4,6 @@
 //! (`rename_page_as`). Split from `pages.rs` along this seam
 //! (CM step 2 batch 12, PARITY-CAMPAIGN §3).
 use std::io;
-use tine_store::io_error::load_error;
 
 use tine_names::rename::{select_source, TagUnion};
 use tine_names::PageId;
@@ -36,7 +35,7 @@ pub fn rename_offer(
     if old.is_empty() {
         return Ok(RenameOffer::Rename);
     }
-    let graph = store.plan_view().map_err(load_error)?;
+    let graph = store.plan_view()?;
     let planned = plan_rename(
         store,
         (*graph).clone(),
@@ -56,7 +55,7 @@ pub fn rename_offer(
     };
     let entry = |path: &str| {
         graph
-            .inventory(tine_store::InventoryScope::File(&PageId::from(
+            .inventory(tine_names::inventory::InventoryScope::File(&PageId::from(
                 path.to_owned(),
             )))
             .0
@@ -254,12 +253,12 @@ pub enum OwnRefusal {
 
 fn dialog_page(graph: &tine_store::WholeGraph, id: &PageId) -> DialogPage {
     let entry = graph
-        .inventory(tine_store::InventoryScope::File(id))
+        .inventory(tine_names::inventory::InventoryScope::File(id))
         .0
         .first()
         .cloned();
     let aliases = graph
-        .inventory(tine_store::InventoryScope::AliasesOf(id))
+        .inventory(tine_names::inventory::InventoryScope::AliasesOf(id))
         .0
         .iter()
         .map(|entry| entry.name.clone())
@@ -316,7 +315,7 @@ fn alias_dialog(
     // The component: every file of the name's alias group (its declarers
     // included), once, by path.
     let mut ids: Vec<PageId> = graph
-        .inventory(tine_store::InventoryScope::AliasGroup(new))
+        .inventory(tine_names::inventory::InventoryScope::AliasGroup(new))
         .0
         .iter()
         .filter_map(|entry| entry.target.claimant().cloned())

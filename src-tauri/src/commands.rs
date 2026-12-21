@@ -10,7 +10,6 @@ use serde::Serialize;
 use std::sync::Arc;
 use tauri::{State, WebviewWindow};
 use tine_core::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, RefGroup};
-use tine_graph_features::search as graph_search;
 use tine_interface::graph_read_wire::{self, AutocompleteFacetScope};
 use tine_interface::inventory_wire::{
     alias_group_wire, capture_quick_switch as capture_completion, completion_entries, page_address,
@@ -21,6 +20,7 @@ use tine_names::{PageId, PageKind};
 use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
 use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
+use tine_store::search as graph_search;
 use tine_store::{Purpose, Served, StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
 #[cfg(test)]

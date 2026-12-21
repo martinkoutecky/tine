@@ -16,10 +16,10 @@ publish = false
 crate-type = ["cdylib"]
 
 [package.metadata.wasm-pack.profile.custom]
-wasm-opt = ["-Oz"]
+wasm-opt = ["-Oz", "--reorder-functions"]
 
 [features]
-core = ["dep:tine-store", "dep:tine-graph-features", "dep:tine-interface", "dep:tine-pagehost", "tine-ops/store"]
+core = ["dep:tine-store", "dep:tine-interface", "dep:tine-pagehost", "tine-ops/store"]
 # The differential reader test adds decoded observations to query_edn_json.
 edn-oracle = ["tine-core/test-faults"]
 
@@ -42,7 +42,6 @@ tine-base = { path = "../tine-base" }
 # the answers' wire forms the desktop app sends (one serializer per answer).
 tine-store = { path = "../tine-store", optional = true }
 tine-pagehost = { path = "../tine-pagehost", optional = true }
-tine-graph-features = { path = "../tine-graph-features", optional = true }
 tine-interface = { path = "../tine-interface", optional = true }
 # The outline kernel and page-filename codec.
 tine-outline = { path = "../tine-outline" }

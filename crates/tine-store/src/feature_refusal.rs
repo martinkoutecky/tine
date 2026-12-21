@@ -7,25 +7,6 @@ use tine_names::PageId;
 #[path = "host_write_messages.gen.rs"]
 mod messages;
 
-/// The host is busy. Supply the operation's name when the caller knows it.
-pub fn busy(operation: Option<&'static str>) -> io::Error {
-    io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Busy(operation))
-}
-
-/// An unsaved-input diagnostic for the CLI. A graph-wide flush may have
-/// no page label. Formats the supplied label without reading the graph.
-pub fn unsaved_in_app(page: Option<&str>) -> String {
-    std::fmt::from_fn(|f| messages::unsaved_in_app(f, page)).to_string()
-}
-
-/// Unsaved input refused a rename; keep the chosen page label for the window.
-pub fn rename_unsaved(name: String) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::WouldBlock,
-        FeatureRefusal::RenameUnsaved(name),
-    )
-}
-
 /// Keep the feature refusal's type for callers that know more about the page.
 #[derive(Debug)]
 pub enum FeatureRefusal {
@@ -68,31 +49,54 @@ impl std::fmt::Display for FeatureRefusal {
 }
 impl std::error::Error for FeatureRefusal {}
 
-/// Downcast an I/O error to a typed [`FeatureRefusal`], if it carries one.
-pub fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
-    error.get_ref()?.downcast_ref()
-}
-
-/// The operation was refused because its draft could not be recorded.
-pub fn draft_failed(error: &io::Error) -> bool {
-    matches!(feature_refusal(error), Some(FeatureRefusal::DraftFailed(_)))
-}
-
-/// The feature operation's own page ID for the refused participant.
-pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
-    match feature_refusal(error) {
-        Some(FeatureRefusal::Unsaved { participant, .. }) => Some(participant),
-        _ => None,
+impl FeatureRefusal {
+    /// The host is busy. Supply the operation's name when the caller knows it.
+    pub fn busy(operation: Option<&'static str>) -> io::Error {
+        io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Busy(operation))
     }
-}
 
-/// Contextualize a rename's host refusal. Fetch the page label only when the
-/// host reports unsaved input. All other errors pass through.
-pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
-    match feature_refusal(&error) {
-        Some(FeatureRefusal::Busy(_) | FeatureRefusal::PlanningBusy(_)) => busy(Some("rename")),
-        Some(FeatureRefusal::Unsaved { spelling, .. }) => unsaved(spelling.as_str()),
-        _ => error,
+    /// An unsaved-input diagnostic for the CLI. A graph-wide flush may have
+    /// no page label. Formats the supplied label without reading the graph.
+    pub fn unsaved_in_app(page: Option<&str>) -> String {
+        std::fmt::from_fn(|f| messages::unsaved_in_app(f, page)).to_string()
+    }
+
+    /// Unsaved input refused a rename; keep the chosen page label for the window.
+    pub fn rename_unsaved(name: String) -> io::Error {
+        io::Error::new(
+            io::ErrorKind::WouldBlock,
+            FeatureRefusal::RenameUnsaved(name),
+        )
+    }
+
+    /// Downcast an I/O error to a typed [`FeatureRefusal`], if it carries one.
+    pub fn of(error: &io::Error) -> Option<&FeatureRefusal> {
+        error.get_ref()?.downcast_ref()
+    }
+
+    /// The operation was refused because its draft could not be recorded.
+    pub fn draft_failed(error: &io::Error) -> bool {
+        matches!(Self::of(error), Some(FeatureRefusal::DraftFailed(_)))
+    }
+
+    /// The feature operation's own page ID for the refused participant.
+    pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
+        match Self::of(error) {
+            Some(FeatureRefusal::Unsaved { participant, .. }) => Some(participant),
+            _ => None,
+        }
+    }
+
+    /// Contextualize a rename's host refusal. Fetch the page label only when the
+    /// host reports unsaved input. All other errors pass through.
+    pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
+        match Self::of(&error) {
+            Some(FeatureRefusal::Busy(_) | FeatureRefusal::PlanningBusy(_)) => {
+                Self::busy(Some("rename"))
+            }
+            Some(FeatureRefusal::Unsaved { spelling, .. }) => unsaved(spelling.as_str()),
+            _ => error,
+        }
     }
 }
 

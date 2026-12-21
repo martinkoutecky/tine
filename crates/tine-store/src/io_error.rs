@@ -5,20 +5,26 @@ use std::io;
 use tine_text::text_trace::TraceError;
 
 /// Convert a store operation failure to an I/O error.
-pub fn store_error(error: StoreError) -> io::Error {
-    match error {
-        StoreError::NotFound(_) => io::Error::from(io::ErrorKind::NotFound),
-        StoreError::InvalidTarget(message) => io::Error::new(io::ErrorKind::InvalidInput, message),
-        StoreError::PageSource(message) => io::Error::new(io::ErrorKind::InvalidInput, message),
-        StoreError::StreamSymlink(file) => io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("symlink:{}", file.as_str()),
-        ),
-        StoreError::Undecodable => crate::model::not_utf8(),
-        StoreError::Unparseable(message) => io::Error::new(io::ErrorKind::InvalidData, message),
-        StoreError::TooLarge { .. } => io::Error::new(io::ErrorKind::InvalidData, "file too large"),
-        StoreError::Io(error) => error.into(),
-        StoreError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
+impl From<StoreError> for io::Error {
+    fn from(error: StoreError) -> io::Error {
+        match error {
+            StoreError::NotFound(_) => io::Error::from(io::ErrorKind::NotFound),
+            StoreError::InvalidTarget(message) => {
+                io::Error::new(io::ErrorKind::InvalidInput, message)
+            }
+            StoreError::PageSource(message) => io::Error::new(io::ErrorKind::InvalidInput, message),
+            StoreError::StreamSymlink(file) => io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("symlink:{}", file.as_str()),
+            ),
+            StoreError::Undecodable => crate::model::not_utf8(),
+            StoreError::Unparseable(message) => io::Error::new(io::ErrorKind::InvalidData, message),
+            StoreError::TooLarge { .. } => {
+                io::Error::new(io::ErrorKind::InvalidData, "file too large")
+            }
+            StoreError::Io(error) => error.into(),
+            StoreError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
+        }
     }
 }
 
@@ -82,43 +88,49 @@ pub fn config_unreadable(cause: tine_base::io_error::IoError) -> io::Error {
 }
 
 /// A refusal or failure as the caller's I/O error.
-pub fn why_error(why: Why) -> io::Error {
-    match why {
-        Why::Conflict { .. } => io::Error::new(io::ErrorKind::WouldBlock, "concurrent graph write"),
-        Why::Failed(error) => io::Error::new(error.kind, error.message),
-        Why::Refused(refusal) => match refusal {
-            Refusal::TextRealization(error) => io::Error::new(io::ErrorKind::InvalidData, error),
-            Refusal::FileTextRealization { reason, file } => {
-                MergeRefused::trace(reason, file.as_str())
+impl From<Why> for io::Error {
+    fn from(why: Why) -> io::Error {
+        match why {
+            Why::Conflict { .. } => {
+                io::Error::new(io::ErrorKind::WouldBlock, "concurrent graph write")
             }
-            Refusal::ReadOnly(message) | Refusal::InvalidTarget(message) => {
-                io::Error::new(io::ErrorKind::InvalidInput, message)
-            }
-            Refusal::Twin { .. } => io::Error::new(io::ErrorKind::AlreadyExists, "twin page"),
-            Refusal::Undecodable => crate::model::not_utf8(),
-            Refusal::ConfigUnreadable(cause) => config_unreadable(cause),
-            Refusal::RepeatedFile(_) => {
-                io::Error::new(io::ErrorKind::InvalidInput, "repeated file")
-            }
-            Refusal::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
-            Refusal::AssetReferenced => {
-                io::Error::new(io::ErrorKind::InvalidInput, AssetReferenced)
-            }
-            // The rename's or merge's model check (R-RENAME-CHECK), before
-            // any write: the reason the rename reports.
-            Refusal::ModelCheck { guarantee, file } => CheckRefused {
-                guarantee,
-                file: file.as_str().to_owned(),
-            }
-            .error(),
-            Refusal::UnreadableOwner { file } => io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "{} cannot be read and may already be this page",
-                    file.as_str()
+            Why::Failed(error) => io::Error::new(error.kind, error.message),
+            Why::Refused(refusal) => match refusal {
+                Refusal::TextRealization(error) => {
+                    io::Error::new(io::ErrorKind::InvalidData, error)
+                }
+                Refusal::FileTextRealization { reason, file } => {
+                    MergeRefused::trace(reason, file.as_str())
+                }
+                Refusal::ReadOnly(message) | Refusal::InvalidTarget(message) => {
+                    io::Error::new(io::ErrorKind::InvalidInput, message)
+                }
+                Refusal::Twin { .. } => io::Error::new(io::ErrorKind::AlreadyExists, "twin page"),
+                Refusal::Undecodable => crate::model::not_utf8(),
+                Refusal::ConfigUnreadable(cause) => config_unreadable(cause),
+                Refusal::RepeatedFile(_) => {
+                    io::Error::new(io::ErrorKind::InvalidInput, "repeated file")
+                }
+                Refusal::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
+                Refusal::AssetReferenced => {
+                    io::Error::new(io::ErrorKind::InvalidInput, AssetReferenced)
+                }
+                // The rename's or merge's model check (R-RENAME-CHECK), before
+                // any write: the reason the rename reports.
+                Refusal::ModelCheck { guarantee, file } => CheckRefused {
+                    guarantee,
+                    file: file.as_str().to_owned(),
+                }
+                .error(),
+                Refusal::UnreadableOwner { file } => io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{} cannot be read and may already be this page",
+                        file.as_str()
+                    ),
                 ),
-            ),
-        },
+            },
+        }
     }
 }
 
@@ -144,18 +156,13 @@ pub fn after_partial(done: &str, error: io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{done}, but {rest}"))
 }
 
-// Host write attempts on this thread: the bound a test counts.
-#[cfg(any(test, feature = "test-faults"))]
-thread_local! {
-    /// Number of retry attempts made on this thread.
-    pub static ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 /// Convert a graph view load failure to an I/O error.
-pub fn load_error(failure: crate::LoadError) -> io::Error {
-    match failure {
-        crate::LoadError::Failed { reason } => io::Error::new(io::ErrorKind::Other, reason),
-        crate::LoadError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
+impl From<crate::LoadError> for io::Error {
+    fn from(failure: crate::LoadError) -> io::Error {
+        match failure {
+            crate::LoadError::Failed { reason } => io::Error::new(io::ErrorKind::Other, reason),
+            crate::LoadError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
+        }
     }
 }
 

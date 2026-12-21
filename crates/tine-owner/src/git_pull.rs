@@ -1257,7 +1257,7 @@ fn barrier(slot: &dyn WorkerBinding, root: &Path, changes: &[Change]) -> std::io
     use tine_files::directory_durability::sync_directory_witness;
     // Each file is opened only after the store's containment check binds it
     // to the graph root (the work tree root, ADR §1).
-    let bound = tine_store::BoundDirectory::new(root)?;
+    let bound = tine_store::root_binding::BoundDirectory::new(root)?;
     let mut folders = BTreeSet::new();
     let mut trash = false;
     for change in changes {

@@ -3,8 +3,9 @@
 //! rule an alias-only name with several owners opens.
 
 use std::fs;
+use tine_names::inventory::InventoryScope;
 use tine_names::{Day, PageId, Target};
-use tine_store::{InventoryScope, Store, WholeGraph};
+use tine_store::{Store, WholeGraph};
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();

@@ -64,7 +64,7 @@ fn main() {
     if std::env::args().nth(3).as_deref() == Some("edit") {
         // The caller supplies a disposable fixture. Do not print any names or
         // contents. Keep a prior snapshot held, as live editors/searches do.
-        let inventory = graph.inventory(tine_store::InventoryScope::All);
+        let inventory = graph.inventory(tine_names::inventory::InventoryScope::All);
         let id = inventory
             .0
             .iter()

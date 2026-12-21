@@ -161,7 +161,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
                 assert_eq!(claim(&live, name), claim(&cold, name), "resolve {name}");
             }
             let inventory = |view: &tine_store::WholeGraph| {
-                view.inventory(tine_store::InventoryScope::All)
+                view.inventory(tine_names::inventory::InventoryScope::All)
                     .0
                     .iter()
                     .map(|entry| (entry.name.clone(), claim(view, &entry.name)))

@@ -68,7 +68,6 @@ tine-engine = { path = "../crates/tine-engine" }
 tine-names = { path = "../crates/tine-names" }
 tine-ops = { path = "../crates/tine-ops" }
 tine-owner = { path = "../crates/tine-owner" }
-tine-graph-features = { path = "../crates/tine-graph-features" }
 tine-interface = { path = "../crates/tine-interface" }
 tine-render = { path = "../crates/tine-render" }
 # data_home: probe the app-data home with an unnamed temporary file (og I1a).
@@ -98,7 +97,6 @@ tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
 tine-store = { path = "../crates/tine-store", features = ["test-faults", "ts"] }
 tine-engine = { path = "../crates/tine-engine", features = ["test-faults"] }
 # The quick-share tests call render test-support helpers.
-tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults", "ts"] }
 tine-ops = { path = "../crates/tine-ops", features = ["test-faults", "ts"] }
 tine-owner = { path = "../crates/tine-owner", features = ["test-hooks", "ts"] }
 tine-pagehost = { path = "../crates/tine-pagehost", features = ["test-faults", "ts"] }

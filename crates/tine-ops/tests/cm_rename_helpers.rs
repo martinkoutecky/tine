@@ -1298,7 +1298,9 @@ fn page_at(graph: &tine_store::WholeGraph, spelling: &str) -> (String, String) {
     let Some(id) = target.file().cloned() else {
         return (String::new(), spelling.to_owned());
     };
-    let name = graph.inventory(tine_store::InventoryScope::File(&id)).0[0]
+    let name = graph
+        .inventory(tine_names::inventory::InventoryScope::File(&id))
+        .0[0]
         .name
         .clone();
     (id.as_str().to_owned(), name)

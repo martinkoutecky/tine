@@ -94,7 +94,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
             .rel_path_str(),
         new_path
     );
-    let entries = view.inventory(crate::InventoryScope::All);
+    let entries = view.inventory(tine_names::inventory::InventoryScope::All);
     assert!(!entries.0.iter().any(|entry| {
         entry.target.is_existing()
             && entry

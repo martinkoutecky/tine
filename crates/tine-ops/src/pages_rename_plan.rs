@@ -1,7 +1,7 @@
 //! Read-only rename planning, shared by the single-page and namespace paths.
 use super::*;
 use tine_names::ProposalOp;
-use tine_store::io_error::{store_error, CheckRefused, MergeRefused};
+use tine_store::io_error::{CheckRefused, MergeRefused};
 
 #[cfg(test)]
 mod planning_probe {
@@ -149,7 +149,8 @@ impl RenamePlan {
                 continue;
             }
             let file = id.file();
-            let (content, rev) = read_text(store, &file)
+            let (content, rev) = store
+                .read_text(&file)
                 .map_err(|e| error(e.kind(), &format!("{}: {e}", file.as_str())))?;
             // A referrer is written when the
             // transaction's rewrite (using the page's source format)
@@ -220,7 +221,7 @@ impl RenamePlan {
         )
         .leaf()
         .to_owned();
-        let file = store.file_id(Area::Pages, &rel).map_err(store_error)?;
+        let file = store.file_id(Area::Pages, &rel)?;
         store
             .as_page(&file)
             .map(Some)
@@ -358,7 +359,7 @@ impl<'a> Touched<'a> {
         old: &str,
         old_key: &'a str,
         destination: &str,
-        owned: &tine_store::Inventory,
+        owned: &tine_names::inventory::Inventory,
         source: Option<&PageId>,
     ) -> Self {
         let under = format!("{old_key}/");
@@ -379,7 +380,9 @@ impl<'a> Touched<'a> {
             }
         };
         touch(old, &mut touched);
-        let fileless = graph.inventory(tine_store::InventoryScope::FilelessUnder(old_key));
+        let fileless = graph.inventory(tine_names::inventory::InventoryScope::FilelessUnder(
+            old_key,
+        ));
         for entry in owned.0.iter().chain(&fileless.0) {
             for name in refs::namespace_refs(&entry.name) {
                 let key = tine_names::page_key(name);
@@ -389,7 +392,7 @@ impl<'a> Touched<'a> {
             }
         }
         if let Some(source) = source {
-            let aliases = graph.inventory(tine_store::InventoryScope::AliasesOf(source));
+            let aliases = graph.inventory(tine_names::inventory::InventoryScope::AliasesOf(source));
             for entry in &aliases.0 {
                 touch(&entry.name, &mut touched);
             }
@@ -482,7 +485,7 @@ fn alias_held(graph: &tine_store::WholeGraph, alias: &str, owners: &[PageId]) ->
 /// The page name a page file answers to in `graph` (its inventory entry).
 pub(super) fn name_of(graph: &tine_store::WholeGraph, id: &PageId) -> Option<String> {
     graph
-        .inventory(tine_store::InventoryScope::File(id))
+        .inventory(tine_names::inventory::InventoryScope::File(id))
         .0
         .first()
         .map(|entry| entry.name.clone())
@@ -748,7 +751,9 @@ fn plan_request(
     // spelling. Descendants, referrers and reports use the selection too.
     let selected = merge_into
         .and_then(|into| {
-            let inventory = graph.inventory(tine_store::InventoryScope::File(&PageId::from(into)));
+            let inventory = graph.inventory(tine_names::inventory::InventoryScope::File(
+                &PageId::from(into),
+            ));
             let entry = inventory.0.first()?;
             if let Some(day) = entry.day.filter(|_| entry.is_journal) {
                 let day = day.date();
@@ -762,7 +767,9 @@ fn plan_request(
     let old_key = refs::normalize(old);
     // Only file-claimed names move: the full inventory's alias and
     // reference-only name discovery is not needed here (GH #623).
-    let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
+    let owned = graph.inventory(tine_names::inventory::InventoryScope::FilesAtOrUnder(
+        &old_key,
+    ));
     #[cfg(test)]
     after_inventory();
     let resolved = graph.resolve(&tine_names::persisted_page(old));
@@ -992,9 +999,7 @@ fn plan_request(
             },
         )
         .into_path();
-        let to = store
-            .file_id(Area::Graph, rel.as_str())
-            .map_err(store_error)?;
+        let to = store.file_id(Area::Graph, rel.as_str())?;
         if !destinations.insert(to.as_str().to_owned())
             || !identities.insert(refs::normalize(&new_name))
         {

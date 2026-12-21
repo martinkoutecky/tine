@@ -590,7 +590,7 @@ fn names_table_first_build_probe() {
         (elapsed, OWN.load(Ordering::Relaxed), peak)
     }
     let complete = |view: &WholeGraph| view.complete_page_names("Area", 20, None, false, None);
-    let inventory = |view: &WholeGraph| view.inventory(tine_store::InventoryScope::All);
+    let inventory = |view: &WholeGraph| view.inventory(tine_names::inventory::InventoryScope::All);
     let checkpoint = root.with_extension("launch.bin");
     let options = |warm: bool| tine_store::OpenOptions {
         launch_checkpoint: warm.then(|| checkpoint.clone()),

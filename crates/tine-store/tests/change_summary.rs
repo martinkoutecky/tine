@@ -633,7 +633,7 @@ pub(super) fn answers_with(
     let view = store.whole_graph().unwrap();
     let mut out = Answers::default();
     out.days = json!(view
-        .inventory(tine_store::InventoryScope::ReferencedJournals)
+        .inventory(tine_names::inventory::InventoryScope::ReferencedJournals)
         .0
         .iter()
         .filter_map(|entry| entry.day.map(|day| day.ordinal()))

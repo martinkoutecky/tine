@@ -83,6 +83,7 @@ pub mod cm_check;
 pub mod file_kind;
 pub mod html_sanitize;
 pub mod identity;
+pub mod inventory;
 mod key_fold;
 #[cfg(test)]
 #[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]

@@ -7,14 +7,15 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::store::raw_search::SearchRequest;
+#[cfg(test)]
+use crate::Store;
+use crate::{Cancel, QueryError, WholeGraph};
 use tine_core::model::RefGroup;
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
 use tine_names::{PageId, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::ViewSettings;
-#[cfg(test)]
-use tine_store::Store;
-use tine_store::{Cancel, QueryError, SearchRequest, WholeGraph};
 
 /// Per-transport-lane cancellation flags, hidden behind search operations.
 /// A lane entry also keeps the issue order of its request, when the caller
@@ -127,13 +128,17 @@ impl Drop for SearchLease<'_> {
 }
 
 /// Optional page scope; an exact path takes priority over name resolution.
+/// Optional page constraint for a search.
 #[derive(serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "QueryPageScope"))]
 pub struct Scope {
+    /// Written page name.
     pub name: String,
     #[serde(rename = "pageKind")]
+    /// Page or journal.
     pub kind: PageKind,
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    /// Physical page when supplied.
     pub path: Option<String>,
 }
 
@@ -156,7 +161,7 @@ pub fn run_graph_search_sequenced(
     page_view: Option<ViewSettings>,
     block_view: Option<ViewSettings>,
     transliteration: bool,
-) -> Result<tine_store::Served<QueryExecution>, QueryError> {
+) -> Result<crate::Served<QueryExecution>, QueryError> {
     run_graph_search_after_scope(
         view,
         lanes,
@@ -249,7 +254,7 @@ fn run_graph_search_after_scope(
     };
     #[cfg(any(test, feature = "test-faults"))]
     after_scope();
-    let execution = match view.search(&request, &Cancel(Arc::clone(&lease.flag))) {
+    let execution = match view.run_search(&request, &Cancel(Arc::clone(&lease.flag))) {
         Ok(execution) => execution,
         Err(QueryError::Cancelled) => QueryExecution {
             hits: Vec::new(),
@@ -277,7 +282,7 @@ pub fn find_blocks_sequenced(
     lane_seq: Option<u64>,
 ) -> Result<Vec<RefGroup>, QueryError> {
     let lease = lanes.begin_sequenced(lane, lane_seq);
-    view.find_blocks(query, limit, &Cancel(Arc::clone(&lease.flag)))
+    view.literal_blocks(query, limit, &Cancel(Arc::clone(&lease.flag)))
 }
 
 fn enforce_execution_budget(execution: &QueryExecution) -> Result<(), QueryError> {
@@ -312,7 +317,7 @@ fn enforce_execution_budget(execution: &QueryExecution) -> Result<(), QueryError
             }
         })
     });
-    if let Some(error) = QueryError::bridge_search_hits(execution.hits.len(), bytes) {
+    if let Some(error) = QueryError::search_budget_error(execution.hits.len(), bytes) {
         return Err(error);
     }
     Ok(())
@@ -363,8 +368,8 @@ mod tests {
         let open = || {
             Store::open(
                 temp.path(),
-                tine_store::OpenOptions {
-                    watch: tine_store::WatchMode::Poll,
+                crate::OpenOptions {
+                    watch: crate::WatchMode::Poll,
                     launch_checkpoint: Some(cp.clone()),
                     ..Default::default()
                 },
@@ -374,10 +379,10 @@ mod tests {
         };
         std::fs::write(temp.path().join("pages/Old.md"), "- old\n").unwrap();
         let store = open();
-        store.view(tine_store::Purpose::Lookup).unwrap();
+        store.view(crate::Purpose::Lookup).unwrap();
         assert!(matches!(
             store.write_checkpoint_now(),
-            Some(tine_store::CheckpointWrite::Written { .. })
+            Some(crate::CheckpointWrite::Written { .. })
         ));
         store.close();
         std::fs::write(temp.path().join("pages/Freshpage.md"), "- new\n").unwrap();
@@ -393,7 +398,7 @@ mod tests {
             std::fs::remove_file(&pause).unwrap();
         });
         let found = run_graph_search_sequenced(
-            &store.view(tine_store::Purpose::Lookup).unwrap(),
+            &store.view(crate::Purpose::Lookup).unwrap(),
             &SearchLanes::default(),
             "Freshpage".into(),
             10,
@@ -443,7 +448,7 @@ mod tests {
         for i in 0..50 {
             let lane = format!("query-workspace:{i}");
             let result = run_graph_search_sequenced(
-                &store.view(tine_store::Purpose::Lookup).unwrap(),
+                &store.view(crate::Purpose::Lookup).unwrap(),
                 &lanes,
                 "needle".into(),
                 10,
@@ -527,7 +532,7 @@ mod tests {
         std::fs::write(root.join("pages/Keyboard Alpha.md"), "- Body\n").unwrap();
         let store = Store::open(&root, Default::default()).unwrap().0;
         let lanes = SearchLanes::default();
-        let view = store.view(tine_store::Purpose::Lookup).unwrap();
+        let view = store.view(crate::Purpose::Lookup).unwrap();
         let run = |text: &str, seq: u64, inner: &dyn Fn()| {
             run_graph_search_after_scope(
                 &view,

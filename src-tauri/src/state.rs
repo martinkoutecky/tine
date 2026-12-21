@@ -24,7 +24,7 @@ pub(crate) struct GraphSlot {
     /// over (`HostRetirement::adopt`), and this slot then leaves it open.
     pub(crate) store: Arc<Store>,
     /// Latest `((` request per transport lane for this window binding.
-    pub(crate) block_search_lanes: tine_graph_features::search::SearchLanes,
+    pub(crate) block_search_lanes: tine_store::search::SearchLanes,
     pub(crate) block_dates: Mutex<tine_owner::seen::last_changed::Cache>,
     /// One cancellation flag per in-flight IR query run (`query_run`,
     /// `query_explain_empty`, the owner's `query` verb). Revoking the binding
@@ -189,7 +189,7 @@ impl GraphSlot {
         static NEXT_BINDING: AtomicU64 = AtomicU64::new(1);
         Self {
             store: store.into(),
-            block_search_lanes: tine_graph_features::search::SearchLanes::default(),
+            block_search_lanes: tine_store::search::SearchLanes::default(),
             block_dates: Default::default(),
             query_runs: QueryRuns::default(),
             root_key,

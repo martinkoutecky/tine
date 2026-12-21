@@ -8,7 +8,7 @@ const PLANNING_WAIT: std::time::Duration = tine_store::host_seam::OBSERVED_WAIT;
 /// mapping for every PagePlan caller, including preflights that do not go
 /// through retained feature writes.
 fn planning_busy() -> Why {
-    failed(crate::feature_refusal::busy(None))
+    failed(crate::io_error::planning_busy())
 }
 
 #[cfg(test)]

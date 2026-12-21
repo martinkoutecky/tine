@@ -2,7 +2,7 @@ use super::*;
 use crate::host_write;
 use crate::page_host::drafts;
 use tine_names::Day;
-use tine_store::{feature_refusal, SaveBase};
+use tine_store::{feature_refusal::FeatureRefusal, SaveBase};
 
 const PATH: &str = "pages/Planning.md";
 const BASE: &str = "- previously saved\n";
@@ -250,10 +250,10 @@ fn assert_recovered_text_is_preserved(existing: bool, ownership: DraftOwnership)
     )
     .unwrap_err();
     assert_eq!(
-        feature_refusal::unsaved_page(&error),
+        FeatureRefusal::unsaved_page(&error),
         Some(&PageId::from(PATH))
     );
-    assert!(!feature_refusal::draft_failed(&error));
+    assert!(!FeatureRefusal::draft_failed(&error));
     assert!(!live.root.join(PATH).exists());
     let after = physical_drafts(&live);
     assert_eq!(

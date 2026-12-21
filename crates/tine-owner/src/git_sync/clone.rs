@@ -5,7 +5,7 @@ use git2::build::{CheckoutBuilder, CloneLocal, RepoBuilder};
 use std::fs;
 use std::path::PathBuf;
 use tine_files::destination_alias::{DestinationTree, NamePolicy};
-use tine_store::BoundDirectory;
+use tine_store::root_binding::BoundDirectory;
 
 /// Validate before making a directory or retaining a credential. UI accepts
 /// HTTPS only; file remotes are available to Rust fixture tests.

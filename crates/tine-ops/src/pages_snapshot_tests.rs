@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs as disk, sync::Arc};
 use tine_base::format::Format;
 use tine_core::model::PageDto;
-use tine_store::io_error::{why_error, ATTEMPTS};
+use tine_pagehost::host_write::ATTEMPTS;
 use tine_store::{FileRev, Refusal, SaveBase, Why};
 
 /// The stale-plan regression probe. Preflight is read-only; a stale context
@@ -37,7 +37,7 @@ fn preflight_rename_after(
     match tx.plan() {
         Ok(_) => Ok(Some(())),
         Err(tine_store::Why::Conflict { .. }) => Ok(None),
-        Err(why) => Err(why_error(why)),
+        Err(why) => Err(std::io::Error::from(why)),
     }
 }
 
@@ -1378,7 +1378,7 @@ fn b1_a_key_sharing_its_spelling_with_the_written_entry_protects_it() {
         let inventory = store
             .plan_view()
             .unwrap()
-            .inventory(tine_store::InventoryScope::All);
+            .inventory(tine_names::inventory::InventoryScope::All);
         // The held missing m can keep M out of the scan until Open publishes it.
         assert!(inventory.0.iter().any(|entry| entry.name == "M___child"));
         assert_eq!(open_key(host, "pages/M.md"), "pages/M.md");
@@ -1494,7 +1494,7 @@ fn b1_wrapper_a_registered_key_sharing_its_spelling_protects_its_file() {
         let inventory = store
             .plan_view()
             .unwrap()
-            .inventory(tine_store::InventoryScope::All);
+            .inventory(tine_names::inventory::InventoryScope::All);
         assert!(inventory.0.iter().any(|entry| entry.name == "M"));
         rename_or_merge_page(&store, host, "M", "m", None, None, &[]).unwrap();
         assert_eq!(text_at(&root, "pages/m.md"), "- see [[T]]\n");

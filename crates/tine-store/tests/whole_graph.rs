@@ -587,7 +587,7 @@ fn inventory_targets_agree_with_resolve_for_case_twins() {
         );
     }
     let view = fixture.view();
-    let inventory = view.inventory(tine_store::InventoryScope::All);
+    let inventory = view.inventory(tine_names::inventory::InventoryScope::All);
     let twins: Vec<_> = inventory
         .0
         .iter()
@@ -653,7 +653,7 @@ fn case_twin_writes_fold_into_one_page_on_windows() {
         "- lower\n"
     );
     let view = fixture.view();
-    let inventory = view.inventory(tine_store::InventoryScope::All);
+    let inventory = view.inventory(tine_names::inventory::InventoryScope::All);
     let twins: Vec<_> = inventory
         .0
         .iter()

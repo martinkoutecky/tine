@@ -1057,7 +1057,7 @@ impl PageHost {
                             .host_seam()
                             .admit_journal_proposal(day, &spelling)
                             .map_err(|error| PageRefusal::Failed {
-                                message: tine_store::io_error::store_error(error).to_string(),
+                                message: super::production::store_error_message(error),
                             })?
                             .ok_or_else(|| PageRefusal::Failed {
                                 message: "Journal destination changed before editing.".into(),

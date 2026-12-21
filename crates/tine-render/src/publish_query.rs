@@ -28,7 +28,6 @@ use tine_query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
 };
 use tine_query::{macro_text::format_query_macro, FormFamily};
-use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Purpose, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
@@ -445,7 +444,7 @@ fn collect_static(
                     len,
                 },
             ),
-            other => store_error(other),
+            other => std::io::Error::from(other),
         })?,
     );
     Ok(files)

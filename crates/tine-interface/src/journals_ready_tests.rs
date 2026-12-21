@@ -1,7 +1,6 @@
 use super::*;
 use tine_config::date::JournalDate;
 use tine_names::PageKind;
-use tine_store::io_error::store_error;
 
 #[test]
 fn native_feed_matches_browser_cursor_membership() {
@@ -410,7 +409,10 @@ fn bounded_day_inventory_matches_full_inventory_for_configured_titles() {
         for before in [19990101, 20000101, 20000102, 20001102, 20010101] {
             for limit in [0, 1, 3, 10] {
                 let actual: Vec<_> = graph
-                    .inventory(tine_store::InventoryScope::JournalFilesBefore { before, limit })
+                    .inventory(tine_names::inventory::InventoryScope::JournalFilesBefore {
+                        before,
+                        limit,
+                    })
                     .0
                     .iter()
                     .map(|entry| {
@@ -520,7 +522,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
         let referenced: std::collections::BTreeSet<_> = store
             .whole_graph()
             .unwrap()
-            .inventory(tine_store::InventoryScope::ReferencedJournals)
+            .inventory(tine_names::inventory::InventoryScope::ReferencedJournals)
             .0
             .iter()
             .filter_map(|e| e.day)
@@ -543,7 +545,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
                         Loaded::Page(virtual_day(&store, by_id[id]))
                     }
                     Err(StoreError::NotFound(_)) => Loaded::Gone,
-                    Err(error) => Loaded::Unreadable(store_error(error).to_string()),
+                    Err(error) => Loaded::Unreadable(std::io::Error::from(error).to_string()),
                 })
             },
         )
@@ -659,7 +661,7 @@ fn scroll_steps_page_from_the_day_index_and_match_the_listing() {
                     Ok(match store.page(id) {
                         Ok(read) => Loaded::Page(read.into()),
                         Err(StoreError::NotFound(_)) => Loaded::Gone,
-                        Err(error) => Loaded::Unreadable(store_error(error).to_string()),
+                        Err(error) => Loaded::Unreadable(std::io::Error::from(error).to_string()),
                     })
                 },
             )
@@ -754,7 +756,7 @@ fn realistic_graph_scroll_steps() {
                 Ok(match store.page(id) {
                     Ok(read) => Loaded::Page(PageWire::from(read)),
                     Err(StoreError::NotFound(_)) => Loaded::Gone,
-                    Err(error) => Loaded::Unreadable(store_error(error).to_string()),
+                    Err(error) => Loaded::Unreadable(std::io::Error::from(error).to_string()),
                 })
             },
         )
@@ -765,9 +767,9 @@ fn realistic_graph_scroll_steps() {
     let graph = store.whole_graph().unwrap();
     let t = std::time::Instant::now();
     for &before in &cursors {
-        std::hint::black_box(
-            graph.inventory(tine_store::InventoryScope::JournalFilesBefore { before, limit: 4 }),
-        );
+        std::hint::black_box(graph.inventory(
+            tine_names::inventory::InventoryScope::JournalFilesBefore { before, limit: 4 },
+        ));
     }
     let new_days = t.elapsed() / cursors.len() as u32;
     drop(graph);

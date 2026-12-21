@@ -914,7 +914,7 @@ fn own_journal_creation_updates_day_and_published_answers() {
         Some(&id)
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));

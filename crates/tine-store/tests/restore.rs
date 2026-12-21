@@ -566,7 +566,7 @@ fn restore_journal_updates_day_and_view() {
         Some("journals/2026_09_25.org")
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));

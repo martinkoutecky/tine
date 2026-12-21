@@ -1,10 +1,11 @@
 //! A memory graph of every file answers as the store does on disk: built by
 //! `WholeGraph::subgraph` from the store's view (the export) or by
 //! `WholeGraph::from_files` from the bytes alone (the browser).
-use crate::{InventoryScope, OpenOptions, Store, WatchMode, WholeGraph};
+use crate::{OpenOptions, Store, WatchMode, WholeGraph};
 use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
+use tine_names::inventory::InventoryScope;
 use tine_names::PageKind;
 use tine_text::doc::Document;
 

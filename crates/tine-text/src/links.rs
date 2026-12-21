@@ -8,6 +8,35 @@ use crate::bound;
 use crate::editor_text::{is_js_whitespace, js_trim};
 use crate::render::builtin_macro;
 
+pub(crate) struct PageLinkRun(std::ops::Range<usize>);
+
+impl PageLinkRun {
+    pub(crate) fn at(self, start: usize) -> std::ops::Range<usize> {
+        start + self.0.start..start + self.0.end
+    }
+}
+
+/// The name run of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
+/// Markdown `[label]([[x]])`), relative to the node. O(node bytes).
+pub(crate) fn page_link_run(node: &str, org: bool) -> Option<PageLinkRun> {
+    if node.len() < 4 {
+        return None;
+    }
+    if org {
+        return Some(PageLinkRun(2..node.find("][").unwrap_or(node.len() - 2)));
+    }
+    if node.starts_with("[[") {
+        return Some(PageLinkRun(2..node.len() - 2));
+    }
+    let split = node.rfind("](")?;
+    let target = node.get(split + 2..node.len() - 1)?;
+    let lead = target.len() - target.trim_start().len();
+    let start = split + 2 + lead + 2;
+    Some(PageLinkRun(
+        start..start + target.trim().len().checked_sub(4)?,
+    ))
+}
+
 /// One item yielded by [`walk_inline_refs`]: a link `(value, image, has_label)`,
 /// an `img` macro argument, a widening candidate `(text, basename)`, or a string
 /// decoded from an escaped Hiccup vector.

@@ -832,6 +832,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "git_sync_cycle",
             include_str!("../../../crates/tine-owner/src/git_sync_cycle.rs"),
         ),
+        ("current_page_tests", include_str!("current_page_tests.rs")),
         ("git_settings_tests", include_str!("git_settings_tests.rs")),
         (
             "git_worker_sync",
@@ -920,7 +921,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 6), ("../crates/tine-owner/src", 43)] {
+    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 43)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

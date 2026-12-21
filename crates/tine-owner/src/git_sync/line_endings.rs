@@ -80,7 +80,7 @@ fn inspect(repo: &Repo) -> Result<Probe, String> {
     })?;
     super::require_replaceable_autocrlf(&repo.repo.config().map_err(git_message)?)?;
     let root = repo.repo.workdir().ok_or("repository has no work tree")?;
-    let binding = tine_store::BoundDirectory::new(root).map_err(|e| e.to_string())?;
+    let binding = tine_store::root_binding::BoundDirectory::new(root).map_err(|e| e.to_string())?;
     let index = repo.repo.index().map_err(git_message)?;
     let mut result = Probe {
         safe: true,

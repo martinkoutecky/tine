@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use tine_store::{Depth, InventoryScope, OpenOptions, Store, Subscription, WatchMode};
+use tine_names::inventory::InventoryScope;
+use tine_store::{Depth, OpenOptions, Store, Subscription, WatchMode};
 
 fn graph(files: &[(&str, &[u8])]) -> PathBuf {
     let root = crate::test_support::fresh_dir("tine-page-set-");
