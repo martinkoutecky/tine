@@ -29,7 +29,7 @@ import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../text/parse";
-import { isAnnotationBlock } from "../render/annotation";
+import { isAnnotationBlock } from "../document";
 import { embedHostSource } from "../render";
 
 // ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import { serializeCalcExitCommit, type HidePolicy, type PropFormat as Format } f
 import { editorCommitRecovery } from "./commitRecovery";
 import { leadingMarker } from "../markers";
 import { normalizePlanning } from "./planning";
-import type { propertyEditorSession } from "../render/propertySession";
+import type { propertyEditorSession } from "../document";
 
 /** Retain the accepted task state through incomplete typed markers. setRaw
  * owns the clock transition and always receives the current reattached history. */

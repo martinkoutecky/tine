@@ -128,3 +128,5 @@ export { retireFeedPages } from "./workingSet";
 export { carryUnfinished, dayMovePlan, moveDayBlocks } from "./edits/carry";
 export { cancelClipboardCutGrant, clearClipboardPayload, clipboardWriteRevision, peekClipboardPayload, type ClipboardPayloadData, type ClipboardPayloadSlot } from "./clipboardSlot";
 export { blockNodeBinding } from "./nodeBinding";
+export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, pdfFileFromPreBlock } from "./annotation";
+export { propertyEditorSession } from "./propertySession";

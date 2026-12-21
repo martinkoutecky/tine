@@ -13,7 +13,6 @@ SheetGrid
 SheetInput
 SheetScope
 SheetTable
-StructuralWriters
 appendSheetCellChild
 astToExpr
 boardGroupField
@@ -73,6 +72,5 @@ sheetConfig
 sheetFaceGridId
 sheetOutlineNeighbor
 structuralSheetPasteNode
-structuralWriters
 utcCalendarMillis
 writeFieldVisibly

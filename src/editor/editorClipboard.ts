@@ -6,7 +6,7 @@ import { graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { structuralSheetPasteNode, runGridOutline } from "../sheet";
+import { cellHost } from "./hosts";
 import { normalizeClipboardText, readClipboardText, type EditorOriginalKey, type SheetCellCtx } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { caretInDisplayMath, caretInFence, caretOnOpeningFence, fitsUnderDepthCap, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type Edit, type HidePolicy, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
@@ -71,7 +71,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
       // once the kernel has answered; a refusal or a parser failure writes neither.
       const lastId = insertEditorOutline(ctx.id, nodes, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hide(), lookup,
         tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
-      if (!asChildren && lastId && node(lastId)) runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
+      if (!asChildren && lastId && node(lastId)) cellHost().runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
     };
     const prepared = lookupOutlinePasteIds(ctx.id, nodes);
     if (prepared instanceof Promise) void prepared.then(insert).catch(error => reportUiFailure("clipboard-association", error));
@@ -133,12 +133,12 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
       void readOwned(graphOwner(() => ctx.current()), pasteClipboardPayload(ctx.id, slot)).then(result => {
         if (result.kind === "stale") return;
         const lastId = result.value;
-        if (lastId && node(lastId)) runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
+        if (lastId && node(lastId)) cellHost().runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
       }).catch(error => reportUiFailure("clipboard-association", error));
       return true;
     }
     if (slot && text !== "" && normalizeClipboardText(text) !== normalizeClipboardText(slot.text)) clearClipboardPayload();
-    const grid = structuralSheetPasteNode(text);
+    const grid = cellHost().structuralSheetPasteNode(text);
     if (grid) { insertOutline([grid], "sheet-outline-paste", true); return true; }
     const structured = syntaxSensitive ? null : structuredHtmlPaste(html, text, fmt);
     if (structured) {

@@ -5,7 +5,7 @@ import { startEditing } from "../editorController";
 import { pluginManager } from "../plugins/manager";
 import type { PluginEffect } from "../plugins/protocol";
 import { initParser } from "../text/parse";
-import { resetStore } from "../document";
+import { resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
 import type { GraphMeta, PageDto } from "../types";
@@ -76,6 +76,31 @@ describe("plugin slash editor ownership", () => {
       finish([{ kind: "insert-at-caret", text: "obsolete" }]);
       await Promise.resolve(); await Promise.resolve();
       expect(doc.byId["shared-id"].raw).toBe(change === "typing" ? "newer text" : "/Delayed");
+    } finally { current.dispose(); }
+  });
+  it.each([
+    { label: "id:: stamp (insert-at-caret)", write: (raw: string) => setDoc("byId", "shared-id", "raw", raw), next: "/Delayed\nid:: 11111111-1111-4111-8111-111111111111", insertText: undefined, effects: [{ kind: "insert-at-caret", text: "obsolete" }] as PluginEffect[] },
+    { label: "id:: stamp (declarative insertText)", write: (raw: string) => setDoc("byId", "shared-id", "raw", raw), next: "/Delayed\nid:: 11111111-1111-4111-8111-111111111111", insertText: "obsolete", effects: [] as PluginEffect[] },
+    { label: "hidden property via setRaw", write: (raw: string) => setRaw("shared-id", raw, { timetracking: false }), next: "/Delayed\ncollapsed:: true", insertText: undefined, effects: [{ kind: "insert-at-caret", text: "obsolete" }] as PluginEffect[] },
+  ])("refuses a delayed plugin result after an in-place $label", async ({ write, next, insertText, effects }) => {
+    vi.spyOn(pluginManager, "slashCommands").mockReturnValue([{
+      pluginId: "page.tine.delayed",
+      contribution: { id: "delayed", title: "Delayed", ...(insertText ? { insertText } : {}) },
+    }]);
+    let finish!: (effects: PluginEffect[]) => void;
+    vi.spyOn(pluginManager, "invokeSlashCommand").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    setGraphMeta(meta("/graph-a"));
+    loadSingle(page());
+    startEditing("shared-id", 8);
+    const current = mountEditor();
+    try {
+      await choosePlugin(current.textarea);
+      await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+      write(next);
+      finish(effects);
+      await Promise.resolve(); await Promise.resolve();
+      expect(doc.byId["shared-id"].raw).toBe(next);
+      expect(current.textarea.value()).toBe("/Delayed");
     } finally { current.dispose(); }
   });
   it("drops a delayed graph-A completion after unmount without changing or focusing equal graph-B content", async () => {

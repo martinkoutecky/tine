@@ -1,6 +1,6 @@
 import { node as docNode, pageByName, persistBlockRefTarget } from "../document";
 import { authored } from "../names";
-import { firstBlockSourceLine } from "../render/block";
+import { firstBlockSourceLine } from "../text";
 import { HIDE_ALL } from "../text";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";

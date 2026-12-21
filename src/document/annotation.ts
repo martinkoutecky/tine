@@ -3,7 +3,7 @@
 // the highlight text and clicking the swatch jumps to the PDF. Detection + the
 // bits the renderer needs, kept out of Block.tsx.
 
-import { readPageProperty, pageHeaderProperties } from "../document";
+import { readPageProperty, pageHeaderProperties } from "./edits/properties";
 import type { BlockDto, Format } from "../types";
 import { facetsOf, isAnnotationProperties } from "../text";
 import { pdf_asset_file } from "../interface/wasm/lsdoc_wasm.js";

@@ -5,7 +5,7 @@
 import { blockRegions, type BlockIdentityFacts } from "../text/parse";
 import { facetsOf, type Facets, editorHidePolicy, hides, joinSession, splitProps, type HidePolicy, type PropFormat } from "../text";
 import { own_numbered } from "../interface/wasm/lsdoc_wasm.js";
-import { existingBlockId } from "../document";
+import { existingBlockId } from "./edits/identity";
 
 /** Project retained Org rows in their editor order, using the text owner's list rule. */
 function withRetainedProperties(facts: Facets, retained: [string, string][], ownCount: number): Facets {

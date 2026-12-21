@@ -6,7 +6,6 @@ import { t } from "../i18n";
  * the block they name. */
 import { For, type JSX } from "solid-js";
 import { formatForBlock, node as docNode, setRaw } from "../document";
-import { literalBlockOfLine } from "./literalLines";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
 import { logbookWithSecondSupport, timetrackingEnabled, workflow } from "../ui";
@@ -65,31 +64,6 @@ export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
       </span>
     </span>
   );
-}
-
-/** If the caret sits on an in-block markdown list line (`+`/`*`/ordered — NOT the
- *  outline bullet `-`), return its parts, for caret-context list editing. A line inside literal
- *  source is never a list line. `text` is the buffer the caret is in; a body-only code view is
- *  entirely literal, so its callers (Block.tsx `listLine`) do not ask. */
-// In-block list markers differ by format (see body.tsx): Markdown uses `+`/`*`
-// (a leading `-` is the outline bullet), Org uses `-`/`+` (a leading `*` is a
-// headline). Numbered works in both.
-const LIST_LINE_MD = /^(\s*)([+*]|\d+[.)])(\s+)(\[[ xX]\]\s+)?/;
-const LIST_LINE_ORG = /^(\s*)([-+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?/;
-export function listLineAt(
-  text: string,
-  caret: number,
-  format: "md" | "org" = "md",
-): { indent: string; marker: string; hasCheckbox: boolean; lineStart: number; prefixLen: number } | null {
-  const lineStart = text.lastIndexOf("\n", caret - 1) + 1;
-  let lineEnd = text.indexOf("\n", caret);
-  if (lineEnd === -1) lineEnd = text.length;
-  const re = format === "org" ? LIST_LINE_ORG : LIST_LINE_MD;
-  const m = re.exec(text.slice(lineStart, lineEnd));
-  if (!m) return null;
-  // A line of literal source (fence, `#+BEGIN_SRC`, example, `$$`) is code, not a list: lsdoc decides (I-12).
-  if (literalBlockOfLine(text, format)[text.slice(0, lineStart).split("\n").length - 1] !== -1) return null;
-  return { indent: m[1], marker: m[2], hasCheckbox: !!m[4], lineStart, prefixLen: m[0].length };
 }
 
 // Small calendar glyph for date chips (SVG, not emoji — emoji tofu on WebKitGTK).

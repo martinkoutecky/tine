@@ -25,6 +25,8 @@ Unsettled  # why: a refused graph switch names what it refused for, stuck pages 
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
 admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
+annotationInfo  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
+annotationInfoForBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
 appendToTodayJournal
@@ -121,6 +123,7 @@ installHistoryRouteContextAdapter
 installPageIdentityNavigation  # why: route/tab rekey must precede exact-path working-set identity adoption; batch11e
 installRenameRefreshHandler
 installShareReveal  # why: navigation installs Android share-receipt reveal hook without document importing navigation (F3); batch/unit-finish-19a-lower
+isAnnotationBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 isBlockMoving
 isBlockRefUuid  # why: an unresolved ((id)) that is not a UUID is shown, never looked up (GH #589); batch20b
 isCommentId  # why: GH #891: one parsed comment discriminator for document structure and all editor surfaces; batch-fix-beta-mc-structure
@@ -180,12 +183,16 @@ pageRoots
 pageVisibleOrder
 pasteAsLinkEdit  # why: moved to its owner; batch/unit-finish-19a-moves
 pasteClipboardPayload
+pdfAssetFile  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
+pdfFileForPage  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
+pdfFileFromPreBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 peekClipboardPayload  # why: editors and cut inspect the document-owned private payload slot; batch-unit-wactions-home
 persistBlockRefTarget
 pinPageNearViewport  # why: a page a live reference row shows near the viewport is not evicted, or rows evict each other for ever (GH #849); batch-fix-beta-scroll-848-849
 pinPageWhileDrafting  # why: a draft outside the block editor (sheet prop cell) pins the page its commit writes, so eviction cannot drop it (K17a); batch15a
 prevVisible
 promotePagePreamble
+propertyEditorSession  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 propertyHomeEditable  # why: whether a property panel, formula, schema or column width can be written to its block or page home, the page part through pageEditable; batch-crate-wdocument-3a
 queryBlockRaw  # why: quick-share Delete recognises the definition appendQueryBlock wrote (D-20261026-QSD); batch-og-qs-delete-definition
 queryWorkspacePage

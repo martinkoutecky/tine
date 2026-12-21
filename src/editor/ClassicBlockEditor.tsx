@@ -5,10 +5,9 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget, pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { ResultWriteTargetContext, annotationInfo, liveWriteTarget, pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
-import { commentEditorHide, marginNavigation } from "../comments";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
 import {
   editingId,
@@ -21,26 +20,20 @@ import {
   type CaretPos,
   takeHistoryEditorSelectionFor,
 } from "../editorController";
-import { codeFences, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
+import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
 import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
-import {
-  SheetCellContext, editsLikeOutline, gridBlocksCommand,
-  gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters,
-} from "../sheet";
+import { EditorCellContext, cellHost, commentHost } from "./hosts";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
-import { propertyEditorSession } from "../render/propertySession";
-import { annotationInfo } from "../render/annotation";
-import { arrowLeave, blockDirAttr } from "../render/textDirection";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { editorClipboard } from "./editorClipboard";
 import { editorCompletions } from "./editorCompletions";
 import { ctrlArrowCaret, navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
 import { doubleRefKind } from "./autopair";
-import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret, selectionWrapOnKey } from "./typingRules";
+import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, selectionWrapOnKey, typedCharEdit } from "./typingRules";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "./restoreMovedSelection";
 import { focusMountedEditor } from "./surfaceFocus";
 import { captureKeyIntent } from "./captureKeys";
@@ -59,7 +52,7 @@ import { codeBodyProjection, codeLanguageCaret } from "./codeFence";
 import { nearestScrollableY, resizeBlockEditor } from "./scrollAnchor";
 import { commentKey } from "./commentKeys";
 import { EditorGate } from "./EditorGate";
-import { deleteEmptyCodeKey, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "./keyIntent";
+import { deleteEmptyCodeKey, outlineKeyIntent, sheetKeyIntent, structuralWriters, type KeySplice } from "./keyIntent";
 import { editorCommandTable } from "./editorCommands";
 
 // Block editor for `props.id`. Inside quick capture, CaptureCtx repurposes
@@ -75,13 +68,13 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   propertySession.begin();
   // Non-null only inside the quick-capture window (see CaptureCtx).
   const cap = useContext(CaptureCtx);
-  const sheetCell = useContext(SheetCellContext);
+  const sheetCell = useContext(EditorCellContext);
   // Which surface (main pane / a specific sidebar item) this editor lives in —
   // drives edit-focus arbitration when the same block renders in several surfaces.
   const surfaceKey = useContext(SurfaceContext);
   const inheritedScope = useContext(OutlineScopeContext);
-  const gridCell = !!sheetCell && editsLikeOutline(sheetCell);
-  const outlineScope = gridCell ? gridOutlineScope(sheetCell!) : inheritedScope;
+  const gridCell = !!sheetCell && cellHost().editsLikeOutline(sheetCell);
+  const outlineScope = gridCell ? cellHost().gridOutlineScope(sheetCell!) : inheritedScope;
   const writers = structuralWriters({ records: !!sheetCell && !gridCell });
   const embedNavExit = useContext(EmbedNavExitContext);
   // Inside query results, the editor's pickers write only if no result changed meanwhile (GH #433 review).
@@ -96,7 +89,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const editSurface = () => surfaceKey.startsWith("embed:") ? surfaceKey : null;
   // Where this row sits: a whole-block embed's root row stands for its host (D-20261030-EMB).
   const position = () => rowPosition(embedNavExit?.rowHost, props.id, outlineScope, surfaceKey);
-  const { viewPrev, viewNext } = marginNavigation(props.id, outlineScope, surfaceKey, () => pageFmt());
+  const { viewPrev, viewNext } = commentHost()?.marginNavigation(props.id, outlineScope, surfaceKey, () => pageFmt())
+    ?? { viewPrev: () => prevVisible(props.id, outlineScope), viewNext: () => nextVisible(props.id, outlineScope) };
   let ref!: HTMLTextAreaElement;
   let editorMounted = true;
   onCleanup(() => {
@@ -408,7 +402,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
   const clipboard = editorClipboard({
     id: props.id, format: pageFmt, cell: sheetCell,
-    sheet: !!sheetCell && !gridNestedBlock(props.id, sheetCell),
+    sheet: !!sheetCell && !cellHost().gridNestedBlock(props.id, sheetCell),
     hide: hideFn, assets,
     current: () => editorMounted,
     available: () => editorMounted && !!ref?.isConnected && blockWritable(props.id) && !compositionActive,
@@ -581,9 +575,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     compositionEndValue = null;
     if (duplicate) return;
     if (e.inputType === "insertText" && e.data?.length === 1) {
-      const start = ref.selectionStart, propertyCaret = propertyNameInputCaret(ref.value, start, e.data, !!sheetCell);
-      const edit = propertyCaret === null && editOnTypedChar(ref.value, start, e.data, pageFmt(), isCalc() || !!codeShown(),
-        autoPairing(), typographyMode() === "type", start === ref.selectionEnd);
+      const start = ref.selectionStart, data = e.data;
+      const edit = typedCharEdit(ref.value, start, data, !!sheetCell, () => editOnTypedChar(ref.value, start, data, pageFmt(),
+        isCalc() || !!codeShown(), autoPairing(), typographyMode() === "type", start === ref.selectionEnd));
       if (edit === "numbered") {
         if (makeOwnNumberedList(props.id, "")) {
           ref.value = "";
@@ -592,7 +586,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
           refreshAutocompleteAfterInput();
           return;
         }
-      } else if (edit) {
+      } else if (edit && "propertyCaret" in edit) ref.setSelectionRange(edit.propertyCaret, edit.propertyCaret);
+      else if (edit) {
         ref.value = edit.value;
         if ("scaffold" in edit) {
           commit(edit.value);
@@ -600,7 +595,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
           return;
         }
         ref.setSelectionRange(edit.caret, edit.caret);
-      } else if (propertyCaret !== null) ref.setSelectionRange(propertyCaret, propertyCaret);
+      }
     }
     commit(ref.value);
     autosize();
@@ -664,9 +659,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     photo: () => { void capturePhotoCmd(); },
     voice: () => { void voiceMemoToggle(); },
   });
-  const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => runGridOutline(sheetCell, () => {
+  const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => cellHost().runGridOutline(sheetCell, () => {
     if (!ref || !ref.isConnected) return false;
-    if (sheetCell && gridBlocksCommand(props.id, sheetCell, command)) return true;
+    if (sheetCell && cellHost().gridBlocksCommand(props.id, sheetCell, command)) return true;
     ref.focus();
     return runEditorCmd[command]?.() ?? false;
   });
@@ -689,22 +684,24 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   onCleanup(unregisterFocusedEditor);
   let sheetCanceling = false;
 
-  const handleSheetCellKey = (e: KeyboardEvent, command: string | null, start: number, end: number, raw: string): boolean => {
+  const handleSheetCellKey = (e: KeyboardEvent, command: string | null, start: number, end: number, read: () => string): boolean => {
     if (!sheetCell) return false;
-    const grid = editsLikeOutline(sheetCell);
+    const grid = cellHost().editsLikeOutline(sheetCell);
     const handled = sheetKeyIntent(e, {
-      id: props.id, cell: sheetCell, grid, command, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
+      id: props.id, cell: sheetCell, grid, command, read, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
         if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
       },
       edge() {
-        const leave = arrowLeave(e.key, ref, start, end, raw.length);
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
+        const text = read();
+        const leave = arrowLeave(e.key, ref, start, end, text.length);
         if (leave) return { move: leave === "forward" ? "right" : "left", col: 0 };
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
-        const before = raw.slice(0, start);
+        const before = text.slice(0, start);
         const up = e.key === "ArrowUp" && !before.includes("\n") && caretAtFirstRow(ref, start);
-        const down = e.key === "ArrowDown" && !raw.slice(start).includes("\n") && caretAtLastRow(ref, start);
+        const down = e.key === "ArrowDown" && !text.slice(start).includes("\n") && caretAtLastRow(ref, start);
         if (!up && !down) return null;
         return { move: up ? "up" : "down", col: grid ? caretColumnOnVisualRow(ref, start) ?? start - (before.lastIndexOf("\n") + 1) : 0 };
       },
@@ -727,7 +724,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     writers,
   };
 
-  const onKeyDown = (e: KeyboardEvent) => runGridOutline(sheetCell, () => {
+  const onKeyDown = (e: KeyboardEvent) => cellHost().runGridOutline(sheetCell, () => {
     // IME owns its key events until compositionend commits the finalized value.
     if (imeOwnsKey(e, compositionActive)) return;
     const key = editorKey(e);
@@ -738,19 +735,20 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (codeView.leaveOnKey(e, ref)) { autosize(); return; }
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
-    const raw = ref.value;
-    if (!sheetCell && deleteEmptyCodeKey(e, raw, emptyCodeKeys)) return;
+    let cached: string | undefined;
+    const read = () => cached ??= ref.value;
+    if (!sheetCell && deleteEmptyCodeKey(e, read, emptyCodeKeys)) return;
 
     if (completion.keydown(e)) { e.preventDefault(); return; }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
-    if (handleSheetCellKey(e, cmd, start, end, raw)) return;
+    if (handleSheetCellKey(e, cmd, start, end, read)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.
     if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return;
 
-    const wrap = selectionWrapOnKey(original, cmd, start, end, () => raw);
+    const wrap = selectionWrapOnKey(original, cmd, start, end, read);
     if (wrap) {
       e.preventDefault();
       applyEdit(wrap);
@@ -769,7 +767,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // (runEditorCmd) instead of ~20 sequential matchesCommand checks. A handler
     // returns false to fall through — select-block does this off the block edge
     // so the textarea extends the selection by a wrapped line.
-    if (sheetCell && cmd && gridBlocksCommand(props.id, sheetCell, cmd)) {
+    if (sheetCell && cmd && cellHost().gridBlocksCommand(props.id, sheetCell, cmd)) {
       e.preventDefault();
       return;
     }
@@ -781,37 +779,38 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const captureIntent = captureKeyIntent(original, cmd, cap);
     if (captureIntent && cap) {
       e.preventDefault();
-      if (captureIntent === "submit") { commit(raw); cap.submit(); }
+      if (captureIntent === "submit") { commit(read()); cap.submit(); }
       else cap.cancel();
       return;
     }
 
     try {
-      if (outlineKeyIntent(e, () => ({ raw, start, end }), outlineKeys)) { e.preventDefault(); return; }
+      if (outlineKeyIntent(e, () => ({ raw: read(), start, end }), outlineKeys)) { e.preventDefault(); return; }
     } catch (error) {
       e.preventDefault();
       throw error;
     }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const leave = arrowLeave(e.key, ref, start, end, raw.length);
+      const leave = arrowLeave(e.key, ref, start, end, read().length);
       if (leave && navigateBlockHorizontal(leave, viewPrev, viewNext, navigationSurface())) e.preventDefault();
     } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey) {
+      const text = read();
       const forward = e.key === "ArrowDown";
       const atEdge = forward
-        ? !raw.slice(start).includes("\n") && caretAtLastRow(ref, start)
-        : !raw.slice(0, start).includes("\n") && caretAtFirstRow(ref, start);
+        ? !text.slice(start).includes("\n") && caretAtLastRow(ref, start)
+        : !text.slice(0, start).includes("\n") && caretAtFirstRow(ref, start);
       if (atEdge) {
-        const sourceCol = start - (raw.slice(0, start).lastIndexOf("\n") + 1);
+        const sourceCol = start - (text.slice(0, start).lastIndexOf("\n") + 1);
         const visualCol = caretColumnOnVisualRow(ref, start) ?? sourceCol;
         if (navigateBlockVertical(forward, forward ? visualCol : sourceCol, visualCol, {
           id: props.id, surface: surfaceKey, navigationSurface: navigationSurface(), scope: outlineScope,
-          embedExit: embedNavExit, viewPrev, viewNext, text: () => raw, commit,
+          embedExit: embedNavExit, viewPrev, viewNext, text: () => text, commit,
           editor: () => ref, current: origin => editorMounted && ref === origin && docNode(props.id) === shownNode,
         })) e.preventDefault();
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
-      const revealed = codeView.revealRaw(raw, commit);
+      const revealed = codeView.revealRaw(read(), commit);
       if (revealed !== null) {
         ref.value = revealed; ref.setSelectionRange(revealed.length, revealed.length);
         ref.focus(); autosize();

@@ -15,7 +15,7 @@ import { setWorkflow } from "../ui";
 import { joinProps, splitProps, BUILTIN_HIDE } from "../text/properties";
 import { normalizePlanning } from "./planning";
 import { rollRepeat, toggleTaskDone } from "../text/repeat";
-import { literalBlockOfLine } from "../render/literalLines";
+import { literalBlockOfLine } from "../text";
 
 beforeAll(async () => {
   await initParser();

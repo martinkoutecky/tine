@@ -37,9 +37,14 @@ SHEET_BUILTIN_FIELDS  # why: moved to its owner; batch/unit-finish-19a-moves
 SHEET_CELL_HIDE
 SheetConfig  # why: moved to its owner; batch/unit-finish-19a-moves
 SheetView  # why: moved to its owner; batch/unit-finish-19a-moves
+TextDirection  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+TypoSeg  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 acceptedPropertyLine
 acquireSeededFacets  # why: moved with seededFacets.ts to its owner, named by document; batch-unit-finish-18b
+arrowLeave  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 authorOf  # why: moved to its owner; batch/unit-finish-19a-moves
+blockDirAttr  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+blockTextDirection  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 calcSource  # why: extract calc body shared by renderer and editor; batch-unit-wrender-home
 caretInDisplayMath
 caretInFence
@@ -61,7 +66,9 @@ facetsFromDto  # why: moved with facets.ts to its owner, named by document, rend
 facetsOf  # why: moved with facets.ts to its owner, named by comments, document, editor, query, references, render, sheet; batch-unit-finish-18b
 fieldIdentity  # why: moved to its owner; batch/unit-finish-19a-moves
 fileNameFormat  # why: moved to its owner; batch/unit-finish-19a-moves
+firstBlockSourceLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 firstFieldsByIdentity  # why: moved to its owner; batch/unit-finish-19a-moves
+firstStrongDirection  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 fitsUnderDepthCap  # why: ask the outline kernel depth rule before a gesture awaits; batch-unit-finish-17c
 flushFacetOwners  # why: moved with seededFacets.ts to its owner, named by document; batch-unit-finish-18b
 formFamilyForMacroName
@@ -95,6 +102,9 @@ knownIdentityAbsent  # why: moved with facets.ts to its owner, named by blockIde
 languageEntry  # why: info-string language caret position on a fence; batch-unit-wrender-home
 lineStartsInFence
 linkTargetName  # why: moved to its owner; batch/unit-finish-19a-moves
+listLineAt  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+literalBlockLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+literalBlockOfLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 markerLabelClickable
 multilineExitTrim
 nextMarker
@@ -144,7 +154,12 @@ toggleMarkerLabel
 toggleTaskDone
 toggleWrap
 trimBlockTrailingSpace
+typoTypeReplace  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+typographic  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+typographicSegments  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
+utf16ToUtf8ByteOffset  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 utf8ByteLength  # why: moved to its owner; batch/unit-finish-19a-moves
+utf8ByteToUtf16Offset  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 visibleOffsetToRawByte
 visitFieldSchema  # why: moved to its owner; batch/unit-finish-19a-moves
 withoutLeadingBlankLines

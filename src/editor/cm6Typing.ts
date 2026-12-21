@@ -3,7 +3,7 @@ import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { historyReplaying, makeOwnNumberedList, node, pinPageWhileDrafting } from "../document";
 import { autoPairing, typographyMode } from "../ui";
 import { cm6InputData } from "./cm6InputIntent";
-import { codeLanguageChange, codeLanguageInput, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret } from "./typingRules";
+import { codeLanguageChange, codeLanguageInput, editOnTypedChar, fullWidthOnCompositionEnd, typedCharEdit } from "./typingRules";
 
 const ownNumbered = StateEffect.define<null>();
 const fenceScaffold = StateEffect.define<null>();
@@ -59,15 +59,16 @@ export function cm6Typing(ctx: {
     });
     if (separators.length) return [tr, { changes: separators, sequential: true }];
     if (!typed) return tr;
-    const edit = count === 1 && s.empty && inserted.length === 1 && editOnTypedChar(text, s.head, inserted,
-      ctx.format, literal, autoPairing(), typographyMode() === "type", true);
+    const inputData = tr.annotation(cm6InputData);
+    const edit = typedCharEdit(text, s.head, inputData === undefined ? inserted : inputData ?? "", ctx.sheet,
+      () => count === 1 && s.empty && inserted.length === 1 && editOnTypedChar(text, s.head, inserted,
+        ctx.format, literal, autoPairing(), typographyMode() === "type", true));
     if (edit === "numbered") return [tr, { changes: { from: 0, to: text.length }, selection: { anchor: 0 },
       effects: ownNumbered.of(null), sequential: true }];
+    if (edit && "propertyCaret" in edit) return [tr, { selection: { anchor: edit.propertyCaret }, sequential: true }];
     if (edit) return [tr, { changes: { from: 0, to: text.length, insert: edit.value }, selection: { anchor: edit.caret },
       effects: "scaffold" in edit ? fenceScaffold.of(null) : undefined, sequential: true }];
-    const inputData = tr.annotation(cm6InputData);
-    const caret = propertyNameInputCaret(text, s.head, inputData === undefined ? inserted : inputData ?? "", ctx.sheet);
-    return caret === null ? tr : [tr, { selection: { anchor: caret }, sequential: true }];
+    return tr;
   });
   const changed = (update: ViewUpdate) => {
     if (update.transactions.some(tr => tr.isUserEvent("input.type.compose")) && !ending) {

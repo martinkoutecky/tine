@@ -6,7 +6,7 @@ import type { createOutlineOwner } from "../actions";
 import type { MacroExtent, QuoteSelector, SheetConfig } from "../text";
 import type { Span } from "../text/ast";
 import type { BeginQueryMatch } from "./beginQuery";
-import type { propertyEditorSession } from "./propertySession";
+import type { propertyEditorSession } from "../document";
 
 type C<P = Record<string, never>> = (props: P) => JSX.Element;
 export type QuotedRange = readonly [start: number, end: number, commentId: string];

@@ -1,7 +1,7 @@
 import { embedBlockTarget, embedPageTarget } from "../embedTarget";
 import type { Format, Inline } from "../text/ast";
 import { parserReady } from "../text/parse";
-import { utf16ToUtf8ByteOffset } from "../render/spans";
+import { utf16ToUtf8ByteOffset } from "../text/utf16Cursor";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { parse_inline_json } from "../interface/wasm/lsdoc_wasm.js";
 import { isBareTagPrefix } from "../tags";

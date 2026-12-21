@@ -13,7 +13,7 @@ import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecoration
 import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { parserReady } from "../text/parse";
-import { propertyEditorSession } from "./propertySession";
+import { propertyEditorSession } from "../document";
 import { blockListProps } from "./BlockList";
 import { noteInstanceOwner } from "./renderedSelection";
 import { isBlockEmbedMacro } from "./blockParts";

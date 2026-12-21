@@ -1,4 +1,4 @@
-import { createContext } from "solid-js";
-import type { SheetCellCtx } from "../actions";
+import { EditorCellContext } from "../editor";
+import "./gridEditMove";
 
-export const SheetCellContext = createContext<SheetCellCtx | null>(null);
+export const SheetCellContext = EditorCellContext;

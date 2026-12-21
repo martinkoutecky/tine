@@ -5,10 +5,10 @@ import { editingId, type EditorSelection as CaretSelection } from "../editorCont
 import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
-import { gridNestedBlock, type StructuralWriters } from "../sheet";
+import { cellHost } from "./hosts";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
-import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice } from "./keyIntent";
+import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice, type StructuralWriters } from "./keyIntent";
 
 interface StructureContext {
   cell?: SheetCellCtx | null;
@@ -97,7 +97,7 @@ export function cm6Structure(ctx: StructureContext) {
   });
   const outlineKeys = (v: EditorView) => ({
     ...keyMode, ...keyRow, surface: editSurface(), navigationSurface: navSurface(),
-    hide: () => gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, emptyHide: BUILTIN_HIDE,
+    hide: () => cellHost().gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, emptyHide: BUILTIN_HIDE,
     collapse: ctx.collapse, annotation: ctx.annotation,
     commit: ctx.commit, stage: ctx.stage, deleteSelection: (from: number, to: number) => ctx.deleteSelection(v, from, to),
     softNewline: () => softNewline(v),
@@ -125,7 +125,7 @@ export function cm6Structure(ctx: StructureContext) {
     if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
       const read = () => ({ raw: v.state.doc.toString(), start: s.from, end: s.to });
       if (e.key === "Backspace" && plain && s.empty && v.state.doc.length === 0 && !ctx.annotation()
-        && deleteEmptyCodeKey(e, "", { id: ctx.id, scope: ctx.scope ?? null, surface: editSurface(), code: keyMode.code })) return true;
+        && deleteEmptyCodeKey(e, () => "", { id: ctx.id, scope: ctx.scope ?? null, surface: editSurface(), code: keyMode.code })) return true;
       return outlineKeyIntent(e, read, outlineKeys(v));
     }
     if (plain && e.key === "Escape") { selectAtPosition(position()); return true; }

@@ -15,7 +15,7 @@ import type { JSX } from "solid-js";
 import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "../text/parse";
 import { calloutParts } from "./previewItems";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
-import { typographic } from "./typography";
+import { typographic } from "../text";
 import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
 import { isAnnotationProperties } from "../text";
 import { formatMacroLiteral } from "../text";

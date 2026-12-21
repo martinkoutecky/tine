@@ -3,7 +3,7 @@
 // and a span still being typed stays protected until it closes (I-4, I-12).
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./parse";
-import { typoTypeReplace } from "../render/typography";
+import { typoTypeReplace } from "./typography";
 import { rangeInLiteral } from "./inlineLiteral";
 
 beforeAll(initParser);

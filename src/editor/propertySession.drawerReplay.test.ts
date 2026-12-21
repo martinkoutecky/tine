@@ -9,7 +9,7 @@ import {
   splitProps,
   type PropFormat,
 } from "../text/properties";
-import { propertyEditorSession } from "../render/propertySession";
+import { propertyEditorSession } from "../document/propertySession";
 
 beforeAll(() => initParser());
 afterEach(() => setGraphMeta(null));

@@ -1,8 +1,9 @@
 import { findUniqueBytes, isCalcLang, proveRuns, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
-import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Format, Span, SpanMap } from "../text/ast";
+export { utf16ToUtf8ByteOffset };
 
 const UTF8 = new TextEncoder();
 
@@ -68,10 +69,6 @@ export function findParts(root: HTMLElement) {
 
 /** Marks an element that draws a DIFFERENT source inside a block's rendered content. */
 export const FOREIGN_SOURCE_ATTR = "data-foreign-source";
-
-export function utf16ToUtf8ByteOffset(text: string, utf16Offset: number): number {
-  return UTF8.encode(text.slice(0, Math.max(0, Math.min(text.length, utf16Offset)))).length;
-}
 
 function byteAttr(el: Element, name: string): number | null {
   const value = el.getAttribute(name);
