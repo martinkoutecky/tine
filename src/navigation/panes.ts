@@ -208,16 +208,19 @@ export function feedPaneId(windowId = currentLayoutWindowId()): string | null {
   return layoutPaneIds(layoutRoot(windowId)).find((id) => paneRouter(id).route().kind === "journals") ?? null;
 }
 
-/** Bring forward a Journals feed some tab of this window already shows, as a plain Journals click does for an
- *  active one: an active feed is `feedPaneId`'s answer and only its pane is focused; else the first background tab
- *  holding it is selected and its pane focused. False when no tab holds it. Background tabs are scanned only when
- *  no pane shows the feed. Asked by the modified Journals click (journalsNavigation.ts, GH #1050). */
-export function revealOpenJournalsFeed(windowId = currentLayoutWindowId()): boolean {
+/** The one holder of this window's Journals feed, for the plain and the modified Journals click alike (GH #1050):
+ *  an active feed is `feedPaneId`'s answer and only its pane is focused; else the first background tab holding it
+ *  is selected and its pane focused. False when no tab holds it. `except` is the pane a navigation or tab switch is
+ *  bringing the feed to: a feed tab of its own is left to it (so selecting that tab never re-enters here). Background
+ *  tabs are scanned only when no pane shows the feed. */
+export function revealOpenJournalsFeed(windowId = currentLayoutWindowId(), except?: string): boolean {
   const active = feedPaneId(windowId);
   if (active) {
+    if (active === except) return false;
     focusPane(active);
     return true;
   }
+  if (except && paneRouter(except).tabs().some((t) => tabRoute(t).kind === "journals")) return false;
   for (const paneId of layoutPaneIds(layoutRoot(windowId))) {
     const router = paneRouter(paneId);
     const tab = router.tabs().find((t) => tabRoute(t).kind === "journals");
@@ -845,13 +848,5 @@ installHistoryRouteContextAdapter({
   restore: restoreHistoryRouteContext,
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
-installNavigationInterceptor((paneId, r) => {
-  if (r.kind !== "journals") return false;
-  const existing = feedPaneId(windowOfPane(paneId));
-  if (existing && existing !== paneId) {
-    focusPane(existing);
-    return true;
-  }
-  return false;
-});
+installNavigationInterceptor((paneId, r) => r.kind === "journals" && revealOpenJournalsFeed(windowOfPane(paneId), paneId));
 registerPaneRouteProvider(activePaneRoutes);

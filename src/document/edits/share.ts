@@ -1,6 +1,6 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
-import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
+import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
 import { graphMeta } from "../../graphSession";
 import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../interface/ipc.gen";
 import { journalClock, journalTitle } from "../../journal";
@@ -176,11 +176,10 @@ async function appendToDay(
     if (read.kind === "stale") return stale;
     selected = selectedJournalDay(read.value);
     if (!selected) return retry;
-    const { path, proposed } = selected.target;
     if (prepared.destination) {
-      if (path !== prepared.destination.path || proposed !== prepared.destination.proposed) return retry;
+      if (!sameDayDestination(prepared.destination, selected.target)) return retry;
     } else {
-      prepared = { ...prepared, destination: { path, proposed } };
+      prepared = { ...prepared, destination: { path: selected.target.path, proposed: selected.target.proposed } };
       await inbox.prepare(id, prepared);
       if (!owner()) return stale;
     }
