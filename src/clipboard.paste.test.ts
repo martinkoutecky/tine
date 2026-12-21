@@ -172,15 +172,19 @@ describe("clipboard payload insertion and identity validation", () => {
     await flushPage("Target");
     expect(files.get("Target")!.blocks.map(b => b.raw).join("\n")).toContain(drawer);
   });
-  it.each(["plain", `plain\nid::\nid:: ${ID1}`])("keeps the cut source key when the first row has no ID: %j", async (raw) => {
+  it.each([
+    ["plain", "plain-key"],
+    ["plain\nid:: ", "plain-key"],
+    [`plain\nid::\nid:: ${ID1}`, ID1],
+  ] as const)("chooses the cut move key from the first nonblank ID, else the source key: %j", async (raw, key) => {
     await seed([page("Source", [block("plain-key", raw)]), page("Target", [block(HOST, "")])]);
     const payload = buildClipboardPayload(["plain-key"])!;
     await record("cut", "- plain", payload);
     deleteBlock("plain-key");
     await paste();
     expect(written("Source")).toHaveLength(1);
-    expect(roots("Target")).toEqual(["plain-key"]);
-    expect(doc.byId["plain-key"].raw).toBe(raw);
+    expect(roots("Target")).toEqual([key]);
+    expect(doc.byId[key].raw).toBe(raw);
   });
 
   it.each([false, true])("preserves a distant same-page holder of a cut ID with U+0085 (authored row: %s)", async (authored) => {

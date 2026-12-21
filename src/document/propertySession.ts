@@ -36,7 +36,7 @@ export function propertyEditorSession() {
     join(visible: string, hidden: string, previous: string, hide: HidePolicy, format: PropFormat) {
       hide = editorHidePolicy(hide);
       const was = replaced?.raw === previous && replaced.format === format && replaced.hide === hide;
-      const [raw, now, typedDrawer] = joinSession(visible, hidden, format, previous, hide, was);
+      const [raw, now, typedDrawer, id] = joinSession(visible, hidden, format, previous, hide, was);
       replaced = now ? { raw, format, hide } : undefined;
       const own = visible.includes(format === "org" ? ":" : "::")
         ? blockRegions(visible, format).properties.filter((p) => p.primary) : [];
@@ -61,15 +61,14 @@ export function propertyEditorSession() {
         const retained = previousHidden();
         const facts = facetsOf(visible, format);
         edited = { raw, format, hide, hiddenFacts: retained, parts: { visible, hidden },
-          identity: { raw, format, value: existingBlockId(raw, format) },
+          identity: { raw, format, value: id === undefined ? existingBlockId(raw, format) : id },
           facets: format === "org" ? withRetainedProperties(facts, retained, own.length) : facetsOf(raw, format) };
       } else if (format === "org" && hidden && own.length) {
         const retained = previousHidden();
-        const priorIdentity = this.identity(previous, format).value;
         const facts = facetsOf(visible, format);
         const hiddenFacts = own.filter((p) => hides(hide, p.key, properties)).map((p): [string, string] => [p.key, p.value]);
         const parts = splitProps(visible, hide, format);
-        edited = { raw, format, hide, hiddenFacts: [...hiddenFacts, ...retained], identity: { raw, format, value: blockRegions(visible, format).id?.value ?? priorIdentity },
+        edited = { raw, format, hide, hiddenFacts: [...hiddenFacts, ...retained], identity: { raw, format, value: id === undefined ? existingBlockId(raw, format) : id },
           parts: { visible: parts.visible, hidden: [parts.hidden, hidden].filter(Boolean).join("\n") },
           facets: withRetainedProperties(facts, retained, own.length) };
       } else edited = undefined;

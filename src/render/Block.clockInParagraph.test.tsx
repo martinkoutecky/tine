@@ -117,6 +117,29 @@ it('review r2 refused Org edit survives switching blocks', () => {
   } finally {window.removeEventListener('error',onError);dispose();}
 });
 
+it("retains a draft that would lose a Markdown drawer ID and lets the user correct it", () => {
+  const rows = "\n:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:";
+  const raw = "one" + rows;
+  const { textarea, blockId, dispose } = mountPage(raw, true);
+  const onError = (e: ErrorEvent) => e.preventDefault();
+  window.addEventListener("error", onError);
+  try {
+    setToasts([]);
+    textarea!.input("draft", undefined, { inputType: "insertFromPaste", data: null });
+    expect(doc.byId[blockId].raw).toBe(raw);
+    expect(textarea!.value()).toBe("draft");
+    expect(toasts()[0]).toMatchObject({ kind: "error", sticky: true, copyText: "draft" });
+    expect(toasts()[0].message).toContain("Copy");
+    expect(toasts()[0].message).not.toContain("identity-change");
+    textarea!.input("draft" + rows, undefined, { inputType: "insertFromPaste", data: null });
+    expect(doc.byId[blockId].raw).toBe("draft" + rows);
+  } finally {
+    window.removeEventListener("error", onError);
+    dispose();
+    setToasts([]);
+  }
+});
+
 it.each(['md', 'org'] as const)('review r2 refused genuine join keeps the buffer and reports recovery (%s)', format => {
   const raw = `plain\n:LOGBOOK:\n${CLOCK}\n:END:`;
   const { root, textarea, blockId, dispose } = mountPage(raw, true, format, true);

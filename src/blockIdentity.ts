@@ -12,8 +12,7 @@ export function isBlockRefSyntax(text: string): boolean {
   return text.length === 40 && text.startsWith("((") && text.endsWith("))") && UUID_RE.test(text.slice(2, -2));
 }
 
-/** The block's existing durable `id` — a markdown `id:: <uuid>` trailer or an
- *  org `:PROPERTIES:` drawer `:id: <uuid>` line — case-insensitively, or null.
+/** The parser's first nonblank authored ID, including Markdown and Org drawers.
  *  Format-aware because in ORG `id:: x` is plain body text, NOT a property (lsdoc
  *  reads the drawer, not a `key::` line); so an org block's real id lives in its
  *  `:PROPERTIES:` drawer and must be matched there (GH #25). Optional editor
@@ -23,8 +22,8 @@ export function isBlockRefSyntax(text: string): boolean {
 export function existingBlockId(raw: string, format: Format, facts?: BlockIdentityFacts): string | null {
   if (facts) {
     if (facts.raw !== raw || facts.format !== format) throw new Error("Identity facts belong to a different buffer");
-    return facts.value || null;
+    return facts.value;
   }
   if (knownIdentityAbsent(raw, format)) return null;
-  return blockRegions(raw, format).id?.value || null;
+  return blockRegions(raw, format).id?.value ?? null;
 }

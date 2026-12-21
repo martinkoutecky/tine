@@ -358,7 +358,7 @@ function __tine_raw_editor_text_join(visible, hidden, is_org, visible_regions, s
 
 /**
  * One editor-session commit (`editor_text::join_session`), returning JSON
- * `[raw, replaced, typedDrawer]`.
+ * `[raw, replaced, typedDrawer, authoredId]`.
  * @param {string} visible
  * @param {string} hidden
  * @param {boolean} is_org

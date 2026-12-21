@@ -39,12 +39,9 @@ export const bindLivePage = (descriptor: Omit<BoundPage, typeof boundPageBrand>)
 export const exactClaims = (page: BoundPage, id: ExactAuthoredId): Accessor<LiveClaims> =>
   () => page.postings.read(id) ?? ZERO_CLAIMS;
 
-/** First trimmed non-empty authored `id` property of a block DTO, via `tine_text::authored`. */
-export const authoredOfProperties = (properties: readonly (readonly [string, string])[] | undefined): string | null =>
-  properties?.length ? dto_authored_id(properties.flat()) ?? null : null;
-
 /** Project a block DTO's authored ID and external reference ID (`names.authored`). */
-export function authored(block: Pick<BlockDto, "id" | "properties">): AuthoredIds {
-  const primary = authoredOfProperties(block.properties);
+export function authored(block: Pick<BlockDto, "id" | "properties" | "has_id">): AuthoredIds {
+  const primary = block.has_id === false || !block.properties?.length
+    ? null : dto_authored_id(block.properties.flat()) ?? null;
   return { primary, external: primary ?? block.id };
 }

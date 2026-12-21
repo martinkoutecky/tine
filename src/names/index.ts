@@ -1,6 +1,6 @@
 export { PageRefCue, type PageRefCueProps } from "./cue";
 export {
-  authored, authoredOfProperties, bindLivePage, exactAuthoredId, exactClaims,
+  authored, bindLivePage, exactAuthoredId, exactClaims,
   type AuthoredIds, type BoundPage, type ExactAuthoredId, type LiveClaims, type LivePagePostings,
 } from "./authored";
 export { highlight, highlightAssetOrName } from "./highlight";

@@ -114,6 +114,7 @@ fn window_unsaved_refuses_a_graph_wide_rename() {
 }
 
 struct UnsavedWindow {
+    unsaved: bool,
     host: PageHost,
     store: Arc<Store>,
     root: PathBuf,
@@ -122,14 +123,28 @@ struct UnsavedWindow {
 
 impl UnsavedWindow {
     fn new() -> Self {
+        Self::seed("pages/a.md", BODY, true)
+    }
+
+    fn seed(file: &str, body: &str, unsaved: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("graph");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("journals")).unwrap();
         std::fs::create_dir_all(root.join("logseq")).unwrap();
         std::fs::write(root.join("logseq/config.edn"), "{}\n").unwrap();
-        std::fs::write(root.join("pages/a.md"), BODY).unwrap();
-        let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
+        std::fs::write(root.join(file), body).unwrap();
+        let store = Arc::new(
+            Store::open(
+                &root,
+                tine_store::OpenOptions {
+                    launch_checkpoint: Some(root.join("launch.bin")),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0,
+        );
         store.whole_graph().unwrap();
         let host = PageHost::start(
             &store,
@@ -141,6 +156,7 @@ impl UnsavedWindow {
         )
         .unwrap();
         Self {
+            unsaved,
             host,
             store,
             root,
@@ -177,7 +193,7 @@ impl Binding for UnsavedWindow {
         Ok(work(&self.host))
     }
     fn flush_window(&self, _: Option<&str>) -> Option<Flushed> {
-        Some(Flushed::Unsaved)
+        self.unsaved.then_some(Flushed::Unsaved)
     }
     fn shell_text(&self, _: &'static str) -> &'static str {
         unreachable!()
@@ -207,5 +223,80 @@ impl Binding for UnsavedWindow {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn export_bundle(&self) -> Vec<(String, Vec<u8>)> {
         unreachable!()
+    }
+}
+
+#[test]
+fn id_rows_survive_edit_and_reopen() {
+    let u = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+    for (file, before, wiped) in [
+        (
+            "pages/a.md",
+            format!("- one\n  id:: \n  id:: {u}\n"),
+            "edited\nid:: ",
+        ),
+        (
+            "pages/a.org",
+            format!("* one\n:PROPERTIES:\n:id:\n:id: {u}\n:END:\n"),
+            "edited\n:PROPERTIES:\n:id:\n:END:",
+        ),
+        (
+            "pages/a.md",
+            format!("- one\n  :PROPERTIES:\n  :id: {u}\n  :END:\n"),
+            "edited",
+        ),
+    ] {
+        let slot = UnsavedWindow::seed(file, &before, false);
+        let verb = |name: &str, args| {
+            crate::verbs::answer_owner_verb(
+                &slot,
+                &crate::wire::Request {
+                    id: 1,
+                    verb: name.into(),
+                    args,
+                },
+            )
+        };
+        let page = verb("page.show", json!({"name":"a"})).unwrap();
+        let handle = format!(
+            "a/{}",
+            page["page"]["blocks"][0]["handle"].as_str().unwrap()
+        );
+        let path = slot.root.join(file);
+        let result = verb("block.edit", json!({"handle":handle,"text":wiped}));
+        assert_eq!(std::fs::read(&path).unwrap(), before.as_bytes());
+        assert_eq!(
+            result.unwrap_err().detail.unwrap()["reason"],
+            "identity-change"
+        );
+        verb("block.show", json!({"uuid":u})).unwrap();
+        let text = if wiped == "edited" {
+            format!("edited\n:PROPERTIES:\n:id: {u}\n:END:")
+        } else {
+            "edited".to_owned()
+        };
+        verb("block.edit", json!({"handle":u,"text":text})).unwrap();
+        let saved = before.replace("one", "edited");
+        assert_eq!(std::fs::read(&path).unwrap(), saved.as_bytes());
+        slot.store.write_checkpoint_now();
+        slot.store.close();
+        let warm = Store::open(
+            &slot.root,
+            tine_store::OpenOptions {
+                launch_checkpoint: Some(slot.root.join("launch.bin")),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .0;
+        let view = warm.whole_graph().unwrap();
+        assert_eq!(
+            warm.diagnostics()["checkpoint"]["load"]["outcome"],
+            "loaded"
+        );
+        assert_eq!(view.block_file(u).unwrap().as_str(), file);
+        assert!(view.blocks(&[u.into()], true).unwrap()[0].is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), saved.as_bytes());
+        warm.close();
     }
 }

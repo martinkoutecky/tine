@@ -173,6 +173,8 @@ pub fn tine_text::block_regions::BlockRegions::org_page_property_spans(&self, &s
 pub fn tine_text::block_regions::BlockRegions::properties_drawer_at(&self, &str, usize) -> bool
 pub fn tine_text::block_regions::BlockRegions::property_drawer_boundaries(&self, &str) -> alloc::vec::Vec<(usize, usize)>
 impl tine_text::block_regions::BlockRegions
+pub fn tine_text::block_regions::BlockRegions::id_change<'a>(&'a self, &str, &str, bool) -> core::option::Option<(&'a str, alloc::string::String)>
+impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
 impl core::clone::Clone for tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::clone(&self) -> tine_text::block_regions::BlockRegions
@@ -642,7 +644,7 @@ impl<'a> tine_text::editor_text::Pasted<'a>
 pub fn tine_text::editor_text::Pasted<'a>::collapsed(&self) -> bool
 pub fn tine_text::editor_text::Pasted<'a>::id_claims(&self) -> impl core::iter::traits::iterator::Iterator<Item = alloc::string::String> + '_
 pub fn tine_text::editor_text::Pasted<'a>::into_raw(self) -> alloc::string::String
-pub fn tine_text::editor_text::Pasted<'a>::primary_ids(&self) -> (bool, alloc::vec::Vec<alloc::string::String>)
+pub fn tine_text::editor_text::Pasted<'a>::primary_ids(&self) -> (core::option::Option<alloc::string::String>, alloc::vec::Vec<alloc::string::String>)
 pub fn tine_text::editor_text::Pasted<'a>::read(&'a str, bool) -> core::option::Option<Self>
 pub fn tine_text::editor_text::Pasted<'a>::remove_ids(&mut self) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::editor_text::Pasted<'a>::translated(&self, bool, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>

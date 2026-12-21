@@ -53,7 +53,7 @@ export function editorCommitRecovery(
         // A successful join can still be staging a synchronous outline patch.
         release = () => { unguard(); queueMicrotask(unpin); };
       }
-      detail = String(error);
+      detail = error === "identity-change" ? "" : String(error);
       report(text);
       // Commit-first keyboard/blur/structural callers must stop here too.
       throw error;

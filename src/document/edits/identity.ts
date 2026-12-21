@@ -120,7 +120,7 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
  * (kind and path included), else null. The one source identity check of a
  * reference or embed row (GH #748), shared by the mounted row and the fold
  * commands (GH #1032). */
-export function liveDtoBlock(dto: Pick<BlockDto, "id" | "properties">, source: { page: string; kind: PageKind; path?: string }): string | null {
+export function liveDtoBlock(dto: Pick<BlockDto, "id" | "properties" | "has_id">, source: { page: string; kind: PageKind; path?: string }): string | null {
   const id = resolveBlockRef({ uuid: authored(dto).external, page: source.page, pageKind: source.kind, ...(source.path ? { path: source.path } : {}) }, { navigation: true });
   return id === dto.id ? id : null;
 }

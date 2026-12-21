@@ -78,18 +78,21 @@ it.each([
   } finally { dispose(); }
 });
 
-it("explicitly typed id text takes precedence in the window editor, as in OG", () => {
+it("typing a different id in the window editor is refused and retains the original id and draft", () => {
   const raw = "Title\nid:: original";
   loadSingle({ name: "Identity", title: "Identity", kind: "page", format: "md", pre_block: null,
     blocks: [{ id: "target", raw, collapsed: false, children: [] }] });
   startEditing("target", 0);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Block id="target" />, root);
+  const onError = (e: ErrorEvent) => e.preventDefault();
+  window.addEventListener("error", onError);
   try {
     const ta = maybeEditorIn(root) as EditorDriver;
     ta.input("Title\nid:: supplied", undefined, { inputType: "insertFromPaste", data: null });
-    expect(blockRegions(doc.byId.target.raw).properties.filter(p => p.key === "id").map(p => p.value)).toEqual(["supplied"]);
-  } finally { dispose(); }
+    expect(blockRegions(doc.byId.target.raw).properties.filter(p => p.key === "id").map(p => p.value)).toEqual(["original"]);
+    expect(ta.value()).toBe("Title\nid:: supplied");
+  } finally { window.removeEventListener("error", onError); dispose(); }
 });
 
 it("clearing the first editor keeps its flashcard metadata on an outline block", () => {

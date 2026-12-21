@@ -24,7 +24,7 @@ impl PersistedIds {
         if let Some(id) = memo.get(block.raw()) {
             return id.clone();
         }
-        let id = persisted_id(block);
+        let id = block.property("id");
         memo.insert(block.raw().to_string(), id.clone());
         id
     }

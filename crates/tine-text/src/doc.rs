@@ -349,8 +349,11 @@ impl DocBlock {
         self.property_value(key).map(str::to_owned)
     }
 
-    /// The first declared property value in the cached projection, borrowed by index readers.
+    /// Borrow the authored ID or the first declaration of another property.
     pub fn property_value(&self, key: &str) -> Option<&str> {
+        if crate::authored::is_id(key) {
+            return crate::authored::AuthoredId::of_doc_block(self).map(|id| id.as_str());
+        }
         let properties = self.projection().properties();
         crate::block_text::declared_property_value(
             properties

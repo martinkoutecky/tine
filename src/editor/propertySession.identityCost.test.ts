@@ -6,8 +6,24 @@ import * as parser from "../text/parse";
 import { blockExternalId, existingBlockId, resolveBlockRef } from "../document/edits/identity";
 import { blockRefCount } from "../references/blockRefCounts";
 import { readFileSync } from "node:fs";
+import { authored } from "../names";
+import { HIDE_ALL } from "../text";
 
 beforeAll(() => parser.initParser());
+it.each([
+  ["md", "id:: \nid:: U", "id:: "],
+  ["org", ":PROPERTIES:\n:id:\n:id: U\n:END:", ":PROPERTIES:\n:id:\n:END:"],
+  ["md", ":PROPERTIES:\n:id: U\n:END:", ""],
+  ["md", "id:: \n:PROPERTIES:\n:id: U\n:END:", "id:: "],
+] as const)("keeps %s identity and refuses a destructive join of %s", (format, rows, replacement) => {
+  const raw = "one\n" + rows;
+  const session = propertyEditorSession();
+  const { hidden } = session.split(raw, HIDE_ALL, format);
+  expect(session.identity(raw, format).value).toBe("U");
+  expect(authored({ id: "local", properties: [["id", ""], ["ID", "U"]] }).external).toBe("U");
+  expect(() => session.join("two\n" + replacement, hidden, raw, HIDE_ALL, format)).toThrow();
+  expect(session.join("two\n" + rows, hidden, raw, HIDE_ALL, format)).toBe("two\n" + rows);
+});
 afterEach(() => { resetStore(); clearSeededFacets(); vi.restoreAllMocks(); });
 
 it("uses the parser-owned absence fact for loaded rows without parsing every offscreen block", () => {

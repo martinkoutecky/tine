@@ -413,11 +413,13 @@ or is killed while its write stands in line does not cancel it: the write can la
   in-scope threat is malformed input, where properties cannot be told from text.
   Raw text returned by reads may be submitted directly: an explicitly supplied primary property replaces
   the retained row with the same normalized key, so a read-then-edit never adds a second copy. This also
-  permits an explicit new value, except that a supplied primary `id` differing from an existing accepted
-  block `id` is refused (`reason: identity-change`) with both ids in the error. The in-scope threat is
+  permits an explicit new value for an ordinary property. The first nonblank authored ID wins,
+  including legacy Markdown drawers. A replacement that changes the existing sequence of ID rows
+  after reattachment is refused before writing (`reason: identity-change`). Keep visible drawers
+  in the submitted text. The in-scope threat is
   malformed agent input, such as submitting another block's raw text or mistyping its UUID.
-  IDs compare after trimming, ignoring ASCII letter case, as block-handle resolution does. Same-id and
-  omitted-id edits keep the identity; a block without an accepted id may receive one, even when its body
+  A single primary ID compares after trimming, ignoring ASCII letter case, as block-handle resolution does.
+  Keep multiple rows verbatim. A block without ID rows may receive one, even when its body
   contains a non-primary lookalike. A property-looking line inside a fence is text: it neither replaces
   metadata nor counts as naming a key.
   `--author NAME` on the command line sets `tine.author::`, replacing a retained or supplied one and adding one

@@ -265,6 +265,31 @@ fn pre_ecmascript_editor_trim_checkpoints_are_rebuilt() {
 }
 
 #[test]
+fn format_49_rebuilds_an_id_hidden_by_a_blank() {
+    let root = graph();
+    let cache = tempfile::tempdir().unwrap();
+    let cp = cache.path().join("launch.bin");
+    let id = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+    let path = root.path().join("pages/rows.md");
+    let raw = format!("- one\n  id:: \n  id:: {id}\n");
+    fs::write(&path, &raw).unwrap();
+    set_mtime(&path, old());
+    write_checkpoint(root.path(), &cp);
+    let mut bytes = fs::read(&cp).unwrap();
+    bytes[8..12].copy_from_slice(&49_u32.to_le_bytes());
+    fs::write(&cp, bytes).unwrap();
+    for outcome in ["format", "loaded"] {
+        let store = open_cp(root.path(), &cp);
+        let view = store.whole_graph().unwrap();
+        assert_eq!(load_outcome(&store), outcome);
+        assert_eq!(view.block_file(id).unwrap().as_str(), "pages/rows.md");
+        assert_eq!(fs::read(&path).unwrap(), raw.as_bytes());
+        store.write_checkpoint_now();
+        store.close();
+    }
+}
+
+#[test]
 fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
     let root = graph();
     let cache = tempfile::tempdir().unwrap();
@@ -1684,7 +1709,7 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (49, GOLDEN),
+        (50, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }

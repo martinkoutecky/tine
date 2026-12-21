@@ -14,7 +14,6 @@ use tine_engine::WriteEngine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_base::property_key::normalized_property_key_eq;
 use tine_core::model::{BlockDto, PageDto};
 use tine_engine::{HostExpected, Input};
 use tine_names::{PageId, Target};
@@ -22,8 +21,6 @@ use tine_pagehost::{ApplyRefusal, HostReadError};
 use tine_store::{
     feature_refusal::FeatureRefusal, EditKind, Refusal, SaveBase, StoreError, WholeGraph, Why,
 };
-use tine_text::authored::IdOperand;
-use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
@@ -863,9 +860,6 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                     "block.edit refuses a block its parser could not read".into(),
                 ));
             }
-            if let Some(msg) = bad_edit_id(&current, &new_text, org) {
-                return Err(refused("identity-change", Some(page), msg));
-            }
             // Every accepted property and the LOGBOOK are outside the replaced
             // text; a key the text names replaces its retained row in the join.
             let joined = set_text_with_policy(&old, org, &new_text, &HidePolicy::All)
@@ -895,6 +889,12 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                 )
                 .map_err(|e| kernel_refused(page, e))?,
             };
+            if let Some((id, supplied)) = current.id_change(&old, &block.raw, org) {
+                let msg = format!(
+                    "block.edit refuses to replace existing id {id} with supplied id {supplied}"
+                );
+                return Err(refused("identity-change", Some(page), msg));
+            }
             Ok(Planned {
                 doc: next,
                 changed: vec![path],
@@ -1093,21 +1093,6 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
     reply["removed_text_omitted_bytes"] = json!(removed.1);
     reply["format"] = json!(format);
     Ok(reply)
-}
-
-/// Raw CLI reads may be sent back verbatim. A copied buffer from another block
-/// must not silently replace this block's identity.
-fn bad_edit_id(cur: &BlockRegions, new_text: &str, org: bool) -> Option<String> {
-    let id = cur.id.as_ref()?;
-    let want = IdOperand::handle(&id.value);
-    let submitted = block_regions::parse(new_text, org);
-    let other = submitted.properties.iter().find(|p| {
-        p.primary && normalized_property_key_eq(&p.key, "id") && !want.matches_authored(&p.value)
-    })?;
-    Some(format!(
-        "block.edit refuses to replace existing id {} with supplied id {}",
-        id.value, other.value
-    ))
 }
 
 #[cfg(test)]

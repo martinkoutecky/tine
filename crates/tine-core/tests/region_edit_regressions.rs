@@ -47,7 +47,15 @@ fn published_identity_requires_the_block_format() {
         tine_text::block_regions::block_id(raw, true).as_deref(),
         Some("published-id")
     );
-    assert_eq!(tine_text::block_regions::block_id(raw, false), None);
+    // Legacy Markdown drawers also carry identity (Logseq dummy-notes-en.md).
+    assert_eq!(
+        tine_text::block_regions::block_id(raw, false).as_deref(),
+        Some("published-id")
+    );
+    assert_eq!(
+        tine_text::block_regions::block_id("Title\nid:: md", true),
+        None
+    );
     let literal = "Target\n#+BEGIN_SRC text\n:PROPERTIES:\n:id: literal\n:END:\n#+END_SRC";
     assert_eq!(tine_text::block_regions::block_id(literal, true), None);
 }

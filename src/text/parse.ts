@@ -275,8 +275,8 @@ export function editorTextJoin(visible: string, hidden: string, format: "md" | "
   if (regions.quarantined) throw new Error("Structural edit refused: block parsing is quarantined");
   return editor_text_join(visible, hidden, format === "org", regions, source, policy);
 }
-export function editorTextJoinSession(visible: string, hidden: string, format: "md" | "org", source: string, policy: string, replaced: boolean): [string, boolean, boolean] {
-  if (!hidden && !mayHaveLogbook(visible)) return [visible, replaced, false];
+export function editorTextJoinSession(visible: string, hidden: string, format: "md" | "org", source: string, policy: string, replaced: boolean): [string, boolean, boolean, string | null | undefined] {
+  if (!hidden && !source.includes(":") && !mayHaveLogbook(visible)) return [visible, replaced, false, undefined];
   return JSON.parse(editor_text_join_session(visible, hidden, format === "org", source, policy, replaced));
 }
 /** Whether kernel hide `policy` (JSON) hides property `key`. */

@@ -590,15 +590,10 @@ fn normalize_pre(pre: Option<&str>) -> Option<String> {
     pre.map(|s| s.to_string()).filter(|s| !s.trim().is_empty())
 }
 
-/// The block's persisted `id::`, if present and non-empty.
-fn persisted_id(b: &DocBlock) -> Option<String> {
-    b.property("id").filter(|s| !s.is_empty())
-}
-
 /// Anchor equality for the LCS: same non-empty persisted id, or a content-equal
 /// subtree. (Blocks without ids anchor only when their whole subtree matches.)
 fn anchor_eq(a: &DocBlock, b: &DocBlock) -> bool {
-    match (persisted_id(a), persisted_id(b)) {
+    match (a.property("id"), b.property("id")) {
         (Some(ia), Some(ib)) => ia == ib,
         _ => a == b, // DocBlock PartialEq = content-equal (raw + children), ignores uuid
     }
@@ -1033,7 +1028,7 @@ fn owned_ids(
     owned: &mut std::collections::HashSet<String>,
 ) {
     fn subtree(b: &DocBlock, owned: &mut std::collections::HashSet<String>) {
-        owned.extend(persisted_id(b));
+        owned.extend(b.property("id"));
         for child in &b.children {
             subtree(child, owned);
         }
@@ -1049,11 +1044,11 @@ fn owned_ids(
             } => match (*modified, decision_for(decisions, id)) {
                 (false, _) | (true, Decision::Both) => subtree(mine, owned),
                 (true, Decision::Theirs) => {
-                    owned.extend(persisted_id(theirs));
+                    owned.extend(theirs.property("id"));
                     owned_ids(children, decisions, owned);
                 }
                 (true, _) => {
-                    owned.extend(persisted_id(mine));
+                    owned.extend(mine.property("id"));
                     owned_ids(children, decisions, owned);
                 }
             },
@@ -1160,21 +1155,16 @@ fn rebuild_with_raw(side: &DocBlock, raw: String, children: Vec<DocBlock>) -> Do
 /// line, or the `:id:` entry of an Org `:PROPERTIES:` drawer (an emptied drawer
 /// goes too). Other bytes, line endings included, are kept.
 fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> DocBlock {
-    let raw = match persisted_id(b).filter(|id| owned.contains(id)) {
-        Some(id) => {
-            let regions = &b.projection().regions;
-            if regions.id.as_ref().is_some_and(|p| p.value.trim() == id) {
-                regions
-                    .apply(
-                        b.raw(),
-                        b.is_org(),
-                        tine_text::block_regions::Edit::StripCopy { template: false },
-                    )
-                    .expect("parsed copy")
-            } else {
-                b.raw().to_string()
-            }
-        }
+    let raw = match b.property("id").filter(|id| owned.contains(id)) {
+        Some(_) => b
+            .projection()
+            .regions
+            .apply(
+                b.raw(),
+                b.is_org(),
+                tine_text::block_regions::Edit::StripCopy { template: false },
+            )
+            .expect("parsed copy"),
         None => b.raw().to_string(),
     };
     let mut nb = DocBlock::new(raw);
@@ -1185,26 +1175,6 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
         .map(|c| strip_held_ids(c, owned))
         .collect();
     nb
-}
-
-#[cfg(test)]
-fn without_id_line(raw: &str, is_org: bool, id: &str) -> String {
-    let regions = tine_text::block_regions::parse(raw, is_org);
-    if regions.id.as_ref().is_some_and(|p| p.value.trim() == id) {
-        regions
-            .apply(
-                raw,
-                is_org,
-                tine_text::block_regions::Edit::Property {
-                    key: "id".into(),
-                    value: None,
-                    exact: false,
-                },
-            )
-            .expect("parsed copy")
-    } else {
-        raw.to_string()
-    }
 }
 
 fn row_id(prefix: &str, n: usize) -> String {
@@ -1228,7 +1198,7 @@ impl<'a> Anchor<'a> {
         blocks
             .iter()
             .map(|block| Anchor {
-                id: persisted_id(block),
+                id: block.property("id"),
                 fingerprint: None,
                 block,
             })
@@ -1335,7 +1305,7 @@ fn hirschberg_pairs(
 fn anchor_fingerprint(block: &DocBlock) -> u64 {
     use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
 
-    if let Some(id) = persisted_id(block) {
+    if let Some(id) = block.property("id") {
         return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
     }
     let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw().as_bytes());
@@ -1427,7 +1397,7 @@ mod region_copy_regression {
     fn copy_keeps_literal_id() {
         let raw = "Task\n```\nid:: same\n```\nid:: same";
         assert_eq!(
-            super::without_id_line(raw, false, "same"),
+            super::strip_held_ids(&super::DocBlock::new(raw), &["same".into()].into()).raw(),
             "Task\n```\nid:: same\n```"
         );
     }

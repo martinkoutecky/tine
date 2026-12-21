@@ -412,7 +412,7 @@ export function joinProps(visible: string, hidden: string, format: PropFormat = 
   // below the body (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
   return editorTextJoin(visible, hidden, format);
 }
-export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean): [string, boolean, boolean] {
+export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean): [string, boolean, boolean, string | null | undefined] {
   return editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced);
 }
 

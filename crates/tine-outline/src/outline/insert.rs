@@ -26,7 +26,7 @@ pub enum HostRule {
 struct Incoming<'a> {
     node: &'a OutlineNode,
     text: editor_text::Pasted<'a>,
-    first_has_id: bool,
+    move_key: Option<String>,
     ids: Vec<String>,
 }
 
@@ -218,16 +218,16 @@ pub(super) fn insert_outline(
     let mut incoming = Vec::new();
     for (node, _, from_org) in paste_nodes(nodes, first, org) {
         let text = editor_text::Pasted::read(&node.raw, from_org).ok_or(Reason::Unparseable)?;
-        let (first_has_id, ids) = if source == Source::Copy {
-            (false, Vec::new())
+        let (move_key, ids) = if source == Source::Copy {
+            (None, Vec::new())
         } else {
             text.primary_ids()
         };
         let mut block = Incoming {
             node,
             text,
-            first_has_id,
             ids,
+            move_key,
         };
         if imported {
             block.remove_held(&live);
@@ -267,9 +267,7 @@ pub(super) fn insert_outline(
             let b = cx.txs[t].block(key).ok_or(Reason::Incomplete)?;
             (b.children.is_empty()
                 && (host != HostRule::IfBlank || editor_text::js_blank(&b.raw))
-                && (imported
-                    || !host_referenced
-                        && !block_regions::block_id(&b.raw, org).is_some_and(|id| !id.is_empty())))
+                && (imported || !host_referenced && block_regions::block_id(&b.raw, org).is_none()))
             .then(|| editor_text::reusable_host(&b.raw, org))
             .flatten()
             .map(|hidden| (key.as_str(), hidden))
@@ -301,15 +299,13 @@ pub(super) fn insert_outline(
         let key = if let Some((key, _)) = host {
             key.to_owned()
         } else if keeping {
-            let key = if block.first_has_id {
-                block.ids.first().cloned()
-            } else {
+            let key = block.move_key.take().or_else(|| {
                 block
                     .node
                     .key
                     .clone()
                     .filter(|key| !ids.contains(&key.to_lowercase()))
-            };
+            });
             key.unwrap_or_else(|| cx.fresh_key())
         } else {
             cx.fresh_key()

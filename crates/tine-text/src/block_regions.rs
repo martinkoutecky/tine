@@ -616,12 +616,7 @@ fn mapped_regions(
     if document && is_org {
         result.demote_org_properties_inside_text(raw, blocks);
     }
-    result.id = result
-        .properties
-        .iter()
-        .find(|p| p.primary && p.key.eq_ignore_ascii_case("id"))
-        .cloned()
-        .map(Box::new);
+    result.id = result.chosen_id(raw, is_org);
     result
 }
 
@@ -753,24 +748,6 @@ impl BlockRegions {
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
 
-    pub(crate) fn id_values(&self, primary_only: bool) -> impl Iterator<Item = String> + '_ {
-        self.properties
-            .iter()
-            .filter(move |p| (!primary_only || p.primary) && p.key.eq_ignore_ascii_case("id"))
-            .map(|p| p.value.trim().to_lowercase())
-    }
-
-    // Keep track of an empty first row so a later ID cannot become the move key.
-    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
-        let mut seen = std::collections::HashSet::new();
-        let mut rows = self.id_values(true).peekable();
-        let first_has_id = rows.peek().is_some_and(|id| !id.is_empty());
-        let ids = rows
-            .filter(|id| !id.is_empty() && seen.insert(id.clone()))
-            .collect();
-        (first_has_id, ids)
-    }
-
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
@@ -842,7 +819,7 @@ impl BlockRegions {
                 .unwrap_or_else(|| line_end_after(raw, lead))
         }
     }
-    fn head_end(&self, raw: &str, org: bool) -> usize {
+    pub(crate) fn head_end(&self, raw: &str, org: bool) -> usize {
         let mut at = self.title_end(raw, org);
         loop {
             if let Some(p) = self.planning.iter().find(|p| p.line.0 == at) {
@@ -1656,7 +1633,7 @@ pub mod json_value {
 
 /// A block's `id::` property value (its uuid), trimmed, if any.
 pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
-    parse(raw, is_org).id.map(|p| p.value.trim().to_string())
+    parse(raw, is_org).id.map(|p| p.value)
 }
 
 /// Distinct nonempty primary IDs in source order. O(block bytes).

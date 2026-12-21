@@ -23,13 +23,16 @@ any primary `collapsed` row has the value `true`. A primary `false` overrides
 an embed's source fold when there is no primary `true`. Native property
 inventories retain the parser's top-level declaration order and value
 spellings for query and ID lookup, with the existing recovery for a final
-quote's author. The first normalized key match supplies the declared value.
+quote's author. The first normalized key match supplies the declared value
+except for block identity. The first nonblank authored ID in source order
+wins, including Markdown property drawers and Org head drawers following
+LOGBOOK. Blank rows, duplicate IDs and later values stay in the source.
 
 Outline paste reads IDs from each block in its source format. `paste_ids`
 returns distinct nonempty accepted IDs, trimmed and lower-cased, for holder
 lookups and the loaded-holder index. Insertion uses the same spelling for
 primary IDs when it decides which IDs to keep and which key to assign on a
-move. An empty first ID row leaves the move key to the cut source's runtime
+move. A block without a nonblank ID falls back to the cut source's runtime
 key, subject to collisions.
 
 A numbered block has `number` as its own first list-type declaration after

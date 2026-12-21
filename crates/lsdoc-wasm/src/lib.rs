@@ -806,7 +806,7 @@ pub fn editor_text_join(
 }
 
 /// One editor-session commit (`editor_text::join_session`), returning JSON
-/// `[raw, replaced, typedDrawer]`.
+/// `[raw, replaced, typedDrawer, authoredId]`.
 #[wasm_bindgen]
 pub fn editor_text_join_session(
     visible: &str,
@@ -817,9 +817,14 @@ pub fn editor_text_join_session(
     replaced: bool,
 ) -> Result<String, JsValue> {
     let hide = hide_policy(policy)?;
-    let joined = editor_text::join_session(visible, hidden, is_org, source, &hide, replaced)
-        .map_err(|e| JsValue::from_str(&e))?;
-    Ok(serde_json::to_string(&joined).unwrap())
+    let (raw, replaced, typed) =
+        editor_text::join_session(visible, hidden, is_org, source, &hide, replaced)
+            .map_err(|e| JsValue::from_str(&e))?;
+    let id =
+        block_regions::from_blocks(&raw, is_org, &BlockText::titled(&raw, text_format(is_org)))
+            .id
+            .map(|p| p.value);
+    Ok(serde_json::to_string(&(raw, replaced, typed, id)).unwrap())
 }
 
 /// Whether hide `policy` hides property `key` (`HidePolicy::hides`).

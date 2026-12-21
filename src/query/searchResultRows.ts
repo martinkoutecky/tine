@@ -3,14 +3,14 @@ import { createStore, reconcile } from "solid-js/store";
 import type { QueryHit } from "../types";
 import { bindingIdentity } from "../binding";
 import { graphEpoch } from "../graphSession";
-import { authoredOfProperties } from "../names";
+import { authored } from "../names";
 import { ResultsTicket } from "../document";
 
 /** Runtime ids may be positional after an external reparse. Prefer authored
  * identity; unchanged anonymous rows retain their content within the exact file. */
 export function searchHitKey(hit: QueryHit): string {
   if (hit.entity === "page") return JSON.stringify(["page", hit.page.kind, hit.page.path ?? hit.page.name]);
-  const authoredId = authoredOfProperties(hit.block.properties);
+  const authoredId = authored(hit.block).primary;
   return JSON.stringify(["block", hit.kind, hit.path ?? hit.page, authoredId !== null
     ? ["id", authoredId]
     : ["text", hit.block.raw, hit.block.breadcrumb ?? []]]);

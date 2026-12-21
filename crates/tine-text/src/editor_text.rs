@@ -559,6 +559,7 @@ pub fn join_session(
         (hidden.to_string(), false)
     };
     let replaced = replaced || (typed && had_drawer);
+    let regions = block_regions::parse(source, is_org);
     let raw = if typed && replaced {
         replace_logbook(visible, props, is_org)?
     } else if let Some(r) = r.as_ref().filter(|_| typed) {
@@ -566,8 +567,11 @@ pub fn join_session(
     } else if props.is_empty() {
         visible.to_string()
     } else {
-        join_preserving(visible, &props, is_org, source, hide)?
+        rejoin(visible, &props, is_org, source, hide, &regions)?
     };
+    if regions.id_change(source, &raw, is_org).is_some() {
+        return Err("identity-change".into());
+    }
     Ok((raw, replaced, typed))
 }
 
@@ -587,8 +591,9 @@ pub fn set_text_with_policy(
     text: &str,
     hide: &HidePolicy,
 ) -> Result<String, String> {
-    let current = split(raw, is_org, hide);
-    join_preserving(text, &current.hidden, is_org, raw, hide)
+    let regions = block_regions::parse(raw, is_org);
+    let current = split_with(raw, is_org, &regions, hide);
+    rejoin(text, &current.hidden, is_org, raw, hide, &regions)
 }
 
 /// Text-only edits can retain the exact metadata layout of the source buffer.
@@ -604,6 +609,17 @@ pub fn join_preserving(
     hide: &HidePolicy,
 ) -> Result<String, String> {
     let regions = block_regions::parse(source, is_org);
+    rejoin(visible, hidden, is_org, source, hide, &regions)
+}
+
+fn rejoin(
+    visible: &str,
+    hidden: &str,
+    is_org: bool,
+    source: &str,
+    hide: &HidePolicy,
+    regions: &BlockRegions,
+) -> Result<String, String> {
     let mut canonical = None;
     let mut accepts_splice = |edited: &str| -> Result<bool, String> {
         let edited_regions = block_regions::parse(edited, is_org);
@@ -1101,36 +1117,38 @@ pub fn absorb(
     }
     let keep = split_with(survivor, is_org, &keep_regions, hide);
     let lost = split_with(absorbed, is_org, &gone_regions, hide);
-    let survivor_has_id = keep_regions.id.is_some_and(|p| !p.value.trim().is_empty());
-    let absorbed_id = gone_regions
-        .id
-        .filter(|p| !p.value.trim().is_empty())
-        .map(|p| js_trim(p.line.slice(absorbed)).to_string());
-    if referenced && absorbed_id.is_some() && survivor_has_id {
-        return Err(Refusal::ReferencedIdentity);
-    }
     let mut hidden = keep.hidden;
     // OG move-to-prev-block strips properties and the absorbed logbook. Keep
     // the same rule for Delete, whose OG unreferenced path differs (F2).
-    let id_moved = match (referenced, &absorbed_id) {
-        (true, Some(id)) => {
-            hidden = if hidden.is_empty() {
-                id.clone()
-            } else {
-                format!("{hidden}\n{id}")
-            };
-            true
+    let id_moved = referenced && gone_regions.id.is_some();
+    if id_moved {
+        if keep_regions.id.is_some() {
+            return Err(Refusal::ReferencedIdentity);
         }
-        _ => false,
-    };
+        for p in gone_regions.id_rows(absorbed, is_org).filter(|p| p.primary) {
+            if !hidden.is_empty() {
+                hidden.push('\n');
+            }
+            hidden.push_str(p.line.slice(absorbed).trim_end_matches(['\r', '\n']));
+        }
+    }
     let between = if line_break && !keep.visible.is_empty() && !lost.visible.is_empty() {
         "\n"
     } else {
         ""
     };
     let visible = format!("{}{between}{}", keep.visible, lost.visible);
+    let raw = join_or_refuse(&visible, &hidden, is_org)?;
+    let (check, src) = if id_moved {
+        (&gone_regions, absorbed)
+    } else {
+        (&keep_regions, survivor)
+    };
+    if check.id_change(src, &raw, is_org).is_some() {
+        return Err(Refusal::ReferencedIdentity);
+    }
     Ok(Absorbed {
-        raw: join_or_refuse(&visible, &hidden, is_org)?,
+        raw,
         join: keep.visible.len(),
         end: visible.len(),
         id_moved,
@@ -1164,11 +1182,15 @@ impl<'a> Pasted<'a> {
 
     /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
     pub fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
-        self.regions.id_values(false)
+        self.regions
+            .properties
+            .iter()
+            .filter(|p| p.key.eq_ignore_ascii_case("id"))
+            .map(|p| p.value.trim().to_lowercase())
     }
 
-    /// Whether the first primary ID row has a value, and distinct nonempty primary IDs in source order.
-    pub fn primary_ids(&self) -> (bool, Vec<String>) {
+    /// Only a removable winner can travel as a move key. Check every removable claim.
+    pub fn primary_ids(&self) -> (Option<String>, Vec<String>) {
         self.regions.primary_ids()
     }
 
@@ -2080,5 +2102,22 @@ mod tests {
             assert!(!typedf);
             assert!(rawf.contains("2026-10-20"));
         }
+    }
+
+    #[test]
+    fn absorb_unreferenced_markdown_drawer_does_not_rebind_survivor_id() {
+        let u = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+        let v = "750e8400-e29b-41d4-a716-446655440000";
+        let survivor = format!("prev\nid:: {u}");
+        let absorbed = format!("next\n:PROPERTIES:\n:id: {v}\n:END:");
+        let res = absorb(
+            &survivor,
+            &absorbed,
+            false,
+            &HidePolicy::Builtin,
+            false,
+            true,
+        );
+        assert_eq!(res.err(), Some(Refusal::ReferencedIdentity));
     }
 }

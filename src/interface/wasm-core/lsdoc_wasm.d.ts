@@ -246,7 +246,7 @@ export function editor_text_join(visible: string, hidden: string, is_org: boolea
 
 /**
  * One editor-session commit (`editor_text::join_session`), returning JSON
- * `[raw, replaced, typedDrawer]`.
+ * `[raw, replaced, typedDrawer, authoredId]`.
  */
 export function editor_text_join_session(visible: string, hidden: string, is_org: boolean, source: string, policy: string, replaced: boolean): string;
 
