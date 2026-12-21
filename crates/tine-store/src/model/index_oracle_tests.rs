@@ -16,7 +16,7 @@ fn the_block_oracle_includes_ids_absent_from_every_page() {
     graph.with_pages(|_| ());
     let mut snapshot = ReadSnapshot::capture(
         &graph,
-        graph.config.clone(),
+        (*graph.current_config()).clone(),
         Arc::new(EntryList::from(graph.list_pages_shared().as_slice())),
         None,
         &[],
@@ -39,7 +39,7 @@ fn an_index_miss_checks_every_page_in_tests() {
     graph.with_pages(|_| ());
     let mut snapshot = ReadSnapshot::capture(
         &graph,
-        graph.config.clone(),
+        (*graph.current_config()).clone(),
         Arc::new(EntryList::from(graph.list_pages_shared().as_slice())),
         None,
         &[],
@@ -63,7 +63,7 @@ pub(super) fn initial_build_image(graph: &Graph) -> String {
     graph.with_pages(|_| ());
     let snapshot = ReadSnapshot::capture(
         graph,
-        graph.config.clone(),
+        (*graph.current_config()).clone(),
         Arc::new(EntryList::from(graph.list_pages_shared().as_slice())),
         None,
         &[],
@@ -148,16 +148,17 @@ fn explicit_index_build_equals_inserting_each_page() {
             .collect(),
     };
     for (entry, doc) in pages.iter() {
-        let names = crate::query::document_explicit_reference_names(entry, doc, &graph.config);
+        let names =
+            crate::query::document_explicit_reference_names(entry, doc, &graph.current_config());
         reference.update(&entry.path, &[], &names);
     }
     let reference = serde_json::to_string(&reference).unwrap();
     assert!(reference.contains("topic 3") && reference.contains("ns/a"));
-    let built = SnapshotExplicitIndex::build(&pages, &graph.config);
+    let built = SnapshotExplicitIndex::build(&pages, &graph.current_config());
     assert_eq!(serde_json::to_string(&built).unwrap(), reference);
     let snapshot = ReadSnapshot::capture(
         &graph,
-        graph.config.clone(),
+        (*graph.current_config()).clone(),
         Arc::new(EntryList::from(graph.list_pages_shared().as_slice())),
         None,
         &[],
@@ -180,7 +181,10 @@ fn name_keys_equal_collecting_then_filtering() {
     for (page, doc) in pages.iter() {
         let names: std::collections::BTreeSet<String> = std::iter::once(page.name.clone())
             .chain(crate::query::document_alias_spellings(doc))
-            .chain(collect_document_referenced_names(doc, &graph.config))
+            .chain(collect_document_referenced_names(
+                doc,
+                &graph.current_config(),
+            ))
             .filter_map(|name| crate::transliteration::cache_identity(&name))
             .collect();
         for name in names {

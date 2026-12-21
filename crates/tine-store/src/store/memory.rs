@@ -85,7 +85,7 @@ impl WholeGraph {
         let meta = tine_core::model::GraphMeta::from_config(
             graph.root.display().to_string(),
             &view.config.config,
-            &graph.journal_format,
+            &graph.current_journal_format(),
         );
         Ok((view, meta, sources))
     }
@@ -375,12 +375,11 @@ impl WholeGraph {
     /// The config state a memory graph publishes: the config it read.
     fn config_of(graph: &Graph) -> ConfigState {
         let problem = graph.config_read_problem.clone();
-        ConfigState::of(graph, Arc::new(graph.config.clone()), problem)
+        ConfigState::of(graph, graph.current_config(), problem)
     }
 
     /// A memory graph's view: the store's launch pass and first publication.
     fn in_memory(graph: &Graph) -> WholeGraph {
-        graph.install_live_config();
         graph.warm_cache_cancellable(|| false);
         let config = Self::config_of(graph);
         let snapshot = Snapshot::capture(

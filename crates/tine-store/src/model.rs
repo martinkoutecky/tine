@@ -541,15 +541,9 @@ pub(crate) struct Graph {
     /// approved an external assets symlink/junction it is that exact resolved
     /// directory. No other managed graph path may use this capability.
     assets_root: PathBuf,
-    pub(crate) config: Config,
+    settings: RwLock<(Arc<Config>, Arc<JournalFormat>)>,
     pub(crate) config_read_problem: Option<IoError>,
     pub(crate) config_source: Option<Arc<str>>,
-    live_config: RwLock<Option<Arc<Config>>>,
-    /// Journal date formats (filename + title) resolved from `config.edn`, used to
-    /// recognize journal files in the user's format and render new ones. The
-    /// store installs a live override after open and refreshes it on config edits.
-    pub(crate) journal_format: Arc<JournalFormat>,
-    live_journal_format: RwLock<Option<Arc<JournalFormat>>>,
     /// Launch/diff/save timings and load-pass accounting behind `Store::diagnostics`.
     pub(crate) diag: crate::launch_diag::DiagRecorder,
     pub(crate) storage_diag: Arc<tine_files::storage_diag::StorageCounters>,
@@ -839,7 +833,7 @@ impl ReadSnapshot {
         graph.with_pages(|_| ());
         Self::capture(
             &graph,
-            graph.config.clone(),
+            (*graph.current_config()).clone(),
             Arc::new(EntryList::from(graph.list_pages_shared().as_slice())),
             None,
             &[],
@@ -2642,8 +2636,8 @@ impl Graph {
         ])
     }
 
-    pub(crate) fn require_open_layout(&self) -> io::Result<()> {
-        self.require_configured_layout(&self.config)?;
+    fn require_open_layout(&self) -> io::Result<()> {
+        self.require_configured_layout(&self.current_config())?;
         self.require_directories([("logseq", "logseq"), ("publish", "publish")])?;
         let assets = self.root.join("assets");
         if let Ok(tine_files::atomic_file::EntryKind::File) = self.source.lstat(&assets) {
@@ -2660,7 +2654,7 @@ impl Graph {
         self.with_pages(|_| ());
         ReadSnapshot::capture(
             self,
-            self.config.clone(),
+            (*self.current_config()).clone(),
             Arc::new(EntryList::from(self.list_pages_shared().as_slice())),
             None,
             &[],
@@ -2668,19 +2662,11 @@ impl Graph {
     }
 
     pub(crate) fn current_config(&self) -> Arc<Config> {
-        self.live_config
-            .read()
-            .unwrap()
-            .clone()
-            .unwrap_or_else(|| Arc::new(self.config.clone()))
+        self.settings.read().unwrap().0.clone()
     }
 
     pub(crate) fn current_journal_format(&self) -> Arc<JournalFormat> {
-        self.live_journal_format
-            .read()
-            .unwrap()
-            .clone()
-            .unwrap_or_else(|| self.journal_format.clone())
+        self.settings.read().unwrap().1.clone()
     }
 
     pub(crate) fn reload_config(&self, config: Config) -> io::Result<bool> {
@@ -2696,17 +2682,11 @@ impl Graph {
         // but cannot make the cached pages or their disk observations stale.
         let rebuild = self.current_config().build_key() != config.build_key();
         let format = config.journal_format();
-        *self.live_config.write().unwrap() = Some(Arc::new(config));
-        *self.live_journal_format.write().unwrap() = Some(Arc::new(format));
+        *self.settings.write().unwrap() = (Arc::new(config), Arc::new(format));
         if rebuild {
             self.invalidate_cache();
         }
         rebuild
-    }
-
-    pub(crate) fn install_live_config(&self) {
-        *self.live_config.write().unwrap() = Some(Arc::new(self.config.clone()));
-        *self.live_journal_format.write().unwrap() = Some(self.journal_format.clone());
     }
 
     /// Open a graph for use by the application, rejecting any configured page or
@@ -2765,8 +2745,7 @@ impl Graph {
         root: impl AsRef<Path>,
         approved_assets: Option<&Path>,
     ) -> Result<Graph, CheckedOpenError> {
-        let mut graph = Self::open_inner(root);
-        graph.require_open_layout()?;
+        let mut graph = Self::checked_source(root.as_ref().to_owned(), FileSource::Disk)?;
         if let Some(resolved) = Self::external_assets_target(&graph.root)? {
             let approved = approved_assets
                 .ok_or_else(|| CheckedOpenError::ExternalAssetsUnapproved(resolved.clone()))?;
@@ -2859,8 +2838,15 @@ impl Graph {
         Self::open_inner(root)
     }
 
+    #[cfg(test)]
     pub(crate) fn open_inner(root: impl AsRef<Path>) -> Graph {
         Self::open_from(root.as_ref().to_path_buf(), FileSource::Disk)
+    }
+
+    fn checked_source(root: PathBuf, source: FileSource) -> io::Result<Graph> {
+        let opened = Self::open_from(root, source);
+        opened.require_open_layout()?;
+        Ok(opened)
     }
 
     /// A graph over `source` under the config it holds at
@@ -2881,9 +2867,11 @@ impl Graph {
     /// text. Returns the read it replaces.
     pub(crate) fn set_config_read(&mut self, read: ConfigRead) -> ConfigRead {
         let (config, problem, source) = read;
-        self.journal_format = Arc::new(config.journal_format());
+        let format = config.journal_format();
+        let next = (Arc::new(config), Arc::new(format));
+        let prior = std::mem::replace(self.settings.get_mut().unwrap(), next);
         (
-            std::mem::replace(&mut self.config, config),
+            Arc::unwrap_or_clone(prior.0),
             std::mem::replace(&mut self.config_read_problem, problem),
             std::mem::replace(&mut self.config_source, source),
         )
@@ -2904,12 +2892,9 @@ impl Graph {
             assets_root: root.join("assets"),
             root,
             source,
-            config,
+            settings: RwLock::new((Arc::new(config), Arc::new(journal_format))),
             config_read_problem: None,
             config_source: None,
-            journal_format: Arc::new(journal_format),
-            live_config: RwLock::new(None),
-            live_journal_format: RwLock::new(None),
             diag: crate::launch_diag::DiagRecorder::new(),
             #[cfg(any(test, feature = "test-faults"))]
             cache_publish_pause: std::sync::Mutex::new(None),
@@ -5468,22 +5453,22 @@ mod tests {
             PageKind::Page => g.pages_path(),
         };
         let rel_dir = match kind {
-            PageKind::Journal => &g.config.journals_dir,
-            PageKind::Page => &g.config.pages_dir,
+            PageKind::Journal => g.current_config().journals_dir.clone(),
+            PageKind::Page => g.current_config().pages_dir.clone(),
         };
         let matches: Vec<PageEntry> = list_md(
             &dir,
             kind,
-            &g.journal_format,
-            g.config.file_name_format,
-            rel_dir,
+            &g.current_journal_format(),
+            g.current_config().file_name_format,
+            &rel_dir,
         )
         .into_iter()
         .filter(|e| tine_names::refs::same_page(&e.name, name))
         .collect();
         matches
             .iter()
-            .find(|e| is_date_stem_entry(e, &g.journal_format))
+            .find(|e| is_date_stem_entry(e, &g.current_journal_format()))
             .or_else(|| matches.first())
             .cloned()
     }

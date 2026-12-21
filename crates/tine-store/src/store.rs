@@ -930,7 +930,6 @@ fn remove_trash_entry_counted(
 impl Store {
     #[cfg(test)]
     pub(crate) fn from_graph_for_tests(graph: Arc<Graph>) -> Self {
-        graph.install_live_config();
         let writer = Arc::new(Mutex::new(()));
         let load = Arc::new(LoadState::new(LoadStatus::Ready));
         let journal_ids = Arc::new(Mutex::new(DayIndex::from_entries(
@@ -940,7 +939,7 @@ impl Store {
         )));
         let config_state = Arc::new(RwLock::new(ConfigState::of(
             &graph,
-            Arc::new(graph.config.clone()),
+            graph.current_config(),
             None,
         )));
         let changes = Arc::new(ChangeFeed::new(
@@ -1186,18 +1185,17 @@ impl Store {
                     }
                     CheckedOpenError::Io(error) => OpenError::Io(error.into()),
                 })?;
-        graph.install_live_config();
         let journals = graph.scan_journal_names();
         let journal_ids =
             DayIndex::from_entries(&graph.current_config().journals_dir, &journals, true);
         let problem = graph.config_read_problem.clone();
-        let mut config = ConfigState::of(&graph, Arc::new(graph.config.clone()), problem);
+        let mut config = ConfigState::of(&graph, graph.current_config(), problem);
         config.source = graph.config_source.take();
         let graph = Arc::new(graph);
         let meta = tine_core::model::GraphMeta::from_config(
             root.display().to_string(),
             &config.config,
-            &graph.journal_format,
+            &graph.current_journal_format(),
         );
         let load = Arc::new(LoadState::new(LoadStatus::Loading));
         let writer = Arc::new(Mutex::new(()));
