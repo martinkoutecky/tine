@@ -124,6 +124,9 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_ops::graph_verification::Ver
 pub fn tine_ops::graph_verification::VerificationError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_ops::graph_verification::verify_graph_bytes(&tine_store::store::Store, &dyn core::ops::function::Fn() -> bool, &mut dyn core::ops::function::FnMut(usize, usize)) -> core::result::Result<tine_ops::graph_verification::Manifest, tine_ops::graph_verification::Cancelled>
 pub mod tine_ops::guide
+pub struct tine_ops::guide::GuideAsset
+pub tine_ops::guide::GuideAsset::bytes: &'static [u8]
+pub tine_ops::guide::GuideAsset::name: &'static str
 pub struct tine_ops::guide::GuideCopyResult
 pub tine_ops::guide::GuideCopyResult::copied_assets: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::guide::GuideCopyResult::created: bool
@@ -136,8 +139,31 @@ impl core::fmt::Debug for tine_ops::guide::GuideCopyResult
 pub fn tine_ops::guide::GuideCopyResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_ops::guide::GuideCopyResult
 pub fn tine_ops::guide::GuideCopyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::guide::GuidePage
+pub tine_ops::guide::GuidePage::markdown: alloc::string::String
+pub tine_ops::guide::GuidePage::page: tine_core::model::PageDto
+pub tine_ops::guide::GuidePage::title: alloc::string::String
+impl core::clone::Clone for tine_ops::guide::GuidePage
+pub fn tine_ops::guide::GuidePage::clone(&self) -> tine_ops::guide::GuidePage
+impl core::fmt::Debug for tine_ops::guide::GuidePage
+pub fn tine_ops::guide::GuidePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_ops::guide::GuidePage
+pub fn tine_ops::guide::GuidePage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::guide::GuideTemplate
+pub tine_ops::guide::GuideTemplate::markdown: &'static str
+pub tine_ops::guide::GuideTemplate::title: &'static str
+pub const tine_ops::guide::GUIDE_ASSETS: &[tine_ops::guide::GuideAsset]
+pub const tine_ops::guide::GUIDE_COPY_PREFIX: &str
+pub const tine_ops::guide::GUIDE_DISPLAY_PREFIX: &str
+pub const tine_ops::guide::GUIDE_TEMPLATES: &[tine_ops::guide::GuideTemplate]
+pub const tine_ops::guide::QUICK_CAPTURE_PNG: &[u8]
+pub fn tine_ops::guide::bundled_guide_pages() -> alloc::vec::Vec<tine_ops::guide::GuidePage>
 pub fn tine_ops::guide::copy_guide_into_graph(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::guide::GuideCopyResult>
 pub fn tine_ops::guide::create_demo_graph(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
+pub fn tine_ops::guide::guide_copy_page_name(&str) -> alloc::string::String
+pub fn tine_ops::guide::guide_link_renames() -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_ops::guide::guide_page_name(&str) -> alloc::string::String
+pub fn tine_ops::guide::rewrite_bundled_guide_links(&str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &dyn tine_names::rename::query::QueryMacros) -> alloc::string::String
 pub mod tine_ops::journals
 pub struct tine_ops::journals::JournalFilenameMigration
 pub tine_ops::journals::JournalFilenameMigration::from: alloc::string::String

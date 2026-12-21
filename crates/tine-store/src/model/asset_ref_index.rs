@@ -115,7 +115,7 @@ impl ReadSnapshot {
             for (_, doc) in self.physical_pages.iter() {
                 tine_names::asset_refs::collect_document_live_asset_refs(
                     doc,
-                    tine_core::html_sanitize::sanitize,
+                    tine_names::html_sanitize::sanitize,
                     &mut scanned,
                 );
             }

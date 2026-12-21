@@ -16,7 +16,6 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use lsdoc::ast::Url;
 use tine_text::editor_text::js_blank;
 use tine_text::editor_text::js_trim;
 use tine_text::page_filename::decode_uri_component as strict_decode;
@@ -48,12 +47,16 @@ impl Origin {
     }
 }
 
-/// A parser link node's `url` (with its optional source `full` slice so
-/// `Complex` URLs preserve whether the author wrote `:` or `://`), or the
-/// text of a macro argument, HTML attribute or page icon value.
+/// A parsed link destination (page ref, block ref, search link, or complex
+/// `(protocol, link)` with optional source `full` slice so `Complex` URLs
+/// preserve whether the author wrote `:` or `://`), or plain destination text
+/// (a `File`/`EmbedData` link, macro argument, HTML attribute or page icon).
 #[derive(Debug, Clone, Copy)]
 pub enum Destination<'a> {
-    Link { url: &'a Url, full: Option<&'a str> },
+    PageRef(&'a str),
+    BlockRef(&'a str),
+    Search(&'a str),
+    Complex(Option<&'a str>, Option<&'a str>, Option<&'a str>),
     Text(&'a str),
 }
 
@@ -296,19 +299,20 @@ impl Link {
     }
 }
 
-/// The authored destination text of a parsed `Url` (replacing the window's
-/// `urlDest`). For a `Complex` URL with an empty protocol, uses the bare link;
-/// when `full` shows a single-letter drive written without `://` (`<C:docs>` or
+/// The authored destination text of a parsed `Complex` URL (replacing the
+/// window's `urlDest`). For an empty protocol, uses the bare link; when `full`
+/// shows a single-letter drive written without `://` (`<C:docs>` or
 /// `[[C:docs][x]]`, including percent-encoded letter `%43:docs`), preserves the
 /// single `:` so the ambiguous drive is refused rather than turned into `C://`.
 /// O(destination bytes).
 #[inline(never)]
-pub fn link_destination(url: &Url, full: Option<&str>) -> String {
-    match url {
-        Url::Complex {
-            protocol: Some(p),
-            link: Some(l),
-        } if !p.is_empty() => {
+pub fn complex_destination(
+    protocol: Option<&str>,
+    link: Option<&str>,
+    full: Option<&str>,
+) -> String {
+    match (protocol, link) {
+        (Some(p), Some(l)) if !p.is_empty() => {
             let dbl = format!("{p}://{l}");
             if let Some(raw) = full.filter(|raw| !raw.contains(&dbl)) {
                 let single = format!("{p}:{l}");
@@ -318,12 +322,7 @@ pub fn link_destination(url: &Url, full: Option<&str>) -> String {
             }
             dbl
         }
-        Url::Complex { link, .. } => link.clone().unwrap_or_default(),
-        Url::PageRef { v }
-        | Url::BlockRef { v }
-        | Url::Search { v }
-        | Url::File { v }
-        | Url::EmbedData { v } => v.clone(),
+        (_, link) => link.unwrap_or_default().to_owned(),
     }
 }
 
@@ -340,14 +339,12 @@ pub fn classify(dest: Destination<'_>, origin: Origin) -> Link {
 #[inline(never)]
 pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
     let text = match dest {
-        Destination::Link { url, full } if origin != Origin::PageIcon => {
-            link_destination(url, full)
+        Destination::Complex(p, l, full) if origin != Origin::PageIcon => {
+            complex_destination(p, l, full)
         }
-        Destination::Link {
-            url: Url::Search { v } | Url::File { v } | Url::PageRef { v },
-            ..
-        } => v.clone(),
-        Destination::Link { .. } => String::new(),
+        Destination::Complex(..) => String::new(),
+        Destination::BlockRef(_) if origin == Origin::PageIcon => String::new(),
+        Destination::PageRef(v) | Destination::BlockRef(v) | Destination::Search(v) => v.to_owned(),
         Destination::Text(arg) if origin == Origin::ImgMacro => {
             arg.split_whitespace().next().unwrap_or_default().to_owned()
         }
@@ -360,44 +357,37 @@ pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
                 None => (AnchorRoute::Drop, Route::RefusedMalformed, None),
             };
         }
-        if let Destination::Link { url, .. } = dest {
-            match url {
-                Url::BlockRef { .. } => {
-                    break 'out (
-                        AnchorRoute::Relative,
-                        Route::BlockRef { id: text.clone() },
-                        None,
-                    );
-                }
-                Url::PageRef { .. }
-                    if matches!(origin, Origin::OrgBare | Origin::OrgLink)
-                        && is_ambiguous_drive(&text) =>
-                {
-                    break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
-                }
-                Url::PageRef { .. } if !(origin == Origin::OrgBare && org_bare_image(&text)) => {
-                    break 'out (
-                        AnchorRoute::Relative,
-                        Route::PageRef { name: text.clone() },
-                        None,
-                    );
-                }
-                Url::Complex { link: None, .. } => {
-                    break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
-                }
-                _ => {}
+        match dest {
+            Destination::BlockRef(_) => {
+                break 'out (
+                    AnchorRoute::Relative,
+                    Route::BlockRef { id: text.clone() },
+                    None,
+                );
             }
+            Destination::PageRef(_)
+                if matches!(origin, Origin::OrgBare | Origin::OrgLink)
+                    && is_ambiguous_drive(&text) =>
+            {
+                break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
+            }
+            Destination::PageRef(_) if !(origin == Origin::OrgBare && org_bare_image(&text)) => {
+                break 'out (
+                    AnchorRoute::Relative,
+                    Route::PageRef { name: text.clone() },
+                    None,
+                );
+            }
+            Destination::Complex(_, None, _) => {
+                break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
+            }
+            _ => {}
         }
         if origin == Origin::HtmlResource {
             break 'out html_resource(&text);
         }
-        if matches!(
-            dest,
-            Destination::Link {
-                url: Url::Search { .. },
-                ..
-            }
-        ) && search_allows_page_ref(&text)
+        if matches!(dest, Destination::Search(_))
+            && search_allows_page_ref(&text)
             && search_target_is_page(&text)
         {
             break 'out (

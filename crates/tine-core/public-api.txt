@@ -1,5 +1,4 @@
 pub mod tine_core
-pub use tine_core::lsdoc -> lsdoc
 pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
 pub use tine_core::outline_kernel -> tine_outline::outline
 pub mod tine_core::corpus
@@ -19,9 +18,6 @@ pub tine_core::corpus::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
-pub mod tine_core::html_sanitize
-pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
-pub fn tine_core::html_sanitize::sanitize(&str) -> alloc::string::String
 pub mod tine_core::model
 pub enum tine_core::model::ReferenceKind
 pub tine_core::model::ReferenceKind::Explicit

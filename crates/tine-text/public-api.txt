@@ -684,6 +684,28 @@ pub fn tine_text::layout_retention::serialize(&tine_text::doc::Document, &str, &
 pub mod tine_text::line_endings
 pub fn tine_text::line_endings::convention(core::option::Option<&str>) -> &'static str
 pub fn tine_text::line_endings::restore(alloc::string::String, core::option::Option<&str>) -> alloc::string::String
+pub mod tine_text::links
+pub enum tine_text::links::InlineRef<'a>
+pub tine_text::links::InlineRef::Complex(core::option::Option<&'a str>, core::option::Option<&'a str>, &'a str, bool, bool)
+pub tine_text::links::InlineRef::HiccupStr(&'a str)
+pub tine_text::links::InlineRef::ImgMacro(&'a str)
+pub tine_text::links::InlineRef::Page(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Plain(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Search(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Widen(&'a str, bool)
+impl<'a> core::clone::Clone for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::clone(&self) -> tine_text::links::InlineRef<'a>
+impl<'a> core::cmp::Eq for tine_text::links::InlineRef<'a>
+impl<'a> core::cmp::PartialEq for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::eq(&self, &tine_text::links::InlineRef<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_text::links::InlineRef<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::has_top_level_directive(&str, bool) -> core::option::Option<bool>
+pub fn tine_text::links::quote_edges(&str, bool) -> (bool, bool)
+pub fn tine_text::links::sole_file_or_search_link(&str, bool) -> core::option::Option<alloc::string::String>
+pub fn tine_text::links::walk_inline_refs(&str, bool, bool, impl core::ops::function::FnMut(tine_text::links::InlineRef<'_>))
 pub mod tine_text::logbook
 pub enum tine_text::logbook::LogbookFormat
 pub tine_text::logbook::LogbookFormat::Markdown
@@ -753,6 +775,7 @@ pub fn tine_text::page_filename::reference_target_name(&str, &str, &str, bool, b
 pub mod tine_text::page_header
 pub const tine_text::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
 pub fn tine_text::page_header::header_root(core::option::Option<(&str, bool)>) -> bool
+pub fn tine_text::page_header::is_markdown_property_line(&str) -> bool
 pub fn tine_text::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
 pub fn tine_text::page_header::page_property_lines(&str, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -831,6 +854,7 @@ pub fn tine_text::page_properties::property_projection(&str, bool) -> tine_text:
 pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
 pub mod tine_text::parse_depth
+pub const tine_text::parse_depth::OUTLINE_MAX_DEPTH: usize
 pub fn tine_text::parse_depth::within_limit(&str, usize) -> bool
 pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]

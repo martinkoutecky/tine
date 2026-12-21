@@ -48,7 +48,7 @@ const RULE =
  *  Listed rather than pattern-matched so a new one is a review decision. */
 const DATA_FILES: readonly { file: string; why: string }[] = [
   {
-    file: "crates/tine-guide/src/lib.rs",
+    file: "crates/tine-ops/src/guide/content.rs",
     why: "the shipped Guide pages' Markdown, plus the assertions that they copy verbatim.",
   },
   {

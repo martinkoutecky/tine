@@ -2,7 +2,7 @@ use tine_text::DocBlock;
 
 #[test]
 fn onboarding_property_search_example_matches_the_search_projection() {
-    let pages = tine_guide::bundled_guide_pages();
+    let pages = tine_ops::guide::bundled_guide_pages();
     for title in [
         "Workflows/Find and revisit",
         "Reference/Pages, links, references, and search",

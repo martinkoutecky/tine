@@ -2,6 +2,11 @@
 
 use crate::doc;
 
+/// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
+/// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest
+/// block sits at depth 127.
+pub const OUTLINE_MAX_DEPTH: usize = 128;
+
 /// Whether source text is within `max_depth` nesting levels (inclusive).
 /// List-item columns define outline depth; callouts, quotes, and paired inline
 /// delimiters have separate ceilings and do not consume outline levels. Fenced

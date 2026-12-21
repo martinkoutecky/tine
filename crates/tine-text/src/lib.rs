@@ -23,6 +23,7 @@ pub mod doc;
 pub mod editor_text;
 pub mod layout_retention;
 pub mod line_endings;
+pub mod links;
 pub mod logbook;
 pub mod org;
 mod outline;
