@@ -71,7 +71,9 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     }
     match find(&nodes, "link") {
         Some(link) => {
-            let url: Url = serde_json::from_value(link["url"].clone()).unwrap();
+            let url = LinkUrl::from(
+                &serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap(),
+            );
             let full = link["full"].as_str();
             classify(Destination::Link { url: &url, full }, origin)
         }
@@ -151,7 +153,7 @@ fn table_owner_matches_all_recorded_rows() {
 #[test]
 fn table_cost() {
     let rows = rows();
-    let inputs: Vec<(Url, Option<String>, Origin)> = rows
+    let inputs: Vec<(LinkUrl, Option<String>, Origin)> = rows
         .iter()
         .filter(|row| row.get("dest").is_none() && row["origin"] != "img-macro")
         .filter_map(|row| {
@@ -161,7 +163,9 @@ fn table_cost() {
             )?;
             let nodes = serde_json::to_value(&nodes).ok()?;
             let link = find(&nodes, "link")?;
-            let url = serde_json::from_value(link["url"].clone()).ok()?;
+            let url = LinkUrl::from(
+                &serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).ok()?,
+            );
             let full = link["full"].as_str().map(str::to_owned);
             Some((url, full, parse_origin(row["origin"].as_str()?)?))
         })
@@ -235,17 +239,17 @@ fn owner_holds_no_decoder_or_whitespace_set() {
     assert_eq!(js_trim("\u{85}a"), "\u{85}a");
 }
 
-fn parsed(source: &str, format: &str) -> (Url, Option<String>) {
+fn parsed(source: &str, format: &str) -> (LinkUrl, Option<String>) {
     let nodes = tine_text::bound::parse_inline_bounded(source, format).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     let link = find(&nodes, "link").unwrap();
     (
-        serde_json::from_value(link["url"].clone()).unwrap(),
+        LinkUrl::from(&serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap()),
         link["full"].as_str().map(str::to_owned),
     )
 }
 
-fn owner_of((url, full): &(Url, Option<String>), origin: Origin) -> String {
+fn owner_of((url, full): &(LinkUrl, Option<String>), origin: Origin) -> String {
     describe(&classify(
         Destination::Link {
             url,
@@ -426,7 +430,7 @@ fn link_destination_and_ambiguous_drive_refusal() {
 
 #[test]
 fn link_destination_distinguishes_ambiguous_drive_from_slashed_drive() {
-    let complex = |p: Option<&str>, l: Option<&str>| Url::Complex {
+    let complex = |p: Option<&str>, l: Option<&str>| LinkUrl::Complex {
         protocol: p.map(str::to_owned),
         link: l.map(str::to_owned),
     };

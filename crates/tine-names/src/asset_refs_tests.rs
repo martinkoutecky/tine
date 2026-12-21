@@ -8,6 +8,7 @@ use crate::link::{
 };
 use lsdoc::ast::Url;
 use serde_json::Value;
+use tine_text::links::LinkUrl;
 
 thread_local! {
     static INLINE_PARSES: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
@@ -95,7 +96,7 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     }
     match find(&nodes, "link") {
         Some(link) => {
-            let url: Url = serde_json::from_value(link["url"].clone()).unwrap();
+            let url = LinkUrl::from(&serde_json::from_value::<Url>(link["url"].clone()).unwrap());
             let full = link["full"].as_str();
             classify(Destination::Link { url: &url, full }, origin)
         }
@@ -333,7 +334,7 @@ fn destinations_of(row: &Value) -> Vec<String> {
                 Url::Complex { link, .. } => link.clone().unwrap_or_default(),
                 _ => String::new(),
             };
-            let full = link_destination(&url, link["full"].as_str());
+            let full = link_destination(&LinkUrl::from(&url), link["full"].as_str());
             vec![raw_link, full]
         }
         _ => Vec::new(),
@@ -561,7 +562,7 @@ fn live_legacy_pdf_prefixes_and_org_images() {
         let nodes = tine_text::bound::parse_inline_bounded(source, format).unwrap();
         let nodes = serde_json::to_value(&nodes).unwrap();
         let link = find(&nodes, "link").unwrap();
-        serde_json::from_value::<Url>(link["url"].clone()).unwrap()
+        LinkUrl::from(&serde_json::from_value::<Url>(link["url"].clone()).unwrap())
     };
     assert_eq!(
         describe(&classify(

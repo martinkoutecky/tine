@@ -16,9 +16,9 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use lsdoc::ast::Url;
 use tine_text::editor_text::js_blank;
 use tine_text::editor_text::js_trim;
+use tine_text::links::LinkUrl;
 use tine_text::page_filename::decode_uri_component as strict_decode;
 
 use super::scheme::{
@@ -53,7 +53,10 @@ impl Origin {
 /// text of a macro argument, HTML attribute or page icon value.
 #[derive(Debug, Clone, Copy)]
 pub enum Destination<'a> {
-    Link { url: &'a Url, full: Option<&'a str> },
+    Link {
+        url: &'a LinkUrl,
+        full: Option<&'a str>,
+    },
     Text(&'a str),
 }
 
@@ -303,9 +306,9 @@ impl Link {
 /// single `:` so the ambiguous drive is refused rather than turned into `C://`.
 /// O(destination bytes).
 #[inline(never)]
-pub fn link_destination(url: &Url, full: Option<&str>) -> String {
+pub fn link_destination(url: &LinkUrl, full: Option<&str>) -> String {
     match url {
-        Url::Complex {
+        LinkUrl::Complex {
             protocol: Some(p),
             link: Some(l),
         } if !p.is_empty() => {
@@ -318,12 +321,12 @@ pub fn link_destination(url: &Url, full: Option<&str>) -> String {
             }
             dbl
         }
-        Url::Complex { link, .. } => link.clone().unwrap_or_default(),
-        Url::PageRef { v }
-        | Url::BlockRef { v }
-        | Url::Search { v }
-        | Url::File { v }
-        | Url::EmbedData { v } => v.clone(),
+        LinkUrl::Complex { link, .. } => link.clone().unwrap_or_default(),
+        LinkUrl::PageRef(v)
+        | LinkUrl::BlockRef(v)
+        | LinkUrl::Search(v)
+        | LinkUrl::File(v)
+        | LinkUrl::EmbedData(v) => v.clone(),
     }
 }
 
@@ -344,7 +347,7 @@ pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
             link_destination(url, full)
         }
         Destination::Link {
-            url: Url::Search { v } | Url::File { v } | Url::PageRef { v },
+            url: LinkUrl::Search(v) | LinkUrl::File(v) | LinkUrl::PageRef(v),
             ..
         } => v.clone(),
         Destination::Link { .. } => String::new(),
@@ -362,27 +365,27 @@ pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
         }
         if let Destination::Link { url, .. } = dest {
             match url {
-                Url::BlockRef { .. } => {
+                LinkUrl::BlockRef(_) => {
                     break 'out (
                         AnchorRoute::Relative,
                         Route::BlockRef { id: text.clone() },
                         None,
                     );
                 }
-                Url::PageRef { .. }
+                LinkUrl::PageRef(_)
                     if matches!(origin, Origin::OrgBare | Origin::OrgLink)
                         && is_ambiguous_drive(&text) =>
                 {
                     break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
                 }
-                Url::PageRef { .. } if !(origin == Origin::OrgBare && org_bare_image(&text)) => {
+                LinkUrl::PageRef(_) if !(origin == Origin::OrgBare && org_bare_image(&text)) => {
                     break 'out (
                         AnchorRoute::Relative,
                         Route::PageRef { name: text.clone() },
                         None,
                     );
                 }
-                Url::Complex { link: None, .. } => {
+                LinkUrl::Complex { link: None, .. } => {
                     break 'out (AnchorRoute::Drop, Route::RefusedMalformed, None);
                 }
                 _ => {}
@@ -394,7 +397,7 @@ pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
         if matches!(
             dest,
             Destination::Link {
-                url: Url::Search { .. },
+                url: LinkUrl::Search(_),
                 ..
             }
         ) && search_allows_page_ref(&text)

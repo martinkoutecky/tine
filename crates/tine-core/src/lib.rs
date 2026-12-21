@@ -19,9 +19,5 @@ pub mod query_plan;
 #[path = "reference_evidence/name_slot_tests.rs"]
 mod reference_evidence_name_slot_tests;
 
-/// Re-export the lsdoc parser so the Tauri shell can name its AST types
-/// (`tine_core::lsdoc::ast::Block`) without depending on lsdoc directly.
-pub use lsdoc;
-
 pub use corpus::{Corpus, CorpusPage};
 pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, RefGroup};

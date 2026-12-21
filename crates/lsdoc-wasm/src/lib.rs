@@ -1299,14 +1299,14 @@ pub fn local_target_json(
     link: Option<String>,
     origin: u32,
 ) -> String {
-    use lsdoc::ast::Url;
     use std::mem::take;
     use tine_names::link::{classify_in, link_destination, Destination, Origin, Route};
+    use tine_text::links::LinkUrl;
     if origin == 0 {
         match url_type {
             9 => {
                 let full = (!v.is_empty()).then_some(v.as_str());
-                return link_destination(&Url::Complex { protocol, link }, full);
+                return link_destination(&LinkUrl::Complex { protocol, link }, full);
             }
             10 => return tine_names::link::file_path_url(&v),
             11 => return tine_names::link::asset_destination(&v),
@@ -1352,12 +1352,12 @@ pub fn local_target_json(
     };
     let url = match url_type {
         0 => None,
-        1 => Some(Url::PageRef { v: take(&mut v) }),
-        2 => Some(Url::BlockRef { v: take(&mut v) }),
-        3 => Some(Url::Search { v: take(&mut v) }),
-        4 => Some(Url::File { v: take(&mut v) }),
-        5 => Some(Url::EmbedData { v: take(&mut v) }),
-        6 => Some(Url::Complex { protocol, link }),
+        1 => Some(LinkUrl::PageRef(take(&mut v))),
+        2 => Some(LinkUrl::BlockRef(take(&mut v))),
+        3 => Some(LinkUrl::Search(take(&mut v))),
+        4 => Some(LinkUrl::File(take(&mut v))),
+        5 => Some(LinkUrl::EmbedData(take(&mut v))),
+        6 => Some(LinkUrl::Complex { protocol, link }),
         _ => return "null".into(),
     };
     let dest = match &url {

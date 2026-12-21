@@ -550,16 +550,13 @@ pub fn merge_hls_page_for_format(
                 let matches = if index == 1 {
                     tine_names::link::pdf_asset_file(&property.value) == pdf_filename
                 } else {
-                    use lsdoc::ast::{Inline, Url};
-                    tine_text::bound::parse_inline_bounded(
-                        &property.value,
-                        if format == Format::Org { "org" } else { "md" },
-                    )
-                    .is_some_and(|nodes| {
-                        matches!(nodes.as_slice(),
-                        [Inline::Link { url: Url::Search { v } | Url::File { v }, .. }]
-                            if tine_names::link::pdf_asset_file(v) == pdf_filename)
-                    })
+                    tine_text::links::inline_links(&property.value, format == Format::Org)
+                        .and_then(|links| {
+                            links
+                                .sole_file_or_search_link()
+                                .map(|v| tine_names::link::pdf_asset_file(v) == pdf_filename)
+                        })
+                        .unwrap_or(false)
                 };
                 if matches {
                     found[index] = true;
@@ -642,14 +639,12 @@ fn property_line(key: &str, value: impl std::fmt::Display, format: Format) -> St
 fn markdown_annotation(body: &str, metadata: &str) -> String {
     // Logseq's property writer puts properties before a quote-leading body.
     let start = tine_text::bound::trim_block_start(body);
-    let parsed = tine_text::bound::parse_text_bounded(start, "md");
-    let quote =
-        |block: Option<&lsdoc::ast::Block>| matches!(block, Some(lsdoc::ast::Block::Quote { .. }));
-    if parsed.as_ref().is_some_and(|p| quote(p.blocks.first())) {
+    let parsed = tine_text::links::block_links(start, false);
+    if parsed.as_ref().is_some_and(|p| p.starts_with_quote()) {
         format!("{metadata}\n{body}")
     } else {
         // A trailing quote must end before the metadata, including lazy continuations.
-        let needs_blank = parsed.as_ref().is_some_and(|p| quote(p.blocks.last()))
+        let needs_blank = parsed.as_ref().is_some_and(|p| p.ends_with_quote())
             && !body.ends_with("\n\n")
             && !body.ends_with("\r\n\r\n");
         let separator = if needs_blank { "\n" } else { "" };

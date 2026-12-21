@@ -1,4 +1,4 @@
-use tine_core::lsdoc::ast::Inline;
+use lsdoc::ast::Inline;
 use tine_text::render::parse_block;
 use tine_text::standalone_macro::sole_macro;
 #[test]

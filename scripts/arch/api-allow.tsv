@@ -1,2 +1,1 @@
 # crate	exact public-api.txt line allowed although a rule in api-rules.tsv matches it (existing debt: may only shrink)
-tine-core	pub use tine_core::lsdoc -> lsdoc

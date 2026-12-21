@@ -2,7 +2,7 @@
 
 use tine_base::format::Format;
 use tine_text::block_text::text_format;
-use tine_text::page_header::{page_header_text, title_property_in};
+use tine_text::page_header::{is_markdown_property_line, page_header_text, title_property_in};
 
 /// First nonempty `title::` in the preamble; Org also accepts `#+title:` and
 /// `:title:`. The preamble is exactly the page model's `pre_block`: the text
@@ -51,7 +51,7 @@ pub fn preamble_read(prefix: &str, format: Format) -> PreambleRead {
     let last = body.rsplit(['\r', '\n']).next().unwrap_or("");
     let trimmed = last.trim_start();
     let inert = trimmed.trim_end().is_empty()
-        || lsdoc::markdown_property_line(last).is_some()
+        || is_markdown_property_line(last)
         || (format == Format::Org && org_meta_line(trimmed));
     if inert {
         return PreambleRead::More;

@@ -1,5 +1,4 @@
 pub mod tine_core
-pub use tine_core::lsdoc -> lsdoc
 pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
 pub use tine_core::outline_kernel -> tine_outline::outline
 pub mod tine_core::corpus

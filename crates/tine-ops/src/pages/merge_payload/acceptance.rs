@@ -1,7 +1,6 @@
 //! One comparison of allocation's intended description with the output reader.
 use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
-use tine_core::lsdoc::ast::Block;
 use tine_names::refs;
 use tine_store::io_error::RealizationError;
 use tine_text::DocBlock;
@@ -92,9 +91,8 @@ impl Intended {
         // The leftover quote must own its lines: a top-level Org directive in
         // that output root, outside its literal regions, escaped it.
         let directive = |root: &DocBlock| {
-            let is_directive = |b: &Block| matches!(b, Block::Directive { .. });
-            let ast = tine_text::render::parse_text_bounded(root.raw(), true);
-            ast.is_none_or(|ast| ast.blocks.iter().any(is_directive))
+            tine_text::links::block_links(root.raw(), true)
+                .is_none_or(|links| links.has_top_level_directive())
         };
         let quoted = read.document.roots.get(target_roots);
         if org && !leftover.is_empty() && quoted.is_some_and(directive) {

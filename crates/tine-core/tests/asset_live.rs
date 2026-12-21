@@ -1,7 +1,8 @@
+use lsdoc::ast::{Inline, Url};
 use std::collections::{BTreeSet, HashSet};
-use tine_core::lsdoc::ast::{Inline, Url};
 use tine_names::asset_refs::{collect_live_asset_refs, is_live};
 use tine_names::link::{classify, link_destination, Destination, Origin, Pdf};
+use tine_text::links::LinkUrl;
 
 const DESTS: &[&str] = &[
     "../assets/doc.pdf",
@@ -90,9 +91,10 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                         (_, _, true) => Origin::OrgBare,
                         _ => Origin::OrgLink,
                     };
+                    let url = LinkUrl::from(url);
                     classify(
                         Destination::Link {
-                            url,
+                            url: &url,
                             full: Some(full),
                         },
                         origin,
@@ -154,7 +156,9 @@ fn isolated_destinations_keep_owner_assets() {
             nodes.into_iter().find_map(|node| match node {
                 Inline::Link { url, full, .. } => match url {
                     Url::Search { v } | Url::File { v } | Url::PageRef { v } => Some(v),
-                    url @ Url::Complex { .. } => Some(link_destination(&url, Some(&full))),
+                    url @ Url::Complex { .. } => {
+                        Some(link_destination(&LinkUrl::from(&url), Some(&full)))
+                    }
                     _ => None,
                 },
                 Inline::Macro { args, .. } => {
