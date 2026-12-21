@@ -4484,6 +4484,7 @@ impl Graph {
             }
             Some(_) => {}
         }
+        self.kept_row(path, &mut newdoc);
         newdoc.roots.shrink_to_fit();
         let anchored = tine_core::concord_queue::has_vcs_anchor(content.as_bytes());
         self.cache_upsert(

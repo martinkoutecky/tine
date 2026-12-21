@@ -205,7 +205,10 @@ impl Graph {
             if self.held.keys.write().unwrap().remove(key).is_none() {
                 return false;
             }
-            self.held.references.lock().unwrap().remove(key);
+            let held = self.held.references.lock().unwrap().remove(key);
+            if let Some(held) = held {
+                self.retain_non_positional(&path, &held.doc);
+            }
             let withheld = self.held.withheld.lock().unwrap().remove(key);
             reread.push(path.clone());
             reread.extend(withheld.into_iter().flatten());
@@ -223,8 +226,11 @@ impl Graph {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
                 .map(|(key, _)| key)
                 .collect();
-            self.held.references.lock().unwrap().clear();
             let spellings = std::mem::take(&mut *self.held.spellings.write().unwrap());
+            let refs = std::mem::take(&mut *self.held.references.lock().unwrap());
+            for (key, held) in refs {
+                self.retain_non_positional(&self.root.join(spellings.spelling(&key)), &held.doc);
+            }
             reread.extend(
                 keys.iter()
                     .map(|key| self.root.join(spellings.spelling(key))),
@@ -317,9 +323,15 @@ impl Graph {
                         self.held.remember(key, &row.1);
                         self.put_row(pages, row);
                     }
-                    // The owner's absence: settled like a transition.
+                    // The owner's absence or withheld row: settled like a transition.
                     None => {
                         self.settle(Some(cache), &mut Memo::default(), &path);
+                        if bytes.is_none() {
+                            self.held.references.lock().unwrap().remove(key);
+                            self.forget_retained(&path);
+                        } else if let Some(doc) = doc {
+                            self.held.remember(key, &Arc::new(doc.clone()));
+                        }
                     }
                 }
             } else if bytes.is_some() {
@@ -335,6 +347,11 @@ impl Graph {
                     let mut gap = self.derived.cold_moves.lock().unwrap();
                     gap.ids.pending.insert(path.clone(), reference);
                 }
+            } else {
+                self.held.references.lock().unwrap().remove(key);
+                let mut gap = self.derived.cold_moves.lock().unwrap();
+                gap.ids.pending.remove(&path);
+                gap.ids.retained.remove(&path);
             }
             self.move_generation(guard.is_none(), &[&path]);
             // The memos list the page's earlier name: still valid only when

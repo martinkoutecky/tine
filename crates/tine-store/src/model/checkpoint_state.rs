@@ -109,18 +109,7 @@ impl GraphState<PagesOut> {
         }
         let mut changed = HashSet::new();
         for (entry, doc) in self.pages.0.iter() {
-            let mut moved = false;
-            tine_core::projection::visit_doc_runtime_ids(
-                &doc.roots,
-                entry.rel_path_str(),
-                |block, id| {
-                    moved |= block.uuid
-                        != &*id
-                            .hyphenated()
-                            .encode_lower(&mut uuid::Uuid::encode_buffer());
-                },
-            );
-            if moved {
+            if super::derived::non_positional(entry.rel_path_str(), doc) {
                 changed.insert(tine_core::refs::page_key(&entry.name));
             }
         }

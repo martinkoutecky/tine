@@ -948,15 +948,13 @@ impl Graph {
         (expected_gen, held_epoch): (u64, u64),
         replace: bool,
         observed: Option<&HashMap<PathBuf, crate::watch::Stamp>>,
-        discovery: Option<Vec<(crate::FileId, crate::IoError)>>,
+        mut discovery: Option<Vec<(crate::FileId, crate::IoError)>>,
     ) -> bool {
         let PageCacheBuild {
-            pages: built,
+            pages: mut built,
             mut failures,
             mut unreadable,
         } = built;
-        let mut built = built;
-        let mut discovery = discovery;
         // Identities are decided at the build's epoch (checked again under
         // the lock), so a disk row a hold now owns is left out.
         let mut owned: Vec<Owned> = Vec::new();
@@ -980,7 +978,7 @@ impl Graph {
                 })
                 .collect();
         }
-        let references = self.rebuild_ids(&mut built, &owned);
+        let (references, retained) = self.rebuild_ids(&mut built, &owned);
         let mut rows: Vec<Row> = built
             .into_iter()
             .map(|(entry, doc, obs)| (entry, Arc::new(doc), obs))
@@ -1077,7 +1075,7 @@ impl Graph {
         *self.derived.disk_revs.write().unwrap() = revs;
         *self.derived.vcs_anchored.write().unwrap() = anchored;
         let _held = std::mem::replace(&mut *self.held.references.lock().unwrap(), references);
-        let _gap = self.forget_cold_moves();
+        let _gap = self.install_cold_moves(retained);
         if replace {
             // A replaced cache is new content under the old generation: the
             // generation-keyed page list, name index and block index must
@@ -1108,16 +1106,7 @@ impl Graph {
         use crate::store::checkpoint::Fallback;
         if self.cache_built() {
             Some(Fallback::CacheBuilt)
-        } else if !self.held.is_empty()
-            || !self
-                .derived
-                .cold_moves
-                .lock()
-                .unwrap()
-                .ids
-                .pending
-                .is_empty()
-        {
+        } else if !self.held.is_empty() || self.has_pending_cold_moves() {
             Some(Fallback::PageHeld)
         } else {
             None
@@ -1156,7 +1145,7 @@ impl Graph {
         // The loaded generation keeps its number, so the evaluator, the
         // reference index and the generation-keyed listing agree with it.
         self.cache_gen.store(cache_generation, Ordering::Release);
-        self.forget_cold_moves();
+        self.install_cold_moves(SharedMap::new());
         *self.derived.page_list_cache.write().unwrap() = Some((cache_generation, list));
         drop(guard);
         Ok(())
@@ -1279,6 +1268,7 @@ impl Graph {
     /// file time, all under the held cache lock.
     fn put_row(&self, pages: &mut Pages, (entry, doc, disk): Row) {
         let path = entry.path.clone();
+        self.forget_retained(&path);
         self.derived.touched.lock().unwrap().insert(path.clone());
         let rel = entry.rel_path_str().to_owned();
         match self.cached_page_index_for_path(pages, &entry.path) {
@@ -1344,6 +1334,7 @@ impl Graph {
         let mut removed = false;
         if let Some(pages) = pages {
             if let Some(i) = self.cached_page_index_for_path(pages, path) {
+                self.retain_non_positional(&pages[i].0.path, &pages[i].1);
                 if let Some(index) = self.derived.cache_index.write().unwrap().as_mut() {
                     index.remove(&pages[i].0, i);
                 }
@@ -1494,6 +1485,7 @@ mod owners;
 
 #[path = "derived_cold.rs"]
 mod cold;
+pub(in crate::model) use cold::non_positional;
 
 #[cfg(test)]
 #[path = "derived_tests.rs"]

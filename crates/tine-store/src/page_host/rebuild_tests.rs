@@ -23,8 +23,13 @@ fn result(live: &Live, link: bool) -> String {
 
 fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let mark = if ext == "org" { "*" } else { "-" };
-    let rel = format!("pages/Note.{ext}");
-    let body = ["alpha", "beta", "gamma", "zeta"]
+    let rel = if case.contains("journal") {
+        format!("journals/Jun 27th, 2026.{ext}")
+    } else {
+        format!("pages/Note.{ext}")
+    };
+    let third = if case == "F1twins" { "beta" } else { "gamma" };
+    let body = ["alpha", "beta", third, "zeta"]
         .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
         .concat();
     let mut files = vec![
@@ -73,14 +78,15 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     if let MailText::Page { dto } = reply.text {
         window = *dto;
     }
-    let before = if swap {
+    let mut before = if swap {
         body.replace("alpha", "first")
             .replace("beta", "alpha")
             .replace("first", "beta")
     } else {
-        body.replace(
+        body.replacen(
             &format!("{mark} TODO beta"),
             &format!("{mark} TODO omega\n{mark} TODO beta"),
+            1,
         )
     };
     live.until_disk(&key, &before);
@@ -91,14 +97,19 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     }
     let race = case.contains("hold");
     let released = race || case.ends_with("released");
-    if released || case == "D1reopen" {
+    if (released && case != "Xmidreleased")
+        || case == "D1reopen"
+        || case.starts_with("F1")
+        || case == "Xdelete"
+        || case == "Xunreadable"
+    {
         live.close(&key);
         let deadline = Instant::now() + Duration::from_secs(10);
         while live.held(&key) {
             assert!(Instant::now() < deadline);
             std::thread::yield_now();
         }
-        if !released {
+        if !released && case != "Xdelete" && case != "Xunreadable" {
             let (_, page) = live.open(&rel);
             version = page.version;
             let MailText::Page { dto } = page.text else {
@@ -108,7 +119,56 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         }
     }
     let start = Instant::now();
-    if race {
+    if case == "Xdelete" || case == "Xunreadable" {
+        drop(live.store.writer.lock().unwrap());
+        let abs = live.root.join(&rel);
+        let tmp = live.root.join(".xunreadable.tmp");
+        let saved_bytes = fs::read(&abs).unwrap();
+        if case == "Xdelete" {
+            fs::remove_file(&abs).unwrap();
+        } else {
+            fs::write(&tmp, [0xffu8, 0xfe, 0x00]).unwrap();
+            fs::rename(&tmp, &abs).unwrap();
+        }
+        live.store.refresh(Depth::Stamps).unwrap();
+        if case == "Xunreadable" {
+            live.store.refresh(Depth::Rebuild).unwrap();
+        }
+        fs::write(&tmp, &saved_bytes).unwrap();
+        fs::rename(&tmp, &abs).unwrap();
+        live.store.refresh(Depth::Stamps).unwrap();
+        if case == "Xunreadable" {
+            live.store.refresh(Depth::Rebuild).unwrap();
+        }
+    } else if case.starts_with("F1") || case.starts_with("X") {
+        exclude(&live, &rel, case, || {
+            if case == "Xwrite" {
+                let mut moved = window.clone();
+                moved.blocks.swap(0, 2);
+                let id = live.id();
+                let res = live.host.submit(
+                    live.host.session(),
+                    id,
+                    &key,
+                    &moved,
+                    version,
+                    None,
+                    &[EditKind::SaveBlock],
+                );
+                assert!(res.is_err(), "submit to hidden file must be refused");
+            } else if case == "Xjournalwrite" {
+                window.blocks.swap(0, 2);
+                before = before
+                    .replacen("alpha", "temp", 1)
+                    .replacen("beta", "alpha", 1)
+                    .replacen("temp", "beta", 1);
+                let ack = write(&live, &window, version);
+                version = ack.version;
+                live.until_published(&[(key.clone(), version, None)]);
+                live.until_disk(&key, &before);
+            }
+        });
+    } else if race {
         // Release removes the key before completing watcher reconciliation.
         drop(live.store.writer.lock().unwrap());
         if !loading {
@@ -205,13 +265,13 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let elapsed = start.elapsed().as_micros();
     live.until_indexed(&key, &before);
     let id = result(&live, link);
-    if (released && !race) || warm || case == "cold" {
+    if (released && !race) || case == "Xdelete" || case == "Xunreadable" || warm || case == "cold" {
         let (_, page) = live.open(&rel);
         version = page.version;
         let MailText::Page { dto } = page.text else {
             panic!()
         };
-        if !released {
+        if !released && case != "Xdelete" && case != "Xunreadable" {
             window = *dto;
         }
     }
@@ -228,9 +288,9 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         window.blocks[slot].raw.push_str(" EDITED");
     }
     let want = if toggle {
-        before.replace("TODO beta", replacement)
+        before.replacen("TODO beta", replacement, 1)
     } else {
-        before.replace("beta [[Target]]", "beta [[Target]] EDITED")
+        before.replacen("beta [[Target]]", "beta [[Target]] EDITED", 1)
     };
     let answer = write(&live, &window, version);
     live.until_published(&[(key.clone(), answer.version, None)]);
@@ -406,4 +466,187 @@ fn unpublished_invalidated_swap() {
 #[test]
 fn unpublished_repeated_install_and_cold_release() {
     matrix("D2holdrepeat");
+}
+
+fn exclude(live: &Live, rel: &str, case: &str, during: impl FnOnce()) {
+    let canonical = live.root.join("journals/2026_06_27.md");
+    let config = live.root.join("logseq/config.edn");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    if case.contains("journal") {
+        fs::write(&canonical, "- canonical\n").unwrap();
+    } else {
+        let hidden = match case {
+            "F1dir" => r#"{:hidden ["pages/"]}"#.to_string(),
+            "F1broken" => r#"{:hidden ["archive" "unterminated"#.to_string(),
+            _ => format!(r#"{{:hidden ["{rel}"]}}"#),
+        };
+        fs::write(&config, hidden).unwrap();
+    }
+    live.store.refresh(Depth::Stamps).unwrap();
+    live.store.refresh(Depth::Rebuild).unwrap();
+    during();
+    if case == "Xmidreleased" {
+        live.close(rel);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while live.held(rel) {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        drop(live.store.writer.lock().unwrap());
+        live.store.refresh(Depth::Rebuild).unwrap();
+    }
+    if case.contains("journal") {
+        fs::remove_file(canonical).unwrap();
+    } else {
+        assert!(live.indexed(rel).is_none());
+        fs::write(config, "{}\n").unwrap();
+    }
+    live.store.refresh(Depth::Stamps).unwrap();
+    live.store.refresh(Depth::Rebuild).unwrap();
+}
+
+#[test]
+fn excluded_file() {
+    matrix("F1file");
+}
+#[test]
+fn excluded_directory() {
+    matrix("F1dir");
+}
+#[test]
+fn excluded_invalid_config() {
+    matrix("F1broken");
+}
+#[test]
+fn excluded_journal() {
+    matrix("F1journal");
+}
+#[test]
+fn excluded_original_window() {
+    matrix("Xoriginal");
+}
+#[test]
+fn excluded_permutation() {
+    matrix("F1swap");
+}
+#[test]
+fn excluded_released() {
+    matrix("Xreleased");
+}
+#[test]
+fn excluded_duplicates() {
+    matrix("F1twins");
+}
+#[test]
+fn excluded_release_in_gap() {
+    matrix("Xmidreleased");
+}
+#[test]
+fn excluded_refuses_submit_in_gap() {
+    matrix("Xwrite");
+}
+#[test]
+fn excluded_journal_saved_in_gap() {
+    matrix("Xjournalwrite");
+}
+#[test]
+fn excluded_journal_after_release() {
+    matrix("Xjournalreleased");
+}
+#[test]
+fn transient_delete_recreate() {
+    matrix("Xdelete");
+}
+#[test]
+fn transient_unreadable_restore() {
+    matrix("Xunreadable");
+}
+
+#[test]
+fn excluded_delete_and_split() {
+    for (ext, edit) in [
+        ("md", "delete"),
+        ("md", "split"),
+        ("org", "delete"),
+        ("org", "split"),
+    ] {
+        let mark = if ext == "org" { "*" } else { "-" };
+        let rel = format!("pages/Note.{ext}");
+        let body = ["alpha", "beta", "gamma", "zeta"]
+            .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
+            .concat();
+        let files = vec![
+            (rel.as_str(), body.as_str()),
+            ("pages/Target.md", "- target\n"),
+        ];
+        let live = Live::build(&files, false, WatchMode::Poll);
+        let (key, page) = live.open(&rel);
+        let MailText::Page { dto } = page.text else {
+            panic!()
+        };
+        let mut window = *dto;
+        if edit == "delete" {
+            window.blocks.remove(0);
+        } else {
+            window.blocks[0].raw = "TODO alpha-left [[Target]]".into();
+            let mut right = window.blocks[0].clone();
+            right.id = "f17c0000-0000-4000-8000-000000000002".into();
+            right.raw = "TODO alpha-right [[Target]]".into();
+            window.blocks.insert(1, right);
+        }
+        let id = live.id();
+        live.host
+            .submit(
+                live.host.session(),
+                id,
+                &key,
+                &window,
+                page.version,
+                None,
+                &[EditKind::SaveBlock],
+            )
+            .unwrap();
+        let reply = live.answer(&key, id);
+        assert!(reply.answer.unwrap().took);
+        let reply_page = reply.page.unwrap();
+        if let MailText::Page { dto } = reply_page.text {
+            window = *dto;
+        }
+        let version = reply_page.version;
+        let before = if edit == "delete" {
+            body.replacen(&format!("{mark} TODO alpha [[Target]]\n"), "", 1)
+        } else {
+            body.replacen(
+                &format!("{mark} TODO alpha [[Target]]\n"),
+                &format!("{mark} TODO alpha-left [[Target]]\n{mark} TODO alpha-right [[Target]]\n"),
+                1,
+            )
+        };
+        live.until_disk(&key, &before);
+        live.until_published(&[(key.clone(), version, None)]);
+        live.until_indexed(&key, &before);
+        exclude(&live, &rel, "F1file", || {});
+        live.until_indexed(&key, &before);
+        let id = result(&live, false);
+        let slot = window.blocks.iter().position(|b| b.id == id).unwrap();
+        window.blocks[slot].raw = window.blocks[slot].raw.replace("TODO", "DONE");
+        let want = before.replacen("TODO beta", "DONE beta", 1);
+        let req_id = live.id();
+        live.host
+            .submit(
+                live.host.session(),
+                req_id,
+                &key,
+                &window,
+                version,
+                None,
+                &[EditKind::SaveBlock],
+            )
+            .unwrap();
+        let ans = live.answer(&key, req_id).page.unwrap();
+        live.until_published(&[(key.clone(), ans.version, None)]);
+        let actual = live.disk(&key);
+        live.host.stop();
+        assert_eq!(actual, want, "{ext}/{edit}");
+    }
 }
