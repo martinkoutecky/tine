@@ -12,7 +12,7 @@ import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { Block } from "../render/BlockView";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { useEditorKind } from "../tests/editorKind";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 
 useEditorKind("cm6");
 beforeAll(initParser);
@@ -60,7 +60,7 @@ it.each(["query", "ref", "embed", "preview", "sidebar"] as const)("%s live block
   answerOpensFromDocument(host);
   const block = { id: "task", raw: "TODO my task", collapsed: false, children: [] };
   ensurePageLoaded({ id: "pages/Tasks.md", name: "Tasks", title: "Tasks", kind: "page", format: "md", pre_block: null, blocks: [block] });
-  adoptResults(block, captureResultsTicket());
+  ResultsTicket.capture().adopt(block);
   const submit = vi.spyOn(backend(), "pageSubmit");
   const root = document.createElement("div"); root.className = location === "sidebar" ? "right-sidebar" : "main-content"; document.body.append(root);
   const dispose = render(() => <LiveRefGroup page="Tasks" kind="page" blocks={[block]} surface={surface} eager />, root);

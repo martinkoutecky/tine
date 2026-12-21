@@ -257,7 +257,7 @@ describe("one disk-vs-mine choice (D-20261018-UI2a)", () => {
       if (file.endsWith("DiskOrMineChoice.tsx") || file.endsWith(".gen.ts")) continue;
       expect(readFileSync(file, "utf8"), file).not.toMatch(/conflict-choice-(keep-mine|use-disk-version)/);
     }
-    for (const file of ["components/ConflictBar", "components/ExternalChangeBar", "pdf/view/pdfViewerView"]) {
+    for (const file of ["components/ConflictBar", "render/ExternalChangeBar", "pdf/view/pdfViewerView"]) {
       expect(readFileSync(`src/${file}.tsx`, "utf8"), file).toContain("<DiskOrMineChoice");
     }
   });

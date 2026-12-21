@@ -1,8 +1,7 @@
-import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef, noticeChangedResults, resolveResultRow } from "../document";
+import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef, noticeChangedResults, resolveResultRow, ResultsTicket } from "../document";
 import { splitPagePreamble } from "../text";
-import { samePreBlockResult, referenceExportSource } from "./queryResultIdentity";
+import { samePreBlockResult } from "./queryResultIdentity";
 import { authored } from "../names";
-import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
 import { backend } from "../interface";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { pushToast } from "../toasts";
@@ -74,7 +73,7 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
         children.push(...exportNodesFor([...new Set(ids)], true));
       } else if (sourcePage) {
         const roots = outline.map(block => {
-          const source = referenceExportSource(block, sourcePage);
+          const source = resolveResultRow.reference(block, sourcePage);
           if (!source) throw new Error("reference moved");
           return source;
         });
@@ -116,10 +115,10 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
         const ids: string[] = [];
         const propertyRoots: BlockDto[] = [];
         for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? resultsTicketActionable(resultTicket(block)) && samePreBlockResult(block, pageOpening(loaded!), format)
+          validators.push(() => block.page_property || block.page_preamble ? ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, pageOpening(loaded!), format)
             : !!resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }));
           if (block.page_property || block.page_preamble) {
-            if (resultsTicketActionable(resultTicket(block)) && samePreBlockResult(block, pageOpening(loaded!), format)) propertyRoots.push(block);
+            if (ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, pageOpening(loaded!), format)) propertyRoots.push(block);
             else changed++;
             continue;
           }
@@ -137,10 +136,10 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
         const opening = splitPagePreamble(dto.pre_block, sourceFormat);
         const roots: BlockDto[] = [];
         for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? resultsTicketActionable(resultTicket(block)) && samePreBlockResult(block, opening, sourceFormat)
+          validators.push(() => block.page_property || block.page_preamble ? ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, opening, sourceFormat)
             : !!resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }, "action", dto));
           if (block.page_property || block.page_preamble) {
-            if (resultsTicketActionable(resultTicket(block)) && samePreBlockResult(block, opening, sourceFormat)) roots.push(block);
+            if (ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, opening, sourceFormat)) roots.push(block);
             else changed++;
             continue;
           }

@@ -163,7 +163,13 @@ async function loadHarness(
     retirePdfOwnership,
     activatePdfOwnership,
   }));
+  let typing = 0;
+  const noteTyping = () => { typing++; };
   vi.doMock("./document", () => ({
+    captureTyping: () => {
+      const revision = typing;
+      return () => revision === typing;
+    },
     resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost: vi.fn(async () => {}),
     installRenameRefreshHandler: vi.fn(),
     installShareReveal: vi.fn(),
@@ -212,15 +218,9 @@ async function loadHarness(
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
   vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
   vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
-  let typing = 0;
-  const noteTyping = () => { typing++; };
   vi.doMock("./editorController", () => ({
     editingId: () => null,
     endEdit: vi.fn(),
-    captureTyping: () => {
-      const revision = typing;
-      return () => revision === typing;
-    },
   }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));

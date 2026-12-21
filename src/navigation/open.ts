@@ -29,8 +29,7 @@
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
-import { blockRef, installShareReveal, node } from "../document";
-import { captureEditIntent, captureTyping } from "../editorController";
+import { captureTyping, blockRef, installShareReveal, node } from "../document";
 import { latestOwner } from "../owned";
 import { fromRow, isGuide, resolveForPlacement } from "../names";
 import type { PaneRouter } from "./router";
@@ -154,7 +153,7 @@ async function openWritten(name: string, where: Where, source?: string): Promise
   const route = router.route();
   // A prior pending request may finish within this same visit. Changing
   // tab, moving in history, replacing the request or starting an edit wins.
-  const live = latestOwner(router, "foreground-open", captureTyping(), captureEditIntent(), () =>
+  const live = latestOwner(router, "foreground-open", captureTyping("intent"), () =>
     focusedRouter() === router && router.activeId() === tab.id && router.activeTab().pos === tab.pos &&
     router.routeIntentRevision() === intent && router.ownsWrittenSource(route));
   let opened = false;

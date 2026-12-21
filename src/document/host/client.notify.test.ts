@@ -7,8 +7,8 @@ import { endEdit, startEditing } from '../../editorController';
 import { resetStore } from '..';
 import { loadRoutedPage } from '../workingSet';
 import { bindTestHost } from './wiring.test.support';
-import { createMembershipResource } from '../../resultMembership';
-import { resultsSettled } from '../../queryResultsEpoch';
+import { createMembershipResource } from '../../query/resultMembership';
+import { ResultsTicket } from '../queryResultsEpoch';
 import { applied, mail, mailPage, opened, page, setup, tick } from './fakes.test.support';
 
 afterEach(() => { endEdit('blur'); resetStore(); vi.restoreAllMocks(); });
@@ -22,7 +22,7 @@ it('the dropped query answer is replaced after the close is admitted', async () 
     admitClose = () => { void realClose(...args).then(resolve); };
   }));
   startEditing('P-1');
-  await vi.waitFor(() => expect(resultsSettled()).toBe(true));
+  await vi.waitFor(() => expect(ResultsTicket.settled()).toBe(true));
   let finishRead!: (value: string[]) => void;
   const load = vi.fn().mockImplementationOnce(() => new Promise(resolve => {
     finishRead = answer => resolve({ rev: '0', answer });

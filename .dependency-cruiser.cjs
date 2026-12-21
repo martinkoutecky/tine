@@ -7,6 +7,7 @@ const featureEntries = {
     "graph-ownership": ["graph\\.ts", "pdfOwnership\\.ts"],
   },
   plugins: {
+    "shim-style": ["(?:main|capture)\\.tsx", "(?:lsShimInstall|index)\\.ts"],
     grammar: ["packageIdentity\\.ts", "grammar\\.mjs"],
   },
 };
@@ -165,11 +166,17 @@ module.exports = {
       to: { path: "^src/actions/keybindings\\.ts$" },
     },
     {
+      name: "query-membership-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/query/", "^src/references/(?:BlockReferences|view/LinkedReferences)\\.tsx$", "^src/shell/installRenderSlots\\.ts$", "\\.test\\."] },
+      to: { path: "^src/query/resultMembership\\.ts$" },
+    },
+    {
       name: "query-entry-only",
       comment: "src/query exposes its model, result-identity, UI, render and settings entry points (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/query/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/query/", pathNot: "^src/query/((index|ui|queryResultIdentity)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
+      to: { path: "^src/query/", pathNot: "^src/query/((index|ui|queryResultIdentity|resultMembership)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
       name: "sheet-index-only",

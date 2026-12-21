@@ -13,7 +13,7 @@ import { LiveRefGroup } from "./LiveRefGroup";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../../ui";
 import { current } from "../../navigation";
 import { UnlinkedReferences } from "./UnlinkedReferences";
-import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
+import { ResultsTicket } from "../../document/queryResultsEpoch";
 import { expectOrderedIn } from "../../testOrder.test.support";
 
 beforeAll(async () => {
@@ -113,7 +113,7 @@ describe("LiveRefGroup reference context", () => {
     };
     loadSingle(page);
     await bindTestHost();
-    adoptResults([first, second], captureResultsTicket());
+    ResultsTicket.capture().adopt([first, second]);
     const save = vi.spyOn(backend(), "pageSubmit");
     const move = vi.spyOn(backend(), "pageMove");
     const renderGroup = () => <LiveRefGroup page={page.name} kind="page" blocks={[first, second]} surface={surface} showBreadcrumb eager />;

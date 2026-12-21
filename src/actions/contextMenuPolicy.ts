@@ -42,11 +42,10 @@ export function shouldOpenTextContextMenu(
  * click on a query result opened the host's menu, so Cut deleted the query). */
 const BLOCK_MENU_OWNER = `.block-main, .reference-excerpt-row, [${BLOCK_SURFACE_ATTR}]`;
 
-/** True when `row` (a block's own `.block-main`) is the nearest block-menu
+/** Open the block menu only when `row` (a block's own `.block-main`) is the nearest block-menu
  * owner of `target`: no nested block row or foreign block surface lies between
- * them. O(depth) ancestor walk. */
-export function ownsBlockContextMenu(target: EventTarget | null, row: Element | undefined): boolean {
-  if (!row) return false;
-  const element = isElementNode(target) ? target : null;
-  return !!element && element.closest(BLOCK_MENU_OWNER) === row;
+ * them, and `target` is eligible for the block menu. O(depth) ancestor walk. */
+export function opensRowContextMenu(target: EventTarget | null, row: Element | undefined): boolean {
+  return !!row && isElementNode(target) && target.closest(BLOCK_MENU_OWNER) === row
+    && shouldOpenBlockContextMenu(target);
 }

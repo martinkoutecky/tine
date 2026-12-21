@@ -177,7 +177,7 @@ describe("rendered-text selection delete (OG parity)", () => {
       const sel = window.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(range);
-      expect(openRenderedSelectionInEditor("Delete")).toBe(false);
+      expect(openRenderedSelectionInEditor(() => { throw new Error("unexpected handoff"); })).toBe(false);
       expect(doc.byId["a"].raw).toBe("hello world");
       expect(doc.byId["b"].raw).toBe("second block");
     } finally {
@@ -243,7 +243,7 @@ describe("rendered-text selection delete (OG parity)", () => {
     try {
       expect(document.querySelector('[data-block-id="a"]')?.classList.contains("ref-block")).toBe(true);
       expect(selectRenderedText("a", "hello world sample text", 6, 11)).toBe(true);
-      expect(openRenderedSelectionInEditor("Delete")).toBe(false);
+      expect(openRenderedSelectionInEditor(() => { throw new Error("unexpected handoff"); })).toBe(false);
       keydown("Delete");
       expect(doc.byId["a"].raw).toBe("hello world sample text");
       expect(editingId()).toBeNull();
@@ -256,7 +256,7 @@ describe("rendered-text selection delete (OG parity)", () => {
   it("ignores a collapsed (caret-only) selection and absent selection", () => {
     const m = mount(["a"], { a: node("a", "hello world", null) });
     try {
-      expect(openRenderedSelectionInEditor("Delete")).toBe(false);
+      expect(openRenderedSelectionInEditor(() => { throw new Error("unexpected handoff"); })).toBe(false);
       expect(doc.byId["a"].raw).toBe("hello world");
     } finally {
       m.dispose();

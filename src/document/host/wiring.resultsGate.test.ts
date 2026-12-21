@@ -12,7 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createMemo, createRoot, getOwner } from "solid-js";
 import { backend } from "../../interface/backend";
 import { endEdit, startEditing } from "../../editorController";
-import { resultsSettled } from "../../queryResultsEpoch";
+import { ResultsTicket } from "../queryResultsEpoch";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { loadRoutedPage } from "../workingSet";
@@ -85,17 +85,17 @@ it("a host close in flight after the editor leaves closes the results gate for r
   }));
   await createRoot(async (dispose) => {
     // What the query blocks' request memo reads (resultMembership.ts `settled`).
-    const observed = createMemo(() => resultsSettled());
+    const observed = createMemo(() => ResultsTicket.settled());
     try {
       startEditing("P-block");
       await vi.waitFor(() => expect(open).toHaveBeenCalledOnce(), { timeout: 2000 });
       await vi.waitFor(() => expect(observed()).toBe(true), { timeout: 2000 });
       endEdit("blur");
       await vi.waitFor(() => expect(close).toHaveBeenCalledOnce(), { timeout: 2000 });
-      expect(resultsSettled()).toBe(false);
+      expect(ResultsTicket.settled()).toBe(false);
       expect(observed()).toBe(false);
       admitClose!();
-      await vi.waitFor(() => expect(resultsSettled()).toBe(true), { timeout: 2000 });
+      await vi.waitFor(() => expect(ResultsTicket.settled()).toBe(true), { timeout: 2000 });
       expect(observed()).toBe(true);
     } finally {
       dispose();

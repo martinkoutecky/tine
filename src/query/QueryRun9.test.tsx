@@ -7,7 +7,7 @@ import { initParser } from '../text/parse';
 import { applyGraphChange, resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { backend } from '../interface/backend';
-import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
+import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { SheetTable } from '../sheet/SheetTable';
 import { QueryResultTask } from './QueryResultTask';
@@ -32,7 +32,7 @@ function mount(view: () => import('solid-js').JSX.Element) { const root = docume
 
 it('List query planning popup refuses replacement after the live result unmounts', async () => {
   await fixture('TODO Selected\nSCHEDULED: <2026-10-14 Wed>');
-  const blocks = [hit(doc.byId.same.raw)]; adoptResults(blocks, captureResultsTicket());
+  const blocks = [hit(doc.byId.same.raw)]; ResultsTicket.capture().adopt(blocks);
   const root = mount(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" eager /><DatePicker /></>);
   await vi.waitFor(() => expect(root.querySelector('.date-chip.scheduled')).not.toBeNull());
   (root.querySelector('.date-chip.scheduled') as HTMLElement).click();
@@ -72,7 +72,7 @@ it('control: Table planning popup refuses the same replacement', async () => {
   setDoc('byId', 'query', { id: 'query', raw: '{{query (task TODO)}}', page: 'Source', parent: null, collapsed: false, children: [] });
   await Promise.resolve();
   const groups = [{ page: 'Source', kind: 'page' as const, path: 'pages/Source.md', blocks: [hit(doc.byId.same.raw)] }];
-  adoptResults(groups, captureResultsTicket());
+  ResultsTicket.capture().adopt(groups);
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ['scheduled'] }, apply: () => {} }} /><DatePicker /></>);
   (root.querySelector('.date-chip.scheduled') as HTMLElement).click();
   (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
@@ -86,7 +86,7 @@ it('control: Table planning popup refuses the same replacement', async () => {
 });
 
 it('control: a task given result provenance refuses the same hydration replacement', async () => {
-  const selected = hit('TODO Selected'); adoptResults(selected, captureResultsTicket());
+  const selected = hit('TODO Selected'); ResultsTicket.capture().adopt(selected);
   vi.spyOn(backend(), 'getPageByPath').mockImplementation(async () => {
     await applyGraphChange({ name: 'Unloaded', kind: 'page', created: false, removed: false });
     return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, blocks: [hit('TODO Replacement')] };

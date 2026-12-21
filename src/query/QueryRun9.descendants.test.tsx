@@ -6,7 +6,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
+import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { Block, SurfaceContext } from '../render/BlockView';
 import { DatePicker } from '../components/DatePicker';
@@ -42,7 +42,7 @@ function done(root: HTMLElement) { [...root.querySelectorAll<HTMLButtonElement>(
 
 it.each(['scheduled', 'deadline'])('nested query descendant %s refuses replacement', async which => {
   await fixture(true);
-  const blocks = [hit('same', raw, [hit('child')])]; adoptResults(blocks, captureResultsTicket());
+  const blocks = [hit('same', raw, [hit('child')])]; ResultsTicket.capture().adopt(blocks);
   const root = mount(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" eager /><DatePicker /></>);
   await open(root, 'child', which);
   const finish = beginResultsChange();
@@ -57,7 +57,7 @@ it.each(['scheduled', 'deadline'])('nested query descendant %s refuses replaceme
 
 it.each(['scheduled', 'deadline'])('top-level query result %s refuses replacement', async which => {
   await fixture();
-  const blocks = [hit('same')]; adoptResults(blocks, captureResultsTicket());
+  const blocks = [hit('same')]; ResultsTicket.capture().adopt(blocks);
   const root = mount(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" eager /><DatePicker /></>);
   await open(root, 'same', which);
   const finish = beginResultsChange();
@@ -71,7 +71,7 @@ it.each(['scheduled', 'deadline'])('top-level query result %s refuses replacemen
 
 it.each(['scheduled', 'deadline'])('nested query descendant %s still edits its live source', async which => {
   await fixture(true);
-  const blocks = [hit('same', raw, [hit('child')])]; adoptResults(blocks, captureResultsTicket());
+  const blocks = [hit('same', raw, [hit('child')])]; ResultsTicket.capture().adopt(blocks);
   const root = mount(() => <><LiveRefGroup page="Source" kind="page" blocks={blocks} surface="query" eager /><DatePicker /></>);
   await open(root, 'child', which); done(root);
   expect(doc.byId.child.raw).toContain(`${which.toUpperCase()}: <2026-10-20 Tue>`);
@@ -81,7 +81,7 @@ it.each(['scheduled', 'deadline'])('nested query descendant %s still edits its l
 
 it.each(['query', 'ref', 'embed'] as const)('%s group keeps ordinary planning editing', async surface => {
   await fixture();
-  const blocks = [hit('same')]; adoptResults(blocks, captureResultsTicket());
+  const blocks = [hit('same')]; ResultsTicket.capture().adopt(blocks);
   const root = mount(() => <><LiveRefGroup page="Source" kind="page" blocks={blocks} surface={surface} eager /><DatePicker /></>);
   await open(root, 'same', 'scheduled'); done(root);
   expect(doc.byId.same.raw).toContain('SCHEDULED: <2026-10-20 Tue>');

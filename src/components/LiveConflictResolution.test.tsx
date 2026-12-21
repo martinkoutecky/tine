@@ -17,7 +17,7 @@ import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "../shell/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
-import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
+import { PageConflictPanel, PageConflictResolution } from "../render/ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageDto } from "../types";
 import type { BlockDto, ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../interface/ipc.gen";

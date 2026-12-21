@@ -4,7 +4,7 @@ import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, insertEmptyChildBlock, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
 import { backend } from "../interface/backend";
-import { adoptResults, beginResultsChange, captureResultsTicket, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
+import { beginResultsChange, ResultsTicket } from "../document/queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { SheetTable } from "../sheet/SheetTable";
@@ -28,7 +28,7 @@ async function load(raw = "TODO Selected", second = false) {
     roots: second ? ["same", "other"] : ["same"], format: "md", readOnly: false, guide: false }], feed: ["Source"], loaded: true });
   await Promise.resolve();
 }
-function adopt<T>(answer: T): T { expect(adoptResults(answer, captureResultsTicket())).toBe(answer); return answer; }
+function adopt<T>(answer: T): T { expect(ResultsTicket.capture().adopt(answer)).toBe(answer); return answer; }
 
 it("refuses a task click when an external notification arrives during source hydration (R1)", async () => {
   const hit = adopt(block("same", "TODO Selected"));
@@ -54,7 +54,7 @@ it("refuses a click after a local structural insert, even when its text still ma
   expect(await toggleTaskAtSource({ uuid: "same", page: "Source", pageKind: "page", path: "pages/Source.md" }, false,
     { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).toBe("stale");
   expect(doc.byId.same.raw).toBe("TODO Selected");
-  expect(resultsSettled()).toBe(false); // unpublished local input is not a fresh result boundary
+  expect(ResultsTicket.settled()).toBe(false); // unpublished local input is not a fresh result boundary
 });
 
 it("refuses equal-text replacements in bulk fold and copy (R2)", async () => {
@@ -105,15 +105,15 @@ it("validates every bulk fold target before the first source write (R4)", async 
 });
 
 it("discards reads started before external hydration and during pending hydration", () => {
-  const before = captureResultsTicket();
+  const before = ResultsTicket.capture();
   const finish = beginResultsChange();
-  const during = captureResultsTicket();
-  expect(adoptResults({}, before)).toBeUndefined();
-  expect(adoptResults({}, during)).toBeUndefined();
+  const during = ResultsTicket.capture();
+  expect(before.adopt({})).toBeUndefined();
+  expect(during.adopt({})).toBeUndefined();
   finish();
-  expect(resultsTicketCurrent(before)).toBe(false);
-  expect(resultsTicketCurrent(during)).toBe(false);
-  expect(adoptResults({}, captureResultsTicket())).toBeDefined();
+  expect(before.current()).toBe(false);
+  expect(during.current()).toBe(false);
+  expect(ResultsTicket.capture().adopt({})).toBeDefined();
 });
 
 // L7s6-05: reading more source pages than the working set keeps must not make its own results "changed".

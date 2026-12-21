@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { setActiveLocale, t } from "../i18n";
 import { backend } from "../interface/backend";
-import { PageConflictResolution } from "./ConflictResolution";
+import { PageConflictResolution } from "../render/ConflictResolution";
 import { DiffRowView } from "./DiffRows";
 import { QuerySentence } from "../query/querySheetParts";
 import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilter } from "../query/queryBuilder";

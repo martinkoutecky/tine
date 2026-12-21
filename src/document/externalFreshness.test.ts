@@ -10,7 +10,7 @@ import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, i
 import { doc } from "./model";
 import { flushChangeKeys, fullChangeKeyFlushCount, changed as changedKey } from "../changeKeys";
 import { applyGraphAnswers } from "../graphAnswers";
-import { resultsEpoch } from "../queryResultsEpoch";
+import { ResultsTicket } from "./queryResultsEpoch";
 import type { GraphAnswersChange } from "../graphAnswers";
 import { setToasts, toasts } from "../toasts";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
@@ -185,15 +185,15 @@ it("this window's save publication leaves its result ticket valid and its reader
     const [writerSession, id, key, , version] = submit.mock.calls[0];
     const before = changedKey("query:search-tab");
     const answers = { ...queryAnswers("2", ["search-tab"], "edited"), writerSession };
-    const epoch = resultsEpoch();
+    const epoch = ResultsTicket.epoch();
     await applyGraphChangesBulk({ changes: [], answers });
     host.deliver({ key, page: null, answer: { id, version: version + 1, took: true, outcome: { kind: "applied" } } });
     expect(await saving).toBe(true);
     expect(changedKey("query:search-tab")).toBe(before);
-    expect(resultsEpoch()).toBe(epoch);
+    expect(ResultsTicket.epoch()).toBe(epoch);
     await vi.advanceTimersByTimeAsync(700);
     expect(changedKey("query:search-tab")).not.toBe(before);
-    expect(resultsEpoch()).toBe(epoch);
+    expect(ResultsTicket.epoch()).toBe(epoch);
   } finally { vi.useRealTimers(); }
 });
 

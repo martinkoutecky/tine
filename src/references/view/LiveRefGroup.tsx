@@ -5,7 +5,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, ResultsTicket } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen } from "../../inpageFind";
@@ -20,7 +20,6 @@ import { foldsByDefaultInResults } from "../refOpenLevel";
 import { openPageProps } from "../../ui";
 import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
-import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
 import { printingOutline, registerOutlineWindow } from "../../navigation/leaf";
 import { useOwnerWindow } from "../../windowRealm";
@@ -454,7 +453,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   };
   const promoteLoadedPreamble = (hit: BlockDto): void => {
     const page = loadedPage(props.page);
-    if (!page || (props.surface === "query" && !resultsTicketActionable(resultTicket(hit)))
+    if (!page || (props.surface === "query" && !ResultsTicket.resultsTicketActionable(hit))
       || pageOpening(page).content !== hit.raw) {
       if (props.surface === "query") noticeChangedResults(1);
       return;

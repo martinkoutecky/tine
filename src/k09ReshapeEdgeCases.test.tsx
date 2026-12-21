@@ -11,7 +11,7 @@ import { installDiskHost } from "./diskHost.test.support";
 import { blockRef, setRaw } from "./document";
 import { toggleTaskAtSource } from "./render/SourceTaskCheckbox";
 import { undo, redo } from "./document/history";
-import { resultsActionable, captureResultsTicket, adoptResults } from "./queryResultsEpoch";
+import { ResultsTicket } from "./document/queryResultsEpoch";
 import { resolveResultRow } from "./document";
 import type { PageDto } from "./types";
 
@@ -52,7 +52,7 @@ async function fixture(org = false, delay = 0) {
   const mounted = outline();
   await tick(1);
   const before = blk("p2", "TODO gamma");
-  adoptResults(before, captureResultsTicket());
+  ResultsTicket.capture().adopt(before);
   const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto });
   expect(resolve()?.raw).toBe("TODO gamma");
   const editor = () => editorIn(mounted.root);
@@ -73,14 +73,14 @@ it.each([400, 1000])("keeps the open editor through the %i ms send and accepts t
     expect(writes).toHaveLength(1);
     expect(editor().value()).toBe(value);
     expect(editor().selection()).toEqual([value.length, value.length]);
-    expect(resultsActionable()).toBe(false);
+    expect(ResultsTicket.actionable()).toBe(false);
     expect(resolve()).toBeNull();
     editor().type("x");
     await tick(412);
     expect(writes[1].blocks[1].raw).toBe(value + "x");
     endEdit("blur"); await tick(2);
     expect(doc.byId.child.raw).toBe(value.split("- ")[1] + "x");
-    expect(resultsActionable()).toBe(true);
+    expect(ResultsTicket.actionable()).toBe(true);
     expect(resolve()).toBeNull();
   } finally { dispose(); }
 });
@@ -98,7 +98,7 @@ it("keeps typing in gamma across an Org sibling split, and preserves both invers
     expect(texts()).toEqual(["TODO alpha", "TODO beta", "nested", "TODO gamma!"]);
     expect(resolve()).toBeNull();
     await tick(701);
-    expect(adoptResults(disk(), captureResultsTicket())).toBeDefined();
+    expect(ResultsTicket.capture().adopt(disk())).toBeDefined();
     expect(resolve(disk().blocks[3])?.raw).toBe("TODO gamma!");
     expect(undo()).toBe(true);
     expect(texts()).toEqual(["TODO alpha", "TODO beta\n* nested", "TODO gamma"]);
@@ -155,12 +155,12 @@ it("while the page is held an old result cannot toggle the shifted sibling, a fr
     await tick(1150);
     const old = blk("p2", "TODO gamma");
     const result = (dto: typeof old) => ({ id: dto.id, page: "Note", kind: "page" as const, path: "pages/Note.org", dto });
-    expect(adoptResults(old, captureResultsTicket())).toBeUndefined();
+    expect(ResultsTicket.capture().adopt(old)).toBeUndefined();
     expect(await toggleTaskAtSource(blockRef("p2"), false, result(old))).toBe("stale");
     expect(doc.byId.p2.raw).toBe("TODO gamma");
     endEdit("blur"); await tick(710);
     const fresh = disk().blocks[3];
-    expect(adoptResults(fresh, captureResultsTicket())).toBeDefined();
+    expect(ResultsTicket.capture().adopt(fresh)).toBeDefined();
     expect(await toggleTaskAtSource(blockRef(fresh.id), false, result(fresh))).toBe("toggled");
     expect(doc.byId.p2.raw).toBe("nested");
     expect(doc.byId.p3.raw).toContain("DONE gamma");

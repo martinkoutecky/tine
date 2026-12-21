@@ -26,7 +26,7 @@ import "@fontsource-variable/noto-emoji/wght.css";
 import "katex/dist/katex.min.css";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "./styles/theme.css";
-import "./lsShimInstall";
+import "./plugins/lsShimInstall";
 import "./shell/installFeatureCommands";
 import "./shell/installRenderSlots";
 import { installSystemInsetOwner } from "./systemInsets";

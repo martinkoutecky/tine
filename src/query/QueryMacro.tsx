@@ -14,9 +14,9 @@ import { openShareDialog } from "../shareState";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
-import { createMembershipResource, groupsContainEdit } from "../resultMembership";
+import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode } from "../document";
+import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket } from "../document";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
@@ -51,7 +51,6 @@ export { boundedFeature, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPER
 import { QueryLegacyTable } from "./QueryLegacyTable";
 import { QueryMacroActions } from "./QueryMacroActions";
 import { QueryResultTask, openQueryResult } from "./QueryResultTask";
-import { resultTicket, resultsTicketCurrent } from "../queryResultsEpoch";
 import { createGraphResource } from "../graphResource";
 import { pref, updatePref } from "../prefs";
 
@@ -488,7 +487,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
    * valid, but publication still delays adoption (queryResultsEpoch). */
   const resultsBusy = () => {
     const shown = displayed();
-    return !!shown && !collapsed() && (operation.loading || !resultsTicketCurrent(resultTicket(shown)));
+    return !!shown && !collapsed() && (operation.loading || !ResultsTicket.current(shown));
   };
   const pageRows = () => displayed()?.pages ?? null;
   // The run's OWN diagnostics (I-9): an invalid query returns zero rows plus

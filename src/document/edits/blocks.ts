@@ -12,11 +12,11 @@ import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
-import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
+import { captureEditIntent, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
 import { depthOf, nextVisible, prevVisible, OutlineScope } from "../tree";
-import { existingBlockId } from "./identity";
+import { authoredBlockId, existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../text/parse";
@@ -91,6 +91,20 @@ export function rawToWrite(id: string, raw: string, opts?: SetRawOptions): strin
  *  editor and the document as they were. */
 export interface PendingEdit { raw: string; editorText?: string; write(): void }
 
+// Foreground reads yield to input within the current edit. Written opens
+// additionally yield to a new edit intent, including a refused one.
+let typingRevision = 0;
+export function captureTyping(scope: "typing" | "intent" = "typing") {
+  const revision = typingRevision;
+  const intent = scope === "intent" ? captureEditIntent() : undefined;
+  return () => revision === typingRevision && (!intent || intent());
+}
+
+/** Undefined outside the edit, null for a live editor with no authored address. */
+export function editingAddress(id: string): string | null | undefined {
+  return id === editingId() ? authoredBlockId(id) : undefined;
+}
+
 export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   if (!blockWritable(id)) return;
   const prev = doc.byId[id].raw;
@@ -101,7 +115,7 @@ export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
     noteTitleIdentityIntent(page.name);
   }
   const next = rawToWrite(id, raw, opts);
-  if (next !== prev) noteEditorInput(id);
+  if (next !== prev && editingId() === id) typingRevision++;
   pushRawUndo(id, prev);
   setDoc("byId", id, "raw", next);
   markDirty(doc.byId[id].page, "save-block");

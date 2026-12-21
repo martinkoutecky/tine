@@ -9,7 +9,7 @@ import { LiveRefGroup } from "./view/LiveRefGroup";
 import { blockExternalId } from "../document";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
-import { createMembershipResource, groupsContainEdit } from "../resultMembership";
+import { createMembershipResource, groupsContainEdit } from "../query/resultMembership";
 import { referenceRevision } from "./referenceKeys";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../inpageFind";
 import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget, shouldOpenTextContextMenu } from "../actions";

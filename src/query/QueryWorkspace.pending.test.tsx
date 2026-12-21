@@ -4,7 +4,7 @@ import { initParser } from "../text/parse";
 import type { PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
-import { beginResultsChange } from "../queryResultsEpoch";
+import { beginResultsChange } from "../document/queryResultsEpoch";
 import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspace";
 
 beforeAll(initParser);

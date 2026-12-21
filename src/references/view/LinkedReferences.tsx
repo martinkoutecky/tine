@@ -20,7 +20,7 @@ import { mergeReferenceGroups } from "../referenceGroups";
 import { referenceSearchRequest, sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_EMPTY_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../../inpageFind";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
-import { createMembershipResource, groupsContainEdit } from "../../resultMembership";
+import { createMembershipResource, groupsContainEdit } from "../../query/resultMembership";
 import { activeSurface } from "../../editorController";
 import { readPageProperty, setPageProperty } from "../../document";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";

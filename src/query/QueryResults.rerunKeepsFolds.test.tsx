@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { adoptResults, advanceResultsEpoch, captureResultsTicket } from "../queryResultsEpoch";
+import { advanceResultsEpoch, ResultsTicket } from "../document/queryResultsEpoch";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import type { BlockDto } from "../types";
 
@@ -26,7 +26,7 @@ async function load() {
   await Promise.resolve();
 }
 const dto = (): BlockDto => ({ id: "task", raw: "TODO Selected", marker: "TODO", collapsed: false, children: [] });
-const adopted = (): BlockDto => { const hit = dto(); expect(adoptResults(hit, captureResultsTicket())).toBe(hit); return hit; };
+const adopted = (): BlockDto => { const hit = dto(); expect(ResultsTicket.capture().adopt(hit)).toBe(hit); return hit; };
 
 it("a rerun that replaces the result DTOs keeps an expanded row expanded", async () => {
   await load();

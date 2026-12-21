@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
 import { doc, editPages, setDoc } from "../document/model";
-import { adoptResults, beginResultsChange, captureResultsTicket, installResultsPendingGate } from "../queryResultsEpoch";
+import { beginResultsChange, installResultsPendingGate, ResultsTicket } from "../document/queryResultsEpoch";
 import { resolveResultRow } from "../document";
 import { SheetTable } from "../sheet/SheetTable";
 import { SheetBoard } from "../sheet/SheetBoard";
@@ -12,7 +12,7 @@ import { DatePicker } from "../components/DatePicker";
 import { ContextMenu } from "../actions/ContextMenu";
 import { closeDatePicker, datePicker, setContextMenu } from "../ui";
 import { setToasts, toasts } from "../toasts";
-import { createMembershipResource, groupsContainEdit } from "../resultMembership";
+import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import type { BlockDto, RefGroup } from "../types";
 
 const host = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null }));
@@ -32,7 +32,7 @@ async function fixture() {
   }, pages: [page("Source", ["same", "query"])], feed: ["Source"], loaded: true });
   await Promise.resolve();
   const groups: RefGroup[] = [{ page: "Source", kind: "page", path: "pages/Source.md", blocks: [dto("same", doc.byId.same.raw)] }];
-  expect(adoptResults(groups, captureResultsTicket())).toBe(groups);
+  expect(ResultsTicket.capture().adopt(groups)).toBe(groups);
   return groups;
 }
 function mount(view: () => import("solid-js").JSX.Element) {
@@ -157,7 +157,7 @@ it.each(["shared", "missing"])("R8-3: fresh authored result %s resolves its uniq
   setDoc("byId", "shared", { id: "shared", raw: "A\nid:: shared", page: "A", parent: null, children: [], collapsed: false });
   setDoc("byId", "dup~B", { id: "dup~B", raw: "B\nid:: shared", page: "B", parent: null, children: [], collapsed: false });
   await Promise.resolve();
-  const hit = dto(locator, "B\nid:: shared"); adoptResults(hit, captureResultsTicket());
+  const hit = dto(locator, "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
   expect(resolveResultRow({ id: locator, page: "B", kind: "page", dto: hit })?.id).toBe("dup~B");
 });
 
@@ -168,7 +168,7 @@ it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async
   setDoc("byId", "same", "raw", "First\nid:: shared");
   setDoc("byId", "query", "raw", "Second\nid:: shared");
   await Promise.resolve();
-  const hit = dto("missing", "Selected\nid:: shared"); adoptResults(hit, captureResultsTicket());
+  const hit = dto("missing", "Selected\nid:: shared"); ResultsTicket.capture().adopt(hit);
   expect(resolveResultRow({ id: "missing", page: "Source", dto: hit })).toBeNull();
 });
 
@@ -188,7 +188,7 @@ it("R8-4: clean host work blocks actions but reuses the current answer on settle
   const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
-  setBusy(true); expect(captureResultsTicket().settled).toBe(false);
+  setBusy(true); expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)).toBeNull();
   setBusy(false); await new Promise(resolve => setTimeout(resolve, 0));
   expect(load).toHaveBeenCalledTimes(1);
@@ -206,7 +206,7 @@ it("own save work delays reruns but leaves result actions available; a held chan
   const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   setSaving(true);
-  expect(captureResultsTicket().settled).toBe(false);
+  expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
   setHeld(true);
   expect(resolveResultRow(row)).toBeNull();
@@ -233,7 +233,7 @@ it("an authored-ID result does not resolve around a held change", async () => {
   await fixture();
   const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
   setDoc("byId", "same", "raw", "Selected\nid:: same-authored"); await Promise.resolve();
-  const hit = dto("missing", "Selected\nid:: same-authored"); adoptResults(hit, captureResultsTicket());
+  const hit = dto("missing", "Selected\nid:: same-authored"); ResultsTicket.capture().adopt(hit);
   const row = { id: "missing", page: "Source", dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
   setHeld(true);

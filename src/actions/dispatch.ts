@@ -9,7 +9,6 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder } from "../document";
 import { editingId, startEditing } from "../editorController";
-import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "../render";
 import { restoreDrawerFocus } from "../mobileDrawers";
 import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
 import { markCommandConsumer, runCommand } from "./commandRegistry";
@@ -28,6 +27,30 @@ import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cyc
 import { cellSel } from "./cellSelection";
 import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isKeybindingsSuspended, isMac, isModifierKey,
   isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
+
+// The key that handed a rendered selection to its editor, while it is held:
+// its auto-repeat must not reach the editor that just opened and delete the
+// selection the user has not seen yet. Set only by a consumed handoff; cleared
+// by that key's keyup, a window blur, or a keydown of any other key.
+let heldHandoffKey: string | null = null;
+
+/** The global keydown handler's first step: true when `e` is the held handoff
+ *  key's auto-repeat, which is then consumed and stopped before any editor. O(1). */
+function swallowHeldHandoffRepeat(e: KeyboardEvent): boolean {
+  if (heldHandoffKey === null) return false;
+  if (e.key === heldHandoffKey && e.repeat) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return true;
+  }
+  heldHandoffKey = null;
+  return false;
+}
+
+/** Window keyup (capture) and blur listener ending the hold. O(1). */
+export function releaseHeldHandoffKey(e: Event): void {
+  if (e.type !== "keyup" || (e as KeyboardEvent).key === heldHandoffKey) heldHandoffKey = null;
+}
 
 function focusedGridSurface(gridId: string): string | null {
   const paneId = focusedPaneId(), expected = paneSurface(paneId);
@@ -384,7 +407,7 @@ export function installDispatch(): () => void {
     // block's editor with that range selected; without this the
     // keypress reaches no editor and dies silently.
     if (selectionKeys && (e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-        && openRenderedSelectionInEditor(e.key)) {
+        && runCommand<boolean>("render/open-selection", () => { heldHandoffKey = e.key; })) {
       e.preventDefault();
       resetSeq();
       return;

@@ -85,7 +85,7 @@ export function toggleUndoRedoMode(): "Page only" | "Global" {
   return pageOnlyHistoryMode ? "Page only" : "Global";
 }
 
-export interface HistoryRouteContext {
+interface HistoryRouteContext {
   paneId: string;
   route: unknown;
 }
