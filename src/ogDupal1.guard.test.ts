@@ -19,14 +19,14 @@ describe("OG-DUPAL1 shared computation owners", () => {
   });
   it("F06 I-12: sanitizer inventories belong to fixtures/html-sanitize-policy.json (single table, no browser.attributes)", () => {
     expect(importsFrom("src/render/htmlSanitize.ts", "default", "fixtures/html-sanitize-policy.json")).toBe(true);
-    expect(source("crates/tine-core/src/html_sanitize.rs")).toContain('include_str!("../../../fixtures/html-sanitize-policy.json")');
+    expect(source("crates/tine-names/src/html_sanitize.rs")).toContain('include_str!("../../../fixtures/html-sanitize-policy.json")');
     expect(declaresArrayConstant("src/render/htmlSanitize.ts", /^RAW_HTML_(?:TAGS|ATTRS)$/)).toBe(false);
     expect(source("src/render/htmlSanitize.ts")).not.toMatch(/policy\.browser\.attributes|\bRAW_HTML_ATTRS\b/);
     expect(source("src/render/htmlSanitize.ts")).toContain("policy.genericAttributes");
     expect(source("src/render/htmlSanitize.ts")).toContain("policy.tagAttributes");
     expect(source("src/render/htmlSanitize.ts")).toContain("policy.schemes");
     expect(source("src/render/htmlSanitize.ts")).toContain("ALLOWED_URI_REGEXP");
-    expect(source("crates/tine-core/src/html_sanitize.rs")).not.toMatch(/const TAGS|tag_attrs\.insert/);
+    expect(source("crates/tine-names/src/html_sanitize.rs")).not.toMatch(/const TAGS|tag_attrs\.insert/);
     const rawPolicy = JSON.parse(source("fixtures/html-sanitize-policy.json")) as Record<string, unknown>;
     expect(rawPolicy.browser).toBeUndefined();
     expect(rawPolicy.native).toBeUndefined();

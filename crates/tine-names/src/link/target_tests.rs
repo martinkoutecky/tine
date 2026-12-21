@@ -56,6 +56,18 @@ fn find<'a>(node: &'a Value, k: &str) -> Option<&'a Value> {
     }
 }
 
+fn dest_of<'a>(url: &'a lsdoc::ast::Url, full: Option<&'a str>) -> Destination<'a> {
+    match url {
+        lsdoc::ast::Url::PageRef { v } => Destination::PageRef(v),
+        lsdoc::ast::Url::BlockRef { v } => Destination::BlockRef(v),
+        lsdoc::ast::Url::Search { v } => Destination::Search(v),
+        lsdoc::ast::Url::File { v } | lsdoc::ast::Url::EmbedData { v } => Destination::Text(v),
+        lsdoc::ast::Url::Complex { protocol, link } => {
+            Destination::Complex(protocol.as_deref(), link.as_deref(), full)
+        }
+    }
+}
+
 fn target_as(row: &Value, origin: Origin) -> Link {
     if let Some(dest) = row.get("dest").and_then(Value::as_str) {
         return classify(Destination::Text(dest), origin);
@@ -71,11 +83,9 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     }
     match find(&nodes, "link") {
         Some(link) => {
-            let url = LinkUrl::from(
-                &serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap(),
-            );
+            let url = serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap();
             let full = link["full"].as_str();
-            classify(Destination::Link { url: &url, full }, origin)
+            classify(dest_of(&url, full), origin)
         }
         None => classify(Destination::Text(source), origin),
     }
@@ -153,7 +163,7 @@ fn table_owner_matches_all_recorded_rows() {
 #[test]
 fn table_cost() {
     let rows = rows();
-    let inputs: Vec<(LinkUrl, Option<String>, Origin)> = rows
+    let inputs: Vec<(lsdoc::ast::Url, Option<String>, Origin)> = rows
         .iter()
         .filter(|row| row.get("dest").is_none() && row["origin"] != "img-macro")
         .filter_map(|row| {
@@ -163,9 +173,7 @@ fn table_cost() {
             )?;
             let nodes = serde_json::to_value(&nodes).ok()?;
             let link = find(&nodes, "link")?;
-            let url = LinkUrl::from(
-                &serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).ok()?,
-            );
+            let url = serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).ok()?;
             let full = link["full"].as_str().map(str::to_owned);
             Some((url, full, parse_origin(row["origin"].as_str()?)?))
         })
@@ -174,13 +182,7 @@ fn table_cost() {
     const ROUNDS: u32 = 1000;
     for _ in 0..ROUNDS {
         for (url, full, origin) in &inputs {
-            std::hint::black_box(classify(
-                Destination::Link {
-                    url,
-                    full: full.as_deref(),
-                },
-                *origin,
-            ));
+            std::hint::black_box(classify(dest_of(url, full.as_deref()), *origin));
         }
     }
     let per_table = started.elapsed() / ROUNDS;
@@ -239,24 +241,18 @@ fn owner_holds_no_decoder_or_whitespace_set() {
     assert_eq!(js_trim("\u{85}a"), "\u{85}a");
 }
 
-fn parsed(source: &str, format: &str) -> (LinkUrl, Option<String>) {
+fn parsed(source: &str, format: &str) -> (lsdoc::ast::Url, Option<String>) {
     let nodes = tine_text::bound::parse_inline_bounded(source, format).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     let link = find(&nodes, "link").unwrap();
     (
-        LinkUrl::from(&serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap()),
+        serde_json::from_value::<lsdoc::ast::Url>(link["url"].clone()).unwrap(),
         link["full"].as_str().map(str::to_owned),
     )
 }
 
-fn owner_of((url, full): &(LinkUrl, Option<String>), origin: Origin) -> String {
-    describe(&classify(
-        Destination::Link {
-            url,
-            full: full.as_deref(),
-        },
-        origin,
-    ))
+fn owner_of((url, full): &(lsdoc::ast::Url, Option<String>), origin: Origin) -> String {
+    describe(&classify(dest_of(url, full.as_deref()), origin))
 }
 
 #[test]
@@ -430,37 +426,24 @@ fn link_destination_and_ambiguous_drive_refusal() {
 
 #[test]
 fn link_destination_distinguishes_ambiguous_drive_from_slashed_drive() {
-    let complex = |p: Option<&str>, l: Option<&str>| LinkUrl::Complex {
-        protocol: p.map(str::to_owned),
-        link: l.map(str::to_owned),
-    };
     assert_eq!(
-        link_destination(
-            &complex(Some("C"), Some("docs/n.txt")),
-            Some("<C:docs/n.txt>")
-        ),
+        complex_destination(Some("C"), Some("docs/n.txt"), Some("<C:docs/n.txt>")),
         "C:docs/n.txt"
     );
     assert_eq!(
-        link_destination(
-            &complex(Some("C"), Some("docs/n.txt")),
-            Some("[[C:docs/n.txt][x]]")
-        ),
+        complex_destination(Some("C"), Some("docs/n.txt"), Some("[[C:docs/n.txt][x]]")),
         "C:docs/n.txt"
     );
     assert_eq!(
-        link_destination(
-            &complex(Some("C"), Some("docs/n.txt")),
-            Some("[[C://docs/n.txt][x]]")
-        ),
+        complex_destination(Some("C"), Some("docs/n.txt"), Some("[[C://docs/n.txt][x]]")),
         "C://docs/n.txt"
     );
     assert_eq!(
-        link_destination(&complex(Some("https"), Some("e.test/a_b")), None),
+        complex_destination(Some("https"), Some("e.test/a_b"), None),
         "https://e.test/a_b"
     );
-    assert_eq!(link_destination(&complex(Some(""), Some("x")), None), "x");
-    assert_eq!(link_destination(&complex(Some("x"), None), None), "");
+    assert_eq!(complex_destination(Some(""), Some("x"), None), "x");
+    assert_eq!(complex_destination(Some("x"), None, None), "");
 }
 
 #[test]

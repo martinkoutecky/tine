@@ -13,7 +13,7 @@ pub use scheme::{
     scheme_route, AnchorRoute, ExportUrl, PreviewResource, SchemeRoute, ROUTE_PREFIX_BYTES,
 };
 pub use target::{
-    asset_destination, before_suffix, classify, classify_in, file_path_url, icon_asset, is_pdf,
-    link_destination, pdf_asset_file, percent_decode, push_segments, resolve_file, AssetName,
+    asset_destination, before_suffix, classify, classify_in, complex_destination, file_path_url,
+    icon_asset, is_pdf, pdf_asset_file, percent_decode, push_segments, resolve_file, AssetName,
     Destination, Link, Origin, OutsideReason, Pdf, Route,
 };

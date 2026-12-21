@@ -1,8 +1,7 @@
 use lsdoc::ast::{Inline, Url};
 use std::collections::{BTreeSet, HashSet};
 use tine_names::asset_refs::{collect_live_asset_refs, is_live};
-use tine_names::link::{classify, link_destination, Destination, Origin, Pdf};
-use tine_text::links::LinkUrl;
+use tine_names::link::{classify, complex_destination, Destination, Origin, Pdf};
 
 const DESTS: &[&str] = &[
     "../assets/doc.pdf",
@@ -69,7 +68,7 @@ const EXTRA_TEXTS: &[&str] = &[
 
 fn live(text: &str) -> BTreeSet<String> {
     let mut set = HashSet::new();
-    collect_live_asset_refs(text, tine_core::html_sanitize::sanitize, &mut set);
+    collect_live_asset_refs(text, tine_names::html_sanitize::sanitize, &mut set);
     set.into_iter().collect()
 }
 
@@ -91,14 +90,16 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                         (_, _, true) => Origin::OrgBare,
                         _ => Origin::OrgLink,
                     };
-                    let url = LinkUrl::from(url);
-                    classify(
-                        Destination::Link {
-                            url: &url,
-                            full: Some(full),
-                        },
-                        origin,
-                    )
+                    let dest = match url {
+                        Url::PageRef { v } => Destination::PageRef(v),
+                        Url::BlockRef { v } => Destination::BlockRef(v),
+                        Url::Search { v } => Destination::Search(v),
+                        Url::File { v } | Url::EmbedData { v } => Destination::Text(v),
+                        Url::Complex { protocol, link } => {
+                            Destination::Complex(protocol.as_deref(), link.as_deref(), Some(full))
+                        }
+                    };
+                    classify(dest, origin)
                 }
                 // PDF macros use argument widening, not the img owner route.
                 Inline::Macro { name, args, .. } if name == "pdf" => {
@@ -156,9 +157,11 @@ fn isolated_destinations_keep_owner_assets() {
             nodes.into_iter().find_map(|node| match node {
                 Inline::Link { url, full, .. } => match url {
                     Url::Search { v } | Url::File { v } | Url::PageRef { v } => Some(v),
-                    url @ Url::Complex { .. } => {
-                        Some(link_destination(&LinkUrl::from(&url), Some(&full)))
-                    }
+                    Url::Complex { protocol, link } => Some(complex_destination(
+                        protocol.as_deref(),
+                        link.as_deref(),
+                        Some(&full),
+                    )),
                     _ => None,
                 },
                 Inline::Macro { args, .. } => {

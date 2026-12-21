@@ -91,7 +91,7 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
     // tine-core and stays under its guard.
     for source in [
         "tine-core/src",
-        "tine-guide/src",
+        "tine-ops/src/guide",
         "tine-config/src",
         "tine-query/src",
         "tine-store/src",

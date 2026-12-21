@@ -79,7 +79,7 @@ pub fn delete_target(
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
     // GUIDE_COPY_PREFIX stands for the case-folded Guide namespace.
-    let prefix = tine_guide::GUIDE_COPY_PREFIX;
+    let prefix = crate::guide::GUIDE_COPY_PREFIX;
     if tine_names::page_key(name).as_str().starts_with(prefix) && !name.trim().starts_with(prefix) {
         return Err(error(
             io::ErrorKind::PermissionDenied,

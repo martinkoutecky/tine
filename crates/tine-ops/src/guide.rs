@@ -7,12 +7,11 @@
 use std::io;
 use tine_engine::WriteEngine;
 
+mod content;
+pub use content::*;
+
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
 use tine_engine::{Content, Input, TxOutcome};
-use tine_guide::{
-    guide_copy_page_name, guide_link_renames, rewrite_bundled_guide_links, GUIDE_ASSETS,
-    GUIDE_TEMPLATES, QUICK_CAPTURE_PNG,
-};
 use tine_pagehost::PageHost;
 use tine_store::{Area, OpenError, Store, Why};
 

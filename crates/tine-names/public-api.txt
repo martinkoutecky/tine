@@ -280,6 +280,9 @@ pub fn tine_names::file_kind::is_sync_conflict(&str) -> bool
 pub fn tine_names::file_kind::journal_files_sharing_days<'a, T>(&'a [T], impl core::ops::function::Fn(&'a T) -> (&'a tine_names::identity::FileId, core::option::Option<tine_names::identity::Day>)) -> alloc::collections::btree::map::BTreeMap<tine_names::identity::Day, alloc::vec::Vec<&'a T>>
 pub fn tine_names::file_kind::path_is_sync_conflict(&std::path::Path) -> bool
 pub fn tine_names::file_kind::sync_conflict_base(&str) -> core::option::Option<&str>
+pub mod tine_names::html_sanitize
+pub fn tine_names::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
+pub fn tine_names::html_sanitize::sanitize(&str) -> alloc::string::String
 pub mod tine_names::identity
 pub enum tine_names::identity::PageKind
 pub tine_names::identity::PageKind::Journal
@@ -508,9 +511,10 @@ pub fn tine_names::link::AnchorRoute::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::Copy for tine_names::link::AnchorRoute
 impl core::marker::StructuralPartialEq for tine_names::link::AnchorRoute
 pub enum tine_names::link::Destination<'a>
-pub tine_names::link::Destination::Link
-pub tine_names::link::Destination::Link::full: core::option::Option<&'a str>
-pub tine_names::link::Destination::Link::url: &'a tine_text::links::LinkUrl
+pub tine_names::link::Destination::BlockRef(&'a str)
+pub tine_names::link::Destination::Complex(core::option::Option<&'a str>, core::option::Option<&'a str>, core::option::Option<&'a str>)
+pub tine_names::link::Destination::PageRef(&'a str)
+pub tine_names::link::Destination::Search(&'a str)
 pub tine_names::link::Destination::Text(&'a str)
 impl<'a> core::clone::Clone for tine_names::link::Destination<'a>
 pub fn tine_names::link::Destination<'a>::clone(&self) -> tine_names::link::Destination<'a>
@@ -687,6 +691,7 @@ pub fn tine_names::link::before_suffix(&str) -> &str
 pub fn tine_names::link::browser_handoff(&str, core::option::Option<&str>, bool, core::option::Option<&str>, bool) -> core::result::Result<(), alloc::string::String>
 pub fn tine_names::link::classify(tine_names::link::Destination<'_>, tine_names::link::Origin) -> tine_names::link::Link
 pub fn tine_names::link::classify_in(tine_names::link::Destination<'_>, tine_names::link::Origin, &str) -> tine_names::link::Link
+pub fn tine_names::link::complex_destination(core::option::Option<&str>, core::option::Option<&str>, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_names::link::file_path_url(&str) -> alloc::string::String
 pub fn tine_names::link::file_reference(&str, tine_config::FileNameFormat) -> core::option::Option<tine_names::link::FileReference>
 pub fn tine_names::link::has_web_url_prefix(&str) -> bool
@@ -694,7 +699,6 @@ pub fn tine_names::link::html_schemes() -> std::collections::hash::set::HashSet<
 pub fn tine_names::link::icon_asset(&str, &str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::is_ambiguous_drive(&str) -> bool
 pub fn tine_names::link::is_pdf(&str) -> bool
-pub fn tine_names::link::link_destination(&tine_text::links::LinkUrl, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_names::link::link_scheme(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::link::media_http_allowed(&str, &str, bool) -> bool
 pub fn tine_names::link::pdf_asset_file(&str) -> alloc::string::String

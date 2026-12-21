@@ -401,7 +401,7 @@ fn corpus_files() -> Vec<PathBuf> {
         "src/mock",
         "samples",
         "scripts/fixtures",
-        "crates/tine-guide/src/templates",
+        "crates/tine-ops/src/guide/templates",
         "crates/tine-core/src/query/fixtures",
         "crates/tine-core/tests",
         "crates/tine-store/tests",

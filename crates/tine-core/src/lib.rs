@@ -7,7 +7,6 @@
 mod config_tests;
 pub mod corpus;
 pub use tine_outline::outline as outline_kernel;
-pub mod html_sanitize;
 pub mod model;
 pub mod projection;
 #[cfg(test)]

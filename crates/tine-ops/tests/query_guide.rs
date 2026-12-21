@@ -27,7 +27,7 @@ fn tql(source: &str) -> Query {
 
 #[test]
 fn comment_output_choice_is_in_the_onboarding_guide() {
-    let guide = include_str!("../src/templates/share-pages.md");
+    let guide = include_str!("../src/guide/templates/share-pages.md");
     for expected in [
         "Include comments",
         "on by default",
@@ -42,7 +42,7 @@ fn comment_output_choice_is_in_the_onboarding_guide() {
 
 #[test]
 fn folder_query_home_is_explained_in_the_onboarding_guide() {
-    let guide = include_str!("../src/templates/share-pages.md");
+    let guide = include_str!("../src/guide/templates/share-pages.md");
     assert!(guide.contains("query's result count in your graph"));
     assert!(guide.contains("runs live on the export's home page"));
     assert!(guide.contains("“this page” means that home"));
@@ -50,18 +50,20 @@ fn folder_query_home_is_explained_in_the_onboarding_guide() {
 
 #[test]
 fn gh852_recognised_result_sorts_are_in_the_onboarding_guide() {
-    let model = include_str!("../src/templates/query-model.md");
+    let model = include_str!("../src/guide/templates/query-model.md");
     assert!(model.contains(FIRST));
     assert!(model.contains("(get h :block/scheduled (get h :block/deadline))"));
     assert!(model.contains("full raw block text, including properties"));
     assert!(model.contains("UTF-16 code units"));
     assert!(model.contains("even one unsupported key or default refuses the whole query"));
-    assert!(include_str!("../src/templates/queries.md").contains("a `juxt` of `get` functions"));
+    assert!(
+        include_str!("../src/guide/templates/queries.md").contains("a `juxt` of `get` functions")
+    );
 }
 
 #[test]
 fn audit_rn_b_guide_names_binding_refusal_edn_strings_and_static_notices() {
-    let page = tine_guide::bundled_guide_pages()
+    let page = tine_ops::guide::bundled_guide_pages()
         .into_iter()
         .find(|page| page.title == "Reference/Tine query model")
         .expect("the query model is bundled for onboarding");
@@ -85,8 +87,8 @@ fn audit_rn_b_guide_names_binding_refusal_edn_strings_and_static_notices() {
 #[test]
 fn the_shipped_query_corpus_round_trips_through_the_tql_printer() {
     const CORPUS: &[&str] = &[
-        include_str!("../src/templates/showcase.md"),
-        include_str!("../src/templates/sheets.md"),
+        include_str!("../src/guide/templates/showcase.md"),
+        include_str!("../src/guide/templates/sheets.md"),
     ];
     let mut seen = 0usize;
     for text in CORPUS {

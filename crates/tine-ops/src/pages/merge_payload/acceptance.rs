@@ -91,8 +91,7 @@ impl Intended {
         // The leftover quote must own its lines: a top-level Org directive in
         // that output root, outside its literal regions, escaped it.
         let directive = |root: &DocBlock| {
-            tine_text::links::block_links(root.raw(), true)
-                .is_none_or(|links| links.has_top_level_directive())
+            tine_text::links::has_top_level_directive(root.raw(), true).unwrap_or(true)
         };
         let quoted = read.document.roots.get(target_roots);
         if org && !leftover.is_empty() && quoted.is_some_and(directive) {

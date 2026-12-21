@@ -93,7 +93,7 @@ use tine_text::doc::{self, DocBlock, Document};
 pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
 /// Maximum structural depth admitted before recursive projections or rendering:
 /// the outline kernel's cap, so admission and every edit agree (twin 4).
-pub(crate) const PARSE_INPUT_MAX_DEPTH: usize = tine_outline::outline::OUTLINE_MAX_DEPTH;
+pub(crate) const PARSE_INPUT_MAX_DEPTH: usize = tine_text::parse_depth::OUTLINE_MAX_DEPTH;
 
 pub(crate) enum SyncFileResult {
     Reconciled(
@@ -449,7 +449,7 @@ pub(crate) fn collect_document_asset_refs(doc: &Document, names: &mut HashSet<St
     tine_base::cost_counters::asset_ref_document();
     tine_names::asset_refs::collect_document_live_asset_refs(
         doc,
-        tine_core::html_sanitize::sanitize,
+        tine_names::html_sanitize::sanitize,
         names,
     );
 }
@@ -3741,7 +3741,7 @@ impl Graph {
             for (_e, doc) in pages {
                 tine_names::asset_refs::collect_document_live_asset_refs(
                     doc,
-                    tine_core::html_sanitize::sanitize,
+                    tine_names::html_sanitize::sanitize,
                     &mut referenced,
                 );
             }

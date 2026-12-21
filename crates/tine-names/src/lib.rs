@@ -81,6 +81,7 @@ pub mod asset_refs;
 pub mod claims;
 pub mod cm_check;
 pub mod file_kind;
+pub mod html_sanitize;
 pub mod identity;
 mod key_fold;
 #[cfg(test)]

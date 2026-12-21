@@ -1365,7 +1365,7 @@ mod rename_guide_tests {
                 "missing Store-update Guide outcome: {outcome}"
             );
         }
-        let about = include_str!("../../../src/i18n/locales/en/settings.ftl");
+        let about = include_str!("../../../../src/i18n/locales/en/settings.ftl");
         assert!(
             about.contains("settings-about-store-updates = Updates come from the Microsoft Store."),
             "the Guide quotes Settings → About's Store line; keep them in step"
@@ -1387,7 +1387,7 @@ mod rename_guide_tests {
                 "missing package-manager Guide outcome: {outcome}"
             );
         }
-        let about = include_str!("../../../src/i18n/locales/en/about.ftl");
+        let about = include_str!("../../../../src/i18n/locales/en/about.ftl");
         assert!(
             about.contains(
                 "about-packaged-by-update-there = This copy of { $product } is packaged by { $packager }. Update it there."
@@ -1514,7 +1514,7 @@ mod rename_guide_tests {
         // folders (src/graph.ts switchGraph) and Settings hides Plugins on iOS.
         let mobile = include_str!("templates/platforms-and-mobile.md");
         let identities: serde_json::Value =
-            serde_json::from_str(include_str!("../../../src-tauri/app-identity.json")).unwrap();
+            serde_json::from_str(include_str!("../../../../src-tauri/app-identity.json")).unwrap();
         let beta = identities["identities"]["experiment"]["productName"]
             .as_str()
             .unwrap();
@@ -3108,6 +3108,7 @@ mod asset_manifest_tests {
 }
 
 #[cfg(test)]
+#[path = "rename_merge_guide_tests.rs"]
 mod rename_merge_guide_tests;
 
 #[cfg(test)]

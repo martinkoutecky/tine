@@ -171,7 +171,7 @@ const CALLS: &[(&str, Option<&str>, &str)] = &[
         "canonicalize an intended payload",
     ),
     (
-        "parse_text_bounded",
+        "has_top_level_directive",
         Some("root . raw ()"),
         "output reader: did O6 quote framing escape",
     ),

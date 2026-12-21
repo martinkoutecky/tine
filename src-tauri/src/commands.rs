@@ -407,8 +407,8 @@ mod wire_family_tests {
 }
 
 #[tine_interface::command]
-pub(crate) fn guide_pages() -> Vec<tine_guide::GuidePage> {
-    tine_guide::bundled_guide_pages()
+pub(crate) fn guide_pages() -> Vec<tine_ops::guide::GuidePage> {
+    tine_ops::guide::bundled_guide_pages()
 }
 
 #[tine_interface::command]

@@ -1,7 +1,7 @@
 // GH #892: the authorship thread look and the author icon, in the real browser app on the in-memory `?regressions`
 // mock graph (page "Author thread"). Measures and screenshots: (a) today's tint, (b) the thread with one chip per
 // run, (c) the thread with an icon, light and dark; then the Guide's own custom.css examples, taken from
-// crates/tine-guide/src/templates/customize-look.md as written, must draw the same thread and the same icon.
+// crates/tine-ops/src/guide/templates/customize-look.md as written, must draw the same thread and the same icon.
 // Run: node scripts/shot-author-thread.mjs [artifactDir]   (default artifacts/authorship-thread-892)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 // The Guide's two examples, as a reader pastes them.
 // (GUIDE_MD points at another copy of the page, to run the script against an older Guide.)
-const guide = readFileSync(process.env.GUIDE_MD ?? "crates/tine-guide/src/templates/customize-look.md", "utf8");
+const guide = readFileSync(process.env.GUIDE_MD ?? "crates/tine-ops/src/guide/templates/customize-look.md", "utf8");
 const section = guide.slice(guide.indexOf("## 5. Show who wrote a block"), guide.indexOf("## 6. Find out what styles"));
 const blocks = [...section.matchAll(/```css\n([\s\S]*?)```/g)].map(m => m[1].replace(/^ {4}/gm, ""));
 assert.equal(blocks.length, 2, "the Guide section has a thread example and an icon example");

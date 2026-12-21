@@ -405,16 +405,16 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.push_str(&format!("<span class=\"{cls}\">{l}{}{r}</span>", esc(tex)));
         }
         fn raw_html(&mut self, raw: &str, out: &mut String) {
-            out.push_str(&tine_core::html_sanitize::sanitize(raw));
+            out.push_str(&tine_names::html_sanitize::sanitize(raw));
         }
         fn hiccup_rendered(&mut self, out: &mut String, start: usize) {
-            let clean = tine_core::html_sanitize::sanitize(&out[start..]);
+            let clean = tine_names::html_sanitize::sanitize(&out[start..]);
             out.truncate(start);
             out.push_str(&clean);
         }
         fn export_snippet(&mut self, name: &str, content: &str, out: &mut String) {
             if name == "html" {
-                out.push_str(&tine_core::html_sanitize::sanitize(content));
+                out.push_str(&tine_names::html_sanitize::sanitize(content));
             }
         }
         fn page_ref_open(&mut self, page: &str, has_label: bool, out: &mut String) -> &'static str {
@@ -533,12 +533,20 @@ fn ast_plain_text(blocks: &[Block]) -> String {
 }
 
 /// A link's written destination in search text, asked of the single link owner
-/// (`tine_names::link::link_destination`).
+/// (`tine_names::link::complex_destination`).
 fn push_written_destination(url: &Url, full: &str, out: &mut String) {
-    out.push_str(&tine_names::link::link_destination(
-        &tine_text::links::LinkUrl::from(url),
-        Some(full),
-    ));
+    match url {
+        Url::Complex { protocol, link } => out.push_str(&tine_names::link::complex_destination(
+            protocol.as_deref(),
+            link.as_deref(),
+            Some(full),
+        )),
+        Url::PageRef { v }
+        | Url::BlockRef { v }
+        | Url::Search { v }
+        | Url::File { v }
+        | Url::EmbedData { v } => out.push_str(v),
+    }
 }
 
 /// Parse + property/planning-filter one block body the way `render_block` does — the
@@ -573,23 +581,21 @@ pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
             tine_text::render::walk_inlines_mut(parsed.tree_mut(), |inlines| {
                 for inline in inlines {
                     if let lsdoc::ast::Inline::Link {
-                        url:
-                            url @ Url::Complex {
-                                protocol: Some(_), ..
-                            },
+                        url: Url::Complex { protocol, link },
                         full,
                         ..
                     } = inline
                     {
-                        let dest = tine_names::link::link_destination(
-                            &tine_text::links::LinkUrl::from(&*url),
-                            Some(full),
-                        );
-                        if tine_names::link::is_ambiguous_drive(&dest) {
-                            *url = Url::Complex {
-                                protocol: None,
-                                link: Some(dest),
-                            };
+                        if protocol.is_some() {
+                            let dest = tine_names::link::complex_destination(
+                                protocol.as_deref(),
+                                link.as_deref(),
+                                Some(full),
+                            );
+                            if tine_names::link::is_ambiguous_drive(&dest) {
+                                *protocol = None;
+                                *link = Some(dest);
+                            }
                         }
                     }
                 }
@@ -2247,7 +2253,7 @@ mod tests {
     #[test]
     fn hiccup_export_equals_the_shared_sanitizer() {
         for (name, hiccup, html, must_contain) in hiccup_sanitize_cases() {
-            let want = tine_core::html_sanitize::sanitize(&html);
+            let want = tine_names::html_sanitize::sanitize(&html);
             for needle in &must_contain {
                 assert!(
                     want.contains(needle.as_str()),

@@ -3,7 +3,7 @@ use super::super::*;
 #[test]
 fn guide_explains_export_namespace_membership() {
     let guide =
-        include_str!("../../../../tine-guide/src/templates/files-external-edits-backups.md");
+        include_str!("../../../../tine-ops/src/guide/templates/files-external-edits-backups.md");
     assert!(guide.contains(
         "`{{namespace Project}}` lists descendants such as `project/y` using page identity"
     ));

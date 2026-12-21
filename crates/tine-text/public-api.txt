@@ -685,70 +685,27 @@ pub mod tine_text::line_endings
 pub fn tine_text::line_endings::convention(core::option::Option<&str>) -> &'static str
 pub fn tine_text::line_endings::restore(alloc::string::String, core::option::Option<&str>) -> alloc::string::String
 pub mod tine_text::links
-pub enum tine_text::links::LinkUrl
-pub tine_text::links::LinkUrl::BlockRef(alloc::string::String)
-pub tine_text::links::LinkUrl::Complex
-pub tine_text::links::LinkUrl::Complex::link: core::option::Option<alloc::string::String>
-pub tine_text::links::LinkUrl::Complex::protocol: core::option::Option<alloc::string::String>
-pub tine_text::links::LinkUrl::EmbedData(alloc::string::String)
-pub tine_text::links::LinkUrl::File(alloc::string::String)
-pub tine_text::links::LinkUrl::PageRef(alloc::string::String)
-pub tine_text::links::LinkUrl::Search(alloc::string::String)
-impl core::clone::Clone for tine_text::links::LinkUrl
-pub fn tine_text::links::LinkUrl::clone(&self) -> tine_text::links::LinkUrl
-impl core::cmp::Eq for tine_text::links::LinkUrl
-impl core::cmp::PartialEq for tine_text::links::LinkUrl
-pub fn tine_text::links::LinkUrl::eq(&self, &tine_text::links::LinkUrl) -> bool
-impl core::convert::From<&lsdoc::projection::Url> for tine_text::links::LinkUrl
-pub fn tine_text::links::LinkUrl::from(&lsdoc::projection::Url) -> Self
-impl core::fmt::Debug for tine_text::links::LinkUrl
-pub fn tine_text::links::LinkUrl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_text::links::LinkUrl
-pub struct tine_text::links::BlockLinks
-impl tine_text::links::BlockLinks
-pub fn tine_text::links::BlockLinks::ends_with_quote(&self) -> bool
-pub fn tine_text::links::BlockLinks::has_top_level_directive(&self) -> bool
-pub fn tine_text::links::BlockLinks::hiccups(&self) -> &[alloc::string::String]
-pub fn tine_text::links::BlockLinks::links(&self) -> &[tine_text::links::InlineLink]
-pub fn tine_text::links::BlockLinks::macros(&self) -> &[tine_text::links::InlineMacro]
-pub fn tine_text::links::BlockLinks::sole_file_or_search_link(&self) -> core::option::Option<&str>
-pub fn tine_text::links::BlockLinks::starts_with_quote(&self) -> bool
-impl core::clone::Clone for tine_text::links::BlockLinks
-pub fn tine_text::links::BlockLinks::clone(&self) -> tine_text::links::BlockLinks
-impl core::cmp::Eq for tine_text::links::BlockLinks
-impl core::cmp::PartialEq for tine_text::links::BlockLinks
-pub fn tine_text::links::BlockLinks::eq(&self, &tine_text::links::BlockLinks) -> bool
-impl core::default::Default for tine_text::links::BlockLinks
-pub fn tine_text::links::BlockLinks::default() -> tine_text::links::BlockLinks
-impl core::fmt::Debug for tine_text::links::BlockLinks
-pub fn tine_text::links::BlockLinks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_text::links::BlockLinks
-pub struct tine_text::links::InlineLink
-pub tine_text::links::InlineLink::full: alloc::string::String
-pub tine_text::links::InlineLink::has_label: bool
-pub tine_text::links::InlineLink::image: bool
-pub tine_text::links::InlineLink::url: tine_text::links::LinkUrl
-impl core::clone::Clone for tine_text::links::InlineLink
-pub fn tine_text::links::InlineLink::clone(&self) -> tine_text::links::InlineLink
-impl core::cmp::Eq for tine_text::links::InlineLink
-impl core::cmp::PartialEq for tine_text::links::InlineLink
-pub fn tine_text::links::InlineLink::eq(&self, &tine_text::links::InlineLink) -> bool
-impl core::fmt::Debug for tine_text::links::InlineLink
-pub fn tine_text::links::InlineLink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_text::links::InlineLink
-pub struct tine_text::links::InlineMacro
-pub tine_text::links::InlineMacro::args: alloc::vec::Vec<alloc::string::String>
-pub tine_text::links::InlineMacro::name: alloc::string::String
-impl core::clone::Clone for tine_text::links::InlineMacro
-pub fn tine_text::links::InlineMacro::clone(&self) -> tine_text::links::InlineMacro
-impl core::cmp::Eq for tine_text::links::InlineMacro
-impl core::cmp::PartialEq for tine_text::links::InlineMacro
-pub fn tine_text::links::InlineMacro::eq(&self, &tine_text::links::InlineMacro) -> bool
-impl core::fmt::Debug for tine_text::links::InlineMacro
-pub fn tine_text::links::InlineMacro::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_text::links::InlineMacro
-pub fn tine_text::links::block_links(&str, bool) -> core::option::Option<tine_text::links::BlockLinks>
-pub fn tine_text::links::inline_links(&str, bool) -> core::option::Option<tine_text::links::BlockLinks>
+pub enum tine_text::links::InlineRef<'a>
+pub tine_text::links::InlineRef::Complex(core::option::Option<&'a str>, core::option::Option<&'a str>, &'a str, bool, bool)
+pub tine_text::links::InlineRef::HiccupStr(&'a str)
+pub tine_text::links::InlineRef::ImgMacro(&'a str)
+pub tine_text::links::InlineRef::Page(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Plain(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Search(&'a str, bool, bool)
+pub tine_text::links::InlineRef::Widen(&'a str, bool)
+impl<'a> core::clone::Clone for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::clone(&self) -> tine_text::links::InlineRef<'a>
+impl<'a> core::cmp::Eq for tine_text::links::InlineRef<'a>
+impl<'a> core::cmp::PartialEq for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::eq(&self, &tine_text::links::InlineRef<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::InlineRef<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_text::links::InlineRef<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_text::links::InlineRef<'a>
+pub fn tine_text::links::has_top_level_directive(&str, bool) -> core::option::Option<bool>
+pub fn tine_text::links::quote_edges(&str, bool) -> (bool, bool)
+pub fn tine_text::links::sole_file_or_search_link(&str, bool) -> core::option::Option<alloc::string::String>
+pub fn tine_text::links::walk_inline_refs(&str, bool, bool, impl core::ops::function::FnMut(tine_text::links::InlineRef<'_>))
 pub mod tine_text::logbook
 pub enum tine_text::logbook::LogbookFormat
 pub tine_text::logbook::LogbookFormat::Markdown
@@ -897,6 +854,7 @@ pub fn tine_text::page_properties::property_projection(&str, bool) -> tine_text:
 pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
 pub mod tine_text::parse_depth
+pub const tine_text::parse_depth::OUTLINE_MAX_DEPTH: usize
 pub fn tine_text::parse_depth::within_limit(&str, usize) -> bool
 pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]

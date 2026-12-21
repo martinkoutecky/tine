@@ -61,7 +61,6 @@ tine-core = { path = "../crates/tine-core" }
 tine-pagehost = { path = "../crates/tine-pagehost" }
 tine-query = { path = "../crates/tine-query" }
 tine-text = { path = "../crates/tine-text" }
-tine-guide = { path = "../crates/tine-guide" }
 # The logbook's local timestamp for a command-line marker transition (as the window's Date).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tine-store = { path = "../crates/tine-store" }
@@ -87,7 +86,6 @@ libgit2-sys = "0.18"
 
 [dev-dependencies]
 tine-core = { path = "../crates/tine-core", features = ["ts"] }
-tine-guide = { path = "../crates/tine-guide", features = ["ts"] }
 tine-interface = { path = "../crates/tine-interface", features = ["ts"] }
 ts-rs = { workspace = true }
 clap_mangen = "0.2"

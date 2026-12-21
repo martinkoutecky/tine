@@ -550,13 +550,11 @@ pub fn merge_hls_page_for_format(
                 let matches = if index == 1 {
                     tine_names::link::pdf_asset_file(&property.value) == pdf_filename
                 } else {
-                    tine_text::links::inline_links(&property.value, format == Format::Org)
-                        .and_then(|links| {
-                            links
-                                .sole_file_or_search_link()
-                                .map(|v| tine_names::link::pdf_asset_file(v) == pdf_filename)
-                        })
-                        .unwrap_or(false)
+                    tine_text::links::sole_file_or_search_link(
+                        &property.value,
+                        format == Format::Org,
+                    )
+                    .is_some_and(|v| tine_names::link::pdf_asset_file(&v) == pdf_filename)
                 };
                 if matches {
                     found[index] = true;
@@ -639,14 +637,12 @@ fn property_line(key: &str, value: impl std::fmt::Display, format: Format) -> St
 fn markdown_annotation(body: &str, metadata: &str) -> String {
     // Logseq's property writer puts properties before a quote-leading body.
     let start = tine_text::bound::trim_block_start(body);
-    let parsed = tine_text::links::block_links(start, false);
-    if parsed.as_ref().is_some_and(|p| p.starts_with_quote()) {
+    let (starts_quote, ends_quote) = tine_text::links::quote_edges(start, false);
+    if starts_quote {
         format!("{metadata}\n{body}")
     } else {
         // A trailing quote must end before the metadata, including lazy continuations.
-        let needs_blank = parsed.as_ref().is_some_and(|p| p.ends_with_quote())
-            && !body.ends_with("\n\n")
-            && !body.ends_with("\r\n\r\n");
+        let needs_blank = ends_quote && !body.ends_with("\n\n") && !body.ends_with("\r\n\r\n");
         let separator = if needs_blank { "\n" } else { "" };
         format!("{body}{separator}{metadata}")
     }

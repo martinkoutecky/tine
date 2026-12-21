@@ -16,6 +16,11 @@ fn main() {
         ("web.rs", "WEB", schemes("web")),
         ("contact.rs", "CONTACT", schemes("contact")),
         ("raw_only.rs", "RAW_ONLY", schemes("rawOnly")),
+        (
+            "style_properties.rs",
+            "STYLE_PROPERTIES",
+            strings(policy, &["styleProperties"]),
+        ),
     ] {
         std::fs::write(
             out.join(file),

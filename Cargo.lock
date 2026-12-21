@@ -5155,7 +5155,6 @@ dependencies = [
  "tine-engine",
  "tine-files",
  "tine-graph-features",
- "tine-guide",
  "tine-interface",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
@@ -5212,7 +5211,6 @@ dependencies = [
 name = "tine-core"
 version = "0.10.0-beta.3"
 dependencies = [
- "ammonia",
  "chrono",
  "lsdoc",
  "memchr",
@@ -5283,7 +5281,6 @@ dependencies = [
  "tine-engine",
  "tine-files",
  "tine-graph-features",
- "tine-guide",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5293,21 +5290,6 @@ dependencies = [
  "tine-render",
  "tine-store",
  "tine-testhost",
- "tine-text",
- "ts-rs",
-]
-
-[[package]]
-name = "tine-guide"
-version = "0.10.0-beta.3"
-dependencies = [
- "serde",
- "serde_json",
- "tine-base",
- "tine-config",
- "tine-core",
- "tine-names",
- "tine-query",
  "tine-text",
  "ts-rs",
 ]
@@ -5358,8 +5340,10 @@ dependencies = [
 name = "tine-names"
 version = "0.10.0-beta.3"
 dependencies = [
+ "ammonia",
  "lsdoc",
  "memchr",
+ "regex",
  "serde",
  "serde_json",
  "sha2",
@@ -5385,7 +5369,6 @@ dependencies = [
  "tine-config",
  "tine-core",
  "tine-engine",
- "tine-guide",
  "tine-names",
  "tine-ops",
  "tine-outline",

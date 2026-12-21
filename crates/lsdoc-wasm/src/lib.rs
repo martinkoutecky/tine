@@ -70,7 +70,7 @@ pub fn canonical_group_field(value: &str) -> Option<String> {
 /// `kept_lengths` (the same count as `lengths`). O(total bytes).
 #[wasm_bindgen]
 pub fn color_only_styles(values: &str, lengths: &[u32], kept_lengths: &mut [u32]) -> String {
-    let (kept, counts) = tine_core::html_sanitize::color_only_styles(values, lengths);
+    let (kept, counts) = tine_names::html_sanitize::color_only_styles(values, lengths);
     for (slot, count) in kept_lengths.iter_mut().zip(counts) {
         *slot = count;
     }
@@ -1294,19 +1294,18 @@ pub fn link_anchor_route(dest: &str) -> u32 {
 #[wasm_bindgen]
 pub fn local_target_json(
     url_type: u32,
-    mut v: String,
+    v: String,
     mut protocol: Option<String>,
     link: Option<String>,
     origin: u32,
 ) -> String {
     use std::mem::take;
-    use tine_names::link::{classify_in, link_destination, Destination, Origin, Route};
-    use tine_text::links::LinkUrl;
+    use tine_names::link::{classify_in, complex_destination, Destination, Origin, Route};
     if origin == 0 {
         match url_type {
             9 => {
                 let full = (!v.is_empty()).then_some(v.as_str());
-                return link_destination(&LinkUrl::Complex { protocol, link }, full);
+                return complex_destination(protocol.as_deref(), link.as_deref(), full);
             }
             10 => return tine_names::link::file_path_url(&v),
             11 => return tine_names::link::asset_destination(&v),
@@ -1350,22 +1349,18 @@ pub fn local_target_json(
     } else {
         None
     };
-    let url = match url_type {
-        0 => None,
-        1 => Some(LinkUrl::PageRef(take(&mut v))),
-        2 => Some(LinkUrl::BlockRef(take(&mut v))),
-        3 => Some(LinkUrl::Search(take(&mut v))),
-        4 => Some(LinkUrl::File(take(&mut v))),
-        5 => Some(LinkUrl::EmbedData(take(&mut v))),
-        6 => Some(LinkUrl::Complex { protocol, link }),
+    let dest = match url_type {
+        0 | 4 => Destination::Text(&v),
+        1 => Destination::PageRef(&v),
+        2 => Destination::BlockRef(&v),
+        3 => Destination::Search(&v),
+        5 => Destination::Text(if origin == Origin::PageIcon { "" } else { &v }),
+        6 => Destination::Complex(
+            protocol.as_deref(),
+            link.as_deref(),
+            (!v.is_empty()).then_some(v.as_str()),
+        ),
         _ => return "null".into(),
-    };
-    let dest = match &url {
-        Some(url) => Destination::Link {
-            url,
-            full: (url_type == 6 && !v.is_empty()).then_some(v.as_str()),
-        },
-        None => Destination::Text(&v),
     };
     classify_in(dest, origin, root.as_deref().unwrap_or("")).to_json()
 }

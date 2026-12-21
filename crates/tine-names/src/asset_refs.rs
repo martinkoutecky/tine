@@ -18,10 +18,10 @@
 use std::collections::HashSet;
 
 use crate::link::{
-    before_suffix, classify, is_pdf, percent_decode, push_segments, Destination, Link, Origin, Pdf,
+    before_suffix, classify, is_pdf, percent_decode, push_segments, Destination, Origin, Pdf,
 };
 use tine_text::doc::{DocBlock, Document};
-use tine_text::editor_text::{is_js_whitespace, js_trim};
+use tine_text::links::{walk_inline_refs, InlineRef};
 use tine_text::page_filename::decode_escapes_keeping_malformed as lenient_decode;
 
 /// Asset collection combines the link owner's actual attachment dependencies
@@ -33,7 +33,7 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
         return;
     }
     let mut targets = HashSet::new();
-    collect(text, Some(&mut targets), None);
+    collect(text, &mut targets, None);
     push_attachments(targets, into);
     conservative_asset_mentions(text, into);
 }
@@ -80,7 +80,7 @@ pub fn collect_live_asset_refs(
     let mut wide = HashSet::new();
     if parse {
         let mut targets = HashSet::new();
-        collect(text, Some(&mut targets), Some(&mut wide));
+        collect(text, &mut targets, Some(&mut wide));
         push_attachments(targets, &mut live);
         if folder {
             conservative_asset_mentions(text, &mut live);
@@ -123,110 +123,56 @@ pub fn is_live(name: &str, holds: impl Fn(&str) -> bool) -> bool {
 /// destination the parser reports: each link's, each macro argument and its
 /// whitespace-separated pieces, and the `assets` mentions of each Hiccup
 /// vector's strings when it holds an escape.
-fn collect(
-    text: &str,
-    mut targets: Option<&mut HashSet<String>>,
-    mut widened: Option<&mut HashSet<String>>,
-) {
-    use tine_text::links::{inline_links, BlockLinks, LinkUrl};
-    fn record_target(
-        target: Link,
-        into: &mut HashSet<String>,
-        widened: Option<&mut HashSet<String>>,
-    ) {
-        if let Some(name) = target.attachment().filter(|n| !n.as_str().is_empty()) {
-            into.insert(name.as_str().to_owned());
-        } else if let Some(wide) = widened {
-            if let Some(
-                Pdf::AssetReader { name, .. }
-                | Pdf::OutsideReader {
-                    fallback: Some(name),
-                    ..
-                },
-            ) = target.pdf()
-            {
-                wide.insert(name.as_str().to_owned());
-            }
-        }
-    }
-    fn widen_parsed(parsed: &BlockLinks, into: &mut HashSet<String>) {
-        for link in parsed.links() {
-            match &link.url {
-                LinkUrl::Search(v) | LinkUrl::File(v) | LinkUrl::PageRef(v) => {
-                    widen_one(v, true, true, into)
-                }
-                LinkUrl::Complex { protocol, link } => {
-                    let file = protocol
-                        .as_deref()
-                        .is_some_and(|p| p.eq_ignore_ascii_case("file"));
-                    if let Some(link) = link {
-                        widen_one(link, file, true, into);
-                    }
-                }
-                LinkUrl::BlockRef(_) | LinkUrl::EmbedData(_) => (),
-            }
-        }
-        for mac in parsed.macros() {
-            // The reader joins the arguments with `, ` and splits
-            // the first piece off at ECMAScript's `\s` (U+FEFF
-            // too); the owner splits at Rust's whitespace (U+0085
-            // too).
-            let joined = mac.args.join(", ");
-            for arg in mac.args.iter().map(String::as_str).chain([joined.as_str()]) {
-                widen_one(arg.trim(), true, true, into);
-                widen_one(js_trim(arg), true, true, into);
-                let reader = arg.split(is_js_whitespace).filter(|p| !p.is_empty());
-                for piece in arg.split_whitespace().chain(reader) {
-                    widen_one(piece, true, true, into);
-                }
-            }
-        }
-        // The live reader reads a vector's strings with their
-        // escapes (`a`); the EDN reader decodes them alike.
-        for v in parsed.hiccups() {
-            if v.contains("\\u") {
-                if let Some(form) = tine_base::edn::parse(v) {
-                    hiccup_strings(&form, into);
-                }
-            }
-        }
-    }
+fn collect(text: &str, targets: &mut HashSet<String>, mut widened: Option<&mut HashSet<String>>) {
     // Preambles carry no format argument. Both parsers may conservatively add
     // accepted targets; neither removes a target recognized by the other.
     for org in [false, true] {
         #[cfg(test)]
         tests::count_inline(org);
-        if let Some(parsed) = inline_links(text, org) {
-            if let Some(into) = targets.as_deref_mut() {
-                for link in parsed.links() {
-                    let origin = match (!org, link.image) {
-                        (true, true) => Origin::MdEmbed,
-                        (true, false) => Origin::MdLink,
-                        // `[[x]]` has no label; `[[x][label]]` has one.
-                        (false, _) if !link.has_label => Origin::OrgBare,
-                        (false, _) => Origin::OrgLink,
-                    };
-                    let target = classify(
-                        Destination::Link {
-                            url: &link.url,
-                            full: Some(&link.full),
-                        },
-                        origin,
-                    );
-                    record_target(target, into, widened.as_deref_mut());
-                }
-                for mac in parsed.macros() {
-                    if tine_text::render::builtin_macro(&mac.name) == "img" {
-                        let url = mac.args.first().map_or("", String::as_str);
-                        let target = classify(Destination::Text(url), Origin::ImgMacro);
-                        record_target(target, into, widened.as_deref_mut());
+        walk_inline_refs(text, org, widened.is_some(), |item| {
+            let origin = |image, has_label: bool| match (!org, image) {
+                (true, true) => Origin::MdEmbed,
+                (true, false) => Origin::MdLink,
+                // `[[x]]` has no label; `[[x][label]]` has one.
+                (false, _) if !has_label => Origin::OrgBare,
+                (false, _) => Origin::OrgLink,
+            };
+            let target = match item {
+                InlineRef::Widen(c, b) => {
+                    if let Some(into) = widened.as_deref_mut() {
+                        widen_one(c, b, true, into);
                     }
+                    return;
+                }
+                InlineRef::HiccupStr(s) => {
+                    if let Some(into) = widened.as_deref_mut() {
+                        mentions(s, true, into);
+                    }
+                    return;
+                }
+                InlineRef::Page(v, i, l) => classify(Destination::PageRef(v), origin(i, l)),
+                InlineRef::Search(v, i, l) => classify(Destination::Search(v), origin(i, l)),
+                InlineRef::Plain(v, i, l) => classify(Destination::Text(v), origin(i, l)),
+                InlineRef::Complex(p, l, full, i, hl) => {
+                    classify(Destination::Complex(p, l, Some(full)), origin(i, hl))
+                }
+                InlineRef::ImgMacro(url) => classify(Destination::Text(url), Origin::ImgMacro),
+            };
+            if let Some(name) = target.attachment().filter(|n| !n.as_str().is_empty()) {
+                targets.insert(name.as_str().to_owned());
+            } else if let Some(wide) = widened.as_deref_mut() {
+                if let Some(
+                    Pdf::AssetReader { name, .. }
+                    | Pdf::OutsideReader {
+                        fallback: Some(name),
+                        ..
+                    },
+                ) = target.pdf()
+                {
+                    wide.insert(name.as_str().to_owned());
                 }
             }
-            if let Some(into) = widened.as_deref_mut() {
-                widen_parsed(&parsed, into);
-            }
-        }
+        });
     }
 }
 
@@ -512,23 +458,6 @@ fn widen_text(
                 }
             }
         }
-    }
-}
-
-/// The `assets` mentions of every string in a Hiccup vector. O(form size).
-fn hiccup_strings(form: &tine_base::edn::Edn, into: &mut HashSet<String>) {
-    use tine_base::edn::Edn;
-    match form {
-        Edn::Str(text) => mentions(text, true, into),
-        Edn::Vec(items) | Edn::Set(items) | Edn::List(items) => {
-            items.iter().for_each(|item| hiccup_strings(item, into))
-        }
-        Edn::Map(pairs) => pairs.iter().for_each(|(key, value)| {
-            hiccup_strings(key, into);
-            hiccup_strings(value, into);
-        }),
-        Edn::Tagged(_, inner) => hiccup_strings(inner, into),
-        _ => (),
     }
 }
 

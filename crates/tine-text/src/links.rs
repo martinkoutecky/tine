@@ -1,195 +1,44 @@
-//! Links, macros, Hiccup payloads and structural quote/directive markers a
-//! parsed block or inline run holds. Callers outside `tine-text` ask this walk
-//! instead of traversing `lsdoc`'s AST directly.
+//! Parsed link, macro, Hiccup and block-structure queries over `lsdoc`'s AST.
+//! Callers outside `tine-text` ask here instead of walking `lsdoc`'s tree.
 
 use lsdoc::ast::{Block, Inline, Url};
+use tine_base::edn::{parse as parse_edn, Edn};
 
 use crate::bound;
+use crate::editor_text::{is_js_whitespace, js_trim};
+use crate::render::builtin_macro;
 
-/// The target of a parsed inline link, independent of `lsdoc::ast::Url`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LinkUrl {
-    PageRef(String),
-    BlockRef(String),
-    Search(String),
-    File(String),
-    EmbedData(String),
-    Complex {
-        protocol: Option<String>,
-        link: Option<String>,
-    },
+/// One item yielded by [`walk_inline_refs`]: a link `(value, image, has_label)`,
+/// an `img` macro argument, a widening candidate `(text, basename)`, or a string
+/// decoded from an escaped Hiccup vector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineRef<'a> {
+    Page(&'a str, bool, bool),
+    Search(&'a str, bool, bool),
+    Plain(&'a str, bool, bool),
+    Complex(Option<&'a str>, Option<&'a str>, &'a str, bool, bool),
+    ImgMacro(&'a str),
+    Widen(&'a str, bool),
+    HiccupStr(&'a str),
 }
 
-impl From<&Url> for LinkUrl {
-    fn from(url: &Url) -> Self {
-        match url {
-            Url::PageRef { v } => Self::PageRef(v.clone()),
-            Url::BlockRef { v } => Self::BlockRef(v.clone()),
-            Url::Search { v } => Self::Search(v.clone()),
-            Url::File { v } => Self::File(v.clone()),
-            Url::EmbedData { v } => Self::EmbedData(v.clone()),
-            Url::Complex { protocol, link } => Self::Complex {
-                protocol: protocol.clone(),
-                link: link.clone(),
-            },
-        }
-    }
-}
-
-/// One inline link node collected from parsed text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InlineLink {
-    pub url: LinkUrl,
-    pub full: String,
-    pub image: bool,
-    pub has_label: bool,
-}
-
-/// One inline macro invocation collected from parsed text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InlineMacro {
-    pub name: String,
-    pub args: Vec<String>,
-}
-
-/// The links, macros, Hiccup payloads and structural quote/directive markers
-/// a parsed block or inline run holds. Built only by [`inline_links`] and
-/// [`block_links`].
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct BlockLinks {
-    links: Vec<InlineLink>,
-    macros: Vec<InlineMacro>,
-    hiccups: Vec<String>,
-    sole_link: bool,
-    starts_with_quote: bool,
-    ends_with_quote: bool,
-    has_top_level_directive: bool,
-}
-
-impl BlockLinks {
-    pub fn links(&self) -> &[InlineLink] {
-        &self.links
-    }
-    pub fn macros(&self) -> &[InlineMacro] {
-        &self.macros
-    }
-    pub fn hiccups(&self) -> &[String] {
-        &self.hiccups
-    }
-    /// The `Search` or `File` URL text when the parsed inline run is a single
-    /// link node and nothing else.
-    pub fn sole_file_or_search_link(&self) -> Option<&str> {
-        let first = self.sole_link.then(|| self.links.first()).flatten()?;
-        match &first.url {
-            LinkUrl::Search(v) | LinkUrl::File(v) => Some(v.as_str()),
-            _ => None,
-        }
-    }
-    pub fn starts_with_quote(&self) -> bool {
-        self.starts_with_quote
-    }
-    pub fn ends_with_quote(&self) -> bool {
-        self.ends_with_quote
-    }
-    pub fn has_top_level_directive(&self) -> bool {
-        self.has_top_level_directive
-    }
-
-    fn push_inline(&mut self, node: &Inline, recurse: bool) {
-        match node {
-            Inline::Link {
-                url,
-                full,
-                label,
-                image,
-                ..
-            } => {
-                self.links.push(InlineLink {
-                    url: url.into(),
-                    full: full.clone(),
-                    image: *image,
-                    has_label: !label.is_empty(),
-                });
-                if recurse {
-                    self.collect_inlines(label);
-                }
-            }
-            Inline::Macro { name, args, .. } => self.macros.push(InlineMacro {
-                name: name.clone(),
-                args: args.clone(),
+/// Parse `text` as inline Markdown or Org under Tine's depth bound and walk its
+/// links, `img` macros and (when `widen` is true) widening candidates and
+/// escaped Hiccup strings in one pass.
+pub fn walk_inline_refs(text: &str, org: bool, widen: bool, mut f: impl FnMut(InlineRef<'_>)) {
+    fn edn_strs(form: &Edn, f: &mut impl FnMut(InlineRef<'_>)) {
+        match form {
+            Edn::Str(s) => f(InlineRef::HiccupStr(s)),
+            Edn::Vec(xs) | Edn::Set(xs) | Edn::List(xs) => xs.iter().for_each(|x| edn_strs(x, f)),
+            Edn::Map(ps) => ps.iter().for_each(|(k, v)| {
+                edn_strs(k, f);
+                edn_strs(v, f);
             }),
-            Inline::Hiccup { v, .. } => self.hiccups.push(v.clone()),
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. }
-            | Inline::Tag { children, .. }
-                if recurse =>
-            {
-                self.collect_inlines(children)
-            }
-            Inline::Fnref { definition, .. } => self.collect_inlines(definition),
+            Edn::Tagged(_, x) => edn_strs(x, f),
             _ => (),
         }
     }
-
-    fn collect_inlines(&mut self, nodes: &[Inline]) {
-        for node in nodes {
-            self.push_inline(node, true);
-        }
-    }
-}
-
-/// Walk `text` parsed as inline markup under Tine's depth bound.
-pub fn inline_links(text: &str, org: bool) -> Option<BlockLinks> {
-    let nodes = bound::parse_inline_bounded(text, if org { "org" } else { "md" })?;
-    let mut out = BlockLinks {
-        sole_link: matches!(nodes.as_slice(), [Inline::Link { .. }]),
-        ..BlockLinks::default()
-    };
-    out.collect_inlines(&nodes);
-    Some(out)
-}
-
-/// Walk `text` parsed as block markup under Tine's depth bound.
-pub fn block_links(text: &str, org: bool) -> Option<BlockLinks> {
-    let mut parsed = bound::parse_text_bounded(text, if org { "org" } else { "md" })?;
-    let is_quote = |block: Option<&Block>| matches!(block, Some(Block::Quote { .. }));
-    let mut out = BlockLinks {
-        sole_link: matches!(
-            parsed.blocks.as_slice(),
-            [Block::Paragraph { inline, .. }] if matches!(inline.as_slice(), [Inline::Link { .. }])
-        ),
-        starts_with_quote: is_quote(parsed.blocks.first()),
-        ends_with_quote: is_quote(parsed.blocks.last()),
-        has_top_level_directive: parsed
-            .blocks
-            .iter()
-            .any(|b| matches!(b, Block::Directive { .. })),
-        ..BlockLinks::default()
-    };
-    let _: Result<(), std::convert::Infallible> =
-        crate::render::walk_inlines_mut(&mut parsed.blocks, |inlines| {
-            inlines.iter().for_each(|n| out.push_inline(n, false));
-            Ok(())
-        });
-    Some(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use lsdoc::ast::{Block, Inline, Url};
-
-    /// Old inline walk kept in the test only to check exact parity over the corpus.
-    #[derive(Debug, Default, PartialEq, Eq)]
-    struct OldInline {
-        links: Vec<(LinkUrl, String, bool, bool)>,
-        macros: Vec<(String, Vec<String>)>,
-        hiccups: Vec<String>,
-        sole_file_or_search: Option<String>,
-    }
-
-    fn old_walk_inlines(nodes: &[Inline], out: &mut OldInline) {
+    fn walk(nodes: &[Inline], widen: bool, f: &mut impl FnMut(InlineRef<'_>)) {
         for node in nodes {
             match node {
                 Inline::Link {
@@ -199,12 +48,200 @@ mod tests {
                     image,
                     ..
                 } => {
-                    out.links
-                        .push((url.into(), full.clone(), *image, !label.is_empty()));
+                    let (img, lbl) = (*image, !label.is_empty());
+                    let (item, wide) = match url {
+                        Url::PageRef { v } => {
+                            (Some(InlineRef::Page(v, img, lbl)), Some((v.as_str(), true)))
+                        }
+                        Url::Search { v } => (
+                            Some(InlineRef::Search(v, img, lbl)),
+                            Some((v.as_str(), true)),
+                        ),
+                        Url::File { v } => (
+                            Some(InlineRef::Plain(v, img, lbl)),
+                            Some((v.as_str(), true)),
+                        ),
+                        Url::EmbedData { v } => (Some(InlineRef::Plain(v, img, lbl)), None),
+                        Url::Complex { protocol, link } => {
+                            let (p, l) = (protocol.as_deref(), link.as_deref());
+                            let file = p.is_some_and(|p| p.eq_ignore_ascii_case("file"));
+                            (
+                                Some(InlineRef::Complex(p, l, full, img, lbl)),
+                                l.map(|l| (l, file)),
+                            )
+                        }
+                        Url::BlockRef { .. } => (None, None),
+                    };
+                    if let Some(item) = item {
+                        f(item);
+                    }
+                    if let (true, Some((s, b))) = (widen, wide) {
+                        f(InlineRef::Widen(s, b));
+                    }
+                    walk(label, widen, f);
+                }
+                Inline::Macro { name, args, .. } => {
+                    if builtin_macro(name) == "img" {
+                        f(InlineRef::ImgMacro(args.first().map_or("", String::as_str)));
+                    }
+                    if widen {
+                        // The reader joins the arguments with `, ` and splits
+                        // the first piece off at ECMAScript's `\s` (U+FEFF
+                        // too); the owner splits at Rust's whitespace (U+0085
+                        // too).
+                        let joined = args.join(", ");
+                        for arg in args.iter().map(String::as_str).chain([joined.as_str()]) {
+                            f(InlineRef::Widen(arg.trim(), true));
+                            f(InlineRef::Widen(js_trim(arg), true));
+                            let reader = arg.split(is_js_whitespace).filter(|p| !p.is_empty());
+                            for piece in arg.split_whitespace().chain(reader) {
+                                f(InlineRef::Widen(piece, true));
+                            }
+                        }
+                    }
+                }
+                // The live reader reads a vector's strings with their escapes
+                // (`\uXXXX`); the EDN reader decodes them alike.
+                Inline::Hiccup { v, .. } if widen && v.contains("\\u") => {
+                    if let Some(form) = parse_edn(v) {
+                        edn_strs(&form, f);
+                    }
+                }
+                Inline::Emphasis { children, .. }
+                | Inline::Subscript { children, .. }
+                | Inline::Superscript { children, .. }
+                | Inline::Tag { children, .. } => walk(children, widen, f),
+                Inline::Fnref { definition, .. } => walk(definition, widen, f),
+                _ => (),
+            }
+        }
+    }
+    if let Some(nodes) = bound::parse_inline_bounded(text, if org { "org" } else { "md" }) {
+        walk(&nodes, widen, &mut f);
+    }
+}
+
+/// The target when `text` parses as a single `File` or `Search` inline link.
+pub fn sole_file_or_search_link(text: &str, org: bool) -> Option<String> {
+    match bound::parse_inline_bounded(text, if org { "org" } else { "md" })?.as_slice() {
+        [Inline::Link {
+            url: Url::Search { v } | Url::File { v },
+            ..
+        }] => Some(v.clone()),
+        _ => None,
+    }
+}
+
+/// Whether `text`'s parsed block sequence starts or ends with a quote block.
+pub fn quote_edges(text: &str, org: bool) -> (bool, bool) {
+    let Some(parsed) = bound::parse_text_bounded(text, if org { "org" } else { "md" }) else {
+        return (false, false);
+    };
+    let q = |b: Option<&Block>| matches!(b, Some(Block::Quote { .. }));
+    (q(parsed.blocks.first()), q(parsed.blocks.last()))
+}
+
+/// Whether `text`'s parsed block sequence holds a top-level directive (`None`
+/// when parsing exceeds Tine's depth bound).
+pub fn has_top_level_directive(text: &str, org: bool) -> Option<bool> {
+    let parsed = bound::parse_text_bounded(text, if org { "org" } else { "md" })?;
+    Some(
+        parsed
+            .blocks
+            .iter()
+            .any(|b| matches!(b, Block::Directive { .. })),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lsdoc::ast::{Block, Inline, Url};
+
+    #[derive(Debug, Default, PartialEq, Eq)]
+    struct OldWalk {
+        refs: Vec<String>,
+        widened: Vec<(String, bool)>,
+        hiccup_strs: Vec<String>,
+    }
+
+    fn old_edn_strs(form: &Edn, out: &mut Vec<String>) {
+        match form {
+            Edn::Str(s) => out.push(s.clone()),
+            Edn::Vec(xs) | Edn::Set(xs) | Edn::List(xs) => {
+                xs.iter().for_each(|x| old_edn_strs(x, out))
+            }
+            Edn::Map(ps) => ps.iter().for_each(|(k, v)| {
+                old_edn_strs(k, out);
+                old_edn_strs(v, out);
+            }),
+            Edn::Tagged(_, x) => old_edn_strs(x, out),
+            _ => (),
+        }
+    }
+
+    fn old_walk_inlines(nodes: &[Inline], out: &mut OldWalk) {
+        for node in nodes {
+            match node {
+                Inline::Link {
+                    url,
+                    full,
+                    label,
+                    image,
+                    ..
+                } => {
+                    let has_label = !label.is_empty();
+                    match url {
+                        Url::PageRef { v } => {
+                            out.refs.push(format!("page:{v}:{image}:{has_label}"));
+                            out.widened.push((v.clone(), true));
+                        }
+                        Url::Search { v } => {
+                            out.refs.push(format!("search:{v}:{image}:{has_label}"));
+                            out.widened.push((v.clone(), true));
+                        }
+                        Url::File { v } => {
+                            out.refs.push(format!("plain:{v}:{image}:{has_label}"));
+                            out.widened.push((v.clone(), true));
+                        }
+                        Url::EmbedData { v } => {
+                            out.refs.push(format!("plain:{v}:{image}:{has_label}"));
+                        }
+                        Url::Complex { protocol, link } => {
+                            out.refs.push(format!(
+                                "complex:{protocol:?}:{link:?}:{full}:{image}:{has_label}"
+                            ));
+                            if let Some(l) = link {
+                                let file = protocol
+                                    .as_deref()
+                                    .is_some_and(|p| p.eq_ignore_ascii_case("file"));
+                                out.widened.push((l.clone(), file));
+                            }
+                        }
+                        Url::BlockRef { .. } => (),
+                    }
                     old_walk_inlines(label, out);
                 }
-                Inline::Macro { name, args, .. } => out.macros.push((name.clone(), args.clone())),
-                Inline::Hiccup { v, .. } => out.hiccups.push(v.clone()),
+                Inline::Macro { name, args, .. } => {
+                    if builtin_macro(name) == "img" {
+                        out.refs
+                            .push(format!("img:{}", args.first().map_or("", String::as_str)));
+                    }
+                    let joined = args.join(", ");
+                    for arg in args.iter().map(String::as_str).chain([joined.as_str()]) {
+                        out.widened.push((arg.trim().to_owned(), true));
+                        out.widened.push((js_trim(arg).to_owned(), true));
+                        let reader = arg.split(is_js_whitespace).filter(|p| !p.is_empty());
+                        for piece in arg.split_whitespace().chain(reader) {
+                            out.widened.push((piece.to_owned(), true));
+                        }
+                    }
+                }
+                Inline::Hiccup { v, .. } if v.contains("\\u") => {
+                    if let Some(form) = parse_edn(v) {
+                        old_edn_strs(&form, &mut out.hiccup_strs);
+                    }
+                }
                 Inline::Emphasis { children, .. }
                 | Inline::Subscript { children, .. }
                 | Inline::Superscript { children, .. }
@@ -215,44 +252,8 @@ mod tests {
         }
     }
 
-    fn old_inline(text: &str, org: bool) -> Option<OldInline> {
-        let nodes = bound::parse_inline_bounded(text, if org { "org" } else { "md" })?;
-        let mut out = OldInline {
-            sole_file_or_search: match nodes.as_slice() {
-                [Inline::Link {
-                    url: Url::Search { v } | Url::File { v },
-                    ..
-                }] => Some(v.clone()),
-                _ => None,
-            },
-            ..OldInline::default()
-        };
-        old_walk_inlines(&nodes, &mut out);
-        Some(out)
-    }
-
-    #[derive(Debug, PartialEq, Eq)]
-    struct OldBlock {
-        starts_with_quote: bool,
-        ends_with_quote: bool,
-        has_top_level_directive: bool,
-    }
-
-    fn old_block(text: &str, org: bool) -> Option<OldBlock> {
-        let parsed = bound::parse_text_bounded(text, if org { "org" } else { "md" })?;
-        let is_quote = |b: Option<&Block>| matches!(b, Some(Block::Quote { .. }));
-        Some(OldBlock {
-            starts_with_quote: is_quote(parsed.blocks.first()),
-            ends_with_quote: is_quote(parsed.blocks.last()),
-            has_top_level_directive: parsed
-                .blocks
-                .iter()
-                .any(|b| matches!(b, Block::Directive { .. })),
-        })
-    }
-
     #[test]
-    fn block_links_matches_old_walks_across_corpus() {
+    fn link_walks_match_old_walks_across_corpus() {
         let table: serde_json::Value =
             serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json"))
                 .unwrap();
@@ -294,62 +295,66 @@ mod tests {
 
         for text in &corpus {
             for org in [false, true] {
-                let got = inline_links(text, org);
-                let want = old_inline(text, org);
-                match (got, want) {
-                    (None, None) => (),
-                    (Some(got), Some(want)) => {
-                        let got_links: Vec<_> = got
-                            .links()
-                            .iter()
-                            .map(|l| (l.url.clone(), l.full.clone(), l.image, l.has_label))
-                            .collect();
-                        let got_macros: Vec<_> = got
-                            .macros()
-                            .iter()
-                            .map(|m| (m.name.clone(), m.args.clone()))
-                            .collect();
-                        assert_eq!(got_links, want.links, "links org={org} text={text:?}");
-                        assert_eq!(got_macros, want.macros, "macros org={org} text={text:?}");
-                        assert_eq!(
-                            got.hiccups(),
-                            want.hiccups.as_slice(),
-                            "hiccups org={org} text={text:?}"
-                        );
-                        assert_eq!(
-                            got.sole_file_or_search_link(),
-                            want.sole_file_or_search.as_deref(),
-                            "sole link org={org} text={text:?}"
-                        );
+                let mut got = OldWalk::default();
+                walk_inline_refs(text, org, true, |r| match r {
+                    InlineRef::Page(v, img, lbl) => got.refs.push(format!("page:{v}:{img}:{lbl}")),
+                    InlineRef::Search(v, img, lbl) => {
+                        got.refs.push(format!("search:{v}:{img}:{lbl}"))
                     }
-                    (got, want) => {
-                        panic!("inline mismatch org={org} text={text:?}: {got:?} vs {want:?}")
+                    InlineRef::Plain(v, img, lbl) => {
+                        got.refs.push(format!("plain:{v}:{img}:{lbl}"))
                     }
+                    InlineRef::Complex(p, l, full, img, lbl) => got.refs.push(format!(
+                        "complex:{:?}:{:?}:{full}:{img}:{lbl}",
+                        p.map(str::to_owned),
+                        l.map(str::to_owned)
+                    )),
+                    InlineRef::ImgMacro(arg) => got.refs.push(format!("img:{arg}")),
+                    InlineRef::Widen(c, b) => got.widened.push((c.to_owned(), b)),
+                    InlineRef::HiccupStr(s) => got.hiccup_strs.push(s.to_owned()),
+                });
+                let mut want = OldWalk::default();
+                let fmt = if org { "org" } else { "md" };
+                let nodes = bound::parse_inline_bounded(text, fmt);
+                if let Some(nodes) = &nodes {
+                    old_walk_inlines(nodes, &mut want);
                 }
+                assert_eq!(got, want, "walk org={org} text={text:?}");
 
-                let got = block_links(text, org);
-                let want = old_block(text, org);
-                match (got, want) {
-                    (None, None) => (),
-                    (Some(got), Some(want)) => {
-                        assert_eq!(
-                            (
-                                got.starts_with_quote(),
-                                got.ends_with_quote(),
-                                got.has_top_level_directive(),
-                            ),
-                            (
-                                want.starts_with_quote,
-                                want.ends_with_quote,
-                                want.has_top_level_directive,
-                            ),
-                            "block flags org={org} text={text:?}"
-                        );
-                    }
-                    (got, want) => {
-                        panic!("block mismatch org={org} text={text:?}: {got:?} vs {want:?}")
-                    }
-                }
+                let want_sole = nodes.as_deref().and_then(|ns| match ns {
+                    [Inline::Link {
+                        url: Url::Search { v } | Url::File { v },
+                        ..
+                    }] => Some(v.clone()),
+                    _ => None,
+                });
+                assert_eq!(
+                    sole_file_or_search_link(text, org),
+                    want_sole,
+                    "sole org={org} text={text:?}"
+                );
+
+                let parsed = bound::parse_text_bounded(text, fmt);
+                let is_quote = |b: Option<&Block>| matches!(b, Some(Block::Quote { .. }));
+                let want_quotes = parsed.as_ref().map_or((false, false), |p| {
+                    (is_quote(p.blocks.first()), is_quote(p.blocks.last()))
+                });
+                assert_eq!(
+                    quote_edges(text, org),
+                    want_quotes,
+                    "quotes org={org} text={text:?}"
+                );
+
+                let want_dir = parsed.as_ref().map(|p| {
+                    p.blocks
+                        .iter()
+                        .any(|b| matches!(b, Block::Directive { .. }))
+                });
+                assert_eq!(
+                    has_top_level_directive(text, org),
+                    want_dir,
+                    "directive org={org} text={text:?}"
+                );
             }
             assert_eq!(
                 crate::page_header::is_markdown_property_line(text),

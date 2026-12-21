@@ -538,7 +538,7 @@ fn the_guide_copy_waits_for_a_reservation_of_its_page() {
     let page = format!(
         "pages/{}.md",
         tine_names::encode_page_name(
-            &tine_guide::guide_copy_page_name("Tine Guide"),
+            &tine_ops::guide::guide_copy_page_name("Tine Guide"),
             tine_config::Config::parse(CONFIG).file_name_format
         )
     );

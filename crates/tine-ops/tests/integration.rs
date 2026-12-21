@@ -149,3 +149,9 @@ mod retained_over_running_rename;
 
 #[path = "org_link_spans_in_tags.rs"]
 mod org_link_spans_in_tags;
+
+#[path = "onboarding_search.rs"]
+mod onboarding_search;
+
+#[path = "query_guide.rs"]
+mod query_guide;

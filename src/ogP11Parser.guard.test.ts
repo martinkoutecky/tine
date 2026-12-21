@@ -32,10 +32,12 @@ describe("OG-P11 parser ownership", () => {
     expect(readFileSync("crates/tine-store/src/model.rs", "utf8")).not.toContain("fn collect_asset_refs(");
     const source = readFileSync("crates/tine-names/src/asset_refs.rs", "utf8");
     const collector = source.slice(source.indexOf("pub fn collect_asset_refs("), source.indexOf("fn insert_asset_path("));
-    expect(collector).toContain("tine_text::bound::parse_inline_bounded");
-    expect(collector).toContain("Inline::Link");
+    expect(collector).toContain("walk_inline_refs(");
     expect(collector).not.toMatch(/\.find\(|\.lines\(|Regex|regex/);
     expect(collector).toContain("conservative_asset_mentions(text, into)");
+    const links = readFileSync("crates/tine-text/src/links.rs", "utf8");
+    expect(links).toContain("bound::parse_inline_bounded(");
+    expect(links).toContain("Inline::Link");
   });
   it("I-12: durability race tests call the production updater in tine-files", () => {
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
